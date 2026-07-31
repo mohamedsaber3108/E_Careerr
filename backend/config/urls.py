@@ -9,15 +9,15 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from apps.core.views import HealthCheckView
 
 # Import custom admin views
-from apps.scraper.admin_views import scraper_dashboard, health_monitor
+# from apps.scraper.admin_views import scraper_dashboard, health_monitor
 
 urlpatterns = [
     # Admin (path from ENV for security)
     path(settings.ADMIN_URL, admin.site.urls),
     
     # Custom admin dashboard views (Phase 3C)
-    path("admin/scraper-dashboard/", scraper_dashboard, name="admin-scraper-dashboard"),
-    path("admin/health-monitor/", health_monitor, name="admin-health-monitor"),
+    # path("admin/scraper-dashboard/", scraper_dashboard, name="admin-scraper-dashboard"),
+    # path("admin/health-monitor/", health_monitor, name="admin-health-monitor"),
 
     # Health check
     path("health/", HealthCheckView.as_view(), name="health-check"),
@@ -31,7 +31,7 @@ urlpatterns = [
         path("analytics/", include("apps.analytics.urls")),
         path("admin-api/", include("apps.core.admin_urls")),
         # Rashid AI Assistant (Phase 2B)
-        path("rashid/", include("apps.rashid.urls")),
+path("rashid/", include("apps.rashid.urls")),
         # Employer Portal (Phase 3A)
         path("employer/", include("apps.employers.urls")),
     ])),

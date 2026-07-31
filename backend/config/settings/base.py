@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "unfold.contrib.filters",
     "unfold.contrib.forms",
     "unfold.contrib.import_export",
+    "import_export",
     # Django built-ins
     "django.contrib.admin",
     "django.contrib.auth",
@@ -34,12 +35,10 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_filters",
     "drf_spectacular",
-    "import_export",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
-    "import_export",
     # Project apps
     "apps.core",
     "apps.accounts",
@@ -58,7 +57,6 @@ INSTALLED_APPS = [
     "django_celery_beat",
     # WebSocket support (Phase 2B)
     "channels",
-    "daphne",
 ]
 
 MIDDLEWARE = [

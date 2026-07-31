@@ -8,7 +8,6 @@ from django.utils import timezone
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
-from unfold.enums import Color
 
 from .models import EmailAccount, EmailTemplate, EmailLog
 
@@ -118,8 +117,6 @@ class EmailLogAdmin(ModelAdmin):
     @display(
         description='Opened',
         label={
-            True: Color.GREEN,
-            False: Color.GRAY,
         }
     )
     def opened_status(self, obj):
@@ -131,8 +128,6 @@ class EmailLogAdmin(ModelAdmin):
     @display(
         description='Clicked',
         label={
-            True: Color.GREEN,
-            False: Color.GRAY,
         }
     )
     def clicked_status(self, obj):
@@ -144,8 +139,6 @@ class EmailLogAdmin(ModelAdmin):
     @display(
         description='Status',
         label={
-            'sent': Color.GREEN,
-            'failed': Color.RED,
         }
     )
     def failed_status(self, obj):
