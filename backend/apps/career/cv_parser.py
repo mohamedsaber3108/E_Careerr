@@ -14,7 +14,7 @@ from django.conf import settings
 
 from apps.skills.models import Skill
 from apps.career.models import CareerUserSkill
-from apps.core.models import User
+from apps.accounts.models import User
 
 logger = logging.getLogger(__name__)
 

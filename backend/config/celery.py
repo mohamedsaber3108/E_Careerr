@@ -50,10 +50,10 @@ app.conf.beat_schedule = {
         'schedule': crontab(hour=10, minute=0, day_of_week=0),  # Sunday 10 AM
     },
     # Verification tasks
-    'verify-employer-posted-jobs': {
-        'task': 'apps.scraper.tasks.verify_employer_posted_job',
-        'schedule': crontab(minute=0, hour='*/6'),  # Every 6 hours
-    },
+#     'verify-employer-posted-jobs': {
+#         'task': 'apps.scraper.tasks.verify_employer_posted_job',
+#         'schedule': crontab(minute=0, hour='*/6'),  # Every 6 hours
+#     },
     'daily-liveness-check': {
         'task': 'apps.verification.tasks.daily_liveness_check',
         'schedule': crontab(hour=3, minute=0),  # 3 AM daily
