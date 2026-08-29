@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, Sum, Q
 
-from .models import EmployerProfile, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking, TalentDiscovery, TalentPool, TalentPoolCandidate
+from .models import EmployerProfile, EmployerTeamMember, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking, TalentDiscovery, TalentPool, TalentPoolCandidate
 from .serializers import (
     EmployerProfileSerializer,
     EmployerProfileWriteSerializer,
@@ -32,6 +32,9 @@ from .serializers import (
     TalentPoolDetailSerializer,
     TalentPoolCandidateSerializer,
     AddCandidateSerializer,
+    EmployerTeamMemberSerializer,
+    EmployerTeamInviteSerializer,
+    EmployerTeamMemberUpdateSerializer,
 )
 from .permissions import (
     IsEmployer,
@@ -491,6 +494,183 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
         })
 
 
+# ============================================================================
+# Employer Team (Phase 2.8 — Multi-seat hiring teams)
+# ============================================================================
+
+
+class EmployerTeamViewSet(viewsets.ViewSet):
+    """
+    Manage team members for the employer's company.
+
+    GET    /api/v1/employer/team/          - List team members
+    POST   /api/v1/employer/team/invite/   - Invite a user
+    PATCH  /api/v1/employer/team/{id}/     - Update member role
+    DELETE /api/v1/employer/team/{id}/     - Remove member
+    POST   /api/v1/employer/team/accept/   - Accept invitation (self)
+    """
+    permission_classes = [IsAuthenticated, IsEmployer]
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+
+    def _get_company(self, request):
+        """Resolve the company the requesting user manages."""
+        if hasattr(request.user, 'employer_profile'):
+            return request.user.employer_profile.company
+        # Fall back to team membership
+        membership = EmployerTeamMember.objects.filter(
+            user=request.user,
+            is_active=True,
+            accepted_at__isnull=False,
+        ).select_related('company').first()
+        if membership:
+            return membership.company
+        return None
+
+    def _require_manage_permission(self, request):
+        """
+        Return (company, error_response).
+        Only owner/admin of the company may manage team members.
+        """
+        company = self._get_company(request)
+        if company is None:
+            return None, Response(
+                {'error': 'No company associated with your account.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # Owner via EmployerProfile
+        if hasattr(request.user, 'employer_profile'):
+            if request.user.employer_profile.company_id == company.id:
+                return company, None
+        # Team admin/owner
+        membership = EmployerTeamMember.objects.filter(
+            user=request.user,
+            company=company,
+            is_active=True,
+            accepted_at__isnull=False,
+            role__in=['owner', 'admin'],
+        ).first()
+        if membership:
+            return company, None
+        return None, Response(
+            {'error': 'You must be an owner or admin to manage team members.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    # ------------------------------------------------------------------
+    # Endpoints
+    # ------------------------------------------------------------------
+
+    def list(self, request):
+        """List team members for the employer's company."""
+        company = self._get_company(request)
+        if company is None:
+            return Response(
+                {'error': 'No company associated with your account.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        members = EmployerTeamMember.objects.filter(
+            company=company,
+        ).select_related('user', 'company', 'invited_by').order_by('-invited_at')
+        serializer = EmployerTeamMemberSerializer(members, many=True)
+        return Response({'team_members': serializer.data})
+
+    @action(detail=False, methods=['post'])
+    def invite(self, request):
+        """Invite a user to the hiring team."""
+        company, err = self._require_manage_permission(request)
+        if err:
+            return err
+
+        serializer = EmployerTeamInviteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        target_user = User.objects.get(email=serializer.validated_data['email'])
+        role = serializer.validated_data['role']
+
+        # Check if already a member
+        existing = EmployerTeamMember.objects.filter(
+            user=target_user, company=company,
+        ).first()
+        if existing:
+            if existing.is_active:
+                return Response(
+                    {'error': 'This user is already a team member.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            # Re-activate a previously removed member
+            existing.role = role
+            existing.is_active = True
+            existing.invited_by = request.user
+            existing.accepted_at = None
+            existing.save(update_fields=['role', 'is_active', 'invited_by', 'accepted_at'])
+            return Response(
+                EmployerTeamMemberSerializer(existing).data,
+                status=status.HTTP_200_OK,
+            )
+
+        member = EmployerTeamMember.objects.create(
+            user=target_user,
+            company=company,
+            role=role,
+            invited_by=request.user,
+        )
+        return Response(
+            EmployerTeamMemberSerializer(member).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=False, methods=['post'])
+    def accept(self, request):
+        """Accept a pending invitation (for the requesting user)."""
+        membership = EmployerTeamMember.objects.filter(
+            user=request.user,
+            is_active=True,
+            accepted_at__isnull=True,
+        ).first()
+        if membership is None:
+            return Response(
+                {'error': 'No pending invitation found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        from django.utils import timezone as tz
+        membership.accepted_at = tz.now()
+        membership.save(update_fields=['accepted_at'])
+        return Response(EmployerTeamMemberSerializer(membership).data)
+
+    def partial_update(self, request, pk=None):
+        """Update a team member's role."""
+        company, err = self._require_manage_permission(request)
+        if err:
+            return err
+
+        member = get_object_or_404(
+            EmployerTeamMember, pk=pk, company=company,
+        )
+        serializer = EmployerTeamMemberUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        member.role = serializer.validated_data['role']
+        member.save(update_fields=['role'])
+        return Response(EmployerTeamMemberSerializer(member).data)
+
+    def destroy(self, request, pk=None):
+        """Remove a team member (deactivate)."""
+        company, err = self._require_manage_permission(request)
+        if err:
+            return err
+
+        member = get_object_or_404(
+            EmployerTeamMember, pk=pk, company=company,
+        )
+        member.is_active = False
+        member.save(update_fields=['is_active'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def company_search(request):
@@ -638,8 +818,14 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsVerifiedEmployer]
     
     def get_queryset(self):
+        from apps.career.models import CareerProfile
+        # Only show discoveries where user still has is_discoverable=True
+        discoverable_user_ids = CareerProfile.objects.filter(
+            is_discoverable=True
+        ).values_list('user_id', flat=True)
         return TalentDiscovery.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=self.request.user.employer_profile,
+            user_id__in=discoverable_user_ids
         ).select_related('user')
     
     def get_serializer_class(self):
