@@ -41,12 +41,11 @@ describe("OnboardingFlow", () => {
 
   it("closes on Escape and remembers the choice", () => {
     openInsideTransformedParent();
-    expect(localStorage.length).toBe(0);
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
-    // The exit animation runs on requestAnimationFrame, which fake timers do not drive,
-    // so assert the close handler ran: it stores the "onboarding done" flag.
-    expect(localStorage.length).toBe(1);
+    // localStorage is a vi.fn() mock in src/test/setup.ts; the close handler must store
+    // the "onboarding done" flag so the dialog does not reappear on the next visit.
+    expect(localStorage.setItem).toHaveBeenCalledWith("usam_onboarding_complete", "true");
   });
 });
