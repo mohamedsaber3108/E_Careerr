@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { X, ChevronRight, ChevronLeft, MapPin, Briefcase, Globe, Wifi, Building2, Code2, Palette, Database, Megaphone, Stethoscope, GraduationCap, TrendingUp, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -158,6 +159,16 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     setIsOpen(false);
   }, []);
 
+  // Escape closes the dialog, like any modal (audit CAR-001).
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleSkip();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, handleSkip]);
+
   const canNext = step === 0 ? !!track : step === 1 ? !!mode : !!location;
 
   const guidePhase = step === 0 ? "wave" : step === 1 ? "think" : step === 2 && !location ? "point" : "celebrate";
@@ -207,11 +218,18 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     }
   };
 
-  return (
+  // Rendered into <body> via a portal. When this component sat inside an animated landing
+  // section, that ancestor's CSS transform made `position: fixed` resolve against the
+  // section instead of the viewport, so the dialog was drawn thousands of pixels below the
+  // screen while its blurred backdrop covered the page (audit CAR-001).
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
           className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -427,7 +445,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 
