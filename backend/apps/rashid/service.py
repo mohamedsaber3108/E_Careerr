@@ -118,10 +118,21 @@ class RashidService:
                 
                 # History Summary from Career Brain
                 if career_brain.history_summary:
-                    if career_brain.history_summary.get("experiences"):
-                        exps = career_brain.history_summary["experiences"][:2]
-                        if exps:
-                            context_parts.append(f"- الخبرة: {len(exps)} سنوات")
+                    exps = career_brain.history_summary.get("experiences") or []
+                    if exps:
+                        # Previously this printed len(exps[:2]) as "years", so every user with
+                        # two or more roles was described as having "2 years" (audit CAR-018).
+                        # Report the roles themselves; never invent a years figure.
+                        roles = [
+                            (e.get("title") or e.get("role") or "").strip()
+                            for e in exps[:3]
+                            if isinstance(e, dict)
+                        ]
+                        roles = [r for r in roles if r]
+                        line = f"- الخبرات السابقة: {len(exps)} وظيفة"
+                        if roles:
+                            line += f" ({', '.join(roles)})"
+                        context_parts.append(line)
                 
                 # Learning from Career Brain
                 if career_brain.learning and career_brain.learning.get("completed"):
@@ -392,7 +403,9 @@ class RashidService:
                 },
             )
         except Exception:
-            pass
+            # Cost tracking must never break a reply, but a silent failure hides AI spend
+            # from the admin AI-costs dashboard (audit CAR-016).
+            logger.exception("Failed to record Rashid agent usage")
 
     def _invoke_bedrock_raw(self, system_prompt, messages):
         """Raw Bedrock invoke_model fallback (no tool-calling)."""
