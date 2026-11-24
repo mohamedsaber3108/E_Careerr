@@ -5,7 +5,6 @@ Phase 3C: Admin Dashboard Extensions
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
-from unfold.enums import Color
 
 from apps.analytics.models import JobView, JobClick, SearchLog
 

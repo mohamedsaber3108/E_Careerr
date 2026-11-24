@@ -10,7 +10,6 @@ from django.urls import reverse
 from django.contrib import messages
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
-from unfold.enums import Color
 
 from .models import EmployerProfile, JobPosting, JobApplication
 
@@ -137,11 +136,6 @@ class JobPostingAdmin(ModelAdmin):
     @display(
         description='Status',
         label={
-            'published': Color.GREEN,
-            'pending_review': Color.YELLOW,
-            'rejected': Color.RED,
-            'draft': Color.GRAY,
-            'expired': Color.GRAY,
         }
     )
     def status_badge(self, obj):
@@ -250,11 +244,6 @@ class JobApplicationAdmin(ModelAdmin):
     @display(
         description='Status',
         label={
-            'pending': Color.YELLOW,
-            'reviewed': Color.BLUE,
-            'shortlisted': Color.GREEN,
-            'rejected': Color.RED,
-            'hired': Color.PURPLE,
         }
     )
     def status_badge(self, obj):

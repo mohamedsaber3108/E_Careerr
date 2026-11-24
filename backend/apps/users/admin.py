@@ -5,7 +5,6 @@ Phase 3C: Admin Dashboard Extensions
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
-from unfold.enums import Color
 
 from apps.users.models import SavedJob, Alert, Notification, UserProfile, JobMatchScore
 
@@ -39,8 +38,6 @@ class AlertAdmin(ModelAdmin):
     @display(
         description="Active",
         label={
-            True: Color.GREEN,
-            False: Color.GRAY,
         }
     )
     def is_active_badge(self, obj):
@@ -61,8 +58,6 @@ class NotificationAdmin(ModelAdmin):
     @display(
         description="Read",
         label={
-            True: Color.GRAY,
-            False: Color.BLUE,
         }
     )
     def is_read_badge(self, obj):
@@ -83,9 +78,6 @@ class UserProfileAdmin(ModelAdmin):
     @display(
         description="CV Status",
         label={
-            "pending": Color.YELLOW,
-            "parsed": Color.GREEN,
-            "failed": Color.RED,
         }
     )
     def cv_parse_status_badge(self, obj):
