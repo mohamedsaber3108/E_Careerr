@@ -121,11 +121,20 @@ test.describe("Arabic / RTL — real browser rendering", () => {
     await expect(page.locator("article")).toContainText(/[\u0600-\u06FF]/);
   });
 
-  test("the Arabic policy API is actually consumed for multiple representative documents", async ({ page }) => {
+  test("the Arabic policy API is actually consumed for all 13 policy documents", async ({ page }) => {
     await page.goto("/legal/terms");
     await switchToArabic(page);
 
-    const slugs = ["terms", "privacy", "cookies", "refunds", "payment-security", "candidate-privacy", "business-terms"];
+    // All 13 PolicyDocument slugs seeded by seed_legal.py — previously only
+    // 7 of these were directly browser-verified for Arabic/RTL rendering
+    // (see audit/LEGAL_POLICY_COVERAGE_MATRIX.md's "Real browser E2E
+    // update" note); this closes that gap for the remaining 6.
+    const slugs = [
+      "terms", "privacy", "cookies", "refunds", "payment-security",
+      "candidate-privacy", "business-terms",
+      "security", "ai-disclosure", "acceptable-use", "data-rights",
+      "subprocessors", "international-transfers",
+    ];
     for (const slug of slugs) {
       const [response] = await Promise.all([
         page.waitForResponse((r) => r.url().includes(`/legal/policies/${slug}/`) && r.url().includes("locale=ar")),
