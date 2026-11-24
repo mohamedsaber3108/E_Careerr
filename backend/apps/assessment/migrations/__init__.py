@@ -1,3 +1,0 @@
-"""
-Assessment Platform Migrations
-"""

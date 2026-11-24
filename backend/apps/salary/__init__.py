@@ -1,3 +1,0 @@
-"""
-Salary Intelligence Package
-"""
