@@ -528,13 +528,18 @@ def _get_career_profile_or_none(user_id: Optional[int]):
 def _read_cv_text(profile) -> str:
     """CV text source of truth is `cv_parsed_data` (structured extraction),
     with a best-effort raw-file read fallback for older profiles whose CV
-    hasn't been parsed yet."""
+    hasn't been parsed yet.
+
+    The text goes to an outside AI model, so emails, phone numbers and long
+    ID numbers are redacted first (CAR-017)."""
+    from apps.intelligence.pii import redact_pii
+
     if profile.cv_parsed_data and profile.cv_parsed_data.get("text"):
-        return profile.cv_parsed_data["text"][:5000]
+        return redact_pii(profile.cv_parsed_data["text"][:5000])
     if profile.cv_file:
         try:
             with profile.cv_file.open("rb") as f:
-                return f.read().decode("utf-8", errors="ignore")[:5000]
+                return redact_pii(f.read().decode("utf-8", errors="ignore")[:5000])
         except Exception:
             return ""
     return ""
