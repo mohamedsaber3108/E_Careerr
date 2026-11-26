@@ -264,6 +264,8 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
+EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
 
 # ── Internationalization ─────────────────────────────────────────────────────
 LANGUAGE_CODE = "en-us"
