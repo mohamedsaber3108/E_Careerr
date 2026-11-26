@@ -139,6 +139,7 @@ export interface FetchJobsParams {
   work_mode?: string;
   industry?: string;
   seniority?: string;
+  employment_type?: string;
   company?: string;
   page?: number;
   page_size?: number;
