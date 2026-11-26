@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { X, ChevronRight, ChevronLeft, MapPin, Briefcase, Globe, Wifi, Building2, Code2, Palette, Database, Megaphone, Stethoscope, GraduationCap, TrendingUp, Check } from "lucide-react";
@@ -139,6 +139,9 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
   const reduced = useReducedMotion();
+  const modalRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const done = localStorage.getItem(ONBOARDING_KEY);
@@ -168,6 +171,37 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, handleSkip]);
+
+  // Focus moves into the dialog when it opens, Tab stays inside it, and focus
+  // goes back to where it was when it closes (WCAG 2.4.3, review of PR #2).
+  useEffect(() => {
+    if (!isOpen) return;
+    returnFocusRef.current = (document.activeElement as HTMLElement) ?? null;
+    closeRef.current?.focus();
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !modalRef.current) return;
+      const items = Array.from(
+        modalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onTab);
+    return () => {
+      document.removeEventListener("keydown", onTab);
+      returnFocusRef.current?.focus?.();
+    };
+  }, [isOpen]);
 
   const canNext = step === 0 ? !!track : step === 1 ? !!mode : !!location;
 
@@ -230,6 +264,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           className="fixed inset-0 z-[100] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="onboarding-title"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -247,7 +282,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
           {/* Modal */}
           <motion.div
-            className="relative w-full max-w-md bg-card rounded-2xl shadow-xl overflow-hidden border"
+            ref={modalRef}
+            className="relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card rounded-2xl shadow-xl border"
             initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 10 }}
@@ -271,11 +307,13 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 ))}
               </div>
               <button
+                ref={closeRef}
+                type="button"
                 onClick={handleSkip}
-                className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg"
-                aria-label="Skip onboarding"
+                className="text-muted-foreground hover:text-foreground transition-colors p-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={isAr ? "تخطي التعريف" : "Skip onboarding"}
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -298,7 +336,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 >
                   {/* Title */}
                   <div className="text-center mb-5">
-                    <h3 className="text-heading-3 mb-1">{STEPS[step].title}</h3>
+                    <h3 id="onboarding-title" className="text-heading-3 mb-1">{STEPS[step].title}</h3>
                     <p className="text-caption text-muted-foreground">{STEPS[step].subtitle}</p>
                   </div>
 

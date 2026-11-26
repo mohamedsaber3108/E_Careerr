@@ -48,4 +48,28 @@ describe("OnboardingFlow", () => {
     // the "onboarding done" flag so the dialog does not reappear on the next visit.
     expect(localStorage.setItem).toHaveBeenCalledWith("usam_onboarding_complete", "true");
   });
+
+  it("has an accessible name and moves focus into the dialog", () => {
+    openInsideTransformedParent();
+    const dialog = screen.getByRole("dialog", { name: "What field interests you?" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(screen.getByRole("button", { name: "Skip onboarding" })).toBe(document.activeElement);
+  });
+
+  it("keeps Tab focus inside the dialog", () => {
+    openInsideTransformedParent();
+    const dialog = screen.getByRole("dialog");
+    const buttons = Array.from(dialog.querySelectorAll<HTMLElement>("button:not([disabled])"));
+    const last = buttons[buttons.length - 1];
+    act(() => {
+      last.focus();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(buttons[0]);
+    act(() => {
+      buttons[0].focus();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }));
+    });
+    expect(document.activeElement).toBe(last);
+  });
 });
