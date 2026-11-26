@@ -150,3 +150,25 @@ def test_bare_nine_digit_amount_is_redacted():
     # Independent review (a): accepted trade-off. A bare 9-11 digit run is
     # treated as a phone, so a big amount is lost to the model; nothing leaks.
     assert redact_pii("Budget 150000000 EGP") == "Budget [phone] EGP"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language,note", [
+    ("en", "Add your phone and e-mail before you send."),
+    ("ar", "أضف رقم هاتفك وبريدك الإلكتروني قبل الإرسال."),
+])
+def test_cover_letter_has_contact_rule_and_note(language, note):
+    # UX batch 6: the model is told not to write contact details or the
+    # placeholders, and the user sees one line to add them before sending.
+    from apps.intelligence import tool_registry
+
+    profile = SimpleNamespace(pk=1, cv_parsed_data={"text": CV}, cv_file=None)
+    ctx = SimpleNamespace(user_id=1, language=language,
+                          args={"job_title": "Dev", "company_name": "Acme"})
+    with patch.object(tool_registry, "_get_career_profile_or_none", return_value=profile), \
+            patch("apps.intelligence.career_ai.career_ai_service.invoke_model", return_value="Dear team") as invoke:
+        result = tool_registry._cover_letter(ctx)
+    system_prompt = invoke.call_args.kwargs["system_prompt"]
+    assert "Do not write any contact details" in system_prompt
+    assert "[email], [phone] or [id-number]" in system_prompt
+    assert result.text == f"{note}\n\nDear team"

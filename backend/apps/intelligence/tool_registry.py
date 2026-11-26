@@ -575,6 +575,19 @@ def _cv_review(ctx: ToolContext) -> ToolResult:
     return ToolResult(text=response, sources=sources)
 
 
+# CAR-017 (UX batch 6): the CV text is redacted, so the model must not write
+# contact details or the redaction placeholders, and the user is told to add
+# them before sending.
+COVER_LETTER_CONTACT_RULE = (
+    "Do not write any contact details (e-mail, phone, address, ID number). "
+    "Never write the words [email], [phone] or [id-number] in the letter."
+)
+COVER_LETTER_CONTACT_NOTE = {
+    "en": "Add your phone and e-mail before you send.",
+    "ar": "أضف رقم هاتفك وبريدك الإلكتروني قبل الإرسال.",
+}
+
+
 @tool("cover_letter", "Generate a cover letter tailored to a specific job.")
 def _cover_letter(ctx: ToolContext) -> ToolResult:
     from apps.intelligence.career_ai import career_ai_service as bedrock_service
@@ -607,7 +620,8 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
     system_prompt = (
         "You are an expert at writing cover letters. Write one that is "
         "professional yet personal, highlights relevant skills, shows genuine "
-        "interest in the company, and stays concise (250-350 words)."
+        "interest in the company, and stays concise (250-350 words). "
+        + COVER_LETTER_CONTACT_RULE
     )
     prompt = f"Write a cover letter for:\nRole: {job_title}\nCompany: {company_name}{job_description}\n\nApplicant background:\n{cv_text[:1500]}"
 
@@ -617,7 +631,8 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
         logger.warning("tool_cover_letter_failed", error=str(exc))
         return ToolResult(text="Could not write the cover letter right now. Please try again shortly.")
 
-    return ToolResult(text=response, sources=sources)
+    note = COVER_LETTER_CONTACT_NOTE.get((getattr(ctx, "language", "") or "en")[:2], COVER_LETTER_CONTACT_NOTE["en"])
+    return ToolResult(text=f"{note}\n\n{response}", sources=sources)
 
 
 @tool("linkedin_optimizer", "Give tips to improve the user's LinkedIn profile.")
