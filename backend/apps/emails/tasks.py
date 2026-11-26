@@ -125,8 +125,8 @@ def send_job_alerts():
                     'location': job.location,
                     'job_type': job.employment_type,
                     'salary_range': f"{job.salary_min or 0} - {job.salary_max or 0} {job.salary_currency}" if job.salary_min or job.salary_max else 'Not specified',
-                    # Absolute link to the real route /jobs/:slug (F9).
-                    'url': f"{_site()}/jobs/{job.slug}",
+                    # Absolute link to the canonical route /app/jobs/:slug (F9).
+                    'url': f"{_site()}/app/jobs/{job.slug}",
                 })
             
             # Send alert if matches found
