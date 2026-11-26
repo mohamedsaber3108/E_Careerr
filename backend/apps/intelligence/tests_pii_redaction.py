@@ -15,6 +15,7 @@ CV = (
     "National ID 29801011234567\n"
     "Saudi: 050-123-4567  Work: (02) 2345 6789\n"
     "Python developer 2019 - 2023 at Acme, 5 years, GPA 3.6\n"
+    "Mobile: 0100 123 4567\nRiyadh 0501234567\n"
 )
 
 
@@ -52,3 +53,69 @@ def test_cv_review_prompt_has_no_contact_data():
     assert "example.com" not in prompt
     assert "29801011234567" not in prompt
     assert "Python developer" in prompt
+
+
+@pytest.mark.parametrize("text", [
+    "Worked 2019 - 2023 - 2024 at Acme",
+    "Started 01.02.2023 and left 01 02 2024",
+    "Server 192.168.100.200",
+    "Salary 15000 20000 EGP",
+    "Scores 95.5 90.2 88.1",
+    "Python 3.11, React 18.2.0, 85% coverage, 01/02/2023",
+    "2019\n2023\n2024",
+])
+def test_normal_cv_content_is_kept(text):
+    assert redact_pii(text) == text
+
+
+@pytest.mark.parametrize("phone", [
+    "+20 100 123 4567", "0100 123 4567", "+966 50 123 4567", "050-123-4567",
+    "(02) 2345 6789", "050.123.4567", "+201001234567", "٠١٠٠١٢٣٤٥٦٧",
+])
+def test_phone_formats_are_redacted(phone):
+    assert redact_pii(f"call {phone} now") == "call [phone] now"
+
+
+def test_long_input_is_fast():
+    import time
+
+    text = ("a" * 5000) + " " + ("x.y-" * 1250)
+    start = time.time()
+    redact_pii(text)
+    assert time.time() - start < 1.0
+
+
+def test_redaction_happens_before_the_cut():
+    from apps.intelligence import tool_registry
+
+    text = ("x" * 4990) + " me@example.com"
+    profile = SimpleNamespace(pk=1, cv_parsed_data={"text": text}, cv_file=None)
+    out = tool_registry._read_cv_text(profile)
+    assert "me@exa" not in out and len(out) <= 5000
+
+
+def test_file_fallback_is_redacted():
+    import io
+
+    from apps.intelligence import tool_registry
+
+    class _File:
+        def open(self, mode):
+            return io.BytesIO(b"Contact me@example.com +20 100 123 4567")
+
+    profile = SimpleNamespace(pk=1, cv_parsed_data=None, cv_file=_File())
+    out = tool_registry._read_cv_text(profile)
+    assert "example.com" not in out and "[phone]" in out
+
+
+@pytest.mark.django_db
+def test_cover_letter_prompt_has_no_contact_data():
+    from apps.intelligence import tool_registry
+
+    profile = SimpleNamespace(pk=1, cv_parsed_data={"text": CV}, cv_file=None)
+    ctx = SimpleNamespace(user_id=1, args={"job_title": "Dev", "company_name": "Acme"})
+    with patch.object(tool_registry, "_get_career_profile_or_none", return_value=profile), \
+            patch("apps.intelligence.career_ai.career_ai_service.invoke_model", return_value="ok") as invoke:
+        tool_registry._cover_letter(ctx)
+    prompt = invoke.call_args.kwargs["prompt"]
+    assert "example.com" not in prompt and "29801011234567" not in prompt

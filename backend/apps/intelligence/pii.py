@@ -13,10 +13,10 @@ import re
 _ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# 8+ digits with optional +, spaces, dots, dashes or brackets between them.
-_PHONE = re.compile(r"(?<![\w])\+?\(?\d[\d\s().-]{6,}\d(?![\w])")
-_LONG_ID = re.compile(r"(?<!\d)\d{12,}(?!\d)")
-_YEAR_RANGE = re.compile(r"(?:19|20)\d{2}\s*[-/.]\s*(?:19|20)\d{2}")
+# 8+ digits with optional +, spaces/tabs (never newlines), dots, dashes or
+# brackets between them. _phone() then rejects dates, IPs, salaries, lists.
+_PHONE = re.compile(r"(?<![\w])\+?\(?\d[\d \t().-]{6,}\d(?![\w])")
+_LONG_ID = re.compile(r"(?<![\d+])\d{12,}(?!\d)")
 
 
 def redact_pii(text: str) -> str:
@@ -28,11 +28,27 @@ def redact_pii(text: str) -> str:
 
     def _phone(m):
         raw = m.group(0)
-        # A year range such as "2019 - 2023" is CV content, not a phone.
-        if _YEAR_RANGE.fullmatch(raw.strip()):
+        stripped = raw.strip()
+        groups = re.findall(r"\d+", stripped)
+        digits = "".join(groups)
+        if len(digits) < 8:
             return raw
-        digits = re.sub(r"\D", "", raw)
-        return "[phone]" if len(digits) >= 8 else raw
+        # Years ("2019 - 2023", "2019 - 2023 - 2024") are CV content.
+        if all(len(g) == 4 and g[:2] in ("19", "20") for g in groups):
+            return raw
+        # Dates such as "01 02 2023" or "1-2-2023".
+        if (len(groups) == 3 and len(groups[0]) <= 2 and len(groups[1]) <= 2
+                and len(groups[2]) == 4 and groups[2][:2] in ("19", "20")):
+            return raw
+        phone_start = stripped.startswith(("+", "0", "("))
+        # Dotted forms: phones look like 050.123.4567; dates (01.02.2023),
+        # IP addresses and number lists have short groups or no leading 0/+.
+        if "." in stripped and (not phone_start or any(len(g) < 3 for g in groups)):
+            return raw
+        # Space-separated big numbers without 0/+ are amounts (15000 20000).
+        if not phone_start and all(len(g) >= 5 for g in groups):
+            return raw
+        return "[phone]"
 
     out = _PHONE.sub(_phone, out)
     return out

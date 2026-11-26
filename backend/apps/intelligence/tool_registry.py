@@ -531,15 +531,16 @@ def _read_cv_text(profile) -> str:
     hasn't been parsed yet.
 
     The text goes to an outside AI model, so emails, phone numbers and long
-    ID numbers are redacted first (CAR-017)."""
+    ID numbers are redacted first, before the 5000-character cut, so a
+    number split by the cut cannot leak (CAR-017)."""
     from apps.intelligence.pii import redact_pii
 
     if profile.cv_parsed_data and profile.cv_parsed_data.get("text"):
-        return redact_pii(profile.cv_parsed_data["text"][:5000])
+        return redact_pii(profile.cv_parsed_data["text"])[:5000]
     if profile.cv_file:
         try:
             with profile.cv_file.open("rb") as f:
-                return redact_pii(f.read().decode("utf-8", errors="ignore")[:5000])
+                return redact_pii(f.read().decode("utf-8", errors="ignore"))[:5000]
         except Exception:
             return ""
     return ""
