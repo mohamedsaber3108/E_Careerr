@@ -45,7 +45,7 @@ PAYMENT_ADMIN = [
     if str(p.pattern).startswith("admin/")
 ]
 PROTECTED = ADMIN_API + PAYMENT_ADMIN
-METHODS = ["get", "post"]
+METHODS = ["get", "post", "put", "patch", "delete"]
 
 
 def _client_for(role, db_unused=None, staff=False):
@@ -65,9 +65,10 @@ def _client_for(role, db_unused=None, staff=False):
     return client, user
 
 
-def test_route_lists_are_not_empty():
-    assert len(ADMIN_API) >= 30
-    assert len(PAYMENT_ADMIN) >= 10
+def test_route_lists_match_the_url_files():
+    # Exact counts: a new admin route must be added here on purpose.
+    assert len(ADMIN_API) == 38
+    assert len(PAYMENT_ADMIN) == 17
 
 
 @pytest.mark.django_db
@@ -117,6 +118,8 @@ MONITORING_PRIVATE = [
     "/api/v1/monitoring/health-history/",
     "/api/v1/monitoring/metrics/history/",
     "/api/v1/monitoring/uptime/",
+    # sentry_test raises a test exception for anyone (views.py:109).
+    "/api/v1/monitoring/sentry-test/",
 ]
 
 
@@ -146,6 +149,7 @@ def test_django_admin_refuses_staff_without_admin_role(client):
     user.save(update_fields=["is_staff"])
     client.force_login(user)
     resp = client.get("/" + settings.ADMIN_URL.lstrip("/"))
+    # Today this is 200 (checked by the Lead): Django admin only looks at is_staff.
     assert resp.status_code != 200
 
 
