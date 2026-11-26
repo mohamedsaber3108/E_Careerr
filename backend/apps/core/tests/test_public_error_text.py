@@ -11,19 +11,26 @@ from rest_framework_simplejwt.tokens import RefreshToken
 LEAK = "connection to typesense at 10.0.0.7:8108 refused for key prefix abc"
 
 
-@pytest.mark.django_db
-def test_job_search_hides_error():
-    with patch("apps.search.views.search_service.search_jobs", side_effect=RuntimeError(LEAK)):
-        resp = APIClient().get("/api/v1/search/jobs/", {"q": "python"})
-    assert resp.status_code == 500
-    assert LEAK not in resp.content.decode()
+SEARCH_CASES = [
+    ("apps.search.views.search_service.search_jobs", "/api/v1/search/jobs/", {"q": "python"}),
+    ("apps.search.views.search_service.autocomplete_jobs", "/api/v1/search/autocomplete/", {"q": "py"}),
+    ("apps.search.views.search_service.get_facets", "/api/v1/search/facets/", {}),
+    ("apps.vectors.views.get_vector_service", "/api/v1/vectors/search/semantic/", {"q": "python"}),
+    ("apps.vectors.views.get_vector_service", "/api/v1/vectors/search/hybrid/", {"q": "python"}),
+]
 
 
 @pytest.mark.django_db
-def test_semantic_search_hides_error():
-    with patch("apps.vectors.views.get_vector_service", side_effect=RuntimeError(LEAK)):
-        resp = APIClient().get("/api/v1/vectors/search/semantic/", {"q": "python"})
+@pytest.mark.parametrize("target,url,params", SEARCH_CASES)
+def test_public_search_error_hides_internal_text(target, url, params):
+    # create=True: SearchService has no get_facets today (finding F8), so the
+    # facets route always takes this error branch.
+    with patch(target, side_effect=RuntimeError(LEAK), create=True):
+        resp = APIClient().get(url, params)
+    # The route exists and really took the error branch (no vacuous pass on 404).
+    assert resp.status_code == 500, f"{url} -> {resp.status_code}"
     assert LEAK not in resp.content.decode()
+    assert "unavailable" in resp.content.decode()
 
 
 def _client(role, staff=False):
