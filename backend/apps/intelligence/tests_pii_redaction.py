@@ -63,6 +63,9 @@ def test_cv_review_prompt_has_no_contact_data():
     "Scores 95.5 90.2 88.1",
     "Python 3.11, React 18.2.0, 85% coverage, 01/02/2023",
     "2019\n2023\n2024",
+    "From 2023-01-15 to 2024-02-01",
+    "Acme 2019-01 - 2023-05",
+    "Beta 03-2019 - 05-2023",
 ])
 def test_normal_cv_content_is_kept(text):
     assert redact_pii(text) == text
@@ -71,6 +74,7 @@ def test_normal_cv_content_is_kept(text):
 @pytest.mark.parametrize("phone", [
     "+20 100 123 4567", "0100 123 4567", "+966 50 123 4567", "050-123-4567",
     "(02) 2345 6789", "050.123.4567", "+201001234567", "٠١٠٠١٢٣٤٥٦٧",
+    "1001234567", "501234567",
 ])
 def test_phone_formats_are_redacted(phone):
     assert redact_pii(f"call {phone} now") == "call [phone] now"

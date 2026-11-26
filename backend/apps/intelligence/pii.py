@@ -33,8 +33,12 @@ def redact_pii(text: str) -> str:
         digits = "".join(groups)
         if len(digits) < 8:
             return raw
-        # Years ("2019 - 2023", "2019 - 2023 - 2024") are CV content.
-        if all(len(g) == 4 and g[:2] in ("19", "20") for g in groups):
+        def _year(g):
+            return len(g) == 4 and g[:2] in ("19", "20")
+
+        # Years and year-month dates are CV content: "2019 - 2023",
+        # "2023-01-15", "2019-01 - 2023-05", "03-2019 - 05-2023".
+        if any(_year(g) for g in groups) and all(_year(g) or len(g) <= 2 for g in groups):
             return raw
         # Dates such as "01 02 2023" or "1-2-2023".
         if (len(groups) == 3 and len(groups[0]) <= 2 and len(groups[1]) <= 2
@@ -45,8 +49,11 @@ def redact_pii(text: str) -> str:
         # IP addresses and number lists have short groups or no leading 0/+.
         if "." in stripped and (not phone_start or any(len(g) < 3 for g in groups)):
             return raw
+        # A single run of 9-11 digits is a phone even without 0 or + (1001234567).
+        if len(groups) == 1 and 9 <= len(groups[0]) <= 11:
+            return "[phone]"
         # Space-separated big numbers without 0/+ are amounts (15000 20000).
-        if not phone_start and all(len(g) >= 5 for g in groups):
+        if not phone_start and len(groups) > 1 and all(len(g) >= 5 for g in groups):
             return raw
         return "[phone]"
 
