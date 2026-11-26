@@ -131,6 +131,7 @@ def submit_assessment(request, attempt_id):
         # Calculate score with real grading
         total_questions = attempt.assessment.questions.count()
         correct_answers = 0
+        ungraded_questions = 0
         question_scores = {}
         coding_details = {}
 
@@ -156,6 +157,11 @@ def submit_assessment(request, attempt_id):
                     try:
                         grading_result = execute_and_grade(code, language, test_cases)
                         coding_details[question_id] = grading_result
+                        if grading_result.get('disabled'):
+                            # OD-01: code is not run, so this question is left
+                            # out of the score instead of counting as wrong.
+                            ungraded_questions += 1
+                            continue
                         # Award full point if all tests pass, partial otherwise
                         question_scores[question_id] = int(grading_result['score'] * 100)
                         if grading_result['passed']:
@@ -172,7 +178,8 @@ def submit_assessment(request, attempt_id):
             else:
                 question_scores[question_id] = 0
 
-        score = int((correct_answers / total_questions) * 100) if total_questions > 0 else 0
+        graded_questions = total_questions - ungraded_questions
+        score = int((correct_answers / graded_questions) * 100) if graded_questions > 0 else 0
         passed = score >= attempt.assessment.passing_score
         
         # Update attempt

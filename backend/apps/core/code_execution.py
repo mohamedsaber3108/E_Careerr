@@ -43,12 +43,28 @@ JUDGE0_LANGUAGE_IDS = {
 }
 
 STATUS_ACCEPTED = 3
+
+# Owner decision OD-01 (2026-11-26): user code must not run until an isolated
+# runner exists. Every run goes through this module, so the switch sits here:
+# both callers (interviews coding practice, assessment coding questions) stop.
+# Off unless CODE_EXECUTION_ENABLED=true is set in the environment.
+DISABLED_MESSAGE = "Code execution is temporarily unavailable."
+
+
+def code_execution_enabled() -> bool:
+    return bool(getattr(settings, "CODE_EXECUTION_ENABLED", False))
+
+
+def _disabled_result() -> Dict[str, Any]:
+    return {"error": DISABLED_MESSAGE, "status_id": -1, "disabled": True}
 STATUS_IN_QUEUE = 1
 STATUS_PROCESSING = 2
 
 
 def _execute_piston(source_code: str, language: str, stdin: str = '') -> Dict[str, Any]:
     """Execute code via Piston (free, no API key)."""
+    if not code_execution_enabled():
+        return _disabled_result()
     lang, version = PISTON_LANGUAGES.get(language.lower(), ('python', '3.10'))
     body = {
         'language': lang,
@@ -87,6 +103,8 @@ def _execute_piston(source_code: str, language: str, stdin: str = '') -> Dict[st
 def _execute_judge0(source_code: str, language: str, stdin: str = '',
                     expected_output: str = None, timeout_sec: int = 15) -> Dict[str, Any]:
     """Execute code via Judge0 (requires JUDGE0_API_KEY)."""
+    if not code_execution_enabled():
+        return _disabled_result()
     headers = {'Content-Type': 'application/json'}
     if JUDGE0_API_KEY:
         headers['X-RapidAPI-Key'] = JUDGE0_API_KEY
@@ -173,6 +191,17 @@ def execute_and_grade(code: str, language: str, test_cases: list) -> dict:
             'details': list,         # per-test results
         }
     """
+    if not code_execution_enabled():
+        # Not graded at all (OD-01): the caller must not count it as wrong.
+        return {
+            'passed': False,
+            'tests_passed': 0,
+            'tests_total': len(test_cases or []),
+            'score': 0.0,
+            'details': [],
+            'disabled': True,
+        }
+
     if not test_cases:
         # No test cases defined — cannot grade, assume pass
         return {
