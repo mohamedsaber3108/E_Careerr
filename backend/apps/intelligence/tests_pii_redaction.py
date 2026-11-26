@@ -123,3 +123,17 @@ def test_cover_letter_prompt_has_no_contact_data():
         tool_registry._cover_letter(ctx)
     prompt = invoke.call_args.kwargs["prompt"]
     assert "example.com" not in prompt and "29801011234567" not in prompt
+
+
+def test_spaced_national_id_is_redacted():
+    out = redact_pii("National ID 2980 1011 2345 67 issued in Cairo")
+    assert "2345" not in out and ("[phone]" in out or "[id-number]" in out)
+    assert "issued in Cairo" in out
+
+
+def test_lead_round2_edits_explicitly():
+    # Bare 9-11 digit run without 0 or + is a phone.
+    assert redact_pii("1001234567") == "[phone]"
+    # ISO and month-year dates are kept.
+    for text in ("2023-01-15", "2019-01 - 2023-05", "03-2019 - 05-2023"):
+        assert redact_pii(text) == text
