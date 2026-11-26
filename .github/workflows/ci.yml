@@ -122,11 +122,18 @@ jobs:
       - name: Scan the commits of this push or PR
         # Old history has known findings (owner action pending); this gate
         # stops new ones. --redact keeps values out of the log.
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
+          ZERO=0000000000000000000000000000000000000000
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             RANGE="origin/${GITHUB_BASE_REF}..HEAD"
+          elif [ -n "${BEFORE_SHA}" ] && [ "${BEFORE_SHA}" != "${ZERO}" ]; then
+            # Every commit of this push, not only the last one.
+            RANGE="${BEFORE_SHA}..${GITHUB_SHA}"
           else
-            RANGE="HEAD~1..HEAD"
+            # New branch: everything not yet on development.
+            RANGE="origin/development..${GITHUB_SHA}"
           fi
           /tmp/gitleaks git --redact --log-opts="${RANGE}" .
 
