@@ -13,7 +13,27 @@ from .models import RashidConfig, RashidConversation, RashidMessage, RashidProfi
 logger = logging.getLogger(__name__)
 
 # Shown before canned replies when the AI model is not available (CAR-019).
-FALLBACK_LABEL = "[رد تلقائي: رشيد غير متاح الآن / Automatic reply: Rashid is unavailable right now]\n"
+# One language per reply, no brackets or slash (UX judge, PR #10): Arabic when
+# the user wrote Arabic, English otherwise.
+FALLBACK_LABEL_AR = "رد تلقائي: رشيد غير متاح الآن.\n"
+FALLBACK_LABEL_EN = "Automatic reply: Rashid is unavailable right now.\n"
+FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN)
+
+
+def _has_arabic(text: str) -> bool:
+    return any("\u0600" <= ch <= "\u06FF" for ch in (text or ""))
+
+
+def fallback_label(user_message: str) -> str:
+    return FALLBACK_LABEL_AR if _has_arabic(user_message) else FALLBACK_LABEL_EN
+
+
+def strip_fallback_label(text: str) -> str:
+    """Keep the label out of the model context (UX/Engineering hand-off)."""
+    for label in FALLBACK_LABELS:
+        if text.startswith(label):
+            return text[len(label):]
+    return text
 
 
 def estimate_tokens(text: str) -> int:
@@ -189,9 +209,12 @@ class RashidService:
         
         history = []
         for msg in messages:
+            content = msg.content  # Decrypted automatically by encrypted field
+            if msg.role == 'assistant':
+                content = strip_fallback_label(content)
             history.append({
                 'role': msg.role,
-                'content': msg.content  # Decrypted automatically by encrypted field
+                'content': content,
             })
         
         return history
@@ -273,7 +296,7 @@ class RashidService:
             else:
                 # Fallback when the AI model is not available. It is labelled,
                 # so it is never shown as if Rashid had answered (CAR-019).
-                response = FALLBACK_LABEL + self._get_fallback_response(user_message)
+                response = fallback_label(user_message) + self._get_fallback_response(user_message)
         
         except Exception as e:
             logger.error(f"Bedrock error: {e}")
