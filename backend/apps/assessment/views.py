@@ -12,7 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.code_execution import execute_and_grade
+from apps.core.code_execution import code_execution_enabled, execute_and_grade
 
 from .models import (
     Assessment,
@@ -135,8 +135,15 @@ def submit_assessment(request, attempt_id):
         question_scores = {}
         coding_details = {}
 
+        run_code = code_execution_enabled()
         for question in attempt.assessment.questions.all():
             question_id = str(question.id)
+            if question.question_type == 'coding' and not run_code:
+                # OD-01: user code is not run. Every coding question, answered
+                # or not, waits for grading; it is neither right nor wrong.
+                ungraded_questions += 1
+                coding_details[question_id] = {'disabled': True}
+                continue
             if question_id in answers:
                 user_answer = answers[question_id]
                 if question.question_type == 'multiple_choice':
@@ -157,11 +164,6 @@ def submit_assessment(request, attempt_id):
                     try:
                         grading_result = execute_and_grade(code, language, test_cases)
                         coding_details[question_id] = grading_result
-                        if grading_result.get('disabled'):
-                            # OD-01: code is not run, so this question is left
-                            # out of the score instead of counting as wrong.
-                            ungraded_questions += 1
-                            continue
                         # Award full point if all tests pass, partial otherwise
                         question_scores[question_id] = int(grading_result['score'] * 100)
                         if grading_result['passed']:
@@ -180,13 +182,15 @@ def submit_assessment(request, attempt_id):
 
         graded_questions = total_questions - ungraded_questions
         score = int((correct_answers / graded_questions) * 100) if graded_questions > 0 else 0
-        passed = score >= attempt.assessment.passing_score
+        # An attempt with coding questions still waiting for grading can never
+        # pass, so skipping them cannot be used to pass (review of PR #11).
+        passed = ungraded_questions == 0 and score >= attempt.assessment.passing_score
         
         # Update attempt
         attempt.answers = answers
         attempt.score = score
         attempt.passed = passed
-        attempt.status = 'graded'
+        attempt.status = 'graded' if ungraded_questions == 0 else 'submitted'
         attempt.submitted_at = timezone.now()
         attempt.time_spent_minutes = time_spent
         attempt.save()
@@ -226,6 +230,8 @@ def submit_assessment(request, attempt_id):
                 'attempt_id': str(attempt.id),
                 'score': score,
                 'passed': passed,
+                # OD-01: coding questions not graded while code execution is off.
+                'pending_coding_questions': ungraded_questions,
                 'total_questions': total_questions,
                 'correct_answers': correct_answers,
             },

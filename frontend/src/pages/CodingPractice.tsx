@@ -395,11 +395,17 @@ export default function CodingPractice() {
                       </CardContent>
                     </Card>
 
+                    {runOff && (
+                      <p id="run-off-note" className="text-sm text-muted-foreground">
+                        {isAr ? 'تشغيل الكود متوقف مؤقتًا.' : 'Running code is turned off for now.'}
+                      </p>
+                    )}
                     {/* Action buttons */}
                     <div className="flex gap-3">
                       <Button
                         onClick={handleRun}
                         disabled={!code.trim() || isLoading || runOff}
+                        aria-describedby={runOff ? 'run-off-note' : undefined}
                         variant="outline"
                         className="flex-1"
                       >

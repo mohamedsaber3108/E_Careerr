@@ -43,6 +43,9 @@ JUDGE0_LANGUAGE_IDS = {
 }
 
 STATUS_ACCEPTED = 3
+STATUS_IN_QUEUE = 1
+STATUS_PROCESSING = 2
+
 
 # Owner decision OD-01 (2026-11-26): user code must not run until an isolated
 # runner exists. Every run goes through this module, so the switch sits here:
@@ -57,8 +60,6 @@ def code_execution_enabled() -> bool:
 
 def _disabled_result() -> Dict[str, Any]:
     return {"error": DISABLED_MESSAGE, "status_id": -1, "disabled": True}
-STATUS_IN_QUEUE = 1
-STATUS_PROCESSING = 2
 
 
 def _execute_piston(source_code: str, language: str, stdin: str = '') -> Dict[str, Any]:

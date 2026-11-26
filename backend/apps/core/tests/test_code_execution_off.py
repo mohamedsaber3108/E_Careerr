@@ -83,5 +83,37 @@ def test_assessment_coding_question_not_run_and_not_counted_wrong(blocked_networ
     )
     assert resp.status_code == 200, resp.content[:300]
     attempt.refresh_from_db()
-    # Only the multiple-choice question is graded: 1 of 1 correct.
+    # Only the multiple-choice question is graded: 1 of 1 correct, but the
+    # attempt cannot pass while a coding question waits for grading.
     assert attempt.score == 100
+    assert attempt.passed is False
+    assert attempt.status == "submitted"
+
+
+@pytest.mark.django_db
+@override_settings(CODE_EXECUTION_ENABLED=False)
+def test_skipping_coding_questions_cannot_pass(blocked_network):
+    """1 MC right + 2 coding (one answered with junk, one blank) must not pass."""
+    from apps.assessment.models import Assessment, AssessmentAttempt, AssessmentQuestion
+
+    user = _user("gamer@test.com")
+    a = Assessment.objects.create(title="T", description="d", assessment_type="coding",
+                                  passing_score=50, created_by=user)
+    mc = AssessmentQuestion.objects.create(
+        assessment=a, question_type="multiple_choice", title="q1", description="d",
+        options=["a", "b"], correct_answer="a",
+    )
+    c1 = AssessmentQuestion.objects.create(assessment=a, question_type="coding", title="c1",
+                                           description="d", test_cases=[], correct_answer="")
+    AssessmentQuestion.objects.create(assessment=a, question_type="coding", title="c2",
+                                      description="d", test_cases=[], correct_answer="")
+    attempt = AssessmentAttempt.objects.create(user=user, assessment=a, attempt_number=1, status="in_progress")
+    resp = _client(user).post(
+        f"/api/v1/assessment/assessments/{attempt.id}/submit/",
+        {"answers": {str(mc.id): "a", str(c1.id): "junk"}},
+        format="json",
+    )
+    assert resp.status_code == 200
+    attempt.refresh_from_db()
+    assert attempt.passed is False
+    assert attempt.status == "submitted"
