@@ -57,7 +57,19 @@ class TagSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "uuid", "slug", "created_at"]
 
 
+
+def _public_status(job) -> str:
+    """CAR-002: the stored `status` is written once by the first verification
+    pass (often "rejected") and never updated; visibility comes from
+    `quality_state`. Public payloads show a value derived from quality_state."""
+    return "active" if job.quality_state in Job.QUALITY_VISIBLE_STATES else "inactive"
+
 class JobListSerializer(serializers.ModelSerializer):
+    status = serializers.SerializerMethodField()
+
+    def get_status(self, obj):
+        return _public_status(obj)
+
     """Compact serializer for job list views."""
 
     company_name = serializers.CharField(source="company.name", read_only=True)
@@ -133,6 +145,11 @@ class JobListSerializer(serializers.ModelSerializer):
 
 
 class JobDetailSerializer(serializers.ModelSerializer):
+    status = serializers.SerializerMethodField()
+
+    def get_status(self, obj):
+        return _public_status(obj)
+
     """Full serializer for job detail view."""
 
     company = CompanySerializer(read_only=True)
