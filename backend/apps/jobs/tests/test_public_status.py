@@ -31,4 +31,20 @@ def test_public_list_never_says_rejected(job):
     job.save(update_fields=["status", "quality_state"])
     resp = APIClient().get("/api/v1/jobs/")
     assert resp.status_code == 200
-    assert "rejected" not in [r.get("status") for r in resp.json().get("results", [])]
+    results = resp.json()["data"]["results"]
+    assert results, "the visible job must be listed"
+    assert {r["status"] for r in results} == {"active"}
+
+
+@pytest.mark.django_db
+def test_similar_jobs_use_visibility_not_stale_status(job, company, source):
+    from apps.jobs.models import Job
+
+    other = Job.objects.create(
+        title="Other", slug="other", company=company, source=source, location="Remote",
+        location_type="remote", industry=job.industry, experience_level="mid",
+        description="d", source_url="https://testboard.example.com/jobs/2",
+        posted_at=job.posted_at, status="rejected", quality_state="active",
+    )
+    similar = JobDetailSerializer(job).data["similar_jobs"]
+    assert other.slug in [j["slug"] for j in similar]

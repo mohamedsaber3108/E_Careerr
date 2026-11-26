@@ -65,12 +65,11 @@ def _public_status(job) -> str:
     return "active" if job.quality_state in Job.QUALITY_VISIBLE_STATES else "inactive"
 
 class JobListSerializer(serializers.ModelSerializer):
+    """Compact serializer for job list views."""
     status = serializers.SerializerMethodField()
 
     def get_status(self, obj):
         return _public_status(obj)
-
-    """Compact serializer for job list views."""
 
     company_name = serializers.CharField(source="company.name", read_only=True)
     company_logo = serializers.CharField(source="company.logo_url", read_only=True)
@@ -145,12 +144,11 @@ class JobListSerializer(serializers.ModelSerializer):
 
 
 class JobDetailSerializer(serializers.ModelSerializer):
+    """Full serializer for job detail view."""
     status = serializers.SerializerMethodField()
 
     def get_status(self, obj):
         return _public_status(obj)
-
-    """Full serializer for job detail view."""
 
     company = CompanySerializer(read_only=True)
     source = SourceSerializer(read_only=True)
@@ -248,9 +246,8 @@ class JobDetailSerializer(serializers.ModelSerializer):
 
     def get_similar_jobs(self, obj):
         """Get 5 similar jobs based on industry and tags"""
-        similar = Job.objects.filter(
-            status="active"
-        ).filter(
+        # visible() (quality_state), not the stale stored status (CAR-002).
+        similar = Job.objects.visible().filter(
             industry=obj.industry
         ).exclude(
             id=obj.id
