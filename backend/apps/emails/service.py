@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 def site_links():
     """Links put into every email: the site and the notification settings page."""
     base = settings.FRONTEND_URL.rstrip('/')
+    if not settings.DEBUG and ('localhost' in base or '127.0.0.1' in base):
+        # Do not raise: a hard failure could stop the live site. The deploy
+        # note says FRONTEND_URL must be the public https address (judge, PR #9).
+        logger.error("FRONTEND_URL points to a local address in production; email links will be wrong")
     return {
         'site_url': base,
         # Frontend route in src/App.tsx (the old /settings/notifications/ does not exist).

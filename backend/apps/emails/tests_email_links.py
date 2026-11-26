@@ -1,6 +1,8 @@
 """
 Email links must use the real site address, not localhost (CAR-023).
 """
+from unittest.mock import patch
+
 from django.test import override_settings
 
 from apps.emails.service import EmailService, site_links
@@ -23,3 +25,17 @@ def test_tracking_domain_can_be_set_and_trailing_slash_is_handled():
 @override_settings(FRONTEND_URL="https://jobs.usamif.com")
 def test_no_localhost_in_links():
     assert "localhost" not in " ".join(site_links().values())
+
+
+@override_settings(DEBUG=False, FRONTEND_URL="http://localhost:5173")
+def test_local_frontend_url_in_production_logs_an_error():
+    with patch("apps.emails.service.logger") as log:
+        site_links()
+    assert log.error.called
+
+
+@override_settings(DEBUG=False, FRONTEND_URL="https://jobs.usamif.com")
+def test_public_frontend_url_logs_nothing():
+    with patch("apps.emails.service.logger") as log:
+        site_links()
+    assert not log.error.called
