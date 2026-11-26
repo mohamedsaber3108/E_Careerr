@@ -82,6 +82,7 @@ def test_assessment_coding_question_not_run_and_not_counted_wrong(blocked_networ
         format="json",
     )
     assert resp.status_code == 200, resp.content[:300]
+    assert resp.json()["data"]["passed"] is None
     attempt.refresh_from_db()
     # Only the multiple-choice question is graded: 1 of 1 correct, but the
     # attempt cannot pass while a coding question waits for grading.
@@ -117,3 +118,19 @@ def test_skipping_coding_questions_cannot_pass(blocked_network):
     attempt.refresh_from_db()
     assert attempt.passed is False
     assert attempt.status == "submitted"
+
+
+@pytest.mark.django_db
+def test_attempt_serializer_sends_null_passed_while_pending():
+    from apps.assessment.models import Assessment, AssessmentAttempt
+    from apps.assessment.serializers import AssessmentAttemptSerializer
+
+    user = _user("ser@test.com")
+    a = Assessment.objects.create(title="T", description="d", assessment_type="coding",
+                                  passing_score=50, created_by=user)
+    pending = AssessmentAttempt.objects.create(user=user, assessment=a, attempt_number=1,
+                                               status="submitted", passed=False)
+    graded = AssessmentAttempt.objects.create(user=user, assessment=a, attempt_number=2,
+                                              status="graded", passed=False)
+    assert AssessmentAttemptSerializer(pending).data["passed"] is None
+    assert AssessmentAttemptSerializer(graded).data["passed"] is False

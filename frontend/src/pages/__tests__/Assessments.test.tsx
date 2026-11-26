@@ -14,7 +14,7 @@ vi.mock("@/components/shells/AppShell", () => ({
 
 const attempts = [
   { id: 1, assessment: { title: "Python basics" }, started_at: "2026-11-20T10:00:00Z",
-    completed_at: "2026-11-20T10:30:00Z", score: 100, passed: false, status: "submitted" },
+    completed_at: "2026-11-20T10:30:00Z", score: 100, passed: null, status: "submitted" },
   { id: 2, assessment: { title: "SQL" }, started_at: "2026-11-21T10:00:00Z",
     completed_at: "2026-11-21T10:30:00Z", score: 40, passed: false, status: "graded" },
 ];

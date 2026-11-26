@@ -229,7 +229,8 @@ def submit_assessment(request, attempt_id):
             'data': {
                 'attempt_id': str(attempt.id),
                 'score': score,
-                'passed': passed,
+                # OD-01: no pass/fail while coding questions wait for grading.
+                'passed': passed if ungraded_questions == 0 else None,
                 # OD-01: coding questions not graded while code execution is off.
                 'pending_coding_questions': ungraded_questions,
                 'total_questions': total_questions,
