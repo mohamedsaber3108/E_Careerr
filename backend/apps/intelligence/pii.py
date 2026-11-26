@@ -38,7 +38,13 @@ def redact_pii(text: str) -> str:
 
         # Years and year-month dates are CV content: "2019 - 2023",
         # "2023-01-15", "2019-01 - 2023-05", "03-2019 - 05-2023".
-        if any(_year(g) for g in groups) and all(_year(g) or len(g) <= 2 for g in groups):
+        # Never for a leading + (+2010 12 34 56 78), and only 2-3 groups, or
+        # 4 groups holding two years, so a phone like "2010 12 34 56 78" or
+        # "2010 12 34 56" is not kept as a date.
+        years = sum(1 for g in groups if _year(g))
+        if (not stripped.startswith("+") and years
+                and all(_year(g) or len(g) <= 2 for g in groups)
+                and (len(groups) <= 3 or (len(groups) == 4 and years >= 2))):
             return raw
         # Dates such as "01 02 2023" or "1-2-2023".
         if (len(groups) == 3 and len(groups[0]) <= 2 and len(groups[1]) <= 2

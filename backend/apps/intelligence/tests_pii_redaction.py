@@ -127,8 +127,7 @@ def test_cover_letter_prompt_has_no_contact_data():
 
 def test_spaced_national_id_is_redacted():
     out = redact_pii("National ID 2980 1011 2345 67 issued in Cairo")
-    assert "2345" not in out and ("[phone]" in out or "[id-number]" in out)
-    assert "issued in Cairo" in out
+    assert out == "National ID [phone] issued in Cairo"
 
 
 def test_lead_round2_edits_explicitly():
@@ -137,3 +136,17 @@ def test_lead_round2_edits_explicitly():
     # ISO and month-year dates are kept.
     for text in ("2023-01-15", "2019-01 - 2023-05", "03-2019 - 05-2023"):
         assert redact_pii(text) == text
+
+
+@pytest.mark.parametrize("phone", [
+    "2010 12 34 56 78", "+2010 12 34 56 78", "2010 12 34 56", "+2019 12 34",
+])
+def test_year_like_phone_is_not_kept_as_date(phone):
+    # Independent review (b): a year-like first group must not hide a phone.
+    assert redact_pii(f"call {phone} now") == "call [phone] now"
+
+
+def test_bare_nine_digit_amount_is_redacted():
+    # Independent review (a): accepted trade-off. A bare 9-11 digit run is
+    # treated as a phone, so a big amount is lost to the model; nothing leaks.
+    assert redact_pii("Budget 150000000 EGP") == "Budget [phone] EGP"
