@@ -160,9 +160,9 @@ class UnsubscribeView(View):
             user = User.objects.get(pk=user_id)
             
             # The real gate for marketing email is legal.MarketingPreference
-            # (apps/legal/services.py can_send_marketing). The old code wrote
-            # profile.email_alerts_enabled, a field that does not exist on
-            # UserProfile, so every unsubscribe crashed.
+            # (apps/legal/services.py can_send_marketing). The old code set
+            # profile.email_alerts_enabled, which is not a model field, so the
+            # save stored nothing and the unsubscribe silently did nothing.
             from apps.legal.models import MarketingPreference
 
             pref, _ = MarketingPreference.objects.get_or_create(user=user)

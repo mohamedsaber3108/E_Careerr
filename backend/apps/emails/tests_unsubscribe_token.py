@@ -60,5 +60,16 @@ def test_expired_token_is_refused(client, monkeypatch):
     assert client.get(f"/emails/unsubscribe/{token}/").status_code == 400
 
 
+@pytest.mark.django_db
+def test_malformed_token_is_refused(client):
+    assert client.get("/emails/unsubscribe/not-a-token/").status_code == 400
+
+
+@pytest.mark.django_db
+def test_valid_token_for_unknown_user_is_404(client):
+    token = signing.TimestampSigner(salt=UNSUBSCRIBE_SALT).sign("999999")
+    assert client.get(f"/emails/unsubscribe/{token}/").status_code == 404
+
+
 def test_token_uses_its_own_salt():
     assert UNSUBSCRIBE_SALT == "emails.unsubscribe"
