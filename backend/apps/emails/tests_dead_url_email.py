@@ -31,11 +31,11 @@ def _job(company, source_type):
     )
 
 
-def _employer(company, email, active=True):
+def _employer(company, email, active=True, verified=True):
     user = User.objects.create_user(email=email, password="pw12345x", role="employer")
     user.is_active = active
     user.save()
-    EmployerProfile.objects.create(user=user, company=company, job_title="Recruiter")
+    EmployerProfile.objects.create(user=user, company=company, job_title="Recruiter", is_verified=verified)
     return user
 
 
@@ -43,6 +43,7 @@ def _employer(company, email, active=True):
 def test_sends_to_each_active_employer_of_the_company(company):
     a = _employer(company, "a@acme.example.com")
     _employer(company, "off@acme.example.com", active=False)
+    _employer(company, "unverified@acme.example.com", verified=False)
     other = Company.objects.create(name="Beta", slug="beta-dead-url", industry="technology", is_active=True)
     _employer(other, "b@beta.example.com")
     job = _job(company, "employer_posted")
@@ -83,5 +84,44 @@ def test_url_check_queues_the_email_only_for_employer_posted(company):
             patch.object(tasks.send_dead_url_notification, "delay") as delay:
         scraper_tasks.verify_apply_urls()
     delay.assert_called_once_with(posted.id, posted.direct_apply_url or posted.source_url)
+    posted.refresh_from_db()
     scraped.refresh_from_db()
-    assert scraped.is_expired
+    assert posted.is_expired and scraped.is_expired
+
+
+@pytest.mark.django_db
+def test_expired_for_other_reason_sends_no_dead_url_email(company):
+    from apps.scraper import tasks as scraper_tasks
+
+    posted = _job(company, "employer_posted")
+    expired_alive = SimpleNamespace(status="expired", url_accessible=True)
+    with patch("apps.verification.engine.VerificationEngine.verify_job", return_value=expired_alive), \
+            patch.object(tasks.send_dead_url_notification, "delay") as delay:
+        scraper_tasks.verify_apply_urls()
+    delay.assert_not_called()
+    posted.refresh_from_db()
+    assert posted.is_expired
+
+
+@pytest.mark.django_db
+def test_queue_error_still_saves_the_expired_job(company):
+    from apps.scraper import tasks as scraper_tasks
+
+    posted = _job(company, "employer_posted")
+    dead = SimpleNamespace(status="expired", url_accessible=False)
+    with patch("apps.verification.engine.VerificationEngine.verify_job", return_value=dead), \
+            patch.object(tasks.send_dead_url_notification, "delay", side_effect=RuntimeError("broker down")):
+        scraper_tasks.verify_apply_urls()
+    posted.refresh_from_db()
+    assert posted.is_expired
+
+
+@pytest.mark.django_db
+def test_send_error_for_one_user_does_not_stop_the_others(company):
+    _employer(company, "a3@acme.example.com")
+    _employer(company, "b3@acme.example.com")
+    job = _job(company, "employer_posted")
+    with patch.object(tasks.email_service, "send_template_email",
+                      side_effect=[RuntimeError("smtp"), (True, None)]) as send:
+        assert tasks.send_dead_url_notification(job.id, "https://x") == 1
+    assert send.call_count == 2

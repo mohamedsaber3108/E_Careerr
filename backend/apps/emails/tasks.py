@@ -300,7 +300,11 @@ def send_dead_url_notification(job_id, url):
         'job_edit_url': f"{_site()}/app/employer/dashboard",
     }
     sent = 0
-    profiles = EmployerProfile.objects.filter(company_id=job.company_id).select_related('user')
+    # Verified employers only: an admin has not confirmed the others belong
+    # to this company.
+    profiles = EmployerProfile.objects.filter(
+        company_id=job.company_id, is_verified=True
+    ).select_related('user')
     for profile in profiles:
         user = profile.user
         if not user or not user.is_active:
@@ -314,7 +318,10 @@ def send_dead_url_notification(job_id, url):
         except Exception:
             logger.exception("dead_url_notification failed for job %s", job_id)
             continue
-        sent += 1 if success else 0
+        if success:
+            sent += 1
+        else:
+            logger.warning("dead_url_notification not sent to user %s (no active template?)", user.pk)
     return sent
 
 
