@@ -47,9 +47,10 @@ test.describe("C-15 core seeker workflow", () => {
     await firstJob.click();
     await expect(page).toHaveURL(/\/jobs\/[^/]+$/);
 
-    const menu = page.getByRole("button", { name: /account|profile|menu/i }).first();
-    if (await menu.isVisible().catch(() => false)) await menu.click();
-    await page.getByText(/^sign out$/i).first().click();
+    // The account menu trigger shows the user's first name ("E2E") and has
+    // no other accessible name (AuthNavbar.tsx); Sign out is a menu item.
+    await page.getByRole("button", { name: /^E2E/ }).first().click();
+    await page.getByRole("menuitem", { name: /sign out/i }).click();
 
     await page.goto("/login");
     await dismissCookieBanner(page);
