@@ -172,3 +172,9 @@ def test_cover_letter_has_contact_rule_and_note(language, note):
     assert "Do not write any contact details" in system_prompt
     assert "[email], [phone] or [id-number]" in system_prompt
     assert result.text == f"{note}\n\nDear team"
+
+
+def test_year_like_phone_exact_output():
+    # Engineering batch 10: exact output for the year-like phone, with and without +.
+    assert redact_pii("2010 12 34 56 78") == "[phone]"
+    assert redact_pii("+2010 12 34 56 78") == "[phone]"
