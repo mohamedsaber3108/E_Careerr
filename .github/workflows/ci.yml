@@ -198,6 +198,9 @@ jobs:
           echo "FIELD_ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" >> "$GITHUB_ENV"
           export FIELD_ENCRYPTION_KEY="$(grep FIELD_ENCRYPTION_KEY "$GITHUB_ENV" | tail -1 | cut -d= -f2-)"
           python manage.py migrate --noinput
+          # Legal texts must be ACTIVE for sign-up (Terms checkbox) and the
+          # /legal/* pages; --activate-drafts is allowed because DEBUG is on.
+          python manage.py seed_legal --activate-drafts
           python manage.py seed_jobs || echo "seed_jobs failed (report only)"
           nohup python manage.py runserver 0.0.0.0:8000 > /tmp/backend.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:8000/health/ >/dev/null && break; sleep 2; done
