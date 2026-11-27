@@ -269,42 +269,53 @@ def send_employer_application_notification(application_id):
 
 
 @shared_task
-def send_dead_url_notification(employer_id, job_id, url):
+def send_dead_url_notification(job_id, url):
     """
-    Send notification to employer when apply URL is dead.
-    
-    Args:
-        employer_id: Employer ID
-        job_id: Job ID
-        url: The dead URL
+    Tell the employer users of a job's company that its apply URL is dead (F10).
+
+    Only for jobs an employer posted (`source_type="employer_posted"`): a
+    scraped job has no employer account to tell. Recipients are the
+    `EmployerProfile` users of the job's company (the old code imported an
+    `Employer` model that does not exist, so it could never send).
+
+    Returns the number of e-mails sent.
     """
+    from apps.employers.models import EmployerProfile
+    from apps.jobs.models import Job
+
     try:
-        from apps.employers.models import Employer
-        from apps.jobs.models import Job
-        
-        employer = Employer.objects.select_related('user').get(id=employer_id)
         job = Job.objects.get(id=job_id)
-        
-        context = {
-            'job_title': job.title,
-            'job_id': job.id,
-            'dead_url': url,
-            # The edit route needs the employer JobPosting id, not this Job id,
-            # so link to the employer dashboard instead (F9).
-            'job_edit_url': f"{_site()}/app/employer/dashboard",
-        }
-        
-        success, _ = email_service.send_template_email(
-            user=employer.user,
-            template_type='employer_url_dead',
-            context_data=context
-        )
-        
-        return success
-    
-    except Exception as e:
-        logger.error(f"Error sending dead URL notification: {e}")
-        return False
+    except Job.DoesNotExist:
+        logger.warning("dead_url_notification: job %s not found", job_id)
+        return 0
+    if job.source_type != "employer_posted" or not job.company_id:
+        return 0
+
+    context = {
+        'job_title': job.title,
+        'job_id': job.id,
+        'dead_url': url,
+        # The edit route needs the employer JobPosting id, not this Job id,
+        # so link to the employer dashboard instead (F9).
+        'job_edit_url': f"{_site()}/app/employer/dashboard",
+    }
+    sent = 0
+    profiles = EmployerProfile.objects.filter(company_id=job.company_id).select_related('user')
+    for profile in profiles:
+        user = profile.user
+        if not user or not user.is_active:
+            continue
+        try:
+            success, _ = email_service.send_template_email(
+                user=user,
+                template_type='employer_url_dead',
+                context_data=context,
+            )
+        except Exception:
+            logger.exception("dead_url_notification failed for job %s", job_id)
+            continue
+        sent += 1 if success else 0
+    return sent
 
 
 @shared_task

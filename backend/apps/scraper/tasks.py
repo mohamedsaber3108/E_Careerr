@@ -486,6 +486,11 @@ def verify_apply_urls():
                     job.is_expired = True
                     job.quality_state = 'expired'
                     expired += 1
+                    if job.source_type == 'employer_posted':
+                        # F10: tell the employer users of this company.
+                        from apps.emails.tasks import send_dead_url_notification
+
+                        send_dead_url_notification.delay(job.id, job.direct_apply_url or job.source_url)
 
                 checked += 1
             except Exception as ve:
