@@ -73,7 +73,7 @@ class RegisterView(APIView):
                     request=request,
                 )
             except Exception:
-                pass
+                logger.warning("register event emit failed", exc_info=True)
             tokens = get_tokens_for_user(user)
             user_data = UserMeSerializer(user, context={"request": request}).data
             return Response(
