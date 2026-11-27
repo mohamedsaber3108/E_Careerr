@@ -50,7 +50,9 @@ test.describe("C-15 core seeker workflow", () => {
     // The account menu trigger shows the user's first name ("E2E") and has
     // no other accessible name (AuthNavbar.tsx); Sign out is a menu item.
     await page.getByRole("button", { name: /^E2E/ }).first().click();
-    await page.getByRole("menuitem", { name: /sign out/i }).click();
+    // The menu animates open, so the item is never "stable"; force the click
+    // once it is visible.
+    await page.getByRole("menuitem", { name: /sign out/i }).click({ force: true });
 
     await page.goto("/login");
     await dismissCookieBanner(page);
