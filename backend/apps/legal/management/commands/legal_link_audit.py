@@ -114,6 +114,8 @@ class Command(BaseCommand):
         parser.add_argument("--json", action="store_true", help="Emit JSON instead of a human-readable report.")
         parser.add_argument("--write-md", action="store_true",
                            help="Also write audit/LEGAL_LINK_VERIFICATION.md at the repo root.")
+        parser.add_argument("--md-path", default=None,
+                           help="Where --write-md writes (default: audit/LEGAL_LINK_VERIFICATION.md at the repo root).")
         parser.add_argument("--fail-on-issues", action="store_true",
                            help="Exit with code 1 if any issue was found (for a CI gate).")
 
@@ -127,7 +129,10 @@ class Command(BaseCommand):
             self.stdout.write(render_human_report(result))
 
         if options["write_md"]:
-            md_path = Path(settings.BASE_DIR).parent / "audit" / "LEGAL_LINK_VERIFICATION.md"
+            md_path = (
+                Path(options["md_path"]) if options.get("md_path")
+                else Path(settings.BASE_DIR).parent / "audit" / "LEGAL_LINK_VERIFICATION.md"
+            )
             md_path.write_text(render_markdown_report(result), encoding="utf-8")
             self.stdout.write(self.style.SUCCESS(f"Wrote {md_path}"))
 
