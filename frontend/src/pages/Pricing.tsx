@@ -50,7 +50,12 @@ function PlanCard({ plan, isAr }: { plan: Plan; isAr: boolean }) {
         {/* No prices yet (owner decision D3/Q14): ask for a quote, never show a number. */}
         <div className="mt-auto flex flex-col gap-2">
           <Button asChild className="w-full">
-            <Link to={QUOTE_LINK}>{isAr ? "اطلب عرض سعر" : "Request a quote"}</Link>
+            <Link
+              to={QUOTE_LINK}
+              aria-label={isAr ? `اطلب عرض سعر لباقة ${plan.name}` : `Request a quote for the ${plan.name} plan`}
+            >
+              {isAr ? "اطلب عرض سعر" : "Request a quote"}
+            </Link>
           </Button>
           <Button asChild variant="outline" className="w-full">
             <Link to="/app/employer/register">{isAr ? "أنشئ حساب صاحب عمل" : "Create an employer account"}</Link>

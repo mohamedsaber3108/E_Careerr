@@ -41,8 +41,9 @@ describe("Pricing (C-50)", () => {
   it("offers Request a quote per plan and shows no price", async () => {
     mocks.getPublicPlans.mockResolvedValue([plan]);
     const { container } = renderAt("/pricing");
-    const quote = await screen.findByRole("link", { name: "Request a quote" });
+    const quote = await screen.findByRole("link", { name: "Request a quote for the Starter plan" });
     expect(quote.getAttribute("href")).toBe(QUOTE_LINK);
+    expect(quote.textContent).toBe("Request a quote");
     expect(container.textContent).not.toMatch(/EGP|SAR|USD|\$|ج\.م/);
   });
 
@@ -57,7 +58,7 @@ describe("Pricing (C-50)", () => {
     mocks.lang = "ar";
     mocks.getPublicPlans.mockResolvedValue([plan]);
     renderAt("/pricing");
-    expect(await screen.findByRole("link", { name: "اطلب عرض سعر" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "اطلب عرض سعر لباقة Starter" })).toBeTruthy();
   });
 
   it("contact form opens on the quote topic", () => {
