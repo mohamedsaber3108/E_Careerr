@@ -33,6 +33,8 @@ export function sanitizeReturnTo(to: string | null | undefined): string | null {
   if (to.startsWith("/\\")) return null;
   // A relative path must not smuggle a scheme like "/\t/evil.com" or similar;
   // disallow control characters and whitespace outright.
+  // The control-character range is the point of this check (open-redirect guard).
+  // eslint-disable-next-line no-control-regex
   if (/[\s\u0000-\u001f]/.test(to)) return null;
   return to;
 }
