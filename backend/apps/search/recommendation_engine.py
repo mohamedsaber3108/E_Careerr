@@ -506,6 +506,11 @@ class RecommendationEngine:
         except Exception:
             suppressed, fb_weights = set(), {}
 
+        # C-14: no profile signal means no honest score; the page shows its
+        # "Complete your profile" empty state instead.
+        if not self._has_personal_signals(user_data, collab_signals, fb_weights):
+            return []
+
         # Get visible jobs with related data (quality_state-based - status is
         # stale for most real scraped jobs, see Job.objects.visible())
         jobs = Job.objects.visible().select_related('company').prefetch_related('skills')[:500]
@@ -577,6 +582,23 @@ class RecommendationEngine:
 
         return final_recommendations
 
+    def _has_personal_signals(self, user_data, collab_signals, fb_weights) -> bool:
+        """C-14: a match score needs something about the user to match.
+
+        Without target roles, skills, locations, a salary target, years of
+        experience, saved/applied jobs or feedback, every score would come
+        from recency and neutral defaults only, which is an invented number.
+        """
+        return bool(
+            user_data.get('target_roles') or user_data.get('skills')
+            or user_data.get('target_locations') or user_data.get('target_salary_min')
+            or (user_data.get('experience_years') or 0) > 0
+            # Only positive behaviour counts: a rejected or dismissed job
+            # alone says nothing about what the user wants.
+            or any(v > 0 for v in (collab_signals or {}).values())
+            or any(w > 0 for w in (fb_weights or {}).values())
+        )
+
     def _build_user_preference_data(self, user_profile) -> Dict[str, Any]:
         """
         Build user preference data for matching.
@@ -597,17 +619,8 @@ class RecommendationEngine:
             'target_salary_currency': 'USD',
         }
 
-        if not user_profile:
-            return data
-
-        # Target roles
-        if user_profile.target_roles:
-            data['target_roles'] = [
-                (r.get('role', '') if isinstance(r, dict) else str(r)).lower()
-                for r in user_profile.target_roles
-            ]
-
-        # Skills with proficiency levels
+        # Skills with proficiency levels. Read even without a CareerProfile
+        # row: skills can come from the CV parser or the skills page alone (C-14).
         user_skills = CareerUserSkill.objects.filter(user=self.user).select_related('skill')
         proficiency_weights = {
             'beginner': 0.4,
@@ -621,6 +634,16 @@ class RecommendationEngine:
                 'weight': weight,
                 'skill_obj': us.skill,
             }
+
+        if not user_profile:
+            return data
+
+        # Target roles
+        if user_profile.target_roles:
+            data['target_roles'] = [
+                (r.get('role', '') if isinstance(r, dict) else str(r)).lower()
+                for r in user_profile.target_roles
+            ]
 
         # Experience and preferences
         data['experience_years'] = user_profile.experience_years or 0
@@ -767,8 +790,8 @@ class RecommendationEngine:
         try:
             for skill in job.skills.all():
                 job_skills.add(skill.name.lower())
-        except:
-            pass
+        except Exception:
+            logger.warning("job skills read failed", exc_info=True)
 
         matched_weight = 0.0
         total_weight = sum(s['weight'] for s in user_skills.values())

@@ -155,8 +155,8 @@ def generate_data_export(request_id):
             export_request.status = 'failed'
             export_request.error_message = str(e)
             export_request.save()
-        except:
-            pass
+        except Exception:
+            logger.warning("could not mark data export request as failed", exc_info=True)
 
 
 @shared_task

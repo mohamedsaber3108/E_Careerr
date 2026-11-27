@@ -554,6 +554,17 @@ def execute_coding_solution(request):
     if not code:
         return Response({'error': 'code is required'}, status=status.HTTP_400_BAD_REQUEST)
 
+    from apps.core.code_execution import DISABLED_MESSAGE, code_execution_enabled
+
+    if not code_execution_enabled():
+        # OD-01: user code does not run until an isolated runner exists.
+        return Response({
+            'success': False,
+            'data': None,
+            'message': DISABLED_MESSAGE,
+            'errors': {'code': 'code_execution_disabled'},
+        }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
     result = svc.execute_code(code=code, language=language, test_cases=test_cases)
     return Response({
         'success': True,
