@@ -85,6 +85,15 @@ def extract_contacts(text: str) -> dict:
     # national ID is never returned as the phone number.
     rest = _LONG_ID.sub(" ", _EMAIL.sub(" ", plain))
     for m in _PHONE.finditer(rest):
+        # An ID-like run (e.g. a spaced 14-digit national ID
+        # "2980 1011 2345 67") is never a phone to store: 14+ digits, or 12+
+        # digits without a leading + or 00 (an international phone such as
+        # +20 100 123 4567 has 12). When the CV has no phone the field stays
+        # None: the model never saw one either.
+        raw = m.group(0).strip()
+        n = len(re.sub(r"\D", "", raw))
+        if n >= 14 or (n >= 12 and not raw.startswith(("+", "00"))):
+            continue
         if _is_phone(m.group(0)):
             result["phone"] = m.group(0).strip()
             break

@@ -22,7 +22,8 @@ def test_extract_contacts_finds_first_email_and_phone():
 def test_extract_contacts_never_returns_the_national_id_as_phone():
     assert extract_contacts("ID 29801011234567 only")["phone"] is None
     assert extract_contacts("ID 29801011234567, call 0100 123 4567")["phone"] == "0100 123 4567"
-    assert extract_contacts("ID 2980 1011 2345 67")["phone"] == "2980 1011 2345 67"  # spaced ID: redacted as [phone] too
+    assert extract_contacts("ID 2980 1011 2345 67")["phone"] is None  # spaced ID is not a phone to store
+    assert extract_contacts("ID 2980 1011 2345 67, call +20 100 123 4567")["phone"] == "+20 100 123 4567"
 
 
 def test_extract_contacts_arabic_digits():
