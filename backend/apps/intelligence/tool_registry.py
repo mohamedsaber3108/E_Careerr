@@ -528,13 +528,19 @@ def _get_career_profile_or_none(user_id: Optional[int]):
 def _read_cv_text(profile) -> str:
     """CV text source of truth is `cv_parsed_data` (structured extraction),
     with a best-effort raw-file read fallback for older profiles whose CV
-    hasn't been parsed yet."""
+    hasn't been parsed yet.
+
+    The text goes to an outside AI model, so emails, phone numbers and long
+    ID numbers are redacted first, before the 5000-character cut, so a
+    number split by the cut cannot leak (CAR-017)."""
+    from apps.intelligence.pii import redact_pii
+
     if profile.cv_parsed_data and profile.cv_parsed_data.get("text"):
-        return profile.cv_parsed_data["text"][:5000]
+        return redact_pii(profile.cv_parsed_data["text"])[:5000]
     if profile.cv_file:
         try:
             with profile.cv_file.open("rb") as f:
-                return f.read().decode("utf-8", errors="ignore")[:5000]
+                return redact_pii(f.read().decode("utf-8", errors="ignore"))[:5000]
         except Exception:
             return ""
     return ""
@@ -569,6 +575,19 @@ def _cv_review(ctx: ToolContext) -> ToolResult:
     return ToolResult(text=response, sources=sources)
 
 
+# CAR-017 (UX batch 6): the CV text is redacted, so the model must not write
+# contact details or the redaction placeholders, and the user is told to add
+# them before sending.
+COVER_LETTER_CONTACT_RULE = (
+    "Do not write any contact details (e-mail, phone, address, ID number). "
+    "Never write the words [email], [phone] or [id-number] in the letter."
+)
+COVER_LETTER_CONTACT_NOTE = {
+    "en": "Add your phone and e-mail before you send.",
+    "ar": "أضف رقم هاتفك وبريدك الإلكتروني قبل الإرسال.",
+}
+
+
 @tool("cover_letter", "Generate a cover letter tailored to a specific job.")
 def _cover_letter(ctx: ToolContext) -> ToolResult:
     from apps.intelligence.career_ai import career_ai_service as bedrock_service
@@ -601,7 +620,8 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
     system_prompt = (
         "You are an expert at writing cover letters. Write one that is "
         "professional yet personal, highlights relevant skills, shows genuine "
-        "interest in the company, and stays concise (250-350 words)."
+        "interest in the company, and stays concise (250-350 words). "
+        + COVER_LETTER_CONTACT_RULE
     )
     prompt = f"Write a cover letter for:\nRole: {job_title}\nCompany: {company_name}{job_description}\n\nApplicant background:\n{cv_text[:1500]}"
 
@@ -611,7 +631,8 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
         logger.warning("tool_cover_letter_failed", error=str(exc))
         return ToolResult(text="Could not write the cover letter right now. Please try again shortly.")
 
-    return ToolResult(text=response, sources=sources)
+    note = COVER_LETTER_CONTACT_NOTE.get((getattr(ctx, "language", "") or "en")[:2], COVER_LETTER_CONTACT_NOTE["en"])
+    return ToolResult(text=f"{note}\n\n{response}", sources=sources)
 
 
 @tool("linkedin_optimizer", "Give tips to improve the user's LinkedIn profile.")
