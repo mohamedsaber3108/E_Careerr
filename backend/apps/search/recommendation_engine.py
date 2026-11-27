@@ -506,6 +506,11 @@ class RecommendationEngine:
         except Exception:
             suppressed, fb_weights = set(), {}
 
+        # C-14: no profile signal means no honest score; the page shows its
+        # "Complete your profile" empty state instead.
+        if not self._has_personal_signals(user_data, collab_signals, fb_weights):
+            return []
+
         # Get visible jobs with related data (quality_state-based - status is
         # stale for most real scraped jobs, see Job.objects.visible())
         jobs = Job.objects.visible().select_related('company').prefetch_related('skills')[:500]
@@ -576,6 +581,20 @@ class RecommendationEngine:
             item.pop('job', None)
 
         return final_recommendations
+
+    def _has_personal_signals(self, user_data, collab_signals, fb_weights) -> bool:
+        """C-14: a match score needs something about the user to match.
+
+        Without target roles, skills, locations, a salary target, years of
+        experience, saved/applied jobs or feedback, every score would come
+        from recency and neutral defaults only, which is an invented number.
+        """
+        return bool(
+            user_data.get('target_roles') or user_data.get('skills')
+            or user_data.get('target_locations') or user_data.get('target_salary_min')
+            or (user_data.get('experience_years') or 0) > 0
+            or collab_signals or fb_weights
+        )
 
     def _build_user_preference_data(self, user_profile) -> Dict[str, Any]:
         """
