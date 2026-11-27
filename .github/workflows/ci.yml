@@ -167,6 +167,8 @@ jobs:
     services:
       redis:
         image: redis:7.4-alpine
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
         ports:
           - 6380:6379
     steps:
@@ -195,13 +197,13 @@ jobs:
           AWS_EC2_METADATA_DISABLED: "true"
         run: |
           mkdir -p logs
-          echo "FIELD_ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" >> "$GITHUB_ENV"
-          export FIELD_ENCRYPTION_KEY="$(grep FIELD_ENCRYPTION_KEY "$GITHUB_ENV" | tail -1 | cut -d= -f2-)"
+          export FIELD_ENCRYPTION_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          echo "FIELD_ENCRYPTION_KEY=$FIELD_ENCRYPTION_KEY" >> "$GITHUB_ENV"
           python manage.py migrate --noinput
           # Legal texts must be ACTIVE for sign-up (Terms checkbox) and the
           # /legal/* pages; --activate-drafts is allowed because DEBUG is on.
           python manage.py seed_legal --activate-drafts
-          python manage.py seed_jobs || echo "seed_jobs failed (report only)"
+          python manage.py seed_jobs
           nohup python manage.py runserver 0.0.0.0:8000 > /tmp/backend.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:8000/health/ >/dev/null && break; sleep 2; done
           curl -fsS http://localhost:8000/health/ || (tail -50 /tmp/backend.log; exit 1)
@@ -215,10 +217,12 @@ jobs:
         run: |
           npm ci
           nohup npx vite --host 127.0.0.1 --port 5173 > /tmp/vite.log 2>&1 &
-          for i in $(seq 1 60); do curl -fsS http://localhost:5173/ >/dev/null && break; sleep 2; done
-          curl -fsS http://localhost:5173/ >/dev/null || (tail -50 /tmp/vite.log; exit 1)
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 2; done
+          curl -fsS http://127.0.0.1:5173/ >/dev/null || (tail -50 /tmp/vite.log; exit 1)
       - name: Run Playwright
         working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
         run: npx playwright test
       - name: Logs on failure
         if: failure()

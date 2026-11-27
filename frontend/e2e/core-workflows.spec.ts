@@ -68,6 +68,7 @@ test.describe("C-14 matching is honest", () => {
     await signUpIndividual(page, uniqueEmail("e2e-match"));
     await page.goto("/app/recommendations");
     await page.waitForLoadState("networkidle");
+    await expect(page.getByText(/no recommendations yet/i)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/\d+% match/i)).toHaveCount(0);
   });
 });
