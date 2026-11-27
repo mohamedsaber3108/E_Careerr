@@ -482,7 +482,8 @@ def verify_apply_urls():
                 # Run verification to check URL liveness
                 result = verification_engine.verify_job(job)
                 
-                if result.status == "expired" or not result.url_accessible:
+                url_dead = not result.url_accessible
+                if result.status == "expired" or url_dead:
                     job.is_expired = True
                     job.quality_state = 'expired'
                     expired += 1
@@ -493,6 +494,16 @@ def verify_apply_urls():
                 continue
 
             job.save(update_fields=['is_expired', 'quality_state'])
+
+            if url_dead and job.source_type == 'employer_posted':
+                # F10: tell the employer users of this company, after the save,
+                # and never let a queue error stop the check.
+                try:
+                    from apps.emails.tasks import send_dead_url_notification
+
+                    send_dead_url_notification.delay(job.id, job.direct_apply_url or job.source_url)
+                except Exception as qe:
+                    print(f"Dead-URL e-mail not queued for job {job.id}: {qe}")
         
         # Update pipeline health
         duration = (timezone.now() - start_time).total_seconds()
