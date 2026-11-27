@@ -7,7 +7,10 @@
 set -euo pipefail
 
 PROJECT_DIR="/var/www/usam"
-REPO_URL="https://github.com/mohamedsaber3108/E_Careerr.git"  # owner repo (order 010 C); never put a token in this URL
+# Owner repo (order 010 C). It is private: clone over SSH with a read-only
+# deploy key added to the repo (the live server uses the alias
+# git@github-ecareerr:mohamedsaber3108/E_Careerr.git). Never put a token in this URL.
+REPO_URL="${REPO_URL:-git@github.com:mohamedsaber3108/E_Careerr.git}"
 PYTHON_VERSION="3.12"
 DB_NAME="usam_db"
 DB_USER="usam_user"
