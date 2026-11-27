@@ -240,7 +240,7 @@ def analyze_portfolio_url(url: str) -> Dict[str, Any]:
         resp = requests.get(url, timeout=15, headers={'User-Agent': 'E-Career/1.0'})
         page_text = resp.text[:6000]
     except Exception:
-        pass
+        logger.warning("github page fetch failed", exc_info=True)
 
     try:
         from apps.intelligence.career_ai import career_ai_service
