@@ -35,7 +35,7 @@ jobs:
           # requirements.txt and requirements/base.txt list different packages
           # (e.g. typesense is only in base.txt); install both, as on the dev host.
           grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers)" requirements/base.txt > /tmp/req-base-ci.txt
-          grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers)" requirements.txt > /tmp/req-ci.txt
+          grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers|torch|torchvision)" requirements.txt > /tmp/req-ci.txt
           pip install -r /tmp/req-base-ci.txt
           pip install -r /tmp/req-ci.txt
           pip install pytest==8.2.2 pytest-django==4.8.0 pytest-cov==5.0.0 factory-boy==3.3.0
