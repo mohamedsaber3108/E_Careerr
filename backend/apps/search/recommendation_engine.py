@@ -767,8 +767,8 @@ class RecommendationEngine:
         try:
             for skill in job.skills.all():
                 job_skills.add(skill.name.lower())
-        except:
-            pass
+        except Exception:
+            logger.warning("job skills read failed", exc_info=True)
 
         matched_weight = 0.0
         total_weight = sum(s['weight'] for s in user_skills.values())

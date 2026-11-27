@@ -111,6 +111,27 @@ class SearchService:
                     raise
             raise
 
+    DEFAULT_FACETS = ["location_type", "work_arrangement", "experience_level", "employment_type"]
+
+    def get_facets(self, filters: dict | None = None, facet_fields: list[str] | None = None) -> dict:
+        """Facet counts for the job filters (used by /api/v1/search/facets/).
+
+        The view called this method, but it did not exist, so the route always
+        failed (finding F8). It reuses search_jobs, so the trust filter applies.
+        """
+        query = SearchQuery(
+            q="",
+            filters=dict(filters or {}),
+            facets=list(facet_fields or self.DEFAULT_FACETS),
+            page=1,
+            per_page=1,
+        )
+        response = self.search_jobs(query)
+        return {
+            name: [{"value": f.value, "count": f.count} for f in counts]
+            for name, counts in (response.facets or {}).items()
+        }
+
     def index_job(self, document: dict) -> bool:
         """Index one job document. Returns True only on confirmed success -
         callers (sync_job, signals) must not report success unless this

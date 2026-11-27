@@ -113,16 +113,10 @@ def test_legal_link_audit_command_json_output_is_valid():
 
 def test_legal_link_audit_command_write_md_creates_real_file(tmp_path, settings):
     call_command("seed_legal")
-    # Point the command at a scratch "repo root" by overriding BASE_DIR's
-    # parent resolution indirectly: easiest reliable check is to just run
-    # with --write-md against the real repo (the command always writes to
-    # <repo_root>/audit/LEGAL_LINK_VERIFICATION.md) and confirm it's valid
-    # markdown mentioning real content. This is acceptable because writing
-    # this one reporting artifact to its real, intended location is this
-    # command's actual purpose.
-    import pathlib
-    call_command("legal_link_audit", "--write-md")
-    md_path = pathlib.Path(settings.BASE_DIR).parent / "audit" / "LEGAL_LINK_VERIFICATION.md"
+    # Write to a scratch path so the test never rewrites the tracked report in
+    # the repo (it used to change audit/LEGAL_LINK_VERIFICATION.md on every run).
+    md_path = tmp_path / "LEGAL_LINK_VERIFICATION.md"
+    call_command("legal_link_audit", "--write-md", "--md-path", str(md_path))
     assert md_path.exists()
     content = md_path.read_text(encoding="utf-8")
     assert "Legal Link Verification" in content

@@ -1,7 +1,13 @@
 """
 Test settings — fast, in-memory, no throttling.
 """
+import os
+
 from .base import *  # noqa: F401, F403
+
+# Tests must never reach a real cloud service. On a cloud host the SDK would
+# otherwise pick up the machine's own role from the instance metadata service.
+os.environ["AWS_EC2_METADATA_DISABLED"] = "true"
 
 DEBUG = True
 ALLOWED_HOSTS = ["*"]
