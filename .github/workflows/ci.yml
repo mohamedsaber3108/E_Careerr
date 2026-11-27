@@ -184,6 +184,10 @@ jobs:
           grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers|torch|torchvision)" requirements.txt > /tmp/req-ci.txt
           pip install -r /tmp/req-base-ci.txt
           pip install -r /tmp/req-ci.txt
+          # Finding R2: config/settings/base.py uses django_redis, which is in
+          # neither requirement file (live has it installed by hand). Follow-up
+          # after PR #19 adds it to requirements.txt; until then install it here.
+          pip install django-redis==5.4.0
       - name: Start the backend (e2e settings)
         working-directory: backend
         env:
