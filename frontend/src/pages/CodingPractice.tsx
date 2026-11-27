@@ -38,6 +38,7 @@ import {
   type ExecutionResult,
   type EvaluationResult,
 } from '@/services/interviews';
+import { ApiError } from '@/services/client';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -71,6 +72,8 @@ export default function CodingPractice() {
   // Problem / editor state
   const [problem, setProblem] = useState<CodingProblem | null>(null);
   const [code, setCode] = useState('');
+  // OD-01: the server turns user code execution off until a safe runner exists.
+  const [runOff, setRunOff] = useState(false);
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
 
@@ -96,7 +99,11 @@ export default function CodingPractice() {
       setExecutionResult(data);
       setEvaluation(null);
     },
-    onError: () => {
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 503) {
+        setRunOff(true);
+        return;
+      }
       toast({ title: isAr ? 'خطأ' : 'Error', description: isAr ? 'فشل تنفيذ الكود' : 'Failed to execute code', variant: 'destructive' });
     },
   });
@@ -166,6 +173,14 @@ export default function CodingPractice() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
+          {runOff && (
+            <div role="status" className="mb-6 rounded-lg border bg-muted p-4 text-foreground">
+              {isAr
+                ? 'تشغيل الكود متوقف مؤقتًا. يمكنك كتابة الحل ومراجعته، لكن لن يتم تشغيله الآن.'
+                : 'Running code is turned off for now. You can still write and review your solution, but it will not run.'}
+            </div>
+          )}
+
           {/* Page header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold flex items-center gap-2">
@@ -380,11 +395,17 @@ export default function CodingPractice() {
                       </CardContent>
                     </Card>
 
+                    {runOff && (
+                      <p id="run-off-note" className="text-sm text-muted-foreground">
+                        {isAr ? 'تشغيل الكود متوقف مؤقتًا.' : 'Running code is turned off for now.'}
+                      </p>
+                    )}
                     {/* Action buttons */}
                     <div className="flex gap-3">
                       <Button
                         onClick={handleRun}
-                        disabled={!code.trim() || isLoading}
+                        disabled={!code.trim() || isLoading || runOff}
+                        aria-describedby={runOff ? 'run-off-note' : undefined}
                         variant="outline"
                         className="flex-1"
                       >

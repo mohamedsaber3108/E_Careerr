@@ -5,6 +5,8 @@ Phase 7a + 7b: DRF API endpoints for admin functionality.
 All views require IsAdminRole permission.
 """
 
+import logging
+
 from rest_framework import generics, serializers, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -21,6 +23,9 @@ from apps.core.pagination import StandardPagination
 # 1. SystemHealthView
 # ---------------------------------------------------------------------------
 
+
+
+logger = logging.getLogger(__name__)
 
 class SystemHealthView(APIView):
     """
@@ -1479,7 +1484,7 @@ class AdminCopilotChatView(APIView):
                     },
                 )
             except Exception:
-                pass
+                logger.warning("admin copilot usage tracking failed", exc_info=True)
 
             return Response({
                 "response": result.output,

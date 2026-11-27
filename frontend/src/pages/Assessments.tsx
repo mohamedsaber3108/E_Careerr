@@ -38,6 +38,8 @@ interface AssessmentAttempt {
   completed_at: string | null;
   score: number | null;
   passed: boolean | null;
+  // 'submitted' = coding questions wait for grading (code execution is off, OD-01)
+  status?: string;
 }
 
 interface SkillBadge {
@@ -341,6 +343,14 @@ export default function AssessmentsPage() {
                           </p>
                         </div>
                         <div className="flex items-center gap-3">
+                          {a.status === 'submitted' ? (
+                            <p role="status" className="text-sm text-muted-foreground max-w-xs text-end">
+                              {isAr
+                                ? 'أسئلة البرمجة في انتظار التصحيح. هذه ليست نتيجة رسوب.'
+                                : 'Coding questions are waiting for grading. This is not a fail.'}
+                            </p>
+                          ) : (
+                          <>
                           {a.score !== null && (
                             <div className="text-end">
                               <p className="text-2xl font-bold">{a.score}%</p>
@@ -352,6 +362,8 @@ export default function AssessmentsPage() {
                             ) : (
                               <XCircle className="h-6 w-6 text-destructive" />
                             )
+                          )}
+                          </>
                           )}
                           {!a.completed_at && (
                             <span className="text-xs px-2 py-1 rounded-full bg-warning/10 text-warning-foreground">

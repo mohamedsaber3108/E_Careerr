@@ -265,6 +265,11 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
 
+# ── User code execution (owner decision OD-01) ──────────────────────────────
+# Off until an isolated runner exists. Covers interview coding practice and
+# assessment coding questions (apps/core/code_execution.py).
+CODE_EXECUTION_ENABLED = config("CODE_EXECUTION_ENABLED", default=False, cast=bool)
+
 # ── Internationalization ─────────────────────────────────────────────────────
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
