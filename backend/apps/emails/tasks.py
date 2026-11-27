@@ -299,6 +299,14 @@ def send_dead_url_notification(job_id, url):
         # so link to the employer dashboard instead (F9).
         'job_edit_url': f"{_site()}/app/employer/dashboard",
     }
+    # UX b18: one bilingual mail (Arabic first, RTL; English under it) from
+    # files in apps/emails/templates. No language is stored per user, so the
+    # mail carries both; no DB template is needed.
+    from django.template.loader import render_to_string
+
+    subject = f"رابط التقديم لا يعمل: {job.title} | Apply link not working: {job.title}"
+    html = render_to_string("employer_url_dead.html", context)
+    text = render_to_string("employer_url_dead.txt", context)
     sent = 0
     # Verified employers only: an admin has not confirmed the others belong
     # to this company.
@@ -310,10 +318,13 @@ def send_dead_url_notification(job_id, url):
         if not user or not user.is_active:
             continue
         try:
-            success, _ = email_service.send_template_email(
-                user=user,
+            success, _ = email_service.send_email(
+                to_email=user.email,
+                subject=subject,
+                html_content=html,
+                text_content=text,
                 template_type='employer_url_dead',
-                context_data=context,
+                user=user,
             )
         except Exception:
             logger.exception("dead_url_notification failed for job %s", job_id)
@@ -321,7 +332,7 @@ def send_dead_url_notification(job_id, url):
         if success:
             sent += 1
         else:
-            logger.warning("dead_url_notification not sent to user %s (no active template?)", user.pk)
+            logger.warning("dead_url_notification not sent to user %s (no mail account free?)", user.pk)
     return sent
 
 
