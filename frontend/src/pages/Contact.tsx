@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Mail, Building2, UserRound, LifeBuoy, Send, ArrowRight, ArrowLeft } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,12 @@ export default function Contact() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [topic, setTopic] = useState(isAr ? "استفسار عام" : "General inquiry");
+  // C-50 (CAR-011): /contact?topic=quote opens the form on "Request a quote".
+  const [params] = useSearchParams();
+  const topics = isAr
+    ? ["استفسار عام", "طلب عرض سعر", "دعم فني", "أصحاب العمل والتوظيف", "الفوترة", "شراكات"]
+    : ["General inquiry", "Request a quote", "Technical support", "Employers & hiring", "Billing", "Partnerships"];
+  const [topic, setTopic] = useState(params.get("topic") === "quote" ? topics[1] : topics[0]);
   const [message, setMessage] = useState("");
 
   const mailto = () => {
@@ -136,10 +141,7 @@ export default function Contact() {
                   onChange={(e) => setTopic(e.target.value)}
                   className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-body focus:outline-none focus:ring-2 focus:ring-ring"
                 >
-                  {(isAr
-                    ? ["استفسار عام", "دعم فني", "أصحاب العمل والتوظيف", "الفوترة", "شراكات"]
-                    : ["General inquiry", "Technical support", "Employers & hiring", "Billing", "Partnerships"]
-                  ).map((t) => (
+                  {topics.map((t) => (
                     <option key={t} value={t}>{t}</option>
                   ))}
                 </select>

@@ -10,6 +10,9 @@ import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { getPublicPlans, type Plan } from "@/services/pricing";
 
+// C-50 (CAR-011): the quote request opens the contact form on that topic.
+export const QUOTE_LINK = "/contact?topic=quote";
+
 function limitLabel(v: number, isAr: boolean, unit: string, unitAr: string): string {
   if (!v || v <= 0) return isAr ? "غير محدود" : "Unlimited";
   return `${v} ${isAr ? unitAr : unit}`;
@@ -44,10 +47,15 @@ function PlanCard({ plan, isAr }: { plan: Plan; isAr: boolean }) {
             </li>
           )}
         </ul>
-        <Button asChild className="mt-auto w-full">
-          {/* No public payment provider yet — route to employer registration / contact. */}
-          <Link to="/app/employer/register">{isAr ? "ابدأ الآن" : "Get started"}</Link>
-        </Button>
+        {/* No prices yet (owner decision D3/Q14): ask for a quote, never show a number. */}
+        <div className="mt-auto flex flex-col gap-2">
+          <Button asChild className="w-full">
+            <Link to={QUOTE_LINK}>{isAr ? "اطلب عرض سعر" : "Request a quote"}</Link>
+          </Button>
+          <Button asChild variant="outline" className="w-full">
+            <Link to="/app/employer/register">{isAr ? "أنشئ حساب صاحب عمل" : "Create an employer account"}</Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
@@ -73,8 +81,8 @@ export default function Pricing() {
           title={isAr ? "باقات التوظيف" : "Hiring Plans"}
           subtitle={
             isAr
-              ? "اختر الباقة المناسبة لاحتياجات شركتك. كل الباقات قابلة للتخصيص من فريقنا."
-              : "Choose the plan that fits your hiring needs. All plans are configurable by our team."
+              ? "اختر الباقة المناسبة لاحتياجات شركتك. الأسعار حسب كل شركة: اطلب عرض سعر وسيرد فريقنا."
+              : "Choose the plan that fits your hiring needs. Prices are set per company: request a quote and our team will reply."
           }
         />
 
@@ -106,7 +114,7 @@ export default function Pricing() {
                 ? "تواصل مع فريقنا لإعداد باقة مخصصة لشركتك."
                 : "Talk to our team to set up a plan tailored to your company."}
             </p>
-            <Button asChild><Link to="/app/employer/register">{isAr ? "تواصل معنا" : "Contact us"}</Link></Button>
+            <Button asChild><Link to={QUOTE_LINK}>{isAr ? "اطلب عرض سعر" : "Request a quote"}</Link></Button>
           </div>
         )}
 
