@@ -1,0 +1,15 @@
+رابط التقديم لا يعمل
+
+رابط التقديم في وظيفتك "{{ job_title }}" لا يفتح، لذلك أوقفنا عرض الوظيفة.
+الرابط: {{ dead_url }}
+افتح لوحة صاحب العمل، ثم وظائفك، ثم هذه الوظيفة، ثم "تعديل"، وضع رابطًا يعمل:
+{{ job_edit_url }}
+
+----
+
+Apply link not working
+
+The apply link of your job "{{ job_title }}" does not open, so we stopped showing the job.
+The link: {{ dead_url }}
+Open your employer dashboard, then your jobs, then this job, then "Edit", and add a working link:
+{{ job_edit_url }}

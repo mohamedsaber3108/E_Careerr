@@ -169,7 +169,10 @@ class CareerBrainService:
         context = self.build_context(user_id)
         
         # Generate AI observations if Bedrock is available
-        ai_observations = self._generate_ai_observations(user, context)
+        # P1 (CAR-017): no contact details or national ID to the model.
+        from apps.intelligence.pii import redact_pii
+
+        ai_observations = self._generate_ai_observations(user, redact_pii(context))
         
         # Update the brain
         career_brain.skills = self._build_skills_data(user)
