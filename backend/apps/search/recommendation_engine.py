@@ -593,7 +593,10 @@ class RecommendationEngine:
             user_data.get('target_roles') or user_data.get('skills')
             or user_data.get('target_locations') or user_data.get('target_salary_min')
             or (user_data.get('experience_years') or 0) > 0
-            or collab_signals or fb_weights
+            # Only positive behaviour counts: a rejected or dismissed job
+            # alone says nothing about what the user wants.
+            or any(v > 0 for v in (collab_signals or {}).values())
+            or any(w > 0 for w in (fb_weights or {}).values())
         )
 
     def _build_user_preference_data(self, user_profile) -> Dict[str, Any]:
@@ -616,17 +619,8 @@ class RecommendationEngine:
             'target_salary_currency': 'USD',
         }
 
-        if not user_profile:
-            return data
-
-        # Target roles
-        if user_profile.target_roles:
-            data['target_roles'] = [
-                (r.get('role', '') if isinstance(r, dict) else str(r)).lower()
-                for r in user_profile.target_roles
-            ]
-
-        # Skills with proficiency levels
+        # Skills with proficiency levels. Read even without a CareerProfile
+        # row: skills can come from the CV parser or the skills page alone (C-14).
         user_skills = CareerUserSkill.objects.filter(user=self.user).select_related('skill')
         proficiency_weights = {
             'beginner': 0.4,
@@ -640,6 +634,16 @@ class RecommendationEngine:
                 'weight': weight,
                 'skill_obj': us.skill,
             }
+
+        if not user_profile:
+            return data
+
+        # Target roles
+        if user_profile.target_roles:
+            data['target_roles'] = [
+                (r.get('role', '') if isinstance(r, dict) else str(r)).lower()
+                for r in user_profile.target_roles
+            ]
 
         # Experience and preferences
         data['experience_years'] = user_profile.experience_years or 0
