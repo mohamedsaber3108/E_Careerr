@@ -46,7 +46,7 @@
                         <p><strong>Company:</strong> {{ job.company }}</p>
                         <p><strong>Location:</strong> {{ job.location }}</p>
                         <p><strong>Match Score:</strong> {{ job.match_score }}%</p>
-                        <a href="{{ platform_url }}/jobs/{{ job.id }}/">View Job &rarr;</a>
+                        <a href="{{ platform_url }}/app/jobs/{{ job.slug|default:job.id }}">View Job &rarr;</a>
                     </div>
                     {% endfor %}
                 {% else %}
@@ -85,13 +85,13 @@
             <div class="section">
                 <h2>🎯 Keep Practicing</h2>
                 <p>Practice makes perfect! Try our AI-powered interview practice to prepare for your next opportunity.</p>
-                <a href="{{ platform_url }}/interviews/start/" class="cta-button">Start Interview Practice</a>
+                <a href="{{ platform_url }}/app/interviews" class="cta-button">Start Interview Practice</a>
             </div>
         </div>
 
         <div class="footer">
             <p>&copy; 2026 E-Career Platform. All rights reserved.</p>
-            <p><a href="{{ platform_url }}/settings/notifications/">Manage email preferences</a></p>
+            <p><a href="{{ platform_url }}/app/notification-preferences">Manage email preferences</a></p>
         </div>
     </div>
 </body>

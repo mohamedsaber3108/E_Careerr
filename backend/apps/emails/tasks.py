@@ -15,6 +15,13 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
+
+def _site() -> str:
+    """Public site address for links in emails (F9; same source as PR #9)."""
+    from django.conf import settings
+
+    return settings.FRONTEND_URL.rstrip("/")
+
 @shared_task
 def send_welcome_email(user_id):
     """
@@ -118,7 +125,8 @@ def send_job_alerts():
                     'location': job.location,
                     'job_type': job.employment_type,
                     'salary_range': f"{job.salary_min or 0} - {job.salary_max or 0} {job.salary_currency}" if job.salary_min or job.salary_max else 'Not specified',
-                    'url': f"/jobs/{job.id}/"
+                    # Absolute link to the canonical route /app/jobs/:slug (F9).
+                    'url': f"{_site()}/app/jobs/{job.slug}",
                 })
             
             # Send alert if matches found
@@ -281,7 +289,9 @@ def send_dead_url_notification(employer_id, job_id, url):
             'job_title': job.title,
             'job_id': job.id,
             'dead_url': url,
-            'job_edit_url': f"/employer/jobs/{job.id}/edit/"
+            # The edit route needs the employer JobPosting id, not this Job id,
+            # so link to the employer dashboard instead (F9).
+            'job_edit_url': f"{_site()}/app/employer/dashboard",
         }
         
         success, _ = email_service.send_template_email(
@@ -420,7 +430,7 @@ def send_weekly_career_digest():
                 'matching_jobs': matching_jobs[:5],
                 'progress': progress_data,
                 'skill_tip': tip,
-                'platform_url': 'https://usam.com'
+                'platform_url': _site(),
             }
             
             success, _ = email_service.send_template_email(

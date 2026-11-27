@@ -35,7 +35,7 @@ jobs:
           # requirements.txt and requirements/base.txt list different packages
           # (e.g. typesense is only in base.txt); install both, as on the dev host.
           grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers)" requirements/base.txt > /tmp/req-base-ci.txt
-          grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers)" requirements.txt > /tmp/req-ci.txt
+          grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers|torch|torchvision)" requirements.txt > /tmp/req-ci.txt
           pip install -r /tmp/req-base-ci.txt
           pip install -r /tmp/req-ci.txt
           pip install pytest==8.2.2 pytest-django==4.8.0 pytest-cov==5.0.0 factory-boy==3.3.0
@@ -156,3 +156,84 @@ jobs:
         with:
           node-version: "22"
       - run: npm audit --prefix frontend --omit=dev --audit-level=high || true
+
+  e2e:
+    name: Browser e2e, Playwright (report only until stable)
+    # C-14/C-15/C-16 (order 011): real backend (config.settings.e2e, SQLite
+    # file + Redis service) and the Vite dev server, driven by the runner's
+    # Google Chrome (playwright.config.ts uses channel "chrome").
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    services:
+      redis:
+        image: redis:7.4-alpine
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+        ports:
+          - 6380:6379
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend (without the heavy ML stack)
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers|torch|torchvision)" requirements/base.txt > /tmp/req-base-ci.txt
+          grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers|torch|torchvision)" requirements.txt > /tmp/req-ci.txt
+          pip install -r /tmp/req-base-ci.txt
+          pip install -r /tmp/req-ci.txt
+          # Finding R2: config/settings/base.py uses django_redis, which is in
+          # neither requirement file (live has it installed by hand). Follow-up
+          # after PR #19 adds it to requirements.txt; until then install it here.
+          pip install django-redis==5.4.0
+      - name: Start the backend (e2e settings)
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.e2e
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: |
+          mkdir -p logs
+          export FIELD_ENCRYPTION_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          echo "FIELD_ENCRYPTION_KEY=$FIELD_ENCRYPTION_KEY" >> "$GITHUB_ENV"
+          python manage.py migrate --noinput
+          # Legal texts must be ACTIVE for sign-up (Terms checkbox) and the
+          # /legal/* pages; --activate-drafts is allowed because DEBUG is on.
+          python manage.py seed_legal --activate-drafts
+          python manage.py seed_jobs
+          nohup python manage.py runserver 0.0.0.0:8000 > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/health/ >/dev/null && break; sleep 2; done
+          curl -fsS http://localhost:8000/health/ || (tail -50 /tmp/backend.log; exit 1)
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start the frontend dev server
+        working-directory: frontend
+        run: |
+          npm ci
+          nohup npx vite --host 127.0.0.1 --port 5173 > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 2; done
+          curl -fsS http://127.0.0.1:5173/ >/dev/null || (tail -50 /tmp/vite.log; exit 1)
+      - name: Run Playwright
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+        run: npx playwright test
+      - name: Logs on failure
+        if: failure()
+        run: |
+          tail -80 /tmp/backend.log || true
+          tail -40 /tmp/vite.log || true
+      - uses: actions/upload-artifact@v4.4.3
+        if: always()
+        with:
+          name: e2e-results
+          path: |
+            frontend/e2e-results.json
+            frontend/test-results/
+          retention-days: 7
