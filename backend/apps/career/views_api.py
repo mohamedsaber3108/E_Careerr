@@ -271,7 +271,7 @@ class TalentScoreDetailView(APIView):
                 ScoringEngine(request.user).calculate_and_save()
                 ts.refresh_from_db()
             except Exception:
-                pass
+                logger.warning("talent score recalculation failed", exc_info=True)
         serializer = TalentScoreSerializer(ts)
         return Response(_ok(serializer.data))
 
