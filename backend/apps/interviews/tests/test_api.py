@@ -161,8 +161,11 @@ class TestInterviewCodingAPI:
         assert response.data["success"] is True
         assert "problem" in response.data["data"] or "title" in response.data["data"]
 
-    def test_submit_coding_solution(self, auth_client, user):
-        """Test submitting a coding solution."""
+    def test_submit_coding_solution(self, auth_client, user, settings, monkeypatch):
+        """Test submitting a coding solution (runner enabled and mocked: no network)."""
+        settings.CODE_EXECUTION_ENABLED = True
+        fake = {"status_id": 3, "status_description": "Accepted", "stdout": "[0, 1]", "stderr": ""}
+        monkeypatch.setattr("apps.interviews.coding_service._execute_piston", lambda *a, **k: fake)
         url = reverse("interviews:coding-problem")
         response = auth_client.post(url, {
             "difficulty": "medium",

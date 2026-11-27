@@ -22,8 +22,11 @@ WORKDIR /app
 
 # Install Python dependencies
 COPY requirements.txt .
+COPY requirements/torch-cpu.txt requirements/torch-cpu.txt
+# CPU-only torch first, from its own index (T-CPU-01), then the rest from PyPI.
 RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
+    pip install --no-cache-dir -r requirements/torch-cpu.txt && \
+    pip install --no-cache-dir -r requirements.txt
 
 # Copy project
 COPY . .

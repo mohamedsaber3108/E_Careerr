@@ -195,7 +195,7 @@ class CandidateRankingService:
             if career_brain and career_brain.skills:
                 profile['skills'] = career_brain.skills
         except Exception:
-            pass
+            logger.warning("candidate skills read failed", exc_info=True)
         
         # Get skills from CareerUserSkill
         user_skills = CareerUserSkill.objects.filter(user=candidate)
