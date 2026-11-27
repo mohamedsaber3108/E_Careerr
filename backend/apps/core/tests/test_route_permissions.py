@@ -8,7 +8,7 @@ answers 200 to a non-admin is a P0 finding.
 Two known gaps are recorded as strict xfail tests, so CI stays green while
 the gap is visible, and the test turns red (XPASS) the day it is fixed and the
 marker must be removed:
-  * N1: monitoring routes are AllowAny (owner question Q22).
+  * N1: monitoring routes were AllowAny; admin-only since OD-17 A (PR #12).
   * A-01: Django admin trusts any is_staff user, even without role="admin".
 """
 import re
@@ -124,7 +124,7 @@ MONITORING_PRIVATE = [
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason="N1: monitoring routes are AllowAny; fix waits for owner Q22")
+# N1 fixed by OD-17 A (PR #12): monitoring routes are admin-only.
 @pytest.mark.parametrize("url", MONITORING_PRIVATE)
 def test_monitoring_internals_need_auth(url):
     resp = APIClient().get(url)
@@ -132,9 +132,10 @@ def test_monitoring_internals_need_auth(url):
 
 
 @pytest.mark.django_db
-def test_monitoring_bare_health_stays_public():
-    resp = APIClient().get("/api/v1/monitoring/health/")
-    assert resp.status_code in (200, 503)
+def test_monitoring_bare_health_is_admin_only_and_root_health_is_public():
+    # OD-17 A (PR #12): every monitoring route is admin-only; uptime monitors use /health/.
+    assert APIClient().get("/api/v1/monitoring/health/").status_code in (401, 403)
+    assert APIClient().get("/health/").status_code in (200, 503)
 
 
 @pytest.mark.django_db
