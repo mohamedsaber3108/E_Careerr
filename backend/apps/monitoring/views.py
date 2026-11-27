@@ -1,17 +1,23 @@
 """
 Monitoring & Observability Views
+
+Owner decision OD-17 (2026-11-26): all 8 routes are admin-only (role=admin,
+like the admin API). Public liveness stays at /health/ (apps/core/views.py).
 """
+import logging
 import os
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from apps.core.permissions import IsAdminRole
 from rest_framework.response import Response
 from rest_framework import status
 
 from apps.core.monitoring_service import get_monitoring_service
 
+logger = logging.getLogger(__name__)
+
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def health_check(request):
     """
     Health check endpoint — performs real DB and Redis connectivity checks.
@@ -27,8 +33,9 @@ def health_check(request):
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
         components["database"] = "healthy"
-    except Exception as e:
-        components["database"] = f"unhealthy: {str(e)[:100]}"
+    except Exception:
+        logger.warning("monitoring health: database check failed", exc_info=True)
+        components["database"] = "unhealthy"
         all_healthy = False
 
     try:
@@ -36,8 +43,9 @@ def health_check(request):
         r = _redis.from_url(os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0'))
         r.ping()
         components["redis"] = "healthy"
-    except Exception as e:
-        components["redis"] = f"unhealthy: {str(e)[:100]}"
+    except Exception:
+        logger.warning("monitoring health: redis check failed", exc_info=True)
+        components["redis"] = "unhealthy"
         all_healthy = False
 
     http_status = status.HTTP_200_OK if all_healthy else status.HTTP_503_SERVICE_UNAVAILABLE
@@ -50,7 +58,7 @@ def health_check(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def detailed_health_check(request):
     """
     Detailed health check endpoint.
@@ -94,7 +102,7 @@ def detailed_health_check(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def metrics(request):
     """
     Metrics endpoint — returns real accumulated metrics from the singleton.
@@ -106,7 +114,7 @@ def metrics(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def sentry_test(request):
     """
     Sentry test endpoint.
@@ -127,7 +135,7 @@ def sentry_test(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def health_history(request):
     """
     Get health check history.
@@ -144,7 +152,7 @@ def health_history(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def metrics_history(request):
     """
     Get performance metrics history.
@@ -161,7 +169,7 @@ def metrics_history(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def error_logs(request):
     """
     Get error logs.
@@ -178,7 +186,7 @@ def error_logs(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def uptime_records(request):
     """
     Get uptime records.
