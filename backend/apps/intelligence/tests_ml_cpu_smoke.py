@@ -7,6 +7,8 @@ the ML stack works with no GPU and no nvidia/triton packages.
 - Import tests run when torch is installed (the full requirements); else skip.
 - Run tests load real models (downloaded on first use), so they run only with
   RUN_ML_SMOKE=1, for the deploy check on a new venv (RUNBOOK-T-CPU-01).
+- With RUN_ML_SMOKE=1 nothing may skip: a missing ML package is a failure, so
+  the deploy check cannot pass on a half-installed venv.
 """
 import importlib
 import importlib.metadata as md
@@ -47,6 +49,8 @@ def test_ml_module_imports(module):
     try:
         md.version(dist)
     except md.PackageNotFoundError:
+        if os.environ.get("RUN_ML_SMOKE") == "1":
+            pytest.fail(f"{dist} is not installed; the deploy venv needs it")
         # e.g. bertopic needs hdbscan, which has no wheel for every platform.
         pytest.skip(f"{dist} not installed in this venv")
     importlib.import_module(module)
@@ -126,7 +130,18 @@ def test_esco_embedding_model_runs_on_cpu():
 
 
 @run_ml
-def test_bertopic_builds_on_cpu():
-    BERTopic = pytest.importorskip("bertopic").BERTopic
+def test_bertopic_fits_on_cpu():
+    # apps/intelligence/trend_detection.py: BERTopic embeds with
+    # sentence-transformers (torch). Fit a tiny corpus with a small model.
+    from bertopic import BERTopic
+    from sentence_transformers import SentenceTransformer
 
-    BERTopic(language="multilingual", min_topic_size=10, nr_topics="auto", verbose=False)
+    model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
+    docs = (
+        [f"Python developer job {i} with Django and REST APIs" for i in range(20)]
+        + [f"Nurse position {i} in a Cairo hospital, night shifts" for i in range(20)]
+    )
+    topic_model = BERTopic(embedding_model=model, min_topic_size=5, verbose=False)
+    topics, _ = topic_model.fit_transform(docs)
+    assert len(topics) == len(docs)
+    assert str(model.device) == "cpu"

@@ -44,11 +44,10 @@ boto3==1.34.0
 pydantic-ai-slim==2.35.3
 mcp==1.9.0
 
-# CPU-only torch (T-CPU-01). The servers have no GPU, and the default PyPI
-# torch wheels pull about 3.4G of nvidia-* and triton packages. docling,
-# easyocr, sentence-transformers and bertopic use torch; pin the CPU builds of
-# the versions the production venv runs (requirements/ml.txt).
---extra-index-url https://download.pytorch.org/whl/cpu
+# CPU-only torch (T-CPU-01): install requirements/torch-cpu.txt FIRST.
+# docling, easyocr, sentence-transformers and bertopic use torch. PyPI has no
+# "+cpu" build, so these two lines fail on purpose if that step was skipped,
+# instead of silently pulling the GPU build with nvidia-* and triton.
 torch==2.13.0+cpu
 torchvision==0.28.0+cpu
 
