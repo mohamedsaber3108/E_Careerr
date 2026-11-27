@@ -96,6 +96,14 @@ class AssessmentAttemptSerializer(serializers.ModelSerializer):
     
     user_email = serializers.EmailField(source='user.email', read_only=True)
     assessment_title = serializers.CharField(source='assessment.title', read_only=True)
+    # OD-01 (UX judge, PR #11): an attempt whose coding questions wait for
+    # grading has no pass/fail yet, so the API sends null, not false.
+    passed = serializers.SerializerMethodField()
+
+    def get_passed(self, obj):
+        if obj.status == 'submitted':
+            return None
+        return obj.passed
     
     class Meta:
         model = AssessmentAttempt

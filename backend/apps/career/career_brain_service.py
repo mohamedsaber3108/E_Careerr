@@ -72,7 +72,7 @@ class CareerBrainService:
             if career_profile.experience_years:
                 context_parts.append(f"سنوات الخبرة: {career_profile.experience_years}")
         except Exception:
-            pass
+            logger.warning("career profile context build failed", exc_info=True)
         
         # 2. Skills with proficiency levels
         user_skills = CareerUserSkill.objects.filter(user=user, verified=True)[:15]
