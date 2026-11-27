@@ -123,8 +123,10 @@ class RashidService:
                         # Previously this printed len(exps[:2]) as "years", so every user with
                         # two or more roles was described as having "2 years" (audit CAR-018).
                         # Report the roles themselves; never invent a years figure.
+                        # Titles come from CV text: force str, one line, at most
+                        # 60 characters before they enter the prompt (J2-1).
                         roles = [
-                            (e.get("title") or e.get("role") or "").strip()
+                            " ".join(str(e.get("title") or e.get("role") or "").split())[:60]
                             for e in exps[:3]
                             if isinstance(e, dict)
                         ]
