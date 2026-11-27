@@ -81,7 +81,10 @@ def extract_contacts(text: str) -> dict:
     m = _EMAIL.search(plain)
     if m:
         result["email"] = m.group(0)
-    for m in _PHONE.finditer(plain):
+    # Same order as redact_pii: e-mails and long ID runs go first, so a
+    # national ID is never returned as the phone number.
+    rest = _LONG_ID.sub(" ", _EMAIL.sub(" ", plain))
+    for m in _PHONE.finditer(rest):
         if _is_phone(m.group(0)):
             result["phone"] = m.group(0).strip()
             break

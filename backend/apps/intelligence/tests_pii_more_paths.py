@@ -19,6 +19,16 @@ def test_extract_contacts_finds_first_email_and_phone():
     assert extract_contacts("") == {"email": None, "phone": None}
 
 
+def test_extract_contacts_never_returns_the_national_id_as_phone():
+    assert extract_contacts("ID 29801011234567 only")["phone"] is None
+    assert extract_contacts("ID 29801011234567, call 0100 123 4567")["phone"] == "0100 123 4567"
+    assert extract_contacts("ID 2980 1011 2345 67")["phone"] == "2980 1011 2345 67"  # spaced ID: redacted as [phone] too
+
+
+def test_extract_contacts_arabic_digits():
+    assert extract_contacts("هاتف ٠١٠٠١٢٣٤٥٦٧")["phone"] == "01001234567"
+
+
 def test_redact_still_matches_round_two_behaviour():
     assert redact_pii("2010 12 34 56 78") == "[phone]"
     assert redact_pii("Acme 2019-01 - 2023-05") == "Acme 2019-01 - 2023-05"
@@ -40,6 +50,15 @@ def test_career_ai_parse_cv_redacts_and_fills_contacts_locally():
     _assert_clean(invoke.call_args.kwargs.get("prompt", "") + str(invoke.call_args.args))
     assert parsed["personal"]["email"] == "sara.ali@example.com"
     assert parsed["personal"]["phone"] == "+20 100 123 4567"
+
+
+def test_career_ai_parse_cv_adds_contacts_when_model_omits_personal():
+    from apps.intelligence.career_ai import career_ai_service
+
+    with patch.object(type(career_ai_service), "is_available", new=True, create=True), \
+            patch.object(career_ai_service, "invoke_model", return_value='{"skills": {}}'):
+        parsed = career_ai_service.parse_cv(CV)
+    assert parsed["personal"] == {"email": "sara.ali@example.com", "phone": "+20 100 123 4567"}
 
 
 def test_analyze_cv_document_redacts_and_fills_contacts_locally():

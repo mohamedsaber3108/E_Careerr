@@ -184,8 +184,10 @@ Return ONLY the JSON object, no additional text."""
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
             parsed = json.loads(json_str)
-            personal = parsed.get("personal")
-            if isinstance(personal, dict):
+            if isinstance(parsed, dict):
+                personal = parsed.get("personal")
+                if not isinstance(personal, dict):
+                    personal = parsed["personal"] = {}
                 personal["email"] = contacts["email"]
                 personal["phone"] = contacts["phone"]
             return parsed
