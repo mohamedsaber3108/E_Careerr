@@ -248,12 +248,7 @@ Provide match score and detailed analysis."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            parsed = json.loads(json_str)
-            personal = parsed.get("personal")
-            if isinstance(personal, dict):
-                personal["email"] = contacts["email"]
-                personal["phone"] = contacts["phone"]
-            return parsed
+            return json.loads(json_str)
 
         except Exception as e:
             logger.error(f"Error calculating match score: {e}")
@@ -342,12 +337,7 @@ Provide salary guidance with reasoning and negotiation tips."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            parsed = json.loads(json_str)
-            personal = parsed.get("personal")
-            if isinstance(personal, dict):
-                personal["email"] = contacts["email"]
-                personal["phone"] = contacts["phone"]
-            return parsed
+            return json.loads(json_str)
 
         except Exception as e:
             logger.error(f"Error calculating salary guidance: {e}")
@@ -427,12 +417,7 @@ Return ONLY the JSON object."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            parsed = json.loads(json_str)
-            personal = parsed.get("personal")
-            if isinstance(personal, dict):
-                personal["email"] = contacts["email"]
-                personal["phone"] = contacts["phone"]
-            return parsed
+            return json.loads(json_str)
 
         except Exception as e:
             logger.error(f"Error generating interview questions: {e}")
@@ -559,12 +544,7 @@ Provide rankings with detailed explanations."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            parsed = json.loads(json_str)
-            personal = parsed.get("personal")
-            if isinstance(personal, dict):
-                personal["email"] = contacts["email"]
-                personal["phone"] = contacts["phone"]
-            return parsed
+            return json.loads(json_str)
 
         except Exception as e:
             logger.error(f"Error ranking candidates: {e}")
