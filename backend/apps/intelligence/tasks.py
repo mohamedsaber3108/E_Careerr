@@ -150,10 +150,15 @@ def analyze_cv_document(file_path: str, user_id: int):
         model_selection = select_model(TaskType.CV_PARSING, QualityLevel.BALANCED)
         service = get_ai_service()
 
+        # P1 (CAR-017): redact before the cut; contacts come from the
+        # original text locally, never from the model.
+        from apps.intelligence.pii import extract_contacts, redact_pii
+
+        contacts = extract_contacts(doc_result.text)
         extraction_prompt = f"""Extract structured information from this CV/resume text.
 
 CV TEXT:
-{doc_result.text[:6000]}
+{redact_pii(doc_result.text)[:6000]}
 
 Return a JSON object with these fields:
 {{
@@ -191,6 +196,9 @@ Return ONLY valid JSON, no other text."""
             if content.startswith("```"):
                 content = content.split("\n", 1)[1].rsplit("```", 1)[0]
             parsed_data = json.loads(content)
+            if isinstance(parsed_data, dict):
+                parsed_data["email"] = contacts["email"]
+                parsed_data["phone"] = contacts["phone"]
         except json.JSONDecodeError:
             parsed_data = {"raw_text": doc_result.text[:3000], "parse_error": True}
 

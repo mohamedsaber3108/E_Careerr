@@ -160,9 +160,14 @@ Important:
 - Infer information only when clearly evident
 """
 
+        # P1 (CAR-017): the model sees redacted text; contact fields are
+        # filled from the original text locally after the parse.
+        from apps.intelligence.pii import extract_contacts, redact_pii
+
+        contacts = extract_contacts(cv_text)
         prompt = f"""Parse this CV and extract structured information:
 
-{cv_text}
+{redact_pii(cv_text)}
 
 Return ONLY the JSON object, no additional text."""
 
@@ -178,7 +183,12 @@ Return ONLY the JSON object, no additional text."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            return json.loads(json_str)
+            parsed = json.loads(json_str)
+            personal = parsed.get("personal")
+            if isinstance(personal, dict):
+                personal["email"] = contacts["email"]
+                personal["phone"] = contacts["phone"]
+            return parsed
 
         except json.JSONDecodeError as e:
             logger.error(f"Failed to parse JSON from AI response: {e}")
@@ -238,7 +248,12 @@ Provide match score and detailed analysis."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            return json.loads(json_str)
+            parsed = json.loads(json_str)
+            personal = parsed.get("personal")
+            if isinstance(personal, dict):
+                personal["email"] = contacts["email"]
+                personal["phone"] = contacts["phone"]
+            return parsed
 
         except Exception as e:
             logger.error(f"Error calculating match score: {e}")
@@ -327,7 +342,12 @@ Provide salary guidance with reasoning and negotiation tips."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            return json.loads(json_str)
+            parsed = json.loads(json_str)
+            personal = parsed.get("personal")
+            if isinstance(personal, dict):
+                personal["email"] = contacts["email"]
+                personal["phone"] = contacts["phone"]
+            return parsed
 
         except Exception as e:
             logger.error(f"Error calculating salary guidance: {e}")
@@ -407,7 +427,12 @@ Return ONLY the JSON object."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            return json.loads(json_str)
+            parsed = json.loads(json_str)
+            personal = parsed.get("personal")
+            if isinstance(personal, dict):
+                personal["email"] = contacts["email"]
+                personal["phone"] = contacts["phone"]
+            return parsed
 
         except Exception as e:
             logger.error(f"Error generating interview questions: {e}")
@@ -534,7 +559,12 @@ Provide rankings with detailed explanations."""
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
             json_str = response[json_start:json_end]
-            return json.loads(json_str)
+            parsed = json.loads(json_str)
+            personal = parsed.get("personal")
+            if isinstance(personal, dict):
+                personal["email"] = contacts["email"]
+                personal["phone"] = contacts["phone"]
+            return parsed
 
         except Exception as e:
             logger.error(f"Error ranking candidates: {e}")
