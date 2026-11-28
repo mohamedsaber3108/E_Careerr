@@ -5,3 +5,10 @@ class CoreConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.core"
     verbose_name = "Core"
+
+    def ready(self):
+        # A-01: the Django admin site asks the permission catalogue, so a
+        # user with is_staff but no admin role cannot open it.
+        from django.contrib import admin
+        from apps.core.rbac import admin_site_has_permission
+        admin.site.has_permission = admin_site_has_permission
