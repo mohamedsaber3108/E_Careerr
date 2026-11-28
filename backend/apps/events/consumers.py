@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import structlog
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.db.models import Count, Avg, Sum
 from django.utils import timezone
+
+if TYPE_CHECKING:  # type hints only; the real import stays inside the method
+    from apps.career.models import CareerBrain
 
 logger = structlog.get_logger()
 
