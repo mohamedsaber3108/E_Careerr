@@ -90,9 +90,7 @@ def test_non_admin_role_is_refused(role, url, method):
 
 
 STAFF_GAP = {
-    # jobs/template_views.py: JobTemplateDownloadView uses DRF IsAdminUser
-    # (is_staff), not IsAdminRole. Low risk (a CSV template) but inconsistent.
-    # F1 fixed by A-01 (B7a): JobTemplateDownloadView uses HasAdminPermission("jobs.import").
+    # Empty: F1 was fixed by A-01 (B7a), the template view now asks HasAdminPermission("jobs.import").
 }
 STAFF_CASES = [
     pytest.param(u, marks=pytest.mark.xfail(strict=True, reason=STAFF_GAP[u])) if u in STAFF_GAP else u

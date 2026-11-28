@@ -97,6 +97,9 @@ def HasAdminPermission(code: str):
     return _HasAdminPermission
 
 
+# Any later screen or API that creates or deletes AdminRoleAssignment rows
+# must require "roles.manage" (Super Admin only) and write an audit row (A-02).
+
 def admin_site_has_permission(request) -> bool:
     """Django admin gate: `is_staff` alone is not enough (A-01)."""
     user = request.user

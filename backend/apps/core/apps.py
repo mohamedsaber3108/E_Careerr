@@ -8,7 +8,9 @@ class CoreConfig(AppConfig):
 
     def ready(self):
         # A-01: the Django admin site asks the permission catalogue, so a
-        # user with is_staff but no admin role cannot open it.
+        # user with is_staff but no admin role cannot open it. This covers
+        # the default `admin.site` only (the one config/urls.py mounts); a
+        # second AdminSite would need the same gate.
         from django.contrib import admin
         from apps.core.rbac import admin_site_has_permission
         admin.site.has_permission = admin_site_has_permission

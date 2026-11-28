@@ -8,6 +8,7 @@ from apps.core import rbac
 from apps.core.models import AdminRoleAssignment
 
 User = get_user_model()
+ADMIN_PATH = "/" + settings.ADMIN_URL.lstrip("/")
 
 
 def _user(email, role="jobseeker", staff=False, superuser=False):
@@ -59,6 +60,14 @@ def test_assignment_gives_only_that_bundle():
 
 
 @pytest.mark.django_db
+def test_unknown_role_string_in_a_row_gives_nothing():
+    u = _user("a01-bogus@example.test", staff=True)
+    AdminRoleAssignment.objects.create(user=u, role="root")
+    assert rbac.user_roles(u) == set()
+    assert rbac.user_permissions(u) == set()
+
+
+@pytest.mark.django_db
 def test_inactive_user_holds_nothing():
     u = _user("a01-off@example.test", role="admin")
     u.is_active = False
@@ -67,10 +76,12 @@ def test_inactive_user_holds_nothing():
 
 
 @pytest.mark.django_db
-def test_staff_without_role_cannot_open_django_admin(client):
+def test_staff_without_role_is_sent_to_the_admin_login(client):
     u = _user("a01-staff@example.test", staff=True)
     client.force_login(u)
-    assert client.get("/" + settings.ADMIN_URL.lstrip("/")).status_code != 200
+    resp = client.get(ADMIN_PATH)
+    assert resp.status_code == 302
+    assert "login" in resp["Location"]
 
 
 @pytest.mark.django_db
@@ -78,9 +89,17 @@ def test_admin_role_staff_passes_the_django_admin_gate(rf):
     # The gate itself; the admin page render needs collected static files,
     # which the test settings do not build.
     u = _user("a01-staffadmin@example.test", role="admin", staff=True)
-    request = rf.get("/" + settings.ADMIN_URL.lstrip("/"))
+    request = rf.get(ADMIN_PATH)
     request.user = u
     assert rbac.admin_site_has_permission(request) is True
+
+
+@pytest.mark.django_db
+def test_admin_role_without_is_staff_cannot_open_django_admin(rf):
+    u = _user("a01-nostaff@example.test", role="admin", staff=False)
+    request = rf.get(ADMIN_PATH)
+    request.user = u
+    assert rbac.admin_site_has_permission(request) is False
 
 
 @pytest.mark.django_db
