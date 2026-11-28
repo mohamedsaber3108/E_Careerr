@@ -5,7 +5,8 @@ import io
 from datetime import date
 from django.http import HttpResponse
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAdminUser
+
+from apps.core.rbac import HasAdminPermission
 
 
 SAMPLE_ROWS = [
@@ -58,7 +59,8 @@ HEADERS = [
 
 
 class JobTemplateDownloadView(APIView):
-    permission_classes = [IsAdminUser]
+    # F1 / A-01: role decides, not is_staff.
+    permission_classes = [HasAdminPermission("jobs.import")]
 
     def get(self, request):
         fmt = request.query_params.get("format", "csv").lower()

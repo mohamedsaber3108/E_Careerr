@@ -90,9 +90,7 @@ def test_non_admin_role_is_refused(role, url, method):
 
 
 STAFF_GAP = {
-    # jobs/template_views.py: JobTemplateDownloadView uses DRF IsAdminUser
-    # (is_staff), not IsAdminRole. Low risk (a CSV template) but inconsistent.
-    "/api/v1/admin-api/jobs/template/": "F1: JobTemplateDownloadView uses IsAdminUser (is_staff)",
+    # Empty: F1 was fixed by A-01 (B7a), the template view now asks HasAdminPermission("jobs.import").
 }
 STAFF_CASES = [
     pytest.param(u, marks=pytest.mark.xfail(strict=True, reason=STAFF_GAP[u])) if u in STAFF_GAP else u
@@ -139,7 +137,7 @@ def test_monitoring_bare_health_is_admin_only_and_root_health_is_public():
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason="A-01: Django admin trusts is_staff without role=admin")
+# A-01 fixed (B7a): the Django admin site asks the permission catalogue.
 def test_django_admin_refuses_staff_without_admin_role(client):
     from django.contrib.auth import get_user_model
 
