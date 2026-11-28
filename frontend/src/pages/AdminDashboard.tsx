@@ -1574,7 +1574,7 @@ export default function AdminDashboard() {
   };
   const [tableSearch, setTableSearch] = useState("");
 
-  const { stats, charts, isLoading: statsLoading, reload: reloadStats } = useAdminStats();
+  const { stats, charts, isLoading: statsLoading, error: statsError, reload: reloadStats } = useAdminStats();
   const { flags, isLoading: flagsLoading, toggleFlag } = useFeatureFlags();
 
   // Activity logs state
@@ -1589,7 +1589,7 @@ export default function AdminDashboard() {
   }, [activeTab]);
 
   const kpis = [
-    { label: "Total Jobs", value: stats?.total_jobs ?? "—", trend: `+${stats?.jobs_this_week ?? 0} this week`, icon: Briefcase, up: true },
+    { label: "Total Jobs", value: stats?.total_jobs ?? "—", trend: stats ? `+${stats.jobs_this_week} this week` : "", icon: Briefcase, up: true },
     { label: "Pending Review", value: stats?.pending_review ?? "—", trend: "", icon: Search, up: null },
     { label: "Active Sources", value: stats?.active_sources ?? "—", trend: "", icon: Link2, up: null },
     { label: "Total Users", value: stats?.total_users ?? "—", trend: "", icon: Users, up: null },
@@ -1760,6 +1760,18 @@ export default function AdminDashboard() {
           {/* OVERVIEW */}
           {activeTab === "overview" && (
             <div className="space-y-6">
+              {statsError && !statsLoading && (
+                <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-body">
+                  <span>
+                    {isAr
+                      ? "تعذّر تحميل الأرقام. القيم المعروضة غير متاحة، وليست صفرًا."
+                      : "Could not load the numbers. Values show as — (unknown), not 0."}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={reloadStats}>
+                    {isAr ? "إعادة المحاولة" : "Retry"}
+                  </Button>
+                </div>
+              )}
               {statsLoading ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

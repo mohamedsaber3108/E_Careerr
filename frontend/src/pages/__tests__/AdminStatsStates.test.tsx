@@ -1,0 +1,65 @@
+/**
+ * CAR-ADM-01: a failed admin stats query never shows 0. The overview shows
+ * "—" for every number and an error line with Retry.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import AdminDashboard from "../AdminDashboard";
+
+const mocks = vi.hoisted(() => ({ reload: vi.fn(), state: { error: "boom" as string | null } }));
+
+vi.mock("@/hooks/use-admin-stats", () => ({
+  useAdminStats: () => ({
+    stats: mocks.state.error ? null : { total_jobs: 12, pending_review: 1, active_sources: 2, total_saves: 3, total_clicks: 4, total_views: 5, total_users: 6, jobs_this_week: 7 },
+    charts: { jobs_by_industry: [], jobs_by_source: [] },
+    isLoading: false,
+    error: mocks.state.error,
+    reload: mocks.reload,
+  }),
+  fetchActivityLogs: vi.fn().mockResolvedValue([]),
+}));
+vi.mock("@/hooks/use-feature-flags", () => ({
+  useFeatureFlags: () => ({ flags: [], isLoading: false, toggleFlag: vi.fn(), isEnabled: () => false, reload: vi.fn() }),
+}));
+vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: "en", dir: "ltr" }) }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("@/components/admin/AdminAlertsBanner", () => ({ AdminAlertsBanner: () => null }));
+vi.mock("@/services/client", () => ({ apiRequest: vi.fn().mockResolvedValue({}) }));
+
+function renderOverview() {
+  return render(
+    <MemoryRouter initialEntries={["/admin"]}>
+      <AdminDashboard />
+    </MemoryRouter>,
+  );
+}
+
+describe("Admin overview numbers (CAR-ADM-01)", () => {
+  beforeEach(() => { mocks.reload.mockClear(); mocks.state.error = "boom"; });
+
+  it("shows — and an error line, never 0, when the stats query fails", () => {
+    renderOverview();
+    expect(screen.getByRole("alert").textContent).toMatch(/could not load the numbers/i);
+    for (const label of ["Total Jobs", "Pending Review", "Total Users", "Job Views"]) {
+      const card = screen.getByText(label).parentElement as HTMLElement;
+      expect(card.textContent).toContain("—");
+      expect(card.textContent).not.toMatch(/(^|[^0-9])0([^0-9]|$)/);
+    }
+    expect(screen.queryByText(/\+0 this week/)).toBeNull();
+  });
+
+  it("Retry reloads the numbers", () => {
+    renderOverview();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(mocks.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the real numbers and no error line when the query works", () => {
+    mocks.state.error = null;
+    renderOverview();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText("+7 this week")).toBeInTheDocument();
+  });
+});
