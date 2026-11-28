@@ -1,12 +1,13 @@
 from django.urls import path
 
-from . import views, admin_views
+from . import views, admin_views, mpgs_views
 
 app_name = "payments"
 
 urlpatterns = [
     path("packages/", views.PackageListView.as_view(), name="packages"),
     path("checkout/", views.CheckoutView.as_view(), name="checkout"),
+    path("mpgs/session/", mpgs_views.MpgsSessionView.as_view(), name="mpgs-session"),
     path("orders/<str:reference>/", views.OrderStatusView.as_view(), name="order-status"),
     path("transactions/", views.transaction_history, name="transactions"),
     path("wallet/", views.wallet_view, name="wallet"),

@@ -165,6 +165,17 @@ class AlexBankProvider(PaymentProvider):
             )
         return cfg
 
+    # ── MPGS Hosted Checkout (P1). Config comes from MPGS_* settings. ──
+    def create_checkout_session(self, order):
+        """Create a Hosted Checkout session for a server-side Order."""
+        from .mpgs_operations import create_checkout_session
+        return create_checkout_session(order)
+
+    def retrieve_order(self, order_id: str):
+        """Fetch the order from the gateway: the only proof of payment."""
+        from .mpgs_operations import retrieve_order
+        return retrieve_order(order_id)
+
     # ── Money operations (blocked until the real contract is supplied) ──
     def create_payment(self, *, amount, currency, reference, metadata=None):
         self._require_credentials()
