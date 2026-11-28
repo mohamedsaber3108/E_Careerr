@@ -1826,7 +1826,7 @@ export default function AdminDashboard() {
                               })}
                             </div>
                           ) : (
-                            <p className="text-caption text-muted-foreground">No data yet</p>
+                            <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : "No data yet"}</p>
                           )}
                         </CardContent>
                       </Card>
@@ -1856,7 +1856,7 @@ export default function AdminDashboard() {
                               })}
                             </div>
                           ) : (
-                            <p className="text-caption text-muted-foreground">No data yet</p>
+                            <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : "No data yet"}</p>
                           )}
                         </CardContent>
                       </Card>
@@ -1887,7 +1887,7 @@ export default function AdminDashboard() {
                               ))}
                             </div>
                           ) : (
-                            <p className="text-caption text-muted-foreground">No activity logged yet</p>
+                            <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : "No activity logged yet"}</p>
                           )}
                         </CardContent>
                       </Card>

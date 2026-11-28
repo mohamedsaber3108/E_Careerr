@@ -1,13 +1,17 @@
 /**
  * CAR-ADM-01: a failed admin stats query never shows 0. The overview shows
- * "—" for every number and an error line with Retry.
+ * "—" for every number, "Not available" in the charts, and an error line
+ * with Retry (EN and AR).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AdminDashboard from "../AdminDashboard";
 
-const mocks = vi.hoisted(() => ({ reload: vi.fn(), state: { error: "boom" as string | null } }));
+const mocks = vi.hoisted(() => ({
+  reload: vi.fn(),
+  state: { error: "boom" as string | null, lang: "en" as "en" | "ar" },
+}));
 
 vi.mock("@/hooks/use-admin-stats", () => ({
   useAdminStats: () => ({
@@ -22,7 +26,9 @@ vi.mock("@/hooks/use-admin-stats", () => ({
 vi.mock("@/hooks/use-feature-flags", () => ({
   useFeatureFlags: () => ({ flags: [], isLoading: false, toggleFlag: vi.fn(), isEnabled: () => false, reload: vi.fn() }),
 }));
-vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: "en", dir: "ltr" }) }));
+vi.mock("@/hooks/use-theme", () => ({
+  useTheme: () => ({ lang: mocks.state.lang, dir: mocks.state.lang === "ar" ? "rtl" : "ltr" }),
+}));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/components/admin/AdminAlertsBanner", () => ({ AdminAlertsBanner: () => null }));
 vi.mock("@/services/client", () => ({ apiRequest: vi.fn().mockResolvedValue({}) }));
@@ -36,7 +42,11 @@ function renderOverview() {
 }
 
 describe("Admin overview numbers (CAR-ADM-01)", () => {
-  beforeEach(() => { mocks.reload.mockClear(); mocks.state.error = "boom"; });
+  beforeEach(() => {
+    mocks.reload.mockClear();
+    mocks.state.error = "boom";
+    mocks.state.lang = "en";
+  });
 
   it("shows — and an error line, never 0, when the stats query fails", () => {
     renderOverview();
@@ -49,10 +59,24 @@ describe("Admin overview numbers (CAR-ADM-01)", () => {
     expect(screen.queryByText(/\+0 this week/)).toBeNull();
   });
 
+  it("charts say Not available, not No data yet, when the query fails", () => {
+    renderOverview();
+    expect(screen.getAllByText("Not available (load failed)").length).toBeGreaterThan(0);
+    expect(screen.queryByText("No data yet")).toBeNull();
+    expect(screen.queryByText("No activity logged yet")).toBeNull();
+  });
+
   it("Retry reloads the numbers", () => {
     renderOverview();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(mocks.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("Arabic: the error line and Retry are in Arabic", () => {
+    mocks.state.lang = "ar";
+    renderOverview();
+    expect(screen.getByRole("alert").textContent).toContain("تعذّر تحميل الأرقام");
+    expect(screen.getByRole("button", { name: "إعادة المحاولة" })).toBeInTheDocument();
   });
 
   it("shows the real numbers and no error line when the query works", () => {
