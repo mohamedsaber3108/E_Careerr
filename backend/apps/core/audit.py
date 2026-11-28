@@ -13,10 +13,14 @@ UPDATE/DELETE wait for the owner (D8).
 from __future__ import annotations
 
 import logging
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import generics, serializers
+from rest_framework.exceptions import ValidationError
 
 from apps.core.models import AuditEvent
 from apps.core.pagination import StandardPagination
@@ -105,11 +109,28 @@ class AuditEventSerializer(serializers.ModelSerializer):
 
 
 class AuditEventListView(generics.ListAPIView):
-    """Read-only audit viewer API (needs `audit.view`)."""
+    """Read-only audit viewer API (needs `audit.view`); filters actor, result, action, from, to."""
 
     permission_classes = [HasAdminPermission("audit.view")]
     serializer_class = AuditEventSerializer
     pagination_class = StandardPagination
+
+    @staticmethod
+    def _bound(value: str, name: str, end: bool = False):
+        """ISO date or date-time -> (aware datetime, exclusive). A plain date covers its whole day."""
+        try:
+            day = parse_date(value)
+            if day is not None:
+                start = datetime.combine(day + timedelta(days=1) if end else day, time.min)
+                return timezone.make_aware(start, timezone.get_current_timezone()), end
+            moment = parse_datetime(value)
+        except ValueError:
+            moment = None
+        if moment is None:
+            raise ValidationError({name: "Use an ISO date (YYYY-MM-DD) or date-time."})
+        if timezone.is_naive(moment):
+            moment = timezone.make_aware(moment, timezone.get_current_timezone())
+        return moment, False
 
     def get_queryset(self):
         qs = AuditEvent.objects.all()
@@ -120,4 +141,13 @@ class AuditEventListView(generics.ListAPIView):
             qs = qs.filter(result=params["result"])
         if params.get("action"):
             qs = qs.filter(action__icontains=params["action"])
+        start = end = None
+        if params.get("from"):
+            start, _ = self._bound(params["from"], "from")
+            qs = qs.filter(created_at__gte=start)
+        if params.get("to"):
+            end, exclusive = self._bound(params["to"], "to", end=True)
+            qs = qs.filter(created_at__lt=end) if exclusive else qs.filter(created_at__lte=end)
+        if start is not None and end is not None and start > end:
+            raise ValidationError({"from": "from must not be after to."})
         return qs

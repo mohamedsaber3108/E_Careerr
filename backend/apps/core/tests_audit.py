@@ -1,5 +1,7 @@
 """CAR-ADM-03 (A-02 step 1): audit rows for admin writes and denied attempts; insert-only."""
 import uuid
+from datetime import datetime, timezone as dt_timezone
+from unittest import mock
 
 import pytest
 from django.conf import settings
@@ -147,3 +149,35 @@ def test_viewer_needs_audit_view():
     resp = _client(admin).get("/api/v1/admin-api/audit/")
     assert resp.status_code == 200
     assert any(r["action"] == "seed" for r in resp.json()["data"]["results"])
+
+
+def _at(year, month, day, action):
+    moment = datetime(year, month, day, 12, 0, tzinfo=dt_timezone.utc)
+    with mock.patch("django.utils.timezone.now", return_value=moment):
+        return record(action=action, result="allowed")
+
+
+def _actions(client, query):
+    resp = client.get("/api/v1/admin-api/audit/" + query)
+    assert resp.status_code == 200, resp.content
+    return {r["action"] for r in resp.json()["data"]["results"]}
+
+
+@pytest.mark.django_db
+def test_date_filter_is_inclusive_on_both_ends():
+    _at(2026, 11, 1, "old")
+    _at(2026, 11, 15, "mid")
+    _at(2026, 11, 30, "new")
+    admin = _client(_user("adm03-df@example.test", role="admin"))
+    assert _actions(admin, "?from=2026-11-15&to=2026-11-15") == {"mid"}
+    assert _actions(admin, "?from=2026-11-15") == {"mid", "new"}
+    assert _actions(admin, "?to=2026-11-15") == {"old", "mid"}
+    assert _actions(admin, "?from=2026-11-15T12:00:00Z&to=2026-11-30T12:00:00Z") == {"mid", "new"}
+
+
+@pytest.mark.django_db
+def test_date_filter_rejects_bad_input():
+    admin = _client(_user("adm03-dx@example.test", role="admin"))
+    assert admin.get("/api/v1/admin-api/audit/?from=yesterday").status_code == 400
+    assert admin.get("/api/v1/admin-api/audit/?to=2026-02-30").status_code == 400
+    assert admin.get("/api/v1/admin-api/audit/?from=2026-11-20&to=2026-11-10").status_code == 400
