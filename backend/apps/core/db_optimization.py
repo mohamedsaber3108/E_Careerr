@@ -174,6 +174,8 @@ def optimize_application_queryset(queryset):
 
 def optimize_conversation_queryset(queryset):
     """Apply common optimizations to Conversation querysets"""
+    from apps.rashid.models import RashidMessage
+
     return queryset.select_related(
         'user',
     ).prefetch_related(

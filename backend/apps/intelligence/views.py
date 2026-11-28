@@ -81,12 +81,12 @@ def chat_with_rashid(request):
         import structlog
         from .bedrock_client import classify_exception, BedrockStatus, PROVIDER_LEVEL_FAILURES
 
-        status = classify_exception(e)
+        bedrock_status = classify_exception(e)
         structlog.get_logger().error(
             "rashid_agent_failed",
             error=str(e),
             error_type=type(e).__name__,
-            bedrock_status=status.value,
+            bedrock_status=bedrock_status.value,
             user_id=getattr(request.user, "id", None),
             exc_info=True,
         )
@@ -94,12 +94,12 @@ def chat_with_rashid(request):
         # If the failure is provider-level (e.g. invalid AWS credentials / bad
         # region), the haiku fallback uses the SAME provider and will also fail.
         # Skip the wasted call and surface a clear, honest message instead.
-        if status in PROVIDER_LEVEL_FAILURES:
+        if bedrock_status in PROVIDER_LEVEL_FAILURES:
             return Response({
                 "response": "Rashid's AI is temporarily unavailable due to a provider configuration issue. Our team has been notified.",
                 "model": "unavailable",
                 "fallback": True,
-                "ai_status": status.value,
+                "ai_status": bedrock_status.value,
             })
 
         from .service import get_ai_service
