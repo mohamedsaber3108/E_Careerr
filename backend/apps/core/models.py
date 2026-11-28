@@ -702,3 +702,53 @@ class AdminRoleAssignment(models.Model):
 
     def __str__(self):
         return f"{self.user_id}: {self.role}"
+
+
+class AuditQuerySet(models.QuerySet):
+    """CAR-ADM-03: audit rows are insert-only; bulk update and delete are refused."""
+
+    def update(self, **kwargs):
+        raise PermissionError("AuditEvent rows cannot be updated")
+
+    def delete(self):
+        raise PermissionError("AuditEvent rows cannot be deleted")
+
+
+class AuditEvent(models.Model):
+    """One admin action or denied attempt (apps/core/audit.py). Insert-only."""
+
+    RESULT_CHOICES = [("allowed", "Allowed"), ("denied", "Denied"), ("error", "Error")]
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="audit_events",
+    )
+    actor_email = models.CharField(max_length=254, blank=True)
+    action = models.CharField(max_length=120, db_index=True)
+    target = models.CharField(max_length=300, blank=True)
+    method = models.CharField(max_length=10, blank=True)
+    path = models.CharField(max_length=500, blank=True)
+    status_code = models.PositiveSmallIntegerField(null=True, blank=True)
+    result = models.CharField(max_length=10, choices=RESULT_CHOICES, db_index=True)
+    ip = models.CharField(max_length=45, blank=True)
+    reason = models.CharField(max_length=500, blank=True)
+    before = models.JSONField(null=True, blank=True)
+    after = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    objects = AuditQuerySet.as_manager()
+
+    class Meta:
+        db_table = "core_audit_event"
+        ordering = ["-created_at", "-id"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise PermissionError("AuditEvent rows cannot be updated")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("AuditEvent rows cannot be deleted")
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.actor_email} {self.action} ({self.result})"

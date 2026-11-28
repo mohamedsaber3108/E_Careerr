@@ -41,6 +41,7 @@ from apps.core.admin_api_views import (
     AdminBroadcastNotificationView,
 )
 from apps.jobs.template_views import JobTemplateDownloadView
+from apps.core.audit import AuditEventListView
 
 urlpatterns = [
     # Existing routes
@@ -50,6 +51,7 @@ urlpatterns = [
     path("media/", MediaListView.as_view(), name="media-list"),
     path("media/<uuid:uuid>/", MediaDetailView.as_view(), name="media-detail"),
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
+    path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("platform-config/", PlatformConfigView.as_view(), name="platform-config"),
 
     # Phase 7a: New admin API endpoints
