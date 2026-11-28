@@ -28,6 +28,7 @@ playwright==1.45.0
 # Task queue
 celery==5.3.4
 redis==5.0.1
+django-redis==5.4.0  # cache backend in config/settings/base.py (finding R2; live has it installed by hand)
 django-celery-beat==2.5.0
 
 # Cron expression parsing
