@@ -108,6 +108,8 @@ MIDDLEWARE = [
     # never blocks anything; see apps/core/csp_middleware.py for the full
     # origin inventory and rollout rationale.
     "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
+    # CAR-ADM-03: one audit row per admin write and per denied admin request.
+    "apps.core.audit.AuditMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

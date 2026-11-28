@@ -31,6 +31,7 @@ PERMISSIONS: dict[str, str] = {
     "system.health": "See health, queues and flags",
     "system.flags": "Change feature flags and settings",
     "ai.manage": "Change AI tools, limits and the kill switch",
+    "audit.view": "Read the admin audit log",
 }
 
 _LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage")]
