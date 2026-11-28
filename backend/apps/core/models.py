@@ -673,3 +673,32 @@ class UserSubscription(UUIDModel):
 
     def __str__(self):
         return f"{self.user} — {self.plan.name} ({self.status})"
+
+
+class AdminRoleAssignment(models.Model):
+    """A-01: one admin role (bundle in apps/core/rbac.py) given to one user.
+
+    role="admin" users and superusers hold their bundle without a row; rows
+    are for every other role. Unique per user and role.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_roles"
+    )
+    role = models.CharField(max_length=40, db_index=True)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="admin_roles_granted",
+    )
+    reason = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "core_admin_role_assignment"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "role"], name="core_admin_role_unique_user_role"),
+        ]
+        ordering = ["user_id", "role"]
+
+    def __str__(self):
+        return f"{self.user_id}: {self.role}"
