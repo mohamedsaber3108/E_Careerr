@@ -1,13 +1,20 @@
 """CAR-ADM-03 (A-02 step 1): audit rows for admin writes and denied attempts; insert-only."""
+import uuid
+
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
+from django.http import HttpResponse
+from django.test import Client, RequestFactory
 from rest_framework.test import APIClient
 
 from apps.core import rbac
-from apps.core.audit import record
+from apps.core.audit import ADMIN_MASK, AuditMiddleware, record
 from apps.core.models import AuditEvent
 
 User = get_user_model()
+ADMIN_LOGIN = "/" + settings.ADMIN_URL.strip("/") + "/login/"
 
 
 def _user(email, role="jobseeker", staff=False):
@@ -34,6 +41,17 @@ def test_admin_write_makes_one_row():
 
 
 @pytest.mark.django_db
+def test_admin_delete_makes_one_row_with_error_result():
+    admin = _user("adm03-d@example.test", role="admin")
+    url = f"/api/v1/admin-api/feature-flags/{uuid.uuid4()}/"
+    resp = _client(admin).delete(url)
+    assert resp.status_code in (404, 405)
+    assert AuditEvent.objects.count() == 1
+    row = AuditEvent.objects.get()
+    assert row.method == "DELETE" and row.result == "error" and row.status_code == resp.status_code
+
+
+@pytest.mark.django_db
 def test_denied_attempt_is_logged():
     seeker = _user("adm03-s@example.test")
     resp = _client(seeker).get("/api/v1/admin-api/feature-flags/")
@@ -43,11 +61,55 @@ def test_denied_attempt_is_logged():
 
 
 @pytest.mark.django_db
+def test_denied_write_makes_exactly_one_row():
+    seeker = _user("adm03-w@example.test")
+    resp = _client(seeker).post("/api/v1/admin-api/feature-flags/", {"key": "x"}, format="json")
+    assert resp.status_code == 403
+    assert AuditEvent.objects.count() == 1
+    assert AuditEvent.objects.get().result == "denied"
+
+
+@pytest.mark.django_db
 def test_anonymous_denied_attempt_is_logged_without_actor():
     resp = _client().get("/api/v1/admin-api/feature-flags/")
     assert resp.status_code in (401, 403)
     row = AuditEvent.objects.get(result="denied")
     assert row.actor is None and row.actor_email == ""
+    assert row.status_code == resp.status_code
+
+
+@pytest.mark.django_db
+def test_csrf_failure_on_django_admin_is_logged_and_prefix_is_masked():
+    resp = Client(enforce_csrf_checks=True).post(ADMIN_LOGIN, {"username": "x", "password": "y"})
+    assert resp.status_code == 403
+    row = AuditEvent.objects.get(result="denied")
+    assert row.status_code == 403
+    assert row.path == ADMIN_MASK + "login/"
+    assert ADMIN_LOGIN not in row.action
+
+
+@pytest.mark.django_db
+def test_failed_admin_login_is_logged_as_denied():
+    # Django admin re-renders its login form with 200 on bad credentials. That page
+    # needs collected static files, so drive the middleware directly here.
+    request = RequestFactory().post(ADMIN_LOGIN, {"username": "nobody@example.test", "password": "wrong"})
+    request.user = AnonymousUser()
+    resp = AuditMiddleware(lambda r: HttpResponse(status=200))(request)
+    assert resp.status_code == 200
+    row = AuditEvent.objects.get(result="denied")
+    assert row.action.startswith("failed login") and row.path == ADMIN_MASK + "login/"
+
+
+@pytest.mark.django_db
+def test_failed_log_write_does_not_break_the_request(monkeypatch):
+    def boom(**kwargs):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(AuditEvent.objects, "create", boom)
+    seeker = _user("adm03-f@example.test")
+    resp = _client(seeker).get("/api/v1/admin-api/feature-flags/")
+    assert resp.status_code == 403
+    assert User.objects.filter(email="adm03-f@example.test").exists()
 
 
 @pytest.mark.django_db

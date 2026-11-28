@@ -3,15 +3,19 @@ CAR-ADM-03 (A-02 step 1): general admin audit log.
 
 `record()` writes one AuditEvent. `AuditMiddleware` writes one row for every
 admin write (POST, PUT, PATCH, DELETE under the admin API or the Django
-admin) and for every denied admin request (401/403), with actor, action,
-path, result and IP. Rows are insert-only (see AuditEvent). Retention and a
-DB role without UPDATE/DELETE wait for the owner (D8).
+admin), for every denied admin request (401/403) and for every failed Django
+admin login, with actor, action, path, result and IP. It sits right after
+SecurityMiddleware, so a 403 from CORS, Common or CSRF still passes through
+it. The secret ADMIN_URL prefix is never stored: rows show `/<admin>/`.
+Rows are insert-only (see AuditEvent). Retention and a DB role without
+UPDATE/DELETE wait for the owner (D8).
 """
 from __future__ import annotations
 
 import logging
 
 from django.conf import settings
+from django.db import transaction
 from rest_framework import generics, serializers
 
 from apps.core.models import AuditEvent
@@ -21,10 +25,20 @@ from apps.core.rbac import HasAdminPermission
 logger = logging.getLogger(__name__)
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+API_PREFIX = "/api/v1/admin-api/"
+ADMIN_MASK = "/<admin>/"
 
 
-def _admin_prefixes() -> tuple[str, ...]:
-    return ("/api/v1/admin-api/", "/" + settings.ADMIN_URL.lstrip("/"))
+def _django_admin_prefix() -> str:
+    return "/" + settings.ADMIN_URL.strip("/") + "/"
+
+
+def safe_path(path: str) -> str:
+    """The request path with the secret Django admin prefix masked."""
+    prefix = _django_admin_prefix()
+    if path.startswith(prefix):
+        return ADMIN_MASK + path[len(prefix):]
+    return path
 
 
 def client_ip(request) -> str:
@@ -38,27 +52,28 @@ def record(*, request=None, actor=None, action: str, target: str = "", result: s
         user = actor if actor is not None else getattr(request, "user", None)
         if user is not None and not getattr(user, "is_authenticated", False):
             user = None
-        return AuditEvent.objects.create(
-            actor=user,
-            actor_email=(getattr(user, "email", "") or "")[:254],
-            action=action[:120],
-            target=target[:300],
-            method=(getattr(request, "method", "") or "")[:10],
-            path=(getattr(request, "path", "") or "")[:500],
-            status_code=status_code,
-            result=result,
-            ip=client_ip(request) if request is not None else "",
-            reason=reason[:500],
-            before=before,
-            after=after,
-        )
+        with transaction.atomic():  # savepoint: a failed write leaves the outer transaction usable
+            return AuditEvent.objects.create(
+                actor=user,
+                actor_email=(getattr(user, "email", "") or "")[:254],
+                action=action[:120],
+                target=target[:300],
+                method=(getattr(request, "method", "") or "")[:10],
+                path=safe_path(getattr(request, "path", "") or "")[:500],
+                status_code=status_code,
+                result=result,
+                ip=client_ip(request) if request is not None else "",
+                reason=reason[:500],
+                before=before,
+                after=after,
+            )
     except Exception:  # never break the admin action because of the log
         logger.exception("audit_record_failed action=%s", action)
         return None
 
 
 class AuditMiddleware:
-    """One row per admin write and per denied admin request."""
+    """One row per admin write, per denied admin request and per failed admin login."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -66,14 +81,19 @@ class AuditMiddleware:
     def __call__(self, request):
         response = self.get_response(request)
         path = request.path or ""
-        if not path.startswith(_admin_prefixes()):
+        admin_prefix = _django_admin_prefix()
+        if not path.startswith((API_PREFIX, admin_prefix)):
             return response
         code = getattr(response, "status_code", 0)
+        shown = safe_path(path)
         if code in (401, 403):
-            record(request=request, action=f"denied {request.method} {path}", result="denied", status_code=code)
+            record(request=request, action=f"denied {request.method} {shown}", result="denied", status_code=code)
+        elif request.method == "POST" and path == admin_prefix + "login/" and code == 200:
+            # Django admin re-renders the login form with 200 on bad credentials.
+            record(request=request, action=f"failed login {shown}", result="denied", status_code=code)
         elif request.method in WRITE_METHODS:
             result = "allowed" if code < 400 else "error"
-            record(request=request, action=f"{request.method} {path}", result=result, status_code=code)
+            record(request=request, action=f"{request.method} {shown}", result=result, status_code=code)
         return response
 
 

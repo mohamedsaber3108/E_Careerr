@@ -95,6 +95,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # CAR-ADM-03: early, so 403s from CORS, Common and CSRF still pass through it.
+    "apps.core.audit.AuditMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -108,8 +110,6 @@ MIDDLEWARE = [
     # never blocks anything; see apps/core/csp_middleware.py for the full
     # origin inventory and rollout rationale.
     "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
-    # CAR-ADM-03: one audit row per admin write and per denied admin request.
-    "apps.core.audit.AuditMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
