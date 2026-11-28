@@ -267,6 +267,26 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
 
+# ── Payments: Mastercard Gateway (MPGS) Hosted Checkout, ALEXBANK ────────────
+# This site's own merchant id only. Nothing is shared with other USAM sites.
+# Everything stays off until PAYMENTS_ENABLED=true. Values come from env only.
+PAYMENTS_ENABLED = config("PAYMENTS_ENABLED", default=False, cast=bool)
+PAYMENTS_PLATFORM_PREFIX = config("PAYMENTS_PLATFORM_PREFIX", default="C")
+MPGS_MERCHANT_ID = config("MPGS_MERCHANT_ID", default="")
+MPGS_API_PASSWORD = config("MPGS_API_PASSWORD", default="")
+MPGS_WEBHOOK_SECRET = config("MPGS_WEBHOOK_SECRET", default="")  # used in P2
+MPGS_BASE_URL = config("MPGS_BASE_URL", default="")  # test or live host
+MPGS_API_VERSION = config("MPGS_API_VERSION", default="100")
+# Sale operation name. Docs list AUTHORIZE, PAY, VERIFY. Never hard-code PURCHASE.
+MPGS_SALE_OPERATION = config("MPGS_SALE_OPERATION", default="PAY")
+MPGS_RETURN_URL = config("MPGS_RETURN_URL", default="https://jobs.usamif.com/payment/result")
+MPGS_MERCHANT_NAME = config("MPGS_MERCHANT_NAME", default="")
+MPGS_ORDER_ID_MAX_LEN = config("MPGS_ORDER_ID_MAX_LEN", default=40, cast=int)
+MPGS_TIMEOUT_SECONDS = config("MPGS_TIMEOUT_SECONDS", default=15, cast=int)
+# Webhook header names, used in P2. Unconfirmed, see the plan.
+MPGS_WEBHOOK_SECRET_HEADER = config("MPGS_WEBHOOK_SECRET_HEADER", default="X-Notification-Secret")
+MPGS_WEBHOOK_ID_HEADER = config("MPGS_WEBHOOK_ID_HEADER", default="X-Notification-Id")
+
 # ── User code execution (owner decision OD-01) ──────────────────────────────
 # Off until an isolated runner exists. Covers interview coding practice and
 # assessment coding questions (apps/core/code_execution.py).
