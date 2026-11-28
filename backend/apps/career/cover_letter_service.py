@@ -35,7 +35,11 @@ class CoverLetterService:
         """
         try:
             # Build context from user's profile
-            context = self._build_user_context(user, user_profile_text)
+            # P1 (CAR-017): no contact details or national ID to the model.
+            from apps.intelligence.pii import redact_pii
+            from apps.intelligence.tool_registry import COVER_LETTER_CONTACT_RULE
+
+            context = redact_pii(self._build_user_context(user, user_profile_text))
 
             # Build job context
             job_context = self._build_job_context(job)
@@ -50,7 +54,8 @@ class CoverLetterService:
                 system_prompt=(
                     "You are an expert career coach writing personalized cover letters. "
                     "Write in first person. Be specific, genuine, and compelling. "
-                    "Reference the candidate's actual experience and the job's specific requirements."
+                    "Reference the candidate's actual experience and the job's specific requirements. "
+                    + COVER_LETTER_CONTACT_RULE
                 )
             )
 
