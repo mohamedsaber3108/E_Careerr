@@ -283,6 +283,7 @@ MPGS_RETURN_URL = config("MPGS_RETURN_URL", default="https://jobs.usamif.com/pay
 MPGS_MERCHANT_NAME = config("MPGS_MERCHANT_NAME", default="")
 MPGS_ORDER_ID_MAX_LEN = config("MPGS_ORDER_ID_MAX_LEN", default=40, cast=int)
 MPGS_TIMEOUT_SECONDS = config("MPGS_TIMEOUT_SECONDS", default=15, cast=int)
+MPGS_SESSION_THROTTLE_RATE = config("MPGS_SESSION_THROTTLE_RATE", default="10/min")  # per user, session endpoint
 # Webhook header names, used in P2. Unconfirmed, see the plan.
 MPGS_WEBHOOK_SECRET_HEADER = config("MPGS_WEBHOOK_SECRET_HEADER", default="X-Notification-Secret")
 MPGS_WEBHOOK_ID_HEADER = config("MPGS_WEBHOOK_ID_HEADER", default="X-Notification-Id")
