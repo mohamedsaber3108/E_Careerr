@@ -1,7 +1,7 @@
 import { useParams, Link } from "react-router-dom";
 import { useRef, useEffect, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, MapPin, Clock, Bookmark, BookmarkCheck,
+  MapPin, Clock, Bookmark, BookmarkCheck,
   Building2, Globe, DollarSign, Briefcase, Calendar, Share2, Loader2,
   AlertTriangle, CheckCircle, XCircle, X,
 } from "lucide-react";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Layout } from "@/components/Layout";
+import { BackButton } from "@/components/BackButton";
 import { JobCard } from "@/components/JobCard";
 import { EmptyState } from "@/components/EmptyState";
 import { ApplyNowButton } from "@/components/ApplyNowButton";
@@ -247,9 +248,8 @@ export default function JobDetail() {
   const [submittingApplication, setSubmittingApplication] = useState(false);
   const [applicationResult, setApplicationResult] = useState<{ status: string; message: string } | null>(null);
   const { isSaved, save, remove } = useSavedJobs();
-  const { lang, dir } = useTheme();
+  const { lang } = useTheme();
   const isAr = lang === "ar";
-  const BackArrow = dir === "rtl" ? ArrowRight : ArrowLeft;
   const reduced = useReducedMotion();
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -367,9 +367,7 @@ export default function JobDetail() {
             <span className="opacity-40">/</span>
             <span className="text-foreground truncate max-w-[300px]">{job.title}</span>
           </nav>
-          <Link to="/app/jobs" className="md:hidden inline-flex items-center gap-1 text-body text-muted-foreground hover:text-foreground">
-            <BackArrow className="h-3.5 w-3.5" /> {isAr ? "العودة للوظائف" : "Back to jobs"}
-          </Link>
+          <BackButton fallback="/app/jobs" className="md:hidden" label={isAr ? "العودة للوظائف" : "Back to jobs"} />
         </div>
       </div>
 

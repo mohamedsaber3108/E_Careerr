@@ -1,12 +1,13 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { ArrowLeft, ArrowRight, Globe, MapPin, Building2, Loader2 } from "lucide-react";
+import { Globe, MapPin, Building2, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion";
 import { Layout } from "@/components/Layout";
+import { BackButton } from "@/components/BackButton";
 import { JobCard } from "@/components/JobCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
@@ -21,9 +22,8 @@ export default function CompanyProfile() {
   const [companyJobs, setCompanyJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const { isSaved, save, remove } = useSavedJobs();
-  const { lang, dir } = useTheme();
+  const { lang } = useTheme();
   const isAr = lang === "ar";
-  const BackArrow = dir === "rtl" ? ArrowRight : ArrowLeft;
 
   usePageMeta(
     company ? `${company.name} — Jobs & Company Profile` : "Company",
@@ -73,9 +73,7 @@ export default function CompanyProfile() {
     <Layout>
       <div className="border-b bg-surface-1">
         <div className="container py-3 max-w-4xl">
-          <Link to="/app/jobs" className="inline-flex items-center gap-1 text-body text-muted-foreground hover:text-foreground">
-            <BackArrow className="h-3.5 w-3.5" /> {isAr ? "العودة" : "Back"}
-          </Link>
+          <BackButton fallback="/app/companies" label={isAr ? "العودة" : "Back"} />
         </div>
       </div>
 

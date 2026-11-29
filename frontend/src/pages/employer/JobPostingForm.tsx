@@ -8,6 +8,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Save, Send, AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { createJobPosting, getJobPosting, updateJobPosting, publishJobPosting, CreateJobPostingData, CustomFormField } from '../../services/employer';
 import { AppShell } from '@/components/shells/AppShell';
+import { useBack } from '@/components/BackButton';
 
 interface JobPostingFormProps {
   jobId?: number; // If provided, we're editing an existing job
@@ -15,6 +16,7 @@ interface JobPostingFormProps {
 
 const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
   const navigate = useNavigate();
+  const back = useBack('/app/employer/dashboard');
   const [showPreview, setShowPreview] = useState(false);
   
   const [formData, setFormData] = useState<CreateJobPostingData>({
@@ -151,7 +153,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
         {/* Header */}
         <div className="flex items-center gap-3 mb-8">
           <button
-            onClick={() => navigate(-1)}
+            onClick={back}
             className="p-2 hover:bg-accent rounded-lg transition"
             aria-label="Back"
           >
@@ -547,7 +549,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
           <div className="flex items-center justify-between mt-8 pt-6 border-t">
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={back}
               className="px-4 py-2 text-foreground hover:bg-accent rounded-lg transition"
             >
               Cancel
