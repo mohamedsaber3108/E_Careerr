@@ -101,3 +101,19 @@ def generate_reference(
     if category not in Category.ALL:
         raise ValueError(f"Unknown transaction category: {category!r}")
     return f"{platform_code}-{category}-{day}-{suffix}"
+
+
+def is_own_order_id(order_id) -> bool:
+    """True only for a gateway order id minted for THIS site: a string within
+    the configured length, shaped like ``C-ORD-20260924-7QK3M9XA``, whose first
+    letter is PAYMENTS_PLATFORM_PREFIX. Wrong letter, lower case, spaces or
+    too long all return False."""
+    import re
+    from django.conf import settings
+    if not isinstance(order_id, str) or not order_id:
+        return False
+    if len(order_id) > int(getattr(settings, "MPGS_ORDER_ID_MAX_LEN", 40)):
+        return False
+    if not re.fullmatch(r"[A-Z](-[A-Z0-9]{1,30}){2,3}", order_id):
+        return False
+    return order_id[0] == getattr(settings, "PAYMENTS_PLATFORM_PREFIX", "C")
