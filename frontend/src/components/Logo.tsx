@@ -14,7 +14,6 @@ interface LogoProps {
   variant?: "auto" | "onDark";
   markOnly?: boolean;
   animated?: boolean;
-  alt?: string;
 }
 
 export function Logo({ className, variant = "auto" }: LogoProps) {
