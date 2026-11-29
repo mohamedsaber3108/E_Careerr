@@ -48,6 +48,7 @@ class PaymentAdmin(admin.ModelAdmin):
 class PaymentAttemptAdmin(admin.ModelAdmin):
     list_display = ("payment", "provider", "succeeded", "http_status", "created_at")
     list_filter = ("provider", "succeeded")
+    exclude = ("request_payload", "response_payload")  # payloads hold successIndicator; never shown
 
 
 @admin.register(Invoice)

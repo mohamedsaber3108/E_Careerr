@@ -44,6 +44,8 @@ def _require_ready() -> dict:
     missing = [k for k in _REQUIRED if not getattr(settings, k, "")]
     if missing:
         raise AlexBankConfigError("MPGS not configured. Missing: " + ", ".join(missing))
+    if not str(settings.MPGS_BASE_URL).startswith("https://"):
+        raise AlexBankConfigError("MPGS_BASE_URL must start with https://")
     return {
         "mid": settings.MPGS_MERCHANT_ID,
         "pw": settings.MPGS_API_PASSWORD,
