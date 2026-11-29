@@ -1,6 +1,17 @@
 import { createRoot } from "react-dom/client";
+// Self-hosted fonts (SIL OFL 1.1). Cairo covers Arabic, Inter covers Latin.
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/cairo/400.css";
+import "@fontsource/cairo/500.css";
+import "@fontsource/cairo/600.css";
+import "@fontsource/cairo/700.css";
 import App from "./App.tsx";
 import "./index.css";
+// Kit motion tokens: copied unchanged from _shared/kit, do not edit.
+import "./styles/motion-tokens.css";
 import '@/i18n/i18n';
 
 /**

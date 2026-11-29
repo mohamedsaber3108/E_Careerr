@@ -1,8 +1,5 @@
-/* UI sans (Poppins) + editorial display serif (Fraunces) + data mono (JetBrains Mono).
-   Fraunces gives hero/section headers an editorial, human, premium voice (the
-   redesign's signature); Poppins stays the clean UI workhorse; the mono is used
-   sparingly for stats/labels. */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Fonts: Inter (Latin) + Cairo (Arabic), self-hosted with @fontsource and imported in
+   main.tsx. No Google Fonts request. Font stacks live in tailwind.usam.ts. */
 
 /* Rashid Character Animations */
 @import './components/rashid/rashid-animations.css';

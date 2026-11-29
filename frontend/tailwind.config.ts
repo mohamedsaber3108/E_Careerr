@@ -1,8 +1,10 @@
 import type { Config } from "tailwindcss";
+import { usamPreset } from "./tailwind.usam";
 
 export default {
   darkMode: ["class"],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
+  presets: [usamPreset],
   prefix: "",
   // Register a `night:` variant so logo/asset inversions can target the deep theme.
   // (Colors already flow through CSS variables; this is only for utilities like invert.)
@@ -15,13 +17,6 @@ export default {
       },
     },
     extend: {
-      fontFamily: {
-        poppins: ["Poppins", "sans-serif"],
-        sans: ["Poppins", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["Fraunces", "Georgia", "serif"],
-        serif: ["Fraunces", "Georgia", "serif"],
-        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
-      },
       colors: {
         border: "hsl(var(--border))",
         "border-subtle": "hsl(var(--border-subtle))",
