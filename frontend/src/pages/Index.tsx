@@ -216,8 +216,8 @@ export default function Index() {
       {/* ═══ STATS ═══ */}
       <StatsStrip
         stats={[
-          { n: shownJobs?.value ?? null, suffix: shownJobs?.suffix ?? "", label: isAr ? "فرصة متاحة" : "Opportunities" },
-          { n: landing ? landing.sourcesCount : null, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources" },
+          { n: shownJobs?.value ?? null, suffix: shownJobs?.suffix ?? "", label: isAr ? "فرصة متاحة" : "Opportunities", unknownLabel: isAr ? "مش متاح لسه" : "not available yet" },
+          { n: landing ? landing.sourcesCount : null, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources", unknownLabel: isAr ? "مش متاح لسه" : "not available yet" },
           { n: categoryMeta.length, suffix: "", label: isAr ? "قطاعات" : "Industries" },
           { n: 10, suffix: "+", label: isAr ? "دول" : "Countries" },
         ]}
