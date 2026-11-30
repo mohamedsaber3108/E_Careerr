@@ -21,6 +21,7 @@ from .serializers import (
     PortfolioAnalyzeSerializer,
 )
 from .rule_engine import RuleEngine, get_seed_rules
+from .version import deployed_git_sha
 
 logger = structlog.get_logger()
 
@@ -43,7 +44,9 @@ class HealthCheckView(APIView):
                 "success": True,
                 "data": {
                     "status": "healthy",
-                    "database": "ok"
+                    "database": "ok",
+                    # SEC-21: which commit is deployed (short sha, or "unknown").
+                    "git_sha": deployed_git_sha(),
                 },
                 "message": "Service is running.",
                 "errors": None
