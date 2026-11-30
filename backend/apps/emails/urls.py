@@ -13,7 +13,7 @@ urlpatterns = [
     path('click/<uuid:tracking_id>/', TrackClickView.as_view(), name='track_click'),
     
     # Unsubscribe
-    path('unsubscribe/<int:user_id>/', UnsubscribeView.as_view(), name='unsubscribe'),
+    path('unsubscribe/<str:token>/', UnsubscribeView.as_view(), name='unsubscribe'),
     
     # Admin preview
     path('preview/<int:template_id>/', EmailPreviewView.as_view(), name='preview'),

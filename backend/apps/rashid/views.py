@@ -376,8 +376,9 @@ def get_config(request):
         serializer = RashidConfigSerializer(config)
         return Response(success_response(data=serializer.data))
 
-    # PATCH requires authenticated admin
-    if not (request.user and request.user.is_authenticated and request.user.is_staff):
+    # PATCH requires an admin by role, like the admin API (IsAdminRole).
+    # is_staff alone is not enough (review finding F5).
+    if not (request.user and request.user.is_authenticated and getattr(request.user, "role", None) == "admin"):
         return Response(
             error_response("Admin access required."),
             status=status.HTTP_403_FORBIDDEN,
