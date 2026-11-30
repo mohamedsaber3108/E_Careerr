@@ -630,11 +630,28 @@ class JobSubmitApplicationView(APIView):
 
     def post(self, request, slug):
         try:
-            job = Job.objects.visible().select_related("source").get(slug=slug)
+            job = Job.objects.visible().select_related("source", "employer_posting").get(slug=slug)
         except Job.DoesNotExist:
             return Response(
                 {"success": False, "data": None, "message": "Job not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # O19-8.3: an on-platform application is only for a job an employer
+        # posted here and keeps open (its JobPosting is published). A scraped
+        # job has no employer on the platform to receive it, so saying
+        # "submitted" would be a false claim. Those jobs apply on the
+        # verified employer page only (O19-8.2).
+        posting = getattr(job, "employer_posting", None)
+        if posting is None or posting.status != "published":
+            return Response(
+                {
+                    "success": False,
+                    "data": None,
+                    "message": "This job does not take applications on E-Career. Apply on the employer page.",
+                    "errors": {"code": "on_platform_apply_not_offered"},
+                },
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         # Check if already applied
