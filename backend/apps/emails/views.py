@@ -120,26 +120,57 @@ class TrackClickView(View):
         return HttpResponseRedirect(destination)
 
 
+UNSUBSCRIBE_SALT = "emails.unsubscribe"
+UNSUBSCRIBE_MAX_AGE = 60 * 60 * 24 * 90  # 90 days
+
+
+def unsubscribe_token(user) -> str:
+    """Signed, expiring token for one-click unsubscribe links (finding F6)."""
+    from django.core import signing
+
+    return signing.TimestampSigner(salt=UNSUBSCRIBE_SALT).sign(str(user.pk))
+
+
 class UnsubscribeView(View):
     """
     Handle email unsubscribe requests.
+
+    The link carries a signed token, not the raw user id: before (F6), anyone
+    could unsubscribe any user by trying ids 1, 2, 3...
     """
     
-    def get(self, request, user_id):
+    def get(self, request, token):
         from django.contrib.auth import get_user_model
-        from apps.profiles.models import UserProfile
-        
+        from django.core import signing
         User = get_user_model()
         
         try:
-            user = User.objects.get(id=user_id)
+            user_id = signing.TimestampSigner(salt=UNSUBSCRIBE_SALT).unsign(token, max_age=UNSUBSCRIBE_MAX_AGE)
+        except signing.BadSignature:
+            return HttpResponse(
+                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Link not valid - USAM Career</title></head>"
+                "<body><p>This unsubscribe link is not valid or has expired. "
+                "Sign in and change email alerts in your notification settings.</p>"
+                "<p dir=\"rtl\" lang=\"ar\">رابط إلغاء الاشتراك غير صالح أو انتهت مدته. "
+                "سجّل الدخول وغيّر التنبيهات من إعدادات الإشعارات.</p></body></html>",
+                status=400,
+            )
+
+        try:
+            user = User.objects.get(pk=user_id)
             
-            # Update profile to disable alerts
-            profile, created = UserProfile.objects.get_or_create(user=user)
-            profile.email_alerts_enabled = False
-            profile.save()
+            # The real gate for marketing email is legal.MarketingPreference
+            # (apps/legal/services.py can_send_marketing). The old code set
+            # profile.email_alerts_enabled, which is not a model field, so the
+            # save stored nothing and the unsubscribe silently did nothing.
+            from apps.legal.models import MarketingPreference
+
+            pref, _ = MarketingPreference.objects.get_or_create(user=user)
+            pref.email_marketing_opt_in = False
+            pref.unsubscribed_at = timezone.now()
+            pref.save(update_fields=["email_marketing_opt_in", "unsubscribed_at"])
             
-            logger.info(f"User {user.email} unsubscribed from emails")
+            logger.info("User %s unsubscribed from emails", user.pk)
             
             return HttpResponse(
                 """
