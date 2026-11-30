@@ -16,6 +16,7 @@ async function logSearch(_query: string, _filters: Record<string, string>, _coun
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
+import { filterLabel } from "@/lib/filter-labels";
 import type { Job } from "@/services/jobs";
 
 const ITEMS_PER_PAGE = 8;
@@ -174,10 +175,10 @@ export default function Jobs() {
   }, [q, locationType, industry, experienceLevel, employmentType, page, sort, reloadKey]);
 
   const activeFilters = [
-    locationType && { key: "locationType", label: locationType },
-    industry && { key: "industry", label: industry },
-    experienceLevel && { key: "experienceLevel", label: experienceLevel },
-    employmentType && { key: "employmentType", label: employmentType },
+    locationType && { key: "locationType", label: filterLabel("locationType", locationType, isAr) },
+    industry && { key: "industry", label: filterLabel("industry", industry, isAr) },
+    experienceLevel && { key: "experienceLevel", label: filterLabel("experienceLevel", experienceLevel, isAr) },
+    employmentType && { key: "employmentType", label: filterLabel("employmentType", employmentType, isAr) },
   ].filter(Boolean) as { key: string; label: string }[];
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
