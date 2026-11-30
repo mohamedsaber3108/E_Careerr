@@ -91,6 +91,28 @@ def test_admin_cannot_tick_the_verified_flag_by_hand():
     assert "apply_url_checked_at" in readonly
 
 
+def test_job_json_says_when_the_apply_link_was_checked():
+    from django.utils import timezone
+
+    job = _job("o19-checked", verified=True)
+    job.apply_url_checked_at = timezone.now()
+    job.save(update_fields=["apply_url_checked_at"])
+    body = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()
+    data = body.get("data", body)
+    assert data["apply_url_checked_at"]
+
+
+def test_job_json_hides_the_check_date_of_an_unverified_job():
+    from django.utils import timezone
+
+    job = _job("o19-checked-unverified", verified=False)
+    job.apply_url_checked_at = timezone.now()
+    job.save(update_fields=["apply_url_checked_at"])
+    body = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()
+    data = body.get("data", body)
+    assert data["apply_url_checked_at"] is None
+
+
 def test_public_job_json_hides_an_unverified_employer_url():
     job = _job("o19-json-unverified", verified=False)
     resp = APIClient().get(f"/api/v1/jobs/{job.slug}/")
