@@ -113,3 +113,11 @@ def test_search_index_never_stores_an_unverified_employer_url():
 
     assert "direct_apply_url" not in job_to_search_document(_job("o19-doc-unverified", verified=False))
     assert job_to_search_document(_job("o19-doc-verified", verified=True))["direct_apply_url"] == EMPLOYER
+
+
+def test_postgres_fallback_search_never_returns_an_unverified_employer_url():
+    from apps.search.plugins.postgres_plugin import PostgresSearchPlugin
+
+    plugin = PostgresSearchPlugin()
+    assert plugin._job_to_dict(_job("o19-pg-unverified", verified=False))["direct_apply_url"] == ""
+    assert plugin._job_to_dict(_job("o19-pg-verified", verified=True))["direct_apply_url"] == EMPLOYER
