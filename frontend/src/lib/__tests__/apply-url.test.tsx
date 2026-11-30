@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { applyHref } from "@/lib/apply-url";
+import { applyHref, checkedLabel } from "@/lib/apply-url";
 import { DirectApplyText } from "@/components/DirectApplyBadge";
 
 const listing = "https://board.example/listing/42";
@@ -30,5 +30,21 @@ describe("DirectApplyText labels", () => {
   it("says not verified, never direct, when not verified", () => {
     render(<DirectApplyText isVerified={false} isAr />);
     expect(screen.getByText("لم نتحقق من رابط التقديم بعد")).toBeInTheDocument();
+  });
+});
+
+describe("checkedLabel (O19-8.4)", () => {
+  it("says when the apply link was checked, in English", () => {
+    const label = checkedLabel("2026-11-28T10:00:00Z", false);
+    expect(label).toMatch(/^Apply link checked on /);
+    expect(label).toContain("2026");
+  });
+
+  it("says it in Arabic on Arabic pages", () => {
+    expect(checkedLabel("2026-11-28T10:00:00Z", true)).toMatch(/^تم التحقق من رابط التقديم في /);
+  });
+
+  it("gives nothing for a bad date", () => {
+    expect(checkedLabel("not a date", false)).toBeNull();
   });
 });

@@ -175,6 +175,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "industry", "experience_level", "description",
             "tags", "salary_min", "salary_max", "salary_currency", "salary_display",
             "source", "also_on_sources", "source_url", "direct_apply_url", "apply_url_verified",
+            "apply_url_checked_at",
             "posted_at", "posted_ago", "deadline", "status",
             "view_count", "click_count", "is_saved",
             "match_score", "match_breakdown", "similar_jobs",

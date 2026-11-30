@@ -89,3 +89,14 @@ def test_admin_cannot_tick_the_verified_flag_by_hand():
     readonly = admin.site._registry[JobPosting].readonly_fields
     assert "apply_url_verified" in readonly
     assert "apply_url_checked_at" in readonly
+
+
+def test_job_json_says_when_the_apply_link_was_checked():
+    from django.utils import timezone
+
+    job = _job("o19-checked", verified=True)
+    job.apply_url_checked_at = timezone.now()
+    job.save(update_fields=["apply_url_checked_at"])
+    body = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()
+    data = body.get("data", body)
+    assert data["apply_url_checked_at"]
