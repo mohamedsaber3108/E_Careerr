@@ -31,6 +31,12 @@ describe("sourceHealth", () => {
     ["no success yet", { last_success_at: null }, "stale"],
     ["fresh", {}, "ok"],
     ["two errors still ok", { error_count: 2 }, "ok"],
+    ["first run in progress", { last_run_status: "running", last_run_at: HOURS(1), last_success_at: null }, "running"],
+    ["run stuck for days", { last_run_status: "running", last_run_at: HOURS(72), last_success_at: null }, "stale"],
+    ["bad success date", { last_success_at: "not-a-date" }, "stale"],
+    ["bad run date, no success", { last_run_at: "x", last_success_at: null }, "never_run"],
+    ["disabled lifecycle", { lifecycle_state: "disabled" as const }, "paused"],
+    ["migrated lifecycle", { lifecycle_state: "migrated" as const }, "moved"],
   ])("%s", (_name, over, want) => {
     expect(sourceHealth(src(over as Partial<Source>), NOW)).toBe(want);
   });
@@ -69,9 +75,11 @@ describe("SourceHealthTable", () => {
     expect(screen.getByText("No source needs attention.")).toBeInTheDocument();
   });
 
-  it("Arabic labels", () => {
-    render(<SourceHealthTable sources={list()} isAr now={NOW} />);
+  it("Arabic labels, count line and RTL", () => {
+    const { container } = render(<SourceHealthTable sources={list()} isAr now={NOW} />);
     expect(screen.getByText("صحة المصادر")).toBeInTheDocument();
-    expect(screen.getByText("يفشل")).toBeInTheDocument();
+    expect(screen.getByText("متعطّل")).toBeInTheDocument();
+    expect(screen.getByTestId("source-health-summary").textContent).toBe("مصادر تحتاج إلى متابعة: 2 من 3");
+    expect(container.querySelector("[dir]")?.getAttribute("dir")).toBe("rtl");
   });
 });

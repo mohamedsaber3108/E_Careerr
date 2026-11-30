@@ -7,19 +7,23 @@ import { needsAttention, sortByHealth, type SourceHealth } from "@/lib/source-he
 /** O19-8.1 S9: health table over the admin source list (read only, real fields). */
 
 const LABELS: Record<SourceHealth, { en: string; ar: string }> = {
-  failing: { en: "Failing", ar: "يفشل" },
-  zero_yield: { en: "No jobs found", ar: "لا وظائف" },
+  failing: { en: "Failing", ar: "متعطّل" },
+  moved: { en: "ATS moved", ar: "تغيّر نظام التوظيف" },
+  zero_yield: { en: "No jobs found", ar: "بلا وظائف" },
   stale: { en: "No recent success", ar: "لا نجاح حديث" },
-  never_run: { en: "Never run", ar: "لم يعمل بعد" },
+  never_run: { en: "Never run", ar: "لم يُشغَّل بعد" },
+  running: { en: "Running", ar: "قيد التشغيل" },
   ok: { en: "Healthy", ar: "سليم" },
   paused: { en: "Paused", ar: "متوقف" },
 };
 
 const VARIANT: Record<SourceHealth, "destructive" | "outline" | "secondary" | "default"> = {
   failing: "destructive",
+  moved: "destructive",
   zero_yield: "destructive",
   stale: "outline",
   never_run: "outline",
+  running: "secondary",
   ok: "default",
   paused: "secondary",
 };
@@ -32,7 +36,8 @@ export function SourceHealthTable({ sources, isAr, now }: { sources: Source[]; i
   const when = (iso?: string | null) => {
     if (!iso) return "—";
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(isAr ? "ar-EG" : "en-GB");
+    // Latin digits in both languages, so dates match the counts beside them.
+    return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(isAr ? "ar-EG-u-nu-latn" : "en-GB");
   };
 
   return (
@@ -42,7 +47,7 @@ export function SourceHealthTable({ sources, isAr, now }: { sources: Source[]; i
           <h4 className="text-body font-medium">{isAr ? "صحة المصادر" : "Source health"}</h4>
           <span className="text-caption text-muted-foreground" data-testid="source-health-summary">
             {isAr
-              ? `${attention} من ${rows.length} مصدرًا تحتاج إلى متابعة`
+              ? `مصادر تحتاج إلى متابعة: ${attention} من ${rows.length}`
               : `${attention} of ${rows.length} sources need attention`}
           </span>
           <label className="inline-flex items-center gap-2 text-caption">
