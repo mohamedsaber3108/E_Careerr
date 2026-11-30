@@ -97,6 +97,7 @@ export interface Job {
   source_url: string;
   direct_apply_url?: string;
   apply_url_verified?: boolean;
+  apply_url_checked_at?: string | null;
   posted_at: string;
   posted_ago?: string;
   deadline?: string;

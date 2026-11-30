@@ -29,6 +29,7 @@ class _Job:
         self.company = _Company()
         self.ats_platform = "greenhouse"
         self.direct_apply_url = "https://boards.greenhouse.io/acme/jobs/1"
+        self.apply_url_verified = True
 class _Profile:
     def __init__(self):
         self.skills = ["Python", "Django", "PostgreSQL"]
@@ -100,3 +101,11 @@ if __name__ == "__main__":
             failed += 1; print(f"FAIL {fn.__name__}: {type(e).__name__}: {e}")
     print(f"\n{len(fns) - failed}/{len(fns)} passed")
     sys.exit(1 if failed else 0)
+
+
+def test_report_never_carries_an_unverified_apply_url():
+    # O19-8.2: an unverified employer URL must not leave the API.
+    job = _Job()
+    job.apply_url_verified = False
+    report = cv_job_match_service.build_report(profile=_Profile(), job=job)
+    assert report["job"]["direct_apply_url"] == ""

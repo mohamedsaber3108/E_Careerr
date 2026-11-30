@@ -163,8 +163,15 @@ class JobDetailSerializer(serializers.ModelSerializer):
     employment_type = serializers.CharField(read_only=True, allow_null=True)
     legitimacy_score = serializers.FloatField(read_only=True, allow_null=True)
     legitimacy_flags = serializers.JSONField(read_only=True)
-    direct_apply_url = serializers.URLField(read_only=True, allow_blank=True)
+    # O19-8.2: the employer URL only when verified; never an unverified one.
+    direct_apply_url = serializers.URLField(source="public_apply_url", read_only=True, allow_null=True)
     apply_url_verified = serializers.BooleanField(read_only=True)
+    apply_url_checked_at = serializers.SerializerMethodField()
+
+    def get_apply_url_checked_at(self, obj):
+        """O19-8.2/8.4: the check date only for a verified employer URL; else null."""
+        return obj.apply_url_checked_at if obj.has_verified_direct_apply else None
+
     custom_form_fields = serializers.SerializerMethodField()
 
     class Meta:
@@ -175,6 +182,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "industry", "experience_level", "description",
             "tags", "salary_min", "salary_max", "salary_currency", "salary_display",
             "source", "also_on_sources", "source_url", "direct_apply_url", "apply_url_verified",
+            "apply_url_checked_at",
             "posted_at", "posted_ago", "deadline", "status",
             "view_count", "click_count", "is_saved",
             "match_score", "match_breakdown", "similar_jobs",
