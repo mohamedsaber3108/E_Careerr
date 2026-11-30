@@ -49,11 +49,13 @@ class HealthCheckView(APIView):
                 "errors": None
             })
         except Exception as e:
+            logger.error("health_check_failed", error=str(e))
             return Response({
                 "success": False,
                 "data": None,
                 "message": "Service unhealthy",
-                "errors": [str(e)]
+                # Internal error text stays in the log, never in a public reply.
+                "errors": ["unavailable"]
             }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
@@ -70,7 +72,8 @@ class DetailedHealthCheckView(APIView):
                 cursor.execute("SELECT 1")
             checks['database'] = {'status': 'ok'}
         except Exception as e:
-            checks['database'] = {'status': 'error', 'message': str(e)}
+            logger.error("health_check_database_failed", error=str(e))
+            checks['database'] = {'status': 'error', 'message': 'unavailable'}
 
         # Redis
         try:
@@ -81,7 +84,8 @@ class DetailedHealthCheckView(APIView):
             else:
                 checks['redis'] = {'status': 'error', 'message': 'Cache read failed'}
         except Exception as e:
-            checks['redis'] = {'status': 'error', 'message': str(e)}
+            logger.error("health_check_cache_failed", error=str(e))
+            checks['redis'] = {'status': 'error', 'message': 'unavailable'}
 
         # Overall status
         overall = 'healthy' if all(c.get('status') == 'ok' for c in checks.values()) else 'degraded'
