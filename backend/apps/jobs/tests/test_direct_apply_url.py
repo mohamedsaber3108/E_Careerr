@@ -89,3 +89,35 @@ def test_admin_cannot_tick_the_verified_flag_by_hand():
     readonly = admin.site._registry[JobPosting].readonly_fields
     assert "apply_url_verified" in readonly
     assert "apply_url_checked_at" in readonly
+
+
+def test_public_job_json_hides_an_unverified_employer_url():
+    job = _job("o19-json-unverified", verified=False)
+    resp = APIClient().get(f"/api/v1/jobs/{job.slug}/")
+    assert resp.status_code == 200, resp.content
+    body = resp.json()
+    data = body.get("data", body)
+    assert data["direct_apply_url"] is None
+    assert data["apply_url_verified"] is False
+
+
+def test_public_job_json_shows_a_verified_employer_url():
+    job = _job("o19-json-verified", verified=True)
+    body = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()
+    data = body.get("data", body)
+    assert data["direct_apply_url"] == EMPLOYER
+
+
+def test_search_index_never_stores_an_unverified_employer_url():
+    from apps.search.document import job_to_search_document
+
+    assert "direct_apply_url" not in job_to_search_document(_job("o19-doc-unverified", verified=False))
+    assert job_to_search_document(_job("o19-doc-verified", verified=True))["direct_apply_url"] == EMPLOYER
+
+
+def test_postgres_fallback_search_never_returns_an_unverified_employer_url():
+    from apps.search.plugins.postgres_plugin import PostgresSearchPlugin
+
+    plugin = PostgresSearchPlugin()
+    assert plugin._job_to_dict(_job("o19-pg-unverified", verified=False))["direct_apply_url"] == ""
+    assert plugin._job_to_dict(_job("o19-pg-verified", verified=True))["direct_apply_url"] == EMPLOYER

@@ -48,7 +48,10 @@ class CVJobMatchService:
                 "title": getattr(job, "title", ""),
                 "company": getattr(getattr(job, "company", None), "name", ""),
                 "ats_platform": getattr(job, "ats_platform", ""),
-                "direct_apply_url": getattr(job, "direct_apply_url", ""),
+                # O19-8.2: only a verified employer URL, never an unverified one.
+                "direct_apply_url": (
+                    getattr(job, "direct_apply_url", "") if getattr(job, "apply_url_verified", False) else ""
+                ),
             },
             # The fit score IS the matching engine's — single source of truth.
             "fit": {
