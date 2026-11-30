@@ -161,9 +161,9 @@ class JobDetailSerializer(serializers.ModelSerializer):
         return _public_status(obj)
 
     company = CompanySerializer(read_only=True)
-    source = SourceSerializer(read_only=True)
+    source = PublicSourceSerializer(read_only=True)  # O19-11.4: no scraper health on public jobs
     tags = TagSerializer(many=True, read_only=True)
-    also_on_sources = SourceSerializer(many=True, read_only=True)
+    also_on_sources = PublicSourceSerializer(many=True, read_only=True)
     is_saved = serializers.SerializerMethodField()
     match_score = serializers.SerializerMethodField()
     match_breakdown = serializers.SerializerMethodField()

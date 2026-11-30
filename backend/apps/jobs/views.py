@@ -260,9 +260,13 @@ def _audit_source(request, action: str, source, before=None, after=None):
            result="allowed", before=before, after=after)
 
 
+# Every field a manager can write through SourceSerializer.
+_SOURCE_AUDIT_FIELDS = ("name", "slug", "url", "logo_url", "type", "is_active", "ats_platform",
+                        "adaptive_allowed", "max_jobs_per_run", "rate_limit_override")
+
+
 def _source_snapshot(source) -> dict:
-    return {"name": source.name, "url": source.url, "logo_url": source.logo_url,
-            "type": source.type, "is_active": source.is_active}
+    return {f: getattr(source, f, None) for f in _SOURCE_AUDIT_FIELDS}
 
 
 @extend_schema(tags=["Sources"])
@@ -304,8 +308,11 @@ class SourceListView(generics.ListCreateAPIView):
         if not data.get("slug") and data.get("name"):
             # The admin form sends name and URL only; the slug was required,
             # so "Add source" always failed with 400.
+            from django.utils.text import slugify
             from apps.core.utils import make_unique_slug
-            data["slug"] = make_unique_slug(Source, str(data["name"]))
+            # An Arabic-only name slugifies to "", so fall back to "source".
+            base = slugify(str(data["name"])) or "source"
+            data["slug"] = make_unique_slug(Source, base)
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
