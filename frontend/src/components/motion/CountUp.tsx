@@ -14,6 +14,8 @@ interface CountUpProps {
   className?: string;
   /** Format with locale separators */
   separator?: boolean;
+  /** Start value of the count-up (default 0). */
+  from?: number;
 }
 
 /**
@@ -28,11 +30,12 @@ export function CountUp({
   duration = 1200,
   className,
   separator = true,
+  from = 0,
 }: CountUpProps) {
   const reduced = useReducedMotion();
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.5 });
-  const [display, setDisplay] = useState(reduced ? target : 0);
+  const [display, setDisplay] = useState(reduced ? target : from);
   const hasAnimated = useRef(false);
 
   useEffect(() => {
@@ -40,7 +43,6 @@ export function CountUp({
     hasAnimated.current = true;
 
     const start = performance.now();
-    const from = 0;
 
     function tick(now: number) {
       const elapsed = now - start;
@@ -56,7 +58,7 @@ export function CountUp({
     }
 
     requestAnimationFrame(tick);
-  }, [inView, target, duration, reduced]);
+  }, [inView, target, duration, reduced, from]);
 
   const formatted = useMemo(() => {
     if (separator) return display.toLocaleString();

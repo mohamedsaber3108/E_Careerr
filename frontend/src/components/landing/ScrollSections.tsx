@@ -13,6 +13,8 @@ interface StatItem {
   n: number | null;
   suffix: string;
   label: string;
+  /** Screen-reader text for the dash, e.g. "not available yet". */
+  unknownLabel?: string;
 }
 
 export function StatsStrip({
@@ -67,10 +69,14 @@ function StatCard({
       transition={{ duration: 0.5, delay: index * 0.1, ease: [0, 0, 0.2, 1] }}
     >
       {stat.n === null ? (
-        <span className="text-display font-mono-data text-primary-foreground">{UNKNOWN}</span>
+        <span className="text-display font-mono-data text-primary-foreground">
+          <span aria-hidden="true">{UNKNOWN}</span>
+          <span className="sr-only">{stat.unknownLabel ?? "not available yet"}</span>
+        </span>
       ) : (
         <CountUp
           target={stat.n}
+          from={Math.floor(stat.n * 0.7)}
           suffix={stat.suffix}
           className="text-display font-mono-data text-primary-foreground"
           separator={false}
