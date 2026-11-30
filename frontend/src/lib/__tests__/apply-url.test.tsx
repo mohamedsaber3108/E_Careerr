@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { applyHref, checkedLabel } from "@/lib/apply-url";
+import { applyHref, checkedLabel, verifiedCheckedLabel } from "@/lib/apply-url";
 import { DirectApplyText } from "@/components/DirectApplyBadge";
 
 const listing = "https://board.example/listing/42";
@@ -46,5 +46,22 @@ describe("checkedLabel (O19-8.4)", () => {
 
   it("gives nothing for a bad date", () => {
     expect(checkedLabel("not a date", false)).toBeNull();
+  });
+});
+
+describe("verifiedCheckedLabel (O19-8.4)", () => {
+  const when = "2026-11-28T10:00:00Z";
+
+  it("gives the label for a verified job with a check date", () => {
+    expect(verifiedCheckedLabel({ apply_url_verified: true, direct_apply_url: employer, apply_url_checked_at: when }, false)).toMatch(/^Apply link checked on /);
+  });
+
+  it("gives nothing for an unverified job, even with a date", () => {
+    expect(verifiedCheckedLabel({ apply_url_verified: false, direct_apply_url: employer, apply_url_checked_at: when }, false)).toBeNull();
+  });
+
+  it("gives nothing without a date or without a URL", () => {
+    expect(verifiedCheckedLabel({ apply_url_verified: true, direct_apply_url: employer, apply_url_checked_at: null }, false)).toBeNull();
+    expect(verifiedCheckedLabel({ apply_url_verified: true, direct_apply_url: "", apply_url_checked_at: when }, false)).toBeNull();
   });
 });

@@ -27,13 +27,14 @@ import { MatchScoreCard } from "@/components/MatchScoreCard";
 import { TailorResumePanel } from "@/components/TailorResumePanel";
 import { InsiderConnectionsCard } from "@/components/InsiderConnectionsCard";
 import { QuickApplyPanel } from "@/components/QuickApplyPanel";
-import { applyHref, checkedLabel } from "@/lib/apply-url";
+import { applyHref, verifiedCheckedLabel } from "@/lib/apply-url";
 import { formatDistanceToNow } from "date-fns";
 import type { Job } from "@/services/jobs";
 
 function JobHeader({ job, isAr, reduced, expired }: any) {
   const company = job.company;
   const locationClass = `location-${job.location_type}`;
+  const checked = verifiedCheckedLabel(job, isAr);
   return (
     <div>
       <div className="flex items-start gap-4">
@@ -72,6 +73,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
           size="md"
           isAr={isAr}
         />
+        {checked && <span className="lg:hidden self-center text-caption text-muted-foreground">{checked}</span>}
         <Badge variant="secondary" className="gap-1 rounded-lg px-3 py-1">
           <MapPin className="h-3 w-3" />{job.location}
         </Badge>
@@ -160,14 +162,13 @@ function LegitimacyWarning({ job, isAr }: any) {
 function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: any) {
   const company = job.company;
   const source = job.source;
+  const checked = verifiedCheckedLabel(job, isAr);
   return (
     <div className="hidden lg:block sticky top-20">
       <Card className="shadow-lg border-primary/10">
         <CardContent className="p-6 space-y-4">
           <DirectApplyText isVerified={job.apply_url_verified} isAr={isAr} className="mb-2" />
-          {job.apply_url_verified && job.apply_url_checked_at && checkedLabel(job.apply_url_checked_at, isAr) && (
-            <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checkedLabel(job.apply_url_checked_at, isAr)}</p>
-          )}
+          {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
             href={applyHref(job) ?? ""}
             disabled={expired || !applyHref(job)}

@@ -20,3 +20,12 @@ export function checkedLabel(iso: string, isAr: boolean): string | null {
   const day = d.toLocaleDateString(isAr ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
   return isAr ? `تم التحقق من رابط التقديم في ${day}` : `Apply link checked on ${day}`;
 }
+
+/** The checked-on label for a job, or null unless its employer URL is verified and has a check date. */
+export function verifiedCheckedLabel(
+  job: { apply_url_verified?: boolean; direct_apply_url?: string | null; apply_url_checked_at?: string | null },
+  isAr: boolean,
+): string | null {
+  if (!job.apply_url_verified || !job.direct_apply_url || !job.apply_url_checked_at) return null;
+  return checkedLabel(job.apply_url_checked_at, isAr);
+}

@@ -100,3 +100,14 @@ def test_job_json_says_when_the_apply_link_was_checked():
     body = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()
     data = body.get("data", body)
     assert data["apply_url_checked_at"]
+
+
+def test_job_json_hides_the_check_date_of_an_unverified_job():
+    from django.utils import timezone
+
+    job = _job("o19-checked-unverified", verified=False)
+    job.apply_url_checked_at = timezone.now()
+    job.save(update_fields=["apply_url_checked_at"])
+    body = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()
+    data = body.get("data", body)
+    assert data["apply_url_checked_at"] is None

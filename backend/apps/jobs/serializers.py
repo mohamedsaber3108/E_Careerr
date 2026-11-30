@@ -165,6 +165,12 @@ class JobDetailSerializer(serializers.ModelSerializer):
     legitimacy_flags = serializers.JSONField(read_only=True)
     direct_apply_url = serializers.URLField(read_only=True, allow_blank=True)
     apply_url_verified = serializers.BooleanField(read_only=True)
+    apply_url_checked_at = serializers.SerializerMethodField()
+
+    def get_apply_url_checked_at(self, obj):
+        """O19-8.2/8.4: the check date only for a verified employer URL; else null."""
+        return obj.apply_url_checked_at if obj.has_verified_direct_apply else None
+
     custom_form_fields = serializers.SerializerMethodField()
 
     class Meta:
