@@ -214,17 +214,15 @@ export default function Index() {
       <SavedJobsTeaser />
 
       {/* ═══ STATS ═══ */}
-      {landing && (
-        <StatsStrip
-          stats={[
-            { n: shownJobs?.value ?? 0, suffix: shownJobs?.suffix ?? "", label: isAr ? "فرصة متاحة" : "Opportunities" },
-            { n: landing.sourcesCount, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources" },
-            { n: categoryMeta.length, suffix: "", label: isAr ? "قطاعات" : "Industries" },
-            { n: 10, suffix: "+", label: isAr ? "دول" : "Countries" },
-          ]}
-          reduced={reduced}
-        />
-      )}
+      <StatsStrip
+        stats={[
+          { n: shownJobs?.value ?? null, suffix: shownJobs?.suffix ?? "", label: isAr ? "فرصة متاحة" : "Opportunities" },
+          { n: landing ? landing.sourcesCount : null, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources" },
+          { n: categoryMeta.length, suffix: "", label: isAr ? "قطاعات" : "Industries" },
+          { n: 10, suffix: "+", label: isAr ? "دول" : "Countries" },
+        ]}
+        reduced={reduced}
+      />
 
       {/* ═══ WHY USAM ═══ */}
       <WhyUsamSection isAr={isAr} reduced={reduced} />
