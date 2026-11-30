@@ -20,6 +20,7 @@ gap; a shared (Redis) limiter is a later step.
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from typing import Callable
@@ -79,7 +80,7 @@ def _retry_after(response) -> float:
         seconds = float(raw)
     except (TypeError, ValueError):
         seconds = 0.0
-    if seconds <= 0:
+    if not math.isfinite(seconds) or seconds <= 0:  # nan or inf would break sleep()
         seconds = _min_interval() or 1.0
     return min(seconds, RETRY_AFTER_CAP)
 

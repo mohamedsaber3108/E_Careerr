@@ -103,3 +103,10 @@ def test_connector_sends_bot_user_agent(clock, settings):
         greenhouse.fetch_greenhouse_jobs("acme")
     _, kwargs = get.call_args
     assert kwargs["headers"]["User-Agent"] == "TestBot/2"
+
+
+@pytest.mark.parametrize("raw", ["nan", "inf", "-5", "soon", ""])
+def test_bad_retry_after_uses_the_gap(clock, raw):
+    fn = mock.Mock(side_effect=[FakeResponse(429, {"Retry-After": raw}), FakeResponse(200)])
+    assert politeness.call(fn, "https://a.example.com/1").status_code == 200
+    assert clock["slept"] == [1.0]
