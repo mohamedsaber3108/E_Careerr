@@ -20,6 +20,7 @@ export default function CompanyProfile() {
   const { id } = useParams();
   const [company, setCompany] = useState<Company | null>(null);
   const [companyJobs, setCompanyJobs] = useState<Job[]>([]);
+  const [jobsTotal, setJobsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const { isSaved, save, remove } = useSavedJobs();
   const { lang } = useTheme();
@@ -37,7 +38,9 @@ export default function CompanyProfile() {
       setCompany(comp);
       if (comp) {
         return fetchJobs({ company: comp.slug, page_size: 100 }).then((jobsRes) => {
-          setCompanyJobs(jobsRes.results ?? []);
+          const results = jobsRes.results ?? [];
+          setCompanyJobs(results);
+          setJobsTotal(typeof jobsRes.count === "number" ? jobsRes.count : results.length);
         });
       }
     }).catch(() => null).finally(() => setLoading(false));
@@ -103,7 +106,7 @@ export default function CompanyProfile() {
         <Tabs defaultValue="jobs">
           <TabsList className="mb-6">
             <TabsTrigger value="jobs">
-              {isAr ? "الوظائف" : "Jobs"} ({companyJobs.length})
+              {isAr ? "الوظائف" : "Jobs"} ({jobsTotal})
             </TabsTrigger>
             <TabsTrigger value="about">{isAr ? "عن الشركة" : "About"}</TabsTrigger>
           </TabsList>
@@ -116,6 +119,14 @@ export default function CompanyProfile() {
                 description={isAr ? "لا توجد وظائف متاحة لهذه الشركة حالياً" : "Check back later for new openings"}
               />
             ) : (
+              <>
+              {jobsTotal > companyJobs.length && (
+                <p className="text-caption text-muted-foreground mb-3" data-testid="company-jobs-shown">
+                  {isAr
+                    ? "عرض " + companyJobs.length + " من أصل " + jobsTotal + " وظيفة"
+                    : "Showing " + companyJobs.length + " of " + jobsTotal + " jobs"}
+                </p>
+              )}
               <div className="space-y-3" data-testid="company-jobs">
                 {companyJobs.map((job, index) => (
                   <JobCardMotion key={job.id} index={index}>
@@ -124,6 +135,7 @@ export default function CompanyProfile() {
                   </JobCardMotion>
                 ))}
               </div>
+              </>
             )}
           </TabsContent>
 

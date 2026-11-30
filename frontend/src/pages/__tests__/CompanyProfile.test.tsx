@@ -67,7 +67,7 @@ const jobs = Array.from({ length: 100 }, (_, i) => ({
 describe("CompanyProfile jobs tab", () => {
   beforeEach(() => {
     mocks.fetchCompanyBySlug.mockResolvedValue(company);
-    mocks.fetchJobs.mockResolvedValue({ count: 100, results: jobs });
+    mocks.fetchJobs.mockResolvedValue({ count: 894, results: jobs });
   });
 
   it("renders all 100 cards visibly, not hidden at opacity 0", async () => {
@@ -79,7 +79,8 @@ describe("CompanyProfile jobs tab", () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText("Jobs (100)")).toBeInTheDocument();
+    expect(await screen.findByText("Jobs (894)")).toBeInTheDocument();
+    expect(screen.getByTestId("company-jobs-shown")).toHaveTextContent("Showing 100 of 894 jobs");
     expect(mocks.fetchJobs).toHaveBeenCalledWith({ company: "databricks", page_size: 100 });
 
     const list = screen.getByTestId("company-jobs");
@@ -89,5 +90,20 @@ describe("CompanyProfile jobs tab", () => {
     expect(last).toBeInTheDocument();
     const wrapper = last.parentElement as HTMLElement;
     expect(wrapper.style.opacity).not.toBe("0");
+  });
+
+  it("shows the server count and no 'showing' line when all jobs fit", async () => {
+    mocks.fetchJobs.mockResolvedValue({ count: 2, results: jobs.slice(0, 2) });
+    render(
+      <MemoryRouter initialEntries={["/app/companies/databricks"]}>
+        <Routes>
+          <Route path="/app/companies/:id" element={<CompanyProfile />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Jobs (2)")).toBeInTheDocument();
+    expect(screen.queryByTestId("company-jobs-shown")).toBeNull();
+    expect(screen.getByTestId("company-jobs").children).toHaveLength(2);
   });
 });
