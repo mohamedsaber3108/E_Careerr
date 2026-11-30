@@ -12,6 +12,9 @@ export interface AdminStats {
   total_views: number;
   total_users: number;
   jobs_this_week: number;
+  /** O19-8.2 audit: jobs on the public list, and those with a verified employer apply URL. */
+  listed_jobs?: number;
+  listed_verified_apply?: number;
 }
 
 export interface AdminCharts {
