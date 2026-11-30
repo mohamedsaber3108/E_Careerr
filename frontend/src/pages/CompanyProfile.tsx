@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion";
+import { ScrollReveal, JobCardMotion } from "@/components/motion";
 import { Layout } from "@/components/Layout";
 import { BackButton } from "@/components/BackButton";
 import { JobCard } from "@/components/JobCard";
@@ -116,14 +116,14 @@ export default function CompanyProfile() {
                 description={isAr ? "لا توجد وظائف متاحة لهذه الشركة حالياً" : "Check back later for new openings"}
               />
             ) : (
-              <StaggerContainer className="space-y-3">
-                {companyJobs.map((job, i) => (
-                  <StaggerItem key={job.id}>
+              <div className="space-y-3" data-testid="company-jobs">
+                {companyJobs.map((job, index) => (
+                  <JobCardMotion key={job.id} index={index}>
                     <JobCard job={job} isSaved={isSaved(job.id)}
                       onToggleSave={(jid) => (isSaved(jid) ? remove(jid) : save(Number(jid)))} />
-                  </StaggerItem>
+                  </JobCardMotion>
                 ))}
-              </StaggerContainer>
+              </div>
             )}
           </TabsContent>
 
