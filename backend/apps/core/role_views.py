@@ -12,7 +12,9 @@ Rules (least privilege, no self-escalation):
   even for a Super Admin.
 - The target must be an active user. A reason is required.
 - Every grant and revoke writes an audit row with before and after
-  (AuditMiddleware also logs the request itself).
+  (AuditMiddleware also logs the request itself). The row is written in the
+  same transaction: if it cannot be written, the change is rolled back and
+  the API answers 503, so no role change exists without its audit row.
 """
 from __future__ import annotations
 
@@ -35,6 +37,26 @@ def _fail(message: str, code: str, http_status: int, field: str | None = None) -
     if field:
         errors["field"] = field
     return Response({"success": False, "data": None, "message": message, "errors": errors}, status=http_status)
+
+
+class _AuditWriteFailed(Exception):
+    pass
+
+
+def _audited(**kwargs):
+    """record() never raises; here a missing row must undo the change."""
+    if record(**kwargs) is None:
+        raise _AuditWriteFailed
+
+
+def _body(request) -> dict:
+    data = getattr(request, "data", None)
+    return data if isinstance(data, dict) else {}
+
+
+def _audit_down() -> Response:
+    return _fail("The change was not saved because the audit log could not be written. Try again.",
+                 "audit_unavailable", status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
 def _ok(data, http_status=status.HTTP_200_OK) -> Response:
@@ -90,10 +112,11 @@ class AdminRoleAssignmentCreateView(APIView):
 
     def post(self, request):
         User = get_user_model()
-        role = str(request.data.get("role") or "").strip()
-        reason = str(request.data.get("reason") or "").strip()
+        body = _body(request)
+        role = str(body.get("role") or "").strip()
+        reason = str(body.get("reason") or "").strip()
         try:
-            user_id = int(request.data.get("user_id"))
+            user_id = int(body.get("user_id"))
         except (TypeError, ValueError):
             return _fail("user_id must be a number.", "bad_user", status.HTTP_400_BAD_REQUEST, "user_id")
 
@@ -117,11 +140,13 @@ class AdminRoleAssignmentCreateView(APIView):
                 a = AdminRoleAssignment.objects.create(
                     user=target, role=role, granted_by=request.user, reason=reason[:300]
                 )
+                _audited(request=request, action="roles.grant", target=f"user:{target.pk} role:{role}",
+                         result="allowed", status_code=201, reason=reason[:500],
+                         before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
         except IntegrityError:
             return _fail("The user already holds this role.", "already_held", status.HTTP_409_CONFLICT)
-        record(request=request, action="roles.grant", target=f"user:{target.pk} role:{role}",
-               result="allowed", status_code=201, reason=reason[:500],
-               before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
+        except _AuditWriteFailed:
+            return _audit_down()
         a = AdminRoleAssignment.objects.select_related("user", "granted_by").get(pk=a.pk)
         return _ok(_row(a), status.HTTP_201_CREATED)
 
@@ -133,7 +158,7 @@ class AdminRoleAssignmentDetailView(APIView):
         a = AdminRoleAssignment.objects.select_related("user").filter(pk=assignment_id).first()
         if a is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
-        reason = str(request.data.get("reason") or "").strip() if hasattr(request, "data") else ""
+        reason = str(_body(request).get("reason") or "").strip()
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
         if a.user_id == request.user.pk:
@@ -143,8 +168,12 @@ class AdminRoleAssignmentDetailView(APIView):
         target = a.user
         before = sorted(rbac.user_roles(target))
         role = a.role
-        a.delete()
-        record(request=request, action="roles.revoke", target=f"user:{target.pk} role:{role}",
-               result="allowed", status_code=200, reason=reason[:500],
-               before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
+        try:
+            with transaction.atomic():
+                a.delete()
+                _audited(request=request, action="roles.revoke", target=f"user:{target.pk} role:{role}",
+                         result="allowed", status_code=200, reason=reason[:500],
+                         before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
+        except _AuditWriteFailed:
+            return _audit_down()
         return _ok({"id": assignment_id, "user_id": target.pk, "role": role})

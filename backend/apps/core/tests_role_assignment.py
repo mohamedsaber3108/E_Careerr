@@ -121,3 +121,51 @@ def test_list_needs_roles_view(boss, target):
     ).items()
     assert _client(boss).get(LIST).json()["data"]["can_manage"] is True
     assert _client(target).get(LIST).status_code == 403
+
+
+def _audit_down(monkeypatch):
+    def boom(**kwargs):
+        raise RuntimeError("audit table down")
+    monkeypatch.setattr(AuditEvent.objects, "create", boom)
+
+
+def test_grant_rolls_back_when_audit_cannot_be_written(boss, target, monkeypatch):
+    _audit_down(monkeypatch)
+    resp = _client(boss).post(ASSIGN, {"user_id": target.pk, "role": "analyst", "reason": "x"}, format="json")
+    assert resp.status_code == 503
+    assert resp.json()["errors"]["code"] == "audit_unavailable"
+    assert not AdminRoleAssignment.objects.exists()
+    assert not rbac.has_admin_permission(target, "reports.view")
+
+
+def test_revoke_rolls_back_when_audit_cannot_be_written(boss, target, monkeypatch):
+    a = AdminRoleAssignment.objects.create(user=target, role="analyst", granted_by=boss)
+    _audit_down(monkeypatch)
+    resp = _client(boss).delete(f"{ASSIGN}{a.pk}/", {"reason": "x"}, format="json")
+    assert resp.status_code == 503
+    assert AdminRoleAssignment.objects.filter(pk=a.pk).exists()
+
+
+def test_level2_admin_cannot_revoke(boss, target):
+    a = AdminRoleAssignment.objects.create(user=target, role="analyst", granted_by=boss)
+    admin = _user("adm02-l2r@example.test", role="admin")
+    assert _client(admin).delete(f"{ASSIGN}{a.pk}/", {"reason": "x"}, format="json").status_code == 403
+    assert AdminRoleAssignment.objects.filter(pk=a.pk).exists()
+
+
+def test_anonymous_refused(target):
+    assert APIClient().get(LIST).status_code in (401, 403)
+    resp = APIClient().post(ASSIGN, {"user_id": target.pk, "role": "analyst", "reason": "x"}, format="json")
+    assert resp.status_code in (401, 403)
+    assert not AdminRoleAssignment.objects.exists()
+
+
+def test_non_object_body_is_400_not_500(boss):
+    resp = _client(boss).post(ASSIGN, [1, 2], format="json")
+    assert resp.status_code == 400
+
+
+def test_no_grantable_role_can_manage_roles():
+    from apps.core.role_views import GRANTABLE_ROLES
+    for key in GRANTABLE_ROLES:
+        assert "roles.manage" not in rbac.ROLE_BUNDLES[key][2], key
