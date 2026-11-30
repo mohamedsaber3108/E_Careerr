@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useNavigate, Link } from "react-router-dom";
 import { ArrowRight, ArrowLeft, Laptop, Stethoscope, PenTool, DollarSign, GraduationCap, Wrench, Users, TrendingUp, MousePointerClick, Filter, Send, Building2 } from "lucide-react";
 import { StatsStrip, WhyUsamSection } from "@/components/landing/ScrollSections";
+import { honestCount } from "@/lib/landing-stats";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { AudienceProvider } from "@/components/landing/AudienceSwitcher";
@@ -50,8 +51,8 @@ export default function Index() {
   const { data: landing } = useLandingData();
 
   const featuredJobs = landing?.featuredJobs ?? [];
-  const industryCounts = landing?.industryCounts ?? {};
-  const categories = categoryMeta.map((cat) => ({ ...cat, count: industryCounts[cat.value] || 0 }));
+  const categories = categoryMeta;
+  const shownJobs = honestCount(landing?.totalJobs);
 
 
   // useOrganizationStructuredData();
@@ -119,7 +120,7 @@ export default function Index() {
         setQuery={setQuery}
         onSubmit={handleSearch}
         landing={landing}
-        industryCount={Object.keys(industryCounts).length || 0}
+        industryCount={categoryMeta.length}
       />
 
       {/* ═══ AUDIENCE PATHWAYS — the Master Landing's routing purpose:
@@ -197,9 +198,6 @@ export default function Index() {
                       <p className="text-body font-medium group-hover:text-primary transition-colors duration-fast">
                         {isAr ? cat.labelAr : cat.label}
                       </p>
-                      <p className="text-caption text-muted-foreground">
-                        {cat.count} {isAr ? "وظيفة" : "jobs"}
-                      </p>
                     </div>
                   </Link>
                 </AnimatedCard>
@@ -216,15 +214,17 @@ export default function Index() {
       <SavedJobsTeaser />
 
       {/* ═══ STATS ═══ */}
-      <StatsStrip
-        stats={[
-          { n: landing?.totalJobs ?? 0, suffix: "+", label: isAr ? "فرصة متاحة" : "Opportunities" },
-          { n: landing?.sourcesCount ?? 0, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources" },
-          { n: Object.keys(industryCounts).length || 0, suffix: "", label: isAr ? "قطاعات" : "Industries" },
-          { n: 10, suffix: "+", label: isAr ? "دول" : "Countries" },
-        ]}
-        reduced={reduced}
-      />
+      {landing && (
+        <StatsStrip
+          stats={[
+            { n: shownJobs?.value ?? 0, suffix: shownJobs?.suffix ?? "", label: isAr ? "فرصة متاحة" : "Opportunities" },
+            { n: landing.sourcesCount, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources" },
+            { n: categoryMeta.length, suffix: "", label: isAr ? "قطاعات" : "Industries" },
+            { n: 10, suffix: "+", label: isAr ? "دول" : "Countries" },
+          ]}
+          reduced={reduced}
+        />
+      )}
 
       {/* ═══ WHY USAM ═══ */}
       <WhyUsamSection isAr={isAr} reduced={reduced} />
