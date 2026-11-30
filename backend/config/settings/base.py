@@ -266,6 +266,8 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
+EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
 
 # ── Payments: Mastercard Gateway (MPGS) Hosted Checkout, ALEXBANK ────────────
 # This site's own merchant id only. Nothing is shared with other USAM sites.
