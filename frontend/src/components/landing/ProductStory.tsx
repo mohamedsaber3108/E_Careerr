@@ -42,7 +42,7 @@ function MockJobCard({ isAr }: { isAr: boolean }) {
   );
 }
 
-function MockMatch({ isAr }: { isAr: boolean }) {
+export function MockMatch({ isAr }: { isAr: boolean }) {
   const dims = [
     { en: "Skills", ar: "المهارات", v: 92 },
     { en: "Experience", ar: "الخبرة", v: 85 },
@@ -54,6 +54,9 @@ function MockMatch({ isAr }: { isAr: boolean }) {
         <span className="text-body font-medium flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-signal" />{isAr ? "توافق" : "Match"}</span>
         <span className="font-mono-data text-heading-3 text-primary leading-none">94%</span>
       </div>
+      <p className="-mt-1 mb-3 text-caption text-muted-foreground">
+        {isAr ? "مثال توضيحي، مش نتيجتك" : "Illustrative example, not your score"}
+      </p>
       <div className="space-y-2">
         {dims.map((d) => (
           <div key={d.en}>
