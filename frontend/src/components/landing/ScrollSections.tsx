@@ -4,11 +4,13 @@ import { Globe, Zap, Shield } from "lucide-react";
 import { WatermarkBackground } from "@/components/WatermarkBackground";
 import { ScrollReveal } from "@/components/motion";
 import { CountUp } from "@/components/motion/CountUp";
+import { UNKNOWN } from "@/lib/landing-stats";
 
 /* ─── Stats Strip ─── */
 
 interface StatItem {
-  n: number;
+  /** null while the number is not known: the card shows a dash, never 0. */
+  n: number | null;
   suffix: string;
   label: string;
 }
@@ -64,13 +66,17 @@ function StatCard({
       viewport={{ once: true, amount: 0.3 }}
       transition={{ duration: 0.5, delay: index * 0.1, ease: [0, 0, 0.2, 1] }}
     >
-      <CountUp
-        target={stat.n}
-        suffix={stat.suffix}
-        className="text-display font-mono-data text-primary-foreground"
-        separator={false}
-        duration={1400}
-      />
+      {stat.n === null ? (
+        <span className="text-display font-mono-data text-primary-foreground">{UNKNOWN}</span>
+      ) : (
+        <CountUp
+          target={stat.n}
+          suffix={stat.suffix}
+          className="text-display font-mono-data text-primary-foreground"
+          separator={false}
+          duration={1400}
+        />
+      )}
       <p className="text-caption text-primary-foreground/70 mt-1 uppercase tracking-widest">{stat.label}</p>
       {/* Scroll-driven progress underline */}
       <div className="mx-auto mt-3 h-[2px] w-10 rounded-full bg-primary-foreground/20">
