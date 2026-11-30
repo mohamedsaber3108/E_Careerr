@@ -60,6 +60,7 @@ def test_sync_job_serializes_and_indexes():
         employment_type="full_time", salary_min=None, salary_max=None,
         salary_currency="USD", direct_apply_url="https://boards.greenhouse.io/acme/jobs/1",
         legitimacy_score=0.5, industry="technology", ats_platform="greenhouse",
+            apply_url_verified=True,
     )
     job.tags = SimpleNamespace(values_list=lambda *a, **k: [])
 
