@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 
 const filters = [
   { icon: Wifi, en: "Remote Jobs", ar: "وظائف عن بعد", query: "locationType=remote" },
-  { icon: GraduationCap, en: "Internships", ar: "تدريب", query: "experienceLevel=entry" },
+  { icon: GraduationCap, en: "Internships", ar: "تدريب", query: "employmentType=internship" },
   { icon: Rocket, en: "Entry Level", ar: "مبتدئ", query: "experienceLevel=entry" },
   { icon: Laptop, en: "Tech", ar: "تكنولوجيا", query: "industry=technology" },
   { icon: Megaphone, en: "Marketing", ar: "تسويق", query: "industry=marketing" },
