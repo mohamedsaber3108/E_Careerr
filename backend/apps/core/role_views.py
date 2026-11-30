@@ -1,0 +1,150 @@
+"""
+CAR-ADM-02 step 2 / O19-11.2: give and take admin roles (rbac.py bundles).
+
+GET  /admin-api/roles/                      roles.view   catalogue, rows, implicit holders
+POST /admin-api/roles/assignments/          roles.manage {user_id, role, reason}
+DELETE /admin-api/roles/assignments/<id>/   roles.manage {reason}
+
+Rules (least privilege, no self-escalation):
+- Only rbac bundles that live in AdminRoleAssignment rows can be given.
+  "super_admin" (is_superuser) and "admin" (user.role) are never given here.
+- Nobody changes their own roles: grant or revoke on yourself is refused,
+  even for a Super Admin.
+- The target must be an active user. A reason is required.
+- Every grant and revoke writes an audit row with before and after
+  (AuditMiddleware also logs the request itself).
+"""
+from __future__ import annotations
+
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core import rbac
+from apps.core.audit import record
+from apps.core.models import AdminRoleAssignment
+
+IMPLICIT_ROLES = ("super_admin", "admin")
+GRANTABLE_ROLES = [key for key in rbac.ROLE_BUNDLES if key not in IMPLICIT_ROLES]
+
+
+def _fail(message: str, code: str, http_status: int, field: str | None = None) -> Response:
+    errors = {"code": code}
+    if field:
+        errors["field"] = field
+    return Response({"success": False, "data": None, "message": message, "errors": errors}, status=http_status)
+
+
+def _ok(data, http_status=status.HTTP_200_OK) -> Response:
+    return Response({"success": True, "data": data, "message": "", "errors": None}, status=http_status)
+
+
+def _row(a: AdminRoleAssignment) -> dict:
+    return {
+        "id": a.id,
+        "user_id": a.user_id,
+        "user_email": a.user.email,
+        "role": a.role,
+        "granted_by_email": a.granted_by.email if a.granted_by_id else "",
+        "reason": a.reason,
+        "created_at": a.created_at.isoformat(),
+    }
+
+
+class AdminRolesView(APIView):
+    """Role catalogue, explicit assignments and implicit holders (read only)."""
+
+    permission_classes = [rbac.HasAdminPermission("roles.view")]
+
+    def get(self, request):
+        User = get_user_model()
+        roles = [
+            {
+                "key": key,
+                "label": label,
+                "level": level,
+                "permissions": perms,
+                "grantable": key in GRANTABLE_ROLES,
+            }
+            for key, (level, label, perms) in rbac.ROLE_BUNDLES.items()
+        ]
+        rows = AdminRoleAssignment.objects.select_related("user", "granted_by").order_by("user__email", "role")
+        implicit = []
+        for u in User.objects.filter(is_active=True, is_superuser=True).order_by("email"):
+            implicit.append({"user_id": u.pk, "user_email": u.email, "role": "super_admin", "source": "is_superuser"})
+        for u in User.objects.filter(is_active=True, role="admin").order_by("email"):
+            implicit.append({"user_id": u.pk, "user_email": u.email, "role": "admin", "source": "user_role"})
+        return _ok({
+            "roles": roles,
+            "assignments": [_row(a) for a in rows],
+            "implicit": implicit,
+            "can_manage": rbac.has_admin_permission(request.user, "roles.manage"),
+            "me": request.user.pk,
+        })
+
+
+class AdminRoleAssignmentCreateView(APIView):
+    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+
+    def post(self, request):
+        User = get_user_model()
+        role = str(request.data.get("role") or "").strip()
+        reason = str(request.data.get("reason") or "").strip()
+        try:
+            user_id = int(request.data.get("user_id"))
+        except (TypeError, ValueError):
+            return _fail("user_id must be a number.", "bad_user", status.HTTP_400_BAD_REQUEST, "user_id")
+
+        if role in IMPLICIT_ROLES:
+            return _fail("This role is not given here.", "role_not_grantable", status.HTTP_400_BAD_REQUEST, "role")
+        if role not in GRANTABLE_ROLES:
+            return _fail("Unknown role.", "unknown_role", status.HTTP_400_BAD_REQUEST, "role")
+        if not reason:
+            return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        if user_id == request.user.pk:
+            record(request=request, action="roles.grant", target=f"user:{user_id} role:{role}",
+                   result="denied", status_code=403, reason="self_escalation_blocked")
+            return _fail("You cannot change your own roles.", "self_escalation_blocked", status.HTTP_403_FORBIDDEN)
+        target = User.objects.filter(pk=user_id, is_active=True).first()
+        if target is None:
+            return _fail("No active user with this id.", "bad_user", status.HTTP_400_BAD_REQUEST, "user_id")
+
+        before = sorted(rbac.user_roles(target))
+        try:
+            with transaction.atomic():
+                a = AdminRoleAssignment.objects.create(
+                    user=target, role=role, granted_by=request.user, reason=reason[:300]
+                )
+        except IntegrityError:
+            return _fail("The user already holds this role.", "already_held", status.HTTP_409_CONFLICT)
+        record(request=request, action="roles.grant", target=f"user:{target.pk} role:{role}",
+               result="allowed", status_code=201, reason=reason[:500],
+               before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
+        a = AdminRoleAssignment.objects.select_related("user", "granted_by").get(pk=a.pk)
+        return _ok(_row(a), status.HTTP_201_CREATED)
+
+
+class AdminRoleAssignmentDetailView(APIView):
+    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+
+    def delete(self, request, assignment_id: int):
+        a = AdminRoleAssignment.objects.select_related("user").filter(pk=assignment_id).first()
+        if a is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        reason = str(request.data.get("reason") or "").strip() if hasattr(request, "data") else ""
+        if not reason:
+            return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        if a.user_id == request.user.pk:
+            record(request=request, action="roles.revoke", target=f"user:{a.user_id} role:{a.role}",
+                   result="denied", status_code=403, reason="self_change_blocked")
+            return _fail("You cannot change your own roles.", "self_escalation_blocked", status.HTTP_403_FORBIDDEN)
+        target = a.user
+        before = sorted(rbac.user_roles(target))
+        role = a.role
+        a.delete()
+        record(request=request, action="roles.revoke", target=f"user:{target.pk} role:{role}",
+               result="allowed", status_code=200, reason=reason[:500],
+               before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
+        return _ok({"id": assignment_id, "user_id": target.pk, "role": role})
