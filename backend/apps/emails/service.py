@@ -17,6 +17,20 @@ from .models import EmailAccount, EmailTemplate, EmailLog
 logger = logging.getLogger(__name__)
 
 
+def site_links():
+    """Links put into every email: the site and the notification settings page."""
+    base = settings.FRONTEND_URL.rstrip('/')
+    if not settings.DEBUG and ('localhost' in base or '127.0.0.1' in base):
+        # Do not raise: a hard failure could stop the live site. The deploy
+        # note says FRONTEND_URL must be the public https address (judge, PR #9).
+        logger.error("FRONTEND_URL points to a local address in production; email links will be wrong")
+    return {
+        'site_url': base,
+        # Frontend route in src/App.tsx (the old /settings/notifications/ does not exist).
+        'unsubscribe_url': f"{base}/app/notification-preferences",
+    }
+
+
 class EmailService:
     """
     Handle email sending with multi-account rotation.
@@ -26,7 +40,9 @@ class EmailService:
     def __init__(self):
         self.smtp_host = getattr(settings, 'EMAIL_SMTP_HOST', 'smtp.gmail.com')
         self.smtp_port = getattr(settings, 'EMAIL_SMTP_PORT', 587)
-        self.tracking_domain = getattr(settings, 'EMAIL_TRACKING_DOMAIN', settings.SITE_URL if hasattr(settings, 'SITE_URL') else 'http://localhost:8000')
+        # SITE_URL is not a Django setting here, so the old fallback always
+        # produced localhost links in real emails (CAR-023).
+        self.tracking_domain = getattr(settings, 'EMAIL_TRACKING_DOMAIN', '') or settings.FRONTEND_URL
     
     def get_available_account(self):
         """
@@ -176,8 +192,7 @@ class EmailService:
             context = context_data or {}
             context.update({
                 'user': user,
-                'site_url': getattr(settings, 'SITE_URL', 'http://localhost:3000'),
-                'unsubscribe_url': f"{getattr(settings, 'SITE_URL', 'http://localhost:3000')}/settings/notifications/"
+                **site_links(),
             })
             
             # Render subject
