@@ -37,7 +37,9 @@ const LABELS: Record<string, Record<string, Pair>> = {
 
 /** The chip text for one filter; an unknown value is shown as it is. */
 export function filterLabel(key: string, value: string, isAr: boolean): string {
-  const pair = LABELS[key]?.[value];
+  // Own keys only: a value like "constructor" or "__proto__" must not hit Object.prototype.
+  const group = Object.prototype.hasOwnProperty.call(LABELS, key) ? LABELS[key] : undefined;
+  const pair = group && Object.prototype.hasOwnProperty.call(group, value) ? group[value] : undefined;
   if (!pair) return value;
   return isAr ? pair.ar : pair.en;
 }

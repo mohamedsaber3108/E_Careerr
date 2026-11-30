@@ -14,6 +14,13 @@ describe("filterLabel (jobs page chips)", () => {
     expect(filterLabel("industry", "technology", true)).toBe("التكنولوجيا");
   });
 
+  it("treats prototype names as unknown values", () => {
+    expect(filterLabel("industry", "constructor", false)).toBe("constructor");
+    expect(filterLabel("industry", "__proto__", true)).toBe("__proto__");
+    expect(filterLabel("constructor", "x", false)).toBe("x");
+    expect(filterLabel("industry", "toString", false)).toBe("toString");
+  });
+
   it("keeps an unknown value as it is", () => {
     expect(filterLabel("industry", "space", false)).toBe("space");
     expect(filterLabel("other", "x", true)).toBe("x");
