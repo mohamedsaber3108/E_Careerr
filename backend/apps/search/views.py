@@ -137,7 +137,7 @@ class JobSearchView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Search failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -190,7 +190,7 @@ class JobRecommendationsView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Recommendations failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -233,7 +233,7 @@ class SimilarJobsView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Similar jobs failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -268,7 +268,7 @@ class TrainRecommendationModelView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Training failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -336,7 +336,7 @@ class JobAutocompleteView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Autocomplete failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -391,7 +391,7 @@ class JobFacetsView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Facets failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -425,6 +425,5 @@ class SearchHealthView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Health check failed",
-                # Details are in the log above; a public reply carries none.
-                "errors": {"detail": "unavailable"},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

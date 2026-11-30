@@ -125,7 +125,7 @@ class SemanticSearchView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Semantic search failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -204,7 +204,7 @@ class SimilarJobsView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Similar jobs search failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -339,7 +339,7 @@ class HybridSearchView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Hybrid search failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -372,6 +372,5 @@ class VectorHealthView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Health check failed",
-                # Details are in the log above; a public reply carries none.
-                "errors": {"detail": "unavailable"},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

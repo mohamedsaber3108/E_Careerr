@@ -96,7 +96,7 @@ class TrackClickView(View):
         
         # Validate URL
         if not self._is_safe_url(destination):
-            logger.warning(f"Unsafe redirect attempt: {destination}")
+            logger.warning("Unsafe redirect attempt blocked (target not logged)")
             destination = '/'  # Default to home
         
         try:
@@ -106,7 +106,7 @@ class TrackClickView(View):
                 email_log.clicked = True
                 email_log.clicked_at = timezone.now()
                 email_log.save()
-                logger.info(f"Email link clicked: {email_log.recipient} - {email_log.subject}")
+                logger.info("Email link clicked: log %s", email_log.pk)
         
         except EmailLog.DoesNotExist:
             logger.warning(f"Tracking ID not found: {tracking_id}")
