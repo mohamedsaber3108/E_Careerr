@@ -7,9 +7,33 @@ import time
 from django.conf import settings
 from django.utils import timezone
 from apps.intelligence.career_ai import career_ai_service as bedrock_service
+
 from .models import RashidConfig, RashidConversation, RashidMessage, RashidProfile, RashidUsage
 
 logger = logging.getLogger(__name__)
+
+# Shown before canned replies when the AI model is not available (CAR-019).
+# One language per reply, no brackets or slash (UX judge, PR #10): Arabic when
+# the user wrote Arabic, English otherwise.
+FALLBACK_LABEL_AR = "رد تلقائي: رشيد غير متاح الآن.\n"
+FALLBACK_LABEL_EN = "Automatic reply: Rashid is unavailable right now.\n"
+FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN)
+
+
+def _has_arabic(text: str) -> bool:
+    return any("\u0600" <= ch <= "\u06FF" for ch in (text or ""))
+
+
+def fallback_label(user_message: str) -> str:
+    return FALLBACK_LABEL_AR if _has_arabic(user_message) else FALLBACK_LABEL_EN
+
+
+def strip_fallback_label(text: str) -> str:
+    """Keep the label out of the model context (UX/Engineering hand-off)."""
+    for label in FALLBACK_LABELS:
+        if text.startswith(label):
+            return text[len(label):]
+    return text
 
 
 def estimate_tokens(text: str) -> int:
@@ -118,10 +142,23 @@ class RashidService:
                 
                 # History Summary from Career Brain
                 if career_brain.history_summary:
-                    if career_brain.history_summary.get("experiences"):
-                        exps = career_brain.history_summary["experiences"][:2]
-                        if exps:
-                            context_parts.append(f"- الخبرة: {len(exps)} سنوات")
+                    exps = career_brain.history_summary.get("experiences") or []
+                    if exps:
+                        # Previously this printed len(exps[:2]) as "years", so every user with
+                        # two or more roles was described as having "2 years" (audit CAR-018).
+                        # Report the roles themselves; never invent a years figure.
+                        # Titles come from CV text: force str, one line, at most
+                        # 60 characters before they enter the prompt (J2-1).
+                        roles = [
+                            " ".join(str(e.get("title") or e.get("role") or "").split())[:60]
+                            for e in exps[:3]
+                            if isinstance(e, dict)
+                        ]
+                        roles = [r for r in roles if r]
+                        line = f"- الخبرات السابقة: {len(exps)} وظيفة"
+                        if roles:
+                            line += f" ({', '.join(roles)})"
+                        context_parts.append(line)
                 
                 # Learning from Career Brain
                 if career_brain.learning and career_brain.learning.get("completed"):
@@ -185,9 +222,12 @@ class RashidService:
         
         history = []
         for msg in messages:
+            content = msg.content  # Decrypted automatically by encrypted field
+            if msg.role == 'assistant':
+                content = strip_fallback_label(content)
             history.append({
                 'role': msg.role,
-                'content': msg.content  # Decrypted automatically by encrypted field
+                'content': content,
             })
         
         return history
@@ -261,12 +301,15 @@ class RashidService:
         })
         
         # Call Bedrock
+        served_by_model = False
         try:
             if bedrock_service.is_available:
                 response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
+                served_by_model = True
             else:
-                # Fallback response when Bedrock is not available
-                response = self._get_fallback_response(user_message)
+                # Fallback when the AI model is not available. It is labelled,
+                # so it is never shown as if Rashid had answered (CAR-019).
+                response = fallback_label(user_message) + self._get_fallback_response(user_message)
         
         except Exception as e:
             logger.error(f"Bedrock error: {e}")
@@ -279,9 +322,9 @@ class RashidService:
         # Calculate latency
         latency_ms = int((time.time() - start_time) * 1000)
         
-        # Estimate tokens used
-        input_tokens = estimate_tokens(user_message)
-        output_tokens = estimate_tokens(response)
+        # Estimate tokens used. Canned and error replies cost the user nothing.
+        input_tokens = estimate_tokens(user_message) if served_by_model else 0
+        output_tokens = estimate_tokens(response) if served_by_model else 0
         total_tokens = input_tokens + output_tokens
         
         # Save assistant message
@@ -296,8 +339,9 @@ class RashidService:
         conversation.updated_at = timezone.now()
         conversation.save()
         
-        # Record token usage
-        self.record_token_usage(conversation.user, total_tokens)
+        # Record token usage (only real model replies count against the daily cap)
+        if served_by_model:
+            self.record_token_usage(conversation.user, total_tokens)
         
         return response
 
@@ -392,7 +436,9 @@ class RashidService:
                 },
             )
         except Exception:
-            pass
+            # Cost tracking must never break a reply, but a silent failure hides AI spend
+            # from the admin AI-costs dashboard (audit CAR-016).
+            logger.exception("Failed to record Rashid agent usage")
 
     def _invoke_bedrock_raw(self, system_prompt, messages):
         """Raw Bedrock invoke_model fallback (no tool-calling)."""

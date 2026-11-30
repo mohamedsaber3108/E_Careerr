@@ -108,6 +108,7 @@ export default function Jobs() {
   const locationType = searchParams.get("locationType") || "";
   const industry = searchParams.get("industry") || "";
   const experienceLevel = searchParams.get("experienceLevel") || "";
+  const employmentType = searchParams.get("employmentType") || "";
   const page = parseInt(searchParams.get("page") || "1", 10);
 
   // Local, immediately-editable search text; committed to the URL after a debounce
@@ -154,6 +155,7 @@ export default function Jobs() {
       work_mode: locationType || undefined,
       industry: industry || undefined,
       seniority: experienceLevel || undefined,
+      employment_type: employmentType || undefined,
       page,
       page_size: ITEMS_PER_PAGE,
       ordering: sort === 'latest' ? '-posted_at' : sort === 'salary-high' ? '-salary_max' : 'salary_min',
@@ -169,16 +171,17 @@ export default function Jobs() {
     });
 
     return () => { active = false; };
-  }, [q, locationType, industry, experienceLevel, page, sort, reloadKey]);
+  }, [q, locationType, industry, experienceLevel, employmentType, page, sort, reloadKey]);
 
   const activeFilters = [
     locationType && { key: "locationType", label: locationType },
     industry && { key: "industry", label: industry },
     experienceLevel && { key: "experienceLevel", label: experienceLevel },
+    employmentType && { key: "employmentType", label: employmentType },
   ].filter(Boolean) as { key: string; label: string }[];
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
-  const hasFilters = !!(q || locationType || industry || experienceLevel);
+  const hasFilters = !!(q || locationType || industry || experienceLevel || employmentType);
 
   return (
     <Layout>
