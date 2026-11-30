@@ -1,5 +1,7 @@
 """Teamtailor JSON API scraper."""
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict
 from .base import BaseATSScraper
 
@@ -39,7 +41,7 @@ class TeamtailorScraper(BaseATSScraper):
                     'page[size]': page_size,
                 }
                 
-                response = requests.get(self.JOBS_URL, params=params, timeout=15)
+                response = politeness.call(requests.get, self.JOBS_URL, params=params, timeout=15)
                 response.raise_for_status()
                 
                 data = response.json()

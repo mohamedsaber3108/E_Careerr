@@ -1,0 +1,105 @@
+"""O19-8.1 S2: scraper politeness layer."""
+from unittest import mock
+
+import pytest
+
+from apps.scraper import politeness
+
+
+class FakeResponse:
+    def __init__(self, status_code=200, headers=None):
+        self.status_code = status_code
+        self.headers = headers or {}
+
+
+@pytest.fixture
+def clock(monkeypatch, settings):
+    settings.SCRAPER_MIN_INTERVAL_SECONDS = 1.0
+    state = {"now": 100.0, "slept": []}
+
+    def now():
+        return state["now"]
+
+    def sleep(seconds):
+        state["slept"].append(round(seconds, 3))
+        state["now"] += seconds
+
+    monkeypatch.setattr(politeness, "_now", now)
+    monkeypatch.setattr(politeness, "_sleep", sleep)
+    politeness.reset()
+    yield state
+    politeness.reset()
+
+
+def test_adds_user_agent_and_timeout(clock, settings):
+    settings.SCRAPER_USER_AGENT = "TestBot/1"
+    fn = mock.Mock(return_value=FakeResponse())
+    politeness.call(fn, "https://boards-api.greenhouse.io/v1/boards/x/jobs")
+    _, kwargs = fn.call_args
+    assert kwargs["headers"]["User-Agent"] == "TestBot/1"
+    assert kwargs["timeout"] == politeness.DEFAULT_TIMEOUT
+
+
+def test_keeps_caller_headers_and_timeout(clock):
+    fn = mock.Mock(return_value=FakeResponse())
+    politeness.call(fn, "https://a.example.com/x", headers={"user-agent": "Own", "Accept": "application/json"}, timeout=5)
+    _, kwargs = fn.call_args
+    assert kwargs["headers"] == {"user-agent": "Own", "Accept": "application/json"}
+    assert kwargs["timeout"] == 5
+
+
+def test_same_host_waits_other_host_does_not(clock):
+    fn = mock.Mock(return_value=FakeResponse())
+    politeness.call(fn, "https://a.example.com/1")
+    politeness.call(fn, "https://a.example.com/2")
+    politeness.call(fn, "https://b.example.com/1")
+    assert clock["slept"] == [1.0]
+
+
+def test_no_wait_after_the_gap(clock):
+    fn = mock.Mock(return_value=FakeResponse())
+    politeness.call(fn, "https://a.example.com/1")
+    clock["now"] += 5
+    politeness.call(fn, "https://a.example.com/2")
+    assert clock["slept"] == []
+
+
+def test_retries_429_with_retry_after_then_succeeds(clock):
+    fn = mock.Mock(side_effect=[FakeResponse(429, {"Retry-After": "7"}), FakeResponse(200)])
+    resp = politeness.call(fn, "https://a.example.com/1")
+    assert resp.status_code == 200
+    assert fn.call_count == 2
+    assert 7.0 in clock["slept"]
+
+
+def test_retry_after_is_capped_and_retries_are_bounded(clock):
+    fn = mock.Mock(return_value=FakeResponse(503, {"Retry-After": "3600"}))
+    resp = politeness.call(fn, "https://a.example.com/1")
+    assert resp.status_code == 503
+    assert fn.call_count == politeness.MAX_RETRIES + 1
+    assert max(clock["slept"]) == politeness.RETRY_AFTER_CAP
+
+
+@pytest.mark.parametrize("code", [200, 404, 500])
+def test_other_statuses_are_not_retried(clock, code):
+    fn = mock.Mock(return_value=FakeResponse(code))
+    assert politeness.call(fn, "https://a.example.com/1").status_code == code
+    assert fn.call_count == 1
+
+
+def test_errors_reach_the_caller(clock):
+    fn = mock.Mock(side_effect=TimeoutError("slow"))
+    with pytest.raises(TimeoutError):
+        politeness.call(fn, "https://a.example.com/1")
+
+
+def test_connector_sends_bot_user_agent(clock, settings):
+    settings.SCRAPER_USER_AGENT = "TestBot/2"
+    from apps.scraper.ats import greenhouse
+    fake = FakeResponse(200)
+    fake.json = lambda: {"jobs": []}
+    fake.raise_for_status = lambda: None
+    with mock.patch("apps.scraper.ats.greenhouse.requests.get", return_value=fake) as get:
+        greenhouse.fetch_greenhouse_jobs("acme")
+    _, kwargs = get.call_args
+    assert kwargs["headers"]["User-Agent"] == "TestBot/2"

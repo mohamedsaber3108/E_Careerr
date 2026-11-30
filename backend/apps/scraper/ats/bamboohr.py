@@ -26,6 +26,8 @@ avoid unbounded N+1 cost on very large boards; remaining jobs still get a
 constructed share URL and the summary-only data).
 """
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict
 from .base import BaseATSScraper
 
@@ -52,7 +54,7 @@ class BambooHRScraper(BaseATSScraper):
     def fetch_jobs(self) -> List[Dict]:
         try:
             url = self.LIST_URL.format(company=self.company_slug)
-            response = requests.get(url, headers=self.HEADERS, timeout=15)
+            response = politeness.call(requests.get, url, headers=self.HEADERS, timeout=15)
             response.raise_for_status()
             data = response.json()
         except (requests.RequestException, ValueError) as e:
@@ -104,7 +106,7 @@ class BambooHRScraper(BaseATSScraper):
         gracefully instead of dropping the job."""
         try:
             url = self.DETAIL_URL.format(company=self.company_slug, job_id=job_id)
-            resp = requests.get(url, headers=self.HEADERS, timeout=15)
+            resp = politeness.call(requests.get, url, headers=self.HEADERS, timeout=15)
             resp.raise_for_status()
             return (resp.json().get('result') or {}).get('jobOpening') or {}
         except (requests.RequestException, ValueError):

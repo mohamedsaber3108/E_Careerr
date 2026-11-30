@@ -29,6 +29,8 @@ compliant since it's the employer's own Personio-hosted careers page, not an
 aggregator).
 """
 import requests
+
+from apps.scraper import politeness
 import xml.etree.ElementTree as ET
 from typing import List, Dict
 from .base import BaseATSScraper
@@ -50,7 +52,7 @@ class PersonioScraper(BaseATSScraper):
     def fetch_jobs(self) -> List[Dict]:
         try:
             url = self.FEED_URL.format(company_subdomain=self.company_slug)
-            response = requests.get(url, headers=self.HEADERS, timeout=15)
+            response = politeness.call(requests.get, url, headers=self.HEADERS, timeout=15)
             response.raise_for_status()
             root = ET.fromstring(response.content)
         except (requests.RequestException, ET.ParseError) as e:
