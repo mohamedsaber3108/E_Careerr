@@ -8,6 +8,7 @@ interface DirectApplyBadgeProps {
   sourceName?: string;
   size?: "sm" | "md" | "lg";
   showTooltip?: boolean;
+  isAr?: boolean;
 }
 
 export function DirectApplyBadge({
@@ -16,6 +17,7 @@ export function DirectApplyBadge({
   sourceName,
   size = "md",
   showTooltip = true,
+  isAr = false,
 }: DirectApplyBadgeProps) {
   const sizeClasses = {
     sm: "text-xs px-2 py-0.5",
@@ -65,7 +67,7 @@ export function DirectApplyBadge({
       className={`${sizeClasses[size]} gap-1.5 bg-warning/10 text-warning-foreground border-warning/30`}
     >
       <AlertTriangle className={iconSizes[size]} />
-      <span className="font-medium">External Source</span>
+      <span className="font-medium">{isAr ? "لم يُتحقَّق بعد" : "Not verified yet"}</span>
     </Badge>
   );
 
@@ -76,10 +78,11 @@ export function DirectApplyBadge({
       <Tooltip>
         <TooltipTrigger asChild>{badge}</TooltipTrigger>
         <TooltipContent className="max-w-xs">
-          <p className="font-medium mb-1">⚠ External Job Listing</p>
+          <p className="font-medium mb-1">{isAr ? "رابط التقديم غير مُتحقَّق منه" : "Apply link not verified"}</p>
           <p className="text-xs text-muted-foreground">
-            This job is sourced from {sourceName || "a job aggregator"}.
-            You'll be redirected to apply on their platform.
+            {isAr
+              ? "لم نتحقق من صفحة التقديم لدى صاحب العمل بعد، لذلك التقديم غير متاح حاليًا."
+              : "We have not verified the employer's apply page yet, so applying is not available for now."}
           </p>
           {sourceUrl && (
             <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
@@ -97,15 +100,17 @@ export function DirectApplyBadge({
 export function DirectApplyText({
   isVerified = false,
   className = "",
+  isAr = false,
 }: {
   isVerified?: boolean;
   className?: string;
+  isAr?: boolean;
 }) {
   if (isVerified) {
     return (
       <span className={`inline-flex items-center gap-1 text-sm text-success ${className}`}>
         <CheckCircle className="h-3.5 w-3.5" />
-        <span>Apply directly at company website</span>
+        <span>{isAr ? "قدّم مباشرة في موقع الشركة" : "Apply directly at company website"}</span>
       </span>
     );
   }
@@ -113,7 +118,7 @@ export function DirectApplyText({
   return (
     <span className={`inline-flex items-center gap-1 text-sm text-warning-foreground ${className}`}>
       <ExternalLink className="h-3.5 w-3.5" />
-      <span>Apply via external platform</span>
+      <span>{isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet"}</span>
     </span>
   );
 }

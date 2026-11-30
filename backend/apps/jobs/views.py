@@ -533,7 +533,7 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["Jobs"])
 class JobApplyView(APIView):
-    """POST /api/v1/jobs/<slug>/apply/ — Track apply click and return the source URL."""
+    """POST /api/v1/jobs/<slug>/apply/ — Track the apply click; return where Apply goes (verified employer URL first)."""
 
     permission_classes = [AllowAny]
 
@@ -566,7 +566,12 @@ class JobApplyView(APIView):
         return Response(
             {
                 "success": True,
-                "data": {"source_url": job.source_url},
+                "data": {
+                    # O19-8.2: the verified employer URL when there is one;
+                    # otherwise no apply URL at all (never an unverified link).
+                    "source_url": job.public_apply_url,
+                    "direct": job.has_verified_direct_apply,
+                },
                 "message": "Redirect URL ready.",
                 "errors": None,
             }

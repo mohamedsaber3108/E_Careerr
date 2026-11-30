@@ -27,6 +27,7 @@ import { MatchScoreCard } from "@/components/MatchScoreCard";
 import { TailorResumePanel } from "@/components/TailorResumePanel";
 import { InsiderConnectionsCard } from "@/components/InsiderConnectionsCard";
 import { QuickApplyPanel } from "@/components/QuickApplyPanel";
+import { applyHref } from "@/lib/apply-url";
 import { formatDistanceToNow } from "date-fns";
 import type { Job } from "@/services/jobs";
 
@@ -69,6 +70,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
           sourceUrl={job.source_url}
           sourceName={job.source_name}
           size="md"
+          isAr={isAr}
         />
         <Badge variant="secondary" className="gap-1 rounded-lg px-3 py-1">
           <MapPin className="h-3 w-3" />{job.location}
@@ -162,11 +164,11 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
     <div className="hidden lg:block sticky top-20">
       <Card className="shadow-lg border-primary/10">
         <CardContent className="p-6 space-y-4">
-          <DirectApplyText isVerified={job.apply_url_verified} className="mb-2" />
+          <DirectApplyText isVerified={job.apply_url_verified} isAr={isAr} className="mb-2" />
           <ApplyNowButton
-            href={job.source_url}
-            disabled={expired}
-            disabledLabel={isAr ? "انتهت صلاحية الإعلان" : "Listing Expired"}
+            href={applyHref(job) ?? ""}
+            disabled={expired || !applyHref(job)}
+            disabledLabel={expired ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet")}
             className="w-full"
           />
           <div className="flex gap-2">
@@ -317,12 +319,14 @@ export default function JobDetail() {
       setShowApplicationModal(true);
       return;
     }
-    // Default: redirect to external URL
+    // Default: open the verified employer page; no verified URL means no apply link (O19-8.2)
+    if (!applyHref(job)) return;
     try {
       const result = await logApplyClick(job.slug);
       if (result.source_url) window.open(result.source_url, "_blank", "noopener,noreferrer");
     } catch {
-      window.open(job.source_url, "_blank", "noopener,noreferrer");
+      const href = applyHref(job);
+      if (href) window.open(href, "_blank", "noopener,noreferrer");
     }
   };
 
@@ -431,7 +435,7 @@ export default function JobDetail() {
             <TailorResumePanel jobId={job.uuid} jobTitle={job.title} isAr={isAr} />
 
             {/* Phase 5.3: Quick Apply */}
-            {(job as any).ats_platform && (
+            {(job as any).ats_platform && applyHref(job) && (
               <QuickApplyPanel
                 jobId={job.uuid}
                 jobTitle={job.title}
@@ -468,7 +472,7 @@ export default function JobDetail() {
             {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
           </Button>
           <div onClick={handleApplyClick} className="flex-1">
-            <ApplyNowButton href={job.source_url} disabled={expired} disabledLabel={isAr ? "انتهت" : "Expired"} size="compact" className="w-full" />
+            <ApplyNowButton href={applyHref(job) ?? ""} disabled={expired || !applyHref(job)} disabledLabel={expired ? (isAr ? "انتهت" : "Expired") : (isAr ? "لم يُتحقَّق بعد" : "Not verified yet")} size="compact" className="w-full" />
           </div>
         </div>
       </div>

@@ -1,0 +1,91 @@
+"""O19-8.2 (owner order 019): Apply goes to the verified employer URL, never
+to an unverified one, and the API says when it is not direct."""
+import datetime
+
+import pytest
+from rest_framework.test import APIClient
+
+from apps.jobs.models import Company, Job
+
+pytestmark = pytest.mark.django_db
+
+LISTING = "https://board.example/listing/42"
+EMPLOYER = "https://acme.example/careers/42"
+
+
+def _job(slug, *, verified, direct=EMPLOYER):
+    company = Company.objects.create(name=f"Acme {slug}", slug=f"acme-{slug}")
+    return Job.objects.create(
+        company=company,
+        title="Backend Engineer",
+        slug=slug,
+        location="Remote",
+        location_type="remote",
+        industry="technology",
+        experience_level="senior",
+        description="Test",
+        source_url=LISTING,
+        direct_apply_url=direct,
+        apply_url_verified=verified,
+        posted_at=datetime.date.today(),
+        quality_state="direct_verified" if verified else "active",
+    )
+
+
+def _apply(slug):
+    resp = APIClient().post(f"/api/v1/jobs/{slug}/apply/")
+    assert resp.status_code == 200, resp.content
+    return resp.json()["data"]
+
+
+def test_verified_employer_url_is_where_apply_goes():
+    job = _job("o19-verified", verified=True)
+    assert _apply(job.slug) == {"source_url": EMPLOYER, "direct": True}
+
+
+def test_unverified_employer_url_is_never_used():
+    job = _job("o19-unverified", verified=False)
+    data = _apply(job.slug)
+    assert data["source_url"] is None
+    assert data["direct"] is False
+
+
+def test_verified_flag_without_a_url_gives_no_apply_link():
+    job = _job("o19-empty", verified=True, direct="")
+    assert job.has_verified_direct_apply is False
+    data = _apply(job.slug)
+    assert data == {"source_url": None, "direct": False}
+
+
+def test_quick_apply_prepare_never_hands_out_an_unverified_url():
+    from django.contrib.auth import get_user_model
+
+    from apps.employers.quick_apply_service import quick_apply_service
+
+    user = get_user_model().objects.create_user(email="o19-qa@example.test", password=None)
+    job = _job("o19-qa-unverified", verified=False)
+    result = quick_apply_service.prepare_application(user, job)
+    assert result["apply_url"] is None
+    assert result["apply_unavailable_reason"] == "apply_url_not_verified"
+
+
+def test_quick_apply_prepare_gives_the_verified_url():
+    from django.contrib.auth import get_user_model
+
+    from apps.employers.quick_apply_service import quick_apply_service
+
+    user = get_user_model().objects.create_user(email="o19-qa2@example.test", password=None)
+    job = _job("o19-qa-verified", verified=True)
+    result = quick_apply_service.prepare_application(user, job)
+    assert result["apply_url"] == EMPLOYER
+    assert result["apply_unavailable_reason"] is None
+
+
+def test_admin_cannot_tick_the_verified_flag_by_hand():
+    from django.contrib import admin
+
+    from apps.employers.models import JobPosting
+
+    readonly = admin.site._registry[JobPosting].readonly_fields
+    assert "apply_url_verified" in readonly
+    assert "apply_url_checked_at" in readonly
