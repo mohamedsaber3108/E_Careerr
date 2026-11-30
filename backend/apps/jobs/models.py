@@ -947,6 +947,16 @@ class Job(UUIDModel):
     def __str__(self):
         return f"{self.title} @ {self.company.name}"
 
+    @property
+    def has_verified_direct_apply(self) -> bool:
+        """O19-8.2: only a checked employer URL counts as direct apply."""
+        return bool(self.apply_url_verified and self.direct_apply_url)
+
+    @property
+    def public_apply_url(self) -> str | None:
+        """Where Apply goes: the verified employer URL, else None (no apply link)."""
+        return self.direct_apply_url if self.has_verified_direct_apply else None
+
 
 class JobTag(models.Model):
     """Through model for Job ↔ Tag many-to-many."""

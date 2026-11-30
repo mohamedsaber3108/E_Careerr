@@ -97,15 +97,17 @@ export function DirectApplyBadge({
 export function DirectApplyText({
   isVerified = false,
   className = "",
+  isAr = false,
 }: {
   isVerified?: boolean;
   className?: string;
+  isAr?: boolean;
 }) {
   if (isVerified) {
     return (
       <span className={`inline-flex items-center gap-1 text-sm text-success ${className}`}>
         <CheckCircle className="h-3.5 w-3.5" />
-        <span>Apply directly at company website</span>
+        <span>{isAr ? "قدّم مباشرة في موقع الشركة" : "Apply directly at company website"}</span>
       </span>
     );
   }
@@ -113,7 +115,7 @@ export function DirectApplyText({
   return (
     <span className={`inline-flex items-center gap-1 text-sm text-warning-foreground ${className}`}>
       <ExternalLink className="h-3.5 w-3.5" />
-      <span>Apply via external platform</span>
+      <span>{isAr ? "لسه ما اتحققناش من رابط التقديم" : "Apply link not verified yet"}</span>
     </span>
   );
 }
