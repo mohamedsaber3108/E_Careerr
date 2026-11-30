@@ -163,7 +163,8 @@ class JobDetailSerializer(serializers.ModelSerializer):
     employment_type = serializers.CharField(read_only=True, allow_null=True)
     legitimacy_score = serializers.FloatField(read_only=True, allow_null=True)
     legitimacy_flags = serializers.JSONField(read_only=True)
-    direct_apply_url = serializers.URLField(read_only=True, allow_blank=True)
+    # O19-8.2: the employer URL only when verified; never an unverified one.
+    direct_apply_url = serializers.URLField(source="public_apply_url", read_only=True, allow_null=True)
     apply_url_verified = serializers.BooleanField(read_only=True)
     custom_form_fields = serializers.SerializerMethodField()
 
