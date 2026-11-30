@@ -372,5 +372,6 @@ class VectorHealthView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Health check failed",
-                "errors": {"detail": str(e)},
+                # Details are in the log above; a public reply carries none.
+                "errors": {"detail": "unavailable"},
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
