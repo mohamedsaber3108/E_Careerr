@@ -29,6 +29,6 @@ describe("DirectApplyText labels", () => {
 
   it("says not verified, never direct, when not verified", () => {
     render(<DirectApplyText isVerified={false} isAr />);
-    expect(screen.getByText("لسه ما اتحققناش من رابط التقديم")).toBeInTheDocument();
+    expect(screen.getByText("لم نتحقق من رابط التقديم بعد")).toBeInTheDocument();
   });
 });

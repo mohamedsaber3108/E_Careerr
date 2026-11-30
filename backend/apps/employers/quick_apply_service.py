@@ -69,7 +69,8 @@ class QuickApplyService:
         Returns a dict with:
           - mapped_fields: the application data the user should review
           - ats_info: provider metadata (if known)
-          - apply_url: the direct URL where the user completes submission
+          - apply_url: the verified employer URL, or None when it is not verified
+          - apply_unavailable_reason: None, or 'apply_url_not_verified'
           - already_applied: whether a JobApplication record already exists
         """
         from apps.career.models import CareerProfile
@@ -89,6 +90,7 @@ class QuickApplyService:
             'mapped_fields': mapped_fields,
             'ats_info': ats_info,
             'apply_url': apply_url,
+            'apply_unavailable_reason': None if apply_url else 'apply_url_not_verified',
             'already_applied': already_applied,
         }
 
@@ -205,11 +207,9 @@ class QuickApplyService:
 
         return payload
 
-    def _resolve_apply_url(self, job) -> str:
-        """Return the best URL for the user to apply at."""
-        if job.direct_apply_url:
-            return job.direct_apply_url
-        return job.source_url or ''
+    def _resolve_apply_url(self, job) -> str | None:
+        """O19-8.2: only the verified employer URL; never an unverified or board URL."""
+        return job.public_apply_url
 
 
 quick_apply_service = QuickApplyService()

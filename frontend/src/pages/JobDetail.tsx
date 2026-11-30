@@ -70,6 +70,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
           sourceUrl={job.source_url}
           sourceName={job.source_name}
           size="md"
+          isAr={isAr}
         />
         <Badge variant="secondary" className="gap-1 rounded-lg px-3 py-1">
           <MapPin className="h-3 w-3" />{job.location}
@@ -167,7 +168,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
           <ApplyNowButton
             href={applyHref(job) ?? ""}
             disabled={expired || !applyHref(job)}
-            disabledLabel={expired ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لسه ما اتحققناش من رابط التقديم" : "Apply link not verified yet")}
+            disabledLabel={expired ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet")}
             className="w-full"
           />
           <div className="flex gap-2">
@@ -471,7 +472,7 @@ export default function JobDetail() {
             {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
           </Button>
           <div onClick={handleApplyClick} className="flex-1">
-            <ApplyNowButton href={applyHref(job) ?? ""} disabled={expired || !applyHref(job)} disabledLabel={expired ? (isAr ? "انتهت" : "Expired") : (isAr ? "لسه ما اتحققناش" : "Not verified yet")} size="compact" className="w-full" />
+            <ApplyNowButton href={applyHref(job) ?? ""} disabled={expired || !applyHref(job)} disabledLabel={expired ? (isAr ? "انتهت" : "Expired") : (isAr ? "لم يُتحقَّق بعد" : "Not verified yet")} size="compact" className="w-full" />
           </div>
         </div>
       </div>

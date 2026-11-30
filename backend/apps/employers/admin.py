@@ -124,7 +124,9 @@ class JobPostingAdmin(ModelAdmin):
     search_fields = ['title', 'employer__company__name', 'location']
     readonly_fields = [
         'uuid', 'employer', 'company', 'views_count', 'clicks_count',
-        'published_at', 'created_at', 'updated_at', 'mirrored_job'
+        'published_at', 'created_at', 'updated_at', 'mirrored_job',
+        # O19-8.2: only the verify action (and the verification engine) may set these.
+        'apply_url_verified', 'apply_url_checked_at',
     ]
     
     fieldsets = (
@@ -203,7 +205,7 @@ class JobPostingAdmin(ModelAdmin):
                 apply_url_verified=job_post.apply_url_verified,
                 source_type='employer_posted',
                 status='active',
-                quality_state='direct_verified',
+                quality_state='direct_verified' if job_post.apply_url_verified else 'needs_verification',
                 posted_at=timezone.now().date(),
                 is_legitimate=True,
                 legitimacy_score=1.0,
@@ -249,6 +251,7 @@ class JobPostingAdmin(ModelAdmin):
     @admin.action(description="Verify apply URLs (automated)")
     def verify_apply_urls(self, request, queryset):
         """Run automated domain verification on selected job postings"""
+        from apps.core.audit import record
         from .domain_verification import verify_job_posting_url
 
         verified = 0
@@ -257,6 +260,11 @@ class JobPostingAdmin(ModelAdmin):
 
         for job_posting in queryset:
             result = verify_job_posting_url(job_posting)
+            record(
+                request=request, action="verify_apply_url", target=f"JobPosting:{job_posting.pk}",
+                result="allowed" if result['is_valid'] else "denied",
+                reason="verified" if result['is_valid'] else ("manual review" if result['requires_manual_review'] else "blocked"),
+            )
 
             if result['is_valid']:
                 verified += 1
