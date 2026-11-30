@@ -50,6 +50,16 @@ class SourceSerializer(serializers.ModelSerializer):
         ]
 
 
+class PublicSourceSerializer(serializers.ModelSerializer):
+    """O19-11.4: what anyone may see about a source. Scraper health, run
+    counts, errors and rate limits stay with sources.manage (SourceSerializer)."""
+
+    class Meta:
+        model = Source
+        fields = ["id", "uuid", "name", "slug", "url", "logo_url", "type", "is_active"]
+        read_only_fields = fields
+
+
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag

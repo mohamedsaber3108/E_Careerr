@@ -8,7 +8,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from apps.jobs.models import Company, Source, Tag, Job
 from apps.jobs.serializers import (
     CompanySerializer, CompanyWriteSerializer,
-    SourceSerializer, TagSerializer,
+    SourceSerializer, PublicSourceSerializer, TagSerializer,
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
 from apps.jobs.filters import JobFilter
@@ -238,6 +238,32 @@ class CompanyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 # ── Sources ────────────────────────────────────────────────────────────────────
+# O19-11.4: managing sources needs the sources.manage permission (rbac.py:
+# Admin, Super Admin, Source Manager), not role == "admin". Only a manager sees
+# paused sources and the scraper health fields; everyone else gets
+# PublicSourceSerializer. Writes here are outside /admin-api/, so the
+# AuditMiddleware does not see them: each one writes its own audit row.
+
+def _can_manage_sources(user) -> bool:
+    from apps.core import rbac
+    return rbac.has_admin_permission(user, "sources.manage")
+
+
+def _sources_manage_permission():
+    from apps.core import rbac
+    return rbac.HasAdminPermission("sources.manage")()
+
+
+def _audit_source(request, action: str, source, before=None, after=None):
+    from apps.core.audit import record
+    record(request=request, action=action, target=f"source:{source.slug}",
+           result="allowed", before=before, after=after)
+
+
+def _source_snapshot(source) -> dict:
+    return {"name": source.name, "url": source.url, "logo_url": source.logo_url,
+            "type": source.type, "is_active": source.is_active}
+
 
 @extend_schema(tags=["Sources"])
 class SourceListView(generics.ListCreateAPIView):
@@ -251,18 +277,19 @@ class SourceListView(generics.ListCreateAPIView):
     directly. This was a real bug: pause -> source disappears -> stuck.
     """
 
-    serializer_class = SourceSerializer
     pagination_class = None  # small dataset, return all
 
+    def get_serializer_class(self):
+        return SourceSerializer if _can_manage_sources(self.request.user) else PublicSourceSerializer
+
     def get_queryset(self):
-        user = self.request.user
-        if user and user.is_authenticated and getattr(user, "role", None) == "admin":
+        if _can_manage_sources(self.request.user):
             return Source.objects.all().order_by("name")
         return Source.objects.filter(is_active=True).order_by("name")
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsAdminRole()]
+            return [_sources_manage_permission()]
         return [AllowAny()]
 
     def list(self, request, *args, **kwargs):
@@ -273,9 +300,16 @@ class SourceListView(generics.ListCreateAPIView):
         )
 
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
+        data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
+        if not data.get("slug") and data.get("name"):
+            # The admin form sends name and URL only; the slug was required,
+            # so "Add source" always failed with 400.
+            from apps.core.utils import make_unique_slug
+            data["slug"] = make_unique_slug(Source, str(data["name"]))
+        serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
+        _audit_source(request, "sources.create", serializer.instance, after=_source_snapshot(serializer.instance))
         return Response(
             {"success": True, "data": serializer.data, "message": "Source created.", "errors": None},
             status=status.HTTP_201_CREATED,
@@ -286,13 +320,19 @@ class SourceListView(generics.ListCreateAPIView):
 class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     """GET/PATCH/DELETE /api/v1/jobs/sources/<slug>/ — Source detail."""
 
-    queryset = Source.objects.all()
-    serializer_class = SourceSerializer
     lookup_field = "slug"
+
+    def get_queryset(self):
+        if _can_manage_sources(self.request.user):
+            return Source.objects.all()
+        return Source.objects.filter(is_active=True)
+
+    def get_serializer_class(self):
+        return SourceSerializer if _can_manage_sources(self.request.user) else PublicSourceSerializer
 
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
-            return [IsAdminRole()]
+            return [_sources_manage_permission()]
         return [AllowAny()]
 
     def retrieve(self, request, *args, **kwargs):
@@ -305,17 +345,22 @@ class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
+        before = _source_snapshot(instance)
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)
+        _audit_source(request, "sources.update", serializer.instance, before=before,
+                      after=_source_snapshot(serializer.instance))
         return Response(
             {"success": True, "data": serializer.data, "message": "Source updated.", "errors": None}
         )
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
+        before = _source_snapshot(instance)
         instance.is_active = False
         instance.save(update_fields=["is_active"])
+        _audit_source(request, "sources.deactivate", instance, before=before, after=_source_snapshot(instance))
         return Response(
             {"success": True, "data": None, "message": "Source deactivated.", "errors": None}
         )
