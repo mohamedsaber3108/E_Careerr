@@ -26,7 +26,18 @@ class AdminStatsView(APIView):
         now = timezone.now()
         week_ago = now - timedelta(days=7)
 
+        # O19-8.2 audit, read only: the same rows as the public job list
+        # (JobListView.get_queryset), and how many of them carry a verified
+        # employer apply URL (Job.has_verified_direct_apply).
+        listed = Job.objects.visible().exclude(is_expired=True)
+        listed_verified = (
+            listed.filter(apply_url_verified=True, direct_apply_url__isnull=False)
+            .exclude(direct_apply_url="")
+        )
+
         stats = {
+            "listed_jobs": listed.count(),
+            "listed_verified_apply": listed_verified.count(),
             "total_jobs": Job.objects.filter(status="active").count(),
             "pending_review": Job.objects.filter(status="pending").count(),
             "active_sources": Source.objects.filter(is_active=True).count(),

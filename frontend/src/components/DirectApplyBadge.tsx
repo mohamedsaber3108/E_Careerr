@@ -38,7 +38,7 @@ export function DirectApplyBadge({
         className={`${sizeClasses[size]} gap-1.5 bg-success/15 text-success border-success/30 hover:bg-success/25`}
       >
         <CheckCircle className={iconSizes[size]} />
-        <span className="font-medium">Direct Apply</span>
+        <span className="font-medium">{isAr ? "تقديم مباشر" : "Direct Apply"}</span>
       </Badge>
     );
 
@@ -49,10 +49,11 @@ export function DirectApplyBadge({
         <Tooltip>
           <TooltipTrigger asChild>{badge}</TooltipTrigger>
           <TooltipContent className="max-w-xs">
-            <p className="font-medium mb-1">✓ Verified Direct Application</p>
+            <p className="font-medium mb-1">{isAr ? "✓ رابط تقديم مُتحقَّق منه" : "✓ Verified Direct Application"}</p>
             <p className="text-xs text-muted-foreground">
-              Apply directly at {sourceName || "the company"}'s website.
-              Your application goes straight to the employer.
+              {isAr
+                ? `قدّم مباشرة في موقع ${sourceName || "الشركة"}. يصل طلبك إلى صاحب العمل مباشرة.`
+                : `Apply directly at ${sourceName || "the company"}'s website. Your application goes straight to the employer.`}
             </p>
           </TooltipContent>
         </Tooltip>

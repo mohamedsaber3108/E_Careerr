@@ -68,7 +68,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
       </div>
       <div className="flex flex-wrap gap-2 mt-5">
         <DirectApplyBadge
-          isVerified={job.apply_url_verified}
+          isVerified={!!applyHref(job)}
           sourceUrl={job.source_url}
           sourceName={job.source_name}
           size="md"
@@ -171,7 +171,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
     <div className="hidden lg:block sticky top-20">
       <Card className="shadow-lg border-primary/10">
         <CardContent className="p-6 space-y-4">
-          <DirectApplyText isVerified={job.apply_url_verified} isAr={isAr} className="mb-2" />
+          <DirectApplyText isVerified={!!applyHref(job)} isAr={isAr} className="mb-2" />
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
             href={applyHref(job) ?? ""}
