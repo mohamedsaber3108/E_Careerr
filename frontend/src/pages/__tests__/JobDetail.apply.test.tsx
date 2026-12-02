@@ -113,6 +113,39 @@ describe("JobDetail Apply buttons", () => {
     open.mockRestore();
   });
 
+  it("expired on-platform job: no apply button, no form, Expired shown", async () => {
+    mocks.fetchJobBySlug.mockResolvedValue(job({ on_platform_apply: true, deadline: "2020-01-01" }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Data Analyst" });
+    expect(screen.queryByText("Apply Now")).toBeNull();
+    expect(screen.getAllByText(/^(Listing Expired|Expired)$/).length).toBe(2);
+    expect(screen.queryByText(/Apply to/)).toBeNull();
+  });
+
+  it("expired verified job: no link out, Expired shown", async () => {
+    mocks.fetchJobBySlug.mockResolvedValue(job({ apply_url_verified: true, direct_apply_url: EMPLOYER, deadline: "2020-01-01" }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Data Analyst" });
+    expect(screen.queryByText("Apply Now")).toBeNull();
+    const out = Array.from(document.querySelectorAll("a")).filter((a) => a.getAttribute("href") === EMPLOYER);
+    expect(out).toHaveLength(0);
+  });
+
+  it("on-platform wording replaces the not-verified line (EN and AR)", async () => {
+    mocks.fetchJobBySlug.mockResolvedValue(job({ on_platform_apply: true }));
+    const { unmount } = renderPage();
+    await screen.findByRole("heading", { name: "Data Analyst" });
+    expect(screen.getByText("Apply here on E-Career. Your application goes to the employer.")).toBeInTheDocument();
+    expect(screen.getByText("Apply on E-Career")).toBeInTheDocument();
+    expect(screen.queryByText("Apply link not verified yet")).toBeNull();
+    expect(screen.queryByText("Not verified yet")).toBeNull();
+    unmount();
+    mocks.lang = "ar";
+    renderPage();
+    await screen.findByRole("heading", { name: "Data Analyst" });
+    expect(screen.getByText("قدّم هنا عبر E-Career. يصل طلبك إلى صاحب العمل.")).toBeInTheDocument();
+  });
+
   it("unverified: no Apply Now at all", async () => {
     mocks.fetchJobBySlug.mockResolvedValue(job({ apply_url_verified: true, direct_apply_url: "" }));
     renderPage();

@@ -958,7 +958,17 @@ class Job(UUIDModel):
         keeps open (its JobPosting is published). One rule for the API gate,
         the job JSON and both Apply buttons."""
         posting = getattr(self, "employer_posting", None)
-        return posting is not None and posting.status == "published"
+        if posting is None or posting.status != "published":
+            return False
+        # Judges PR 67: a job past its deadline (or marked expired) takes no
+        # application. The deadline day itself is still open.
+        if self.is_expired:
+            return False
+        if self.deadline is not None:
+            from django.utils import timezone
+            if self.deadline < timezone.localdate():
+                return False
+        return True
 
     @property
     def public_apply_url(self) -> str | None:

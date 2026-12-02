@@ -55,6 +55,8 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
   const company = job.company;
   const locationClass = `location-${job.location_type}`;
   const checked = verifiedCheckedLabel(job, isAr);
+  // The badge describes how to apply; expiry has its own badge below.
+  const linkMode = applyMode(job, false);
   return (
     <div>
       <div className="flex items-start gap-4">
@@ -87,7 +89,8 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
       </div>
       <div className="flex flex-wrap gap-2 mt-5">
         <DirectApplyBadge
-          isVerified={!!applyHref(job)}
+          isVerified={linkMode.kind === "external"}
+          onPlatform={linkMode.kind === "on_platform"}
           sourceUrl={job.source_url}
           sourceName={company?.name || job.company_name}
           size="md"
@@ -187,11 +190,12 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
   const source = job.source;
   const checked = verifiedCheckedLabel(job, isAr);
   const mode = applyMode(job, expired);
+  const linkMode = applyMode(job, false);
   return (
     <div className="hidden lg:block sticky top-20">
       <Card className="shadow-lg border-primary/10">
         <CardContent className="p-6 space-y-4">
-          <DirectApplyText isVerified={!!applyHref(job)} isAr={isAr} className="mb-2" />
+          <DirectApplyText isVerified={linkMode.kind === "external"} onPlatform={linkMode.kind === "on_platform"} isAr={isAr} className="mb-2" />
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
             href={mode.kind === "external" ? mode.href : ""}
