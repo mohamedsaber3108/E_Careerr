@@ -27,15 +27,36 @@ import { MatchScoreCard } from "@/components/MatchScoreCard";
 import { TailorResumePanel } from "@/components/TailorResumePanel";
 import { InsiderConnectionsCard } from "@/components/InsiderConnectionsCard";
 import { QuickApplyPanel } from "@/components/QuickApplyPanel";
-import { applyHref, verifiedCheckedLabel } from "@/lib/apply-url";
+import { applyHref, applyMode, verifiedCheckedLabel } from "@/lib/apply-url";
+import { ApiError } from "@/services/client";
 import { deadlineLabel } from "@/lib/job-dates";
 import { formatDistanceToNow } from "date-fns";
 import type { Job } from "@/services/jobs";
+
+/** O19-8.3: a submit error in the page language; known server codes get their own text. */
+function applyErrorText(err: unknown, isAr: boolean): string {
+  const code = err instanceof ApiError ? (err.data as { errors?: { code?: string } } | undefined)?.errors?.code : undefined;
+  const status = err instanceof ApiError ? err.status : 0;
+  if (code === "on_platform_apply_not_offered") {
+    return isAr
+      ? "لا تقبل هذه الوظيفة الطلبات عبر E-Career. قدّم من صفحة صاحب العمل."
+      : "This job does not take applications on E-Career. Apply on the employer page.";
+  }
+  if (status === 401) {
+    return isAr ? "سجّل الدخول أولًا لتقديم الطلب." : "Please sign in to apply.";
+  }
+  if (status === 400 && err instanceof ApiError && /already applied/i.test(err.message)) {
+    return isAr ? "لقد قدّمت على هذه الوظيفة من قبل." : "You have already applied to this job.";
+  }
+  return isAr ? "تعذّر إرسال الطلب. حاول مرة أخرى." : "Failed to submit application. Please try again.";
+}
 
 function JobHeader({ job, isAr, reduced, expired }: any) {
   const company = job.company;
   const locationClass = `location-${job.location_type}`;
   const checked = verifiedCheckedLabel(job, isAr);
+  // The badge describes how to apply; expiry has its own badge below.
+  const linkMode = applyMode(job, false);
   return (
     <div>
       <div className="flex items-start gap-4">
@@ -68,9 +89,10 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
       </div>
       <div className="flex flex-wrap gap-2 mt-5">
         <DirectApplyBadge
-          isVerified={!!applyHref(job)}
+          isVerified={linkMode.kind === "external"}
+          onPlatform={linkMode.kind === "on_platform"}
           sourceUrl={job.source_url}
-          sourceName={job.source_name}
+          sourceName={company?.name || job.company_name}
           size="md"
           isAr={isAr}
         />
@@ -167,16 +189,19 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
   const company = job.company;
   const source = job.source;
   const checked = verifiedCheckedLabel(job, isAr);
+  const mode = applyMode(job, expired);
+  const linkMode = applyMode(job, false);
   return (
     <div className="hidden lg:block sticky top-20">
       <Card className="shadow-lg border-primary/10">
         <CardContent className="p-6 space-y-4">
-          <DirectApplyText isVerified={!!applyHref(job)} isAr={isAr} className="mb-2" />
+          <DirectApplyText isVerified={linkMode.kind === "external"} onPlatform={linkMode.kind === "on_platform"} isAr={isAr} className="mb-2" />
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
-            href={applyHref(job) ?? ""}
-            disabled={expired || !applyHref(job)}
-            disabledLabel={expired ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet")}
+            href={mode.kind === "external" ? mode.href : ""}
+            onClick={mode.kind === "on_platform" || mode.kind === "external" ? onApplyClick : undefined}
+            disabled={mode.kind === "expired" || mode.kind === "unverified"}
+            disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet")}
             className="w-full"
           />
           <div className="flex gap-2">
@@ -320,29 +345,26 @@ export default function JobDetail() {
   const saved = isSaved(job.id);
   const tags = job.tags ?? [];
 
-  const hasCustomForm = job.custom_form_fields && job.custom_form_fields.length > 0;
+  const mode = applyMode(job, expired);
 
-  const handleApplyClick = async () => {
-    if (hasCustomForm) {
+  // One rule for both Apply buttons (sidebar and phone bar): applyMode.
+  // on_platform opens the form here; external is a plain link to the verified
+  // employer URL, and the click is only logged (the link itself opens it).
+  const handleApplyClick = () => {
+    if (mode.kind === "on_platform") {
       setShowApplicationModal(true);
       return;
     }
-    // Default: open the verified employer page; no verified URL means no apply link (O19-8.2)
-    if (!applyHref(job)) return;
-    try {
-      const result = await logApplyClick(job.slug);
-      if (result.source_url) window.open(result.source_url, "_blank", "noopener,noreferrer");
-    } catch {
-      const href = applyHref(job);
-      if (href) window.open(href, "_blank", "noopener,noreferrer");
+    if (mode.kind === "external") {
+      logApplyClick(job.slug).catch(() => {});
     }
   };
 
   const handleSubmitApplication = async () => {
-    if (!job.custom_form_fields) return;
+    if (mode.kind !== "on_platform") return;
 
     // Validate
-    const errors = validateDynamicFields(job.custom_form_fields as any, applicationValues);
+    const errors = validateDynamicFields((job.custom_form_fields ?? []) as any, applicationValues);
     if (Object.keys(errors).length > 0) {
       setApplicationErrors(errors);
       return;
@@ -356,12 +378,12 @@ export default function JobDetail() {
       });
       setApplicationResult({
         status: result.status,
-        message: result.status === 'rejected'
-          ? 'Your application was submitted but did not meet the screening criteria.'
-          : 'Your application has been submitted successfully!',
+        message: result.status === "rejected"
+          ? (isAr ? "أُرسل طلبك، لكنه لم يستوفِ شروط الفرز لدى صاحب العمل." : "Your application was submitted but did not meet the screening criteria.")
+          : (isAr ? "أُرسل طلبك إلى صاحب العمل بنجاح." : "Your application has been submitted successfully!"),
       });
-    } catch (err: any) {
-      setApplicationErrors({ _form: err?.message || 'Failed to submit application. Please try again.' });
+    } catch (err: unknown) {
+      setApplicationErrors({ _form: applyErrorText(err, isAr) });
     } finally {
       setSubmittingApplication(false);
     }
@@ -479,8 +501,15 @@ export default function JobDetail() {
             onClick={() => (saved ? remove(job.id) : save(job.id))}>
             {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
           </Button>
-          <div onClick={handleApplyClick} className="flex-1">
-            <ApplyNowButton href={applyHref(job) ?? ""} disabled={expired || !applyHref(job)} disabledLabel={expired ? (isAr ? "انتهت" : "Expired") : (isAr ? "لم يُتحقَّق بعد" : "Not verified yet")} size="compact" className="w-full" />
+          <div className="flex-1">
+            <ApplyNowButton
+              href={mode.kind === "external" ? mode.href : ""}
+              onClick={mode.kind === "on_platform" || mode.kind === "external" ? handleApplyClick : undefined}
+              disabled={mode.kind === "expired" || mode.kind === "unverified"}
+              disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت" : "Expired") : (isAr ? "لم يُتحقَّق بعد" : "Not verified yet")}
+              size="compact"
+              className="w-full"
+            />
           </div>
         </div>
       </div>

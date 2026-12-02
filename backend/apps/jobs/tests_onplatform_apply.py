@@ -91,3 +91,44 @@ def test_anonymous_refused(company, employer):
     resp = submit(APIClient(), job)
     assert resp.status_code in (401, 403)
     assert not JobApplication.objects.filter(job=job).exists()
+
+
+@pytest.mark.parametrize("posting_status,expected", [(None, False), ("paused", False), ("closed", False), ("published", True)])
+def test_job_json_flag_matches_the_gate(company, employer, posting_status, expected):
+    job = make_job(company, f"flag-{posting_status or 'none'}")
+    if posting_status:
+        make_posting(employer, company, job, posting_status)
+    job.refresh_from_db()
+    assert job.offers_on_platform_apply is expected
+    data = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()["data"]
+    assert data["on_platform_apply"] is expected
+
+
+@pytest.mark.parametrize("days,expected", [(-1, False), (0, True), (5, True)])
+def test_deadline_closes_on_platform_apply(candidate_client, company, employer, days, expected):
+    from django.utils import timezone
+    job = make_job(company, f"deadline-{days}")
+    job.deadline = timezone.localdate() + datetime.timedelta(days=days)
+    job.save(update_fields=["deadline"])
+    make_posting(employer, company, job, "published")
+    job.refresh_from_db()
+    assert job.offers_on_platform_apply is expected
+    assert APIClient().get(f"/api/v1/jobs/{job.slug}/").json()["data"]["on_platform_apply"] is expected
+    resp = submit(candidate_client, job)
+    if expected:
+        assert resp.status_code == 201
+    else:
+        assert resp.status_code == 403
+        assert resp.json()["errors"]["code"] == "on_platform_apply_not_offered"
+        assert not JobApplication.objects.filter(job=job).exists()
+
+
+def test_expired_flag_closes_on_platform_apply(candidate_client, company, employer):
+    job = make_job(company, "expired-flag")
+    job.is_expired = True
+    job.save(update_fields=["is_expired"])
+    make_posting(employer, company, job, "published")
+    job.refresh_from_db()
+    assert job.offers_on_platform_apply is False
+    assert submit(candidate_client, job).status_code in (403, 404)
+    assert not JobApplication.objects.filter(job=job).exists()

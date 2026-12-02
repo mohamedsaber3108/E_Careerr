@@ -9,7 +9,14 @@ interface DirectApplyBadgeProps {
   size?: "sm" | "md" | "lg";
   showTooltip?: boolean;
   isAr?: boolean;
+  /** O19-8.3: the employer takes applications here on E-Career. */
+  onPlatform?: boolean;
 }
+
+export const ON_PLATFORM_TEXT = {
+  en: "Apply here on E-Career. Your application goes to the employer.",
+  ar: "قدّم هنا عبر E-Career. يصل طلبك إلى صاحب العمل.",
+};
 
 export function DirectApplyBadge({
   isVerified = false,
@@ -18,6 +25,7 @@ export function DirectApplyBadge({
   size = "md",
   showTooltip = true,
   isAr = false,
+  onPlatform = false,
 }: DirectApplyBadgeProps) {
   const sizeClasses = {
     sm: "text-xs px-2 py-0.5",
@@ -30,6 +38,29 @@ export function DirectApplyBadge({
     md: "h-4 w-4",
     lg: "h-5 w-5",
   };
+
+  if (onPlatform) {
+    const badge = (
+      <Badge
+        variant="default"
+        className={`${sizeClasses[size]} gap-1.5 bg-success/15 text-success border-success/30 hover:bg-success/25`}
+      >
+        <CheckCircle className={iconSizes[size]} />
+        <span className="font-medium">{isAr ? "التقديم عبر E-Career" : "Apply on E-Career"}</span>
+      </Badge>
+    );
+    if (!showTooltip) return badge;
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>{badge}</TooltipTrigger>
+          <TooltipContent className="max-w-xs">
+            <p className="text-xs">{isAr ? ON_PLATFORM_TEXT.ar : ON_PLATFORM_TEXT.en}</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
 
   if (isVerified) {
     const badge = (
@@ -102,11 +133,21 @@ export function DirectApplyText({
   isVerified = false,
   className = "",
   isAr = false,
+  onPlatform = false,
 }: {
   isVerified?: boolean;
   className?: string;
   isAr?: boolean;
+  onPlatform?: boolean;
 }) {
+  if (onPlatform) {
+    return (
+      <span className={`inline-flex items-center gap-1 text-sm text-success ${className}`}>
+        <CheckCircle className="h-3.5 w-3.5" />
+        <span>{isAr ? ON_PLATFORM_TEXT.ar : ON_PLATFORM_TEXT.en}</span>
+      </span>
+    );
+  }
   if (isVerified) {
     return (
       <span className={`inline-flex items-center gap-1 text-sm text-success ${className}`}>
