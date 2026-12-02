@@ -91,3 +91,14 @@ def test_anonymous_refused(company, employer):
     resp = submit(APIClient(), job)
     assert resp.status_code in (401, 403)
     assert not JobApplication.objects.filter(job=job).exists()
+
+
+@pytest.mark.parametrize("posting_status,expected", [(None, False), ("paused", False), ("closed", False), ("published", True)])
+def test_job_json_flag_matches_the_gate(company, employer, posting_status, expected):
+    job = make_job(company, f"flag-{posting_status or 'none'}")
+    if posting_status:
+        make_posting(employer, company, job, posting_status)
+    job.refresh_from_db()
+    assert job.offers_on_platform_apply is expected
+    data = APIClient().get(f"/api/v1/jobs/{job.slug}/").json()["data"]
+    assert data["on_platform_apply"] is expected

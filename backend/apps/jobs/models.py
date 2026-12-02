@@ -953,6 +953,14 @@ class Job(UUIDModel):
         return bool(self.apply_url_verified and self.direct_apply_url)
 
     @property
+    def offers_on_platform_apply(self) -> bool:
+        """O19-8.3: apply on E-Career only for a job an employer posted here and
+        keeps open (its JobPosting is published). One rule for the API gate,
+        the job JSON and both Apply buttons."""
+        posting = getattr(self, "employer_posting", None)
+        return posting is not None and posting.status == "published"
+
+    @property
     def public_apply_url(self) -> str | None:
         """Where Apply goes: the verified employer URL, else None (no apply link)."""
         return self.direct_apply_url if self.has_verified_direct_apply else None

@@ -642,8 +642,7 @@ class JobSubmitApplicationView(APIView):
         # job has no employer on the platform to receive it, so saying
         # "submitted" would be a false claim. Those jobs apply on the
         # verified employer page only (O19-8.2).
-        posting = getattr(job, "employer_posting", None)
-        if posting is None or posting.status != "published":
+        if not job.offers_on_platform_apply:
             return Response(
                 {
                     "success": False,
