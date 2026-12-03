@@ -173,6 +173,17 @@ class JobDetailSerializer(serializers.ModelSerializer):
         return obj.apply_url_checked_at if obj.has_verified_direct_apply else None
 
     custom_form_fields = serializers.SerializerMethodField()
+    # Judges PR 67 follow-up: the raw listing URL (often a job board) is not
+    # shown to visitors; only source managers see it. Apply uses the verified
+    # employer URL (direct_apply_url) and nothing else.
+    source_url = serializers.SerializerMethodField()
+
+    def get_source_url(self, obj):
+        from apps.core import rbac
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return obj.source_url if rbac.has_admin_permission(user, "sources.manage") else None
+
     # O19-8.3: true only when E-Career itself takes the application.
     on_platform_apply = serializers.BooleanField(source="offers_on_platform_apply", read_only=True)
 

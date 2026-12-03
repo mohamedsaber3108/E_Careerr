@@ -94,7 +94,8 @@ export interface Job {
   salary_display?: string;
   source_name?: string;
   source_logo?: string;
-  source_url: string;
+  /** Raw listing URL; null for visitors (only source managers get it). Never an apply link. */
+  source_url: string | null;
   direct_apply_url?: string;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;

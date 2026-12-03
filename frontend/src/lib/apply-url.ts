@@ -6,7 +6,7 @@
 export interface ApplyTarget {
   apply_url_verified?: boolean;
   direct_apply_url?: string;
-  source_url: string;
+  source_url?: string | null;
 }
 
 export function applyHref(job: ApplyTarget): string | null {
