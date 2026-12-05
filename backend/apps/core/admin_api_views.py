@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.db.models import Count, Q, Value, CharField
 from datetime import timedelta
 
+from apps.accounts.mfa import RequiresStepUp
 from apps.core.permissions import IsAdminRole
 from apps.core.rbac import HasAdminPermission
 from apps.core.models import ActivityLog, PipelineHealth
@@ -1517,7 +1518,7 @@ class GDPRExportActionView(APIView):
     Omit confirm (or set false) to preview what will be exported.
     """
 
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsAdminRole, RequiresStepUp]
 
     def post(self, request):
         from django.contrib.auth import get_user_model
@@ -1620,7 +1621,7 @@ class GDPRDeleteActionView(APIView):
     Uses anonymization (not hard delete) to preserve aggregate analytics.
     """
 
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsAdminRole, RequiresStepUp]
 
     def post(self, request):
         from django.contrib.auth import get_user_model

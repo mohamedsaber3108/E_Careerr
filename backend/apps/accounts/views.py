@@ -36,8 +36,11 @@ class AuthRateThrottle(AnonRateThrottle):
     scope = "auth"
 
 
-def get_tokens_for_user(user):
+def get_tokens_for_user(user, mfa=False):
     refresh = RefreshToken.for_user(user)
+    if mfa:
+        # Spec 01 task 2.1: set only after a TOTP or recovery code passed.
+        refresh["mfa"] = True
     return {
         "refresh": str(refresh),
         "access": str(refresh.access_token),
@@ -138,6 +141,17 @@ class LoginView(APIView):
             )
         except Exception:
             pass
+        from apps.accounts import mfa as _mfa
+
+        if _mfa.mfa_required_setting() and _mfa.is_staff_user(user) and _mfa.has_confirmed_device(user):
+            return Response(
+                {
+                    "success": True,
+                    "data": {"mfa_required": True, "mfa_token": _mfa.make_login_token(user)},
+                    "message": "Enter the code from your authenticator app.",
+                    "errors": None,
+                }
+            )
         tokens = get_tokens_for_user(user)
         user_data = UserMeSerializer(user, context={"request": request}).data
         return Response(

@@ -42,6 +42,7 @@ from apps.core.admin_api_views import (
 )
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.audit import AuditEventListView
+from apps.core.mfa_admin_views import StaffMFAResetView
 from apps.core.custom_role_views import (
     CustomRoleCloneView, CustomRoleDetailView, CustomRoleListCreateView,
     CustomRolePreviewView, PermissionHoldersView,
@@ -62,6 +63,7 @@ urlpatterns = [
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
+    path("users/<int:user_id>/mfa-reset/", StaffMFAResetView.as_view(), name="admin-mfa-reset"),
     path("roles/custom/", CustomRoleListCreateView.as_view(), name="admin-custom-roles"),
     path("roles/custom/<int:role_id>/", CustomRoleDetailView.as_view(), name="admin-custom-role"),
     path("roles/custom/<int:role_id>/clone/", CustomRoleCloneView.as_view(), name="admin-custom-role-clone"),

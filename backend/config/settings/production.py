@@ -7,6 +7,10 @@ import dj_database_url
 
 DEBUG = False
 
+# Staff sign in with TOTP in production (spec 01 task 2). Break-glass: set
+# ADMIN_MFA_REQUIRED=false in the server env, then restart.
+ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=True, cast=bool)
+
 # ── Database ─────────────────────────────────────────────────────────────────
 DATABASES = {
     "default": dj_database_url.parse(

@@ -24,6 +24,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
 from apps.core.audit import record
 from apps.core.models import AdminRoleAssignment
@@ -113,7 +114,7 @@ class AdminRolesView(APIView):
 
 
 class AdminRoleAssignmentCreateView(APIView):
-    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+    permission_classes = [rbac.HasAdminPermission("roles.manage"), RequiresStepUp]
 
     def post(self, request):
         User = get_user_model()
@@ -184,7 +185,7 @@ class AdminRoleAssignmentCreateView(APIView):
 
 
 class AdminRoleAssignmentDetailView(APIView):
-    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+    permission_classes = [rbac.HasAdminPermission("roles.manage"), RequiresStepUp]
 
     def delete(self, request, assignment_id: int):
         a = AdminRoleAssignment.objects.select_related("user").filter(pk=assignment_id).first()

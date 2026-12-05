@@ -163,6 +163,12 @@ def HasAdminPermission(code: str):
         message = "Admin permission required."
 
         def has_permission(self, request, view):
+            from apps.accounts import mfa
+
+            reason = mfa.mfa_block_reason(request)
+            if reason:
+                self.message = {"code": reason, "detail": "Multi-factor sign-in is required for staff."}
+                return False
             return has_admin_permission(request.user, code)
 
     _HasAdminPermission.__name__ = f"HasAdminPermission[{code}]"

@@ -21,6 +21,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.views import APIView
 
+from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
 from apps.core.audit import record
 from apps.core.models import AdminRoleAssignment, CustomRole
@@ -73,8 +74,9 @@ def _holders(role_key: str):
 
 class CustomRoleListCreateView(APIView):
     def get_permissions(self):
-        code = "roles.manage" if self.request.method == "POST" else "roles.view"
-        return [rbac.HasAdminPermission(code)()]
+        if self.request.method == "POST":
+            return [rbac.HasAdminPermission("roles.manage")(), RequiresStepUp()]
+        return [rbac.HasAdminPermission("roles.view")()]
 
     def get(self, request):
         return _ok({
@@ -113,7 +115,7 @@ class CustomRoleListCreateView(APIView):
 
 
 class CustomRoleDetailView(APIView):
-    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+    permission_classes = [rbac.HasAdminPermission("roles.manage"), RequiresStepUp]
 
     def patch(self, request, role_id: int):
         body = _body(request)
@@ -151,7 +153,7 @@ class CustomRoleDetailView(APIView):
 
 
 class CustomRoleCloneView(APIView):
-    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+    permission_classes = [rbac.HasAdminPermission("roles.manage"), RequiresStepUp]
 
     def post(self, request, role_id: int):
         body = _body(request)
