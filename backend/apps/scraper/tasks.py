@@ -187,6 +187,19 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
         return []
 
 
+def _fetch_careers_page(source: Source):
+    """Fetch the careers page HTML for the JSON-LD step (SSRF-guarded)."""
+    import requests
+    from .pipeline.ssrf_guard import validate_url_safe
+
+    url = source.url
+    if not validate_url_safe(url).safe:
+        raise ValueError("unsafe careers url")
+    r = requests.get(url, timeout=15, headers={"User-Agent": "usam-jobs-discovery/1.0"})
+    r.raise_for_status()
+    return r.text[:5_000_000], r.url
+
+
 def _adaptive_fallback_runner(source: Source) -> List[Dict]:
     """TIER 3 (ADAPTIVE) fallback for sources with no known structured ATS
     connector.
@@ -295,6 +308,7 @@ def scrape_source(source: Source) -> List[Dict]:
     router = StrategyRouter(
         structured_runner=_dispatch_structured_ats,
         adaptive_runner=_adaptive_fallback_runner,
+        page_fetcher=_fetch_careers_page,
     )
     jobs, _decision = router.run(source)
     return jobs
