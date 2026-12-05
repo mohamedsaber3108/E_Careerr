@@ -215,6 +215,21 @@ class JobDetailSerializer(serializers.ModelSerializer):
 
     # O19-8.3: true only when E-Career itself takes the application.
     on_platform_apply = serializers.BooleanField(source="offers_on_platform_apply", read_only=True)
+    # Spec 06 task 1: the job page v2 switch (default OFF) and the company's open role count.
+    new_job_page = serializers.SerializerMethodField()
+    company_open_roles = serializers.SerializerMethodField()
+
+    def get_new_job_page(self, obj):
+        from apps.core.flags import is_enabled
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return is_enabled("new_job_page", user=user, default=False)
+
+    def get_company_open_roles(self, obj):
+        if not obj.company_id:
+            return None
+        return Job.objects.visible().filter(company_id=obj.company_id).count()
 
     class Meta:
         model = Job
@@ -230,6 +245,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "match_score", "match_breakdown", "similar_jobs",
             "employment_type", "legitimacy_score", "legitimacy_flags",
             "custom_form_fields", "on_platform_apply", "work_arrangement", "can_apply_direct",
+            "new_job_page", "company_open_roles",
             "created_at", "updated_at",
         ]
         read_only_fields = fields
