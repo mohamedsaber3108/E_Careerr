@@ -142,7 +142,10 @@ class StrategyRouter:
         browser_runner: Optional[Callable[[object], list]] = None,
         adaptive_runner: Optional[Callable[[object], list]] = None,
         ai_runner: Optional[Callable[[object], list]] = None,
+        page_fetcher: Optional[Callable[[object], tuple]] = None,
     ):
+        # page_fetcher(source) -> (html, page_url); enables the JSON-LD step.
+        self._page_fetcher = page_fetcher
         self._structured = structured_runner
         self._http = http_runner
         self._browser = browser_runner
@@ -166,7 +169,33 @@ class StrategyRouter:
         )
         return jobs or [], decision
 
+    def _try_jsonld(self, source) -> list:
+        """Tier-0 structured data on a careers page: JSON-LD JobPosting first.
+
+        Returns [] (fall through to HTML heuristics) when nothing is found or
+        the fetch fails.
+        """
+        if not self._page_fetcher:
+            return []
+        try:
+            from .pipeline.jsonld import extract_job_postings
+
+            html, page_url = self._page_fetcher(source)
+            return extract_job_postings(html, page_url)
+        except Exception as exc:  # never let this step break the run
+            logger.warning("jsonld_step_failed", source=getattr(source, "slug", "?"),
+                           error=type(exc).__name__)
+            return []
+
     def _execute(self, source, decision: RouteDecision) -> list:
+        # Every non-structured source is a careers page: JSON-LD runs before
+        # HTTP/browser/adaptive heuristics and falls through when empty.
+        if decision.tier != Tier.STRUCTURED:
+            found = self._try_jsonld(source)
+            if found:
+                logger.info("scrape_jsonld_hit", source=getattr(source, "slug", "?"),
+                            jobs_found=len(found))
+                return found
         if decision.tier == Tier.STRUCTURED:
             return self._structured(decision.platform, decision.company_slug)
         if decision.tier == Tier.HTTP and self._http:
