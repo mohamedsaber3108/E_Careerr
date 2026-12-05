@@ -49,3 +49,73 @@ def compose(user, user_message: str, mode: str = "general") -> Turn:
     except Exception:
         logger.exception("rashid_brain_compose_failed")
     return turn
+
+
+# ─── No-key mode (spec 05 task 5) ─────────────────────────────────────────────
+
+NEXT_STEPS = {
+    "no_cv": ("Build your CV in the resume builder first. Everything else works better with it.",
+              "ابدأ ببناء سيرتك الذاتية في منشئ السير الذاتية. كل الخطوات الأخرى تنجح أكثر بوجودها."),
+    "no_target": ("Add your target role and skills in your Rashid profile so advice can fit you.",
+                  "أضف الوظيفة المستهدفة ومهاراتك في ملفك مع رشيد ليناسبك النصح."),
+    "interview": ("Practise with a mock interview from the Interviews page.",
+                  "تدرّب بمقابلة تجريبية من صفحة المقابلات."),
+    "cv": ("Open your CV and check it against the guide above, one section at a time.",
+           "افتح سيرتك الذاتية وراجعها على الدليل أعلاه قسماً قسماً."),
+    "jobs": ("Search for jobs that match your target role and set a job alert.",
+             "ابحث عن وظائف تناسب هدفك الوظيفي وفعّل تنبيه وظائف."),
+}
+_INTERVIEW_WORDS = ("interview", "مقابلة", "انترفيو", "إنترفيو")
+_CV_WORDS = ("cv", "resume", "سيرة", "السيرة")
+
+
+def model_configured() -> bool:
+    """True when some model can answer: an admin route for chat, or server credentials for Bedrock."""
+    from apps.intelligence import gateway
+
+    if gateway.enabled() and gateway.resolve("chat") is not None:
+        return True
+    try:
+        from apps.intelligence.bedrock_client import credential_source
+
+        return credential_source() not in ("none", "unknown")
+    except Exception:
+        return False
+
+
+def next_steps(state: dict, message: str, language: str) -> list[str]:
+    idx = 0 if language == "en" else 1
+    low = (message or "").lower()
+    keys = []
+    if not state["user"]["has_cv"]:
+        keys.append("no_cv")
+    if not state["user"]["has_target_role"]:
+        keys.append("no_target")
+    if any(w in low for w in _INTERVIEW_WORDS):
+        keys.append("interview")
+    if state["user"]["has_cv"] and any(w in low for w in _CV_WORDS):
+        keys.append("cv")
+    keys.append("jobs")
+    return [NEXT_STEPS[k][idx] for k in dict.fromkeys(keys)][:3]
+
+
+def offline_answer(user, user_message: str, mode: str = "general") -> str:
+    """An answer built only from the knowledge base and the user's state. Same sources, no model."""
+    language = language_of(user_message)
+    state = rules.build_state(user, user_message, language, mode)
+    passages = knowledge.search(user_message, language=language, limit=3)
+    ar = language == "ar"
+    parts = []
+    if passages:
+        parts.append("هذا ما يقوله دليلنا:" if ar else "Here is what our guides say:")
+        for p in passages:
+            text = p.text if len(p.text) <= 500 else p.text[:500].rsplit(" ", 1)[0] + "…"
+            parts.append(f"{p.title}\n{text}")
+    else:
+        parts.append("لم أجد دليلاً يخص سؤالك في قاعدة المعرفة. جرّب السؤال عن السيرة الذاتية أو المقابلات أو الرواتب أو المهارات."
+                     if ar else
+                     "I did not find a guide for this question in the knowledge base. Try asking about your CV, "
+                     "interviews, salaries or skills.")
+    steps = next_steps(state, user_message, language)
+    parts.append(("الخطوات التالية:" if ar else "Next steps:") + "\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)))
+    return "\n\n".join(parts) + knowledge.citation_trailer(passages, language)

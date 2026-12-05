@@ -8,6 +8,7 @@ from django.conf import settings
 from django.utils import timezone
 from apps.intelligence.career_ai import career_ai_service as bedrock_service
 
+from .brain import composer as brain
 from .brain.composer import compose as brain_compose
 from .models import RashidConfig, RashidConversation, RashidMessage, RashidProfile, RashidUsage
 
@@ -18,7 +19,10 @@ logger = logging.getLogger(__name__)
 # the user wrote Arabic, English otherwise.
 FALLBACK_LABEL_AR = "رد تلقائي: رشيد غير متاح الآن.\n"
 FALLBACK_LABEL_EN = "Automatic reply: Rashid is unavailable right now.\n"
-FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN)
+# Brain mode: the reply is built from the knowledge base, so the label says that.
+KB_LABEL_AR = "رد من قاعدة المعرفة: نموذج الذكاء الاصطناعي غير متاح الآن.\n"
+KB_LABEL_EN = "Answer from the knowledge base: the AI model is not available right now.\n"
+FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN, KB_LABEL_AR, KB_LABEL_EN)
 
 
 def _has_arabic(text: str) -> bool:
@@ -303,18 +307,28 @@ class RashidService:
             'content': user_message
         })
         
-        # Call Bedrock
+        # Call the model. With the brain on, a missing model or a failed call is answered from the knowledge
+        # base (spec 05 task 5); with it off, the old fixed replies stay exactly as they were.
         served_by_model = False
+        brain_on = brain.brain_enabled(conversation.user)
         try:
-            if bedrock_service.is_available:
-                response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
-                served_by_model = True
-                response = turn.with_sources(response)
+            if bedrock_service.is_available and not (brain_on and not brain.model_configured()):
+                try:
+                    response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
+                    served_by_model = True
+                    response = turn.with_sources(response)
+                except Exception:
+                    if not brain_on:
+                        raise
+                    logger.exception("Rashid model call failed; answering from the knowledge base")
+                    response = self._kb_reply(conversation, user_message)
+            elif brain_on:
+                response = self._kb_reply(conversation, user_message)
             else:
                 # Fallback when the AI model is not available. It is labelled,
                 # so it is never shown as if Rashid had answered (CAR-019).
                 response = fallback_label(user_message) + self._get_fallback_response(user_message)
-        
+
         except Exception as e:
             logger.error(f"Bedrock error: {e}")
             # Check if circuit breaker is open
@@ -322,7 +336,7 @@ class RashidService:
                 response = "عذراً، الخادم مزدحم حالياً. حاول تاني بعد شوية."
             else:
                 response = "عذراً، حصل خطأ تقني. جرب تاني بعد شوية."
-        
+
         # Calculate latency
         latency_ms = int((time.time() - start_time) * 1000)
         
@@ -348,6 +362,10 @@ class RashidService:
             self.record_token_usage(conversation.user, total_tokens)
         
         return response
+
+    def _kb_reply(self, conversation, user_message):
+        label = KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN
+        return label + brain.offline_answer(conversation.user, user_message, conversation.mode)
 
     def _invoke_bedrock(self, system_prompt, messages, user=None):
         """Invoke Bedrock via the pydantic-ai tool-calling agent, falling
