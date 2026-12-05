@@ -84,8 +84,79 @@ def record_failure(source, exc) -> None:
 def record_run(source, *, found: int, added: int, started_at, error: str = "") -> None:
     """Run history for the legacy task path (the orchestrator path writes its own ScraperRun)."""
     try:
-        ScraperRun.record(source, {"provider": source.ats_platform or "", "fetched": found, "normalized": found,
+        run = ScraperRun.record(source, {"provider": source.ats_platform or "", "fetched": found, "normalized": found,
                                    "created": added, "errors": 1 if error else 0},
                           started_at=started_at, finished_at=timezone.now())
+        check_anomalies(source, run)
     except Exception:  # noqa: BLE001
         logger.exception("run_history_write_failed source=%s", getattr(source, "pk", None))
+
+
+# ---------------------------------------------------------------------------
+# Task 3: alerts into admin notifications
+# ---------------------------------------------------------------------------
+ANOMALY_WINDOW_DAYS = 7
+ANOMALY_MIN_RUNS = 3
+ANOMALY_RATIO = 0.5
+
+
+def _median(values: list[float]) -> float:
+    vals = sorted(values)
+    n = len(vals)
+    mid = n // 2
+    return float(vals[mid]) if n % 2 else (vals[mid - 1] + vals[mid]) / 2
+
+
+def _alert(source, kind: str, severity: str, title: str, body: str) -> None:
+    from apps.core.admin_notifications import raise_notification
+
+    raise_notification(category="scraping", severity=severity, title=title[:200], body=body[:500],
+                       dedupe_key=f"source:{source.pk}:{kind}", entity_ref=f"source:{source.pk}")
+
+
+def check_anomalies(source, run) -> list[str]:
+    """Compare one finished run with the same source's previous 7 days. Returns the alert kinds raised.
+
+    count_anomaly: fetched is more than 50% above or below the 7-day median (needs 3 earlier runs).
+    quality_drop : the direct-apply rate fell below half its 7-day median, or the run was flagged degraded.
+    """
+    raised: list[str] = []
+    try:
+        since = run.started_at - timedelta(days=ANOMALY_WINDOW_DAYS)
+        prev = list(ScraperRun.objects.filter(source=source, started_at__gte=since, started_at__lt=run.started_at)
+                    .exclude(pk=run.pk))
+        if len(prev) >= ANOMALY_MIN_RUNS:
+            med = _median([r.fetched for r in prev])
+            if med > 0 and abs(run.fetched - med) / med > ANOMALY_RATIO:
+                _alert(source, "count_anomaly", "warning", f"Abnormal job count: {source.name}",
+                       f"Fetched {run.fetched} jobs; the 7-day median is {med:g}.")
+                raised.append("count_anomaly")
+            rates = [r.direct_apply_resolution_rate for r in prev if r.direct_apply_candidates]
+            if rates and run.direct_apply_candidates:
+                med_rate = _median(rates)
+                if med_rate > 0 and run.direct_apply_resolution_rate < med_rate * ANOMALY_RATIO:
+                    _alert(source, "quality_drop", "warning", f"Quality drop: {source.name}",
+                           f"Direct-apply rate {run.direct_apply_resolution_rate:.0%}; the 7-day median is {med_rate:.0%}.")
+                    raised.append("quality_drop")
+        if run.degraded and "quality_drop" not in raised:
+            _alert(source, "quality_drop", "warning", f"Quality drop: {source.name}", "The run was flagged degraded.")
+            raised.append("quality_drop")
+    except Exception:  # noqa: BLE001 - an alert must not break the scrape
+        logger.exception("anomaly_check_failed source=%s", getattr(source, "pk", None))
+    return raised
+
+
+def alert_structure_change(url: str, last_changed=None) -> bool:
+    """A watched careers page changed (changedetection.io): tell staff which source it belongs to."""
+    try:
+        from apps.jobs.models import Source
+
+        source = Source.objects.filter(url__icontains=(url or "")[:100]).first() if url else None
+        if source is None:
+            return False
+        _alert(source, "structure_change", "high", f"Careers page changed: {source.name}",
+               f"The page {url[:200]} changed ({last_changed or 'time unknown'}). Check that the connector still parses it.")
+        return True
+    except Exception:  # noqa: BLE001
+        logger.exception("structure_alert_failed")
+        return False

@@ -654,8 +654,10 @@ class ScraperOrchestrator:
                 tier_name = decide_route(source).tier.name
             except Exception:
                 pass
-            ScraperRun.record(source, summary, strategy_tier=tier_name,
+            run_row = ScraperRun.record(source, summary, strategy_tier=tier_name,
                                         started_at=run_started_at, finished_at=timezone.now())
+            from .ops import check_anomalies
+            check_anomalies(source, run_row)
         except Exception as rec_err:
             logger.warning("scraper_run_persist_failed: %s", rec_err)
 

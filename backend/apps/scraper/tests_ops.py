@@ -117,3 +117,46 @@ def test_queue_and_run_history(api, src):
     assert runs["count"] == 1 and runs["results"][0]["created"] == 4
     assert api.get(BASE + "runs/?failed=1").json()["data"]["count"] == 1
     assert api.get(f"{BASE}runs/?source={src.uuid}").json()["data"]["count"] == 1
+
+
+# ---- task 3: alerts --------------------------------------------------------
+
+def test_count_anomaly_vs_seven_day_median(src):
+    for h in (30, 28, 26):
+        _run(src, 100, hours_ago=h)
+    low = _run(src, 20, hours_ago=0)
+    assert "count_anomaly" in ops.check_anomalies(src, low)
+    n = AdminNotification.objects.get(dedupe_key=f"source:{src.pk}:count_anomaly")
+    assert n.category == "scraping" and "median is 100" in n.body
+
+
+def test_normal_count_no_alert(src):
+    for h in (30, 28, 26):
+        _run(src, 100, hours_ago=h)
+    ok = _run(src, 120, hours_ago=0)
+    assert ops.check_anomalies(src, ok) == []
+    assert not AdminNotification.objects.exists()
+
+
+def test_too_little_history_no_count_alert(src):
+    _run(src, 100, hours_ago=30)
+    assert ops.check_anomalies(src, _run(src, 1, hours_ago=0)) == []
+
+
+def test_quality_drop_on_direct_apply_rate(src):
+    for h in (30, 28, 26):
+        _run(src, 50, hours_ago=h, direct_apply_candidates=10, direct_apply_verified=9)
+    bad = _run(src, 50, hours_ago=0, direct_apply_candidates=10, direct_apply_verified=2)
+    assert "quality_drop" in ops.check_anomalies(src, bad)
+
+
+def test_degraded_run_alerts(src):
+    assert ops.check_anomalies(src, _run(src, 5, hours_ago=0, degraded=True)) == ["quality_drop"]
+
+
+def test_structure_change_alert_and_dedupe(src):
+    assert ops.alert_structure_change("https://acme.example.com/jobs", "2026-12-01") is True
+    assert ops.alert_structure_change("https://acme.example.com/jobs", "2026-12-02") is True
+    n = AdminNotification.objects.get(dedupe_key=f"source:{src.pk}:structure_change")
+    assert n.count == 2 and n.severity == "high"
+    assert ops.alert_structure_change("https://unknown.example.org/x") is False
