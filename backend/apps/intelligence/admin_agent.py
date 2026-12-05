@@ -6,12 +6,24 @@ Privilege-separated from the user-facing Rashid agent.
 """
 from __future__ import annotations
 
+import functools
+
 import structlog
+from asgiref.sync import sync_to_async
 from dataclasses import dataclass
 
 from pydantic_ai import Agent, RunContext
 
 logger = structlog.get_logger()
+
+
+def _threaded(fn):
+    """Run a tool body (Django ORM, cache, Celery) off the event loop, which Django refuses inside."""
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        return await sync_to_async(fn)(*args, **kwargs)
+
+    return wrapper
 
 
 @dataclass
@@ -52,7 +64,8 @@ the admin dashboard UI. Do not execute destructive actions directly."""
 def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
 
     @agent.tool
-    async def get_system_health(ctx: RunContext[AdminDeps]) -> str:
+    @_threaded
+    def get_system_health(ctx: RunContext[AdminDeps]) -> str:
         """Check platform health: database, Redis, Celery workers, email accounts."""
         from django.db import connection
         from django.core.cache import cache
@@ -86,7 +99,8 @@ def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
         return "\n".join(checks)
 
     @agent.tool
-    async def get_scraper_health(ctx: RunContext[AdminDeps]) -> str:
+    @_threaded
+    def get_scraper_health(ctx: RunContext[AdminDeps]) -> str:
         """Get scraping status: sources, job counts, stale sources."""
         from apps.jobs.models import Job, Source
         from django.utils import timezone as tz
@@ -119,7 +133,8 @@ def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
         return "\n".join(lines)
 
     @agent.tool
-    async def get_ai_cost_breakdown(
+    @_threaded
+    def get_ai_cost_breakdown(
         ctx: RunContext[AdminDeps],
         period: str = "today",
     ) -> str:
@@ -161,7 +176,8 @@ def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
         return "\n".join(lines)
 
     @agent.tool
-    async def find_verification_anomalies(ctx: RunContext[AdminDeps]) -> str:
+    @_threaded
+    def find_verification_anomalies(ctx: RunContext[AdminDeps]) -> str:
         """Find recent verification anomalies: admin overrides, low trust scores, failures."""
         from apps.verification.models import VerificationResult
         from django.utils import timezone as tz
@@ -199,7 +215,8 @@ def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
         return "\n".join(lines)
 
     @agent.tool
-    async def get_talent_pool_stats(ctx: RunContext[AdminDeps]) -> str:
+    @_threaded
+    def get_talent_pool_stats(ctx: RunContext[AdminDeps]) -> str:
         """Get talent pool statistics: pool counts, candidate totals."""
         try:
             from apps.employers.models import TalentPool, TalentPoolCandidate
