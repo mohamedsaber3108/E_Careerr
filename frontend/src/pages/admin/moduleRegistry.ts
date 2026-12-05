@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { AdminMe } from "@/services/adminPlane";
+import { LEGACY_TAB_MODULES } from "./legacyTabModules";
 
 /**
  * Admin console module registry (spec 01 task 5, rule 12-admin-frontend).
@@ -82,4 +83,5 @@ export const MODULES: AdminModuleDef[] = [
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
   },
+  ...LEGACY_TAB_MODULES,
 ];

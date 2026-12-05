@@ -1,13 +1,6 @@
 import { useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  BarChart3, Briefcase, Search, Link2, ArrowLeft, ImageIcon, Settings, ScrollText,
-  TrendingUp, TrendingDown, Minus, Clock, RefreshCw, AlertTriangle,
-  Users, Eye, MousePointerClick, Loader2, Upload, PieChart,
-  LayoutDashboard, Building2, Star, ShieldCheck, Database, Globe,
-  GitCompare, Brain, Bot, Mic, Zap, Bell, Package, Lock, Activity,
-  MessageSquare, Send, Scale
-} from "lucide-react";
+import { BarChart3, Briefcase, Search, Link2, ArrowLeft, ImageIcon, Settings, ScrollText, TrendingUp, Clock, RefreshCw, Users, Eye, MousePointerClick, Loader2, Upload, LayoutDashboard, Building2, Star, ShieldCheck, Database, Globe, GitCompare, Brain, Bot, Mic, Zap, Bell, Package, Lock, Activity, MessageSquare, Send, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,11 +17,12 @@ import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { useToast } from "@/hooks/use-toast";
-import { adminCsvImport, fetchClickAnalytics, fetchSearchAnalytics, fetchConversionAnalytics } from "@/lib/admin-api";
 import { apiRequest } from "@/services/client";
 import { formatDistanceToNow } from "date-fns";
 import { useEffect } from "react";
 import { AdminAuditLog } from "@/components/admin/AdminAuditLog";
+import AnalyticsTab from "./admin/modules/AnalyticsModule";
+import CsvImportTab from "./admin/modules/CsvImportModule";
 
 type AdminTab =
   | 'overview' | 'users' | 'companies' | 'talent'
@@ -50,165 +44,6 @@ const ADMIN_TABS: AdminTab[] = [
 ];
 function isAdminTab(value: string | null): value is AdminTab {
   return !!value && (ADMIN_TABS as string[]).includes(value);
-}
-
-function AnalyticsTab() {
-  const { toast } = useToast();
-  const [clickData, setClickData] = useState<any>(null);
-  const [searchData, setSearchData] = useState<any>(null);
-  const [conversionData, setConversionData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    Promise.all([
-      fetchClickAnalytics().catch(() => null),
-      fetchSearchAnalytics().catch(() => null),
-      fetchConversionAnalytics().catch(() => null),
-    ]).then(([c, s, cv]) => {
-      setClickData(c);
-      setSearchData(s);
-      setConversionData(cv);
-    }).finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-
-  return (
-    <div className="space-y-6">
-      {conversionData && (
-        <StaggerContainer className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <StaggerItem><Card><CardContent className="p-5">
-            <p className="text-caption text-muted-foreground">Total Views</p>
-            <p className="font-mono-data text-3xl font-medium text-foreground">{conversionData.total_views}</p>
-          </CardContent></Card></StaggerItem>
-          <StaggerItem><Card><CardContent className="p-5">
-            <p className="text-caption text-muted-foreground">Total Clicks</p>
-            <p className="font-mono-data text-3xl font-medium text-foreground">{conversionData.total_clicks}</p>
-          </CardContent></Card></StaggerItem>
-          <StaggerItem><Card><CardContent className="p-5">
-            <p className="text-caption text-muted-foreground">Conversion Rate</p>
-            <p className="font-mono-data text-3xl font-medium text-foreground">{conversionData.conversion_rate}</p>
-          </CardContent></Card></StaggerItem>
-        </StaggerContainer>
-      )}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {clickData && (
-          <Card><CardContent className="p-5">
-            <h3 className="text-body font-medium mb-4">Top Jobs by Clicks</h3>
-            <div className="space-y-2">
-              {clickData.by_job.slice(0, 10).map((j: any) => (
-                <div key={j.slug} className="flex items-center justify-between text-caption">
-                  <span className="truncate max-w-[200px]">{j.title}</span>
-                  <Badge variant="secondary">{j.count}</Badge>
-                </div>
-              ))}
-              {clickData.by_job.length === 0 && <p className="text-caption text-muted-foreground">No clicks yet</p>}
-            </div>
-          </CardContent></Card>
-        )}
-        {searchData && (
-          <Card><CardContent className="p-5">
-            <h3 className="text-body font-medium mb-4">Top Searches ({searchData.total_searches} total)</h3>
-            <div className="space-y-2">
-              {searchData.top_queries.map((s: any) => (
-                <div key={s.query} className="flex items-center justify-between text-caption">
-                  <span>"{s.query}"</span>
-                  <Badge variant="secondary">{s.count}</Badge>
-                </div>
-              ))}
-              {searchData.top_queries.length === 0 && <p className="text-caption text-muted-foreground">No searches yet</p>}
-            </div>
-            {searchData.zero_result_queries.length > 0 && (
-              <div className="mt-4 pt-4 border-t">
-                <h4 className="text-caption font-medium mb-2 text-destructive">Zero-Result Queries</h4>
-                <div className="flex flex-wrap gap-1.5">
-                  {searchData.zero_result_queries.map((q: string) => (
-                    <Badge key={q} variant="outline" className="text-[10px] text-destructive">{q}</Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent></Card>
-        )}
-        {clickData && (
-          <Card><CardContent className="p-5">
-            <h3 className="text-body font-medium mb-4">Clicks by Source</h3>
-            <div className="space-y-2">
-              {clickData.by_source.map((s: any) => (
-                <div key={s.name} className="flex items-center justify-between text-caption">
-                  <span>{s.name}</span>
-                  <Badge variant="secondary">{s.count}</Badge>
-                </div>
-              ))}
-              {clickData.by_source.length === 0 && <p className="text-caption text-muted-foreground">No data</p>}
-            </div>
-          </CardContent></Card>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CsvImportTab() {
-  const { toast } = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [importing, setImporting] = useState(false);
-  const [result, setResult] = useState<{ imported: number; skipped: number; total: number; errors: string[] } | null>(null);
-
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.name.endsWith(".csv")) {
-      toast({ title: "Invalid file", description: "Please upload a .csv file", variant: "destructive" });
-      return;
-    }
-    setImporting(true);
-    setResult(null);
-    try {
-      const data = await adminCsvImport(file);
-      setResult(data);
-      toast({ title: `Imported ${data.imported} of ${data.total} jobs` });
-    } catch (err: any) {
-      toast({ title: "Import failed", description: err.message, variant: "destructive" });
-    } finally {
-      setImporting(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
-
-  return (
-    <div className="max-w-2xl space-y-6">
-      <Card><CardContent className="p-6 space-y-4">
-        <h3 className="text-body font-medium">CSV Job Import</h3>
-        <p className="text-caption text-muted-foreground">
-          Upload a CSV with columns: <code className="bg-muted px-1 rounded text-[11px]">title</code> (required),{" "}
-          <code className="bg-muted px-1 rounded text-[11px]">company, description, location, work_mode, seniority, industry, salary_min, salary_max, currency, apply_url, source, tags</code> (optional).
-          Tags use semicolons. Jobs import as "review" status.
-        </p>
-        <Button onClick={() => fileRef.current?.click()} disabled={importing} className="rounded-xl gap-1.5">
-          {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-          {importing ? "Importing..." : "Select CSV File"}
-        </Button>
-        <input ref={fileRef} type="file" accept=".csv" onChange={handleImport} className="hidden" />
-      </CardContent></Card>
-      {result && (
-        <Card><CardContent className="p-5 space-y-3">
-          <h4 className="text-body font-medium">Import Results</h4>
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div><p className="text-heading-2 text-primary">{result.imported}</p><p className="text-caption text-muted-foreground">Imported</p></div>
-            <div><p className="text-heading-2 text-destructive">{result.skipped}</p><p className="text-caption text-muted-foreground">Skipped</p></div>
-            <div><p className="text-heading-2">{result.total}</p><p className="text-caption text-muted-foreground">Total</p></div>
-          </div>
-          {result.errors.length > 0 && (
-            <div className="p-3 bg-destructive/10 rounded-lg">
-              <p className="text-caption font-medium text-destructive mb-1">Errors:</p>
-              {result.errors.map((e, i) => <p key={i} className="text-[11px] text-destructive">{e}</p>)}
-            </div>
-          )}
-        </CardContent></Card>
-      )}
-    </div>
-  );
 }
 
 function UsersTab() {
