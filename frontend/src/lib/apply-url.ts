@@ -4,13 +4,15 @@
  * publish an unverified link as apply); the page says it is not verified yet.
  */
 export interface ApplyTarget {
+  /** Server-side Apply gate (spec 02): the only field that may show an Apply button. */
+  can_apply_direct?: boolean;
   apply_url_verified?: boolean;
   direct_apply_url?: string;
   source_url?: string | null;
 }
 
 export function applyHref(job: ApplyTarget): string | null {
-  return job.apply_url_verified && job.direct_apply_url ? job.direct_apply_url : null;
+  return job.can_apply_direct === true && job.direct_apply_url ? job.direct_apply_url : null;
 }
 
 /**

@@ -7,6 +7,7 @@ from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from apps.core.flags import FeatureEnabled
 from rest_framework.throttling import UserRateThrottle
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -56,7 +57,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
     destroy: Delete a conversation
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("rashid")]
     throttle_classes = [MessageRateThrottle]
 
     def get_queryset(self):
@@ -217,7 +218,7 @@ class ProfileViewSet(viewsets.ModelViewSet):
     ViewSet for managing Rashid user profile
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("rashid")]
     serializer_class = RashidProfileSerializer
 
     def get_queryset(self):
@@ -318,7 +319,7 @@ class StoryBankViewSet(viewsets.ModelViewSet):
     ViewSet for managing STAR stories
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("rashid")]
     serializer_class = RashidStoryBankSerializer
 
     def get_queryset(self):
@@ -383,6 +384,13 @@ def get_config(request):
             error_response("Admin access required."),
             status=status.HTTP_403_FORBIDDEN,
         )
+    from apps.accounts import mfa
+
+    if mfa.mfa_block_reason(request):
+        return Response(
+            error_response("Two-step sign-in is required."),
+            status=status.HTTP_403_FORBIDDEN,
+        )
     serializer = RashidConfigSerializer(config, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
     serializer.save()
@@ -390,7 +398,7 @@ def get_config(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
 def get_usage_stats(request):
     """Get user's token usage statistics"""
     today = timezone.now().date()
@@ -416,7 +424,7 @@ def get_usage_stats(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
 def execute_tool_endpoint(request):
     """
     Execute a Rashid tool
@@ -449,7 +457,7 @@ def execute_tool_endpoint(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
 def analyze_job(request, job_slug):
     """
     Analyze a job posting with Rashid AI.
@@ -477,7 +485,7 @@ def analyze_job(request, job_slug):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
 def list_tools(request):
     """List available Rashid tools"""
     tools = get_available_tools()

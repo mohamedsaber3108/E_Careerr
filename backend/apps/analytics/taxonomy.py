@@ -1,0 +1,88 @@
+"""
+Product event taxonomy (spec 08, task 2).
+
+One registry of the client-reportable events. Each entry lists the allowed
+property keys (required and optional), the cookie-consent purpose that must
+be granted before the event is stored, and the EventLog category.
+
+Rules enforced by ``validate_event``:
+  * unknown event names are rejected;
+  * only registered property keys are accepted (so there is no place for
+    email, phone, CV text or other free-text PII);
+  * values are scalars (str, int, float, bool) and strings are length capped.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+MAX_BATCH = 20
+MAX_STR_LEN = 100
+MAX_PROPS = 10
+
+ANALYTICS = "analytics"
+FUNCTIONAL = "functional"
+
+# Defence in depth: never accepted even if someone adds them to a spec later.
+FORBIDDEN_KEYS = frozenset({
+    "email", "phone", "name", "first_name", "last_name", "address",
+    "cv_text", "resume_text", "text", "message", "content", "query_text",
+    "password", "token",
+})
+
+
+@dataclass(frozen=True)
+class EventSpec:
+    category: str
+    purpose: str
+    required: frozenset = frozenset()
+    optional: frozenset = frozenset()
+    target_key: str = ""  # property used as EventLog.target_id
+
+
+def _spec(category, purpose, required=(), optional=(), target_key=""):
+    return EventSpec(category, purpose, frozenset(required), frozenset(optional), target_key)
+
+
+EVENTS: dict[str, EventSpec] = {
+    "page_view": _spec("user", ANALYTICS, ["page"], ["referrer_type"], "page"),
+    "search_performed": _spec("search", ANALYTICS, ["results_count"], ["has_filters", "sort"]),
+    "job_viewed": _spec("job", ANALYTICS, ["job_id"], ["source"], "job_id"),
+    "job_saved": _spec("job", ANALYTICS, ["job_id"], ["source"], "job_id"),
+    "apply_clicked": _spec("job", ANALYTICS, ["job_id"], ["mode", "source"], "job_id"),
+    "apply_redirected": _spec("job", ANALYTICS, ["job_id"], ["mode"], "job_id"),
+    "recommendation_clicked": _spec("job", ANALYTICS, ["job_id"], ["position", "surface"], "job_id"),
+    "cv_uploaded": _spec("user", FUNCTIONAL, [], ["file_type", "size_kb"]),
+    "cv_tailored": _spec("ai", FUNCTIONAL, [], ["job_id"], "job_id"),
+    "rashid_message_sent": _spec("ai", FUNCTIONAL, [], ["surface"]),
+    "interview_started": _spec("ai", FUNCTIONAL, [], ["mode"]),
+    "onboarding_step_completed": _spec("user", FUNCTIONAL, ["step"], ["total_steps"], "step"),
+}
+
+
+class TaxonomyError(ValueError):
+    pass
+
+
+def validate_event(name, properties) -> tuple[EventSpec, dict]:
+    """Return (spec, clean_properties) or raise TaxonomyError."""
+    spec = EVENTS.get(name) if isinstance(name, str) else None
+    if spec is None:
+        raise TaxonomyError("unknown_event")
+    if properties is None:
+        properties = {}
+    if not isinstance(properties, dict) or len(properties) > MAX_PROPS:
+        raise TaxonomyError("invalid_properties")
+    allowed = spec.required | spec.optional
+    clean = {}
+    for key, value in properties.items():
+        if not isinstance(key, str) or key.lower() in FORBIDDEN_KEYS or key not in allowed:
+            raise TaxonomyError("property_not_allowed")
+        if isinstance(value, bool) or isinstance(value, (int, float)):
+            clean[key] = value
+        elif isinstance(value, str) and len(value) <= MAX_STR_LEN:
+            clean[key] = value
+        else:
+            raise TaxonomyError("invalid_value")
+    if not spec.required <= clean.keys():
+        raise TaxonomyError("missing_property")
+    return spec, clean

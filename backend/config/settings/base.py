@@ -179,6 +179,7 @@ REST_FRAMEWORK = {
         "user": "100/minute",     # Authenticated: 100 requests per minute
         "burst": "10/second",     # Burst protection: 10 per second
         "auth": "10/minute",      # Auth endpoints: 10 per minute
+        "admin_exports": "5/hour",  # Controlled exports: 5 per hour per staff user (spec 01 task 8)
         # Public legal/privacy reads (policy text, cookie categories, AI
         # disclosures, legal-entity facts, processor/transfer registers).
         # Found during the 2026-09-21 browser-E2E pass: the shared 30/min
@@ -191,6 +192,8 @@ REST_FRAMEWORK = {
         # public, read-mostly legal endpoints (never to anything that
         # mutates state, which still shares the normal anon/auth budgets).
         "legal_public": "120/minute",
+        # Client product-event batches (analytics/events/).
+        "analytics_events": "60/minute",
     },
 }
 
@@ -266,6 +269,15 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# ── Synthetic monitoring (spec 09 req 1.1). Own site only; off by default ────
+MONITORING_SYNTHETIC_ENABLED = config("MONITORING_SYNTHETIC_ENABLED", default=False, cast=bool)
+# None = defaults built from FRONTEND_URL. Or a list of
+# {"name": ..., "path": "/health/", "expected_status": 200}.
+MONITORING_SYNTHETIC_CHECKS = None
+MONITORING_SYNTHETIC_TIMEOUT = config("MONITORING_SYNTHETIC_TIMEOUT", default=10, cast=int)
+MONITORING_DIRECT_LINK_SAMPLE_SIZE = config("MONITORING_DIRECT_LINK_SAMPLE_SIZE", default=20, cast=int)
+MONITORING_DIRECT_LINK_MIN_ALIVE = config("MONITORING_DIRECT_LINK_MIN_ALIVE", default=0.9, cast=float)
+MONITORING_DIRECT_LINK_HOST_DELAY = config("MONITORING_DIRECT_LINK_HOST_DELAY", default=1.0, cast=float)
 # Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
 EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
 
@@ -349,6 +361,18 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Admin URL ────────────────────────────────────────────────────────────────
 ADMIN_URL = config("ADMIN_URL", default="admin/")
+
+# Controlled exports (spec 01 task 8). Files are kept OUTSIDE MEDIA_ROOT: nginx serves /media/ to everybody.
+EXPORT_ROOT = config("EXPORT_ROOT", default=str(BASE_DIR / "private_exports"))
+EXPORT_MAX_PENDING = config("EXPORT_MAX_PENDING", default=3, cast=int)
+
+# Spec 01 task 2: staff must sign in with TOTP. Off in dev and tests unless set.
+# Production turns it on in production.py (break-glass: ADMIN_MFA_REQUIRED=false in the env).
+ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=False, cast=bool)
+ADMIN_STEPUP_MINUTES = config("ADMIN_STEPUP_MINUTES", default=10, cast=int)
+MFA_ISSUER = config("MFA_ISSUER", default="E-Career")
+# Key for the recovery-code hashes. Set it once, before staff enrol, and never change it. Empty: SECRET_KEY is used.
+MFA_PEPPER = config("MFA_PEPPER", default="")
 
 # ── Unfold Admin Theme ───────────────────────────────────────────────────────
 UNFOLD = {
@@ -443,10 +467,17 @@ SCRAPLING_RUNNER_PYTHON = config('SCRAPLING_RUNNER_PYTHON', default='')
 # O19-8.1 S2 politeness (apps/scraper/politeness.py): identified bot and a
 # minimum gap in seconds between two calls to the same host.
 SCRAPER_USER_AGENT = config('SCRAPER_USER_AGENT', default='E-Career-JobBot/1.0 (+https://jobs.usamif.com)')
+SCRAPER_NEAR_DUP_ENABLED = config('SCRAPER_NEAR_DUP_ENABLED', default=False, cast=bool)
 SCRAPER_MIN_INTERVAL_SECONDS = config('SCRAPER_MIN_INTERVAL_SECONDS', default=1.0, cast=float)
+# When True, a Source can only be (re)activated with a compliance_note and a passing
+# robots.txt check (error code source_not_compliant). Default False keeps current
+# behaviour; already-active sources are never deactivated by the gate.
+SCRAPER_REQUIRE_COMPLIANCE = config('SCRAPER_REQUIRE_COMPLIANCE', default=False, cast=bool)
 # Folder for the per-host slot lock files shared by all workers on this machine.
 # Empty means a folder in the system temp dir.
 SCRAPER_SLOT_DIR = config('SCRAPER_SLOT_DIR', default='')
+# Spec 02: resolve aggregator-discovered jobs to the employer's own apply URL.
+SCRAPER_EMPLOYER_RESOLVER_ENABLED = config('SCRAPER_EMPLOYER_RESOLVER_ENABLED', default=False, cast=bool)
 
 # ── AWS Billing Alerts Configuration ───────────────────────────────────────────
 # CloudWatch billing alarm thresholds (in USD)
@@ -472,6 +503,12 @@ TYPESENSE_PORT = config('TYPESENSE_PORT', default='8108')
 TYPESENSE_PROTOCOL = config('TYPESENSE_PROTOCOL', default='http')
 TYPESENSE_API_KEY = config('TYPESENSE_API_KEY', default='ecareer_typesense_dev_key')
 SEARCH_TRUST_SCORE_THRESHOLD = config('SEARCH_TRUST_SCORE_THRESHOLD', default=0.4, cast=float)
+# Spec 02 task 3: GET-only check that the direct apply page still shows the vacancy.
+VERIFICATION_POSTING_PRESENCE_ENABLED = config('VERIFICATION_POSTING_PRESENCE_ENABLED', default=False, cast=bool)
+# Spec 02 task 5: scheduled re-check of visible jobs' apply links (two-strike demotion).
+VERIFICATION_REVERIFY_ENABLED = config('VERIFICATION_REVERIFY_ENABLED', default=False, cast=bool)
+VERIFICATION_REVERIFY_STALE_HOURS = config('VERIFICATION_REVERIFY_STALE_HOURS', default=24, cast=int)
+VERIFICATION_REVERIFY_BATCH_SIZE = config('VERIFICATION_REVERIFY_BATCH_SIZE', default=200, cast=int)
 
 
 # ── Rashid AI Configuration ───────────────────────────────────────────────────

@@ -7,6 +7,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
+from apps.core.permissions import StaffDocsAccess
 from apps.core.views import HealthCheckView, DetailedHealthCheckView
 from apps.jobs.sitemaps import sitemaps as job_sitemaps
 
@@ -64,9 +65,10 @@ urlpatterns = [
     path("emails/", include("apps.emails.urls")),
 
     # API Documentation
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    # Staff only unless DEBUG (StaffDocsAccess). Send the access token in the Authorization header.
+    path("api/schema/", SpectacularAPIView.as_view(permission_classes=[StaffDocsAccess]), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema", permission_classes=[StaffDocsAccess]), name="swagger-ui"),
+    path("api/redoc/", SpectacularRedocView.as_view(url_name="schema", permission_classes=[StaffDocsAccess]), name="redoc"),
 
     # django-allauth (for social auth callbacks)
     path("accounts/", include("allauth.urls")),

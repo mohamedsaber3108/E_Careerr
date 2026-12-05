@@ -188,3 +188,12 @@ def cleanup_old_gdpr_exports():
     except Exception as e:
         logger.error(f"GDPR export cleanup failed: {str(e)}")
         return {'success': False, 'error': str(e)}
+
+
+@shared_task
+def run_export_job(job_id: int):
+    """Spec 01 task 8: build one export file (apps/core/exports.py)."""
+    from apps.core import exports
+
+    job = exports.run_export(job_id)
+    return {"id": job.pk, "status": job.status, "rows": job.row_count}

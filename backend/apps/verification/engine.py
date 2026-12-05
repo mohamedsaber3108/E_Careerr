@@ -13,6 +13,7 @@ from .stages import (
     LegitimacyScorerStage,
     FreshnessCheckerStage,
     DeduplicatorStage,
+    PostingPresenceStage,
 )
 
 logger = structlog.get_logger()
@@ -41,6 +42,7 @@ class VerificationEngine:
         self.legitimacy_stage = LegitimacyScorerStage()
         self.freshness_stage = FreshnessCheckerStage()
         self.dedup_stage = DeduplicatorStage()
+        self.presence_stage = PostingPresenceStage()
 
     def verify_job(self, job) -> VerificationResult:
         """Run full 6-stage verification on a job instance."""
@@ -104,6 +106,11 @@ class VerificationEngine:
 
         domain_result = self.domain_stage.run(final_url, company_domain, careers_page)
 
+        # Stage 3b: Posting presence (optional, GET only, flag off by default)
+        presence_result = None
+        if getattr(settings, "VERIFICATION_POSTING_PRESENCE_ENABLED", False):
+            presence_result = self.presence_stage.run(final_url, job.title or "")
+
         # Stage 4: Legitimacy Scoring
         legitimacy_result = self.legitimacy_stage.run(
             description=job.description or "",
@@ -138,6 +145,8 @@ class VerificationEngine:
         threshold = getattr(settings, "SEARCH_TRUST_SCORE_THRESHOLD", 0.4)
         if dedup_result.is_duplicate:
             status = "rejected"
+        elif presence_result is not None and presence_result.state == "closed":
+            status = "rejected"
         elif trust_score >= threshold:
             status = "verified"
         else:
@@ -162,6 +171,10 @@ class VerificationEngine:
             is_duplicate=dedup_result.is_duplicate,
             duplicate_of_id=dedup_result.duplicate_of_id,
             content_hash=dedup_result.content_hash,
+            notes=(
+                f"posting_presence:{presence_result.state}:{presence_result.reason}"
+                if presence_result is not None else ""
+            ),
             duration_ms=self._elapsed_ms(start_time),
         )
 

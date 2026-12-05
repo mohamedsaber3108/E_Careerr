@@ -153,7 +153,7 @@ export async function fetchFeatureFlags() {
   return data;
 }
 
-export async function updateFeatureFlag(uuid: string, updates: { is_enabled: boolean }) {
+export async function updateFeatureFlag(uuid: string, updates: { is_enabled: boolean; reason?: string }) {
   return apiRequest<any>(`/admin-api/feature-flags/${uuid}/`, {
     method: "PATCH",
     body: updates,

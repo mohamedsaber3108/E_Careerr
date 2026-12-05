@@ -32,9 +32,45 @@ PERMISSIONS: dict[str, str] = {
     "system.flags": "Change feature flags and settings",
     "ai.manage": "Change AI tools, limits and the kill switch",
     "audit.view": "Read the admin audit log",
+    "finance.manage": "Decide refund requests and adjustments, export transactions",
+    "pricing.manage": "Edit plans, packages, prices and subscriptions",
+    "notifications.manage": "Send broadcast notifications",
+    "admin.copilot": "Use the admin AI assistant",
+    "approvals.decide": "Approve or reject requests from other staff",
+    "exports.run": "Request controlled data exports",
+    "ai.config": "Set the AI provider, models, API key, budgets and the gateway switch",
 }
 
-_LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage")]
+# Arabic labels for the admin UI (spec 01 requirement 2.1).
+PERMISSION_LABELS_AR: dict[str, str] = {
+    "django_admin.access": "فتح موقع إدارة Django",
+    "roles.view": "عرض الأدوار ومن يملكها",
+    "roles.manage": "منح الأدوار الإدارية وسحبها",
+    "users.view": "البحث عن المستخدمين",
+    "users.manage": "إيقاف المستخدم أو إعادته أو تصدير بياناته",
+    "jobs.moderate": "إخفاء الوظائف أو اعتمادها أو تعديلها",
+    "jobs.import": "استيراد الوظائف",
+    "employers.verify": "توثيق الشركات والمطالبات والنطاقات",
+    "content.review": "مراجعة النصوص القانونية والمسودات",
+    "sources.manage": "إيقاف مصادر الجمع وتعديلها وجدولتها",
+    "finance.view": "عرض الفواتير والمستردات",
+    "finance.refund": "إصدار مستردات ضمن الحد",
+    "support.tickets": "معالجة طلبات الدعم وحقوق البيانات",
+    "reports.view": "قراءة التقارير والتحليلات",
+    "system.health": "عرض الصحة والطوابير",
+    "system.flags": "تغيير مفاتيح الميزات والإعدادات",
+    "ai.manage": "تغيير أدوات الذكاء الاصطناعي وحدوده ومفتاح الإيقاف",
+    "audit.view": "قراءة سجل التدقيق الإداري",
+    "finance.manage": "البت في طلبات الاسترداد والتسويات وتصدير المعاملات",
+    "pricing.manage": "تعديل الخطط والباقات والأسعار والاشتراكات",
+    "notifications.manage": "إرسال إشعارات جماعية",
+    "admin.copilot": "استخدام مساعد الإدارة الذكي",
+    "approvals.decide": "الموافقة على طلبات الموظفين الآخرين أو رفضها",
+    "exports.run": "طلب تصدير بيانات خاضع للرقابة",
+    "ai.config": "ضبط مزوّد الذكاء الاصطناعي والنماذج ومفتاح الـAPI والميزانيات ومفتاح البوابة",
+}
+
+_LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage", "ai.config")]
 
 # role -> (level, label, permissions)
 ROLE_BUNDLES: dict[str, tuple[int, str, list[str]]] = {
@@ -44,36 +80,90 @@ ROLE_BUNDLES: dict[str, tuple[int, str, list[str]]] = {
     "employer_verifier": (3, "Employer Verifier", ["employers.verify", "users.view"]),
     "content_reviewer": (3, "Content / Legal Reviewer", ["content.review"]),
     "source_manager": (4, "Source Manager", ["sources.manage", "system.health"]),
-    "finance_operator": (4, "Finance Operator", ["finance.view", "finance.refund"]),
+    "finance_operator": (4, "Finance Operator", ["finance.view", "finance.manage", "finance.refund"]),
     "support_agent": (4, "Support Agent", ["users.view", "support.tickets"]),
     "analyst": (4, "Analyst", ["reports.view"]),
     "tech_operator": (4, "Technical Operator", ["system.health", "system.flags", "django_admin.access"]),
+    "career_ops_manager": (3, "Career Operations Manager", [
+        "jobs.moderate", "jobs.import", "employers.verify", "sources.manage", "reports.view",
+        "users.view", "system.health", "notifications.manage",
+    ]),
+    "pricing_manager": (4, "Pricing Manager", ["pricing.manage", "finance.view", "reports.view"]),
+    "qa_operator": (4, "QA Operator", ["system.health", "reports.view", "jobs.moderate"]),
 }
 
 ROLE_CHOICES = [(key, label) for key, (_level, label, _perms) in ROLE_BUNDLES.items()]
 
 
+CUSTOM_PREFIX = "custom:"
+
+
+def _custom_role_id(key: str):
+    if key.startswith(CUSTOM_PREFIX) and key[len(CUSTOM_PREFIX):].isdigit():
+        return int(key[len(CUSTOM_PREFIX):])
+    return None
+
+
 def user_roles(user) -> set[str]:
-    """The admin roles a user holds (empty for anonymous or inactive users)."""
+    """The admin roles a user holds (empty for anonymous or inactive users).
+
+    Expired assignments do not count. A custom role counts only while it is active.
+    """
     if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
         return set()
+    from django.db.models import Q
+    from django.utils import timezone
+
+    from apps.core.models import AdminRoleAssignment, CustomRole
+
     roles: set[str] = set()
     if getattr(user, "is_superuser", False):
         roles.add("super_admin")
     if getattr(user, "role", "") == "admin":
         roles.add("admin")
-    from apps.core.models import AdminRoleAssignment
+    now = timezone.now()
+    held = AdminRoleAssignment.objects.filter(user_id=user.pk).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=now)
+    ).values_list("role", flat=True)
+    custom_ids = set()
+    for key in held:
+        cid = _custom_role_id(key)
+        if cid is not None:
+            custom_ids.add(cid)
+        else:
+            roles.add(key)
+    if custom_ids:
+        for pk in CustomRole.objects.filter(pk__in=custom_ids, active=True).values_list("pk", flat=True):
+            roles.add(CUSTOM_PREFIX + str(pk))
+    return {r for r in roles if r in ROLE_BUNDLES or _custom_role_id(r) is not None}
 
-    roles.update(
-        AdminRoleAssignment.objects.filter(user_id=user.pk).values_list("role", flat=True)
-    )
-    return {r for r in roles if r in ROLE_BUNDLES}
+
+def role_permissions(role_key: str) -> set[str]:
+    """The permission codes of one role key: a built-in bundle or `custom:<id>`. Unknown or inactive: empty."""
+    if role_key in ROLE_BUNDLES:
+        return set(ROLE_BUNDLES[role_key][2])
+    cid = _custom_role_id(role_key)
+    if cid is None:
+        return set()
+    from apps.core.models import CustomRole
+
+    row = CustomRole.objects.filter(pk=cid, active=True).values_list("permissions", flat=True).first()
+    return {c for c in (row or []) if c in PERMISSIONS}
 
 
 def user_permissions(user) -> set[str]:
     perms: set[str] = set()
+    custom_ids = []
     for role in user_roles(user):
-        perms.update(ROLE_BUNDLES[role][2])
+        if role in ROLE_BUNDLES:
+            perms.update(ROLE_BUNDLES[role][2])
+        else:
+            custom_ids.append(_custom_role_id(role))
+    if custom_ids:
+        from apps.core.models import CustomRole
+
+        for plist in CustomRole.objects.filter(pk__in=custom_ids).values_list("permissions", flat=True):
+            perms.update(c for c in (plist or []) if c in PERMISSIONS)
     return perms
 
 
@@ -92,6 +182,12 @@ def HasAdminPermission(code: str):
         message = "Admin permission required."
 
         def has_permission(self, request, view):
+            from apps.accounts import mfa
+
+            reason = mfa.mfa_block_reason(request)
+            if reason:
+                self.message = {"code": reason, "detail": "Multi-factor sign-in is required for staff."}
+                return False
             return has_admin_permission(request.user, code)
 
     _HasAdminPermission.__name__ = f"HasAdminPermission[{code}]"
@@ -104,4 +200,83 @@ def HasAdminPermission(code: str):
 def admin_site_has_permission(request) -> bool:
     """Django admin gate: `is_staff` alone is not enough (A-01)."""
     user = request.user
-    return bool(user.is_active and user.is_staff and has_admin_permission(user, "django_admin.access"))
+    if not (user.is_active and user.is_staff and has_admin_permission(user, "django_admin.access")):
+        return False
+    # Two-step sign-in applies here too: a staff password alone never opens the Django admin.
+    from apps.accounts import mfa
+
+    return mfa.django_block_reason(request) is None
+
+
+# ---------------------------------------------------------------------------
+# Which permission each admin endpoint needs (spec 01 task 1.2).
+# IsAdminRole (apps/core/permissions.py) looks the view up here. A class entry
+# wins over the module default. A view that uses IsAdminRole and has no entry
+# keeps the old rule (role == "admin"); tests/tests_admin_permission_map.py
+# fails if such a view exists, so a new admin endpoint cannot ship unmapped.
+# Every mapped code is in the Level 2 "admin" bundle, so existing role=admin
+# users keep access.
+# ---------------------------------------------------------------------------
+MODULE_PERMISSIONS: dict[str, str] = {
+    "apps.analytics.views": "reports.view",
+    "apps.analytics.views_dashboard": "reports.view",
+    "apps.core.engine_health_view": "system.health",
+    "apps.monitoring.views": "system.health",
+    "apps.legal.admin_views": "content.review",
+    "apps.payments.admin_views": "finance.view",
+    "apps.core.admin_views": "system.health",
+    "apps.core.admin_api_views": "reports.view",
+    "apps.jobs.views": "jobs.moderate",
+    "apps.skills.views": "jobs.moderate",
+}
+
+VIEW_PERMISSIONS: dict[str, str] = {
+    # core admin API
+    "apps.core.admin_api_views.AdminUserListView": "users.view",
+    "apps.core.admin_api_views.UserTimelineView": "users.view",
+    "apps.core.admin_api_views.AdminSearchView": "users.view",
+    "apps.core.admin_api_views.GDPRAdminDashboardView": "users.view",
+    "apps.core.admin_api_views.GDPRExportActionView": "users.manage",
+    "apps.core.admin_api_views.GDPRDeleteActionView": "users.manage",
+    "apps.core.admin_api_views.AdminCompanyListView": "employers.verify",
+    "apps.core.admin_api_views.AdminCompanyDetailView": "employers.verify",
+    "apps.core.admin_api_views.CompanyTimelineView": "employers.verify",
+    "apps.core.admin_api_views.TalentPoolAdminView": "employers.verify",
+    "apps.core.admin_api_views.VerificationResultView": "jobs.moderate",
+    "apps.core.admin_api_views.VerificationOverrideView": "jobs.moderate",
+    "apps.core.admin_api_views.AdminCsvImportView": "jobs.import",
+    "apps.core.admin_api_views.CeleryBeatListView": "sources.manage",
+    "apps.core.admin_api_views.CeleryBeatToggleView": "sources.manage",
+    "apps.core.admin_api_views.ScraperDashboardView": "sources.manage",
+    "apps.core.admin_api_views.SystemHealthView": "system.health",
+    "apps.core.admin_api_views.DecisionSupportAlertsView": "system.health",
+    "apps.core.admin_api_views.AdminBroadcastNotificationView": "notifications.manage",
+    "apps.core.admin_api_views.AdminCopilotChatView": "admin.copilot",
+    "apps.core.admin_api_views.SubscriptionPlanListView": "pricing.manage",
+    "apps.core.admin_api_views.SubscriptionPlanDetailView": "pricing.manage",
+    "apps.core.admin_api_views.CompanySubscriptionListView": "pricing.manage",
+    "apps.core.admin_api_views.CompanySubscriptionDetailView": "pricing.manage",
+    # core admin views
+    "apps.core.admin_views.FeatureFlagListView": "system.flags",
+    "apps.core.admin_views.FeatureFlagDetailView": "system.flags",
+    "apps.core.admin_views.PlatformConfigView": "system.flags",
+    "apps.core.admin_views.MediaListView": "content.review",
+    "apps.core.admin_views.MediaDetailView": "content.review",
+    # payments admin: decisions and exports need finance.manage
+    "apps.payments.admin_views.issue_refund": "finance.manage",
+    "apps.payments.admin_views.refund_request_decide": "finance.manage",
+    "apps.payments.admin_views.adjustment_decide": "finance.manage",
+    "apps.payments.admin_views.adjustments": "finance.manage",
+    "apps.payments.admin_views.subscriptions": "pricing.manage",
+    "apps.payments.admin_views.export_transactions_csv": "finance.manage",
+    "apps.payments.admin_views.export_transactions_pdf": "finance.manage",
+    "apps.payments.admin_views.export_transactions_xlsx": "finance.manage",
+}
+
+
+def required_permission(view) -> str | None:
+    """The catalogue code an IsAdminRole view needs, or None when unmapped."""
+    cls = view.__class__
+    key = f"{cls.__module__}.{cls.__name__}"
+    code = VIEW_PERMISSIONS.get(key) or MODULE_PERMISSIONS.get(cls.__module__)
+    return code

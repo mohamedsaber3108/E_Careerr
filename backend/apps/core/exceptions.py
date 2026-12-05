@@ -48,6 +48,13 @@ def custom_exception_handler(exc, context):
     message = _get_message(exc, response)
     errors = _get_errors(response.data)
 
+    # Permission classes may refuse with {"code": "...", "detail": "..."} (MFA, step-up).
+    # Keep the machine code so the UI can open the right dialog.
+    if isinstance(exc, PermissionDenied) and isinstance(response.data, dict) and "code" in response.data:
+        errors = {"code": str(response.data["code"])}
+        if response.data.get("detail"):
+            message = str(response.data["detail"])
+
     response.data = {
         "success": False,
         "data": None,

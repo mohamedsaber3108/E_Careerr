@@ -76,6 +76,21 @@ def record(*, request=None, actor=None, action: str, target: str = "", result: s
         return None
 
 
+class AuditWriteFailed(Exception):
+    """The audit row could not be written. Callers inside a transaction let it roll the change back."""
+
+
+def record_strict(**kwargs) -> AuditEvent:
+    """Like record(), but a missing row is an error: the change must not stand without its audit row.
+
+    Call it inside `transaction.atomic()` and answer 503 on AuditWriteFailed (see role_views._audit_down).
+    """
+    row = record(**kwargs)
+    if row is None:
+        raise AuditWriteFailed
+    return row
+
+
 class AuditMiddleware:
     """One row per admin write, per denied admin request and per failed admin login."""
 

@@ -1,0 +1,63 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const apiRequest = vi.fn();
+vi.mock("@/services/client", () => ({ apiRequest: (...a: unknown[]) => apiRequest(...a) }));
+
+import { _resetTrackForTests, track } from "@/lib/track";
+
+const consentCalls = () => apiRequest.mock.calls.filter((c) => String(c[0]).includes("cookie-consent"));
+const postCalls = () => apiRequest.mock.calls.filter((c) => c[0] === "/analytics/events/");
+
+function setConsent(analytics: boolean | "error") {
+  apiRequest.mockImplementation(async (path: string) => {
+    if (path.includes("cookie-consent")) {
+      if (analytics === "error") throw new Error("down");
+      return { categories: { analytics } };
+    }
+    return undefined;
+  });
+}
+
+describe("track", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    apiRequest.mockReset();
+    _resetTrackForTests();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("batches events into one post after the flush delay", async () => {
+    setConsent(true);
+    track("job_viewed", { job_id: "a" });
+    track("apply_clicked", { job_id: "a" });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(postCalls()).toHaveLength(1);
+    const body = postCalls()[0][1].body;
+    expect(body.events.map((e: { name: string }) => e.name)).toEqual(["job_viewed", "apply_clicked"]);
+    expect(consentCalls()).toHaveLength(1);
+  });
+
+  it("does nothing without analytics consent", async () => {
+    setConsent(false);
+    track("job_viewed", { job_id: "a" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(postCalls()).toHaveLength(0);
+  });
+
+  it("does nothing and does not throw when the consent lookup fails", async () => {
+    setConsent("error");
+    expect(() => track("job_viewed", { job_id: "a" })).not.toThrow();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(postCalls()).toHaveLength(0);
+  });
+
+  it("swallows post failures", async () => {
+    apiRequest.mockImplementation(async (path: string) => {
+      if (path.includes("cookie-consent")) return { categories: { analytics: true } };
+      throw new Error("500");
+    });
+    track("job_viewed", { job_id: "a" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(postCalls()).toHaveLength(1);
+  });
+});

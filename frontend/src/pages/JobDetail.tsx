@@ -30,6 +30,7 @@ import { QuickApplyPanel } from "@/components/QuickApplyPanel";
 import { applyHref, applyMode, verifiedCheckedLabel } from "@/lib/apply-url";
 import { ApiError } from "@/services/client";
 import { deadlineLabel } from "@/lib/job-dates";
+import { track } from "@/lib/track";
 import { formatDistanceToNow } from "date-fns";
 import type { Job } from "@/services/jobs";
 
@@ -199,6 +200,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
             href={mode.kind === "external" ? mode.href : ""}
+            canApplyDirect={job.can_apply_direct}
             onClick={mode.kind === "on_platform" || mode.kind === "external" ? onApplyClick : undefined}
             disabled={mode.kind === "expired" || mode.kind === "unverified"}
             disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet")}
@@ -294,6 +296,7 @@ export default function JobDetail() {
     fetchJobBySlug(id)
       .then((data) => {
         setJob(data);
+        track("job_viewed", { job_id: String(data.id) });
         fetchSimilarJobs(id).then(setSimilarJobs).catch(() => {});
       })
       .catch(() => setJob(null))
@@ -351,6 +354,7 @@ export default function JobDetail() {
   // on_platform opens the form here; external is a plain link to the verified
   // employer URL, and the click is only logged (the link itself opens it).
   const handleApplyClick = () => {
+    track("apply_clicked", { job_id: String(job.id), mode: mode.kind });
     if (mode.kind === "on_platform") {
       setShowApplicationModal(true);
       return;
@@ -504,6 +508,7 @@ export default function JobDetail() {
           <div className="flex-1">
             <ApplyNowButton
               href={mode.kind === "external" ? mode.href : ""}
+              canApplyDirect={job.can_apply_direct}
               onClick={mode.kind === "on_platform" || mode.kind === "external" ? handleApplyClick : undefined}
               disabled={mode.kind === "expired" || mode.kind === "unverified"}
               disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت" : "Expired") : (isAr ? "لم يُتحقَّق بعد" : "Not verified yet")}

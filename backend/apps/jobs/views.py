@@ -15,6 +15,7 @@ from apps.jobs.serializers import (
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
 from apps.jobs.filters import JobFilter
+from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.pagination import StandardPagination
 from apps.events.emitter import emit
@@ -140,6 +141,10 @@ class JobAskRashidView(APIView):
             "skills_required": [tag.name for tag in job.tags.all()],
         }
 
+        from apps.core.flags import refusal
+
+        if (blocked := refusal("rashid", request)) is not None:
+            return blocked
         try:
             from apps.rashid.service import RashidService
             service = RashidService(request.user)
@@ -282,6 +287,23 @@ _SOURCE_AUDIT_FIELDS = ("name", "slug", "url", "logo_url", "type", "is_active", 
                         "adaptive_allowed", "max_jobs_per_run", "rate_limit_override")
 
 
+def _compliance_refusal(source, incoming):
+    """409 source_not_compliant Response when activating `source` is refused."""
+    from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+
+    if "compliance_note" in incoming:
+        source.compliance_note = incoming["compliance_note"]
+    try:
+        assert_can_activate(source)
+    except SourceNotCompliant as exc:
+        return Response(
+            {"success": False, "data": None, "message": exc.reason,
+             "errors": exc.as_dict(), **exc.as_dict()},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return None
+
+
 def _source_snapshot(source) -> dict:
     return {f: getattr(source, f, None) for f in _SOURCE_AUDIT_FIELDS}
 
@@ -337,6 +359,10 @@ class SourceListView(generics.ListCreateAPIView):
         for attempt in range(_SLUG_TRIES):
             serializer = self.get_serializer(data=data)
             serializer.is_valid(raise_exception=True)
+            if serializer.validated_data.get("is_active", True):
+                refused = _compliance_refusal(Source(**serializer.validated_data), {})
+                if refused is not None:
+                    return refused
             try:
                 with transaction.atomic():
                     self.perform_create(serializer)
@@ -389,6 +415,10 @@ class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
         before = _source_snapshot(instance)
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
+        if serializer.validated_data.get("is_active") and not instance.is_active:
+            refused = _compliance_refusal(instance, serializer.validated_data)
+            if refused is not None:
+                return refused
         with transaction.atomic():  # the audit row rolls the write back if it fails
             self.perform_update(serializer)
             _audit_source(request, "sources.update", serializer.instance, before=before,
@@ -508,8 +538,7 @@ class JobListView(generics.ListCreateAPIView):
         # and the job list page were silently out of sync. Job.objects.visible()
         # is the single authoritative filter, already used by search/matching.
         qs = (
-            Job.objects.visible()
-            .exclude(is_expired=True)
+            public_visible_jobs()
             .select_related("company", "source")
             .prefetch_related("tags", "saves")
         )
