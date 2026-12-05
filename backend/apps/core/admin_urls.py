@@ -71,6 +71,8 @@ from apps.core.role_views import (
     AdminRoleAssignmentDetailView,
 )
 
+from apps.core import admin_api_sources as src_api
+
 urlpatterns = [
     # Existing routes
     path("feature-flags/", FeatureFlagListView.as_view(), name="feature-flags-list"),
@@ -123,6 +125,23 @@ urlpatterns = [
     path("roles/assignments/", AdminRoleAssignmentCreateView.as_view(), name="admin-role-assign"),
     path("roles/assignments/<int:assignment_id>/", AdminRoleAssignmentDetailView.as_view(), name="admin-role-revoke"),
     path("platform-config/", PlatformConfigView.as_view(), name="platform-config"),
+    # 03-scraping: Source console
+    path("scraping/sources/", src_api.SourceListCreateView.as_view(), name="scraping-sources"),
+    path("scraping/sources/<uuid:source_uuid>/", src_api.SourceDetailView.as_view(), name="scraping-source"),
+    path("scraping/sources/<uuid:source_uuid>/test/", src_api.SourceTestView.as_view(), name="scraping-source-test"),
+    path("scraping/sources/<uuid:source_uuid>/pause/", src_api.SourcePauseView.as_view(), name="scraping-source-pause"),
+    path("scraping/sources/<uuid:source_uuid>/resume/", src_api.SourceResumeView.as_view(), name="scraping-source-resume"),
+    path("scraping/sources/<uuid:source_uuid>/archive/", src_api.SourceArchiveView.as_view(), name="scraping-source-archive"),
+    path("scraping/sources/<uuid:source_uuid>/run/", src_api.SourceRunNowView.as_view(), name="scraping-source-run"),
+    path("scraping/quotas/", src_api.QuotaView.as_view(), name="scraping-quotas"),
+    path("scraping/queue/", src_api.QueueView.as_view(), name="scraping-queue"),
+    path("scraping/runs/", src_api.RunHistoryView.as_view(), name="scraping-runs"),
+    path("scraping/dead-letter/", src_api.DeadLetterListView.as_view(), name="scraping-dead-letter"),
+    path("scraping/dead-letter/<uuid:dl_uuid>/retry/", src_api.DeadLetterRetryView.as_view(), name="scraping-dl-retry"),
+    path("scraping/dead-letter/<uuid:dl_uuid>/dismiss/", src_api.DeadLetterDismissView.as_view(), name="scraping-dl-dismiss"),
+    path("scraping/analytics/", src_api.AnalyticsView.as_view(), name="scraping-analytics"),
+    path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
+    path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),

@@ -262,6 +262,8 @@ class CareerPageMonitor:
 
         for page in changed:
             try:
+                from .ops import alert_structure_change
+                alert_structure_change(page['url'], page.get('last_changed'))
                 scrape_single_url.delay(url=page['url'])
                 processed += 1
             except Exception as e:

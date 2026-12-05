@@ -347,6 +347,12 @@ class ScraperOrchestrator:
         )
 
         max_per_run = getattr(source, 'max_jobs_per_run', None)
+        try:
+            # 03-scraping task 2: also honour the daily/weekly/global quotas.
+            from .ops import run_cap
+            max_per_run = run_cap(source)
+        except Exception:
+            logger.exception("quota_lookup_failed source=%s", getattr(source, 'pk', None))
 
         for job_data in jobs:
             # §4/§18 bounded-ingestion control: a per-Source cap on jobs
@@ -648,8 +654,10 @@ class ScraperOrchestrator:
                 tier_name = decide_route(source).tier.name
             except Exception:
                 pass
-            ScraperRun.record(source, summary, strategy_tier=tier_name,
-                               started_at=run_started_at, finished_at=timezone.now())
+            run_row = ScraperRun.record(source, summary, strategy_tier=tier_name,
+                                        started_at=run_started_at, finished_at=timezone.now())
+            from .ops import check_anomalies
+            check_anomalies(source, run_row)
         except Exception as rec_err:
             logger.warning("scraper_run_persist_failed: %s", rec_err)
 

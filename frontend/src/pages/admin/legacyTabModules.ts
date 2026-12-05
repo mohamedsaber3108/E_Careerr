@@ -26,8 +26,8 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/me/", load: () => import("./modules/JobsModule"),
   },
   {
-    id: "sources", labelEn: "Sources", labelAr: "المصادر", permission: "sources.manage",
-    healthPath: "/admin-api/me/", load: () => import("./modules/SourcesModule"),
+    id: "sources-legacy", labelEn: "Sources (classic)", labelAr: "المصادر (العرض القديم)", permission: "sources.manage",
+    healthPath: "/admin-api/me/", load: () => import("./modules/LegacySourcesModule"),
   },
   {
     id: "audit", labelEn: "Audit log", labelAr: "سجل التدقيق", permission: "audit.view",

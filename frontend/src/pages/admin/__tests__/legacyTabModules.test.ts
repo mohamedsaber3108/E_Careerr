@@ -9,7 +9,7 @@ const EXPECTED: Record<string, string> = {
   "media": "content.review",
   "overview": "reports.view",
   "jobs": "jobs.moderate",
-  "sources": "sources.manage",
+  "sources-legacy": "sources.manage",
   "audit": "audit.view",
   "talent": "employers.verify",
   "verification": "jobs.moderate",
