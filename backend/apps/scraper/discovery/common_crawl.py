@@ -352,11 +352,13 @@ class CommonCrawlDiscovery:
                     name=company.get('name', slug),
                     slug=slug,
                     url=company.get('source_url', ''),
-                    career_page_url=company.get('career_page_url', ''),
                     type='ats',
                     ats_platform=ats_platform,
                     scraper_class=f'{ats_platform.capitalize()}Scraper',
-                    is_active=True,
+                    # Discovered boards must not scrape before admin review.
+                    is_active=False,
+                    notes='imported, pending review',
+                    terms_review_status='pending',
                 )
                 
                 created += 1

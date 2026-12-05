@@ -745,3 +745,74 @@ def _course_advisor(ctx: ToolContext) -> ToolResult:
         return ToolResult(text="Could not generate course recommendations right now. Please try again shortly.")
 
     return ToolResult(text=response)
+
+
+# ─── Spec 05 task 4: tools that change the user's own data. Each one writes, then READS THE ROW BACK from the
+# database and reports what is stored, so the answer never claims more than happened. ───
+
+@tool("schedule_interview_practice",
+      "Create a mock interview practice session for a role. The user starts it from the Interviews page.",
+      is_consequential=True)
+def _schedule_interview_practice(ctx: ToolContext) -> ToolResult:
+    from apps.interviews.models import InterviewSession
+
+    role = str(ctx.args.get("target_role", "")).strip()[:200]
+    kind = str(ctx.args.get("interview_type", "behavioral")).strip()
+    difficulty = str(ctx.args.get("difficulty", "medium")).strip()
+    if not role:
+        return ToolResult(text="Tell me which role you want to practise for.")
+    if kind not in {k for k, _ in InterviewSession.INTERVIEW_TYPES}:
+        return ToolResult(text="Interview type must be one of: " + ", ".join(k for k, _ in InterviewSession.INTERVIEW_TYPES) + ".")
+    if difficulty not in ("easy", "medium", "hard"):
+        difficulty = "medium"
+    open_same = InterviewSession.objects.filter(
+        user_id=ctx.user_id, target_role=role, interview_type=kind, status="in_progress").first()
+    session = open_same or InterviewSession.objects.create(
+        user_id=ctx.user_id, target_role=role, interview_type=kind, difficulty=difficulty)
+    stored = InterviewSession.objects.get(pk=session.pk, user_id=ctx.user_id)
+    note = "You already had this practice open." if open_same else "Practice session created."
+    return ToolResult(text=f"{note} Saved: {stored.interview_type} interview for {stored.target_role}, "
+                           f"{stored.difficulty} level. Open the Interviews page to start it.")
+
+
+@tool("set_job_alert", "Create a job alert for a keyword (optional work mode) with a frequency.",
+      is_consequential=True)
+def _set_job_alert(ctx: ToolContext) -> ToolResult:
+    from apps.users.models import Alert
+
+    keyword = str(ctx.args.get("keyword", "")).strip()[:200]
+    work_mode = str(ctx.args.get("work_mode", "")).strip().lower()[:20]
+    frequency = str(ctx.args.get("frequency", "daily")).strip().lower()
+    if not keyword:
+        return ToolResult(text="Tell me which job title or keyword to watch.")
+    if frequency not in {f for f, _ in Alert.FREQUENCY_CHOICES}:
+        return ToolResult(text="Frequency must be instant, daily or weekly.")
+    alert = Alert.objects.filter(user_id=ctx.user_id, keyword__iexact=keyword, work_mode=work_mode).first()
+    created = alert is None
+    if created:
+        alert = Alert.objects.create(user_id=ctx.user_id, keyword=keyword, work_mode=work_mode, frequency=frequency)
+    stored = Alert.objects.get(pk=alert.pk, user_id=ctx.user_id)
+    state = "Alert created." if created else "You already had this alert."
+    on = "on" if stored.is_active else "paused"
+    return ToolResult(text=f"{state} Saved: \"{stored.keyword}\"{' (' + stored.work_mode + ')' if stored.work_mode else ''}, "
+                           f"{stored.frequency}, {on}.")
+
+
+@tool("remember_about_user",
+      "Save one short note the user asked you to remember: a goal, advice you gave, or progress they made.",
+      is_consequential=True)
+def _remember_about_user(ctx: ToolContext) -> ToolResult:
+    from django.contrib.auth import get_user_model
+
+    from apps.rashid.brain import memory
+    from apps.rashid.models import RashidMemory
+
+    user = get_user_model().objects.filter(pk=ctx.user_id).first()
+    if user is None:
+        return ToolResult(text="User not found.")
+    try:
+        item = memory.remember(user, str(ctx.args.get("kind", "")).strip(), str(ctx.args.get("text", "")))
+    except memory.MemoryError_ as exc:
+        return ToolResult(text=f"Nothing saved: {exc}.")
+    stored = RashidMemory.objects.get(pk=item.pk, user_id=ctx.user_id)
+    return ToolResult(text=f"Saved to memory ({stored.kind}): {stored.text}. The user can delete it any time.")

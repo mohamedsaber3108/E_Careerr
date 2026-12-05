@@ -35,7 +35,7 @@ describe("module registry", () => {
   it("every real module names a catalogue permission and a health path", () => {
     for (const m of MODULES) {
       expect(m.permission).toMatch(/^[a-z_]+\.[a-z_]+$/);
-      expect(m.healthPath).toMatch(/^\/admin-api\//);
+      expect(m.healthPath).toMatch(/^\/(admin-api|rashid\/admin)\//);
     }
   });
 });
