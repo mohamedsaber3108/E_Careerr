@@ -49,7 +49,7 @@ from apps.core.admin_user_views import (
     AdminUserSuspendView,
 )
 from apps.core.admin_ops_views import (
-    ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
+    AdminMeView, ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
     NotificationListView, NotificationSummaryView,
 )
 from apps.core.export_views import (
@@ -78,6 +78,7 @@ urlpatterns = [
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
+    path("me/", AdminMeView.as_view(), name="admin-me"),
     path("users/<int:user_id>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
     path("users/<int:user_id>/suspend/", AdminUserSuspendView.as_view(), name="admin-user-suspend"),
     path("users/<int:user_id>/reactivate/", AdminUserReactivateView.as_view(), name="admin-user-reactivate"),

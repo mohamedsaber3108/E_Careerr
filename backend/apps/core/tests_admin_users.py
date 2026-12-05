@@ -150,3 +150,15 @@ def test_needs_users_permissions():
     t = _target("t2@example.test")
     assert c.get(f"/api/v1/admin-api/users/{t.pk}/").status_code == 403
     assert c.post(f"/api/v1/admin-api/users/{t.pk}/suspend/", {"reason": "x"}, format="json").status_code == 403
+
+
+@pytest.mark.django_db
+def test_me_endpoint_lists_permissions_flags_and_environment():
+    c, _ = _client("me-adm@example.test")
+    d = c.get("/api/v1/admin-api/me/").json()["data"]
+    assert "admin" in d["roles"] and "users.view" in d["permissions"] and "roles.manage" not in d["permissions"]
+    assert d["flags"]["rashid"] is True and d["environment"] in ("development", "production", "staging", "test")
+    plain = User.objects.create_user(email="me-plain@example.test", password=None, role="jobseeker")
+    pc = APIClient()
+    pc.force_authenticate(plain)
+    assert pc.get("/api/v1/admin-api/me/").status_code == 403

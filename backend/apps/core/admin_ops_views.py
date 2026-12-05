@@ -183,3 +183,29 @@ class NotificationActionView(APIView):
                    result="allowed", status_code=200, reason=note[:500], before=before,
                    after={"status": n.status, "assignee": n.assignee_id})
         return _ok(_note_row(n))
+
+
+class AdminMeView(APIView):
+    """What the admin console needs to draw itself: my permissions, the environment and global switches."""
+
+    permission_classes = [IsStaff]
+
+    def get(self, request):
+        import os
+
+        from django.conf import settings
+
+        from apps.core.models import FeatureFlag
+
+        user = request.user
+        env = os.getenv("DJANGO_ENVIRONMENT") or ("development" if settings.DEBUG else "production")
+        device = mfa.get_device(user)
+        return _ok({
+            "id": user.pk, "email": user.email, "name": f"{user.first_name} {user.last_name}".strip(),
+            "roles": sorted(rbac.user_roles(user)),
+            "permissions": sorted(rbac.user_permissions(user)),
+            "environment": env,
+            "mfa": {"required": mfa.mfa_required_setting(), "confirmed": bool(device and device.confirmed),
+                    "session_verified": mfa.request_has_mfa(request)},
+            "flags": {f.key: f.is_enabled for f in FeatureFlag.objects.all()},
+        })
