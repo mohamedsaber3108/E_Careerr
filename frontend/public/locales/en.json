@@ -92,5 +92,19 @@
     "success": "Success",
     "warning": "Warning",
     "info": "Information"
+  },
+  "upgrade": {
+    "title": "Upgrade to continue",
+    "notIncluded": "{{feature}} is not part of your current plan.",
+    "limitReached": "You have used {{used}} of {{limit}} {{feature}} for this period.",
+    "options": "Plans that include more",
+    "unlimited": "Unlimited",
+    "viewPlans": "See plans and prices",
+    "close": "Not now",
+    "perMonth": "per month",
+    "perYear": "per year",
+    "perQuarter": "per quarter",
+    "oneTime": "one time",
+    "noOptions": "Plans that include this are not available yet."
   }
 }
