@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, admin_views, mpgs_views
+from . import views, admin_views, mpgs_views, entitlement_views
 
 app_name = "payments"
 
@@ -11,6 +11,7 @@ urlpatterns = [
     path("orders/<str:reference>/", views.OrderStatusView.as_view(), name="order-status"),
     path("transactions/", views.transaction_history, name="transactions"),
     path("wallet/", views.wallet_view, name="wallet"),
+    path("entitlements/me/", entitlement_views.MyEntitlementsView.as_view(), name="entitlements-me"),
     path("webhooks/<str:provider>/", views.WebhookView.as_view(), name="webhook"),
 
     # Admin Financial Control Center (IsAdminRole)
