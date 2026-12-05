@@ -19,6 +19,8 @@ export interface AdminModuleDef {
   permission: string;
   /** optional global switch key (FeatureFlag.key) */
   flag?: string;
+  /** when true the module stays hidden until the flag row exists AND is on (feature defaults OFF) */
+  flagOffByDefault?: boolean;
   /** a cheap GET that proves the module's backend answers */
   healthPath?: string;
   /** lazy component for the module body */
@@ -42,7 +44,7 @@ export function visibleModules(
   for (const m of defs) {
     if (!me || !me.permissions.includes(m.permission)) {
       hidden.push({ id: m.id, reason: "no_permission" });
-    } else if (m.flag && me.flags[m.flag] === false) {
+    } else if (m.flag && (m.flagOffByDefault ? me.flags[m.flag] !== true : me.flags[m.flag] === false)) {
       hidden.push({ id: m.id, reason: "flag_off" });
     } else if (health[m.id] === "down") {
       hidden.push({ id: m.id, reason: "unhealthy" });
@@ -93,5 +95,9 @@ export const MODULES: AdminModuleDef[] = [
   {
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
+  },
+  {
+    id: "sources", labelEn: "Scraping sources", labelAr: "مصادر الجمع", permission: "sources.view",
+    flag: "scraper_control_center", flagOffByDefault: true, healthPath: "/admin-api/scraping/queue/", load: () => import("./modules/SourcesModule"),
   },
 ];
