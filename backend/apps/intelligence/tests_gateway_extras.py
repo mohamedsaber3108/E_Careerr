@@ -147,3 +147,32 @@ def test_agents_stop_at_a_used_up_budget():
     AIBudget.objects.create(scope="global", monthly_limit_usd=Decimal("0.00"))
     with pytest.raises(gateway.AIBudgetExceeded):
         agent_model.build_agent_model("chat", "sonnet")
+
+
+@pytest.mark.django_db
+def test_reasoning_operations_use_the_reasoning_route(monkeypatch):
+    from apps.intelligence.career_ai import CareerAIService
+
+    cred = AIProviderCredential.objects.create(provider="openai_compat", label="R", base_url="https://r.test/v1",
+                                               api_key=KEY, key_last4=KEY[-4:], is_active=True)
+    AIModelRoute.objects.create(task="reasoning", credential=cred, model_id="think-1", is_active=True)
+    AIModelRoute.objects.create(task="chat", credential=cred, model_id="talk-1", is_active=True)
+    cfg = AIGatewayConfig.get()
+    cfg.enabled = True
+    cfg.save()
+    models = []
+
+    def fake(method, url, headers=None, json=None, timeout=None):
+        models.append(json["model"])
+        body = {"choices": [{"message": {"content": "{}"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+        return httpx.Response(200, json=body, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", fake)
+    from apps.intelligence import service as service_module
+    from apps.intelligence.circuit_breaker import CircuitBreaker
+
+    monkeypatch.setattr(service_module, "ai_circuit_breaker", CircuitBreaker())
+    svc = CareerAIService()
+    svc.invoke_model("p", operation="interview_eval")
+    svc.invoke_model("p", operation="cv_parsing")
+    assert models[0] == "think-1" and models[1] in ("talk-1",)

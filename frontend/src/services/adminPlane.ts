@@ -178,6 +178,8 @@ export interface UserDetail {
 export const getUserDetail = (id: number) => apiRequest<UserDetail>(`${A}/users/${id}/`);
 export const userAction = (id: number, action: "suspend" | "reactivate" | "password-reset", reason: string) =>
   apiRequest<unknown>(`${A}/users/${id}/${action}/`, { method: "POST", body: { reason } });
+export const resetUserMfa = (id: number, reason: string) =>
+  apiRequest<{ user_id: number; reset: boolean }>(`${A}/users/${id}/mfa-reset/`, { method: "POST", body: { reason } });
 export const addUserNote = (id: number, text: string) =>
   apiRequest<unknown>(`${A}/users/${id}/notes/`, { method: "POST", body: { text } });
 export const grantUserFeature = (
