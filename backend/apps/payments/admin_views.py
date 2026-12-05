@@ -14,6 +14,7 @@ from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
+from apps.accounts.mfa import RequiresStepUp
 from apps.core.permissions import IsAdminRole
 
 from . import analytics, platforms
@@ -82,7 +83,7 @@ def transactions(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminRole])
+@permission_classes([IsAdminRole, RequiresStepUp])
 def export_transactions_csv(request):
     """Stream a CSV of payments for finance/reporting (directive Part XXXIII).
 
@@ -129,7 +130,7 @@ def export_transactions_csv(request):
 
 
 @api_view(["POST"])
-@permission_classes([IsAdminRole])
+@permission_classes([IsAdminRole, RequiresStepUp])
 def issue_refund(request):
     """Admin-issued refund (directive Part XX/XXI/XXIX).
 
@@ -200,7 +201,7 @@ def refund_requests(request):
 
 
 @api_view(["POST"])
-@permission_classes([IsAdminRole])
+@permission_classes([IsAdminRole, RequiresStepUp])
 def refund_request_decide(request, reference):
     """Approve (executes the real refund) or reject a pending RefundRequest.
     Approver must differ from requester."""
@@ -262,7 +263,7 @@ def adjustments(request):
 
 
 @api_view(["POST"])
-@permission_classes([IsAdminRole])
+@permission_classes([IsAdminRole, RequiresStepUp])
 def adjustment_decide(request, reference):
     """Approve or reject a pending adjustment. Approver must differ from requester."""
     from . import services
@@ -337,7 +338,7 @@ def _export_rows(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminRole])
+@permission_classes([IsAdminRole, RequiresStepUp])
 def export_transactions_xlsx(request):
     """XLSX export of payments (openpyxl, already a dependency)."""
     from openpyxl import Workbook
@@ -364,7 +365,7 @@ def export_transactions_xlsx(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminRole])
+@permission_classes([IsAdminRole, RequiresStepUp])
 def export_transactions_pdf(request):
     """PDF export of a revenue summary + recent transactions (xhtml2pdf, a dep)."""
     from django.http import HttpResponse

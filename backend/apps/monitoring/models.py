@@ -191,6 +191,27 @@ class ErrorLog(models.Model):
         return f"{self.level}: {self.message[:100]}"
 
 
+class SyntheticCheckResult(models.Model):
+    """One synthetic probe result (own-site page/API check or the daily
+    direct-link sample, name='direct_link_sample')."""
+
+    name = models.CharField(max_length=100)
+    url = models.CharField(max_length=500, blank=True, default='')
+    status_code = models.IntegerField(default=0)
+    latency_ms = models.FloatField(null=True, blank=True)
+    passed = models.BooleanField(default=False)
+    error_message = models.TextField(blank=True, default='')
+    detail = models.JSONField(null=True, blank=True)
+    checked_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-checked_at']
+        indexes = [models.Index(fields=['name', '-checked_at'])]
+
+    def __str__(self):
+        return f"{self.name}: {'pass' if self.passed else 'fail'}"
+
+
 class UptimeRecord(models.Model):
     """
     Uptime record for monitoring service availability.

@@ -280,10 +280,13 @@ def _get_career_profile(ctx: ToolContext) -> ToolResult:
 @tool("get_recommendations", "Get personalized job recommendations for the user.")
 def _get_recommendations(ctx: ToolContext) -> ToolResult:
     from django.contrib.auth import get_user_model
+    from apps.core.flags import is_enabled
     from apps.search.recommendation_engine import RecommendationEngine
 
     limit = ctx.args.get("limit", 5)
     User = get_user_model()
+    if not is_enabled("recommendations", user=User.objects.filter(id=ctx.user_id).first()):
+        return ToolResult(text="Recommendations are switched off right now.")
     try:
         user = User.objects.get(id=ctx.user_id)
     except User.DoesNotExist:

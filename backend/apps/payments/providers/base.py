@@ -61,6 +61,11 @@ def get_provider(name: str) -> PaymentProvider:
         from .alexbank_provider import AlexBankProvider
         return AlexBankProvider()
     if name == "alexbank_mock":
+        from django.conf import settings
+
+        if not settings.DEBUG:
+            # Test double: impossible to select in production (go-live rule 4), whatever the env says.
+            raise ProviderError(f"Unknown payment provider: {name!r}")
         from .alexbank_provider import AlexBankMockProvider
         return AlexBankMockProvider()
     raise ProviderError(f"Unknown payment provider: {name!r}")

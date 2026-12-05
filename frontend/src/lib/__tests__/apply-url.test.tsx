@@ -9,11 +9,16 @@ const employer = "https://acme.example/careers/42";
 
 describe("applyHref (O19-8.2)", () => {
   it("goes to the verified employer page", () => {
-    expect(applyHref({ apply_url_verified: true, direct_apply_url: employer, source_url: listing })).toBe(employer);
+    expect(applyHref({ can_apply_direct: true, apply_url_verified: true, direct_apply_url: employer, source_url: listing })).toBe(employer);
   });
 
   it("never uses an unverified employer URL", () => {
     expect(applyHref({ apply_url_verified: false, direct_apply_url: employer, source_url: listing })).toBeNull();
+  });
+
+  it("gives no link unless the server says can_apply_direct", () => {
+    expect(applyHref({ apply_url_verified: true, direct_apply_url: employer })).toBeNull();
+    expect(applyHref({ can_apply_direct: false, apply_url_verified: true, direct_apply_url: employer })).toBeNull();
   });
 
   it("gives no link when the verified URL is empty", () => {

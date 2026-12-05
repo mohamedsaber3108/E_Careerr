@@ -1,0 +1,122 @@
+/**
+ * Spec 01b task 4: the key box is a password field, starts empty, never shows a stored key,
+ * a failed test offers "Save anyway", and switching the gateway needs a reason.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiError } from "@/services/client";
+
+const mocks = vi.hoisted(() => ({
+  getAiConfig: vi.fn(),
+  getAiUsage: vi.fn(),
+  createAiCredential: vi.fn(),
+  updateAiCredential: vi.fn(),
+  setAiEnabled: vi.fn(),
+  testAiCredential: vi.fn(),
+  deleteAiCredential: vi.fn(),
+  deleteAiRoute: vi.fn(),
+  saveAiRoute: vi.fn(),
+  saveAiBudget: vi.fn(),
+  deleteAiBudget: vi.fn(),
+  lang: "en" as "en" | "ar",
+}));
+
+vi.mock("@/services/adminPlane", () => ({ ...mocks }));
+vi.mock("@/hooks/use-theme", () => ({
+  useTheme: () => ({ lang: mocks.lang, dir: mocks.lang === "ar" ? "rtl" : "ltr" }),
+}));
+
+import AiConfigModule from "../modules/AiConfigModule";
+
+const cfg = (over: Record<string, unknown> = {}) => ({
+  tasks: [{ key: "chat", label: "Chat" }, { key: "fast", label: "Fast" }],
+  providers: [{ key: "openai_compat", label: "OpenAI-compatible" }, { key: "bedrock", label: "AWS Bedrock" }],
+  key_source: { gateway_enabled: false, legacy_source: "server_bedrock", legacy_credentials: "iam" },
+  credentials: [
+    { id: 1, provider: "openai_compat", label: "Main", base_url: "https://x.test/v1", has_key: true, key_last4: "wxyz",
+      is_active: true, rotated_at: "2026-12-05T10:00:00Z", rotation_history: [] },
+  ],
+  routes: [],
+  budgets: [],
+  ...over,
+});
+
+const wrap = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AiConfigModule />
+    </QueryClientProvider>,
+  );
+
+describe("AiConfigModule", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((m) => typeof m === "function" && "mockReset" in m && (m as any).mockReset());
+    mocks.lang = "en";
+    mocks.getAiConfig.mockResolvedValue(cfg());
+    mocks.getAiUsage.mockResolvedValue({ days: 30, month_spend_usd: "1.50", by_feature: [], by_day: [], by_user: [], status: [] });
+  });
+
+  it("shows the key as the last 4 characters only and never as text", async () => {
+    wrap();
+    expect(await screen.findByText("…wxyz")).toBeInTheDocument();
+    expect(screen.getByText(/server_bedrock/)).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toMatch(/sk-/);
+  });
+
+  it("the replace-key field is a password input and starts empty", async () => {
+    wrap();
+    await screen.findByText("…wxyz");
+    fireEvent.click(screen.getByRole("button", { name: "Replace key" }));
+    const field = await screen.findByLabelText("API key");
+    expect(field).toHaveAttribute("type", "password");
+    expect(field).toHaveValue("");
+  });
+
+  it("a failed test shows the result and Save anyway resubmits with the confirmation", async () => {
+    const failed = { ok: false, latency_ms: 120, model: "m1", provider: "openai_compat", error: "Provider answered 401" };
+    mocks.createAiCredential
+      .mockRejectedValueOnce(new ApiError("test failed", 422, { errors: { code: "test_failed", test: failed } }))
+      .mockResolvedValueOnce({ id: 2 });
+    wrap();
+    await screen.findByText("…wxyz");
+    fireEvent.click(screen.getByRole("button", { name: "Add a provider", exact: false } as any));
+    fireEvent.change(await screen.findByLabelText("Label"), { target: { value: "Backup" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-secret-value-123456" } });
+    fireEvent.change(screen.getByLabelText("Model for the test"), { target: { value: "m1" } });
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "new vendor" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
+    expect(await screen.findByText(/Connection failed/)).toBeInTheDocument();
+    expect(screen.getByText(/Provider answered 401/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save anyway" }));
+    await waitFor(() => expect(mocks.createAiCredential).toHaveBeenCalledTimes(2));
+    expect(mocks.createAiCredential.mock.calls[0][0].save_anyway).toBe(false);
+    expect(mocks.createAiCredential.mock.calls[1][0].save_anyway).toBe(true);
+    expect(mocks.createAiCredential.mock.calls[1][0].provider).toBe("openai_compat");
+  });
+
+  it("turning the gateway on needs a reason", async () => {
+    mocks.setAiEnabled.mockResolvedValue({ enabled: true });
+    wrap();
+    await screen.findByText("…wxyz");
+    fireEvent.click(screen.getByRole("switch", { name: "gateway switch" }));
+    const reason = await screen.findByLabelText("Reason");
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(reason, { target: { value: "go live" } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(mocks.setAiEnabled).toHaveBeenCalledWith(true, "go live"));
+  });
+
+  it("shows permission denied for a 403", async () => {
+    mocks.getAiConfig.mockRejectedValue(new ApiError("no", 403, {}));
+    wrap();
+    expect(await screen.findByText("You do not have permission for this page.")).toBeInTheDocument();
+  });
+
+  it("renders in Arabic", async () => {
+    mocks.lang = "ar";
+    wrap();
+    expect(await screen.findByText("موديل الذكاء الاصطناعي ومفتاح الـAPI")).toBeInTheDocument();
+  });
+});

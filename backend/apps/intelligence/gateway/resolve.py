@@ -1,0 +1,76 @@
+"""
+Which route serves a task. The answer is kept in process memory for CACHE_SECONDS (60) so a change made in
+the admin reaches every worker within a minute without a redeploy; saving clears this process at once.
+The decrypted key lives only in this memory, never in the Django cache or in logs.
+"""
+from __future__ import annotations
+
+import threading
+import time
+
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
+
+from .providers import ResolvedRoute
+
+CACHE_SECONDS = 60
+_lock = threading.Lock()
+_cache: dict = {"at": 0.0, "enabled": False, "routes": {}}
+
+
+def invalidate() -> None:
+    with _lock:
+        _cache["at"] = 0.0
+
+
+def _to_resolved(route, depth: int = 0) -> ResolvedRoute | None:
+    cred = route.credential
+    if not cred.is_active:
+        return None
+    fb = None
+    if route.fallback_route_id and depth < 2:
+        fb = _to_resolved(route.fallback_route, depth + 1)
+    return ResolvedRoute(
+        provider=cred.provider, model_id=route.model_id, source="db", base_url=cred.base_url,
+        api_key=cred.api_key or "", route_id=route.pk, task=route.task, temperature=route.temperature,
+        max_tokens=route.max_tokens, timeout_s=route.timeout_s, retries=route.retries,
+        cost_in_per_1k=route.cost_in_per_1k, cost_out_per_1k=route.cost_out_per_1k, fallback=fb,
+    )
+
+
+def _load() -> None:
+    from apps.intelligence.models import AIGatewayConfig, AIModelRoute
+
+    cfg = AIGatewayConfig.objects.first()
+    routes: dict[str, ResolvedRoute] = {}
+    if cfg and cfg.enabled:
+        qs = AIModelRoute.objects.select_related("credential", "fallback_route__credential").filter(is_active=True)
+        for r in qs:
+            resolved = _to_resolved(r)
+            if resolved:
+                routes[r.task] = resolved
+    _cache.update(at=time.monotonic(), enabled=bool(cfg and cfg.enabled), routes=routes)
+
+
+def enabled() -> bool:
+    _ensure()
+    return bool(_cache["enabled"])
+
+
+def _ensure() -> None:
+    with _lock:
+        if time.monotonic() - _cache["at"] > CACHE_SECONDS:
+            _load()
+
+
+def resolve(task: str) -> ResolvedRoute | None:
+    """The admin-chosen route for `task`, or None (then the caller uses the legacy Bedrock path)."""
+    _ensure()
+    return _cache["routes"].get(task)
+
+
+@receiver([post_save, post_delete], sender="intelligence.AIModelRoute")
+@receiver([post_save, post_delete], sender="intelligence.AIProviderCredential")
+@receiver([post_save, post_delete], sender="intelligence.AIGatewayConfig")
+def _changed(sender, **kwargs):
+    invalidate()

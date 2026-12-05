@@ -200,6 +200,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
             href={mode.kind === "external" ? mode.href : ""}
+            canApplyDirect={job.can_apply_direct}
             onClick={mode.kind === "on_platform" || mode.kind === "external" ? onApplyClick : undefined}
             disabled={mode.kind === "expired" || mode.kind === "unverified"}
             disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet")}
@@ -507,6 +508,7 @@ export default function JobDetail() {
           <div className="flex-1">
             <ApplyNowButton
               href={mode.kind === "external" ? mode.href : ""}
+              canApplyDirect={job.can_apply_direct}
               onClick={mode.kind === "on_platform" || mode.kind === "external" ? handleApplyClick : undefined}
               disabled={mode.kind === "expired" || mode.kind === "unverified"}
               disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت" : "Expired") : (isAr ? "لم يُتحقَّق بعد" : "Not verified yet")}

@@ -8,7 +8,8 @@ from django.template.loader import render_to_string
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from apps.accounts.mfa import IsStaffMFA
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -36,8 +37,11 @@ class AuthRateThrottle(AnonRateThrottle):
     scope = "auth"
 
 
-def get_tokens_for_user(user):
+def get_tokens_for_user(user, mfa=False):
     refresh = RefreshToken.for_user(user)
+    if mfa:
+        # Spec 01 task 2.1: set only after a TOTP or recovery code passed.
+        refresh["mfa"] = True
     return {
         "refresh": str(refresh),
         "access": str(refresh.access_token),
@@ -138,6 +142,17 @@ class LoginView(APIView):
             )
         except Exception:
             pass
+        from apps.accounts import mfa as _mfa
+
+        if _mfa.mfa_required_setting() and _mfa.is_staff_user(user) and _mfa.has_confirmed_device(user):
+            return Response(
+                {
+                    "success": True,
+                    "data": {"mfa_required": True, "mfa_token": _mfa.make_login_token(user)},
+                    "message": "Enter the code from your authenticator app.",
+                    "errors": None,
+                }
+            )
         tokens = get_tokens_for_user(user)
         user_data = UserMeSerializer(user, context={"request": request}).data
         return Response(
@@ -483,7 +498,7 @@ class GoogleCallbackView(APIView):
 class AdminUserListView(APIView):
     """GET/POST /api/v1/auth/users/ - Admin user management."""
 
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated, IsStaffMFA]
 
     @extend_schema(tags=["Admin"], summary="List all users")
     def get(self, request):
@@ -520,7 +535,7 @@ class AdminUserListView(APIView):
 class AdminUserDetailView(APIView):
     """PATCH/DELETE /api/v1/auth/users/<pk>/ - Admin user detail management."""
 
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated, IsStaffMFA]
 
     @extend_schema(tags=["Admin"], summary="Update a user")
     def patch(self, request, pk):
