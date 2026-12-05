@@ -8,6 +8,43 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000") + "/a
 const TOKEN_KEY = "usam_access";
 const REFRESH_KEY = "usam_refresh";
 
+// Cookie mode (VITE_AUTH_COOKIE_MODE=true, matches the backend AUTH_COOKIE_MODE flag): the tokens live in
+// httpOnly cookies that scripts cannot read. The client only keeps a "signed in" marker and the CSRF
+// token (memory only), and sends credentials with every request. Off by default: localStorage + Bearer.
+const SESSION_KEY = "usam_session";
+let csrfToken: string | null = null;
+
+export function isCookieMode(): boolean {
+  return import.meta.env.VITE_AUTH_COOKIE_MODE === "true";
+}
+
+/** True when the browser probably has a session: a stored token, or the marker in cookie mode. */
+export function hasSession(): boolean {
+  return isCookieMode() ? localStorage.getItem(SESSION_KEY) === "1" : !!getAccessToken();
+}
+
+/** Store the result of a sign-in call (login, register, MFA verify/confirm, refresh). */
+export function storeAuth(data: { access?: string; refresh?: string; csrf?: string }) {
+  if (isCookieMode()) {
+    localStorage.setItem(SESSION_KEY, "1");
+    if (data.csrf) csrfToken = data.csrf;
+  } else if (data.access) {
+    setTokens(data.access, data.refresh ?? "");
+  }
+}
+
+async function ensureCsrf(): Promise<string | null> {
+  if (csrfToken) return csrfToken;
+  try {
+    const res = await fetch(`${API_BASE}/auth/csrf/`, { credentials: "include" });
+    const body = await res.json();
+    csrfToken = body?.data?.csrf ?? null;
+  } catch {
+    csrfToken = null;
+  }
+  return csrfToken;
+}
+
 export function getAccessToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -21,6 +58,8 @@ export function setTokens(access: string, refresh: string) {
 export function clearTokens() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
+  localStorage.removeItem(SESSION_KEY);
+  csrfToken = null;
 }
 
 // ── Fetch wrapper ────────────────────────────────────────────────────────────
@@ -48,7 +87,30 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
   return qs ? `${url}?${qs}` : url;
 }
 
+async function doRefreshCookie(): Promise<string | null> {
+  try {
+    const csrf = await ensureCsrf();
+    const res = await fetch(`${API_BASE}/auth/token/refresh/`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(csrf ? { "X-CSRFToken": csrf } : {}) },
+      body: "{}",
+    });
+    if (!res.ok) {
+      clearTokens();
+      return null;
+    }
+    const data = await res.json();
+    storeAuth({ csrf: data?.data?.csrf });
+    return "cookie";
+  } catch {
+    clearTokens();
+    return null;
+  }
+}
+
 async function doRefresh(): Promise<string | null> {
+  if (isCookieMode()) return doRefreshCookie();
   const refresh = getRefreshToken();
   if (!refresh) return null;
   try {
@@ -89,13 +151,20 @@ async function fetchWithAuth(
 
   const makeRequest = async (token: string | null): Promise<Response> => {
     const headers: Record<string, string> = {};
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const cookies = isCookieMode();
+    if (token && !cookies) headers["Authorization"] = `Bearer ${token}`;
     if (body && !formData) headers["Content-Type"] = "application/json";
+    // Cookie mode: unsafe methods carry the CSRF token the server gave at sign-in.
+    if (cookies && method !== "GET") {
+      const csrf = await ensureCsrf();
+      if (csrf) headers["X-CSRFToken"] = csrf;
+    }
 
     return fetch(buildUrl(path, params), {
       method,
       headers,
       body: formData ?? (body ? JSON.stringify(body) : undefined),
+      ...(cookies ? { credentials: "include" as const } : {}),
     });
   };
 
@@ -103,7 +172,7 @@ async function fetchWithAuth(
   let res = await makeRequest(token);
 
   // Auto-refresh on 401
-  if (res.status === 401 && auth && getRefreshToken()) {
+  if (res.status === 401 && auth && (isCookieMode() ? hasSession() : getRefreshToken())) {
     if (isRefreshing) {
       // Wait for existing refresh
       const freshToken = await new Promise<string | null>((resolve) => {
