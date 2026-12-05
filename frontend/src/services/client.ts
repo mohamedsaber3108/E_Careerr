@@ -134,7 +134,8 @@ async function fetchWithAuth(
     } else if (code === "mfa_enroll_required") {
       window.dispatchEvent(new CustomEvent("auth:mfa-enroll"));
     } else if (code === "mfa_required") {
-      // This sign-in did not pass the second step. Sign in again.
+      // This sign-in did not pass the second step. Sign in again (and say why).
+      window.dispatchEvent(new CustomEvent("auth:mfa-expired"));
       window.dispatchEvent(new CustomEvent("auth:logout"));
     }
   }

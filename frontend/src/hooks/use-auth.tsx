@@ -87,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const completeMfaSignIn = useCallback(async (mfaToken: string, code: string) => {
     const data = await verifyMfaLogin(mfaToken, code);
+    if (data.recovery_low) window.dispatchEvent(new CustomEvent("auth:recovery-low", { detail: { left: data.recovery_codes_left } }));
     const u = normalizeUser(data.user);
     setUser(u);
     return u;

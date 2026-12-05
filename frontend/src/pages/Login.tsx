@@ -16,6 +16,7 @@ import { postAuthDestination } from "@/lib/role-routing";
 import { readNextParam } from "@/lib/return-url";
 import { acceptPolicy, setConsent, listPolicies } from "@/services/legal";
 import { MfaRequiredError } from "@/services/auth";
+import { mfaErrorMessage } from "@/services/mfa";
 
 const BENEFITS = [
   { icon: FileText, en: "Full job details & salary ranges", ar: "تفاصيل الوظائف الكاملة ونطاق الراتب" },
@@ -176,7 +177,7 @@ export default function Login() {
     } catch (err: any) {
       toast({
         title: isAr ? "الرمز غير صحيح" : "Code not accepted",
-        description: err?.message ?? (isAr ? "تحقق من الرمز وحاول مرة أخرى." : "Check the code and try again."),
+        description: mfaErrorMessage(err, isAr),
         variant: "destructive",
       });
     } finally {

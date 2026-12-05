@@ -28,7 +28,7 @@ from apps.accounts.views_gdpr import (
 )
 
 from apps.accounts.views_mfa import (
-    MFAStatusView, MFAEnrollView, MFAConfirmView, MFAVerifyView, MFAStepUpView,
+    MFAStatusView, MFAEnrollView, MFAConfirmView, MFAVerifyView, MFAStepUpView, MFARecoveryCodesView,
 )
 
 app_name = "accounts"
@@ -46,6 +46,7 @@ urlpatterns = [
     path("mfa/confirm/", MFAConfirmView.as_view(), name="mfa-confirm"),
     path("mfa/verify/", MFAVerifyView.as_view(), name="mfa-verify"),
     path("mfa/step-up/", MFAStepUpView.as_view(), name="mfa-step-up"),
+    path("mfa/recovery-codes/", MFARecoveryCodesView.as_view(), name="mfa-recovery-codes"),
 
     # Password reset
     path("password/reset/", PasswordResetRequestView.as_view(), name="password-reset-request"),

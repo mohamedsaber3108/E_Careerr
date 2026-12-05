@@ -1,0 +1,32 @@
+# Implementation Plan — 01 Admin Foundation
+
+- [ ] 1. Permission catalogue and roles
+  - [ ] 1.1 Models + migrations for Permission, Role, RolePermission, StaffRoleAssignment; seed catalogue from every admin endpoint found in spec 00 inventory.
+  - [ ] 1.2 `HasAdminPermission` DRF class; apply to all `admin-api` views (keep `IsAdminRole` as outer gate). Tests: allowed, denied, expired role.
+  - [ ] 1.3 Role builder API + UI (clone, version, preview, reverse lookup), templates seeded.
+  - _Requirements: 2.1–2.5_
+- [ ] 2. MFA and step-up
+  - [ ] 2.1 Add django-otp; TOTP enrolment flow for staff; enforce at login for staff.
+  - [ ] 2.2 Step-up endpoint and `RequiresStepUp` permission for sensitive actions.
+  - [ ] 2.3 ApprovalRequest model, queue API and UI; self-approval blocked; permission re-check at execution.
+  - _Requirements: 3.1–3.3_
+- [ ] 3. Audit log
+  - `AdminAuditLog` + `@audited` decorator on every admin write; audit tab on user/company/job pages; tests.
+  - _Requirements: 4.1, 4.2_
+- [ ] 4. Feature flags and kill switches
+  - `FeatureFlag` model + service + admin UI; wire flags for scraping, rashid, voice, recommendations, assisted_apply, checkout, campaigns, admin_agent; backend refusals + UI hiding; tests per flag.
+  - _Requirements: 5.1, 5.2_
+- [ ] 5. Admin shell and module registry
+  - [ ] 5.1 `AdminShell` with sidebar, palette, env badge, theme, language/RTL.
+  - [ ] 5.2 `moduleRegistry.ts` (flag + permission + health); move existing tabs one by one; Playwright test per module in AR and EN.
+  - _Requirements: 1.1–1.3_
+- [ ] 6. Notifications and approvals inbox
+  - Model, dedupe, severity routing, assign/snooze/resolve; producers for scraping failures, broken links, payment webhook failures, AI budget; bell + inbox UI.
+  - _Requirements: 6.1–6.3_
+- [ ] 7. Users directory and detail page
+  - Server-side search, saved views; detail tabs; suspend/reset/grant/note actions audited.
+  - _Requirements: 7.1–7.3_
+- [ ] 8. Controlled exports
+  - ExportJob async with reason, preview count, masking, watermark, expiring link, approval above threshold.
+  - _Requirements: 8.1_
+- [ ] 9. Phase report `audit/PHASE_01_REPORT.md`; full test run.

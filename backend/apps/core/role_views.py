@@ -153,6 +153,13 @@ class AdminRoleAssignmentCreateView(APIView):
                              status.HTTP_400_BAD_REQUEST, "expires_at")
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        # Nobody can give a role that holds a permission they do not hold themselves.
+        missing = sorted(set(rbac.role_permissions(role)) - rbac.user_permissions(request.user))
+        if missing:
+            record(request=request, action="roles.grant", target=f"user:{user_id} role:{role}", result="denied",
+                   status_code=403, reason="exceeds_granter_permissions: " + ", ".join(missing)[:300])
+            return _fail("You cannot give a role that holds permissions you do not hold: " + ", ".join(missing),
+                         "exceeds_your_permissions", status.HTTP_403_FORBIDDEN, "role")
         if user_id == request.user.pk:
             record(request=request, action="roles.grant", target=f"user:{user_id} role:{role}",
                    result="denied", status_code=403, reason="self_escalation_blocked")
