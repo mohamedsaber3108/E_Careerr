@@ -128,6 +128,65 @@ def test_update_audit_covers_every_writable_field(sources, manager):
     assert row.after["max_jobs_per_run"] == 50
 
 
+def test_also_on_sources_lists_only_active(sources):
+    import datetime
+    from apps.jobs.models import Company, Job
+    live, paused = sources
+    other = Source.objects.create(name="Other", slug="other-board", url="https://o.example.com", is_active=True)
+    company = Company.objects.create(name="Acme2", slug="acme-src2", industry="technology", is_active=True)
+    job = Job.objects.create(
+        title="Dev2", slug="dev-src2", company=company, location="Cairo", location_type="onsite",
+        industry="technology", experience_level="mid", source_url="https://live.example.com/2",
+        source=live, status="active", posted_at=datetime.date(2026, 1, 1),
+    )
+    job.also_on_sources.add(paused, other)
+    body = _client().get("/api/v1/jobs/dev-src2/").json()["data"]
+    assert [s["slug"] for s in body["also_on_sources"]] == ["other-board"]
+
+
+def test_create_retries_a_slug_collision(manager, monkeypatch):
+    from django.db import IntegrityError
+    from apps.jobs.serializers import SourceSerializer
+    real_save = SourceSerializer.save
+    calls = {"n": 0}
+
+    def flaky(self, **kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise IntegrityError("duplicate slug")
+        return real_save(self, **kw)
+
+    monkeypatch.setattr(SourceSerializer, "save", flaky)
+    resp = _client(manager).post(LIST, {"name": "Race Board", "url": "https://race.example.com"}, format="json")
+    assert resp.status_code == 201, resp.content
+    assert resp.json()["data"]["slug"].startswith("race-board-")
+    assert AuditEvent.objects.filter(action="sources.create").count() == 1
+
+
+def test_create_answers_409_when_every_try_collides(manager, monkeypatch):
+    from django.db import IntegrityError
+    from apps.jobs.serializers import SourceSerializer
+
+    def always(self, **kw):
+        raise IntegrityError("duplicate slug")
+
+    monkeypatch.setattr(SourceSerializer, "save", always)
+    resp = _client(manager).post(LIST, {"name": "Race Board", "url": "https://race.example.com"}, format="json")
+    assert resp.status_code == 409
+    assert not Source.objects.filter(url="https://race.example.com").exists()
+
+
+def test_failed_audit_rolls_back_the_source_write(sources, manager, monkeypatch):
+    monkeypatch.setattr("apps.core.audit.record", lambda **kw: None)
+    c = _client(manager)
+    assert c.post(LIST, {"name": "No Audit", "url": "https://na.example.com"}, format="json").status_code == 503
+    assert not Source.objects.filter(url="https://na.example.com").exists()
+    assert c.patch(f"{LIST}live-board/", {"name": "Changed"}, format="json").status_code == 503
+    assert c.delete(f"{LIST}live-board/").status_code == 503
+    live = Source.objects.get(slug="live-board")
+    assert live.name == "Live Board" and live.is_active is True
+
+
 def test_arabic_name_gets_a_slug(manager):
     c = _client(manager)
     first = c.post(LIST, {"name": "لوحة الوظائف", "url": "https://ar1.example.com"}, format="json")
@@ -135,3 +194,37 @@ def test_arabic_name_gets_a_slug(manager):
     assert first.status_code == 201 and second.status_code == 201, (first.content, second.content)
     slugs = {first.json()["data"]["slug"], second.json()["data"]["slug"]}
     assert len(slugs) == 2 and all(slugs)
+
+
+from django.db import connection  # noqa: E402
+from django.test import TransactionTestCase  # noqa: E402
+
+
+class ParallelSourceCreateTests(TransactionTestCase):
+    """Two managers add a source with the same name at once: never a 500."""
+
+    def test_same_name_parallel_creates(self):
+        import threading
+        mgr = User.objects.create_user(email="src-par@example.test", password=None)
+        AdminRoleAssignment.objects.create(user=mgr, role="source_manager")
+        barrier = threading.Barrier(2)
+        out = []
+
+        def worker(n):
+            try:
+                barrier.wait(timeout=10)
+                resp = _client(mgr).post(LIST, {"name": "Twin Board", "url": f"https://twin{n}.example.com"}, format="json")
+                out.append((resp.status_code, resp.json().get("data")))
+            finally:
+                connection.close()
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in (1, 2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        codes = sorted(c for c, _ in out)
+        assert len(out) == 2 and all(c in (201, 409) for c in codes), out
+        slugs = [d["slug"] for c, d in out if c == 201]
+        assert len(slugs) == len(set(slugs)) and slugs
+        assert Source.objects.filter(name="Twin Board").count() == len(slugs)

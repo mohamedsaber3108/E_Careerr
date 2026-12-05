@@ -160,10 +160,15 @@ class JobDetailSerializer(serializers.ModelSerializer):
     def get_status(self, obj):
         return _public_status(obj)
 
+    def get_also_on_sources(self, obj):
+        # Only active sources; filtered in Python so the view's prefetch is reused.
+        active = [s for s in obj.also_on_sources.all() if s.is_active]
+        return PublicSourceSerializer(active, many=True, context=self.context).data
+
     company = CompanySerializer(read_only=True)
     source = PublicSourceSerializer(read_only=True)  # O19-11.4: no scraper health on public jobs
     tags = TagSerializer(many=True, read_only=True)
-    also_on_sources = PublicSourceSerializer(many=True, read_only=True)
+    also_on_sources = serializers.SerializerMethodField()
     is_saved = serializers.SerializerMethodField()
     match_score = serializers.SerializerMethodField()
     match_breakdown = serializers.SerializerMethodField()

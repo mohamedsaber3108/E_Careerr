@@ -1,4 +1,7 @@
 import logging
+import uuid
+from django.db import IntegrityError, transaction
+from rest_framework.exceptions import APIException
 from rest_framework import generics, status, filters
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -254,10 +257,24 @@ def _sources_manage_permission():
     return rbac.HasAdminPermission("sources.manage")()
 
 
+class AuditUnavailable(APIException):
+    status_code = 503
+    default_detail = "Audit log unavailable; the change was not saved."
+    default_code = "audit_unavailable"
+
+
 def _audit_source(request, action: str, source, before=None, after=None):
+    """Write the audit row. record() swallows errors and returns None, so a
+    None result raises: callers run this inside transaction.atomic() and the
+    source write is rolled back."""
     from apps.core.audit import record
-    record(request=request, action=action, target=f"source:{source.slug}",
-           result="allowed", before=before, after=after)
+    event = record(request=request, action=action, target=f"source:{source.slug}",
+                   result="allowed", before=before, after=after)
+    if event is None:
+        raise AuditUnavailable()
+
+
+_SLUG_TRIES = 5
 
 
 # Every field a manager can write through SourceSerializer.
@@ -305,6 +322,7 @@ class SourceListView(generics.ListCreateAPIView):
 
     def create(self, request, *args, **kwargs):
         data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
+        base = None
         if not data.get("slug") and data.get("name"):
             # The admin form sends name and URL only; the slug was required,
             # so "Add source" always failed with 400.
@@ -313,10 +331,26 @@ class SourceListView(generics.ListCreateAPIView):
             # An Arabic-only name slugifies to "", so fall back to "source".
             base = slugify(str(data["name"])) or "source"
             data["slug"] = make_unique_slug(Source, base)
-        serializer = self.get_serializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
-        _audit_source(request, "sources.create", serializer.instance, after=_source_snapshot(serializer.instance))
+        # The slug check is check-then-insert, so two parallel creates can pick
+        # the same slug. The unique index decides: the loser retries with a
+        # random suffix (auto slugs only), then answers 409, never 500.
+        for attempt in range(_SLUG_TRIES):
+            serializer = self.get_serializer(data=data)
+            serializer.is_valid(raise_exception=True)
+            try:
+                with transaction.atomic():
+                    self.perform_create(serializer)
+                    _audit_source(request, "sources.create", serializer.instance,
+                                  after=_source_snapshot(serializer.instance))
+                break
+            except IntegrityError:
+                if base is None or attempt == _SLUG_TRIES - 1:
+                    return Response(
+                        {"success": False, "data": None, "message": "A source with this slug already exists.",
+                         "errors": {"slug": ["conflict"]}},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+                data["slug"] = f"{base}-{uuid.uuid4().hex[:6]}"
         return Response(
             {"success": True, "data": serializer.data, "message": "Source created.", "errors": None},
             status=status.HTTP_201_CREATED,
@@ -355,9 +389,10 @@ class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
         before = _source_snapshot(instance)
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        _audit_source(request, "sources.update", serializer.instance, before=before,
-                      after=_source_snapshot(serializer.instance))
+        with transaction.atomic():  # the audit row rolls the write back if it fails
+            self.perform_update(serializer)
+            _audit_source(request, "sources.update", serializer.instance, before=before,
+                          after=_source_snapshot(serializer.instance))
         return Response(
             {"success": True, "data": serializer.data, "message": "Source updated.", "errors": None}
         )
@@ -365,9 +400,10 @@ class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         before = _source_snapshot(instance)
-        instance.is_active = False
-        instance.save(update_fields=["is_active"])
-        _audit_source(request, "sources.deactivate", instance, before=before, after=_source_snapshot(instance))
+        with transaction.atomic():
+            instance.is_active = False
+            instance.save(update_fields=["is_active"])
+            _audit_source(request, "sources.deactivate", instance, before=before, after=_source_snapshot(instance))
         return Response(
             {"success": True, "data": None, "message": "Source deactivated.", "errors": None}
         )
