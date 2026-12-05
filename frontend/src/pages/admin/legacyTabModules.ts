@@ -33,4 +33,12 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     id: "audit", labelEn: "Audit log", labelAr: "سجل التدقيق", permission: "audit.view",
     healthPath: "/admin-api/audit/", load: () => import("./modules/AuditModule"),
   },
+  {
+    id: "talent", labelEn: "Talent pools", labelAr: "مجمّعات المواهب", permission: "employers.verify",
+    healthPath: "/admin-api/talent-pools/", load: () => import("./modules/TalentModule"),
+  },
+  {
+    id: "verification", labelEn: "Verification", labelAr: "التحقق", permission: "jobs.moderate",
+    healthPath: "/admin-api/me/", load: () => import("./modules/VerificationModule"),
+  },
 ];
