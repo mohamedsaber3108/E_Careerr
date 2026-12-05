@@ -17,6 +17,8 @@ interface ApplyNowButtonProps {
   disabledLabel?: string;
   className?: string;
   size?: "default" | "compact";
+  /** With an href: runs on click, the link still opens. Without an href: the button is a <button>. */
+  onClick?: () => void;
 }
 
 export function ApplyNowButton({
@@ -25,6 +27,7 @@ export function ApplyNowButton({
   disabledLabel,
   className,
   size = "default",
+  onClick,
 }: ApplyNowButtonProps) {
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
@@ -54,13 +57,16 @@ export function ApplyNowButton({
     );
   }
 
+  // O19-8.3: an on-platform apply opens the form here, so it is a button, not a link.
+  const asButton = !href && !!onClick;
+
   // Reduced-motion: clean fade, no transforms
   if (reduced) {
+    const Tag = asButton ? "button" : "a";
     return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
+      <Tag
+        {...(asButton ? { type: "button" as const } : { href, target: "_blank", rel: "noopener noreferrer" })}
+        onClick={onClick}
         className={cn(
           "inline-flex items-center justify-center gap-2 rounded-xl font-medium",
           "bg-primary text-primary-foreground",
@@ -72,16 +78,17 @@ export function ApplyNowButton({
         )}
       >
         {label}
-        <ExternalLink className="h-4 w-4" />
-      </a>
+        {!asButton && <ExternalLink className="h-4 w-4" />}
+      </Tag>
     );
   }
 
+  const MotionTag = asButton ? motion.button : motion.a;
+
   return (
-    <motion.a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
+    <MotionTag
+      {...(asButton ? { type: "button" as const } : { href, target: "_blank", rel: "noopener noreferrer" })}
+      onClick={onClick}
       className={cn(
         "group/cta relative inline-flex items-center justify-center gap-2 rounded-xl font-medium overflow-hidden",
         "bg-primary text-primary-foreground",
@@ -127,7 +134,7 @@ export function ApplyNowButton({
         }}
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
       >
-        <ExternalLink className="h-4 w-4" />
+        {!asButton && <ExternalLink className="h-4 w-4" />}
       </motion.span>
 
       {/* Bottom progress accent line — "progress bar" motif */}
@@ -144,6 +151,6 @@ export function ApplyNowButton({
         transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
         aria-hidden
       />
-    </motion.a>
+    </MotionTag>
   );
 }

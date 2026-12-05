@@ -1588,6 +1588,12 @@ export default function AdminDashboard() {
     }
   }, [activeTab]);
 
+  // O19-8.2 audit (read only): listed jobs with a verified employer apply URL.
+  const hasVerifiedCount = stats != null && typeof stats.listed_jobs === "number" && typeof stats.listed_verified_apply === "number";
+  const verifiedPct = hasVerifiedCount && stats.listed_jobs
+    ? ((stats.listed_verified_apply as number) / (stats.listed_jobs as number)) * 100
+    : null;
+
   const kpis = [
     { label: "Total Jobs", value: stats?.total_jobs ?? "—", trend: stats ? `+${stats.jobs_this_week} this week` : "", icon: Briefcase, up: true },
     { label: "Pending Review", value: stats?.pending_review ?? "—", trend: "", icon: Search, up: null },
@@ -1596,6 +1602,13 @@ export default function AdminDashboard() {
     { label: "Total Saves", value: stats?.total_saves ?? "—", trend: "", icon: TrendingUp, up: true },
     { label: "Apply Clicks", value: stats?.total_clicks ?? "—", trend: "", icon: MousePointerClick, up: null },
     { label: "Job Views", value: stats?.total_views ?? "—", trend: "", icon: Eye, up: null },
+    {
+      label: "Verified Apply URL",
+      value: hasVerifiedCount ? `${stats.listed_verified_apply} / ${stats.listed_jobs}` : "—",
+      trend: verifiedPct != null ? `${verifiedPct.toFixed(1)}% of listed jobs` : "",
+      icon: ShieldCheck,
+      up: null,
+    },
   ];
 
   const navGroups = [
