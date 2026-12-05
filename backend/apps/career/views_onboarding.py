@@ -6,8 +6,15 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.flags import FeatureEnabled
+
 from .models import OnboardingProgress
-from .serializers_onboarding import OnboardingProgressSerializer, OnboardingStepSerializer
+from . import onboarding_service
+from .serializers_onboarding import (
+    OnboardingGoalsSerializer,
+    OnboardingProgressSerializer,
+    OnboardingStepSerializer,
+)
 
 
 @api_view(['GET', 'PATCH'])
@@ -46,3 +53,37 @@ def onboarding_progress(request):
         # Return updated progress
         serializer = OnboardingProgressSerializer(progress)
         return Response(serializer.data)
+
+
+# Spec 08 task 1: wizard + instant report. Off until the "onboarding_wizard"
+# flag row exists and is on (admin switch); the old endpoint above is untouched.
+WizardEnabled = FeatureEnabled(onboarding_service.WIZARD_FLAG, default=False)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, WizardEnabled])
+def onboarding_wizard_state(request):
+    """GET /api/v1/career/onboarding/wizard/ - CV status, parsed skills, saved goals, steps done."""
+    progress, _ = OnboardingProgress.objects.get_or_create(user=request.user)
+    return Response({'success': True, 'data': onboarding_service.wizard_state(request.user, progress)})
+
+
+@api_view(['PUT'])
+@permission_classes([IsAuthenticated, WizardEnabled])
+def onboarding_wizard_goals(request):
+    """PUT /api/v1/career/onboarding/goals/ - save goals and optional portfolio link."""
+    serializer = OnboardingGoalsSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    profile = onboarding_service.save_goals(request.user, serializer.validated_data)
+    progress, _ = OnboardingProgress.objects.get_or_create(user=request.user)
+    progress.mark_step_complete('goals')
+    if profile.portfolio_url:
+        progress.mark_step_complete('portfolio')
+    return Response({'success': True, 'data': onboarding_service.goals_snapshot(profile)})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, WizardEnabled])
+def onboarding_report(request):
+    """GET /api/v1/career/onboarding/report/ - strengths, gaps and up to 10 direct-apply jobs."""
+    return Response({'success': True, 'data': onboarding_service.build_report(request.user)})

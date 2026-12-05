@@ -4,6 +4,7 @@ from apps.accounts.views import (
     LoginView,
     LogoutView,
     TokenRefreshView,
+    CsrfView,
     PasswordResetRequestView,
     PasswordResetConfirmView,
     EmailVerifyView,
@@ -39,6 +40,7 @@ urlpatterns = [
     path("login/", LoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    path("csrf/", CsrfView.as_view(), name="csrf"),
 
     # Staff MFA (spec 01 task 2)
     path("mfa/status/", MFAStatusView.as_view(), name="mfa-status"),

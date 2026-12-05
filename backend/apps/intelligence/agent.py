@@ -46,6 +46,14 @@ class AgentResponse(BaseModel):
     confidence: float = 1.0
 
 
+async def _run_tool_threaded(name: str, ctx: ToolContext) -> str:
+    """Run a tool that touches the database off the event loop (Django refuses ORM calls inside it)."""
+    from asgiref.sync import sync_to_async
+
+    result = await sync_to_async(TOOL_REGISTRY.execute)(name, ctx)
+    return result.with_trailer()
+
+
 def _ctx_from_deps(deps: PlatformDeps, **args: Any) -> ToolContext:
     return ToolContext(
         user_id=deps.user_id,
@@ -281,6 +289,34 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
         """Recommend courses to close the user's skill gaps."""
         tool_ctx = _ctx_from_deps(ctx.deps, target_role=target_role)
         return TOOL_REGISTRY.execute("course_advisor", tool_ctx).with_trailer()
+
+    @agent.tool
+    async def schedule_interview_practice(
+        ctx: RunContext[PlatformDeps],
+        target_role: str,
+        interview_type: str = "behavioral",
+        difficulty: str = "medium",
+    ) -> str:
+        """Create a mock interview practice session (technical, behavioral, coding, system_design, case_study)."""
+        tool_ctx = _ctx_from_deps(ctx.deps, target_role=target_role, interview_type=interview_type, difficulty=difficulty)
+        return await _run_tool_threaded("schedule_interview_practice", tool_ctx)
+
+    @agent.tool
+    async def set_job_alert(
+        ctx: RunContext[PlatformDeps],
+        keyword: str,
+        work_mode: str = "",
+        frequency: str = "daily",
+    ) -> str:
+        """Create a job alert for a keyword. Frequency: instant, daily or weekly."""
+        tool_ctx = _ctx_from_deps(ctx.deps, keyword=keyword, work_mode=work_mode, frequency=frequency)
+        return await _run_tool_threaded("set_job_alert", tool_ctx)
+
+    @agent.tool
+    async def remember_about_user(ctx: RunContext[PlatformDeps], kind: str, text: str) -> str:
+        """Save a short note the user asked you to remember. kind: goal, advice or progress."""
+        tool_ctx = _ctx_from_deps(ctx.deps, kind=kind, text=text)
+        return await _run_tool_threaded("remember_about_user", tool_ctx)
 
 
 _rashid_agent: Agent[PlatformDeps, str] | None = None

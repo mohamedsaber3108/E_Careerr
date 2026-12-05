@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from apps.accounts import mfa
 from apps.accounts.models_mfa import StaffMFA
 from apps.accounts.serializers import UserMeSerializer
+from apps.accounts.cookie_auth import attach_cookies, token_payload
 from apps.accounts.views import AuthRateThrottle, get_tokens_for_user
 from apps.core.audit import record
 
@@ -108,7 +109,8 @@ class MFAConfirmView(APIView):
         mfa._notify_user(request.user, "Two-step sign-in is now on for your account",
                          "An authenticator app was added to your account. If this was not you, ask a Super Admin "
                          "to reset it and change your password now.")
-        return _ok({"recovery_codes": codes, **get_tokens_for_user(request.user, mfa=True)})
+        tokens = get_tokens_for_user(request.user, mfa=True)
+        return attach_cookies(_ok({"recovery_codes": codes, **token_payload(request, tokens)}), tokens)
 
 
 class MFAVerifyView(APIView):
@@ -127,14 +129,15 @@ class MFAVerifyView(APIView):
         if not result.ok:
             return _code_failure(result, status.HTTP_401_UNAUTHORIZED)
         mfa.burn_login_token(jti)  # one ticket, one sign-in
+        tokens = get_tokens_for_user(user, mfa=True)
         data = {
             "user": UserMeSerializer(user, context={"request": request}).data,
-            **get_tokens_for_user(user, mfa=True),
+            **token_payload(request, tokens),
         }
         if result.used_recovery:
             data["recovery_codes_left"] = result.recovery_left
             data["recovery_low"] = result.recovery_left <= mfa.LOW_RECOVERY
-        return _ok(data)
+        return attach_cookies(_ok(data), tokens)
 
 
 class MFAStepUpView(APIView):

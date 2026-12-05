@@ -1,0 +1,749 @@
+"""
+03-scraping tasks 1-3 and 10: the Source console API (registry, controls, queue, alerts, analytics).
+
+Mounted under /admin-api/scraping/ (see admin_urls.py). Behind the feature flag
+`scraper_control_center` (default OFF). Every write checks a catalogue permission on the server,
+writes its audit row with record_strict in the same transaction (503 when the row cannot be written),
+and the sensitive ones (backfill, stop all) also need a step-up code.
+
+The activation guard is the one from PR 94 (`apps.scraper.compliance.assert_can_activate`); it is
+reused here, not copied. Stop all flips the global `scraping` switch that every scrape task already reads.
+"""
+from __future__ import annotations
+
+import logging
+from urllib.parse import urlsplit
+
+from croniter import croniter
+from django.db import transaction
+from django.utils import timezone
+from django.utils.text import slugify
+from rest_framework import serializers, status
+from rest_framework.views import APIView
+
+from apps.accounts.mfa import RequiresStepUp
+from apps.core import rbac
+from apps.core.audit import record_strict
+from apps.core.flags import FeatureEnabled
+from apps.core.role_views import _audit_down, _AuditWriteFailed, _body, _fail, _ok
+
+logger = logging.getLogger(__name__)
+
+FLAG = "scraper_control_center"
+GATE = FeatureEnabled(FLAG, default=False)
+MAX_BACKFILL = 50
+PAGE_SIZE = 25
+
+EDITABLE = (
+    "name", "url", "source_kind", "ats_platform", "connector_version", "permitted_scope", "categories",
+    "locations", "languages", "max_jobs_per_run", "max_jobs_per_day", "max_jobs_per_week", "schedule_cron",
+    "retry_max", "rate_limit_override", "crawl_delay_seconds", "country", "region", "notes",
+    "compliance_note", "terms_review_status", "legal_review_status",
+)
+
+
+def _source_status(s) -> str:
+    if s.archived_at:
+        return "archived"
+    return "active" if s.is_active else "paused"
+
+
+def source_row(s) -> dict:
+    row = {
+        "uuid": str(s.uuid), "name": s.name, "slug": s.slug, "url": s.url,
+        "domain": urlsplit(s.url or "").netloc, "status": _source_status(s),
+        "lifecycle_state": s.lifecycle_state, "last_run_at": s.last_run_at, "last_run_status": s.last_run_status,
+        "last_success_at": s.last_success_at, "error_count": s.error_count, "last_error": s.last_error[:300],
+        "jobs_found_last_run": s.jobs_found_last_run, "jobs_added_last_run": s.jobs_added_last_run,
+        "robots_allowed": s.robots_allowed, "robots_checked_at": s.robots_checked_at,
+    }
+    if s.pk:
+        row["next_run_at"] = _next_run(s)
+    for f in EDITABLE:
+        if f not in row:
+            row[f] = getattr(s, f)
+    return row
+
+
+class SourceInput(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+    url = serializers.URLField(max_length=300)
+    source_kind = serializers.ChoiceField(
+        choices=["ats_board", "careers_page", "feed_api", "partner", "aggregator", "manual_import"], allow_blank=True)
+    ats_platform = serializers.CharField(max_length=30, allow_blank=True)
+    connector_version = serializers.CharField(max_length=20, allow_blank=True)
+    permitted_scope = serializers.CharField(allow_blank=True)
+    categories = serializers.ListField(child=serializers.CharField(max_length=80), max_length=50)
+    locations = serializers.ListField(child=serializers.CharField(max_length=80), max_length=50)
+    languages = serializers.ListField(child=serializers.CharField(max_length=20), max_length=20)
+    max_jobs_per_run = serializers.IntegerField(min_value=1, allow_null=True)
+    max_jobs_per_day = serializers.IntegerField(min_value=1, allow_null=True)
+    max_jobs_per_week = serializers.IntegerField(min_value=1, allow_null=True)
+    schedule_cron = serializers.CharField(max_length=50)
+    retry_max = serializers.IntegerField(min_value=0, max_value=10)
+    rate_limit_override = serializers.IntegerField(min_value=1, max_value=600, allow_null=True)
+    crawl_delay_seconds = serializers.FloatField(min_value=0, max_value=3600, allow_null=True)
+    country = serializers.CharField(max_length=80, allow_blank=True)
+    region = serializers.CharField(max_length=80, allow_blank=True)
+    notes = serializers.CharField(allow_blank=True)
+    compliance_note = serializers.CharField(allow_blank=True)
+    terms_review_status = serializers.ChoiceField(choices=["not_required", "pending", "approved", "rejected"])
+    legal_review_status = serializers.ChoiceField(choices=["not_required", "pending", "approved", "rejected"])
+
+    def validate_url(self, value):
+        if urlsplit(value).scheme not in ("http", "https"):
+            raise serializers.ValidationError("Use an http or https address.")
+        return value
+
+    def validate_schedule_cron(self, value):
+        if not croniter.is_valid(value):
+            raise serializers.ValidationError("Not a valid cron expression.")
+        return value
+
+
+def _caps_error(merged: dict) -> str:
+    day, week, run = merged.get("max_jobs_per_day"), merged.get("max_jobs_per_week"), merged.get("max_jobs_per_run")
+    if day and week and week < day:
+        return "The weekly cap cannot be below the daily cap."
+    if run and day and day < run:
+        return "The daily cap cannot be below the per-run cap."
+    return ""
+
+
+def _reason(request) -> str:
+    return str(_body(request).get("reason") or "").strip()
+
+
+def _no_reason():
+    return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+
+
+def _get_source(source_uuid):
+    from apps.jobs.models import Source
+
+    return Source.objects.filter(uuid=source_uuid).first()
+
+
+def _unique_slug(name: str) -> str:
+    from apps.jobs.models import Source
+
+    base = slugify(name)[:100] or "source"
+    slug, n = base, 2
+    while Source.objects.filter(slug=slug).exists():
+        slug = f"{base}-{n}"
+        n += 1
+    return slug
+
+
+class SourceListCreateView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get_permissions(self):
+        perms = super().get_permissions()
+        if self.request.method == "POST":
+            perms = [GATE(), rbac.HasAdminPermission("sources.manage")()]
+        return perms
+
+    def get(self, request):
+        from django.db.models import Q
+
+        from apps.jobs.models import Source
+
+        qs = Source.objects.all().order_by("name")
+        q = (request.query_params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(url__icontains=q) | Q(slug__icontains=q))
+        state = request.query_params.get("status")
+        if state == "archived":
+            qs = qs.filter(archived_at__isnull=False)
+        elif state == "active":
+            qs = qs.filter(archived_at__isnull=True, is_active=True)
+        elif state == "paused":
+            qs = qs.filter(archived_at__isnull=True, is_active=False)
+        elif state != "all":
+            qs = qs.filter(archived_at__isnull=True)
+        if request.query_params.get("kind"):
+            qs = qs.filter(source_kind=request.query_params["kind"])
+        try:
+            page = max(int(request.query_params.get("page", 1)), 1)
+        except ValueError:
+            page = 1
+        total = qs.count()
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": total, "page": page, "page_size": PAGE_SIZE, "results": [source_row(s) for s in rows]})
+
+    def post(self, request):
+        from apps.jobs.models import Source
+
+        data = {k: v for k, v in _body(request).items() if k in EDITABLE}
+        defaults = {"ats_platform": "", "connector_version": "", "permitted_scope": "", "categories": [],
+                    "locations": [], "languages": [], "max_jobs_per_run": None, "max_jobs_per_day": None,
+                    "max_jobs_per_week": None, "schedule_cron": "0 */6 * * *", "retry_max": 3,
+                    "rate_limit_override": None, "crawl_delay_seconds": None, "country": "", "region": "",
+                    "notes": "", "compliance_note": "", "terms_review_status": "pending",
+                    "legal_review_status": "not_required"}
+        ser = SourceInput(data={**defaults, **data})
+        if not ser.is_valid():
+            return _fail("Check the fields.", "validation_error", status.HTTP_400_BAD_REQUEST)
+        if err := _caps_error(ser.validated_data):
+            return _fail(err, "caps_invalid", status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                # Created paused: it only goes live through Resume, which runs the compliance guard.
+                s = Source.objects.create(slug=_unique_slug(ser.validated_data["name"]), type="scraper",
+                                          is_active=False, **ser.validated_data)
+                record_strict(request=request, action="sources.create", target=f"source:{s.uuid}",
+                              status_code=201, reason=_reason(request),
+                              after={"name": s.name, "url": s.url, "source_kind": s.source_kind})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(source_row(s), status.HTTP_201_CREATED)
+
+
+class SourceDetailView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get_permissions(self):
+        perms = super().get_permissions()
+        if self.request.method == "PATCH":
+            perms = [GATE(), rbac.HasAdminPermission("sources.manage")()]
+        return perms
+
+    def get(self, request, source_uuid):
+        s = _get_source(source_uuid)
+        if s is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        return _ok(source_row(s))
+
+    def patch(self, request, source_uuid):
+        s = _get_source(source_uuid)
+        if s is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        if s.archived_at:
+            return _fail("An archived source cannot be edited. Resume it first.", "archived", status.HTTP_409_CONFLICT)
+        incoming = {k: v for k, v in _body(request).items() if k in EDITABLE}
+        if not incoming:
+            return _fail("Nothing to change.", "empty", status.HTTP_400_BAD_REQUEST)
+        current = {f: getattr(s, f) for f in EDITABLE}
+        ser = SourceInput(data=incoming, partial=True)
+        if not ser.is_valid():
+            return _fail("Check the fields.", "validation_error", status.HTTP_400_BAD_REQUEST)
+        if err := _caps_error({**current, **ser.validated_data}):
+            return _fail(err, "caps_invalid", status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                before = {k: current[k] for k in incoming}
+                for k in incoming:
+                    setattr(s, k, ser.validated_data[k])
+                s.save(update_fields=list(incoming))
+                record_strict(request=request, action="sources.edit", target=f"source:{s.uuid}", status_code=200,
+                              reason=_reason(request), before=before,
+                              after={k: ser.validated_data[k] for k in incoming})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(source_row(s))
+
+
+class SourceTestView(APIView):
+    """Dry run: robots check plus one connector fetch. Nothing is stored except the robots result."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request, source_uuid):
+        from apps.scraper.compliance import check_robots
+        from apps.scraper.orchestrator import orchestrator
+
+        s = _get_source(source_uuid)
+        if s is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        robots = check_robots(s)
+        jobs, error = [], ""
+        try:
+            jobs = orchestrator.scrape_source_fetch_only(s)
+        except Exception as exc:  # noqa: BLE001 - report to the admin, do not 500
+            error = str(exc)[:300]
+        try:
+            record_strict(request=request, action="sources.test", target=f"source:{s.uuid}", status_code=200,
+                          after={"robots_allowed": robots, "jobs_found": len(jobs), "error": error})
+        except _AuditWriteFailed:
+            return _audit_down()
+        sample = [{"title": str(j.get("title", ""))[:120], "url": str(j.get("apply_url") or j.get("url") or "")[:300]}
+                  for j in jobs[:5]]
+        return _ok({"robots_allowed": robots, "jobs_found": len(jobs), "sample": sample, "error": error})
+
+
+class _Transition(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+    action = ""
+
+    def apply(self, s):  # returns an error Response or None
+        raise NotImplementedError
+
+    def post(self, request, source_uuid):
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        try:
+            with transaction.atomic():
+                from apps.jobs.models import Source
+
+                s = Source.objects.select_for_update().filter(uuid=source_uuid).first()
+                if s is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                before = {"status": _source_status(s), "lifecycle_state": s.lifecycle_state}
+                refusal = self.apply(s)
+                if refusal is not None:
+                    return refusal
+                record_strict(request=request, action=self.action, target=f"source:{s.uuid}", status_code=200,
+                              reason=reason[:500], before=before,
+                              after={"status": _source_status(s), "lifecycle_state": s.lifecycle_state})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(source_row(s))
+
+
+class SourcePauseView(_Transition):
+    action = "sources.pause"
+
+    def apply(self, s):
+        if s.archived_at:
+            return _fail("The source is archived.", "archived", status.HTTP_409_CONFLICT)
+        s.is_active = False
+        s.save(update_fields=["is_active"])
+
+
+class SourceResumeView(_Transition):
+    action = "sources.resume"
+
+    def apply(self, s):
+        from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+
+        try:
+            assert_can_activate(s)
+        except SourceNotCompliant as exc:
+            return _fail(exc.reason, exc.code, status.HTTP_409_CONFLICT)
+        s.is_active = True
+        s.archived_at = None
+        if s.lifecycle_state == "disabled":
+            s.lifecycle_state = "active"
+        s.save(update_fields=["is_active", "archived_at", "lifecycle_state"])
+
+
+class SourceArchiveView(_Transition):
+    action = "sources.archive"
+
+    def apply(self, s):
+        s.is_active = False
+        s.archived_at = s.archived_at or timezone.now()
+        s.lifecycle_state = "disabled"
+        s.save(update_fields=["is_active", "archived_at", "lifecycle_state"])
+
+
+def _scraping_on() -> bool:
+    from apps.core.flags import is_enabled
+
+    return is_enabled("scraping")
+
+
+def _enqueue(source) -> None:
+    from apps.scraper.tasks import scrape_single_source
+
+    scrape_single_source.delay(str(source.id))
+
+
+class SourceRunNowView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.run")]
+
+    def post(self, request, source_uuid):
+        from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        s = _get_source(source_uuid)
+        if s is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        if s.archived_at:
+            return _fail("The source is archived.", "archived", status.HTTP_409_CONFLICT)
+        if not _scraping_on():
+            return _fail("Scraping is stopped. Switch `scraping` back on first.", "scraping_stopped",
+                         status.HTTP_409_CONFLICT)
+        try:
+            assert_can_activate(s)
+        except SourceNotCompliant as exc:
+            return _fail(exc.reason, exc.code, status.HTTP_409_CONFLICT)
+        try:
+            with transaction.atomic():
+                record_strict(request=request, action="sources.run_now", target=f"source:{s.uuid}", status_code=202,
+                              reason=reason[:500])
+        except _AuditWriteFailed:
+            return _audit_down()
+        _enqueue(s)
+        return _ok({"queued": [str(s.uuid)]}, status.HTTP_202_ACCEPTED)
+
+
+class BackfillView(APIView):
+    """Controlled backfill: an explicit list of sources (or one kind/platform), capped, step-up, audited."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.backfill"), RequiresStepUp]
+
+    def post(self, request):
+        from apps.jobs.models import Source
+        from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+
+        body = _body(request)
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        qs = Source.objects.filter(archived_at__isnull=True)
+        ids = body.get("source_uuids")
+        if ids:
+            if not isinstance(ids, list):
+                return _fail("source_uuids must be a list.", "validation_error", status.HTTP_400_BAD_REQUEST)
+            qs = qs.filter(uuid__in=[str(i) for i in ids][:MAX_BACKFILL])
+        else:
+            filters = {k: body[k] for k in ("source_kind", "ats_platform", "country") if body.get(k)}
+            if not filters:
+                return _fail("Name sources or a filter.", "scope_required", status.HTTP_400_BAD_REQUEST)
+            qs = qs.filter(**filters)
+        if not _scraping_on():
+            return _fail("Scraping is stopped.", "scraping_stopped", status.HTTP_409_CONFLICT)
+        picked, skipped = [], []
+        for s in qs.order_by("name")[:MAX_BACKFILL]:
+            try:
+                assert_can_activate(s)
+                picked.append(s)
+            except SourceNotCompliant as exc:
+                skipped.append({"uuid": str(s.uuid), "reason": exc.reason})
+        if not picked:
+            return _fail("No source in scope can run.", "nothing_to_run", status.HTTP_409_CONFLICT)
+        try:
+            with transaction.atomic():
+                record_strict(request=request, action="sources.backfill", target=f"sources:{len(picked)}",
+                              status_code=202, reason=reason[:500],
+                              after={"queued": [str(s.uuid) for s in picked], "skipped": skipped})
+        except _AuditWriteFailed:
+            return _audit_down()
+        for s in picked:
+            _enqueue(s)
+        return _ok({"queued": [str(s.uuid) for s in picked], "skipped": skipped, "cap": MAX_BACKFILL},
+                   status.HTTP_202_ACCEPTED)
+
+
+class StopAllView(APIView):
+    """Kill switch: turns the global `scraping` switch off (every scrape task reads it) and revokes running work.
+
+    Not behind the control-center flag: stopping must always work."""
+
+    permission_classes = [rbac.HasAdminPermission("sources.stop_all"), RequiresStepUp]
+
+    def post(self, request):
+        from apps.core.admin_notifications import raise_notification
+        from apps.core.models import FeatureFlag
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        try:
+            with transaction.atomic():
+                flag, _ = FeatureFlag.objects.get_or_create(
+                    key="scraping", defaults={"label": "Scraping", "category": "scraping", "is_enabled": True})
+                before = {"scraping_enabled": flag.is_enabled}
+                flag.is_enabled = False
+                flag.save(update_fields=["is_enabled"])
+                record_strict(request=request, action="sources.stop_all", target="scraping", status_code=200,
+                              reason=reason[:500], before=before, after={"scraping_enabled": False})
+        except _AuditWriteFailed:
+            return _audit_down()
+        revoked = _revoke_running()
+        raise_notification(category="scraping", severity="critical", title="All scraping was stopped by an admin",
+                           body=reason[:500], dedupe_key="scraping:stop_all", entity_ref="scraping")
+        return _ok({"scraping_enabled": False, "revoked_tasks": revoked})
+
+
+def _revoke_running() -> int:
+    """Best effort: ask workers to terminate scraper tasks already running. 0 when no broker answers."""
+    try:
+        from config.celery import app
+
+        active = app.control.inspect(timeout=1.0).active() or {}
+        n = 0
+        for tasks in active.values():
+            for t in tasks:
+                if str(t.get("name", "")).startswith("apps.scraper."):
+                    app.control.revoke(t["id"], terminate=True)
+                    n += 1
+        return n
+    except Exception:  # noqa: BLE001 - the switch is already off; workers stop at their next check
+        logger.warning("stop_all_revoke_unavailable", exc_info=True)
+        return 0
+
+
+# ---------------------------------------------------------------------------
+# Task 2: schedule, quotas, queue, run history, dead-letter
+# ---------------------------------------------------------------------------
+
+def _page(request) -> int:
+    try:
+        return max(int(request.query_params.get("page", 1)), 1)
+    except ValueError:
+        return 1
+
+
+def _next_run(s):
+    from croniter import croniter as _c
+
+    if not s.is_active or s.archived_at or not _c.is_valid(s.schedule_cron or ""):
+        return None
+    base = s.last_run_at or timezone.now()
+    return _c(s.schedule_cron, base).get_next(type(base))
+
+
+class QuotaView(APIView):
+    """Quota use for one source (GET) and the global daily cap (GET/PUT)."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get_permissions(self):
+        perms = super().get_permissions()
+        if self.request.method == "PUT":
+            perms = [GATE(), rbac.HasAdminPermission("sources.manage")()]
+        return perms
+
+    def get(self, request):
+        from apps.scraper import ops
+
+        out = {"global_max_jobs_per_day": ops.global_daily_cap(), "global_used_today": None}
+        if out["global_max_jobs_per_day"]:
+            out["global_used_today"] = ops.global_used_today()
+        sid = request.query_params.get("source")
+        if sid:
+            s = _get_source(sid)
+            if s is None:
+                return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+            out["source"] = ops.quota_status(s) | {"next_run_at": _next_run(s)}
+        return _ok(out)
+
+    def put(self, request):
+        from apps.core.models import FeatureFlag
+        from apps.scraper.ops import GLOBAL_CAP_KEY
+
+        reason = _reason(request)
+        value = _body(request).get("global_max_jobs_per_day")
+        if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 1):
+            return _fail("Use a whole number of 1 or more, or null to remove the cap.", "validation_error",
+                         status.HTTP_400_BAD_REQUEST, "global_max_jobs_per_day")
+        if not reason:
+            return _no_reason()
+        try:
+            with transaction.atomic():
+                flag, _ = FeatureFlag.objects.get_or_create(
+                    key="scraping", defaults={"label": "Scraping", "category": "scraping", "is_enabled": True})
+                meta = dict(flag.metadata or {})
+                before = {GLOBAL_CAP_KEY: meta.get(GLOBAL_CAP_KEY)}
+                if value is None:
+                    meta.pop(GLOBAL_CAP_KEY, None)
+                else:
+                    meta[GLOBAL_CAP_KEY] = value
+                flag.metadata = meta
+                flag.save(update_fields=["metadata"])
+                record_strict(request=request, action="sources.global_quota", target="scraping", status_code=200,
+                              reason=reason[:500], before=before, after={GLOBAL_CAP_KEY: value})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({GLOBAL_CAP_KEY: value})
+
+
+class QueueView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.jobs.models import Source
+        from apps.scraper.models import ScraperDeadLetter
+
+        workers = _workers()
+        running = Source.objects.filter(last_run_status="running", archived_at__isnull=True)
+        retrying = Source.objects.filter(is_active=True, archived_at__isnull=True, error_count__gt=0)
+        brief = lambda qs: [{"uuid": str(s.uuid), "name": s.name, "error_count": s.error_count,  # noqa: E731
+                             "last_run_at": s.last_run_at} for s in qs[:50]]
+        return _ok({
+            "scraping_enabled": _scraping_on(),
+            "workers": workers,
+            "running": brief(running),
+            "retrying": brief(retrying),
+            "counts": {
+                "running": running.count(), "retrying": retrying.count(),
+                "dead_letter": ScraperDeadLetter.objects.filter(status="pending").count(),
+                "active_sources": Source.objects.filter(is_active=True, archived_at__isnull=True).count(),
+                "paused_sources": Source.objects.filter(is_active=False, archived_at__isnull=True).count(),
+            },
+        })
+
+
+def _workers() -> dict:
+    """Celery view of the queue. `available` is False when no worker answers (shown as such, never faked)."""
+    try:
+        from config.celery import app
+
+        insp = app.control.inspect(timeout=1.0)
+        active, reserved = insp.active() or {}, insp.reserved() or {}
+        if not active and not reserved:
+            return {"available": False, "names": [], "active": 0, "queued": 0}
+        mine = lambda d: sum(1 for ts in d.values() for t in ts if str(t.get("name", "")).startswith("apps.scraper."))  # noqa: E731
+        return {"available": True, "names": sorted(set(active) | set(reserved)), "active": mine(active),
+                "queued": mine(reserved)}
+    except Exception:  # noqa: BLE001
+        logger.warning("queue_inspect_unavailable", exc_info=True)
+        return {"available": False, "names": [], "active": 0, "queued": 0}
+
+
+class RunHistoryView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.scraper.models import ScraperRun
+
+        qs = ScraperRun.objects.select_related("source").order_by("-started_at")
+        if request.query_params.get("source"):
+            qs = qs.filter(source__uuid=request.query_params["source"])
+        if request.query_params.get("failed") == "1":
+            qs = qs.filter(errors__gt=0)
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE, "results": [{
+            "uuid": str(r.uuid), "source": r.source.name, "source_uuid": str(r.source.uuid),
+            "started_at": r.started_at, "finished_at": r.finished_at, "strategy_tier": r.strategy_tier,
+            "fetched": r.fetched, "created": r.created, "updated": r.updated, "duplicates": r.duplicates,
+            "errors": r.errors, "degraded": r.degraded, "zero_yield_anomaly": r.zero_yield_anomaly,
+            "direct_apply_resolution_rate": r.direct_apply_resolution_rate,
+        } for r in rows]})
+
+
+def _dl_row(d) -> dict:
+    return {"uuid": str(d.uuid), "source": d.source.name, "source_uuid": str(d.source.uuid), "error": d.error[:500],
+            "attempts": d.attempts, "status": d.status, "created_at": d.created_at, "resolved_at": d.resolved_at,
+            "resolved_note": d.resolved_note}
+
+
+class DeadLetterListView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.scraper.models import ScraperDeadLetter
+
+        qs = ScraperDeadLetter.objects.select_related("source").order_by("-created_at")
+        st = request.query_params.get("status", "pending")
+        if st != "all":
+            qs = qs.filter(status=st)
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE, "results": [_dl_row(d) for d in rows]})
+
+
+class _DeadLetterAction(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.run")]
+    action = ""
+    new_status = ""
+
+    def post(self, request, dl_uuid):
+        from apps.scraper.models import ScraperDeadLetter
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        try:
+            with transaction.atomic():
+                d = ScraperDeadLetter.objects.select_for_update().select_related("source").filter(uuid=dl_uuid).first()
+                if d is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                if d.status != "pending":
+                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                if self.new_status == "retried" and (d.source.archived_at or not _scraping_on()):
+                    return _fail("The source is archived or scraping is stopped.", "cannot_retry",
+                                 status.HTTP_409_CONFLICT)
+                d.status, d.resolved_at, d.resolved_note = self.new_status, timezone.now(), reason[:300]
+                d.save(update_fields=["status", "resolved_at", "resolved_note", "updated_at"])
+                record_strict(request=request, action=self.action, target=f"dead_letter:{d.uuid}",
+                              status_code=200, reason=reason[:500], after={"source": str(d.source.uuid)})
+        except _AuditWriteFailed:
+            return _audit_down()
+        if self.new_status == "retried":
+            _enqueue(d.source)
+        return _ok(_dl_row(d))
+
+
+class DeadLetterRetryView(_DeadLetterAction):
+    action, new_status = "sources.dead_letter_retry", "retried"
+
+
+class DeadLetterDismissView(_DeadLetterAction):
+    action, new_status = "sources.dead_letter_dismiss", "dismissed"
+
+
+# ---------------------------------------------------------------------------
+# Task 10: scraping analytics
+# ---------------------------------------------------------------------------
+
+def _top(qs, field: str, n: int = 10) -> list[dict]:
+    from django.db.models import Count
+
+    return [{"name": r[field] or "", "count": r["c"]}
+            for r in qs.exclude(**{f"{field}__isnull": True}).values(field).annotate(c=Count("id")).order_by("-c")[:n]]
+
+
+class AnalyticsView(APIView):
+    """Scraping analytics for the last `days` days (1-90, default 7). Counts only; no personal data."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from datetime import timedelta
+
+        from django.db.models import Avg, Count, Q, Sum
+        from django.db.models.functions import TruncDate
+
+        from apps.jobs.models import Job, JobTag
+        from apps.scraper.models import ScraperRun
+        from apps.users.models import RecommendationFeedback
+
+        try:
+            days = min(max(int(request.query_params.get("days", 7)), 1), 90)
+        except ValueError:
+            days = 7
+        since = timezone.now() - timedelta(days=days)
+        runs = ScraperRun.objects.filter(started_at__gte=since)
+        tot = runs.aggregate(runs=Count("id"), failed=Count("id", filter=Q(errors__gt=0)), new=Sum("created"),
+                             updated=Sum("updated"), duplicates=Sum("duplicates"), fetched=Sum("fetched"),
+                             cand=Sum("direct_apply_candidates"), ver=Sum("direct_apply_verified"))
+        per_day = (runs.annotate(day=TruncDate("started_at")).values("day", "source__name")
+                   .annotate(jobs=Sum("created")).order_by("day", "source__name"))
+        jobs = Job.objects.filter(scraped_at__gte=since)
+        live = Job.objects.filter(is_expired=False, status="active")
+        n_live = live.count()
+        complete = live.exclude(description="").exclude(location="").exclude(direct_apply_url="")
+        feedback = RecommendationFeedback.objects.filter(created_at__gte=since)
+        ages = [(timezone.now().date() - d).days for d in live.values_list("posted_at", flat=True)[:5000]]
+        funnel = {s: feedback.filter(signal=s).count() for s in ("impression", "view", "apply")}
+        return _ok({
+            "days": days,
+            "runs": {"total": tot["runs"] or 0, "failed": tot["failed"] or 0,
+                     "succeeded": (tot["runs"] or 0) - (tot["failed"] or 0)},
+            "jobs": {"fetched": tot["fetched"] or 0, "new": tot["new"] or 0, "updated": tot["updated"] or 0,
+                     "duplicates": tot["duplicates"] or 0,
+                     "expired": Job.objects.filter(is_expired=True, updated_at__gte=since).count()},
+            "direct_link_validity": round((tot["ver"] or 0) / tot["cand"], 4) if tot["cand"] else None,
+            "freshness_days_avg": round(sum(ages) / len(ages), 1) if ages else None,
+            "completeness": round(complete.count() / n_live, 4) if n_live else None,
+            "per_source_per_day": [{"day": r["day"].isoformat(), "source": r["source__name"], "jobs": r["jobs"] or 0}
+                                   for r in per_day[:500]],
+            "top_sources": _top(jobs, "source__name"),
+            "top_companies": _top(jobs, "company__name"),
+            "top_categories": _top(jobs, "industry"),
+            "top_locations": _top(jobs, "location"),
+            "top_skills": [{"name": r["tag__name"], "count": r["c"]} for r in
+                           JobTag.objects.filter(job__in=jobs, tag__category="skill").values("tag__name")
+                           .annotate(c=Count("id")).order_by("-c")[:10]],
+            "salary": jobs.filter(salary_min__isnull=False).aggregate(
+                min_avg=Avg("salary_min"), max_avg=Avg("salary_max"), with_salary=Count("id")),
+            "funnel": funnel,
+        })

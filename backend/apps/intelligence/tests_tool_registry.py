@@ -50,6 +50,8 @@ class TestRegistryStructure(TestCase):
             "get_recommendations", "prepare_interview", "get_salary_insights",
             "get_match_score", "tailor_resume", "find_referral_contacts",
             "cv_review", "cover_letter", "linkedin_optimizer", "course_advisor",
+            # spec 05 task 4: tools that write the user's own data
+            "schedule_interview_practice", "set_job_alert", "remember_about_user",
         }
         self.assertEqual(expected, set(TOOL_REGISTRY.names()))
 
