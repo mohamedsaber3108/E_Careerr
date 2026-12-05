@@ -668,6 +668,27 @@ class Source(UUIDModel):
     )
     last_discovery_at = models.DateTimeField(null=True, blank=True)
 
+    # 03-scraping task 1: registry fields managed from the admin Source console.
+    SOURCE_KIND_CHOICES = [
+        ("ats_board", "ATS board"),
+        ("careers_page", "Company careers page"),
+        ("feed_api", "Feed / API"),
+        ("partner", "Partner"),
+        ("aggregator", "Aggregator (discovery only)"),
+        ("manual_import", "Manual import"),
+    ]
+    source_kind = models.CharField(max_length=20, choices=SOURCE_KIND_CHOICES, blank=True, db_index=True)
+    connector_version = models.CharField(max_length=20, blank=True)
+    permitted_scope = models.TextField(blank=True, help_text="What the terms/robots review allows us to collect")
+    categories = models.JSONField(default=list, blank=True)
+    locations = models.JSONField(default=list, blank=True)
+    languages = models.JSONField(default=list, blank=True)
+    max_jobs_per_day = models.PositiveIntegerField(null=True, blank=True)
+    max_jobs_per_week = models.PositiveIntegerField(null=True, blank=True)
+    retry_max = models.PositiveSmallIntegerField(default=3)
+    crawl_delay_seconds = models.FloatField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
     class Meta:
         db_table = "jobs_source"
         ordering = ["name"]

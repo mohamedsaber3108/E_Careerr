@@ -17,6 +17,7 @@ from .ats import (
 )
 from .orchestrator import orchestrator, scrape_all_sources_orchestrated
 from .strategy_router import StrategyRouter
+from . import ops
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score
 from .pipeline.deduplicator import generate_job_hash, generate_job_slug
@@ -55,8 +56,12 @@ def scrape_all_sources(self):
         # Get all active sources
         sources = Source.objects.filter(is_active=True)
         
+        per_source_schedule = is_enabled("scraper_control_center", default=False)
         for source in sources:
             try:
+                # 03-scraping task 2: with the control center on, each source follows its own schedule_cron.
+                if per_source_schedule and not orchestrator.should_scrape_source(source):
+                    continue
                 # Update source status
                 source.last_run_at = timezone.now()
                 source.last_run_status = 'running'
@@ -64,9 +69,11 @@ def scrape_all_sources(self):
                 
                 # Scrape based on ATS platform
                 jobs = scrape_source(source)
+                jobs = _apply_quota(jobs, source)
                 
                 # Process and store jobs
                 added = process_and_store_jobs(jobs, source)
+                ops.record_run(source, found=len(jobs), added=added, started_at=start_time)
                 
                 # Update source stats
                 now = timezone.now()
@@ -101,6 +108,7 @@ def scrape_all_sources(self):
                 source.last_error = str(e)
                 source.last_failure_at = timezone.now()
                 source.save()
+                ops.record_failure(source, e)
                 from apps.core.admin_notifications import raise_notification
 
                 raise_notification(
@@ -146,6 +154,15 @@ def scrape_all_sources(self):
             }
         )
         raise self.retry(exc=exc, countdown=60 * 10)  # Retry in 10 minutes
+
+
+def _apply_quota(jobs: List[Dict], source: Source) -> List[Dict]:
+    """Trim a fetched list to what the source's per-run, daily, weekly and global caps still allow."""
+    try:
+        cap = ops.run_cap(source)
+    except Exception:
+        return jobs
+    return jobs if cap is None else jobs[:cap]
 
 
 def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
@@ -634,8 +651,10 @@ def scrape_single_source(source_id: str):
     except Source.DoesNotExist:
         return {'error': f'Source {source_id} not found'}
     
-    jobs = scrape_source(source)
+    started = timezone.now()
+    jobs = _apply_quota(scrape_source(source), source)
     added = process_and_store_jobs(jobs, source)
+    ops.record_run(source, found=len(jobs), added=added, started_at=started)
     
     return {
         'source': source.name,
