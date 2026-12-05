@@ -474,6 +474,10 @@ TYPESENSE_API_KEY = config('TYPESENSE_API_KEY', default='ecareer_typesense_dev_k
 SEARCH_TRUST_SCORE_THRESHOLD = config('SEARCH_TRUST_SCORE_THRESHOLD', default=0.4, cast=float)
 # Spec 02 task 3: GET-only check that the direct apply page still shows the vacancy.
 VERIFICATION_POSTING_PRESENCE_ENABLED = config('VERIFICATION_POSTING_PRESENCE_ENABLED', default=False, cast=bool)
+# Spec 02 task 5: scheduled re-check of visible jobs' apply links (two-strike demotion).
+VERIFICATION_REVERIFY_ENABLED = config('VERIFICATION_REVERIFY_ENABLED', default=False, cast=bool)
+VERIFICATION_REVERIFY_STALE_HOURS = config('VERIFICATION_REVERIFY_STALE_HOURS', default=24, cast=int)
+VERIFICATION_REVERIFY_BATCH_SIZE = config('VERIFICATION_REVERIFY_BATCH_SIZE', default=200, cast=int)
 
 
 # ── Rashid AI Configuration ───────────────────────────────────────────────────
