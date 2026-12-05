@@ -61,3 +61,9 @@ Revert the PRs. All migrations are additive. To lock nobody out during a rollout
 1. Confirm MFA default ON in production (decision 1).
 2. Name who enrols first: the Super Admin account must enrol the moment the release is live.
 3. For spec 01b: the preferred AI provider and model names. The key is typed in the admin UI only.
+
+## Deploy notes added after the PR 80 judges
+- Export files are now written to `EXPORT_ROOT` (default `<backend>/private_exports`, mode 0700), not under the media folder. nginx serves `/media/` to everybody (`deploy/nginx.conf`, `alias /var/www/usam/media/`), so exports must never go there. The app user must be able to create the folder. Setting `EXPORT_ROOT` inside `MEDIA_ROOT` makes the export fail on purpose.
+- Payments stay OFF twice over: the `checkout` switch is seeded OFF and `PAYMENTS_ENABLED` must be true. Turn both on to take payments.
+- Exports: 5 requests per hour per user (`admin_exports` rate) and at most 3 waiting or running (`EXPORT_MAX_PENDING`).
+- The step-up error code is `step_up_required` (the judges wrote `mfa_step_up_required`).

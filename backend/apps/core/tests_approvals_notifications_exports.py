@@ -21,7 +21,8 @@ User = get_user_model()
 @pytest.fixture(autouse=True)
 def _clear(tmp_path, settings):
     cache.clear()
-    settings.MEDIA_ROOT = str(tmp_path)
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    settings.EXPORT_ROOT = str(tmp_path / "private_exports")
 
 
 def _admin(email, role="admin"):
@@ -183,15 +184,18 @@ def test_approvals_queue_lists_and_mine():
 # ── exports ────────────────────────────────────────────────────────────────
 
 @pytest.mark.django_db
-def test_small_export_masks_emails_adds_watermark_and_is_downloadable_once_signed():
+def test_small_export_masks_emails_adds_watermark_and_is_downloadable_once_signed(django_capture_on_commit_callbacks):
     c, u = _admin("exp-admin@example.test")
     User.objects.create_user(email="secret.person@example.test", password=None, role="jobseeker")
     body = {"kind": "users", "params": {"role": "jobseeker"}}
     assert c.post("/api/v1/admin-api/exports/preview/", body, format="json").json()["data"]["rows"] == 1
     assert c.post("/api/v1/admin-api/exports/", body, format="json").status_code == 400  # reason
-    r = c.post("/api/v1/admin-api/exports/", {**body, "reason": "audit"}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):  # the build starts after the request commits
+        r = c.post("/api/v1/admin-api/exports/", {**body, "reason": "audit"}, format="json")
     assert r.status_code == 201
     d = r.json()["data"]
+    assert d["status"] == "queued"  # not built before the commit
+    d = c.get("/api/v1/admin-api/exports/").json()["data"]["results"][0]
     assert d["status"] == "done" and d["row_count"] == 1  # eager celery in tests
     link = c.get(f"/api/v1/admin-api/exports/{d['id']}/link/").json()["data"]["token"]
     dl = c.get(f"/api/v1/admin-api/exports/{d['id']}/download/?token={link}")
@@ -204,10 +208,11 @@ def test_small_export_masks_emails_adds_watermark_and_is_downloadable_once_signe
 
 
 @pytest.mark.django_db
-def test_download_is_owner_only_and_expires():
+def test_download_is_owner_only_and_expires(django_capture_on_commit_callbacks):
     c, u = _admin("exp-own@example.test")
     other, _ = _admin("exp-other@example.test")
-    r = c.post("/api/v1/admin-api/exports/", {"kind": "users", "reason": "x"}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.post("/api/v1/admin-api/exports/", {"kind": "users", "reason": "x"}, format="json")
     jid = r.json()["data"]["id"]
     assert other.get(f"/api/v1/admin-api/exports/{jid}/link/").status_code == 404
     ExportJob.objects.filter(pk=jid).update(expires_at=timezone.now() - timedelta(minutes=1))
@@ -216,7 +221,7 @@ def test_download_is_owner_only_and_expires():
 
 @pytest.mark.django_db
 @override_settings(EXPORT_APPROVAL_THRESHOLD=1)
-def test_large_export_waits_for_a_second_person():
+def test_large_export_waits_for_a_second_person(django_capture_on_commit_callbacks):
     ca, alice = _admin("big-a@example.test")
     cb, _bob = _admin("big-b@example.test")
     User.objects.create_user(email="x1@example.test", password=None, role="jobseeker")
@@ -228,7 +233,8 @@ def test_large_export_waits_for_a_second_person():
     # the requester cannot approve it
     url = f"/api/v1/admin-api/approvals/{d['approval_id']}/decide/"
     assert ca.post(url, {"approve": True}, format="json").status_code == 403
-    assert cb.post(url, {"approve": True}, format="json").json()["data"]["status"] == "executed"
+    with django_capture_on_commit_callbacks(execute=True):
+        assert cb.post(url, {"approve": True}, format="json").json()["data"]["status"] == "executed"
     job = ExportJob.objects.get(pk=d["id"])
     assert job.status == "done" and job.row_count >= 2
     with open(job.file_path, newline="") as fh:

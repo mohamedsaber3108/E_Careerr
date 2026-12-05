@@ -63,6 +63,13 @@ class RashidConsumer(AsyncWebsocketConsumer):
 
     async def receive(self, text_data):
         """Handle incoming message"""
+        # The kill switch also cuts sockets that are already open (checked on every message).
+        from apps.core.flags import is_enabled
+
+        if not await database_sync_to_async(is_enabled)("rashid", user=self.user):
+            await self.send_error("Rashid is switched off right now.")
+            await self.close(code=4403)
+            return
         try:
             data = json.loads(text_data)
             message_type = data.get('type', 'message')

@@ -82,8 +82,10 @@ export default function SwitchesModule() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["admin", "flags"], queryFn: () => fetchFeatureFlags() as Promise<FlagRow[]> });
   const [open, setOpen] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ flag: FlagRow; on: boolean } | null>(null);
   const toggle = useMutation({
-    mutationFn: ({ uuid, on }: { uuid: string; on: boolean }) => updateFeatureFlag(uuid, { is_enabled: on }),
+    mutationFn: ({ uuid, on, reason }: { uuid: string; on: boolean; reason: string }) =>
+      updateFeatureFlag(uuid, { is_enabled: on, reason }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "flags"] }),
   });
   const rows = (q.data ?? []) as FlagRow[];
@@ -115,7 +117,7 @@ export default function SwitchesModule() {
                     aria-label={`${f.key} main switch`}
                     checked={f.is_enabled}
                     disabled={toggle.isPending}
-                    onCheckedChange={(on) => toggle.mutate({ uuid: f.uuid, on })}
+                    onCheckedChange={(on) => setConfirm({ flag: f, on })}
                   />
                 </div>
               </div>
@@ -125,6 +127,22 @@ export default function SwitchesModule() {
         </ul>
       </StateBox>
       {toggle.error && <p role="alert" className="text-sm text-destructive">{(toggle.error as Error).message}</p>}
+      <ReasonDialog
+        open={confirm !== null}
+        title={confirm?.on ? (isAr ? "تشغيل الميزة" : "Turn feature on") : (isAr ? "إيقاف الميزة" : "Turn feature off")}
+        effect={
+          confirm
+            ? confirm.on
+              ? (isAr ? `يعيد تشغيل «${confirm.flag.label}» لجميع المستخدمين الآن.` : `Turns "${confirm.flag.label}" back on for all users now.`)
+              : (isAr ? `يوقف «${confirm.flag.label}» لجميع المستخدمين فوراً، ويرفض السيرفر أي طلب لها.` : `Turns "${confirm.flag.label}" off for all users right now. The server refuses every request for it.`)
+            : undefined
+        }
+        confirmLabel={confirm?.on ? (isAr ? "تشغيل" : "Turn on") : (isAr ? "إيقاف" : "Turn off")}
+        onClose={() => setConfirm(null)}
+        onConfirm={async (reason) => {
+          if (confirm) await toggle.mutateAsync({ uuid: confirm.flag.uuid, on: confirm.on, reason });
+        }}
+      />
     </section>
   );
 }

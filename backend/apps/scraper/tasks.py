@@ -632,6 +632,10 @@ def scrape_single_url(url: str):
     Scrape jobs from a single URL using the adaptive scraper.
     Triggered by changedetection.io when a career page changes.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         from apps.intelligence.adaptive_scraper import get_adaptive_scraper
 

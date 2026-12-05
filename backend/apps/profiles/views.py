@@ -232,6 +232,10 @@ class ProfileViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def matches(self, request):
+        from apps.core.flags import refusal
+
+        if (blocked := refusal("recommendations", request)) is not None:
+            return blocked
         profile = self.get_object()
         limit = int(request.query_params.get('limit', 20))
         min_score = int(request.query_params.get('min_score', 50))
@@ -244,6 +248,10 @@ class ProfileViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def calculate_matches(self, request):
+        from apps.core.flags import refusal
+
+        if (blocked := refusal("recommendations", request)) is not None:
+            return blocked
         profile = self.get_object()
         if not profile.skills:
             return Response({
