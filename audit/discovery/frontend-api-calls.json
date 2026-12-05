@@ -1,0 +1,2074 @@
+[
+ {
+  "file": "frontend/src/App.tsx",
+  "line": 207,
+  "method": "PATCH",
+  "path": "/career/onboarding/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/components/rashid/RasheedCompanion.tsx",
+  "line": 197,
+  "method": "POST",
+  "path": "/intelligence/rashid/chat/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 227,
+  "method": "GET",
+  "path": "/admin-api/users/X",
+  "path_match": false,
+  "method_match": false
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 248,
+  "method": "GET",
+  "path": "/admin-api/users/X/timeline/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 360,
+  "method": "GET",
+  "path": "/admin-api/companies/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 369,
+  "method": "GET",
+  "path": "/admin-api/companies/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 458,
+  "method": "GET",
+  "path": "/admin-api/talent-pools/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 528,
+  "method": "GET",
+  "path": "/admin-api/search/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 541,
+  "method": "GET",
+  "path": "/admin-api/verification/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 554,
+  "method": "PATCH",
+  "path": "/admin-api/verification/X/override/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 666,
+  "method": "GET",
+  "path": "/admin-api/recommendations/diagnostics/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 748,
+  "method": "GET",
+  "path": "/admin-api/rashid/stats/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 749,
+  "method": "GET",
+  "path": "/admin-api/ai-costs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 842,
+  "method": "GET",
+  "path": "/admin-api/interviews/stats/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 926,
+  "method": "GET",
+  "path": "/admin-api/notifications/stats/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 959,
+  "method": "POST",
+  "path": "/admin-api/notifications/broadcast/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1045,
+  "method": "GET",
+  "path": "/admin-api/system-health/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1086,
+  "method": "GET",
+  "path": "/admin-api/scraper-dashboard/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1127,
+  "method": "GET",
+  "path": "/admin-api/ai-costs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1167,
+  "method": "GET",
+  "path": "/admin-api/gdpr/dashboard/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1258,
+  "method": "GET",
+  "path": "/admin-api/celery-beat/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1266,
+  "method": "PATCH",
+  "path": "/admin-api/celery-beat/X/toggle/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1342,
+  "method": "GET",
+  "path": "/admin-api/search/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1402,
+  "method": "GET",
+  "path": "/admin-api/plans/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1403,
+  "method": "GET",
+  "path": "/admin-api/subscriptions/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/AdminDashboard.tsx",
+  "line": 1495,
+  "method": "POST",
+  "path": "/admin-api/copilot/chat/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Applications.tsx",
+  "line": 62,
+  "method": "GET",
+  "path": "/users/me/applications/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Assessments.tsx",
+  "line": 85,
+  "method": "GET",
+  "path": "/assessment/templates/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Assessments.tsx",
+  "line": 90,
+  "method": "GET",
+  "path": "/assessment/attempts/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Assessments.tsx",
+  "line": 95,
+  "method": "GET",
+  "path": "/assessment/badges/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Assessments.tsx",
+  "line": 100,
+  "method": "POST",
+  "path": "/assessment/assessments/start/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Assessments.tsx",
+  "line": 113,
+  "method": "POST",
+  "path": "/assessment/assessments/X/submit/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Dashboard.tsx",
+  "line": 69,
+  "method": "GET",
+  "path": "/users/me/applications/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/InterviewPractice.tsx",
+  "line": 140,
+  "method": "POST",
+  "path": "/interviews/start/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/InterviewPractice.tsx",
+  "line": 192,
+  "method": "POST",
+  "path": "/interviews/X/answer/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/InterviewPractice.tsx",
+  "line": 243,
+  "method": "POST",
+  "path": "/interviews/X/complete/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/InterviewPractice.tsx",
+  "line": 355,
+  "method": "POST",
+  "path": "/interviews/X/answer/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/InterviewPractice.tsx",
+  "line": 405,
+  "method": "POST",
+  "path": "/interviews/X/voice-answer/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/InterviewPractice.tsx",
+  "line": 713,
+  "method": "GET",
+  "path": "/interviews/X/question-audio/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/NotificationPreferences.tsx",
+  "line": 52,
+  "method": "GET",
+  "path": "/notifications/preferences/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/NotificationPreferences.tsx",
+  "line": 59,
+  "method": "PUT",
+  "path": "/notifications/preferences/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Notifications.tsx",
+  "line": 62,
+  "method": "GET",
+  "path": "/users/me/notifications/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Notifications.tsx",
+  "line": 73,
+  "method": "POST",
+  "path": "/users/me/notifications/mark-all-read/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Notifications.tsx",
+  "line": 82,
+  "method": "PATCH",
+  "path": "/users/me/notifications/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/PrivacyCenter.tsx",
+  "line": 71,
+  "method": "GET",
+  "path": "/career/discoverability/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/PrivacyCenter.tsx",
+  "line": 138,
+  "method": "PATCH",
+  "path": "/career/discoverability/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/ResumeBuilder.tsx",
+  "line": 105,
+  "method": "GET",
+  "path": "/resume/resumes/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/ResumeBuilder.tsx",
+  "line": 112,
+  "method": "POST",
+  "path": "/resume/resumes/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/ResumeBuilder.tsx",
+  "line": 126,
+  "method": "PUT",
+  "path": "/resume/resumes/X/update/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/ResumeBuilder.tsx",
+  "line": 137,
+  "method": "DELETE",
+  "path": "/resume/resumes/X/delete/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/ResumeBuilder.tsx",
+  "line": 152,
+  "method": "POST",
+  "path": "/resume/export/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/ResumeBuilder.tsx",
+  "line": 222,
+  "method": "GET",
+  "path": "/career/cv/status/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/SalaryInsights.tsx",
+  "line": 69,
+  "method": "GET",
+  "path": "/salary/benchmark/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/SalaryInsights.tsx",
+  "line": 187,
+  "method": "GET",
+  "path": "/salary/market-rates/X` : ''}",
+  "path_match": false,
+  "method_match": false
+ },
+ {
+  "file": "frontend/src/pages/SalaryInsights.tsx",
+  "line": 266,
+  "method": "GET",
+  "path": "/salary/insights/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/SalaryInsights.tsx",
+  "line": 271,
+  "method": "GET",
+  "path": "/salary/alerts/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/SalaryInsights.tsx",
+  "line": 275,
+  "method": "POST",
+  "path": "/salary/alerts/X/read/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Settings.tsx",
+  "line": 44,
+  "method": "GET",
+  "path": "/career/discoverability/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/pages/Settings.tsx",
+  "line": 54,
+  "method": "PATCH",
+  "path": "/career/discoverability/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 13,
+  "method": "GET",
+  "path": "/users/me/saved-jobs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 20,
+  "method": "POST",
+  "path": "/users/me/saved-jobs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 27,
+  "method": "DELETE",
+  "path": "/users/me/saved-jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 47,
+  "method": "GET",
+  "path": "/users/me/alerts/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 59,
+  "method": "POST",
+  "path": "/users/me/alerts/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 69,
+  "method": "PATCH",
+  "path": "/users/me/alerts/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 76,
+  "method": "DELETE",
+  "path": "/users/me/alerts/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 93,
+  "method": "GET",
+  "path": "/users/me/notifications/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 100,
+  "method": "PATCH",
+  "path": "/users/me/notifications/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/userdata.ts",
+  "line": 106,
+  "method": "POST",
+  "path": "/users/me/notifications/mark-all-read/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/audit.ts",
+  "line": 39,
+  "method": "GET",
+  "path": "/admin-api/audit/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 33,
+  "method": "POST",
+  "path": "/auth/register/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 43,
+  "method": "POST",
+  "path": "/auth/login/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 54,
+  "method": "POST",
+  "path": "/auth/logout/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 66,
+  "method": "POST",
+  "path": "/auth/password/reset/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 79,
+  "method": "POST",
+  "path": "/auth/password/reset/confirm/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 87,
+  "method": "GET",
+  "path": "/users/me/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 91,
+  "method": "PATCH",
+  "path": "/users/me/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 97,
+  "method": "POST",
+  "path": "/users/me/avatar/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 105,
+  "method": "POST",
+  "path": "/users/me/change-password/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 112,
+  "method": "DELETE",
+  "path": "/users/me/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 132,
+  "method": "POST",
+  "path": "/auth/data-export/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 136,
+  "method": "GET",
+  "path": "/auth/data-export/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 140,
+  "method": "GET",
+  "path": "/auth/data-exports/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 151,
+  "method": "DELETE",
+  "path": "/auth/account/deletion-request/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 155,
+  "method": "POST",
+  "path": "/auth/account/cancel-deletion/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/auth.ts",
+  "line": 159,
+  "method": "GET",
+  "path": "/auth/account/deletion-status/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/billing.ts",
+  "line": 49,
+  "method": "GET",
+  "path": "/payments/packages/X",
+  "path_match": false,
+  "method_match": false
+ },
+ {
+  "file": "frontend/src/services/billing.ts",
+  "line": 55,
+  "method": "POST",
+  "path": "/payments/checkout/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/billing.ts",
+  "line": 62,
+  "method": "GET",
+  "path": "/payments/orders/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/billing.ts",
+  "line": 66,
+  "method": "GET",
+  "path": "/payments/transactions/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/coverLetters.ts",
+  "line": 41,
+  "method": "GET",
+  "path": "/career/cover-letters/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/coverLetters.ts",
+  "line": 52,
+  "method": "POST",
+  "path": "/career/cover-letter/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/coverLetters.ts",
+  "line": 59,
+  "method": "GET",
+  "path": "/career/cover-letter/X/detail/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/coverLetters.ts",
+  "line": 63,
+  "method": "PATCH",
+  "path": "/career/cover-letter/X/detail/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/coverLetters.ts",
+  "line": 70,
+  "method": "DELETE",
+  "path": "/career/cover-letter/X/detail/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 118,
+  "method": "GET",
+  "path": "/employer/profile/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 126,
+  "method": "POST",
+  "path": "/employer/register/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 133,
+  "method": "PUT",
+  "path": "/employer/profile/",
+  "path_match": true,
+  "method_match": false
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 139,
+  "method": "POST",
+  "path": "/employer/profile/request_verification/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 146,
+  "method": "GET",
+  "path": "/employer/profile/stats/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 185,
+  "method": "GET",
+  "path": "/employer/profile/company/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 191,
+  "method": "PATCH",
+  "path": "/employer/profile/company/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 219,
+  "method": "GET",
+  "path": "/employer/team/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 227,
+  "method": "POST",
+  "path": "/employer/team/invite/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 234,
+  "method": "POST",
+  "path": "/employer/team/accept/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 241,
+  "method": "PATCH",
+  "path": "/employer/team/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 248,
+  "method": "DELETE",
+  "path": "/employer/team/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 276,
+  "method": "GET",
+  "path": "/employer/profile/billing/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 308,
+  "method": "GET",
+  "path": "/employer/profile/analytics/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 313,
+  "method": "GET",
+  "path": "/employer/companies/search/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 331,
+  "method": "POST",
+  "path": "/employer/companies/create/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 336,
+  "method": "GET",
+  "path": "/employer/jobs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 341,
+  "method": "GET",
+  "path": "/employer/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 375,
+  "method": "POST",
+  "path": "/employer/jobs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 379,
+  "method": "PUT",
+  "path": "/employer/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 383,
+  "method": "DELETE",
+  "path": "/employer/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 387,
+  "method": "POST",
+  "path": "/employer/jobs/X/publish/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 391,
+  "method": "POST",
+  "path": "/employer/jobs/X/close/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 395,
+  "method": "POST",
+  "path": "/employer/jobs/X/reopen/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 403,
+  "method": "GET",
+  "path": "/employer/jobs/X/applicants/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 411,
+  "method": "GET",
+  "path": "/employer/applications/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 415,
+  "method": "GET",
+  "path": "/employer/applications/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 419,
+  "method": "PATCH",
+  "path": "/employer/applications/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 423,
+  "method": "POST",
+  "path": "/employer/applications/X/shortlist/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 427,
+  "method": "POST",
+  "path": "/employer/applications/X/reject/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 485,
+  "method": "GET",
+  "path": "/employer/talent-pools/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 490,
+  "method": "POST",
+  "path": "/employer/talent-pools/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 494,
+  "method": "GET",
+  "path": "/employer/talent-pools/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 498,
+  "method": "POST",
+  "path": "/employer/talent-pools/X/add_candidate/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 502,
+  "method": "DELETE",
+  "path": "/employer/talent-pools/X/remove-candidate/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 506,
+  "method": "DELETE",
+  "path": "/employer/talent-pools/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 510,
+  "method": "POST",
+  "path": "/employer/rankings/rank/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/employer.ts",
+  "line": 517,
+  "method": "GET",
+  "path": "/employer/rankings/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 90,
+  "method": "POST",
+  "path": "/intelligence/rashid/chat/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 100,
+  "method": "GET",
+  "path": "/intelligence/trends/emerging/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 111,
+  "method": "GET",
+  "path": "/intelligence/trends/declining/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 125,
+  "method": "POST",
+  "path": "/intelligence/research/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 135,
+  "method": "POST",
+  "path": "/intelligence/verify-email/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 145,
+  "method": "GET",
+  "path": "/intelligence/tools/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 153,
+  "method": "GET",
+  "path": "/intelligence/health/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 160,
+  "method": "GET",
+  "path": "/intelligence/admin/trends/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 169,
+  "method": "GET",
+  "path": "/intelligence/graph/skill/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 179,
+  "method": "GET",
+  "path": "/intelligence/graph/role/X/skills/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 188,
+  "method": "GET",
+  "path": "/intelligence/graph/role/X/paths/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 197,
+  "method": "GET",
+  "path": "/intelligence/graph/skill-gaps/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 212,
+  "method": "POST",
+  "path": "/intelligence/content/generate/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 224,
+  "method": "GET",
+  "path": "/intelligence/admin/metrics/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 231,
+  "method": "GET",
+  "path": "/intelligence/admin/market-gaps/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/intelligence.ts",
+  "line": 238,
+  "method": "GET",
+  "path": "/intelligence/admin/content-opportunities/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/interviews.ts",
+  "line": 52,
+  "method": "POST",
+  "path": "/interviews/coding-problem/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/interviews.ts",
+  "line": 67,
+  "method": "POST",
+  "path": "/interviews/coding-solution/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/interviews.ts",
+  "line": 83,
+  "method": "POST",
+  "path": "/interviews/coding-evaluate/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 154,
+  "method": "GET",
+  "path": "/jobs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 161,
+  "method": "GET",
+  "path": "/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 165,
+  "method": "GET",
+  "path": "/jobs/X/similar/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 170,
+  "method": "POST",
+  "path": "/jobs/X/apply/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 177,
+  "method": "GET",
+  "path": "/jobs/companies/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 185,
+  "method": "GET",
+  "path": "/jobs/companies/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 189,
+  "method": "GET",
+  "path": "/jobs/sources/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 196,
+  "method": "GET",
+  "path": "/jobs/tags/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 204,
+  "method": "POST",
+  "path": "/jobs/X/save/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 211,
+  "method": "POST",
+  "path": "/jobs/X/unsave/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 227,
+  "method": "GET",
+  "path": "/jobs/X/ask-rashid/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 245,
+  "method": "POST",
+  "path": "/jobs/X/submit-application/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/jobs.ts",
+  "line": 251,
+  "method": "POST",
+  "path": "/jobs/X/submit-application/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 103,
+  "method": "GET",
+  "path": "/legal/policies/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 107,
+  "method": "GET",
+  "path": "/legal/policies/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 111,
+  "method": "POST",
+  "path": "/legal/policies/X/accept/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 117,
+  "method": "GET",
+  "path": "/legal/consent-purposes/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 121,
+  "method": "POST",
+  "path": "/legal/consent/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 127,
+  "method": "GET",
+  "path": "/legal/marketing-preference/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 133,
+  "method": "PATCH",
+  "path": "/legal/marketing-preference/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 139,
+  "method": "GET",
+  "path": "/legal/cookie-categories/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 146,
+  "method": "POST",
+  "path": "/legal/cookie-consent/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 154,
+  "method": "GET",
+  "path": "/legal/cookie-consent/me/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 160,
+  "method": "GET",
+  "path": "/legal/privacy-requests/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 170,
+  "method": "POST",
+  "path": "/legal/privacy-requests/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 179,
+  "method": "GET",
+  "path": "/legal/entity/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 183,
+  "method": "GET",
+  "path": "/legal/ai-disclosures/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 204,
+  "method": "GET",
+  "path": "/legal/processors/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 208,
+  "method": "GET",
+  "path": "/legal/transfers/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 243,
+  "method": "GET",
+  "path": "/legal/admin/versions/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 250,
+  "method": "POST",
+  "path": "/legal/admin/versions/X/transition/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 254,
+  "method": "GET",
+  "path": "/legal/admin/retention/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 259,
+  "method": "PATCH",
+  "path": "/legal/admin/retention/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 263,
+  "method": "GET",
+  "path": "/legal/admin/jurisdictions/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 268,
+  "method": "GET",
+  "path": "/legal/admin/cookie-categories/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 286,
+  "method": "GET",
+  "path": "/legal/admin/processors/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 291,
+  "method": "GET",
+  "path": "/legal/admin/privacy-requests/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 298,
+  "method": "POST",
+  "path": "/legal/admin/privacy-requests/X/transition/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 302,
+  "method": "GET",
+  "path": "/legal/admin/entity/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/legal.ts",
+  "line": 306,
+  "method": "PATCH",
+  "path": "/legal/admin/entity/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/phase5.ts",
+  "line": 17,
+  "method": "POST",
+  "path": "/career/jobs/X/tailor/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/phase5.ts",
+  "line": 47,
+  "method": "GET",
+  "path": "/employer/connections/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/phase5.ts",
+  "line": 74,
+  "method": "GET",
+  "path": "/employer/quick-apply/X/prepare/",
+  "path_match": true,
+  "method_match": false
+ },
+ {
+  "file": "frontend/src/services/phase5.ts",
+  "line": 78,
+  "method": "POST",
+  "path": "/employer/quick-apply/X/record/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/pricing.ts",
+  "line": 22,
+  "method": "GET",
+  "path": "/core/plans/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 121,
+  "method": "GET",
+  "path": "/profile/profile/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 130,
+  "method": "PATCH",
+  "path": "/profile/profile/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 143,
+  "method": "POST",
+  "path": "/profile/profile/upload_cv/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 153,
+  "method": "GET",
+  "path": "/profile/profile/completion/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 160,
+  "method": "POST",
+  "path": "/profile/profile/skills/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 170,
+  "method": "POST",
+  "path": "/profile/profile/preferences/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 180,
+  "method": "GET",
+  "path": "/profile/profile/matches/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/profile.ts",
+  "line": 189,
+  "method": "POST",
+  "path": "/profile/profile/calculate_matches/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/recommendations.ts",
+  "line": 67,
+  "method": "GET",
+  "path": "/career/recommendations/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/recommendations.ts",
+  "line": 73,
+  "method": "GET",
+  "path": "/career/jobs/X/match-breakdown/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/recommendations.ts",
+  "line": 77,
+  "method": "GET",
+  "path": "/career/jobs/X/similar/",
+  "path_match": false,
+  "method_match": false
+ },
+ {
+  "file": "frontend/src/services/roles.ts",
+  "line": 38,
+  "method": "GET",
+  "path": "/admin-api/roles/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/roles.ts",
+  "line": 42,
+  "method": "POST",
+  "path": "/admin-api/roles/assignments/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/roles.ts",
+  "line": 49,
+  "method": "DELETE",
+  "path": "/admin-api/roles/assignments/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/roles.ts",
+  "line": 62,
+  "method": "GET",
+  "path": "/admin-api/users/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/scores.ts",
+  "line": 120,
+  "method": "GET",
+  "path": "/career/scores/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/scores.ts",
+  "line": 124,
+  "method": "GET",
+  "path": "/career/scores/breakdown/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/scores.ts",
+  "line": 128,
+  "method": "GET",
+  "path": "/career/scores/trends/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/scores.ts",
+  "line": 132,
+  "method": "POST",
+  "path": "/career/scores/recalculate/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/scores.ts",
+  "line": 138,
+  "method": "GET",
+  "path": "/career/scores/with-actions/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/scores.ts",
+  "line": 142,
+  "method": "GET",
+  "path": "/career/scores/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/skills.ts",
+  "line": 34,
+  "method": "GET",
+  "path": "/skills/skills/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/skills.ts",
+  "line": 39,
+  "method": "GET",
+  "path": "/skills/skills/search/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/skills.ts",
+  "line": 44,
+  "method": "GET",
+  "path": "/skills/skills/X/related/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/skills.ts",
+  "line": 49,
+  "method": "GET",
+  "path": "/skills/occupations/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 27,
+  "method": "GET",
+  "path": "/analytics/stats/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 31,
+  "method": "GET",
+  "path": "/analytics/charts/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 37,
+  "method": "GET",
+  "path": "/analytics/clicks/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 41,
+  "method": "GET",
+  "path": "/analytics/searches/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 45,
+  "method": "GET",
+  "path": "/analytics/conversion/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 49,
+  "method": "GET",
+  "path": "/analytics/activity-logs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 57,
+  "method": "POST",
+  "path": "/jobs/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 61,
+  "method": "PATCH",
+  "path": "/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 65,
+  "method": "DELETE",
+  "path": "/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 69,
+  "method": "PATCH",
+  "path": "/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 73,
+  "method": "PATCH",
+  "path": "/jobs/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 79,
+  "method": "GET",
+  "path": "/jobs/companies/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 93,
+  "method": "POST",
+  "path": "/jobs/companies/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 97,
+  "method": "PATCH",
+  "path": "/jobs/companies/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 101,
+  "method": "DELETE",
+  "path": "/jobs/companies/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 107,
+  "method": "GET",
+  "path": "/jobs/sources/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 119,
+  "method": "POST",
+  "path": "/jobs/sources/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 123,
+  "method": "PATCH",
+  "path": "/jobs/sources/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 127,
+  "method": "DELETE",
+  "path": "/jobs/sources/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 133,
+  "method": "GET",
+  "path": "/jobs/tags/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 140,
+  "method": "POST",
+  "path": "/jobs/tags/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 144,
+  "method": "DELETE",
+  "path": "/jobs/tags/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 150,
+  "method": "GET",
+  "path": "/admin-api/feature-flags/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 157,
+  "method": "PATCH",
+  "path": "/admin-api/feature-flags/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 166,
+  "method": "GET",
+  "path": "/admin-api/media/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 175,
+  "method": "POST",
+  "path": "/admin-api/media/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 179,
+  "method": "DELETE",
+  "path": "/admin-api/media/X/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 186,
+  "method": "POST",
+  "path": "/admin-api/csv-import/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 207,
+  "method": "GET",
+  "path": "/admin-api/alerts/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/admin.ts",
+  "line": 232,
+  "method": "POST",
+  "path": "/admin-api/sources/X/control/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/adminFinance.ts",
+  "line": 40,
+  "method": "GET",
+  "path": "/payments/admin/overview/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/adminFinance.ts",
+  "line": 44,
+  "method": "GET",
+  "path": "/payments/admin/reconciliation/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/adminFinance.ts",
+  "line": 51,
+  "method": "GET",
+  "path": "/payments/admin/transactions/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/adminFinance.ts",
+  "line": 56,
+  "method": "POST",
+  "path": "/payments/admin/refund/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/adminFinance.ts",
+  "line": 69,
+  "method": "POST",
+  "path": "/payments/admin/ai/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/adminFinance.ts",
+  "line": 85,
+  "method": "GET",
+  "path": "/payments/admin/platforms/",
+  "path_match": true,
+  "method_match": true
+ },
+ {
+  "file": "frontend/src/services/adminFinance.ts",
+  "line": 99,
+  "method": "GET",
+  "path": "/payments/admin/provider-health/",
+  "path_match": true,
+  "method_match": true
+ }
+]
