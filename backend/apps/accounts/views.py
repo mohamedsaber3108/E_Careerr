@@ -10,6 +10,9 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from apps.accounts.mfa import IsStaffMFA
+from apps.accounts.cookie_auth import (
+    attach_cookies, clear_auth_cookies, cookie_mode, csrf_token_for, enforce_csrf, token_payload,
+)
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -80,15 +83,15 @@ class RegisterView(APIView):
                 logger.warning("register event emit failed", exc_info=True)
             tokens = get_tokens_for_user(user)
             user_data = UserMeSerializer(user, context={"request": request}).data
-            return Response(
+            return attach_cookies(Response(
                 {
                     "success": True,
-                    "data": {"user": user_data, **tokens},
+                    "data": {"user": user_data, **token_payload(request, tokens)},
                     "message": "Account created successfully.",
                     "errors": None,
                 },
                 status=status.HTTP_201_CREATED,
-            )
+            ), tokens)
         except Exception as e:
             logger.exception("Registration error")
             return Response(
@@ -155,14 +158,14 @@ class LoginView(APIView):
             )
         tokens = get_tokens_for_user(user)
         user_data = UserMeSerializer(user, context={"request": request}).data
-        return Response(
+        return attach_cookies(Response(
             {
                 "success": True,
-                "data": {"user": user_data, **tokens},
+                "data": {"user": user_data, **token_payload(request, tokens)},
                 "message": "Logged in successfully.",
                 "errors": None,
             }
-        )
+        ), tokens)
 
 
 @extend_schema(tags=["Auth"])
@@ -174,11 +177,17 @@ class LogoutView(APIView):
     @extend_schema(summary="Logout and invalidate refresh token")
     def post(self, request):
         refresh_token = request.data.get("refresh")
+        from_cookie = False
+        if not refresh_token and cookie_mode():
+            refresh_token = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+            from_cookie = bool(refresh_token)
         if not refresh_token:
             return Response(
                 {"success": False, "data": None, "message": "Refresh token required.", "errors": None},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if from_cookie:
+            enforce_csrf(request)  # the cookie rides along on cross-site requests, so check it
         try:
             token = RefreshToken(refresh_token)
             token.blacklist()
@@ -200,9 +209,12 @@ class LogoutView(APIView):
                 {"success": False, "data": None, "message": str(e), "errors": None},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        return Response(
+        response = Response(
             {"success": True, "data": None, "message": "Logged out successfully.", "errors": None}
         )
+        if cookie_mode():
+            clear_auth_cookies(response)
+        return response
 
 
 @extend_schema(tags=["Auth"])
@@ -214,11 +226,18 @@ class TokenRefreshView(APIView):
     @extend_schema(summary="Refresh access token")
     def post(self, request):
         refresh_token = request.data.get("refresh")
+        from_cookie = False
+        if not refresh_token and cookie_mode():
+            refresh_token = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+            from_cookie = bool(refresh_token)
         if not refresh_token:
             return Response(
                 {"success": False, "data": None, "message": "Refresh token required.", "errors": None},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if from_cookie:
+            enforce_csrf(request)
+            return self._rotate(request, refresh_token)
         try:
             token = RefreshToken(refresh_token)
             new_access = str(token.access_token)
@@ -236,6 +255,44 @@ class TokenRefreshView(APIView):
                 {"success": False, "data": None, "message": "Invalid or expired refresh token.", "errors": None},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+
+
+    def _rotate(self, request, refresh_token):
+        """Cookie mode: blacklist the old refresh token and issue a new pair (claims such as mfa are kept)."""
+        try:
+            old = RefreshToken(refresh_token)
+            user = User.objects.filter(pk=old.get("user_id"), is_active=True).first()
+            if user is None:
+                raise TokenError("User not found.")
+            try:
+                old.blacklist()
+            except AttributeError:
+                pass
+            old.set_jti()
+            old.set_exp()
+            old.set_iat()
+            tokens = {"access": str(old.access_token), "refresh": str(old)}
+        except TokenError:
+            response = Response(
+                {"success": False, "data": None, "message": "Invalid or expired refresh token.", "errors": None},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+            clear_auth_cookies(response)
+            return response
+        return attach_cookies(Response(
+            {"success": True, "data": token_payload(request, tokens), "message": "Token refreshed.", "errors": None}
+        ), tokens)
+
+
+@extend_schema(tags=["Auth"])
+class CsrfView(APIView):
+    """GET /api/v1/auth/csrf/ - Sets the CSRF cookie and returns the token for the X-CSRFToken header."""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(summary="Get a CSRF token (cookie mode)")
+    def get(self, request):
+        return Response({"success": True, "data": {"csrf": csrf_token_for(request)}, "message": "", "errors": None})
 
 
 @extend_schema(tags=["Auth"])
