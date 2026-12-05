@@ -25,6 +25,8 @@ export const jobPageCopy = {
     winInterview: "Practise the interview with Rashid",
     winNote: "Everything Rashid writes is a draft. You review it before you use it.",
     fullDescription: "Original description",
+    summaryTitle: "What you'll actually do",
+    summaryAiLabel: "AI summary of the job description. Check the original below.",
   },
   ar: {
     fitTitle: "مدى ملاءمتك",
@@ -51,6 +53,8 @@ export const jobPageCopy = {
     winInterview: "تدرّب على المقابلة مع رشيد",
     winNote: "كل ما يكتبه رشيد مسودة. تراجعه أنت قبل استخدامه.",
     fullDescription: "الوصف الأصلي",
+    summaryTitle: "ما ستفعله فعليًا",
+    summaryAiLabel: "ملخص بالذكاء الاصطناعي لوصف الوظيفة. راجع الوصف الأصلي أدناه.",
   },
 } as const;
 

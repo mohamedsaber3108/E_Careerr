@@ -101,6 +101,8 @@ export interface Job {
   /** Spec 06: the job page v2 switch (server decides; default off). */
   new_job_page?: boolean;
   company_open_roles?: number | null;
+  /** Spec 06 task 2: cached AI summary in the page language; null when none exists yet. */
+  ai_summary?: { text: string; language: string; generated_at: string; is_ai: boolean } | null;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;
   /** O19-8.3: true only when E-Career itself takes the application. */
@@ -161,8 +163,9 @@ export async function fetchJobs(params: FetchJobsParams = {}): Promise<Paginated
   });
 }
 
-export async function fetchJobBySlug(slug: string): Promise<Job> {
-  return apiRequest<Job>(`/jobs/${slug}/`, { auth: false });
+export async function fetchJobBySlug(slug: string, lang?: "en" | "ar"): Promise<Job> {
+  // `lang` picks the language of the cached AI summary (spec 06); the rest of the job is language neutral.
+  return apiRequest<Job>(`/jobs/${slug}/${lang ? `?lang=${lang}` : ""}`, { auth: false });
 }
 
 export async function fetchSimilarJobs(slug: string): Promise<Job[]> {

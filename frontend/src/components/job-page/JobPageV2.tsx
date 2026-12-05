@@ -3,6 +3,7 @@ import { JobFitCard } from "./JobFitCard";
 import { JobFactsStrip } from "./JobFactsStrip";
 import type { FactsJob } from "./JobFactsStrip";
 import { CompanySnapshot } from "./CompanySnapshot";
+import { JobSummary } from "./JobSummary";
 import { WinThisJobPanel } from "./WinThisJobPanel";
 import { copyFor } from "./copy";
 
@@ -14,6 +15,7 @@ interface V2Job extends FactsJob {
   match_score?: number | null;
   company?: { name: string; slug: string; industry?: string; snippet?: string } | null;
   company_open_roles?: number | null;
+  ai_summary?: { text: string; is_ai: boolean } | null;
 }
 
 interface Props {
@@ -32,6 +34,7 @@ export function JobPageV2({ job, isAr, verifiedLabel }: Props) {
   return (
     <div className="space-y-6" data-testid="job-page-v2">
       <JobFactsStrip job={job} isAr={isAr} verifiedLabel={verifiedLabel} />
+      <JobSummary summary={job.ai_summary} isAr={isAr} />
       <JobFitCard jobUuid={job.uuid} isAr={isAr} signedIn={!!isAuthenticated} matchScore={job.match_score} />
       <CompanySnapshot company={job.company} openRoles={job.company_open_roles} isAr={isAr} />
       {isAuthenticated && <WinThisJobPanel jobUuid={job.uuid} jobSlug={job.slug} jobTitle={job.title} isAr={isAr} />}

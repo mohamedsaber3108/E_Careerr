@@ -226,6 +226,22 @@ class JobDetailSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         return is_enabled("new_job_page", user=user, default=False)
 
+    # Spec 06 task 2: the cached AI summary in the page language, or null (never generated per view).
+    ai_summary = serializers.SerializerMethodField()
+
+    def get_ai_summary(self, obj):
+        if not self.get_new_job_page(obj):
+            return None
+        from apps.jobs import job_summary
+
+        request = self.context.get("request")
+        language = job_summary.normalise_language(request.query_params.get("lang") if request else None)
+        row = job_summary.get_cached(obj, language)
+        if row is None:
+            job_summary.queue_summary(obj, language)
+            return None
+        return {"text": row.summary, "language": row.language, "generated_at": row.generated_at, "is_ai": True}
+
     def get_company_open_roles(self, obj):
         if not obj.company_id:
             return None
@@ -245,7 +261,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "match_score", "match_breakdown", "similar_jobs",
             "employment_type", "legitimacy_score", "legitimacy_flags",
             "custom_form_fields", "on_platform_apply", "work_arrangement", "can_apply_direct",
-            "new_job_page", "company_open_roles",
+            "new_job_page", "company_open_roles", "ai_summary",
             "created_at", "updated_at",
         ]
         read_only_fields = fields

@@ -294,7 +294,7 @@ export default function JobDetail() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    fetchJobBySlug(id)
+    fetchJobBySlug(id, isAr ? "ar" : "en")
       .then((data) => {
         setJob(data);
         track("job_viewed", { job_id: String(data.id) });
@@ -302,7 +302,7 @@ export default function JobDetail() {
       })
       .catch(() => setJob(null))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, isAr]);
 
   useJobStructuredData(job);
   useBreadcrumbStructuredData(
