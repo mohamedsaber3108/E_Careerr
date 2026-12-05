@@ -16,6 +16,9 @@ const EXPECTED: Record<string, string> = {
   "matching": "reports.view",
   "interviews": "reports.view",
   "ai-center": "reports.view",
+  "system-health": "system.health",
+  "scraping": "sources.manage",
+  "automations": "sources.manage",
 };
 
 describe("legacy tab modules", () => {

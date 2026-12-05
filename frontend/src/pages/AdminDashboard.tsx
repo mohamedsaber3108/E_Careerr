@@ -28,6 +28,9 @@ import VerificationTab from "./admin/modules/VerificationModule";
 import MatchingTab from "./admin/modules/MatchingModule";
 import InterviewsTab from "./admin/modules/InterviewsModule";
 import AiCenterTab from "./admin/modules/AiCenterModule";
+import SystemHealthTab from "./admin/modules/SystemHealthModule";
+import ScrapingDashboardTab from "./admin/modules/ScrapingModule";
+import CeleryBeatTab from "./admin/modules/AutomationsModule";
 
 type AdminTab =
   | 'overview' | 'users' | 'companies' | 'talent'
@@ -505,88 +508,6 @@ function NotificationsTab() {
   );
 }
 
-function SystemHealthTab() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    apiRequest<any>("/admin-api/system-health/")
-      .then(setData)
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Activity className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">System Health</h2>
-      </div>
-      {data ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Object.entries(data).map(([key, value]) => (
-            <Card key={key}>
-              <CardContent className="p-5">
-                <p className="text-caption text-muted-foreground capitalize">{key.replace(/_/g, " ")}</p>
-                <p className="text-heading-2 mt-1">{typeof value === "object" ? JSON.stringify(value) : String(value)}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card><CardContent className="p-8 text-center">
-          <Activity className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-          <p className="text-body text-muted-foreground">{error ? "Unable to load system health data" : "No data available"}</p>
-        </CardContent></Card>
-      )}
-    </div>
-  );
-}
-
-function ScrapingDashboardTab() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    apiRequest<any>("/admin-api/scraper-dashboard/")
-      .then(setData)
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Globe className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Scraping Dashboard</h2>
-      </div>
-      {data ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Object.entries(data).map(([key, value]) => (
-            <Card key={key}>
-              <CardContent className="p-5">
-                <p className="text-caption text-muted-foreground capitalize">{key.replace(/_/g, " ")}</p>
-                <p className="text-heading-2 mt-1">{typeof value === "object" ? JSON.stringify(value) : String(value)}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card><CardContent className="p-8 text-center">
-          <Globe className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-          <p className="text-body text-muted-foreground">{error ? "Unable to load scraper data" : "No scraping data available"}</p>
-        </CardContent></Card>
-      )}
-    </div>
-  );
-}
-
 function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoading: boolean }) {
   const [gdprData, setGdprData] = useState<any>(null);
   const [gdprLoading, setGdprLoading] = useState(true);
@@ -674,84 +595,6 @@ function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoading: boo
           </Card>
         )}
       </div>
-    </div>
-  );
-}
-
-function CeleryBeatTab() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiRequest<any>("/admin-api/celery-beat/")
-      .then(setData)
-      .catch(() => null)
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleToggle = async (taskId: number, enabled: boolean) => {
-    try {
-      await apiRequest<any>(`/admin-api/celery-beat/${taskId}/toggle/`, {
-        method: "PATCH",
-        body: { enabled },
-      });
-      setData((prev: any) => ({
-        ...prev,
-        tasks: prev.tasks.map((t: any) => t.id === taskId ? { ...t, enabled } : t),
-      }));
-    } catch {
-      // ignore
-    }
-  };
-
-  if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Zap className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Automations (Celery Beat)</h2>
-      </div>
-      {data?.tasks?.length ? (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-start p-3 font-medium">Task</th>
-                  <th className="text-start p-3 font-medium">Schedule</th>
-                  <th className="text-start p-3 font-medium">Last Run</th>
-                  <th className="text-start p-3 font-medium">Runs</th>
-                  <th className="text-start p-3 font-medium">Enabled</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.tasks.map((task: any) => (
-                  <tr key={task.id} className="border-b last:border-0">
-                    <td className="p-3">
-                      <p className="font-medium">{task.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-mono">{task.task}</p>
-                    </td>
-                    <td className="p-3 text-muted-foreground font-mono text-xs">{task.schedule}</td>
-                    <td className="p-3 text-muted-foreground whitespace-nowrap">
-                      {task.last_run_at ? formatDistanceToNow(new Date(task.last_run_at), { addSuffix: true }) : "Never"}
-                    </td>
-                    <td className="p-3 text-muted-foreground">{task.total_run_count}</td>
-                    <td className="p-3">
-                      <Switch checked={task.enabled} onCheckedChange={(v) => handleToggle(task.id, v)} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      ) : (
-        <Card><CardContent className="p-8 text-center">
-          <Zap className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
-          <p className="text-body text-muted-foreground">No periodic tasks found</p>
-        </CardContent></Card>
-      )}
     </div>
   );
 }

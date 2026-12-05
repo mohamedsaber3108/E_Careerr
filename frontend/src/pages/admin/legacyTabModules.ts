@@ -53,4 +53,16 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     id: "ai-center", labelEn: "AI center", labelAr: "مركز الذكاء الاصطناعي", permission: "reports.view",
     healthPath: "/admin-api/ai-costs/", load: () => import("./modules/AiCenterModule"),
   },
+  {
+    id: "system-health", labelEn: "System health", labelAr: "صحة النظام", permission: "system.health",
+    healthPath: "/admin-api/system-health/", load: () => import("./modules/SystemHealthModule"),
+  },
+  {
+    id: "scraping", labelEn: "Scraping", labelAr: "الجمع", permission: "sources.manage",
+    healthPath: "/admin-api/scraper-dashboard/", load: () => import("./modules/ScrapingModule"),
+  },
+  {
+    id: "automations", labelEn: "Automations", labelAr: "الأتمتة", permission: "sources.manage",
+    healthPath: "/admin-api/celery-beat/", load: () => import("./modules/AutomationsModule"),
+  },
 ];
