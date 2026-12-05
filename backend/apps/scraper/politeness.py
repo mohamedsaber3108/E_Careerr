@@ -14,15 +14,23 @@ Connectors call `politeness.call(requests.get, url, ...)` instead of
   MAX_RETRIES times. Other status codes and errors go back to the caller
   unchanged.
 
-The per-host gap is per process. Several Celery workers each keep their own
-gap; a shared (Redis) limiter is a later step.
+The per-host slot is reserved atomically: under a thread lock and under an
+flock on a per-host file in settings.SCRAPER_SLOT_DIR (default: a folder in the
+system temp dir), so all workers on one machine share it. The cache is not
+used (it is locmem in tests). Workers on different machines still do not share.
 """
 from __future__ import annotations
 
+import fcntl
 import logging
 import math
+import os
+import re
+import tempfile
 import threading
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Callable
 from urllib.parse import urlsplit
 
@@ -37,12 +45,26 @@ MAX_RETRIES = 2
 RETRY_AFTER_CAP = 30.0
 RETRY_STATUSES = (429, 503)
 
+MAX_QUEUE_SECONDS = 3600.0
+
 _lock = threading.Lock()
 _last_call: dict[str, float] = {}
 
-# Indirection so tests can run without real waiting.
+# Indirection so tests can run without real waiting. Wall clock, because the
+# reserved times are shared between processes.
 _sleep: Callable[[float], None] = time.sleep
-_now: Callable[[], float] = time.monotonic
+_now: Callable[[], float] = time.time
+
+
+def _http_date_seconds(raw) -> float:
+    """Seconds until an HTTP-date Retry-After; 0.0 when it is not a valid date."""
+    try:
+        when = parsedate_to_datetime(raw)
+    except (TypeError, ValueError, IndexError):
+        return 0.0
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return (when - datetime.now(timezone.utc)).total_seconds()
 
 
 def _user_agent() -> str:
@@ -60,16 +82,64 @@ def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 
 
-def _wait_for_host(host: str) -> None:
+def _slot_dir() -> str:
+    return getattr(settings, "SCRAPER_SLOT_DIR", "") or os.path.join(tempfile.gettempdir(), "ecareer-scraper-slots")
+
+
+def _slot_path(host: str) -> str:
+    return os.path.join(_slot_dir(), re.sub(r"[^a-z0-9.-]", "_", host) + ".slot")
+
+
+def _reserve_shared(host: str, gap: float, now: float):
+    """Reserve under an flock on a per-host file, so every process agrees.
+
+    Returns the reserved time, or None when the lock dir is unusable.
+    """
+    try:
+        os.makedirs(_slot_dir(), exist_ok=True)
+        fd = os.open(_slot_path(host), os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            last = float(os.read(fd, 64).decode() or "nan")
+        except ValueError:
+            last = math.nan
+        # A missing, unreadable or far-future value (clock reset) is ignored.
+        if not math.isfinite(last) or last > now + MAX_QUEUE_SECONDS:
+            last = None
+        slot = now if last is None else max(now, last + gap)
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.ftruncate(fd, 0)
+        os.write(fd, repr(slot).encode())
+        return slot
+    except OSError:
+        return None
+    finally:
+        os.close(fd)  # also releases the flock
+
+
+def _reserve_slot(host: str) -> float:
+    """Atomically pick the next allowed time for `host` (a wall-clock time).
+
+    Check and set happen under a thread lock and a cross-process file lock.
+    """
     gap = _min_interval()
-    if not host or gap <= 0:
-        return
     with _lock:
-        last = _last_call.get(host)
         now = _now()
-        wait = 0.0 if last is None else (last + gap) - now
-        # Reserve the slot before sleeping so two threads do not both go.
-        _last_call[host] = now + max(0.0, wait)
+        slot = _reserve_shared(host, gap, now)
+        if slot is None:  # shortcut: no usable lock dir, so the gap is per process only.
+            last = _last_call.get(host)
+            slot = now if last is None else max(now, last + gap)
+        _last_call[host] = slot
+    return slot
+
+
+def _wait_for_host(host: str) -> None:
+    if not host or _min_interval() <= 0:
+        return
+    wait = _reserve_slot(host) - _now()
     if wait > 0:
         _sleep(wait)
 
@@ -79,7 +149,7 @@ def _retry_after(response) -> float:
     try:
         seconds = float(raw)
     except (TypeError, ValueError):
-        seconds = 0.0
+        seconds = _http_date_seconds(raw)
     if not math.isfinite(seconds) or seconds <= 0:  # nan or inf would break sleep()
         seconds = _min_interval() or 1.0
     return min(seconds, RETRY_AFTER_CAP)
@@ -111,3 +181,9 @@ def reset() -> None:
     """Forget per-host timings (tests)."""
     with _lock:
         _last_call.clear()
+        try:
+            for name in os.listdir(_slot_dir()):
+                if name.endswith(".slot"):
+                    os.remove(os.path.join(_slot_dir(), name))
+        except OSError:
+            pass

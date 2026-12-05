@@ -1,4 +1,7 @@
 """O19-8.1 S2: scraper politeness layer."""
+import threading
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from unittest import mock
 
 import pytest
@@ -13,8 +16,9 @@ class FakeResponse:
 
 
 @pytest.fixture
-def clock(monkeypatch, settings):
+def clock(monkeypatch, settings, tmp_path):
     settings.SCRAPER_MIN_INTERVAL_SECONDS = 1.0
+    settings.SCRAPER_SLOT_DIR = str(tmp_path / "slots")
     state = {"now": 100.0, "slept": []}
 
     def now():
@@ -103,6 +107,45 @@ def test_connector_sends_bot_user_agent(clock, settings):
         greenhouse.fetch_greenhouse_jobs("acme")
     _, kwargs = get.call_args
     assert kwargs["headers"]["User-Agent"] == "TestBot/2"
+
+
+def test_parallel_threads_get_unique_slots_at_least_a_gap_apart(clock, monkeypatch):
+    monkeypatch.setattr(politeness, "_now", lambda: 100.0)  # all threads see the same instant
+    results = []
+    barrier = threading.Barrier(12)
+
+    def worker():
+        barrier.wait()
+        results.append(politeness._reserve_slot("a.example.com"))
+
+    threads = [threading.Thread(target=worker) for _ in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    slots = sorted(results)
+    assert len(slots) == 12 and len(set(slots)) == 12
+    assert all(b - a >= 1.0 - 1e-9 for a, b in zip(slots, slots[1:]))
+
+
+def test_second_process_sees_the_first_reservation(clock, monkeypatch):
+    monkeypatch.setattr(politeness, "_now", lambda: 100.0)
+    first = politeness._reserve_slot("a.example.com")
+    politeness._last_call.clear()  # a new process has no memory, only the lock file
+    assert politeness._reserve_slot("a.example.com") == first + 1.0
+
+
+def test_http_date_retry_after(clock):
+    when = datetime.now(timezone.utc) + timedelta(seconds=10)
+    fn = mock.Mock(side_effect=[FakeResponse(429, {"Retry-After": format_datetime(when, usegmt=True)}), FakeResponse(200)])
+    assert politeness.call(fn, "https://a.example.com/1").status_code == 200
+    assert any(7.0 < s <= 10.0 for s in clock["slept"])
+
+
+def test_past_http_date_uses_the_gap(clock):
+    fn = mock.Mock(side_effect=[FakeResponse(429, {"Retry-After": "Wed, 21 Oct 2015 07:28:00 GMT"}), FakeResponse(200)])
+    assert politeness.call(fn, "https://a.example.com/1").status_code == 200
+    assert clock["slept"] == [1.0]
 
 
 @pytest.mark.parametrize("raw", ["nan", "inf", "-5", "soon", ""])
