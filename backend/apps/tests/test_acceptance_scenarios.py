@@ -73,6 +73,8 @@ class ScenarioA_AcquisitionToSearchable(TestCase):
             direct_apply_url="https://boards.greenhouse.io/acme/jobs/123",
             posted_at=date.today(), status="active",
             quality_state="direct_verified",  # VERIFIED - the moat's own state
+            # The engine sets both together on a pass (verification/engine.py:171, :181).
+            apply_url_verified=True,
             legitimacy_score=0.9,
         )
         self.assertEqual(job.quality_state, "direct_verified")

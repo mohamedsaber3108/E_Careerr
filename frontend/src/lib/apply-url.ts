@@ -13,6 +13,26 @@ export function applyHref(job: ApplyTarget): string | null {
   return job.apply_url_verified && job.direct_apply_url ? job.direct_apply_url : null;
 }
 
+/**
+ * O19-8.2 + 8.3: the one rule for every Apply button on the job page.
+ * - expired: no apply at all.
+ * - on_platform: the employer posted here and takes applications on E-Career.
+ * - external: a verified employer URL; the button is a link to it.
+ * - unverified: no apply link (never a board or unverified URL).
+ */
+export type ApplyMode =
+  | { kind: "expired" }
+  | { kind: "on_platform" }
+  | { kind: "external"; href: string }
+  | { kind: "unverified" };
+
+export function applyMode(job: ApplyTarget & { on_platform_apply?: boolean }, expired: boolean): ApplyMode {
+  if (expired) return { kind: "expired" };
+  if (job.on_platform_apply) return { kind: "on_platform" };
+  const href = applyHref(job);
+  return href ? { kind: "external", href } : { kind: "unverified" };
+}
+
 /** O19-8.4: "Apply link checked on 28 Nov 2026" for a verified job; null for a bad date. */
 export function checkedLabel(iso: string, isAr: boolean): string | null {
   const d = new Date(iso);

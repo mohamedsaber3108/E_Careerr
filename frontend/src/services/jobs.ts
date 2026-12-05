@@ -98,6 +98,8 @@ export interface Job {
   direct_apply_url?: string;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;
+  /** O19-8.3: true only when E-Career itself takes the application. */
+  on_platform_apply?: boolean;
   posted_at: string;
   posted_ago?: string;
   deadline?: string;
@@ -162,8 +164,9 @@ export async function fetchSimilarJobs(slug: string): Promise<Job[]> {
   return apiRequest<Job[]>(`/jobs/${slug}/similar/`, { auth: false });
 }
 
-export async function logApplyClick(slug: string): Promise<{ source_url: string }> {
-  return apiRequest<{ source_url: string }>(`/jobs/${slug}/apply/`, {
+export async function logApplyClick(slug: string): Promise<{ source_url: string | null }> {
+  // source_url is the verified employer URL, or null when there is none (O19-8.2).
+  return apiRequest<{ source_url: string | null }>(`/jobs/${slug}/apply/`, {
     method: "POST",
     auth: false,
   });

@@ -42,6 +42,11 @@ from apps.core.admin_api_views import (
 )
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.audit import AuditEventListView
+from apps.core.role_views import (
+    AdminRolesView,
+    AdminRoleAssignmentCreateView,
+    AdminRoleAssignmentDetailView,
+)
 
 urlpatterns = [
     # Existing routes
@@ -52,6 +57,9 @@ urlpatterns = [
     path("media/<uuid:uuid>/", MediaDetailView.as_view(), name="media-detail"),
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
+    path("roles/", AdminRolesView.as_view(), name="admin-roles"),
+    path("roles/assignments/", AdminRoleAssignmentCreateView.as_view(), name="admin-role-assign"),
+    path("roles/assignments/<int:assignment_id>/", AdminRoleAssignmentDetailView.as_view(), name="admin-role-revoke"),
     path("platform-config/", PlatformConfigView.as_view(), name="platform-config"),
 
     # Phase 7a: New admin API endpoints
