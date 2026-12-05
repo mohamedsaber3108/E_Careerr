@@ -4,7 +4,7 @@ Nothing here was built or changed by this closeout. "Merged" means into `origin/
 
 | Item | Kind | Priority | Size | What it needs |
 |---|---|---|---|---|
-| development vs main drift: development is 708 commits ahead of main, main has 43 commits development lacks, live is not in main | owner decision | P1 | M | Owner chooses: make main equal development (merge or reset by owner), or keep deploying from development and call main archive. Then update docs that say "main". Check the 43 main-only commits first (all from 2026-07/08). |
+| development vs main drift: development is 708 commits ahead of main, main has 45 commits development lacks (43 from 2026-07/08 plus the 2 closeout docs commits), live is not in main | owner decision | P1 | M | Owner chooses: make main equal development (merge or reset by owner), or keep deploying from development and call main archive. Then update docs that say "main". Check the 43 old main-only commits first. |
 | PR 67 (on-platform apply flag, e671193) and PR 69 (test only, 4b85831) | not deployed | P1 | S | Owner runs sheet DEPLOY_NOW_e671193 parts 1 to 3 (no migration, no package, no env name). Keep target e671193 or move to 4b85831: same site. |
 | Live sha f416098 is not confirmed by a server read | not deployed | P1 | S | Owner runs `git rev-parse HEAD` in /var/www/usam (VERIFY_COMMANDS step 2). |
 | By-eye live checks of everything deployed since f5eb685 | not deployed | P1 | S | Owner runs the checks in VERIFY_COMMANDS step 3 and the by-eye list in sheet part 3 Step 6b, and saves the output. |
@@ -41,11 +41,12 @@ Nothing here was built or changed by this closeout. "Merged" means into `origin/
 
 ## Not merged: branches (none deleted)
 
-Against `origin/development`: 21 branches. Reasons are in CHECKLIST.md, section Branches.
+Against `origin/development`: 22 branches. Reasons are in CHECKLIST.md, section Branches.
+- `closeout/2026-12-05` (and this pass 2 branch): docs only, already on main by PR 70. They are not in development. Owner decides if development should get them.
 - PR branches 60 to 66 and 68: listed above, with the reason in each row.
 - `develop`, `local/develop`, stash-2: superseded by development.
 - 3 `archive/*` branches: keep as the record.
 - `local/uncommitted-2026-11-24`, the agentai snapshot and stash-0, 1, 3, 4, 5: unfinished server and PC snapshots. Owner decides later whether to delete. Do not delete now.
 - `origin/main`: see the first row.
 
-Against `origin/main`: 77 branches (most are merged into development).
+Against `origin/main`: 84 branches by hand count (most are merged into development).

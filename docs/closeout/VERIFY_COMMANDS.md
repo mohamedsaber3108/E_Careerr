@@ -17,9 +17,9 @@ git rev-list --count origin/development..origin/main
 
 You should see (as of 2026-12-05, may be newer):
 - development: 4b85831 or newer.
-- main: 03c8d2d.
-- 21 branches not merged into development, plus origin/main. They include ecareer/feat-admin-audit-screen, feat-admin-role-assignment-api, feat-admin-roles-screen, fix-sources-rbac-public-fields, feat-scraper-politeness, feat-source-health-table, feat-health-git-sha, fix-detail-source-url-visitors, develop, local/*, archive/*.
-- 708 and 43.
+- main: 1a7fb51 or newer (the closeout docs merge; the last code commit is 03c8d2d).
+- 22 branches not merged into development, plus origin/main. They include closeout/2026-12-05, ecareer/feat-admin-audit-screen, feat-admin-role-assignment-api, feat-admin-roles-screen, fix-sources-rbac-public-fields, feat-scraper-politeness, feat-source-health-table, feat-health-git-sha, fix-detail-source-url-visitors, develop, local/*, archive/*.
+- 708 and 45.
 
 ## 2. On the server (usam-backend, /var/www/usam, service usam.service)
 
