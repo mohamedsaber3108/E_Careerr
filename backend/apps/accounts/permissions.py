@@ -33,11 +33,15 @@ class IsAdmin(permissions.BasePermission):
     Permission class that only allows admins to access the view.
     """
     def has_permission(self, request, view):
-        return (
+        if not (
             request.user
             and request.user.is_authenticated
             and (request.user.role == "admin" or request.user.is_staff)
-        )
+        ):
+            return False
+        from apps.accounts import mfa
+
+        return mfa.mfa_block_reason(request) is None
 
 
 class IsJobSeekerOrEmployer(permissions.BasePermission):

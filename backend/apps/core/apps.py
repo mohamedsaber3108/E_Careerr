@@ -14,6 +14,10 @@ class CoreConfig(AppConfig):
         from django.contrib import admin
         from apps.core.rbac import admin_site_has_permission
         admin.site.has_permission = admin_site_has_permission
+        # After the password, staff with a device enter a code on the admin sign-in page (accounts/mfa.py).
+        from apps.accounts.mfa import wrap_admin_login
+
+        admin.site.login = wrap_admin_login(admin.site.login)
 
         # Spec 01 task 4: registers the cache-clearing signals for feature flags.
         from apps.core import flags  # noqa: F401
