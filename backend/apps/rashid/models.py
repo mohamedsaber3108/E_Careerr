@@ -294,3 +294,83 @@ class RashidUsage(models.Model):
     
     def __str__(self):
         return f"{self.user.email} - {self.date} - {self.tokens_used} tokens"
+
+
+# ---------------------------------------------------------------------------
+# Knowledge base (spec 05 task 2). Rashid's answers come from this data; the model only phrases them.
+# Vectors are stored as JSON (the same convention as skills.Skill.embedding) and ranked in Python, which is
+# fine for a curated base of some thousands of passages; retrieval falls back to keywords when no vector exists.
+# ---------------------------------------------------------------------------
+class KnowledgeCollection(models.Model):
+    KINDS = [
+        ("cv_guides", "CV writing guides"),
+        ("interview_bank", "Interview question banks"),
+        ("skills_taxonomy", "ESCO skills taxonomy"),
+        ("salary_data", "Salary data"),
+        ("company_facts", "Company facts"),
+        ("platform_help", "Platform help"),
+    ]
+    kind = models.CharField(max_length=30, choices=KINDS, unique=True)
+    title_en = models.CharField(max_length=120)
+    title_ar = models.CharField(max_length=120, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["kind"]
+
+    def __str__(self):
+        return self.title_en
+
+
+class KnowledgeDocument(models.Model):
+    LANGUAGES = [("en", "English"), ("ar", "Arabic")]
+    collection = models.ForeignKey(KnowledgeCollection, on_delete=models.CASCADE, related_name="documents")
+    title = models.CharField(max_length=200)
+    language = models.CharField(max_length=2, choices=LANGUAGES, default="en")
+    content = models.TextField()
+    source_label = models.CharField(max_length=200, blank=True, help_text="Where the facts come from.")
+    source_url = models.URLField(max_length=500, blank=True)
+    as_of = models.DateField(null=True, blank=True, help_text="Date the facts were true; shown with the answer.")
+    version = models.PositiveIntegerField(default=1)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["collection__kind", "title"]
+
+    def __str__(self):
+        return f"{self.title} v{self.version}"
+
+
+class KnowledgeDocumentVersion(models.Model):
+    """The text of an earlier version, kept when a document is edited."""
+    document = models.ForeignKey(KnowledgeDocument, on_delete=models.CASCADE, related_name="versions")
+    version = models.PositiveIntegerField()
+    title = models.CharField(max_length=200)
+    content = models.TextField()
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version"]
+        unique_together = ("document", "version")
+
+
+class KnowledgeChunk(models.Model):
+    """A passage of the CURRENT version of a document, the unit that retrieval returns."""
+    document = models.ForeignKey(KnowledgeDocument, on_delete=models.CASCADE, related_name="chunks")
+    position = models.PositiveIntegerField()
+    text = models.TextField()
+    embedding = models.JSONField(null=True, blank=True)
+    embedding_model = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ["document_id", "position"]
+        unique_together = ("document", "position")

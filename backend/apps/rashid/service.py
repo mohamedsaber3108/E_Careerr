@@ -8,6 +8,7 @@ from django.conf import settings
 from django.utils import timezone
 from apps.intelligence.career_ai import career_ai_service as bedrock_service
 
+from .brain.composer import compose as brain_compose
 from .models import RashidConfig, RashidConversation, RashidMessage, RashidProfile, RashidUsage
 
 logger = logging.getLogger(__name__)
@@ -284,6 +285,8 @@ class RashidService:
             user=conversation.user,
             conversation=conversation
         )
+        turn = brain_compose(conversation.user, user_message)
+        system_prompt += turn.prompt_extra
         conversation_history = self.get_conversation_history(conversation)
         
         # Build messages for Bedrock
@@ -306,6 +309,7 @@ class RashidService:
             if bedrock_service.is_available:
                 response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
                 served_by_model = True
+                response = turn.with_sources(response)
             else:
                 # Fallback when the AI model is not available. It is labelled,
                 # so it is never shown as if Rashid had answered (CAR-019).

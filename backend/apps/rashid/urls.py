@@ -15,6 +15,8 @@ from .views import (
     list_tools
 )
 
+from . import admin_views
+
 app_name = "rashid"
 
 # Router for ViewSets
@@ -43,6 +45,14 @@ urlpatterns = [
     # Tool endpoints
     path('tools/', list_tools, name='rashid-tools'),
     path('tools/execute/', execute_tool_endpoint, name='rashid-tool-execute'),
+
+    # Admin: knowledge base (spec 05 task 2)
+    path('admin/knowledge/', admin_views.KnowledgeListView.as_view(), name='admin-kb'),
+    path('admin/knowledge/collections/<slug:kind>/', admin_views.KnowledgeCollectionView.as_view(),
+         name='admin-kb-collection'),
+    path('admin/knowledge/<int:doc_id>/', admin_views.KnowledgeDetailView.as_view(), name='admin-kb-doc'),
+    path('admin/knowledge/<int:doc_id>/restore/', admin_views.KnowledgeRestoreView.as_view(),
+         name='admin-kb-restore'),
 
     # Job analysis
     path('analyze-job/<slug:job_slug>/', analyze_job, name='analyze-job'),
