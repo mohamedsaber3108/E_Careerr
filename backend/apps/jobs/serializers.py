@@ -173,6 +173,8 @@ class JobDetailSerializer(serializers.ModelSerializer):
         return obj.apply_url_checked_at if obj.has_verified_direct_apply else None
 
     custom_form_fields = serializers.SerializerMethodField()
+    # O19-8.3: true only when E-Career itself takes the application.
+    on_platform_apply = serializers.BooleanField(source="offers_on_platform_apply", read_only=True)
 
     class Meta:
         model = Job
@@ -187,7 +189,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "view_count", "click_count", "is_saved",
             "match_score", "match_breakdown", "similar_jobs",
             "employment_type", "legitimacy_score", "legitimacy_flags",
-            "custom_form_fields", "work_arrangement",
+            "custom_form_fields", "on_platform_apply", "work_arrangement",
             "created_at", "updated_at",
         ]
         read_only_fields = fields
