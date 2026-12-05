@@ -141,8 +141,26 @@ def build_why(job, factors: Optional[Dict[str, Any]], profile: Optional[Behaviou
     for w in why:
         if (w["code"], w["text"]) not in seen:
             seen.add((w["code"], w["text"]))
+            w["text_ar"] = _arabic_reason(w["text"], matched)
             out.append(w)
     return out[:MAX_REASONS]
+
+
+_AR_REASONS = {
+    "Fits your years of experience": "تناسب سنوات خبرتك",
+    "Similar to jobs you saved or viewed": "تشبه وظائف حفظتها أو شاهدتها",
+    "Remote or hybrid, like you prefer": "عن بُعد أو هجينة، كما تفضّل",
+    "Same industry as jobs you saved or viewed": "نفس مجال وظائف حفظتها أو شاهدتها",
+    "Remote or hybrid, which suits your preference": "عن بُعد أو هجينة، وهذا يناسب تفضيلك",
+    "General fit with your profile": "مناسبة لملفك بشكل عام",
+}
+
+
+def _arabic_reason(text: str, matched: int) -> str:
+    """Arabic text for a reason (spec rule: every user-facing string in AR and EN)."""
+    if text.startswith("Matches "):
+        return f"تطابق {matched} من مهاراتك"
+    return _AR_REASONS.get(text, text)
 
 
 def finalize_model_path(user, items: List[Dict[str, Any]], engine) -> List[Dict[str, Any]]:

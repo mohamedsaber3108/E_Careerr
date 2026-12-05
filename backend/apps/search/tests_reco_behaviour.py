@@ -109,6 +109,8 @@ def test_why_has_at_most_three_reasons_with_codes(settings):
         for rec in _recs(user).values():
             assert 1 <= len(rec["why"]) <= 3
             assert all(w["code"] and w["text"] for w in rec["why"])
+            # Arabic text for every reason, and it is not the English copy.
+            assert all(w.get("text_ar") and w["text_ar"] != w["text"] for w in rec["why"])
             assert "match_reasons" in rec and "explanation" in rec
 
 
