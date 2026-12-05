@@ -953,6 +953,24 @@ class Job(UUIDModel):
         return bool(self.apply_url_verified and self.direct_apply_url)
 
     @property
+    def can_apply_direct(self) -> bool:
+        """Release gate (spec 02): the ONE rule for showing an Apply button.
+
+        True only when the employer URL is set and verified, its host is not a
+        blocked aggregator, and the job is still open (not marked expired, not
+        past its deadline, quality state active)."""
+        if not self.has_verified_direct_apply:
+            return False
+        if self.is_expired or self.quality_state not in self.QUALITY_ACTIVE_STATES:
+            return False
+        if self.deadline is not None:
+            from django.utils import timezone
+            if self.deadline < timezone.localdate():
+                return False
+        from apps.verification.models import is_blocked_domain
+        return not is_blocked_domain(self.direct_apply_url)
+
+    @property
     def offers_on_platform_apply(self) -> bool:
         """O19-8.3: apply on E-Career only for a job an employer posted here and
         keeps open (its JobPosting is published). One rule for the API gate,

@@ -97,7 +97,7 @@ describe("JobDetail apply verification (O19-8.2)", () => {
 
   it("verified with URL: says so and links only to the employer URL", async () => {
     mocks.fetchJobBySlug.mockResolvedValue(
-      job({ apply_url_verified: true, direct_apply_url: EMPLOYER, apply_url_checked_at: "2026-11-28T10:00:00Z" })
+      job({ can_apply_direct: true, apply_url_verified: true, direct_apply_url: EMPLOYER, apply_url_checked_at: "2026-11-28T10:00:00Z" })
     );
     renderPage();
     expect(await screen.findByRole("heading", { name: "Backend Engineer" })).toBeInTheDocument();
