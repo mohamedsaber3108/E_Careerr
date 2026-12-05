@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { stopAll } from "@/services/adminSources";
 import { ReasonDialog, useIsAr } from "./common";
+import SourcesAnalytics from "./SourcesAnalytics";
 import SourcesOps from "./SourcesOps";
 import SourcesRegistry from "./SourcesRegistry";
 
-type Tab = "sources" | "queue";
+type Tab = "sources" | "queue" | "analytics";
 
 export default function SourcesModule() {
   const isAr = useIsAr();
@@ -15,6 +16,7 @@ export default function SourcesModule() {
   const tabs: { id: Tab; en: string; ar: string }[] = [
     { id: "sources", en: "Sources", ar: "المصادر" },
     { id: "queue", en: "Queue and history", ar: "الطابور والسجل" },
+    { id: "analytics", en: "Analytics", ar: "التحليلات" },
   ];
 
   return (
@@ -41,6 +43,7 @@ export default function SourcesModule() {
       </div>
       {tab === "sources" && <SourcesRegistry />}
       {tab === "queue" && <SourcesOps />}
+      {tab === "analytics" && <SourcesAnalytics />}
       <ReasonDialog
         open={stopping}
         title={isAr ? "إيقاف كل الجمع" : "Stop all scraping"}
