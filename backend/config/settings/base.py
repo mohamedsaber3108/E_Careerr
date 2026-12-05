@@ -191,6 +191,8 @@ REST_FRAMEWORK = {
         # public, read-mostly legal endpoints (never to anything that
         # mutates state, which still shares the normal anon/auth budgets).
         "legal_public": "120/minute",
+        # Client product-event batches (analytics/events/).
+        "analytics_events": "60/minute",
     },
 }
 

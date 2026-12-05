@@ -7,9 +7,11 @@ from apps.analytics.views import (
     ConversionAnalyticsView,
     ActivityLogListView,
 )
+from apps.analytics.views_events import EventIngestView
 from apps.analytics.views_dashboard import AnalyticsDashboardView, UserJourneyView
 
 urlpatterns = [
+    path("events/", EventIngestView.as_view(), name="analytics-events"),
     path("stats/", AdminStatsView.as_view(), name="analytics-stats"),
     path("charts/", AdminChartsView.as_view(), name="analytics-charts"),
     path("clicks/", ClickAnalyticsView.as_view(), name="analytics-clicks"),
