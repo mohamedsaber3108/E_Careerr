@@ -36,6 +36,8 @@ PERMISSIONS: dict[str, str] = {
     "pricing.manage": "Edit plans, packages, prices and subscriptions",
     "notifications.manage": "Send broadcast notifications",
     "admin.copilot": "Use the admin AI assistant",
+    "approvals.decide": "Approve or reject requests from other staff",
+    "exports.run": "Request controlled data exports",
 }
 
 # Arabic labels for the admin UI (spec 01 requirement 2.1).
@@ -62,6 +64,8 @@ PERMISSION_LABELS_AR: dict[str, str] = {
     "pricing.manage": "تعديل الخطط والباقات والأسعار والاشتراكات",
     "notifications.manage": "إرسال إشعارات جماعية",
     "admin.copilot": "استخدام مساعد الإدارة الذكي",
+    "approvals.decide": "الموافقة على طلبات الموظفين الآخرين أو رفضها",
+    "exports.run": "طلب تصدير بيانات خاضع للرقابة",
 }
 
 _LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage")]

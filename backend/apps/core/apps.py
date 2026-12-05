@@ -17,3 +17,4 @@ class CoreConfig(AppConfig):
 
         # Spec 01 task 4: registers the cache-clearing signals for feature flags.
         from apps.core import flags  # noqa: F401
+        from apps.core import exports  # noqa: F401  (registers the large-export approval action)

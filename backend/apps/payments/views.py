@@ -140,6 +140,12 @@ class WebhookView(APIView):
             event = adapter.parse_webhook(body=request.body, headers=dict(request.headers))
         except ProviderError as e:
             # Signature invalid or unparseable — record nothing actionable.
+            from apps.core.admin_notifications import raise_notification
+
+            raise_notification(
+                category="payments", severity="high", title=f"Payment webhook rejected ({provider})",
+                body=str(e)[:300], dedupe_key=f"webhook:{provider}:rejected", entity_ref=f"provider:{provider}",
+            )
             return Response({"success": False, "message": str(e)},
                             status=status.HTTP_400_BAD_REQUEST)
 

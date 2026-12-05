@@ -43,6 +43,13 @@ from apps.core.admin_api_views import (
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
+from apps.core.admin_ops_views import (
+    ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
+    NotificationListView, NotificationSummaryView,
+)
+from apps.core.export_views import (
+    ExportDownloadView, ExportLinkView, ExportListCreateView, ExportPreviewView,
+)
 from apps.core.flag_override_views import FlagOverrideDetailView, FlagOverrideListCreateView
 from apps.core.custom_role_views import (
     CustomRoleCloneView, CustomRoleDetailView, CustomRoleListCreateView,
@@ -66,6 +73,16 @@ urlpatterns = [
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
+    path("approvals/", ApprovalListView.as_view(), name="admin-approvals"),
+    path("approvals/mine/", MyApprovalsView.as_view(), name="admin-approvals-mine"),
+    path("approvals/<int:approval_id>/decide/", ApprovalDecideView.as_view(), name="admin-approval-decide"),
+    path("notifications/", NotificationListView.as_view(), name="admin-notifications"),
+    path("notifications/summary/", NotificationSummaryView.as_view(), name="admin-notifications-summary"),
+    path("notifications/<int:notification_id>/action/", NotificationActionView.as_view(), name="admin-notification-action"),
+    path("exports/", ExportListCreateView.as_view(), name="admin-exports"),
+    path("exports/preview/", ExportPreviewView.as_view(), name="admin-exports-preview"),
+    path("exports/<int:job_id>/link/", ExportLinkView.as_view(), name="admin-export-link"),
+    path("exports/<int:job_id>/download/", ExportDownloadView.as_view(), name="admin-export-download"),
     path("users/<int:user_id>/mfa-reset/", StaffMFAResetView.as_view(), name="admin-mfa-reset"),
     path("roles/custom/", CustomRoleListCreateView.as_view(), name="admin-custom-roles"),
     path("roles/custom/<int:role_id>/", CustomRoleDetailView.as_view(), name="admin-custom-role"),
