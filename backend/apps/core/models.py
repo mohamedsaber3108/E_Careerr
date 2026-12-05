@@ -888,6 +888,21 @@ class ExportJob(models.Model):
         ordering = ["-created_at"]
 
 
+class AdminUserNote(models.Model):
+    """Spec 01 task 7: an internal note on a user, visible to staff only."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_notes")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "core_admin_user_note"
+        ordering = ["-created_at"]
+
+
 class AuditQuerySet(models.QuerySet):
     """CAR-ADM-03: audit rows are insert-only; bulk update and delete are refused."""
 

@@ -1993,6 +1993,14 @@ class AdminUserListView(generics.ListAPIView):
                 | Q(last_name__icontains=search)
             )
 
+        # Spec 01 task 7: server-side filters and ordering (saved views store these params).
+        params = self.request.query_params
+        if params.get("role"):
+            qs = qs.filter(role=params["role"])
+        if params.get("is_active") in ("true", "false"):
+            qs = qs.filter(is_active=params["is_active"] == "true")
+        if params.get("ordering") in ("date_joined", "-date_joined", "last_login", "-last_login", "email", "-email"):
+            qs = qs.order_by(params["ordering"])
         return qs
 
 

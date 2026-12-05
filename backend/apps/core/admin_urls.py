@@ -43,6 +43,11 @@ from apps.core.admin_api_views import (
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
+from apps.core.admin_user_views import (
+    AdminUserDetailView, AdminUserFeatureGrantEndView, AdminUserFeatureGrantView, AdminUserNoteView,
+    AdminUserPasswordResetView, AdminUserPlanEndView, AdminUserPlanView, AdminUserReactivateView,
+    AdminUserSuspendView,
+)
 from apps.core.admin_ops_views import (
     ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
     NotificationListView, NotificationSummaryView,
@@ -73,6 +78,15 @@ urlpatterns = [
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
+    path("users/<int:user_id>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
+    path("users/<int:user_id>/suspend/", AdminUserSuspendView.as_view(), name="admin-user-suspend"),
+    path("users/<int:user_id>/reactivate/", AdminUserReactivateView.as_view(), name="admin-user-reactivate"),
+    path("users/<int:user_id>/password-reset/", AdminUserPasswordResetView.as_view(), name="admin-user-pwreset"),
+    path("users/<int:user_id>/notes/", AdminUserNoteView.as_view(), name="admin-user-notes"),
+    path("users/<int:user_id>/plan/", AdminUserPlanView.as_view(), name="admin-user-plan"),
+    path("users/<int:user_id>/plan/<uuid:sub_uuid>/", AdminUserPlanEndView.as_view(), name="admin-user-plan-end"),
+    path("users/<int:user_id>/feature-grants/", AdminUserFeatureGrantView.as_view(), name="admin-user-grants"),
+    path("users/<int:user_id>/feature-grants/<int:override_id>/", AdminUserFeatureGrantEndView.as_view(), name="admin-user-grant-end"),
     path("approvals/", ApprovalListView.as_view(), name="admin-approvals"),
     path("approvals/mine/", MyApprovalsView.as_view(), name="admin-approvals-mine"),
     path("approvals/<int:approval_id>/decide/", ApprovalDecideView.as_view(), name="admin-approval-decide"),
