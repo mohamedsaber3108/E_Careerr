@@ -101,6 +101,29 @@ def _lapsed(op, value, now):
     return q if value else ~q
 
 
+def _abandoned_cv(op, value, now):
+    """Has a CV that was last touched more than N days ago, never exported, and no CV touched since."""
+    from apps.resume.models import Resume
+
+    cutoff = now - timedelta(days=value)
+    stale = Resume.objects.filter(updated_at__lt=cutoff, exports__isnull=True).values("user_id")
+    exported = Resume.objects.filter(exports__isnull=False).values("user_id")
+    recent = Resume.objects.filter(updated_at__gte=cutoff).values("user_id")
+    return Q(pk__in=stale) & ~Q(pk__in=exported) & ~Q(pk__in=recent)
+
+
+def _failed_renewal(op, value, now):
+    """Held a plan, had a payment fail in the last N days, and has no successful payment since then."""
+    from apps.core.models import UserSubscription
+    from apps.payments.models import Payment
+
+    since = now - timedelta(days=value)
+    failed = Payment.objects.filter(status="failed", created_at__gte=since).values("order__user_id")
+    paid = Payment.objects.filter(status="succeeded", created_at__gte=since).values("order__user_id")
+    ever_subscribed = UserSubscription.objects.values("user_id")
+    return Q(pk__in=failed) & Q(pk__in=ever_subscribed) & ~Q(pk__in=paid)
+
+
 def _event_count(op, value, now):
     from apps.events.models import EventLog
 
@@ -130,6 +153,8 @@ FIELDS = {
     "has_plan": ({"is"}, _bool, _has_plan, "Holds an active or trial plan"),
     "plan": ({"is"}, _plan_name_check, _plan_name, "On plan"),
     "lapsed_payer": ({"is"}, _bool, _lapsed, "Lapsed payer"),
+    "abandoned_cv": ({"older"}, _days, _abandoned_cv, "Abandoned CV (days since last edit)"),
+    "failed_renewal": ({"within"}, _days, _failed_renewal, "Failed payment (days)"),
     "event": ({"at_least"}, _event, _event_count, "Did event"),
 }
 

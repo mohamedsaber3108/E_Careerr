@@ -254,3 +254,128 @@ class ReportRunView(APIView):
         sent = reports.deliver(r)
         record(request=request, action="analytics.report.send", target=f"report:{r.pk}", after={"sent": sent})
         return _ok({"sent": sent, "status": r.last_status})
+
+
+# ── win-back (task 5) ─────────────────────────────────────────────────────
+# Needs the `winback` switch (OFF by default) on top of the analytics routes' permissions.
+# Reading needs reports.view. Writing needs notifications.manage, the same permission that gates broadcasts.
+
+from apps.analytics import winback  # noqa: E402
+from apps.analytics.models import WinbackDraft  # noqa: E402
+from apps.core import approvals  # noqa: E402
+from apps.core.audit import AuditWriteFailed  # noqa: E402
+from apps.core.models import ApprovalRequest  # noqa: E402
+from apps.core.role_views import _audit_down  # noqa: E402
+
+WINBACK_FLAG = "winback"
+
+
+def _wb_perms(code: str):
+    return [rbac.HasAdminPermission(code), FeatureEnabled(WINBACK_FLAG, default=False)]
+
+
+def _approval(draft: WinbackDraft):
+    return ApprovalRequest.objects.filter(pk=draft.approval_id).first() if draft.approval_id else None
+
+
+def _draft_row(d: WinbackDraft, with_results=False) -> dict:
+    appr = _approval(d)
+    row = {"id": d.pk, "kind": d.kind, "state": winback.state_of(d, appr), "editable": winback.editable(d, appr),
+           "subject_en": d.subject_en, "body_en": d.body_en, "subject_ar": d.subject_ar, "body_ar": d.body_ar,
+           "approval_id": d.approval_id, "audience_size": d.audience_size, "holdout_share": d.holdout_share,
+           "ai_model": d.ai_model, "created_at": d.created_at.isoformat(),
+           "approved_at": d.approved_at.isoformat() if d.approved_at else None}
+    if with_results:
+        row["results"] = winback.results(d)
+    return row
+
+
+def _wb_error(exc: winback.WinbackError):
+    http = status.HTTP_503_SERVICE_UNAVAILABLE if exc.code == "ai_unavailable" else status.HTTP_400_BAD_REQUEST
+    msg = {"ai_unavailable": "The AI service is not available right now. Nothing was drafted.",
+           "offer_not_allowed": "Win-back messages are reminders and help only. Remove any discount, price or offer.",
+           "link_not_allowed": "Do not put links or addresses in the text. The platform adds them."}.get(
+        exc.code, "The message could not be saved.")
+    return _fail(msg, exc.code, http, exc.detail or None)
+
+
+class WinbackOverviewView(APIView):
+    permission_classes = _wb_perms("reports.view")
+
+    def get(self, request):
+        counts = winback.overview_counts()
+        return _ok({"settings": winback.settings_view(), "kinds": winback.KINDS, **counts,
+                    "drafts": [_draft_row(d) for d in WinbackDraft.objects.all()[:100]]})
+
+
+class WinbackDraftCreateView(APIView):
+    permission_classes = _wb_perms("notifications.manage")
+
+    def post(self, request):
+        kind = str(_body(request).get("kind") or "")
+        try:
+            draft = winback.generate_draft(kind, request.user)
+        except winback.WinbackError as exc:
+            return _wb_error(exc)
+        record(request=request, action="analytics.winback.draft", target=f"winback:{draft.pk} {kind}")
+        return _ok(_draft_row(draft), status.HTTP_201_CREATED)
+
+
+class WinbackDraftDetailView(APIView):
+    def get_permissions(self):
+        return [p() for p in _wb_perms("reports.view" if self.request.method == "GET" else "notifications.manage")]
+
+    def get(self, request, draft_id):
+        d = WinbackDraft.objects.filter(pk=draft_id).first()
+        if d is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        return _ok(_draft_row(d, with_results=True))
+
+    def put(self, request, draft_id):
+        with transaction.atomic():
+            d = WinbackDraft.objects.select_for_update().filter(pk=draft_id).first()
+            if d is None:
+                return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+            if not winback.editable(d, _approval(d)):
+                return _fail("Only a draft can be edited.", "not_editable", status.HTTP_409_CONFLICT)
+            body = _body(request)
+            try:
+                fields = winback.clean_text({k: body.get(k, getattr(d, k)) for k in
+                                             ("subject_en", "body_en", "subject_ar", "body_ar")})
+            except winback.WinbackError as exc:
+                return _wb_error(exc)
+            for k, v in fields.items():
+                setattr(d, k, v)
+            d.status, d.approval_id = "draft", None
+            d.save()
+        record(request=request, action="analytics.winback.edit", target=f"winback:{d.pk}")
+        return _ok(_draft_row(d))
+
+
+class WinbackDraftSubmitView(APIView):
+    """Send the draft to the approvals queue. A second staff member decides there."""
+
+    permission_classes = _wb_perms("notifications.manage")
+
+    def post(self, request, draft_id):
+        try:
+            with transaction.atomic():
+                d = WinbackDraft.objects.select_for_update().filter(pk=draft_id).first()
+                if d is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                if not winback.editable(d, _approval(d)):
+                    return _fail("This draft was already submitted.", "not_editable", status.HTTP_409_CONFLICT)
+                size = len(winback.audience(d.kind))
+                if size == 0:
+                    return _fail("Nobody can be messaged in this group right now.", "empty_audience",
+                                 status.HTTP_409_CONFLICT)
+                req = approvals.create_request(
+                    user=request.user, action=winback.ACTION, payload={"draft_id": d.pk}, request=request,
+                    summary=f"Win-back reminder ({d.kind}): about {size} users, {int(winback.holdout_share() * 100)}% held out")
+                d.status, d.approval_id = "pending", req.pk
+                d.save(update_fields=["status", "approval_id"])
+        except AuditWriteFailed:
+            return _audit_down()
+        except approvals.ApprovalError as exc:
+            return _fail(str(exc), exc.code, status.HTTP_403_FORBIDDEN)
+        return _ok(_draft_row(d), status.HTTP_201_CREATED)
