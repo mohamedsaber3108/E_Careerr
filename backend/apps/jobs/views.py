@@ -15,6 +15,7 @@ from apps.jobs.serializers import (
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
 from apps.jobs.filters import JobFilter
+from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.pagination import StandardPagination
 from apps.events.emitter import emit
@@ -512,8 +513,7 @@ class JobListView(generics.ListCreateAPIView):
         # and the job list page were silently out of sync. Job.objects.visible()
         # is the single authoritative filter, already used by search/matching.
         qs = (
-            Job.objects.visible()
-            .exclude(is_expired=True)
+            public_visible_jobs()
             .select_related("company", "source")
             .prefetch_related("tags", "saves")
         )
