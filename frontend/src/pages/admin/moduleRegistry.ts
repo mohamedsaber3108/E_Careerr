@@ -1,0 +1,81 @@
+import type { ComponentType } from "react";
+import type { AdminMe } from "@/services/adminPlane";
+
+/**
+ * Admin console module registry (spec 01 task 5, rule 12-admin-frontend).
+ * A module is shown only when ALL three hold:
+ *  1. its feature switch is on (when the module names one),
+ *  2. the signed-in staff user holds its view permission,
+ *  3. its backend health probe has not failed.
+ * A probe that has not answered yet counts as healthy, so the menu does not flicker.
+ */
+export type Health = "ok" | "down" | "unknown";
+
+export interface AdminModuleDef {
+  id: string;
+  labelEn: string;
+  labelAr: string;
+  /** permission code from apps/core/rbac.py */
+  permission: string;
+  /** optional global switch key (FeatureFlag.key) */
+  flag?: string;
+  /** a cheap GET that proves the module's backend answers */
+  healthPath?: string;
+  /** lazy component for the module body */
+  load: () => Promise<{ default: ComponentType }>;
+}
+
+export type HiddenReason = "flag_off" | "no_permission" | "unhealthy";
+
+export interface Visibility {
+  visible: AdminModuleDef[];
+  hidden: { id: string; reason: HiddenReason }[];
+}
+
+export function visibleModules(
+  defs: AdminModuleDef[],
+  me: Pick<AdminMe, "permissions" | "flags"> | null,
+  health: Record<string, Health> = {},
+): Visibility {
+  const visible: AdminModuleDef[] = [];
+  const hidden: Visibility["hidden"] = [];
+  for (const m of defs) {
+    if (!me || !me.permissions.includes(m.permission)) {
+      hidden.push({ id: m.id, reason: "no_permission" });
+    } else if (m.flag && me.flags[m.flag] === false) {
+      hidden.push({ id: m.id, reason: "flag_off" });
+    } else if (health[m.id] === "down") {
+      hidden.push({ id: m.id, reason: "unhealthy" });
+    } else {
+      visible.push(m);
+    }
+  }
+  return { visible, hidden };
+}
+
+export const MODULES: AdminModuleDef[] = [
+  {
+    id: "users", labelEn: "Users", labelAr: "المستخدمون", permission: "users.view",
+    healthPath: "/admin-api/users/?page_size=1", load: () => import("./modules/UsersModule"),
+  },
+  {
+    id: "approvals", labelEn: "Approvals", labelAr: "الموافقات", permission: "approvals.decide",
+    healthPath: "/admin-api/approvals/?status=pending", load: () => import("./modules/ApprovalsModule"),
+  },
+  {
+    id: "notifications", labelEn: "Alerts", labelAr: "التنبيهات", permission: "system.health",
+    healthPath: "/admin-api/notifications/summary/", load: () => import("./modules/NotificationsModule"),
+  },
+  {
+    id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
+    healthPath: "/admin-api/feature-flags/", load: () => import("./modules/SwitchesModule"),
+  },
+  {
+    id: "roles", labelEn: "Staff roles", labelAr: "أدوار الموظفين", permission: "roles.view",
+    healthPath: "/admin-api/roles/custom/", load: () => import("./modules/RolesModule"),
+  },
+  {
+    id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
+    healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
+  },
+];
