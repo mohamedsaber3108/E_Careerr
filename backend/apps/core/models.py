@@ -421,6 +421,46 @@ class FeatureFlag(UUIDModel):
         return True
 
 
+class FeatureOverride(models.Model):
+    """Spec 01 task 4: switch one feature on or off for one scope.
+
+    The global switch is FeatureFlag.is_enabled and it is the kill switch: when
+    it is off the feature is off for everybody. An override can switch the
+    feature OFF for a scope at any time, or ON for a scope while the global
+    switch is on. Order: user, company, plan, audience.
+    """
+
+    SCOPE_USER = "user"
+    SCOPE_COMPANY = "company"
+    SCOPE_PLAN = "plan"
+    SCOPE_AUDIENCE = "audience"
+    SCOPE_CHOICES = [
+        (SCOPE_USER, "User"), (SCOPE_COMPANY, "Company"), (SCOPE_PLAN, "Plan"), (SCOPE_AUDIENCE, "Audience"),
+    ]
+
+    flag = models.ForeignKey(FeatureFlag, on_delete=models.CASCADE, related_name="overrides")
+    scope_type = models.CharField(max_length=10, choices=SCOPE_CHOICES)
+    scope_id = models.CharField(max_length=64, help_text="User id, company uuid, plan key, or audience name")
+    enabled = models.BooleanField()
+    reason = models.CharField(max_length=300, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "core_feature_override"
+        constraints = [
+            models.UniqueConstraint(fields=["flag", "scope_type", "scope_id"], name="core_flag_override_unique"),
+        ]
+        ordering = ["flag_id", "scope_type", "scope_id"]
+
+    def __str__(self):
+        return f"{self.flag.key} {self.scope_type}:{self.scope_id} -> {'on' if self.enabled else 'off'}"
+
+
 # ============================================================================
 # GitHub Integration (Week 13)
 # ============================================================================

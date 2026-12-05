@@ -40,6 +40,13 @@ def scrape_all_sources(self):
     Master scraping task - runs all active sources.
     Called by Celery Beat every 6 hours.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        import logging
+
+        logging.getLogger(__name__).warning("scrape_all_sources skipped: feature 'scraping' is switched off")
+        return {"skipped": "feature_disabled"}
     start_time = timezone.now()
     total_found = 0
     total_added = 0
@@ -584,6 +591,10 @@ def scrape_single_source(source_id: str):
     Scrape a single source by ID.
     Useful for manual testing or on-demand scraping.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         source = Source.objects.get(id=source_id)
     except Source.DoesNotExist:

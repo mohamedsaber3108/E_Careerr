@@ -14,3 +14,6 @@ class CoreConfig(AppConfig):
         from django.contrib import admin
         from apps.core.rbac import admin_site_has_permission
         admin.site.has_permission = admin_site_has_permission
+
+        # Spec 01 task 4: registers the cache-clearing signals for feature flags.
+        from apps.core import flags  # noqa: F401

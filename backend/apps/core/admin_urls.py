@@ -43,6 +43,7 @@ from apps.core.admin_api_views import (
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
+from apps.core.flag_override_views import FlagOverrideDetailView, FlagOverrideListCreateView
 from apps.core.custom_role_views import (
     CustomRoleCloneView, CustomRoleDetailView, CustomRoleListCreateView,
     CustomRolePreviewView, PermissionHoldersView,
@@ -57,6 +58,8 @@ urlpatterns = [
     # Existing routes
     path("feature-flags/", FeatureFlagListView.as_view(), name="feature-flags-list"),
     path("feature-flags/<uuid:uuid>/", FeatureFlagDetailView.as_view(), name="feature-flags-detail"),
+    path("feature-flags/<uuid:uuid>/overrides/", FlagOverrideListCreateView.as_view(), name="feature-flag-overrides"),
+    path("feature-flags/<uuid:uuid>/overrides/<int:override_id>/", FlagOverrideDetailView.as_view(), name="feature-flag-override"),
     path("activity-logs/", ActivityLogListView.as_view(), name="activity-logs-list"),
     path("media/", MediaListView.as_view(), name="media-list"),
     path("media/<uuid:uuid>/", MediaDetailView.as_view(), name="media-detail"),

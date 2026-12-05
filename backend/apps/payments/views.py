@@ -15,6 +15,7 @@ from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from apps.core.flags import FeatureEnabled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -38,7 +39,7 @@ class PackageListView(generics.ListAPIView):
 
 class CheckoutView(APIView):
     """Create an order for a package and start a provider checkout session."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("checkout")]
 
     def post(self, request):
         package_slug = request.data.get("package")

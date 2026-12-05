@@ -9,6 +9,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 from apps.career.models import CareerProfile
@@ -296,7 +297,7 @@ class JobMatchViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("recommendations")])
 def get_job_recommendations(request):
     """GET /api/recommendations/?limit=20&min_score=60"""
     try:

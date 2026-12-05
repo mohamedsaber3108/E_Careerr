@@ -15,6 +15,7 @@ from django.db.models import Count, Q, Value, CharField
 from datetime import timedelta
 
 from apps.accounts.mfa import RequiresStepUp
+from apps.core.flags import FeatureEnabled
 from apps.core.permissions import IsAdminRole
 from apps.core.rbac import HasAdminPermission
 from apps.core.models import ActivityLog, PipelineHealth
@@ -1431,7 +1432,7 @@ class AdminCopilotChatView(APIView):
     Wraps a pydantic-ai admin-scoped agent.
     """
 
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsAdminRole, FeatureEnabled("admin_agent")]
 
     def post(self, request):
         message = request.data.get("message", "").strip()

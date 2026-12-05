@@ -29,6 +29,15 @@ class RashidConsumer(AsyncWebsocketConsumer):
             await self.close()
             return
 
+        # Spec 01 task 4: the Rashid kill switch also closes live chat sockets.
+        from apps.core.flags import is_enabled
+
+        enabled = await database_sync_to_async(is_enabled)("rashid", user=self.user)
+        if not enabled:
+            logger.info("Rashid WebSocket refused: feature 'rashid' is switched off")
+            await self.close(code=4403)
+            return
+
         # Get or create conversation
         self.conversation_id = self.scope['url_route']['kwargs'].get('conversation_id')
         self.conversation = None
