@@ -79,6 +79,10 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/ai-config/", load: () => import("./modules/AiConfigModule"),
   },
   {
+    id: "rashid-kb", labelEn: "Rashid knowledge", labelAr: "معرفة رشيد", permission: "content.review",
+    healthPath: "/rashid/admin/knowledge/", load: () => import("./modules/KnowledgeModule"),
+  },
+  {
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
   },
