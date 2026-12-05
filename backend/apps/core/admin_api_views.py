@@ -15,6 +15,7 @@ from django.db.models import Count, Q, Value, CharField
 from datetime import timedelta
 
 from apps.core.permissions import IsAdminRole
+from apps.core.rbac import HasAdminPermission
 from apps.core.models import ActivityLog, PipelineHealth
 from apps.core.pagination import StandardPagination
 
@@ -595,9 +596,10 @@ class SourceControlView(APIView):
     """
     Control a scraper Source: start, stop, pause, run_now.
     POST with { "action": "start" | "stop" | "pause" | "run_now" }.
+    O19-11.4: needs sources.manage (Admin, Super Admin, Source Manager).
     """
 
-    permission_classes = [IsAdminRole]
+    permission_classes = [HasAdminPermission("sources.manage")]
     VALID_ACTIONS = {"start", "stop", "pause", "run_now", "rediscover"}
 
     def post(self, request, source_uuid):

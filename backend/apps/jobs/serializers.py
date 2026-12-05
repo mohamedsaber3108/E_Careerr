@@ -50,6 +50,16 @@ class SourceSerializer(serializers.ModelSerializer):
         ]
 
 
+class PublicSourceSerializer(serializers.ModelSerializer):
+    """O19-11.4: what anyone may see about a source. Scraper health, run
+    counts, errors and rate limits stay with sources.manage (SourceSerializer)."""
+
+    class Meta:
+        model = Source
+        fields = ["id", "uuid", "name", "slug", "url", "logo_url", "type", "is_active"]
+        read_only_fields = fields
+
+
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
@@ -163,10 +173,15 @@ class JobDetailSerializer(serializers.ModelSerializer):
     def get_status(self, obj):
         return _public_status(obj)
 
+    def get_also_on_sources(self, obj):
+        # Only active sources; filtered in Python so the view's prefetch is reused.
+        active = [s for s in obj.also_on_sources.all() if s.is_active]
+        return PublicSourceSerializer(active, many=True, context=self.context).data
+
     company = CompanySerializer(read_only=True)
-    source = SourceSerializer(read_only=True)
+    source = PublicSourceSerializer(read_only=True)  # O19-11.4: no scraper health on public jobs
     tags = TagSerializer(many=True, read_only=True)
-    also_on_sources = SourceSerializer(many=True, read_only=True)
+    also_on_sources = serializers.SerializerMethodField()
     is_saved = serializers.SerializerMethodField()
     match_score = serializers.SerializerMethodField()
     match_breakdown = serializers.SerializerMethodField()
