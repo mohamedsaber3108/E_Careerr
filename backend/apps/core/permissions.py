@@ -180,3 +180,35 @@ class IsOwnerOrAdmin(BasePermission):
         if owner is None:
             owner = obj  # The object IS the user
         return owner == request.user
+
+
+class StaffDocsAccess(BasePermission):
+    """The OpenAPI schema and its viewers.
+
+    Open while DEBUG is on (local work). With DEBUG off they are for staff only: a signed-in user who holds an
+    admin role and passes the MFA gate. Everyone else gets 401 or 403, so the API map is not public.
+
+    NOTE (intended): the Swagger and Redoc pages cannot sign in, because the app uses JWT in an Authorization
+    header and a browser address bar sends none. So with DEBUG off the HTML pages answer 401 in a browser. Staff
+    read the machine-readable schema with a tool: `GET /api/schema/?format=json` with `Authorization: Bearer <token>`,
+    or through the staff-only /api-docs page of the web app, which sends the token itself.
+    """
+
+    message = "API documentation is for staff."
+
+    def has_permission(self, request, view):
+        from django.conf import settings
+
+        if settings.DEBUG:
+            return True
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        from apps.accounts import mfa
+        from apps.core import rbac
+
+        reason = mfa.mfa_block_reason(request)
+        if reason:
+            self.message = {"code": reason, "detail": "Multi-factor sign-in is required for staff."}
+            return False
+        return bool(rbac.user_roles(user))

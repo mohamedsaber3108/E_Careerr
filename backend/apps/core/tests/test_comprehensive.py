@@ -258,9 +258,15 @@ class DocumentationTests(TestCase):
         # This test verifies that drf-spectacular is configured
         from django.urls import reverse
         
-        # Check that schema endpoint exists
-        response = self.client.get('/api/schema/')
-        self.assertEqual(response.status_code, 200)
+        # The schema is staff-only (owner decision, phase 00): anonymous gets 401/403,
+        # a signed-in admin gets the schema.
+        self.assertIn(self.client.get('/api/schema/').status_code, (401, 403))
+        from rest_framework.test import APIClient
+        from django.contrib.auth import get_user_model
+        admin = get_user_model().objects.create_user(email='schema-admin@example.test', password=None, role='admin')
+        c = APIClient()
+        c.force_authenticate(admin)
+        self.assertEqual(c.get('/api/schema/').status_code, 200)
     
     def test_api_versioning(self):
         """Test API versioning."""
