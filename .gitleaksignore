@@ -1,0 +1,28 @@
+# Gitleaks false positives found in git history (PR 74 r4).
+# Format: commit:file:rule:line. Each entry has its reason above it.
+
+# backend/apps/intelligence/tests_evidence_citations.py:52 - test-only password in a create_user call (throwaway test DB), not a secret.
+8a1ae2b1234d3033c7a894d824acfad79976c2cc:backend/apps/intelligence/tests_evidence_citations.py:generic-api-key:52
+# backend/apps/intelligence/tests_evidence_citations.py:133 - test-only password in a create_user call (throwaway test DB), not a secret.
+8a1ae2b1234d3033c7a894d824acfad79976c2cc:backend/apps/intelligence/tests_evidence_citations.py:generic-api-key:133
+
+# backend/apps/intelligence/tests_tool_registry.py:126 - test-only password in a create_user call (throwaway test DB), not a secret.
+85267f8045b000283060a0bc625e77e375f477a6:backend/apps/intelligence/tests_tool_registry.py:generic-api-key:126
+# backend/apps/intelligence/tests_tool_registry.py:127 - test-only password in a create_user call (throwaway test DB), not a secret.
+85267f8045b000283060a0bc625e77e375f477a6:backend/apps/intelligence/tests_tool_registry.py:generic-api-key:127
+
+# backend/apps/intelligence/tests_tools_endpoint.py:19 - test-only password in a create_user call (throwaway test DB), not a secret.
+0e4d76c3f6af4df98fe1e3acc0b5c290f16b48de:backend/apps/intelligence/tests_tools_endpoint.py:generic-api-key:19
+
+# COMPLETION_SUMMARY.md:231 - curl example against localhost, no credential in it.
+7e8dc05474614fc81403ca78c694b7013aa161cb:COMPLETION_SUMMARY.md:curl-auth-header:231
+
+# DEPLOYMENT_RUNBOOK.md:161 - doc placeholder "Authorization: Token your-token", not a real credential.
+f763aaf5933f42fd9c5eb8323c947aa54f671762:DEPLOYMENT_RUNBOOK.md:curl-auth-header:161
+
+# PROJECT_AUDIT.md:396 - curl example against localhost health URL, no credential on this line.
+1435f7808980fe42a2bf08a93f792a1bc9edab3e:PROJECT_AUDIT.md:curl-auth-header:396
+
+# READY_FOR_PHASE_1A.md: old sample FIELD_ENCRYPTION_KEY, not the prod key; checked by the owner on 2026-12-05 by hash compare
+8449a4468e5f862c3bd911fe798fb8b114e64396:READY_FOR_PHASE_1A.md:generic-api-key:16
+8449a4468e5f862c3bd911fe798fb8b114e64396:READY_FOR_PHASE_1A.md:generic-api-key:207
