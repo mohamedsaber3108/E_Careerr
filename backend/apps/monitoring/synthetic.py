@@ -4,6 +4,7 @@ Synthetic checks only ever call the site's own host (FRONTEND_URL host or an
 ALLOWED_HOSTS entry). The direct-link sample calls employer URLs with GET
 only, through safe_fetch (SSRF-guarded), with per-host politeness.
 """
+import hashlib
 import logging
 import time
 from urllib.parse import urlparse
@@ -16,9 +17,19 @@ DEFAULT_CHECK_PATHS = ['/health/', '/api/v1/jobs/?page_size=1', '/']
 
 
 def notify_ops(summary: str) -> None:
-    """Ops notification hook. Logs only; no admin notification model exists
-    on this branch. Extend here (email/Slack/admin notification) later."""
+    """Ops notification hook: logs and raises one deduped admin alert (category
+    "health"). Callers only call it on a state change, so this does not spam."""
     logger.warning("OPS NOTIFY: %s", summary)
+    from apps.core.admin_notifications import raise_notification
+
+    # The first words name the check and its state; the same state of the same check dedupes.
+    raise_notification(
+        category="health", severity="high" if "FAILED" in summary or "only" in summary else "info",
+        title=summary[:200], body=summary,
+        dedupe_key=("synthetic:direct_link_sample" if summary.startswith("Direct-link sample")
+                    else "synthetic:" + hashlib.sha1(summary.split(" got ")[0].encode()).hexdigest()[:24]),
+        entity_ref="synthetic",
+    )
 
 
 def own_hosts() -> set:
