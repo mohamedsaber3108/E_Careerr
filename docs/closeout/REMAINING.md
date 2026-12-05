@@ -28,6 +28,7 @@ Nothing here was built or changed by this closeout. "Merged" means into `origin/
 | F10: dead-URL email imports a model that does not exist | owner decision | P3 | S | Owner says who should get the email. PR 23 fixed the link only. |
 | Dockerfile `playwright install chromium` | not built | P3 | S | Owner decides image size. |
 | Rotate the AWS key found in old history (SEC-16, Q9) | blocked | P1 | S | Owner rotates. |
+| Quick-apply endpoints return str(e) to the client on an internal error (employers/views.py, the 500 branch of quick_apply_prepare and quick_apply_record) | not built | P2 | S | Return a fixed message and log the exception. Found by the PR 81 judge. Not part of PR 81. |
 | Counsel review of 13 draft legal policies (SEC-17, Q12) | blocked | P2 | M | Owner or counsel. |
 | Payment provider, merchant setup, prices, monetisation, ads, WhatsApp/SMS, gateway terms (ADM-14, ADM-15, FT-09, 10, 11, 17, 19, SHC-18, SEC-25) | blocked | P2 | L | Owner decides and signs. Code for card checkout is merged behind the flag. |
 | SSO choice (Cognito or Keycloak) and what depends on it (SHC-11, 12, FT-16, AI-19, ADM-25) | blocked | P2 | L | Owner picks. |

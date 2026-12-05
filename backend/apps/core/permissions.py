@@ -187,6 +187,11 @@ class StaffDocsAccess(BasePermission):
 
     Open while DEBUG is on (local work). With DEBUG off they are for staff only: a signed-in user who holds an
     admin role and passes the MFA gate. Everyone else gets 401 or 403, so the API map is not public.
+
+    NOTE (intended): the Swagger and Redoc pages cannot sign in, because the app uses JWT in an Authorization
+    header and a browser address bar sends none. So with DEBUG off the HTML pages answer 401 in a browser. Staff
+    read the machine-readable schema with a tool: `GET /api/schema/?format=json` with `Authorization: Bearer <token>`,
+    or through the staff-only /api-docs page of the web app, which sends the token itself.
     """
 
     message = "API documentation is for staff."

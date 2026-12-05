@@ -1008,14 +1008,14 @@
       "nameAr": "وثائق الواجهة البرمجية",
       "descriptionEn": "Interactive OpenAPI 3.0 reference for the USAM Careers API.",
       "descriptionAr": "مرجع تفاعلي بمعيار OpenAPI 3.0 لواجهة USAM البرمجية.",
-      "audience": "Everyone (any signed-in account)",
+      "audience": "Staff only (admin role, two-step sign-in)",
       "navigationCategory": "platform",
       "publicOverviewUrl": null,
       "directApplicationUrl": "https://jobs.usamif.com/api-docs",
       "relativePath": "/api-docs",
       "access": {
-        "level": "public",
-        "requirement": "None — publicly accessible"
+        "level": "staff",
+        "requirement": "Staff sign-in with MFA; schema read from /api/schema/ with the access token. The public /openapi.yaml was removed."
       },
       "status": "live",
       "relatedFeatures": [],
