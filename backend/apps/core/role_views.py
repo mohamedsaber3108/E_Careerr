@@ -43,6 +43,10 @@ class _AuditWriteFailed(Exception):
     pass
 
 
+class _AlreadyGone(Exception):
+    pass
+
+
 def _audited(**kwargs):
     """record() never raises; here a missing row must undo the change."""
     if record(**kwargs) is None:
@@ -134,9 +138,14 @@ class AdminRoleAssignmentCreateView(APIView):
         if target is None:
             return _fail("No active user with this id.", "bad_user", status.HTTP_400_BAD_REQUEST, "user_id")
 
-        before = sorted(rbac.user_roles(target))
         try:
             with transaction.atomic():
+                # Lock the target so "before" is read in the same transaction as the write.
+                # The unique (user, role) constraint decides a race: the loser gets IntegrityError.
+                target = User.objects.select_for_update().filter(pk=target.pk, is_active=True).first()
+                if target is None:
+                    return _fail("No active user with this id.", "bad_user", status.HTTP_400_BAD_REQUEST, "user_id")
+                before = sorted(rbac.user_roles(target))
                 a = AdminRoleAssignment.objects.create(
                     user=target, role=role, granted_by=request.user, reason=reason[:300]
                 )
@@ -166,14 +175,20 @@ class AdminRoleAssignmentDetailView(APIView):
                    result="denied", status_code=403, reason="self_change_blocked")
             return _fail("You cannot change your own roles.", "self_escalation_blocked", status.HTTP_403_FORBIDDEN)
         target = a.user
-        before = sorted(rbac.user_roles(target))
         role = a.role
         try:
             with transaction.atomic():
-                a.delete()
+                get_user_model().objects.select_for_update().filter(pk=target.pk).first()
+                before = sorted(rbac.user_roles(target))
+                # Delete by pk and count: only one of two racing revokes sees 1.
+                deleted, _ = AdminRoleAssignment.objects.filter(pk=a.pk).delete()
+                if deleted != 1:
+                    raise _AlreadyGone
                 _audited(request=request, action="roles.revoke", target=f"user:{target.pk} role:{role}",
                          result="allowed", status_code=200, reason=reason[:500],
                          before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
+        except _AlreadyGone:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         except _AuditWriteFailed:
             return _audit_down()
         return _ok({"id": assignment_id, "user_id": target.pk, "role": role})

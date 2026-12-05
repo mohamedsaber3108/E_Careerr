@@ -1,6 +1,11 @@
 """CAR-ADM-02 step 2 / O19-11.2: role assignment API, self-escalation block, audit rows."""
+import threading
+import unittest
+
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import connection, connections
+from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
 from apps.core import rbac
@@ -163,6 +168,49 @@ def test_anonymous_refused(target):
 def test_non_object_body_is_400_not_500(boss):
     resp = _client(boss).post(ASSIGN, [1, 2], format="json")
     assert resp.status_code == 400
+
+
+@unittest.skipIf(connection.vendor == "sqlite", "needs a database with row locks and real concurrent connections")
+class ParallelRoleChangeTests(TransactionTestCase):
+    """Two requests at once: the database decides, exactly one wins."""
+
+    def setUp(self):
+        self.boss = _user("adm02-par-boss@example.test", superuser=True)
+        self.boss2 = _user("adm02-par-boss2@example.test", superuser=True)
+        self.target = _user("adm02-par-target@example.test")
+
+    def _race(self, make_call):
+        barrier = threading.Barrier(2)
+        results = []
+
+        def run(actor):
+            try:
+                client = _client(actor)
+                barrier.wait(timeout=10)
+                results.append(make_call(client).status_code)
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=run, args=(a,)) for a in (self.boss, self.boss2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        return sorted(results)
+
+    def test_parallel_grant_one_201_one_409_one_row(self):
+        body = {"user_id": self.target.pk, "role": "analyst", "reason": "race"}
+        codes = self._race(lambda c: c.post(ASSIGN, body, format="json"))
+        assert codes == [201, 409]
+        assert AdminRoleAssignment.objects.filter(user=self.target, role="analyst").count() == 1
+        assert AuditEvent.objects.filter(action="roles.grant", result="allowed").count() == 1
+
+    def test_parallel_revoke_one_200_one_404_one_audit_row(self):
+        a = AdminRoleAssignment.objects.create(user=self.target, role="analyst", granted_by=self.boss)
+        codes = self._race(lambda c: c.delete(f"{ASSIGN}{a.pk}/", {"reason": "race"}, format="json"))
+        assert codes == [200, 404]
+        assert not AdminRoleAssignment.objects.filter(pk=a.pk).exists()
+        assert AuditEvent.objects.filter(action="roles.revoke", result="allowed").count() == 1
 
 
 def test_no_grantable_role_can_manage_roles():
