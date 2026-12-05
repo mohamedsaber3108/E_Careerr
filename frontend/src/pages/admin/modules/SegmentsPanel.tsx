@@ -9,7 +9,7 @@ import { StateBox, errorText, useIsAr, when } from "./common";
 
 const EMPTY: SegmentDefinition = { match: "all", rules: [], exclude: [] };
 const BOOL_FIELDS = new Set(["never_signed_in", "has_plan", "lapsed_payer"]);
-const NUM_FIELDS = new Set(["signed_up", "last_login"]);
+const NUM_FIELDS = new Set(["signed_up", "last_login", "abandoned_cv", "failed_renewal"]);
 
 /** Turn the text typed in a rule row into the value the API expects. */
 export function ruleValue(field: string, raw: string): unknown {

@@ -352,3 +352,6 @@ def test_overview_lists_settings_counts_and_drafts():
     assert data["settings"]["max_messages_per_user"] == 1 and data["settings"]["cap_days"] == 30
     assert data["settings"]["holdout_share"] == 0.1
     assert data["counts"]["inactive_candidates"] == 1 and data["counted_at"]
+    WinbackDraft.objects.create(kind="inactive_candidates", status="done", approved_at=timezone.now(), **GOOD)
+    drafts = c.get(BASE).json()["data"]["drafts"]
+    assert drafts[0]["results"]["measured"] is True

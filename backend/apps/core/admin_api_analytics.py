@@ -305,7 +305,7 @@ class WinbackOverviewView(APIView):
     def get(self, request):
         counts = winback.overview_counts()
         return _ok({"settings": winback.settings_view(), "kinds": winback.KINDS, **counts,
-                    "drafts": [_draft_row(d) for d in WinbackDraft.objects.all()[:100]]})
+                    "drafts": [_draft_row(d, with_results=d.approved_at is not None) for d in WinbackDraft.objects.all()[:30]]})
 
 
 class WinbackDraftCreateView(APIView):

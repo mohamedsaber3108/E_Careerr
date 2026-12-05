@@ -322,3 +322,29 @@ export const deleteReport = (id: number) => apiRequest(`${AN}/reports/${id}/`, {
 export const sendReport = (id: number) =>
   apiRequest<{ sent: number; status: string }>(`${AN}/reports/${id}/run/`, { method: "POST" });
 export const previewReport = (id: number) => apiRequest<{ csv: string }>(`${AN}/reports/${id}/run/`);
+
+// ── win-back (spec 08 task 5) ───────────────────────────────────────────
+export type WinbackKind = "inactive_candidates" | "abandoned_cv" | "lapsed_payers" | "failed_renewals";
+export interface WinbackGroupResult { users: number; returned: number; rate: number | null; delivered?: number; skipped?: number; failed?: number }
+export interface WinbackResults {
+  measured: boolean; since?: string; until?: string; send?: WinbackGroupResult; holdout?: WinbackGroupResult;
+  lift_points?: number | null; enough_data?: boolean;
+}
+export interface WinbackDraft {
+  id: number; kind: WinbackKind; state: string; editable: boolean;
+  subject_en: string; body_en: string; subject_ar: string; body_ar: string;
+  approval_id: number | null; audience_size: number; holdout_share: number; created_at: string;
+  approved_at: string | null; results?: WinbackResults;
+}
+export interface WinbackOverview {
+  settings: { max_messages_per_user: number; cap_days: number; holdout_share: number; measure_days: number; max_audience: number };
+  kinds: WinbackKind[]; counts: Record<WinbackKind, number>; counted_at: string; drafts: WinbackDraft[];
+}
+export const getWinback = () => apiRequest<WinbackOverview>(`${AN}/winback/`);
+export const getWinbackDraft = (id: number) => apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/`);
+export const createWinbackDraft = (kind: WinbackKind) =>
+  apiRequest<WinbackDraft>(`${AN}/winback/drafts/`, { method: "POST", body: { kind } });
+export const saveWinbackDraft = (id: number, body: Pick<WinbackDraft, "subject_en" | "body_en" | "subject_ar" | "body_ar">) =>
+  apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/`, { method: "PUT", body });
+export const submitWinbackDraft = (id: number) =>
+  apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/submit/`, { method: "POST" });
