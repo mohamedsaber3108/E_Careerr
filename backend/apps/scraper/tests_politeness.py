@@ -1,4 +1,5 @@
 """O19-8.1 S2: scraper politeness layer."""
+import multiprocessing
 import threading
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
@@ -133,6 +134,59 @@ def test_second_process_sees_the_first_reservation(clock, monkeypatch):
     first = politeness._reserve_slot("a.example.com")
     politeness._last_call.clear()  # a new process has no memory, only the lock file
     assert politeness._reserve_slot("a.example.com") == first + 1.0
+
+
+def _child_reserve(queue):
+    queue.put(politeness._reserve_slot("a.example.com"))
+
+
+@pytest.mark.skipif("fork" not in multiprocessing.get_all_start_methods(), reason="needs fork")
+def test_separate_processes_get_unique_slots_a_gap_apart(clock, monkeypatch, settings):
+    settings.SCRAPER_MIN_INTERVAL_SECONDS = 0.05
+    monkeypatch.setattr(politeness, "_now", lambda: 100.0)  # same instant in every process
+    ctx = multiprocessing.get_context("fork")
+    queue = ctx.Queue()
+    procs = [ctx.Process(target=_child_reserve, args=(queue,)) for _ in range(4)]
+    for p in procs:
+        p.start()
+    slots = sorted(queue.get(timeout=20) for _ in procs)
+    for p in procs:
+        p.join(timeout=20)
+    assert len(set(slots)) == 4
+    assert all(b - a >= 0.05 - 1e-9 for a, b in zip(slots, slots[1:]))
+
+
+def test_symlinked_slot_dir_falls_back_with_one_warning(clock, settings, tmp_path, caplog):
+    target = tmp_path / "real"
+    target.mkdir(mode=0o700)
+    link = tmp_path / "link"
+    link.symlink_to(target)
+    settings.SCRAPER_SLOT_DIR = str(link)
+    fn = mock.Mock(return_value=FakeResponse())
+    with caplog.at_level("WARNING", logger=politeness.logger.name):
+        politeness.call(fn, "https://a.example.com/1")
+        politeness.call(fn, "https://a.example.com/2")
+    assert clock["slept"] == [1.0]  # per-process gap still applies
+    assert list(target.iterdir()) == []
+    assert len([r for r in caplog.records if "scraper_slot_dir_unusable" in r.getMessage()]) == 1
+
+
+def test_open_slot_dir_falls_back(clock, settings, tmp_path):
+    open_dir = tmp_path / "open"
+    open_dir.mkdir()
+    open_dir.chmod(0o777)
+    settings.SCRAPER_SLOT_DIR = str(open_dir)
+    assert politeness._reserve_shared("a.example.com", 1.0, 100.0) is None
+
+
+def test_stale_future_slot_does_not_cause_a_long_sleep(clock):
+    politeness._reserve_slot("a.example.com")
+    path = politeness._slot_path("a.example.com")
+    with open(path, "w") as fh:
+        fh.write(repr(clock["now"] + 3000))
+    politeness._last_call.clear()
+    politeness.call(mock.Mock(return_value=FakeResponse()), "https://a.example.com/1")
+    assert clock["slept"] == []
 
 
 def test_http_date_retry_after(clock):

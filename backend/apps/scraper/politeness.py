@@ -21,11 +21,11 @@ used (it is locmem in tests). Workers on different machines still do not share.
 """
 from __future__ import annotations
 
-import fcntl
 import logging
 import math
 import os
 import re
+import stat
 import tempfile
 import threading
 import time
@@ -36,6 +36,11 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 
+try:
+    import fcntl
+except ImportError:  # e.g. Windows: fall back to the per-process gap
+    fcntl = None
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_USER_AGENT = "E-Career-JobBot/1.0 (+https://jobs.usamif.com)"
@@ -45,7 +50,10 @@ MAX_RETRIES = 2
 RETRY_AFTER_CAP = 30.0
 RETRY_STATUSES = (429, 503)
 
-MAX_QUEUE_SECONDS = 3600.0
+# A stored time further ahead than this is stale (clock reset) and ignored, so a
+# worker never sleeps longer than this because of the slot file.
+MAX_QUEUE_SECONDS = 60.0
+_warned = False
 
 _lock = threading.Lock()
 _last_call: dict[str, float] = {}
@@ -90,15 +98,42 @@ def _slot_path(host: str) -> str:
     return os.path.join(_slot_dir(), re.sub(r"[^a-z0-9.-]", "_", host) + ".slot")
 
 
+def _warn_fallback(reason: str) -> None:
+    global _warned
+    if not _warned:
+        _warned = True
+        logger.warning(
+            "scraper_slot_dir_unusable dir=%s reason=%s; using the per-process gap only",
+            _slot_dir(), reason,
+        )
+
+
+def _check_slot_dir() -> None:
+    """Create the slot dir (0700) and require a real dir, owned by us, closed to others."""
+    path = _slot_dir()
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    st = os.lstat(path)  # lstat: a symlink is not followed
+    if not stat.S_ISDIR(st.st_mode):
+        raise OSError("slot dir is not a real directory (symlink?)")
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+        raise OSError("slot dir is not owned by the current user")
+    if st.st_mode & 0o077:
+        raise OSError("slot dir is open to group or others (need mode 0700)")
+
+
 def _reserve_shared(host: str, gap: float, now: float):
     """Reserve under an flock on a per-host file, so every process agrees.
 
     Returns the reserved time, or None when the lock dir is unusable.
     """
+    if fcntl is None:
+        _warn_fallback("fcntl is not available on this platform")
+        return None
     try:
-        os.makedirs(_slot_dir(), exist_ok=True)
-        fd = os.open(_slot_path(host), os.O_RDWR | os.O_CREAT, 0o600)
-    except OSError:
+        _check_slot_dir()
+        fd = os.open(_slot_path(host), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    except OSError as exc:
+        _warn_fallback(str(exc))
         return None
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
@@ -141,7 +176,7 @@ def _wait_for_host(host: str) -> None:
         return
     wait = _reserve_slot(host) - _now()
     if wait > 0:
-        _sleep(wait)
+        _sleep(min(wait, MAX_QUEUE_SECONDS))
 
 
 def _retry_after(response) -> float:
@@ -179,8 +214,10 @@ def call(fn: Callable, url: str, *args, **kwargs):
 
 def reset() -> None:
     """Forget per-host timings (tests)."""
+    global _warned
     with _lock:
         _last_call.clear()
+        _warned = False
         try:
             for name in os.listdir(_slot_dir()):
                 if name.endswith(".slot"):
