@@ -597,6 +597,14 @@ class ScraperOrchestrator:
                 if job_verified:
                     metrics.publishable += 1
 
+                # 8b. Near-duplicate detection (MinHash/LSH) after exact
+                #     matching; flag-gated, never deletes rows.
+                try:
+                    from .pipeline.deduplicator import mark_near_duplicates
+                    metrics.duplicates += len(mark_near_duplicates(job))
+                except Exception as de:
+                    logger.warning("near_dup_failed job=%s error=%s", job.id, de)
+
                 # 9. Search index sync — measure that persisted jobs actually
                 #    reach the search backend (§20). Counted separately so a
                 #    Typesense outage shows as indexed<created, not silent loss.
