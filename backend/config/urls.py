@@ -13,6 +13,10 @@ from apps.jobs.sitemaps import sitemaps as job_sitemaps
 urlpatterns = [
     # Admin (path from ENV for security)
     path(settings.ADMIN_URL, admin.site.urls),
+    
+    # Custom admin dashboard views (Phase 3C)
+    path("admin/scraper-dashboard/", scraper_dashboard, name="admin-scraper-dashboard"),
+    path("admin/health-monitor/", health_monitor, name="admin-health-monitor"),
 
     # Health check
     path("health/", HealthCheckView.as_view(), name="health-check"),
@@ -59,6 +63,9 @@ urlpatterns = [
          # Legal, Privacy, Consent & Admin Legal Control Plane
          path("legal/", include("apps.legal.urls")),
      ])),
+
+    # Email tracking (Phase 2D)
+    path("emails/", include("apps.emails.urls")),
 
     # Email tracking (Phase 2D)
     path("emails/", include("apps.emails.urls")),

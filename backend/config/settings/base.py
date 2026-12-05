@@ -521,6 +521,85 @@ CACHES = {
     }
 }
 
+# ── Encryption ──────────────────────────────────────────────────────────────
+FIELD_ENCRYPTION_KEY = config('FIELD_ENCRYPTION_KEY', default='')
+
+if not FIELD_ENCRYPTION_KEY:
+    import warnings
+    warnings.warn(
+        "FIELD_ENCRYPTION_KEY not set! Encrypted fields will not work. "
+        "Generate one with: python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""
+    )
+
+# ── Celery Configuration ──────────────────────────────────────────────────────
+CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='redis://localhost:6379/0')
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'UTC'
+CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+
+# ── AWS Bedrock Configuration ─────────────────────────────────────────────────
+AWS_ACCESS_KEY_ID = config('AWS_ACCESS_KEY_ID', default='')
+AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='')
+AWS_DEFAULT_REGION = config('AWS_DEFAULT_REGION', default='us-east-1')
+BEDROCK_MODEL_ID = config('BEDROCK_MODEL_ID', default='anthropic.claude-sonnet-4-20250514-v1:0')
+
+# ── Django Channels Configuration ─────────────────────────────────────────────
+ASGI_APPLICATION = 'config.asgi.application'
+
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            "hosts": [config('REDIS_HOST', default='redis://localhost:6379/0')],
+        },
+    },
+}
+
+# ── Typesense Configuration ──────────────────────────────────────────────────
+TYPESENSE_HOST = config('TYPESENSE_HOST', default='localhost')
+TYPESENSE_PORT = config('TYPESENSE_PORT', default='8108')
+TYPESENSE_PROTOCOL = config('TYPESENSE_PROTOCOL', default='http')
+TYPESENSE_API_KEY = config('TYPESENSE_API_KEY', default='ecareer_typesense_dev_key')
+SEARCH_TRUST_SCORE_THRESHOLD = config('SEARCH_TRUST_SCORE_THRESHOLD', default=0.4, cast=float)
+
+# ── Qdrant Configuration ─────────────────────────────────────────────────────
+QDRANT_HOST = config('QDRANT_HOST', default='localhost')
+QDRANT_PORT = config('QDRANT_PORT', default='6333', cast=int)
+QDRANT_API_KEY = config('QDRANT_API_KEY', default='ecareer_qdrant_dev_key')
+
+# ── Rashid AI Configuration ───────────────────────────────────────────────────
+RASHID_CONFIG = {
+    'dialect': 'egyptian_arabic',
+    'personality': 'supportive_mentor',
+    'max_conversation_history': 50,
+    'course_platform_url': 'https://edu.usamif.com',
+    'privacy_mode': True,  # Admin cannot read conversation content
+}
+
+# ── Structlog Configuration ──────────────────────────────────────────────────
+import structlog
+
+structlog.configure(
+    processors=[
+        structlog.contextvars.merge_contextvars,
+        structlog.stdlib.filter_by_level,
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.stdlib.add_logger_name,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.PositionalArgumentsFormatter(),
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+        structlog.processors.UnicodeDecoder(),
+        structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+    ],
+    context_class=dict,
+    logger_factory=structlog.stdlib.LoggerFactory(),
+    cache_logger_on_first_use=True,
+)
+
 # ── Logging ──────────────────────────────────────────────────────────────────
 LOGGING = {
     "version": 1,
