@@ -44,7 +44,7 @@ export interface SystemHealth {
   error_tracking: { dsn_configured: boolean };
   security_summary_enabled: boolean;
 }
-export const getSystemHealth = () => apiRequest<SystemHealth>(`${A}/system-health/`);
+export const getSystemHealth = () => apiRequest<SystemHealth>(`${A}/system-health/summary/`);
 export const notificationAction = (id: number, body: Record<string, unknown>) =>
   apiRequest<AdminNotification>(`${A}/notifications/${id}/action/`, { method: "POST", body });
 

@@ -8,7 +8,7 @@ from apps.core.models import AdminNotification
 from apps.monitoring.models import SyntheticCheckResult
 
 User = get_user_model()
-URL = "/api/v1/admin-api/system-health/"
+URL = "/api/v1/admin-api/system-health/summary/"
 PROBES = "apps.core.admin_api_health._live_checks"
 
 
