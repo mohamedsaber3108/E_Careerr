@@ -38,6 +38,32 @@ PERMISSIONS: dict[str, str] = {
     "admin.copilot": "Use the admin AI assistant",
 }
 
+# Arabic labels for the admin UI (spec 01 requirement 2.1).
+PERMISSION_LABELS_AR: dict[str, str] = {
+    "django_admin.access": "فتح موقع إدارة Django",
+    "roles.view": "عرض الأدوار ومن يملكها",
+    "roles.manage": "منح الأدوار الإدارية وسحبها",
+    "users.view": "البحث عن المستخدمين",
+    "users.manage": "إيقاف المستخدم أو إعادته أو تصدير بياناته",
+    "jobs.moderate": "إخفاء الوظائف أو اعتمادها أو تعديلها",
+    "jobs.import": "استيراد الوظائف",
+    "employers.verify": "توثيق الشركات والمطالبات والنطاقات",
+    "content.review": "مراجعة النصوص القانونية والمسودات",
+    "sources.manage": "إيقاف مصادر الجمع وتعديلها وجدولتها",
+    "finance.view": "عرض الفواتير والمستردات",
+    "finance.refund": "إصدار مستردات ضمن الحد",
+    "support.tickets": "معالجة طلبات الدعم وحقوق البيانات",
+    "reports.view": "قراءة التقارير والتحليلات",
+    "system.health": "عرض الصحة والطوابير",
+    "system.flags": "تغيير مفاتيح الميزات والإعدادات",
+    "ai.manage": "تغيير أدوات الذكاء الاصطناعي وحدوده ومفتاح الإيقاف",
+    "audit.view": "قراءة سجل التدقيق الإداري",
+    "finance.manage": "البت في طلبات الاسترداد والتسويات وتصدير المعاملات",
+    "pricing.manage": "تعديل الخطط والباقات والأسعار والاشتراكات",
+    "notifications.manage": "إرسال إشعارات جماعية",
+    "admin.copilot": "استخدام مساعد الإدارة الذكي",
+}
+
 _LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage")]
 
 # role -> (level, label, permissions)
@@ -63,27 +89,62 @@ ROLE_BUNDLES: dict[str, tuple[int, str, list[str]]] = {
 ROLE_CHOICES = [(key, label) for key, (_level, label, _perms) in ROLE_BUNDLES.items()]
 
 
+CUSTOM_PREFIX = "custom:"
+
+
+def _custom_role_id(key: str):
+    if key.startswith(CUSTOM_PREFIX) and key[len(CUSTOM_PREFIX):].isdigit():
+        return int(key[len(CUSTOM_PREFIX):])
+    return None
+
+
 def user_roles(user) -> set[str]:
-    """The admin roles a user holds (empty for anonymous or inactive users)."""
+    """The admin roles a user holds (empty for anonymous or inactive users).
+
+    Expired assignments do not count. A custom role counts only while it is active.
+    """
     if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
         return set()
+    from django.db.models import Q
+    from django.utils import timezone
+
+    from apps.core.models import AdminRoleAssignment, CustomRole
+
     roles: set[str] = set()
     if getattr(user, "is_superuser", False):
         roles.add("super_admin")
     if getattr(user, "role", "") == "admin":
         roles.add("admin")
-    from apps.core.models import AdminRoleAssignment
-
-    roles.update(
-        AdminRoleAssignment.objects.filter(user_id=user.pk).values_list("role", flat=True)
-    )
-    return {r for r in roles if r in ROLE_BUNDLES}
+    now = timezone.now()
+    held = AdminRoleAssignment.objects.filter(user_id=user.pk).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=now)
+    ).values_list("role", flat=True)
+    custom_ids = set()
+    for key in held:
+        cid = _custom_role_id(key)
+        if cid is not None:
+            custom_ids.add(cid)
+        else:
+            roles.add(key)
+    if custom_ids:
+        for pk in CustomRole.objects.filter(pk__in=custom_ids, active=True).values_list("pk", flat=True):
+            roles.add(CUSTOM_PREFIX + str(pk))
+    return {r for r in roles if r in ROLE_BUNDLES or _custom_role_id(r) is not None}
 
 
 def user_permissions(user) -> set[str]:
     perms: set[str] = set()
+    custom_ids = []
     for role in user_roles(user):
-        perms.update(ROLE_BUNDLES[role][2])
+        if role in ROLE_BUNDLES:
+            perms.update(ROLE_BUNDLES[role][2])
+        else:
+            custom_ids.append(_custom_role_id(role))
+    if custom_ids:
+        from apps.core.models import CustomRole
+
+        for plist in CustomRole.objects.filter(pk__in=custom_ids).values_list("permissions", flat=True):
+            perms.update(c for c in (plist or []) if c in PERMISSIONS)
     return perms
 
 

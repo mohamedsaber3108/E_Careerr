@@ -42,6 +42,10 @@ from apps.core.admin_api_views import (
 )
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.audit import AuditEventListView
+from apps.core.custom_role_views import (
+    CustomRoleCloneView, CustomRoleDetailView, CustomRoleListCreateView,
+    CustomRolePreviewView, PermissionHoldersView,
+)
 from apps.core.role_views import (
     AdminRolesView,
     AdminRoleAssignmentCreateView,
@@ -58,6 +62,11 @@ urlpatterns = [
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
+    path("roles/custom/", CustomRoleListCreateView.as_view(), name="admin-custom-roles"),
+    path("roles/custom/<int:role_id>/", CustomRoleDetailView.as_view(), name="admin-custom-role"),
+    path("roles/custom/<int:role_id>/clone/", CustomRoleCloneView.as_view(), name="admin-custom-role-clone"),
+    path("roles/custom/<int:role_id>/preview/", CustomRolePreviewView.as_view(), name="admin-custom-role-preview"),
+    path("roles/permissions/<str:code>/holders/", PermissionHoldersView.as_view(), name="admin-permission-holders"),
     path("roles/assignments/", AdminRoleAssignmentCreateView.as_view(), name="admin-role-assign"),
     path("roles/assignments/<int:assignment_id>/", AdminRoleAssignmentDetailView.as_view(), name="admin-role-revoke"),
     path("platform-config/", PlatformConfigView.as_view(), name="platform-config"),
