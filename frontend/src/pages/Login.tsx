@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { postAuthDestination } from "@/lib/role-routing";
 import { readNextParam } from "@/lib/return-url";
 import { acceptPolicy, setConsent, listPolicies } from "@/services/legal";
+import { MfaRequiredError } from "@/services/auth";
 
 const BENEFITS = [
   { icon: FileText, en: "Full job details & salary ranges", ar: "تفاصيل الوظائف الكاملة ونطاق الراتب" },
@@ -31,7 +32,7 @@ type AuthMode = "login" | "register";
 type AccountType = "individual" | "company";
 
 export default function Login() {
-  const { signIn, signUp, signInWithGoogle, isAuthenticated, user } = useAuth();
+  const { signIn, signUp, signInWithGoogle, completeMfaSignIn, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { lang } = useTheme();
@@ -48,6 +49,10 @@ export default function Login() {
   const from = ((location.state as any)?.from as string | undefined) ?? readNextParam(location.search) ?? undefined;
 
   const [mode, setMode] = useState<AuthMode>("login");
+  // Staff accounts with an authenticator: the password step answers with a token,
+  // then the user enters the 6-digit code (spec 01 task 2.1).
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const [accountType, setAccountType] = useState<AccountType>("individual");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -146,9 +151,32 @@ export default function Login() {
       // on their own home instead of the individual dashboard.
       navigate(postAuthDestination(authedUser?.role, from), { replace: true });
     } catch (err: any) {
+      if (err instanceof MfaRequiredError) {
+        setMfaToken(err.mfaToken);
+        setMfaCode("");
+        return;
+      }
       toast({
         title: mode === "login" ? "Login failed" : "Registration failed",
         description: err?.message ?? "Please check your details and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaToken) return;
+    setLoading(true);
+    try {
+      const authedUser = await completeMfaSignIn(mfaToken, mfaCode.trim());
+      navigate(postAuthDestination(authedUser?.role, from), { replace: true });
+    } catch (err: any) {
+      toast({
+        title: isAr ? "الرمز غير صحيح" : "Code not accepted",
+        description: err?.message ?? (isAr ? "تحقق من الرمز وحاول مرة أخرى." : "Check the code and try again."),
         variant: "destructive",
       });
     } finally {
@@ -247,7 +275,31 @@ export default function Login() {
           </div>
           */}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {mfaToken && (
+            <form onSubmit={handleMfaSubmit} className="space-y-4" data-testid="mfa-step">
+              <p className="text-sm text-muted-foreground">
+                {isAr
+                  ? "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو أحد رموز الاسترداد."
+                  : "Enter the 6-digit code from your authenticator app, or a recovery code."}
+              </p>
+              <div>
+                <Label htmlFor="mfa-code">{isAr ? "رمز المصادقة" : "Authenticator code"}</Label>
+                <Input
+                  id="mfa-code" inputMode="numeric" autoComplete="one-time-code" autoFocus
+                  value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} required className="mt-1"
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading || !mfaCode.trim()}>
+                {isAr ? "تأكيد" : "Verify"}
+              </Button>
+              <button type="button" className="text-xs text-primary hover:underline"
+                onClick={() => { setMfaToken(null); setMfaCode(""); }}>
+                {isAr ? "رجوع" : "Back"}
+              </button>
+            </form>
+          )}
+
+          <form onSubmit={handleSubmit} className={mfaToken ? "hidden" : "space-y-4"}>
             {mode === "register" && (
               <div>
                 <Label className="mb-1.5 block">{isAr ? "نوع الحساب" : "Account type"}</Label>

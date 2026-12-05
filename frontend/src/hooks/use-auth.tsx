@@ -10,6 +10,7 @@ import {
   getMe,
   type AppUser,
 } from "@/services/auth";
+import { verifyMfaLogin } from "@/services/mfa";
 import { getAccessToken, getRefreshToken, clearTokens } from "@/services/client";
 
 // The backend's AppUser shape has no `name`/`avatar` fields (it has
@@ -26,6 +27,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<NormalizedUser>;
+  completeMfaSignIn: (mfaToken: string, code: string) => Promise<NormalizedUser>;
   signUp: (email: string, password: string, firstName: string, lastName: string, accountType?: "individual" | "company") => Promise<NormalizedUser>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -83,6 +85,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return u; // return so callers can route by role immediately
   }, []);
 
+  const completeMfaSignIn = useCallback(async (mfaToken: string, code: string) => {
+    const data = await verifyMfaLogin(mfaToken, code);
+    const u = normalizeUser(data.user);
+    setUser(u);
+    return u;
+  }, []);
+
   const signUp = useCallback(async (
     email: string, password: string, firstName: string, lastName: string,
     accountType: "individual" | "company" = "individual",
@@ -130,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!user,
         isLoading,
         signIn,
+        completeMfaSignIn,
         signUp,
         signInWithGoogle,
         signOut,
