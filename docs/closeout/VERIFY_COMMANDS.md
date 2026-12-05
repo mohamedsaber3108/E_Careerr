@@ -32,16 +32,16 @@ readlink -f /var/www/usam/frontend/dist
 systemctl is-active usam.service
 ```
 
-You should see: f416098 (live now), then 0, then a path like /var/www/usam/frontend/dist-<date>, then active.
+You should see: 4b85831 (live since 2026-12-05; before it was f416098), then 0, then /var/www/usam/frontend/dist-2026-12-05-1500, then active.
 
 Compare with the repo (on the laptop, after step 1):
 
 ```bash
-git merge-base --is-ancestor f416098 origin/development && echo "live is inside development"
-git log --oneline f416098..origin/development
+git merge-base --is-ancestor 4b85831 origin/development && echo "live is inside development"
+git log --oneline 4b85831..origin/development
 ```
 
-You should see: "live is inside development", then 2 merges (PR 67 e671193, PR 69 4b85831) with their commits. Live is not in main: `git merge-base --is-ancestor f416098 origin/main` gives no output and exit 1.
+You should see: "live is inside development", then no commits (live is the development tip, unless newer merges came after). Live is not in main: `git merge-base --is-ancestor 4b85831 origin/main` gives no output and exit 1.
 
 ## 3. Public checks
 
@@ -56,7 +56,7 @@ curl -s -o /dev/null -w "stats no login %{http_code}\n" $S/api/v1/analytics/stat
 curl -s "$S/api/v1/jobs/?company=databricks&page_size=1"
 ```
 
-You should see: health 200 with {"status":"healthy","database":"ok"}, home 200, jobs 200, company 200, stats no login 401 or 403, and a JSON body whose data.count is a number (about 894 on 2026-12-04, it changes with live data).
+You should see: health 200 with {"status":"healthy","database":"ok"}, home 200, jobs 200, company 200, stats no login 401 or 403, and a JSON body whose data.count is a number. Checked by chat-3 on 2026-12-05: 200, 200, 200, 200 and 401. Databricks showed 601 jobs (about 894 on 2026-12-04; jobs expired, the number changes with live data). The served index loads assets/index-Ir7Cds5C.js.
 
 By eye, hard refresh (Ctrl+Shift+R):
 1. /app/companies/databricks shows job cards and "Showing 100 of 894 jobs".
@@ -95,7 +95,9 @@ You should see: no type errors, tests pass, build ends with built in ... seconds
 
 No sheet covers main. Main is not a deploy source.
 
-Newest sheet that covers live to the development tip: `outputs/ecareer/DEPLOY_NOW_e671193_part1.md`, `_part2.md`, `_part3.md` in usam-ops-status (branch status-latest). It takes live f416098 to e671193 (PR 67). The development tip 4b85831 adds only one test file, so the running site is the same. It has no migration, no new package and no new env name. PAYMENTS_ENABLED stays off. It does not cover PRs 60 to 66 and 68 (not merged). If PR 66 merges, its env names SCRAPER_USER_AGENT, SCRAPER_MIN_INTERVAL_SECONDS and GIT_SHA need a new sheet.
+Already done on 2026-12-05: the owner took live from f416098 to 4b85831 (the development tip) with the sheet below, and the checks passed (see CHECKLIST, "Update 2026-12-05 ecareer live"). Use the blocks below only for a later deploy; the expected old sha then is 4b85831, not f416098. Not done yet: the owner browser check for PR 67 (part 3 Step 6b).
+
+Sheet used: `outputs/ecareer/DEPLOY_NOW_e671193_part1.md`, `_part2.md`, `_part3.md` in usam-ops-status (branch status-latest). It took live f416098 to e671193 (PR 67). The development tip 4b85831 adds only one test file, so the running site is the same. It has no migration, no new package and no new env name. PAYMENTS_ENABLED stays off. It does not cover PRs 60 to 66 and 68 (not merged). If PR 66 merges, its env names SCRAPER_USER_AGENT, SCRAPER_MIN_INTERVAL_SECONDS and GIT_SHA need a new sheet.
 
 Order. One part at a time. Stop if the output does not match.
 
