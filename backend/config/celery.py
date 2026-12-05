@@ -138,3 +138,18 @@ app.conf.beat_schedule = {
         'schedule': crontab(minute=0, hour='*/1'),  # hourly
     },
 }
+
+# Synthetic monitoring (spec 09 req 1.1); tasks also no-op when the flag is off.
+from django.conf import settings as _dj_settings  # noqa: E402
+
+if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
+    app.conf.beat_schedule.update({
+        'monitoring-synthetic-checks': {
+            'task': 'apps.monitoring.tasks.run_synthetic_checks',
+            'schedule': crontab(minute='*/5'),
+        },
+        'monitoring-sample-direct-links': {
+            'task': 'apps.monitoring.tasks.sample_direct_links',
+            'schedule': crontab(hour=6, minute=30),
+        },
+    })
