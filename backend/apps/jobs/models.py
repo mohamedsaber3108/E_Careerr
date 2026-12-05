@@ -758,6 +758,10 @@ class Job(UUIDModel):
         ("duplicate", "Duplicate"),
         ("rejected", "Rejected"),
         ("direct_verified", "Direct-source Verified"),
+        # Additive (spec 02 req 4.1). Not in QUALITY_ACTIVE/VISIBLE_STATES.
+        ("pending_review", "Pending Review"),
+        ("stale", "Stale"),
+        ("broken_link", "Broken Link"),
     ]
 
     QUALITY_ACTIVE_STATES = ("active", "probably_active", "direct_verified")
