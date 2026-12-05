@@ -110,7 +110,7 @@ def offline_answer(user, user_message: str, mode: str = "general") -> str:
         parts.append("هذا ما يقوله دليلنا:" if ar else "Here is what our guides say:")
         for p in passages:
             text = p.text if len(p.text) <= 500 else p.text[:500].rsplit(" ", 1)[0] + "…"
-            parts.append(f"{p.title}\n{text}")
+            parts.append(f"{knowledge.defang(p.title)}\n{knowledge.defang(text)}")
     else:
         parts.append("لم أجد دليلاً يخص سؤالك في قاعدة المعرفة. جرّب السؤال عن السيرة الذاتية أو المقابلات أو الرواتب أو المهارات."
                      if ar else
