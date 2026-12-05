@@ -348,6 +348,10 @@ class RashidService:
     def _invoke_bedrock(self, system_prompt, messages, user=None):
         """Invoke Bedrock via the pydantic-ai tool-calling agent, falling
         back to raw invoke_model if the agent layer is unavailable."""
+        if not self._agent_supports_route():
+            # The admin chose a provider the tool-calling agent cannot run on yet, so the
+            # plain gateway call serves the reply on the admin's route (spec 05 task 1).
+            return self._invoke_bedrock_raw(system_prompt, messages, user)
         try:
             return self._invoke_via_agent(system_prompt, messages, user)
         except ImportError:
@@ -355,7 +359,17 @@ class RashidService:
         except Exception as e:
             logger.warning("Agent call failed (%s), falling back to raw Bedrock", e)
 
-        return self._invoke_bedrock_raw(system_prompt, messages)
+        return self._invoke_bedrock_raw(system_prompt, messages, user)
+
+    @staticmethod
+    def _agent_supports_route():
+        """True unless the admin's gateway route for chat is a provider other than Bedrock."""
+        from apps.intelligence import gateway
+
+        if not gateway.enabled():
+            return True
+        route = gateway.resolve("chat")
+        return route is None or route.provider == "bedrock"
 
     def _invoke_via_agent(self, system_prompt, messages, user=None):
         """Call the pydantic-ai Rashid agent with tool-calling support."""
@@ -440,8 +454,8 @@ class RashidService:
             # from the admin AI-costs dashboard (audit CAR-016).
             logger.exception("Failed to record Rashid agent usage")
 
-    def _invoke_bedrock_raw(self, system_prompt, messages):
-        """Raw Bedrock invoke_model fallback (no tool-calling)."""
+    def _invoke_bedrock_raw(self, system_prompt, messages, user=None):
+        """Plain gateway call (no tool-calling), charged to the user under feature rashid_chat."""
         full_prompt = ""
         for msg in messages:
             if msg["role"] == "user":
@@ -454,6 +468,8 @@ class RashidService:
             system_prompt=system_prompt,
             max_tokens=self.config.max_tokens,
             temperature=self.config.temperature,
+            user=user,
+            operation="rashid_chat",
         )
         return response.strip()
 
