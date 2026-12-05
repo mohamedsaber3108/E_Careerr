@@ -279,3 +279,46 @@ export const saveAiBudget = (body: Record<string, unknown>) =>
   apiRequest<AiBudget>(`${AI}/budgets/`, { method: "PUT", body });
 export const deleteAiBudget = (id: number, reason: string) =>
   apiRequest<{ id: number }>(`${AI}/budgets/${id}/`, { method: "DELETE", body: { reason } });
+
+// ── analytics console (spec 08 task 4) ──────────────────────────────────
+const AN = `${A}/analytics`;
+export type DashboardName = "candidate" | "company" | "scraping" | "revenue";
+export interface DashboardData {
+  dashboard: DashboardName;
+  days: number;
+  generated_at: string;
+  metrics: Record<string, number | null | Record<string, number>>;
+  top_events: { event: string; count: number }[];
+}
+export interface MetricDef {
+  key: string; dashboard: DashboardName; label_en: string; label_ar: string;
+  definition_en: string; definition_ar: string; source: string;
+}
+export interface SegmentRule { field: string; op: string; value: unknown }
+export interface SegmentDefinition { match: "all" | "any"; rules: SegmentRule[]; exclude: SegmentRule[] }
+export interface Segment {
+  id: number; name: string; description: string; definition: SegmentDefinition;
+  count: number | null; counted_at: string | null;
+}
+export interface SegmentField { field: string; ops: string[]; label: string }
+export interface SavedReport {
+  id: number; name: string; dashboards: DashboardName[]; days: number; segment_id: number | null;
+  schedule: "none" | "weekly" | "monthly"; recipients: number[]; enabled: boolean;
+  last_sent_at: string | null; last_status: string;
+}
+export const getDashboard = (name: DashboardName, days: number) =>
+  apiRequest<DashboardData>(`${AN}/dashboards/${name}/`, { params: { days: String(days) } });
+export const getDictionary = () => apiRequest<{ metrics: MetricDef[] }>(`${AN}/dictionary/`);
+export const listSegments = () => apiRequest<{ segments: Segment[]; fields: SegmentField[] }>(`${AN}/segments/`);
+export const previewSegment = (definition: SegmentDefinition) =>
+  apiRequest<{ count: number; counted_at: string }>(`${AN}/segments/preview/`, { method: "POST", body: { definition } });
+export const saveSegment = (body: { name: string; description?: string; definition: SegmentDefinition }, id?: number) =>
+  apiRequest<Segment>(id ? `${AN}/segments/${id}/` : `${AN}/segments/`, { method: id ? "PUT" : "POST", body });
+export const deleteSegment = (id: number) => apiRequest(`${AN}/segments/${id}/`, { method: "DELETE" });
+export const listReports = () => apiRequest<{ reports: SavedReport[] }>(`${AN}/reports/`);
+export const saveReport = (body: Partial<SavedReport>, id?: number) =>
+  apiRequest<SavedReport>(id ? `${AN}/reports/${id}/` : `${AN}/reports/`, { method: id ? "PUT" : "POST", body });
+export const deleteReport = (id: number) => apiRequest(`${AN}/reports/${id}/`, { method: "DELETE" });
+export const sendReport = (id: number) =>
+  apiRequest<{ sent: number; status: string }>(`${AN}/reports/${id}/run/`, { method: "POST" });
+export const previewReport = (id: number) => apiRequest<{ csv: string }>(`${AN}/reports/${id}/run/`);

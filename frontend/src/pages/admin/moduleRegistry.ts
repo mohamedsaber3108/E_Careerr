@@ -82,4 +82,8 @@ export const MODULES: AdminModuleDef[] = [
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
   },
+  {
+    id: "analytics", labelEn: "Analytics", labelAr: "التحليلات", permission: "reports.view", flag: "analytics_console",
+    healthPath: "/admin-api/analytics/dictionary/", load: () => import("./modules/AnalyticsModule"),
+  },
 ];
