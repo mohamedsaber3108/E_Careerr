@@ -477,3 +477,204 @@ def _revoke_running() -> int:
     except Exception:  # noqa: BLE001 - the switch is already off; workers stop at their next check
         logger.warning("stop_all_revoke_unavailable", exc_info=True)
         return 0
+
+
+# ---------------------------------------------------------------------------
+# Task 2: schedule, quotas, queue, run history, dead-letter
+# ---------------------------------------------------------------------------
+
+def _page(request) -> int:
+    try:
+        return max(int(request.query_params.get("page", 1)), 1)
+    except ValueError:
+        return 1
+
+
+def _next_run(s):
+    from croniter import croniter as _c
+
+    if not s.is_active or s.archived_at or not _c.is_valid(s.schedule_cron or ""):
+        return None
+    base = s.last_run_at or timezone.now()
+    return _c(s.schedule_cron, base).get_next(type(base))
+
+
+class QuotaView(APIView):
+    """Quota use for one source (GET) and the global daily cap (GET/PUT)."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get_permissions(self):
+        perms = super().get_permissions()
+        if self.request.method == "PUT":
+            perms = [GATE(), rbac.HasAdminPermission("sources.manage")()]
+        return perms
+
+    def get(self, request):
+        from apps.scraper import ops
+
+        out = {"global_max_jobs_per_day": ops.global_daily_cap(), "global_used_today": None}
+        if out["global_max_jobs_per_day"]:
+            out["global_used_today"] = ops.global_used_today()
+        sid = request.query_params.get("source")
+        if sid:
+            s = _get_source(sid)
+            if s is None:
+                return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+            out["source"] = ops.quota_status(s) | {"next_run_at": _next_run(s)}
+        return _ok(out)
+
+    def put(self, request):
+        from apps.core.models import FeatureFlag
+        from apps.scraper.ops import GLOBAL_CAP_KEY
+
+        reason = _reason(request)
+        value = _body(request).get("global_max_jobs_per_day")
+        if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 1):
+            return _fail("Use a whole number of 1 or more, or null to remove the cap.", "validation_error",
+                         status.HTTP_400_BAD_REQUEST, "global_max_jobs_per_day")
+        if not reason:
+            return _no_reason()
+        try:
+            with transaction.atomic():
+                flag, _ = FeatureFlag.objects.get_or_create(
+                    key="scraping", defaults={"label": "Scraping", "category": "scraping", "is_enabled": True})
+                meta = dict(flag.metadata or {})
+                before = {GLOBAL_CAP_KEY: meta.get(GLOBAL_CAP_KEY)}
+                if value is None:
+                    meta.pop(GLOBAL_CAP_KEY, None)
+                else:
+                    meta[GLOBAL_CAP_KEY] = value
+                flag.metadata = meta
+                flag.save(update_fields=["metadata"])
+                record_strict(request=request, action="sources.global_quota", target="scraping", status_code=200,
+                              reason=reason[:500], before=before, after={GLOBAL_CAP_KEY: value})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({GLOBAL_CAP_KEY: value})
+
+
+class QueueView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.jobs.models import Source
+        from apps.scraper.models import ScraperDeadLetter
+
+        workers = _workers()
+        running = Source.objects.filter(last_run_status="running", archived_at__isnull=True)
+        retrying = Source.objects.filter(is_active=True, archived_at__isnull=True, error_count__gt=0)
+        brief = lambda qs: [{"uuid": str(s.uuid), "name": s.name, "error_count": s.error_count,  # noqa: E731
+                             "last_run_at": s.last_run_at} for s in qs[:50]]
+        return _ok({
+            "scraping_enabled": _scraping_on(),
+            "workers": workers,
+            "running": brief(running),
+            "retrying": brief(retrying),
+            "counts": {
+                "running": running.count(), "retrying": retrying.count(),
+                "dead_letter": ScraperDeadLetter.objects.filter(status="pending").count(),
+                "active_sources": Source.objects.filter(is_active=True, archived_at__isnull=True).count(),
+                "paused_sources": Source.objects.filter(is_active=False, archived_at__isnull=True).count(),
+            },
+        })
+
+
+def _workers() -> dict:
+    """Celery view of the queue. `available` is False when no worker answers (shown as such, never faked)."""
+    try:
+        from config.celery import app
+
+        insp = app.control.inspect(timeout=1.0)
+        active, reserved = insp.active() or {}, insp.reserved() or {}
+        if not active and not reserved:
+            return {"available": False, "names": [], "active": 0, "queued": 0}
+        mine = lambda d: sum(1 for ts in d.values() for t in ts if str(t.get("name", "")).startswith("apps.scraper."))  # noqa: E731
+        return {"available": True, "names": sorted(set(active) | set(reserved)), "active": mine(active),
+                "queued": mine(reserved)}
+    except Exception:  # noqa: BLE001
+        logger.warning("queue_inspect_unavailable", exc_info=True)
+        return {"available": False, "names": [], "active": 0, "queued": 0}
+
+
+class RunHistoryView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.scraper.models import ScraperRun
+
+        qs = ScraperRun.objects.select_related("source").order_by("-started_at")
+        if request.query_params.get("source"):
+            qs = qs.filter(source__uuid=request.query_params["source"])
+        if request.query_params.get("failed") == "1":
+            qs = qs.filter(errors__gt=0)
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE, "results": [{
+            "uuid": str(r.uuid), "source": r.source.name, "source_uuid": str(r.source.uuid),
+            "started_at": r.started_at, "finished_at": r.finished_at, "strategy_tier": r.strategy_tier,
+            "fetched": r.fetched, "created": r.created, "updated": r.updated, "duplicates": r.duplicates,
+            "errors": r.errors, "degraded": r.degraded, "zero_yield_anomaly": r.zero_yield_anomaly,
+            "direct_apply_resolution_rate": r.direct_apply_resolution_rate,
+        } for r in rows]})
+
+
+def _dl_row(d) -> dict:
+    return {"uuid": str(d.uuid), "source": d.source.name, "source_uuid": str(d.source.uuid), "error": d.error[:500],
+            "attempts": d.attempts, "status": d.status, "created_at": d.created_at, "resolved_at": d.resolved_at,
+            "resolved_note": d.resolved_note}
+
+
+class DeadLetterListView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.scraper.models import ScraperDeadLetter
+
+        qs = ScraperDeadLetter.objects.select_related("source").order_by("-created_at")
+        st = request.query_params.get("status", "pending")
+        if st != "all":
+            qs = qs.filter(status=st)
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE, "results": [_dl_row(d) for d in rows]})
+
+
+class _DeadLetterAction(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.run")]
+    action = ""
+    new_status = ""
+
+    def post(self, request, dl_uuid):
+        from apps.scraper.models import ScraperDeadLetter
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        try:
+            with transaction.atomic():
+                d = ScraperDeadLetter.objects.select_for_update().select_related("source").filter(uuid=dl_uuid).first()
+                if d is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                if d.status != "pending":
+                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                if self.new_status == "retried" and (d.source.archived_at or not _scraping_on()):
+                    return _fail("The source is archived or scraping is stopped.", "cannot_retry",
+                                 status.HTTP_409_CONFLICT)
+                d.status, d.resolved_at, d.resolved_note = self.new_status, timezone.now(), reason[:300]
+                d.save(update_fields=["status", "resolved_at", "resolved_note", "updated_at"])
+                record_strict(request=request, action=self.action, target=f"dead_letter:{d.uuid}",
+                              status_code=200, reason=reason[:500], after={"source": str(d.source.uuid)})
+        except _AuditWriteFailed:
+            return _audit_down()
+        if self.new_status == "retried":
+            _enqueue(d.source)
+        return _ok(_dl_row(d))
+
+
+class DeadLetterRetryView(_DeadLetterAction):
+    action, new_status = "sources.dead_letter_retry", "retried"
+
+
+class DeadLetterDismissView(_DeadLetterAction):
+    action, new_status = "sources.dead_letter_dismiss", "dismissed"

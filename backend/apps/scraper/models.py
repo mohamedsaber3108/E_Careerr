@@ -130,3 +130,27 @@ class ScraperRun(UUIDModel):
             degraded=bool(metrics_dict.get("degraded", False)),
             zero_yield_anomaly=bool(metrics_dict.get("zero_yield_anomaly", False)),
         )
+
+
+class ScraperDeadLetter(UUIDModel):
+    """03-scraping task 2: a source run that failed after its retry budget (Source.retry_max).
+
+    Lives here until an admin retries it (queues a fresh run) or dismisses it with a note.
+    """
+
+    STATUS_CHOICES = [("pending", "Pending"), ("retried", "Retried"), ("dismissed", "Dismissed")]
+
+    source = models.ForeignKey("jobs.Source", on_delete=models.CASCADE, related_name="dead_letters")
+    error = models.TextField(blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending", db_index=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        db_table = "scraper_dead_letter"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="scraper_dl_status_idx")]
+
+    def __str__(self):
+        return f"{self.source_id}: {self.status}"

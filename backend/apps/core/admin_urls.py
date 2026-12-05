@@ -131,6 +131,12 @@ urlpatterns = [
     path("scraping/sources/<uuid:source_uuid>/resume/", src_api.SourceResumeView.as_view(), name="scraping-source-resume"),
     path("scraping/sources/<uuid:source_uuid>/archive/", src_api.SourceArchiveView.as_view(), name="scraping-source-archive"),
     path("scraping/sources/<uuid:source_uuid>/run/", src_api.SourceRunNowView.as_view(), name="scraping-source-run"),
+    path("scraping/quotas/", src_api.QuotaView.as_view(), name="scraping-quotas"),
+    path("scraping/queue/", src_api.QueueView.as_view(), name="scraping-queue"),
+    path("scraping/runs/", src_api.RunHistoryView.as_view(), name="scraping-runs"),
+    path("scraping/dead-letter/", src_api.DeadLetterListView.as_view(), name="scraping-dead-letter"),
+    path("scraping/dead-letter/<uuid:dl_uuid>/retry/", src_api.DeadLetterRetryView.as_view(), name="scraping-dl-retry"),
+    path("scraping/dead-letter/<uuid:dl_uuid>/dismiss/", src_api.DeadLetterDismissView.as_view(), name="scraping-dl-dismiss"),
     path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
 
