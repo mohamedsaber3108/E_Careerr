@@ -24,6 +24,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
 from apps.core.audit import record
 from apps.core.models import AdminRoleAssignment
@@ -76,6 +77,7 @@ def _row(a: AdminRoleAssignment) -> dict:
         "granted_by_email": a.granted_by.email if a.granted_by_id else "",
         "reason": a.reason,
         "created_at": a.created_at.isoformat(),
+        "expires_at": a.expires_at.isoformat() if a.expires_at else None,
     }
 
 
@@ -112,7 +114,7 @@ class AdminRolesView(APIView):
 
 
 class AdminRoleAssignmentCreateView(APIView):
-    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+    permission_classes = [rbac.HasAdminPermission("roles.manage"), RequiresStepUp]
 
     def post(self, request):
         User = get_user_model()
@@ -126,10 +128,38 @@ class AdminRoleAssignmentCreateView(APIView):
 
         if role in IMPLICIT_ROLES:
             return _fail("This role is not given here.", "role_not_grantable", status.HTTP_400_BAD_REQUEST, "role")
-        if role not in GRANTABLE_ROLES:
+        custom_id = rbac._custom_role_id(role)
+        if custom_id is not None:
+            from apps.core.models import CustomRole
+
+            if not CustomRole.objects.filter(pk=custom_id, active=True).exists():
+                return _fail("Unknown role.", "unknown_role", status.HTTP_400_BAD_REQUEST, "role")
+        elif role not in GRANTABLE_ROLES:
             return _fail("Unknown role.", "unknown_role", status.HTTP_400_BAD_REQUEST, "role")
+        expires_at = None
+        raw_exp = body.get("expires_at")
+        if raw_exp:
+            from django.utils import timezone
+            from django.utils.dateparse import parse_datetime
+
+            expires_at = parse_datetime(str(raw_exp))
+            if expires_at is None:
+                return _fail("expires_at must be an ISO date and time.", "bad_expiry",
+                             status.HTTP_400_BAD_REQUEST, "expires_at")
+            if timezone.is_naive(expires_at):
+                expires_at = timezone.make_aware(expires_at)
+            if expires_at <= timezone.now():
+                return _fail("expires_at must be in the future.", "bad_expiry",
+                             status.HTTP_400_BAD_REQUEST, "expires_at")
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        # Nobody can give a role that holds a permission they do not hold themselves.
+        missing = sorted(set(rbac.role_permissions(role)) - rbac.user_permissions(request.user))
+        if missing:
+            record(request=request, action="roles.grant", target=f"user:{user_id} role:{role}", result="denied",
+                   status_code=403, reason="exceeds_granter_permissions: " + ", ".join(missing)[:300])
+            return _fail("You cannot give a role that holds permissions you do not hold: " + ", ".join(missing),
+                         "exceeds_your_permissions", status.HTTP_403_FORBIDDEN, "role")
         if user_id == request.user.pk:
             record(request=request, action="roles.grant", target=f"user:{user_id} role:{role}",
                    result="denied", status_code=403, reason="self_escalation_blocked")
@@ -147,7 +177,8 @@ class AdminRoleAssignmentCreateView(APIView):
                     return _fail("No active user with this id.", "bad_user", status.HTTP_400_BAD_REQUEST, "user_id")
                 before = sorted(rbac.user_roles(target))
                 a = AdminRoleAssignment.objects.create(
-                    user=target, role=role, granted_by=request.user, reason=reason[:300]
+                    user=target, role=role, granted_by=request.user, reason=reason[:300],
+                    expires_at=expires_at
                 )
                 _audited(request=request, action="roles.grant", target=f"user:{target.pk} role:{role}",
                          result="allowed", status_code=201, reason=reason[:500],
@@ -161,7 +192,7 @@ class AdminRoleAssignmentCreateView(APIView):
 
 
 class AdminRoleAssignmentDetailView(APIView):
-    permission_classes = [rbac.HasAdminPermission("roles.manage")]
+    permission_classes = [rbac.HasAdminPermission("roles.manage"), RequiresStepUp]
 
     def delete(self, request, assignment_id: int):
         a = AdminRoleAssignment.objects.select_related("user").filter(pk=assignment_id).first()

@@ -39,12 +39,23 @@ export async function register(
   return data;
 }
 
+/** Thrown by login() when a staff account must enter its authenticator code. */
+export class MfaRequiredError extends Error {
+  mfaToken: string;
+  constructor(mfaToken: string) {
+    super("Authenticator code required");
+    this.name = "MfaRequiredError";
+    this.mfaToken = mfaToken;
+  }
+}
+
 export async function login(email: string, password: string): Promise<AuthResponse> {
-  const data = await apiRequest<AuthResponse>("/auth/login/", {
+  const data = await apiRequest<AuthResponse & { mfa_required?: boolean; mfa_token?: string }>("/auth/login/", {
     method: "POST",
     body: { email, password },
     auth: false,
   });
+  if (data.mfa_required && data.mfa_token) throw new MfaRequiredError(data.mfa_token);
   setTokens(data.access, data.refresh);
   return data;
 }

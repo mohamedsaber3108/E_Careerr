@@ -8,7 +8,8 @@ from __future__ import annotations
 from django.conf import settings
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.permissions import IsAuthenticated
+from apps.accounts.mfa import IsStaffMFA
 from rest_framework.response import Response
 
 
@@ -190,7 +191,7 @@ def verify_email_address(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def intelligence_health(request):
     """Admin: check health of all intelligence services."""
     from .service import get_ai_service
@@ -234,7 +235,7 @@ def intelligence_health(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def admin_trends_dashboard(request):
     """Admin: get full trends data for the dashboard."""
     from django.core.cache import cache
@@ -319,7 +320,7 @@ def user_skill_gaps(request):
 # --- Phase 4: Marketing Intelligence ---
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def platform_metrics(request):
     """Admin: Get platform health and growth metrics."""
     from .marketing_intelligence import get_marketing_intelligence
@@ -330,7 +331,7 @@ def platform_metrics(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def market_gaps(request):
     """Admin: Identify market gaps (high demand, low supply)."""
     from .marketing_intelligence import get_marketing_intelligence
@@ -347,7 +348,7 @@ def market_gaps(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def content_opportunities(request):
     """Admin: Get content generation opportunities."""
     from .marketing_intelligence import get_marketing_intelligence
@@ -364,7 +365,7 @@ def content_opportunities(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def industry_breakdown(request):
     """Admin: Get job distribution by industry."""
     from .marketing_intelligence import get_marketing_intelligence
@@ -374,7 +375,7 @@ def industry_breakdown(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def location_insights(request):
     """Admin: Get job distribution by location."""
     from .marketing_intelligence import get_marketing_intelligence
@@ -386,7 +387,7 @@ def location_insights(request):
 # --- Phase 3: Content Pipeline ---
 
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def generate_content(request):
     """Admin: Generate a content piece."""
     from .content_pipeline import get_content_pipeline, ContentType
@@ -425,7 +426,7 @@ def generate_content(request):
 # --- Phase 3: Crawl4AI ---
 
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsStaffMFA])
 def extract_from_url(request):
     """Admin: Extract structured data from a URL using Crawl4AI."""
     from .crawl4ai_extractor import get_crawl4ai_extractor

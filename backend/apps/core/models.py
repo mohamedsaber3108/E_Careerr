@@ -692,6 +692,8 @@ class AdminRoleAssignment(models.Model):
     )
     reason = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Spec 01 task 1.3: a role can expire. Null means it never expires.
+    expires_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "core_admin_role_assignment"
@@ -702,6 +704,39 @@ class AdminRoleAssignment(models.Model):
 
     def __str__(self):
         return f"{self.user_id}: {self.role}"
+
+
+class CustomRole(models.Model):
+    """Spec 01 task 1.3: a staff role made from catalogue permissions in the admin UI.
+
+    It is given with AdminRoleAssignment.role = "custom:<id>". Editing bumps
+    `version` and keeps the old permission list in `history`. Built-in bundles
+    stay in rbac.ROLE_BUNDLES; rows with is_template=True are editable copies.
+    """
+
+    name = models.CharField(max_length=80, unique=True)
+    description = models.CharField(max_length=300, blank=True)
+    permissions = models.JSONField(default=list)
+    version = models.PositiveIntegerField(default=1)
+    history = models.JSONField(default=list, blank=True)
+    is_template = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    cloned_from = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="clones"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="custom_roles_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "core_custom_role"
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.name} v{self.version}"
 
 
 class AuditQuerySet(models.QuerySet):

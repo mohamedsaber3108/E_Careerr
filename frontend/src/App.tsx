@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, useLocation, useParams } from "react-rout
 import { RouteTransition } from "@/components/motion/RouteTransition";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { AuthProvider } from "@/hooks/use-auth";
+import { MfaDialogs } from "@/components/auth/MfaDialogs";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -246,6 +247,7 @@ function AppContent() {
             {/* Cookie consent must never block login/auth — isolated so a
                 failure here can't take down the rest of the app either. */}
             <ErrorBoundary fallback={null}><CookieConsentBanner /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><MfaDialogs /></ErrorBoundary>
           </BrowserRouter>
           {showRasheedCheck && (
             <Suspense fallback={null}>
