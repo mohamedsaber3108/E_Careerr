@@ -14,6 +14,8 @@ from django.utils import timezone
 from django.db.models import Count, Q, Value, CharField
 from datetime import timedelta
 
+from apps.accounts.mfa import RequiresStepUp
+from apps.core.flags import FeatureEnabled
 from apps.core.permissions import IsAdminRole
 from apps.core.rbac import HasAdminPermission
 from apps.core.models import ActivityLog, PipelineHealth
@@ -622,6 +624,12 @@ class SourceControlView(APIView):
 
         rediscover_result = None
         if action == "start":
+            from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+
+            try:
+                assert_can_activate(source)
+            except SourceNotCompliant as exc:
+                return Response(exc.as_dict(), status=status.HTTP_409_CONFLICT)
             source.is_active = True
             source.save(update_fields=["is_active"])
         elif action in ("stop", "pause"):
@@ -1430,7 +1438,7 @@ class AdminCopilotChatView(APIView):
     Wraps a pydantic-ai admin-scoped agent.
     """
 
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsAdminRole, FeatureEnabled("admin_agent")]
 
     def post(self, request):
         message = request.data.get("message", "").strip()
@@ -1517,7 +1525,7 @@ class GDPRExportActionView(APIView):
     Omit confirm (or set false) to preview what will be exported.
     """
 
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsAdminRole, RequiresStepUp]
 
     def post(self, request):
         from django.contrib.auth import get_user_model
@@ -1620,7 +1628,7 @@ class GDPRDeleteActionView(APIView):
     Uses anonymization (not hard delete) to preserve aggregate analytics.
     """
 
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsAdminRole, RequiresStepUp]
 
     def post(self, request):
         from django.contrib.auth import get_user_model
@@ -1991,6 +1999,14 @@ class AdminUserListView(generics.ListAPIView):
                 | Q(last_name__icontains=search)
             )
 
+        # Spec 01 task 7: server-side filters and ordering (saved views store these params).
+        params = self.request.query_params
+        if params.get("role"):
+            qs = qs.filter(role=params["role"])
+        if params.get("is_active") in ("true", "false"):
+            qs = qs.filter(is_active=params["is_active"] == "true")
+        if params.get("ordering") in ("date_joined", "-date_joined", "last_login", "-last_login", "email", "-email"):
+            qs = qs.order_by(params["ordering"])
         return qs
 
 

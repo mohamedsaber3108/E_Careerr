@@ -18,6 +18,7 @@ from .views import (
     GDPRDataDeletionViewSet,
     GDPRDataAnonymizationViewSet,
     public_plans,
+    public_switches,
 )
 
 urlpatterns = [
@@ -28,6 +29,7 @@ urlpatterns = [
 
     # Public pricing (read-only, active plans)
     path('plans/', public_plans, name='public-plans'),
+    path('public-switches/', public_switches, name='public-switches'),
     # Feature flags endpoints
     path('feature-flags/', get_feature_flags, name='get-feature-flags'),
     path('feature-flags/<str:key>/', check_feature_flag, name='check-feature-flag'),

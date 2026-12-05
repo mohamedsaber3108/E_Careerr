@@ -623,6 +623,15 @@ class Source(UUIDModel):
     notes = models.TextField(
         blank=True, help_text="Free-text admin notes about this source",
     )
+    # 03-scraping task 4: compliance gate (enforced when SCRAPER_REQUIRE_COMPLIANCE).
+    compliance_note = models.TextField(
+        blank=True, help_text="Why scraping this source is permitted (ToS/legal basis)",
+    )
+    robots_checked_at = models.DateTimeField(null=True, blank=True)
+    robots_allowed = models.BooleanField(
+        null=True, blank=True,
+        help_text="Result of the last robots.txt check for this source's crawl path",
+    )
 
     # ── §9/§10 Source lifecycle state + migration tracking ──
     # ACTIVE     : healthy, ingesting normally
@@ -749,6 +758,10 @@ class Job(UUIDModel):
         ("duplicate", "Duplicate"),
         ("rejected", "Rejected"),
         ("direct_verified", "Direct-source Verified"),
+        # Additive (spec 02 req 4.1). Not in QUALITY_ACTIVE/VISIBLE_STATES.
+        ("pending_review", "Pending Review"),
+        ("stale", "Stale"),
+        ("broken_link", "Broken Link"),
     ]
 
     QUALITY_ACTIVE_STATES = ("active", "probably_active", "direct_verified")
@@ -951,6 +964,24 @@ class Job(UUIDModel):
     def has_verified_direct_apply(self) -> bool:
         """O19-8.2: only a checked employer URL counts as direct apply."""
         return bool(self.apply_url_verified and self.direct_apply_url)
+
+    @property
+    def can_apply_direct(self) -> bool:
+        """Release gate (spec 02): the ONE rule for showing an Apply button.
+
+        True only when the employer URL is set and verified, its host is not a
+        blocked aggregator, and the job is still open (not marked expired, not
+        past its deadline, quality state active)."""
+        if not self.has_verified_direct_apply:
+            return False
+        if self.is_expired or self.quality_state not in self.QUALITY_ACTIVE_STATES:
+            return False
+        if self.deadline is not None:
+            from django.utils import timezone
+            if self.deadline < timezone.localdate():
+                return False
+        from apps.verification.models import is_blocked_domain
+        return not is_blocked_domain(self.direct_apply_url)
 
     @property
     def offers_on_platform_apply(self) -> bool:

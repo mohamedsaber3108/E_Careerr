@@ -36,6 +36,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from apps.jobs.models import Source
+from apps.scraper.compliance import compliance_required
 from apps.scraper.pipeline.source_discovery import discover_ats, compare_for_migration
 
 
@@ -188,7 +189,9 @@ class Command(BaseCommand):
                     "url": verdict["new_endpoint"],
                     "type": "scraper",
                     "ats_platform": new_provider,
-                    "is_active": True,
+                    # a successor has no compliance note/robots check yet, so it
+                    # starts inactive when the compliance gate is enforced
+                    "is_active": not compliance_required(),
                     "lifecycle_state": "active",
                     "schedule_cron": src.schedule_cron or "0 */6 * * *",
                 },

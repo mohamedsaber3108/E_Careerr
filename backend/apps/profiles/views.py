@@ -9,6 +9,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 from apps.career.models import CareerProfile
@@ -231,6 +232,10 @@ class ProfileViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def matches(self, request):
+        from apps.core.flags import refusal
+
+        if (blocked := refusal("recommendations", request)) is not None:
+            return blocked
         profile = self.get_object()
         limit = int(request.query_params.get('limit', 20))
         min_score = int(request.query_params.get('min_score', 50))
@@ -243,6 +248,10 @@ class ProfileViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def calculate_matches(self, request):
+        from apps.core.flags import refusal
+
+        if (blocked := refusal("recommendations", request)) is not None:
+            return blocked
         profile = self.get_object()
         if not profile.skills:
             return Response({
@@ -296,7 +305,7 @@ class JobMatchViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("recommendations")])
 def get_job_recommendations(request):
     """GET /api/recommendations/?limit=20&min_score=60"""
     try:

@@ -125,7 +125,45 @@ async function fetchWithAuth(
     }
   }
 
+  // Staff MFA (spec 01 task 2). The backend refuses admin calls with a machine code.
+  if (res.status === 403 && auth) {
+    const code = await readErrorCode(res);
+    if (code === "step_up_required") {
+      // Ask for a fresh authenticator code once, then repeat the same call.
+      if (await requestStepUp()) res = await makeRequest(getAccessToken());
+    } else if (code === "mfa_enroll_required") {
+      window.dispatchEvent(new CustomEvent("auth:mfa-enroll"));
+    } else if (code === "mfa_required") {
+      // This sign-in did not pass the second step. Sign in again (and say why).
+      window.dispatchEvent(new CustomEvent("auth:mfa-expired"));
+      window.dispatchEvent(new CustomEvent("auth:logout"));
+    }
+  }
+
   return res;
+}
+
+async function readErrorCode(res: Response): Promise<string | null> {
+  try {
+    const body = await res.clone().json();
+    return body?.errors?.code ?? null;
+  } catch {
+    return null;
+  }
+}
+
+let stepUpPending: Promise<boolean> | null = null;
+
+/** Opens the step-up dialog (components/auth/MfaDialogs) and resolves true when the code was accepted. */
+export function requestStepUp(): Promise<boolean> {
+  if (!stepUpPending) {
+    stepUpPending = new Promise<boolean>((resolve) => {
+      window.dispatchEvent(new CustomEvent("auth:step-up", { detail: { resolve } }));
+    }).finally(() => {
+      stepUpPending = null;
+    });
+  }
+  return stepUpPending;
 }
 
 export async function apiRequest<T = unknown>(

@@ -10,8 +10,7 @@ import structlog
 from django.conf import settings
 from django.core.cache import cache
 
-from .llm_plugin import LLMPlugin, LLMRequest, LLMResponse
-from .bedrock_plugin import BedrockLLMPlugin
+from .llm_plugin import LLMRequest, LLMResponse
 from .circuit_breaker import ai_circuit_breaker
 
 logger = structlog.get_logger()
@@ -32,15 +31,6 @@ USER_DAILY_TOKEN_LIMIT = 50000
 class AIService:
     """Centralized AI service with circuit breaker and cost controls."""
 
-    def __init__(self):
-        self._plugin: LLMPlugin | None = None
-
-    @property
-    def plugin(self) -> LLMPlugin:
-        if self._plugin is None:
-            self._plugin = BedrockLLMPlugin()
-        return self._plugin
-
     def generate(self, request: LLMRequest) -> LLMResponse:
         if not ai_circuit_breaker.is_available():
             logger.warning("ai_circuit_open", model=request.model)
@@ -55,7 +45,10 @@ class AIService:
             )
 
         try:
-            response = self.plugin.generate(request)
+            # Every call goes through the gateway (spec 01b): budgets, routing, usage, fallback.
+            from apps.intelligence import gateway
+
+            response = gateway.generate(request, feature=request.operation or "unknown")
             ai_circuit_breaker.record_success()
 
             if request.user_id:
@@ -64,8 +57,17 @@ class AIService:
             return response
 
         except Exception as e:
+            from apps.intelligence.gateway import AIBudgetExceeded
+
+            if isinstance(e, AIBudgetExceeded):
+                # A used-up budget is a decision, not an outage: do not trip the circuit breaker.
+                logger.warning("ai_budget_reached", scope=getattr(e, "scope", ""))
+                return LLMResponse(
+                    content="AI is paused because the monthly budget was reached.",
+                    model="budget_stop", metadata={"is_fallback": True, "budget_exceeded": True},
+                )
             ai_circuit_breaker.record_failure()
-            logger.error("ai_generate_failed", error=str(e), model=request.model)
+            logger.error("ai_generate_failed", error_class=type(e).__name__, model=request.model)
             return FALLBACK_RESPONSE
 
     def generate_with_haiku(self, prompt: str, system: str = "", user_id: int | None = None) -> str:

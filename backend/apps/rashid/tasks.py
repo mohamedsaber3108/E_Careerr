@@ -9,6 +9,10 @@ logger = logging.getLogger(__name__)
 @shared_task(name='apps.rashid.tasks.check_all_user_triggers')
 def check_all_user_triggers():
     """Check all active users for proactive coaching triggers."""
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("rashid"):
+        return {"skipped": "feature_disabled"}
     from .proactive_service import proactive_rashid_service
 
     User = get_user_model()

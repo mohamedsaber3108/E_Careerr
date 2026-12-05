@@ -1,0 +1,86 @@
+"""POST /api/v1/analytics/events/ - consent-checked client event ingestion."""
+import structlog
+from django.core.cache import cache
+from drf_spectacular.utils import extend_schema
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from apps.analytics.taxonomy import ANALYTICS, MAX_BATCH, TaxonomyError, validate_event
+from apps.events.emitter import emit
+
+logger = structlog.get_logger()
+
+DROPPED_COUNTER_KEY = "analytics:events_dropped_no_consent"
+
+
+def has_consent(request, purpose: str) -> bool:
+    """Latest cookie-consent snapshot of the user, or of the anonymous visitor
+    session, must grant the purpose. No snapshot means no consent. Anonymous
+    visitors are only ever accepted for the analytics purpose."""
+    from apps.legal.models import CookieConsent
+
+    if request.user.is_authenticated:
+        qs = CookieConsent.objects.filter(user=request.user)
+    else:
+        key = request.session.session_key
+        if purpose != ANALYTICS or not key:
+            return False
+        qs = CookieConsent.objects.filter(session_key=key, user__isnull=True)
+    latest = qs.order_by("-created_at").first()
+    return bool(latest and (latest.categories or {}).get(purpose) is True)
+
+
+@extend_schema(tags=["Analytics"])
+class EventIngestView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = APIView.authentication_classes
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "analytics_events"
+
+    def post(self, request):
+        events = request.data.get("events") if isinstance(request.data, dict) else None
+        if not isinstance(events, list) or not events or len(events) > MAX_BATCH:
+            return Response({"success": False, "message": "Invalid batch."}, status=400)
+
+        validated = []
+        for item in events:
+            if not isinstance(item, dict):
+                return Response({"success": False, "message": "Invalid event."}, status=400)
+            try:
+                spec, props = validate_event(item.get("name"), item.get("properties"))
+            except TaxonomyError as exc:
+                return Response({"success": False, "message": str(exc)}, status=400)
+            validated.append((item["name"], spec, props))
+
+        accepted = dropped = 0
+        consent_cache = {}
+        for name, spec, props in validated:
+            if spec.purpose not in consent_cache:
+                consent_cache[spec.purpose] = has_consent(request, spec.purpose)
+            if not consent_cache[spec.purpose]:
+                dropped += 1
+                continue
+            target_id = str(props.get(spec.target_key, ""))[:100] if spec.target_key else ""
+            emit(
+                event_type=name,
+                category=spec.category,
+                user=request.user,
+                target_type=spec.category if target_id else "",
+                target_id=target_id,
+                data=props,
+                request=request,
+            )
+            accepted += 1
+
+        if dropped:
+            try:
+                cache.add(DROPPED_COUNTER_KEY, 0, None)
+                cache.incr(DROPPED_COUNTER_KEY, dropped)
+            except Exception:  # counter is best effort
+                pass
+            logger.info("analytics_events_dropped_no_consent", count=dropped)
+        if not accepted:
+            return Response(status=204)
+        return Response({"success": True, "data": {"accepted": accepted, "dropped": dropped}}, status=202)

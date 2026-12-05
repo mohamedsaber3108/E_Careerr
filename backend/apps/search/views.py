@@ -10,6 +10,7 @@ from rest_framework import status, generics
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
+from apps.core.flags import FeatureEnabled
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
 from apps.search.services import search_service
@@ -157,7 +158,7 @@ class JobRecommendationsView(APIView):
     Get job recommendations for the authenticated user using ML-based recommendation engine.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("recommendations")]
     
     def get(self, request, *args, **kwargs):
         """
