@@ -322,6 +322,8 @@ MPGS_WEBHOOK_ID_HEADER = config("MPGS_WEBHOOK_ID_HEADER", default="X-Notificatio
 # ── User code execution (owner decision OD-01) ──────────────────────────────
 # Off until an isolated runner exists. Covers interview coding practice and
 # assessment coding questions (apps/core/code_execution.py).
+# Recommendations: boost scores by saved/applied/viewed/dismissed jobs (max +/-10%).
+RECO_BEHAVIOUR_SIGNALS_ENABLED = config("RECO_BEHAVIOUR_SIGNALS_ENABLED", default=False, cast=bool)
 CODE_EXECUTION_ENABLED = config("CODE_EXECUTION_ENABLED", default=False, cast=bool)
 
 # SEC-21: deployed commit for /health/ when the server has no .git folder (optional).
