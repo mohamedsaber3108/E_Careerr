@@ -70,7 +70,18 @@ from apps.core.role_views import (
     AdminRoleAssignmentDetailView,
 )
 
+from apps.core.admin_api_companies import (
+    AdminCompanyReactivateView, AdminCompanySuspendView, AdminCompanyVerificationDecisionView,
+    AdminCompanyVerificationListView,
+)
+
 urlpatterns = [
+    # Spec 04 company administration
+    path("company-verifications/", AdminCompanyVerificationListView.as_view(), name="admin-company-verifications"),
+    path("company-verifications/<int:profile_id>/decision/", AdminCompanyVerificationDecisionView.as_view(),
+         name="admin-company-verification-decision"),
+    path("companies/<uuid:uuid>/suspend/", AdminCompanySuspendView.as_view(), name="admin-company-suspend"),
+    path("companies/<uuid:uuid>/reactivate/", AdminCompanyReactivateView.as_view(), name="admin-company-reactivate"),
     # Existing routes
     path("feature-flags/", FeatureFlagListView.as_view(), name="feature-flags-list"),
     path("feature-flags/<uuid:uuid>/", FeatureFlagDetailView.as_view(), name="feature-flags-detail"),
