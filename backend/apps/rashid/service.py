@@ -285,7 +285,7 @@ class RashidService:
             user=conversation.user,
             conversation=conversation
         )
-        turn = brain_compose(conversation.user, user_message)
+        turn = brain_compose(conversation.user, user_message, conversation.mode)
         system_prompt += turn.prompt_extra
         conversation_history = self.get_conversation_history(conversation)
         

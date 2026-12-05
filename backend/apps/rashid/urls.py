@@ -15,7 +15,7 @@ from .views import (
     list_tools
 )
 
-from . import admin_views
+from . import admin_rules_views, admin_views
 
 app_name = "rashid"
 
@@ -53,6 +53,11 @@ urlpatterns = [
     path('admin/knowledge/<int:doc_id>/', admin_views.KnowledgeDetailView.as_view(), name='admin-kb-doc'),
     path('admin/knowledge/<int:doc_id>/restore/', admin_views.KnowledgeRestoreView.as_view(),
          name='admin-kb-restore'),
+
+    # Admin: dynamic rules (spec 05 task 3)
+    path('admin/rules/', admin_rules_views.RulesListView.as_view(), name='admin-rules'),
+    path('admin/rules/test/', admin_rules_views.RulesTestView.as_view(), name='admin-rules-test'),
+    path('admin/rules/<int:rule_id>/', admin_rules_views.RuleDetailView.as_view(), name='admin-rule'),
 
     # Job analysis
     path('analyze-job/<slug:job_slug>/', analyze_job, name='analyze-job'),

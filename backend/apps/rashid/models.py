@@ -374,3 +374,45 @@ class KnowledgeChunk(models.Model):
     class Meta:
         ordering = ["document_id", "position"]
         unique_together = ("document", "position")
+
+
+# ---------------------------------------------------------------------------
+# Dynamic rules (spec 05 task 3) and user memory (task 4)
+# ---------------------------------------------------------------------------
+class RashidRule(models.Model):
+    """IF `condition` holds for this turn THEN follow `instruction`. Written by staff, so trusted."""
+    AUDIENCES = [("all", "Everyone"), ("jobseeker", "Job seekers"), ("employer", "Employers")]
+    LANGUAGES = [("any", "Any"), ("ar", "Arabic"), ("en", "English")]
+    name = models.CharField(max_length=120, unique=True)
+    instruction = models.TextField(help_text="What Rashid must do when the rule applies.")
+    condition = models.JSONField(default=dict, blank=True,
+                                 help_text="Condition tree (apps.core.rule_engine format). Empty means always.")
+    priority = models.IntegerField(default=0, help_text="Higher first.")
+    audience = models.CharField(max_length=12, choices=AUDIENCES, default="all")
+    language = models.CharField(max_length=3, choices=LANGUAGES, default="any")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-priority", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class RashidMemory(models.Model):
+    """One thing Rashid remembers about a user. The user can read and delete every item."""
+    KINDS = [("goal", "Goal"), ("advice", "Past advice"), ("progress", "Progress")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="rashid_memories")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    text = EncryptedTextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "-created_at"])]
