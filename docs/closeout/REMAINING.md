@@ -1,13 +1,13 @@
 # ecareer REMAINING (2026-12-05)
 
-Nothing here was built or changed by this closeout. "Merged" means into `origin/development` (the deploy branch). Live is recorded as f416098 (not read from the server). Sources: ROW_STATUS.md, PRS.md, DEPLOY_AUDIT_2026-12-04.md, QUESTIONS.md, `git` branch lists.
+Nothing here was built or changed by this closeout. "Merged" means into `origin/development` (the deploy branch). Live is 4b85831 since 2026-12-05 (server output and chat-3 checks). Sources: ROW_STATUS.md, PRS.md, DEPLOY_AUDIT_2026-12-04.md, QUESTIONS.md, `git` branch lists.
 
 | Item | Kind | Priority | Size | What it needs |
 |---|---|---|---|---|
-| development vs main drift: development is 708 commits ahead of main, main has 45 commits development lacks (43 from 2026-07/08 plus the 2 closeout docs commits), live is not in main | owner decision | P1 | M | Owner chooses: make main equal development (merge or reset by owner), or keep deploying from development and call main archive. Then update docs that say "main". Check the 43 old main-only commits first. |
-| PR 67 (on-platform apply flag, e671193) and PR 69 (test only, 4b85831) | not deployed | P1 | S | Owner runs sheet DEPLOY_NOW_e671193 parts 1 to 3 (no migration, no package, no env name). Keep target e671193 or move to 4b85831: same site. |
-| Live sha f416098 is not confirmed by a server read | not deployed | P1 | S | Owner runs `git rev-parse HEAD` in /var/www/usam (VERIFY_COMMANDS step 2). |
-| By-eye live checks of everything deployed since f5eb685 | not deployed | P1 | S | Owner runs the checks in VERIFY_COMMANDS step 3 and the by-eye list in sheet part 3 Step 6b, and saves the output. |
+| development vs main drift: development is 708 commits ahead of main, main has 45 commits development lacks (43 from 2026-07/08 plus the 2 closeout docs commits), live is not in main | owner decision | P1 | M | Owner chooses: make main equal development (merge or reset by owner), or keep deploying from development and call main archive. Then update docs that say "main". Check the 43 old main-only commits first. Live 4b85831 is on development, not in main. |
+| npm audit on the frontend build found 24 vulnerabilities (1 low, 13 moderate, 7 high, 3 critical) | owner decision | P1 | M | Triage: list which are in shipped runtime code and which are dev-only, then upgrade. Found on the 2026-12-05 deploy. |
+| Owner browser check for PR 67 (on-platform apply flag) and the by-eye list from sheet part 3 Step 6b | not verified | P2 | S | Owner runs it and saves the result. Live is 4b85831 since 2026-12-05. |
+| Low memory: 1.9 GB total, 924 MB available after the deploy, disk 85% full (4.5G free), swap 49% | owner decision | P2 | S | 3 gunicorn SIGKILL "out of memory" lines at the 15:05:47 restart came from old workers at shutdown. 0 errors after 15:06. Watch it, free disk (old dist folders), or add memory. |
 | PR 60 audit log screen (4a15382) | not merged | P2 | S | 3 judges. Reviewer already APPROVE. Open. |
 | PR 61 role assignment API (cd3f774) | not merged | P2 | S | 3 judges (security change). Merge before 62. |
 | PR 62 roles screen (02a598e) | not merged | P2 | S | After 61. 3 judges. |
@@ -16,7 +16,7 @@ Nothing here was built or changed by this closeout. "Merged" means into `origin/
 | PR 65 source health table (3e40d65) | not merged | P2 | M | State unclear (no gh read). Chat-3 to say if open, in review or dropped. |
 | PR 66 health shows git sha (f3efb3b) | not merged | P2 | S | State unclear. Brings env names SCRAPER_USER_AGENT, SCRAPER_MIN_INTERVAL_SECONDS and GIT_SHA, so the deploy sheet needs a line for them. |
 | PR 68 hide raw source_url in job list and similar jobs (2eb5f43) | not merged | P2 | S | Not judged or cleared. Related to the verified-URL rule (critical row FT-01): raise to P1 if visitors can still see raw source URLs live. |
-| Stale doc lines: DEPLOY_BATCH.md says live f5eb685; CHANGELOG_SINCE_START says not live 1 | not built | P3 | S | Edit the two lines after the deploy. |
+| Stale doc lines in usam-ops-status: DEPLOY_BATCH.md says live f5eb685; CHANGELOG_SINCE_START says development is e671193 | not built | P3 | S | Edit the two lines to say live 4b85831. |
 | Admin dashboard rest: Cmd+K and env bar (Q8), sensitive-action guard (Q9), feature registry (Q2), user and company centre (Q6), job quality queue (Q5), KPI cards (Q1), CMS (Q12), ops inbox (Q10), reporting (Q13), quality centre (Q11), feature matrix (Q14), forecasts (Q15), settings status and health panel (Q3) | not built | P2 | L | Build after PRs 58, 61, 63 are all live. Real data only, RBAC and audit. |
 | Payments admin (Q62) and wallet return page (Q61) | not built | P3 | L | Behind PAYMENTS_ENABLED off. |
 | Shared items: state components, JSON Resume, notification templates, consent catalogue, adoption checklist, event schema, approval gate (Q16 to Q22) | not built | P3 | L | None. |
