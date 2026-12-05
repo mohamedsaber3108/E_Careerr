@@ -1,5 +1,7 @@
 """Workable API scraper."""
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict
 from .base import BaseATSScraper
 
@@ -31,7 +33,7 @@ class WorkableScraper(BaseATSScraper):
             # Try to use company_slug as subdomain first
             url = self.API_URL.format(company_subdomain=self.company_slug)
             
-            response = requests.get(url, headers=self.HEADERS, timeout=15)
+            response = politeness.call(requests.get, url, headers=self.HEADERS, timeout=15)
             response.raise_for_status()
             
             data = response.json()

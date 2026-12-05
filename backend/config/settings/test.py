@@ -47,3 +47,6 @@ CACHES = {
 # Disable Celery task execution (no Redis/broker needed)
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
+
+# Scraper politeness: no real waiting in tests.
+SCRAPER_MIN_INTERVAL_SECONDS = 0

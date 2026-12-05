@@ -10,6 +10,8 @@ destination is the posting's own careers URL (a real direct-apply page).
 Content was rephrased for compliance with licensing restrictions.
 """
 import requests
+
+from apps.scraper import politeness
 import structlog
 from typing import List, Dict
 from .base import BaseATSScraper
@@ -38,7 +40,7 @@ class SmartRecruitersScraper(BaseATSScraper):
         offset = 0
         try:
             for _ in range(self.MAX_PAGES):
-                response = requests.get(
+                response = politeness.call(requests.get,
                     url,
                     params={'limit': self.PAGE_LIMIT, 'offset': offset},
                     headers=self.HEADERS,

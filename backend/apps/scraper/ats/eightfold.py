@@ -17,6 +17,8 @@ the tenant name and we resolve host/domain from a small registry (extendable),
 falling back to a sensible default.
 """
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict, Optional
 from .base import BaseATSScraper
 
@@ -55,7 +57,7 @@ class EightfoldScraper(BaseATSScraper):
             for _page in range(self.MAX_PAGES):
                 url = (f"https://{host}/api/apply/v2/jobs"
                        f"?domain={domain}&start={start}&num={self.PAGE_SIZE}")
-                resp = requests.get(
+                resp = politeness.call(requests.get,
                     url, timeout=20,
                     headers={"User-Agent": "usam-jobs/1.0"},
                 )

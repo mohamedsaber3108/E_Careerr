@@ -20,6 +20,8 @@ usually all null), `description` (HTML), `id`, `slug`, `country`/`city`,
 `published_at`.
 """
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict
 from .base import BaseATSScraper
 
@@ -39,7 +41,7 @@ class RecruiteeScraper(BaseATSScraper):
     def fetch_jobs(self) -> List[Dict]:
         try:
             url = self.API_URL.format(company_subdomain=self.company_slug)
-            response = requests.get(url, headers=self.HEADERS, timeout=15)
+            response = politeness.call(requests.get, url, headers=self.HEADERS, timeout=15)
             response.raise_for_status()
             data = response.json()
         except (requests.RequestException, ValueError) as e:

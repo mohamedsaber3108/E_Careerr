@@ -22,6 +22,8 @@ Playwright remains available as an OPTIONAL out-of-process fallback (§16/§17)
 but is never the default path.
 """
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict, Optional, Tuple
 from .base import BaseATSScraper
 
@@ -61,7 +63,7 @@ class WorkdayScraper(BaseATSScraper):
         offset = 0
         try:
             while offset < MAX_TOTAL:
-                resp = requests.post(
+                resp = politeness.call(requests.post,
                     api,
                     json={"appliedFacets": {}, "limit": PAGE_SIZE,
                           "offset": offset, "searchText": ""},

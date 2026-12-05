@@ -14,6 +14,8 @@ Content was rephrased for compliance with licensing restrictions.
 """
 import re
 import requests
+
+from apps.scraper import politeness
 import structlog
 from typing import List, Dict
 from urllib.parse import urljoin
@@ -56,7 +58,7 @@ class IcimsScraper(BaseATSScraper):
         try:
             for page in range(1, self.MAX_PAGES + 1):
                 url = urljoin(base, self.SEARCH_PATH) + f"&pr={page}"
-                resp = requests.get(url, headers=self.HEADERS, timeout=15)
+                resp = politeness.call(requests.get, url, headers=self.HEADERS, timeout=15)
                 resp.raise_for_status()
                 soup = BeautifulSoup(resp.text, "html.parser")
 

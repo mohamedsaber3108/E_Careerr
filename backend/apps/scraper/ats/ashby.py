@@ -1,5 +1,7 @@
 """Ashby API scraper."""
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict
 from .base import BaseATSScraper
 
@@ -19,7 +21,7 @@ class AshbyScraper(BaseATSScraper):
         """Fetch all jobs from Ashby."""
         try:
             url = self.API_URL.format(company=self.company_slug)
-            response = requests.get(url, timeout=15)
+            response = politeness.call(requests.get, url, timeout=15)
             response.raise_for_status()
             
             data = response.json()
