@@ -267,6 +267,15 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# ── Synthetic monitoring (spec 09 req 1.1). Own site only; off by default ────
+MONITORING_SYNTHETIC_ENABLED = config("MONITORING_SYNTHETIC_ENABLED", default=False, cast=bool)
+# None = defaults built from FRONTEND_URL. Or a list of
+# {"name": ..., "path": "/health/", "expected_status": 200}.
+MONITORING_SYNTHETIC_CHECKS = None
+MONITORING_SYNTHETIC_TIMEOUT = config("MONITORING_SYNTHETIC_TIMEOUT", default=10, cast=int)
+MONITORING_DIRECT_LINK_SAMPLE_SIZE = config("MONITORING_DIRECT_LINK_SAMPLE_SIZE", default=20, cast=int)
+MONITORING_DIRECT_LINK_MIN_ALIVE = config("MONITORING_DIRECT_LINK_MIN_ALIVE", default=0.9, cast=float)
+MONITORING_DIRECT_LINK_HOST_DELAY = config("MONITORING_DIRECT_LINK_HOST_DELAY", default=1.0, cast=float)
 # Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
 EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
 
