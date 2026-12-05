@@ -68,6 +68,7 @@ const ForBusinesses = lazy(() => import("./pages/AudiencePage").then((m) => ({ d
 const Contact = lazy(() => import("./pages/Contact"));
 const Billing = lazy(() => import("./pages/Billing"));
 const ForYou = lazy(() => import("./pages/ForYou"));
+const OnboardingWizard = lazy(() => import("./pages/OnboardingWizard"));
 const AdminFinance = lazy(() => import("./pages/AdminFinance"));
 const LegalCenter = lazy(() => import("./pages/legal/LegalCenter"));
 const PolicyPage = lazy(() => import("./pages/legal/PolicyPage"));
@@ -127,6 +128,7 @@ function AnimatedRoutes() {
         {/* Auth-protected app routes */}
         <Route path="/app/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
         <Route path="/app/for-you" element={<RequireAuth><ForYou /></RequireAuth>} />
+        <Route path="/app/onboarding" element={<RequireAuth><OnboardingWizard /></RequireAuth>} />
         <Route path="/app/cover-letters" element={<RequireAuth><CoverLetters /></RequireAuth>} />
         <Route path="/app/jobs" element={<RequireAuth><Jobs /></RequireAuth>} />
         <Route path="/app/jobs/:id" element={<RequireAuth><JobDetail /></RequireAuth>} />
