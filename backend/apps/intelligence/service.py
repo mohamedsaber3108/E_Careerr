@@ -10,8 +10,7 @@ import structlog
 from django.conf import settings
 from django.core.cache import cache
 
-from .llm_plugin import LLMPlugin, LLMRequest, LLMResponse
-from .bedrock_plugin import BedrockLLMPlugin
+from .llm_plugin import LLMRequest, LLMResponse
 from .circuit_breaker import ai_circuit_breaker
 
 logger = structlog.get_logger()
@@ -31,15 +30,6 @@ USER_DAILY_TOKEN_LIMIT = 50000
 
 class AIService:
     """Centralized AI service with circuit breaker and cost controls."""
-
-    def __init__(self):
-        self._plugin: LLMPlugin | None = None
-
-    @property
-    def plugin(self) -> LLMPlugin:
-        if self._plugin is None:
-            self._plugin = BedrockLLMPlugin()
-        return self._plugin
 
     def generate(self, request: LLMRequest) -> LLMResponse:
         if not ai_circuit_breaker.is_available():

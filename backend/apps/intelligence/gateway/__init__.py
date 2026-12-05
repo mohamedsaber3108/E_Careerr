@@ -20,13 +20,14 @@ import time
 from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
 
 from . import budget, usage
+from .embeddings import embed
 from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIProviderError
 from .providers import PROVIDERS, ResolvedRoute
 from .resolve import enabled, invalidate, resolve
 from .sanitize import scrub
 
 __all__ = [
-    "generate", "test_connection", "task_for", "invalidate", "enabled", "resolve",
+    "generate", "embed", "test_connection", "task_for", "invalidate", "enabled", "resolve",
     "AIBudgetExceeded", "AIGatewayError", "AINotConfigured", "AIProviderError", "ResolvedRoute",
 ]
 
