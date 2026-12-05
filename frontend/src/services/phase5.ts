@@ -71,7 +71,10 @@ export interface QuickApplyData {
 }
 
 export async function prepareQuickApply(jobId: string): Promise<QuickApplyData> {
-  return apiRequest<QuickApplyData>(`/employer/quick-apply/${jobId}/prepare/`);
+  // Backend view quick_apply_prepare accepts POST only; GET returned 405.
+  return apiRequest<QuickApplyData>(`/employer/quick-apply/${jobId}/prepare/`, {
+    method: 'POST',
+  });
 }
 
 export async function recordQuickApply(jobId: string): Promise<{ status: string }> {

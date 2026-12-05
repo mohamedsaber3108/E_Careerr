@@ -1,0 +1,39 @@
+# Implementation Plan — 00 Audit & Discovery
+
+- [ ] 1. Bootstrap the audit
+  - Create branch `audit/2026-12`; run AUDIT.md §2 bootstrap; write `.audit/scope.yml` (local only, all destructive flags false).
+  - Write `.audit/state/owner-checklist.md` listing what the owner must supply (test accounts, staging URL if any, approval for active scans/load).
+  - _Requirements: 1.1, 1.2, 1.3, 1.4_
+- [ ] 2. Stack detection and inventory
+  - [ ] 2.1 Produce `routes-inventory.csv` for all `/api/v1/` endpoints with permission and throttle classes (resolve DRF routers and `@action`s properly).
+  - [ ] 2.2 Map all frontend routes (`App.tsx`) and all frontend API calls; verify each against the backend; list mismatches as findings.
+  - [ ] 2.3 Write `database-inventory.md`, `jobs-and-schedules.md` (Celery beat), `external-services.md`, `limits-inventory.md`, `authz-model.md`, `test-coverage-map.md`.
+  - [ ] 2.4 Extract design tokens to `audit/discovery/DESIGN_TOKENS.md`.
+  - _Requirements: 2.1–2.5_
+- [ ] 3. Baseline build and tests
+  - Run pytest, frontend typecheck/lint/build/vitest; save `baseline.json`. Build failures become P0 findings and are fixed first.
+  - _Requirements: 3.1, 3.3_
+- [ ] 4. Static, secrets and supply chain (AUDIT.md §5)
+  - gitleaks (with `--redact`), trivy fs, osv-scanner, syft, semgrep, bandit, knip, depcheck, madge. Record any tool that cannot run as `not-tested`.
+  - _Requirements: 3.2_
+- [ ] 5. Functional and API behaviour (local)
+  - [ ] 5.1 Create local test accounts per role; Playwright journeys for every role (extend `frontend/e2e/`).
+  - [ ] 5.2 Authorization matrix + IDOR tests; Schemathesis against `/api/schema/`.
+  - [ ] 5.3 Direct-apply check: for a sample of 200 visible jobs, follow redirects (no submission) and record final host vs blocked list.
+  - _Requirements: 4.1, 4.2, 4.3_
+- [ ] 6. Database and migrations
+  - Fresh local Postgres: migrate from zero, `makemigrations --check`, constraint and index review.
+  - _Requirements: 4.4_
+- [ ] 7. Limits and abuse controls
+  - Login throttling, signup, AI endpoints, uploads, plan quotas — verify server-side.
+  - _Requirements: 4.5_
+- [ ] 8. Write discovery documents and per-feature status
+  - `PRODUCT_INVENTORY.md`, `CURRENT_ARCHITECTURE.md`, `ADMIN_CAPABILITY_MATRIX.md`, `INTEGRATION_GAP_REPORT.md`, `RISK_AND_SECURITY_AUDIT.md`.
+  - _Requirements: 2.1, 2.2_
+- [ ] 9. Fix P0/P1 findings
+  - One branch + commit + regression test per finding; retest; mark Closed only after retest passes.
+  - _Requirements: 5.2_
+- [ ] 10. Reports and proposal
+  - `.audit/reports/00`–`13`, `EXTENSIONS_PROPOSAL.md` (impact × effort), `audit/PHASE_00_REPORT.md`, `.audit/state/coverage.json`.
+  - Stop and present the summary to the owner before starting spec 01.
+  - _Requirements: 5.1, 5.3, 5.4_

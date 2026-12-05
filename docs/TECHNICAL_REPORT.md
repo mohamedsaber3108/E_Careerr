@@ -8,13 +8,66 @@ The product is built and running in production. The deployed code matches the ma
 
 Scale, counted from the repository:
 
-- 816 commits and 63 merged pull requests.
-- About 169,500 lines of code: 121,947 backend, 45,826 frontend and 1,743 in scripts and configuration.
-- 28 backend application folders (26 switched on), 79 database migrations and 340 route declarations.
+- 818 commits and 64 merge commits of pull requests.
+- About 165,000 lines of code in the two main code bases: 120,232 lines of Python in the backend and 45,059 lines in the frontend source folder. Deploy scripts and configuration are extra.
+- 28 backend application folders (26 switched on), 143 data models, 79 database migrations and 338 API route declarations.
 - 52 page screens and 61 frontend routes.
-- 149 backend test files with 1,489 test functions, 32 frontend test files with 184 tests, and 6 browser end-to-end files with 26 tests.
+- 151 backend test files with 1,634 test functions, 32 frontend test files with 180 tests, and 6 browser end-to-end files with 26 tests.
+
+The full table of counts, with the way each one was counted, is in the next section.
 
 Two honesty notes. Card payments are built but not switched on. A small number of backend modules exist in the code but nothing calls them yet. They are marked "not wired" in this report and are not counted as live features.
+
+## System Inventory
+
+Every number below was counted from the code on the main branch, with plain read-only repository searches. A "route declaration" is one line in a URL file that registers a path or a router. A router entry can serve several HTTP methods, so the number of callable endpoints is higher than the number of declarations.
+
+| Item | Count | How counted |
+|---|---|---|
+| Applications | 4 | One web app (React), one API (Django), one background-worker and scheduler process group, one browser extension (10 tracked files) |
+| Screens / page components | 52 | Page files: 40 shared and public pages, 10 employer pages, 2 legal pages |
+| Frontend routes | 61 | Route lines in the app router: 12 public, 28 signed-in user, 10 employer, 4 admin, 6 short legacy aliases, 1 not-found |
+| Reusable UI components | 133 | Component files without tests: 48 base building blocks, 30 shared app components, 17 landing-page files, 14 motion, 9 Rashid companion, 8 admin, and 7 others (brand, icons, legal, resume, shell, application form) |
+| Frontend hooks and API service modules | 16 and 20 | Hook files (tests excluded) and service files |
+| API route declarations | 338 | Path, regex-path and router lines in 22 app URL files plus the root URL file |
+| Backend application folders | 28 | 26 installed apps, 1 engine package that is not installed as an app (matching) and 1 shared tests folder |
+| Data models | 143 | Model classes in the model files, 1 of them an abstract base |
+| Database migrations | 79 | Migration files across 23 apps |
+| Integrations | 16 | Rows in the integrations table below, counting the 16 ATS connectors as one row |
+| Background task functions | 55 | Celery task decorators |
+| Scheduled tasks | 24 | Entries in the Celery beat schedule |
+| Management commands | 42 | Command files, tests and package markers excluded |
+| Search, vector and scraper plugins | 13 | Plugin files |
+| WebSocket consumers | 1 | Rashid chat |
+| Automated CI jobs | 7 | Jobs in the one CI workflow: backend tests, backend lint, frontend build and tests, frontend lint, secret scan, dependency scan, browser tests |
+| Test files (backend, frontend, end-to-end) | 151, 32, 6 | Files holding test functions |
+| Test cases (backend, frontend, end-to-end) | 1,634, 180, 26 | Test function and test-call lines |
+| Languages | 2 | English and Arabic translation files, with right-to-left layout |
+
+API route declarations by area:
+
+| Area | Declarations |
+|---|---|
+| Career intelligence (career) | 44 |
+| Legal and consent | 39 |
+| Root URL file (health, docs, mounts of every app) | 32 |
+| Payments | 24 |
+| Accounts and sign-in | 23 |
+| Intelligence and AI tools | 19 |
+| Employers | 16 |
+| Jobs and companies | 16 |
+| Skills | 13 |
+| Users | 12 |
+| Interviews | 12 |
+| Admin core (flags, roles, audit, stats) | 11 |
+| Rashid | 11 |
+| Notifications | 9 |
+| Analytics, monitoring and resume | 8 each |
+| Assessments | 7 |
+| Search | 7 |
+| Profiles | 6 |
+| Salary | 5 |
+| Emails and vectors | 4 each |
 
 ## Product Overview
 
@@ -30,7 +83,7 @@ Two honesty notes. Card payments are built but not switched on. A small number o
 
 **Main journeys.**
 
-1. A visitor opens the landing page, searches or filters jobs without logging in, and opens a job page with company information and a verified apply link.
+1. A visitor opens the landing page, sees featured jobs, company spotlights and the pricing and legal pages without logging in, and signs up. After sign-in the full job list opens, with filters, a job page with company information and a verified apply link. (Job pages for visitors without an account are on the roadmap.)
 2. A job seeker registers (email or Google sign-in), uploads a CV, gets a profile completeness score and a talent score, sees matched jobs and applies directly or through a quick-apply flow.
 3. A job seeker chats with Rashid for career advice, practises interviews (text and voice), builds a CV and generates a cover letter for a specific job.
 4. An employer registers a company, proves domain ownership, posts jobs, receives applicants, ranks them and manages talent pools and team members.
@@ -39,7 +92,7 @@ Two honesty notes. Card payments are built but not switched on. A small number o
 ## Feature Catalog
 
 ### Job discovery and search
-- **Job listings with filters, facets and autocomplete.** Visitors find jobs quickly without an account. Value: low friction at the top of the funnel.
+- **Job listings with filters, facets and autocomplete.** Signed-in users find jobs quickly. The landing page shows teaser jobs to visitors. Value: fast discovery for the user.
 - **Keyword search through Typesense with a database fallback.** Fast, typo-tolerant search that still works if the search engine is down.
 - **Semantic search with vector embeddings stored in PostgreSQL (pgvector).** Finds jobs by meaning, not only by words.
 - **Similar jobs, saved jobs, job alerts and sitemap.** Keeps users coming back and helps search engines index jobs.
@@ -109,7 +162,7 @@ Two honesty notes. Card payments are built but not switched on. A small number o
 - Public legal pages and a legal centre.
 
 ### Payments (built, not switched on)
-- Packages, coupons, orders, payment attempts, invoices, refunds, webhooks and a wallet, with a hosted-checkout integration for a Mastercard payment gateway.
+- Packages, coupons, orders, payment attempts, invoices, refunds, webhooks and a wallet, with a hosted-checkout integration for a Mastercard payment gateway and a second bank-provider adapter, both covered by tests, and a platform registry, reconciliation and refund-authorisation checks.
 - The whole flow sits behind a flag that is off by default. No customer is charged. Merchant set-up and prices are pending decisions.
 
 ### Communication
@@ -123,6 +176,72 @@ Two honesty notes. Card payments are built but not switched on. A small number o
 - A back button that returns to the right place, and an installable web manifest with a service worker.
 - Public API documentation page and an OpenAPI schema with Swagger and ReDoc.
 - A browser extension (in the repository) that helps fill forms on Greenhouse, Lever and Ashby. Its distribution was not verified for this report.
+
+### Every screen, by area
+
+**Public pages (12 routes, no sign-in).** Home (landing page with hero search, quick filters, career tracks, featured jobs, company spotlight, FAQ), Features, For Individuals, For Businesses (both built on one audience page), About, Contact, Pricing, Login and registration, Reset password, Legal centre, individual policy pages, and API documentation.
+
+**Job seeker screens (28 routes).** Dashboard, For You, Jobs list, Job detail, Companies, Company profile, Career graph, Skills explorer, Profile, Talent score (two routes, one screen), Saved jobs, Alerts, Recommendations, Rashid chat, Interview practice, Coding practice, Resume builder, Cover letters, Assessments, Salary insights, Applications, Notifications, Notification preferences, Settings, Billing, Privacy centre and Employer registration.
+
+**Employer screens (10 routes).** Dashboard, post a job, edit a job, applicants, talent search, talent pools, company settings, team, billing and analytics.
+
+**Admin screens (4 routes).** The main admin dashboard has 22 sections, each with its own bookmarkable address: overview, users (with role assignment), companies, talent, jobs, verification, sources, scraping, matching, AI center, Rashid, interviews, copilot, automations (scheduled-task toggles), notifications, analytics, packages, security (data-protection dashboard), audit log, search, system health and settings (with media library and CSV import). Three more screens sit beside it: an intelligence dashboard, a finance screen and a legal screen.
+
+**Short legacy routes (6).** Older links such as the plain jobs, saved and profile paths still work.
+
+### User roles and what each can do
+
+| Role | Can do |
+|---|---|
+| Visitor | Browse the public pages, read legal documents, see the pricing page. Job detail and company pages sit behind sign-in in the current routes. |
+| Job seeker | Everything under the job seeker screens: profile, CV tools, matching, Rashid, interviews, applications, alerts, privacy requests. |
+| Employer | The employer screens, after registering a company. Team members are invited by email and hold their own seat. |
+| Admin | The four admin screens. Admin roles are assigned and removed through an audited screen, and every sensitive admin action writes an audit event. |
+
+Route guards in the web app (sign-in required, employer required, admin required) match the role checks in the API. The API check is the one that counts.
+
+### Interface building blocks
+
+- **Design system.** 48 accessible base components (Radix UI with shadcn styling) on a Tailwind CSS token set with official brand colours, logo and fonts. A shared layout, page header, empty state, skeleton and error boundary keep screens consistent.
+- **Motion.** 14 motion components (page and route transitions, scroll reveal, count-up, staggered lists, text reveal) built on one set of motion tokens. All of them respect the reduced-motion setting of the visitor.
+- **State management.** Server data goes through TanStack Query, with 20 service modules wrapping the API. Sign-in, theme, feature flags, notifications, saved jobs and language each have a small hook (16 hooks). There is no global store library.
+- **Responsiveness.** Mobile-first Tailwind layouts, a mobile detection hook, a mobile navigation and a browser end-to-end file that checks mobile and right-to-left layouts.
+- **Localization.** Two languages (English and Arabic), translated through i18next, with a direction hook that flips layout and motion for right-to-left.
+- **Accessibility.** An accessibility lint runs in CI (report-only), and several tests check contrast and reading order of the landing statistics.
+
+### Backend modules
+
+| Module | What it covers |
+|---|---|
+| accounts | Registration, login, tokens, Google sign-in, extension tokens, account deletion and data export |
+| users | User profile, match scores, notifications and recommendation feedback |
+| profiles | CV upload and parsing |
+| jobs | Jobs, companies, sources, claims, enrichment, business contacts, public job lists and status |
+| scraper | 16 ATS connectors, regional wrapper, discovery, politeness, extraction runners, orchestrator, change detection, 42 commands (shared with other modules) |
+| verification | Verification engine, apply-link checks, blocked domains, approved ATS list |
+| search, vectors | Keyword search (Typesense and PostgreSQL plugins), embeddings and vector search (pgvector, Cohere embeddings, unused Qdrant plugin) |
+| skills | Occupation and skill taxonomy, graph queries, translation, import commands |
+| matching | The unified match engine (not an installed app; used by other modules) |
+| career | Talent score, career goals, career brain, cover letters, onboarding, learning resources, ATS readiness, GitHub review, portfolio evidence |
+| intelligence | Trend detection, topic modelling, tool registry for the AI assistant, PII redaction, research engine |
+| rashid | AI assistant: conversations, encrypted messages, usage, configuration |
+| interviews, assessment | Interview sessions (text and voice), coding practice, assessments and badges |
+| resume, salary | Resume builder, templates and exports; salary data and benchmarks |
+| employers | Employer profiles, job postings, applications, ranking, talent pools, teams |
+| emails, notifications | Email templates, accounts and logs, alerts and digests; in-app notifications and digests |
+| payments | Packages, coupons, orders, invoices, refunds, wallet, reconciliation, adjustments (flag off) |
+| legal | Policies, consent, cookies, retention, holds, registers, incident reports |
+| core | Admin API, feature flags, subscription plans, roles, audit events, health, version, upload security |
+| monitoring, analytics, events | Health records, admin statistics, one event log with a daily aggregate |
+| outreach | Campaign models and admin screens (not wired) |
+
+### Notifications, files and media
+
+- **Email.** Templates, per-account sending counters, alert, digest, re-engagement and dead-link emails with signed unsubscribe links.
+- **In-app.** A notification bell, a notifications page, preferences and a daily digest task.
+- **Push.** Not found in the code. No mobile or browser push channel is built.
+- **SMS.** No SMS sending is built. Only a marketing-SMS consent choice exists in the consent model and the privacy centre.
+- **Files and media.** CV uploads are scanned for malware and limited by type. Voice answers for interviews are stored and cleaned up when orphaned. An admin media manager stores and lists images. Exports (resume, finance) are generated as PDF, Excel or CSV.
 
 ### Built but not wired
 - **Outreach (campaigns, templates, suppression list, messages and responses).** Models, admin screens and a service exist, and the app is installed. No route and no production code calls the service; only tests do. It is not a live feature.
@@ -244,7 +363,7 @@ A plugin layer lets search, vectors and AI providers be swapped without changing
 
 **Environments.** Settings are split into base, production, test and end-to-end modules. Production turns on HTTPS redirect, secure cookies and HSTS. Tests use an in-memory database so CI needs no external services.
 
-**CI/CD.** GitHub Actions runs on pushes and pull requests: backend tests with a coverage floor, frontend type check, unit tests and build, a blocking secret scan on new commits, report-only lint, dependency audits and browser tests. Deployment is done by an operator following a written routine: back up the database, fetch the release, install dependencies, run migrations, build the frontend into a new folder, switch the web root to it, restart services and check health. The frontend switch keeps the old build folder.
+**CI/CD.** One GitHub Actions workflow runs on pushes and pull requests, with 7 jobs: backend tests (with a coverage floor), backend lint (report-only), frontend type check, unit tests and build, frontend lint with accessibility rules (report-only), a blocking secret scan on new commits, a dependency scan (report-only) and browser end-to-end tests (report-only until stable). The repository holds the deployment kit: service definitions for the API and WebSocket servers, two reverse-proxy configurations, a server set-up script, an environment set-up script, a TLS set-up script, a deploy script, a rollback script and a compose file for supporting services. Deployment is done by an operator following a written routine: back up the database, fetch the release, install dependencies, run migrations, build the frontend into a new folder, switch the web root to it, restart services and check health. The frontend switch keeps the old build folder.
 
 **Backups and rollback.** Before each deploy a database dump and the previous code and build references are saved. Rollback means checking out the previous commit and switching back to the previous build folder; the restore of the full database dump is a separate, deliberate step. A rollback script exists in the repository.
 
@@ -252,7 +371,7 @@ A plugin layer lets search, vectors and AI providers be swapped without changing
 
 ## Data Model Overview
 
-The database holds over 100 models. The main groups and links:
+The code defines 143 model classes (one abstract base) across the apps, changed by 79 migrations. Legal (20), core (17), payments (12), career (11), jobs (10) and employers (9) hold the most. The main groups and links:
 
 - **Users:** User (custom, role-based) has a UserProfile and CareerProfile, saved jobs, alerts, notifications, consent records and privacy requests.
 - **Jobs:** Company has many Jobs. A Job belongs to a Source, has Tags, skills, match scores and verification results. Companies have claims, enrichment records, business contacts and a resolution identity that merges duplicates.
@@ -314,7 +433,7 @@ Whether each external service is configured in the live environment was not veri
 
 ## Quality & Engineering Practices
 
-- **Tests.** 149 backend test files (1,489 test functions), 32 frontend test files (184 tests) and 6 end-to-end files (26 tests). Tests cover security rules, privacy of talent data, email links, apply rules, scraper politeness and verification.
+- **Tests.** 151 backend test files (1,634 test functions), 32 frontend test files (180 tests) and 6 end-to-end files (26 tests). Tests cover security rules, privacy of talent data, email links, apply rules, scraper politeness and verification.
 - **CI.** Backend tests with a coverage floor of 30 percent, TypeScript type check, frontend tests, production build and a blocking secret scan. Four scraper runner tests are deselected because one library is disabled for a dependency conflict. Backend and frontend lint, dependency audit and browser tests are report-only for now.
 - **Code review.** Every change is a pull request. A reviewer agent checks the diff and returns APPROVE or CHANGES before judging.
 - **The gate.** A change merges only with CI green plus review. Anything touching users, admin, money or data also needs three independent judges (security, engineering, product), each reading the full diff.
@@ -324,20 +443,21 @@ Whether each external service is configured in the live environment was not veri
 
 | Measure | Count |
 |---|---|
-| Commits | 816 |
-| Merged pull requests | 63 |
-| Lines of code (backend, frontend, scripts and config) | about 169,500 |
-| Tracked files | 1,416 |
+| Commits | 818 |
+| Merge commits of pull requests | 64 |
+| Lines of code (backend Python, frontend source) | about 165,300 |
+| Tracked files | 1,417 |
 | Backend application folders | 28 (26 installed) |
+| Data models | 143 |
 | Database migrations | 79 |
-| Route declarations in app URL files | 340 |
+| API route declarations | 338 |
 | Page screens | 52 |
 | Frontend routes | 61 |
 | Recurring scheduled jobs | 24 |
-| Background task functions | 54 |
+| Background task functions | 55 |
 | ATS connectors | 16 |
-| Backend test files and test functions | 149 and 1,489 |
-| Frontend test files and tests | 32 and 184 |
+| Backend test files and test functions | 151 and 1,634 |
+| Frontend test files and tests | 32 and 180 |
 | End-to-end files and tests | 6 and 26 |
 
 This is a substantial build, not a prototype. It covers a data pipeline with verification, an AI layer, a two-sided marketplace, a full admin and legal compliance layer, and a bilingual interface. It sits on a typed API, a reviewed pull-request process, automated tests, a secret scan, documented deployment and rollback, and a health endpoint tied to the deployed code version.
@@ -352,10 +472,11 @@ This is a substantial build, not a prototype. It covers a data pipeline with ver
 | Backend | Python 3.11, Django 4.2 |
 | Frontend | React 18, TypeScript, Vite |
 | Database | PostgreSQL with pgvector |
-| Commits / merged PRs | 816 / 63 |
-| Migrations | 79 |
-| Page screens | 52 |
-| Test functions (backend, frontend, e2e) | 1,489 / 184 / 26 |
+| Commits / PR merge commits | 818 / 64 |
+| Data models / migrations | 143 / 79 |
+| API route declarations | 338 |
+| Page screens / frontend routes | 52 / 61 |
+| Test functions (backend, frontend, e2e) | 1,634 / 180 / 26 |
 | ATS connectors | 16 |
 | Payments | built, not switched on |
 | Outreach module | present, not wired |
