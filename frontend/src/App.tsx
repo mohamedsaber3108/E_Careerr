@@ -151,7 +151,7 @@ function AnimatedRoutes() {
         <Route path="/admin/finance" element={<RequireAdmin><AdminFinance /></RequireAdmin>} />
         <Route path="/admin/legal" element={<RequireAdmin><AdminLegal /></RequireAdmin>} />
         <Route path="/app/privacy-center" element={<RequireAuth><PrivacyCenter /></RequireAuth>} />
-        <Route path="/api-docs" element={<ApiDocs />} />
+        <Route path="/api-docs" element={<RequireAuth><ApiDocs /></RequireAuth>} />
         
         {/* Employer routes */}
         <Route path="/app/employer/dashboard" element={<RequireEmployer><EmployerDashboard /></RequireEmployer>} />
