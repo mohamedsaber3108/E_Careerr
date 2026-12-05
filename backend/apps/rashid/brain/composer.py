@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import structlog
 
 from apps.core.flags import is_enabled
-from apps.rashid.brain import knowledge, rules
+from apps.rashid.brain import knowledge, memory, rules
 
 logger = structlog.get_logger()
 FLAG = "rashid_brain"
@@ -44,7 +44,8 @@ def compose(user, user_message: str, mode: str = "general") -> Turn:
         state = rules.build_state(user, user_message, turn.language, mode)
         turn.rules = rules.select(state, audience=state["user"]["role"])
         turn.passages = knowledge.search(user_message, language=turn.language)
-        turn.prompt_extra = rules.rules_block(turn.rules) + knowledge.passages_block(turn.passages)
+        turn.prompt_extra = (rules.rules_block(turn.rules) + memory.memory_block(user)
+                             + knowledge.passages_block(turn.passages))
     except Exception:
         logger.exception("rashid_brain_compose_failed")
     return turn

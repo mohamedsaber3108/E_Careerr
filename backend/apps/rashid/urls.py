@@ -15,7 +15,7 @@ from .views import (
     list_tools
 )
 
-from . import admin_rules_views, admin_views
+from . import admin_rules_views, admin_views, memory_views
 
 app_name = "rashid"
 
@@ -45,6 +45,10 @@ urlpatterns = [
     # Tool endpoints
     path('tools/', list_tools, name='rashid-tools'),
     path('tools/execute/', execute_tool_endpoint, name='rashid-tool-execute'),
+
+    # What Rashid remembers about the user (spec 05 task 4)
+    path('memory/', memory_views.MemoryListView.as_view(), name='memory'),
+    path('memory/<int:memory_id>/', memory_views.MemoryDetailView.as_view(), name='memory-item'),
 
     # Admin: knowledge base (spec 05 task 2)
     path('admin/knowledge/', admin_views.KnowledgeListView.as_view(), name='admin-kb'),
