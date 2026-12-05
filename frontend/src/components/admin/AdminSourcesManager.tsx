@@ -18,6 +18,7 @@ import {
   controlSource, type SourceControlAction,
 } from "@/services/admin";
 import type { Source } from "@/services/jobs";
+import { SourceHealthTable } from "@/components/admin/SourceHealthTable";
 
 export function AdminSourcesManager() {
   const { lang } = useTheme();
@@ -171,6 +172,8 @@ export function AdminSourcesManager() {
           </Dialog>
         </div>
       </div>
+
+      {!loading && sources.length > 0 && <SourceHealthTable sources={sources} isAr={isAr} />}
 
       {loading ? (
         <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
