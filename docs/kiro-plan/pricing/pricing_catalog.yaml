@@ -1,0 +1,134 @@
+# Seed data for packages, features and promotions. Kiro: implement a
+# management command `seed_pricing_catalog` that UPSERTS this file into the
+# database (idempotent, never deletes, never overwrites admin-edited rows
+# unless --force). Amounts in EGP minor units (piastres).
+currency: EGP
+vat:
+  rate_percent: 14          # owner/accountant to confirm
+  individuals_price_includes_vat: true
+  companies_price_includes_vat: false
+
+ai_credit_weights:
+  rashid_message: 1
+  cv_tailor: 5
+  voice_interview_minute: 3
+  portfolio_review: 20
+
+features:
+  - {key: job_search, type: bool}
+  - {key: direct_apply_link, type: bool}
+  - {key: native_quick_apply, type: bool}
+  - {key: assisted_apply, type: limit, period: month}
+  - {key: cv_profiles, type: limit}
+  - {key: cv_tailor, type: limit, period: month}
+  - {key: match_score, type: bool}
+  - {key: match_explanation, type: bool}
+  - {key: daily_picks, type: bool}
+  - {key: career_report, type: enum, values: [basic, full]}
+  - {key: ai_credits, type: limit, period: month}
+  - {key: voice_interviews, type: limit, period: month}
+  - {key: job_alerts, type: enum, values: [weekly, daily, instant]}
+  - {key: salary_insights, type: enum, values: [basic, full]}
+  - {key: priority_support, type: bool}
+  - {key: saved_jobs, type: bool}
+  - {key: applications_tracker, type: bool}
+  - {key: skills_explorer, type: enum, values: [basic, full]}
+  - {key: career_graph, type: enum, values: [basic, full]}
+  - {key: talent_score, type: enum, values: [basic, full]}
+  - {key: assessments, type: limit, period: month}
+  - {key: coding_practice, type: limit, period: month}
+  - {key: interview_practice_text, type: limit, period: month}
+  - {key: profile_visibility_boost, type: limit, period: month}
+  - {key: browser_extension, type: bool}
+  - {key: job_posts_active, type: limit, maps_to: SubscriptionPlan.job_posting_limit}
+  - {key: candidate_search, type: limit, period: month, maps_to: SubscriptionPlan.candidate_search_limit}
+  - {key: seats, type: limit, maps_to: SubscriptionPlan.seat_limit}
+  - {key: ai_ranking, type: limit, period: month, maps_to: SubscriptionPlan.ai_features_enabled}
+  - {key: featured_jobs, type: limit, period: month}
+  - {key: talent_pools, type: bool}
+  - {key: employer_branding, type: enum, values: [basic, full]}
+  - {key: analytics, type: enum, values: [basic, full, full_export]}
+  - {key: api_access, type: bool}
+
+# limit: -1 = unlimited, 0 = not included
+plans:
+  individual-free:
+    name: {en: Free, ar: مجاني}
+    audience: individual
+    prices: []
+    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: basic, career_graph: basic, talent_score: basic, assessments: 2, coding_practice: 2, interview_practice_text: 2, profile_visibility_boost: 0, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 5, cv_profiles: 1, cv_tailor: 3, match_score: true, match_explanation: false, daily_picks: false, career_report: basic, ai_credits: 60, voice_interviews: 1, job_alerts: weekly, salary_insights: basic, priority_support: false}
+  individual-pro:
+    name: {en: Pro, ar: برو}
+    audience: individual
+    prices:
+      - {slug: individual-pro-monthly, interval: month, amount: 9900}
+      - {slug: individual-pro-yearly, interval: year, amount: 99000}
+    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: 15, coding_practice: 20, interview_practice_text: 20, profile_visibility_boost: 2, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 60, cv_profiles: 5, cv_tailor: 40, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 800, voice_interviews: 4, job_alerts: daily, salary_insights: full, priority_support: false}
+  individual-plus:
+    name: {en: Plus, ar: بلس}
+    audience: individual
+    prices:
+      - {slug: individual-plus-monthly, interval: month, amount: 19900}
+      - {slug: individual-plus-yearly, interval: year, amount: 199000}
+    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: -1, coding_practice: -1, interview_practice_text: -1, profile_visibility_boost: 8, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 200, cv_profiles: 20, cv_tailor: 150, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 2500, voice_interviews: 12, job_alerts: instant, salary_insights: full, priority_support: true}
+  employer-free:
+    name: {en: Free, ar: مجاني}
+    audience: employer
+    prices: []
+    features: {job_posts_active: 1, candidate_search: 10, seats: 1, ai_ranking: 0, featured_jobs: 0, talent_pools: false, employer_branding: basic, analytics: basic, api_access: false}
+  employer-starter:
+    name: {en: Starter, ar: ستارتر}
+    audience: employer
+    prices:
+      - {slug: employer-starter, interval: month, amount: 49900}
+      - {slug: employer-starter-quarterly, interval: quarter, amount: 134700}
+      - {slug: employer-starter-yearly, interval: year, amount: 479000}
+    features: {job_posts_active: 5, candidate_search: 100, seats: 2, ai_ranking: 0, featured_jobs: 1, talent_pools: false, employer_branding: full, analytics: basic, api_access: false}
+  employer-growth:
+    name: {en: Growth, ar: جروث}
+    audience: employer
+    prices:
+      - {slug: employer-growth, interval: month, amount: 149900}
+      - {slug: employer-growth-quarterly, interval: quarter, amount: 404700}
+      - {slug: employer-growth-yearly, interval: year, amount: 1439000}
+    features: {job_posts_active: 25, candidate_search: 1000, seats: 5, ai_ranking: 300, featured_jobs: 5, talent_pools: true, employer_branding: full, analytics: full, api_access: false}
+  employer-scale:
+    name: {en: Scale, ar: سكيل}
+    audience: employer
+    prices:
+      - {slug: employer-scale, interval: month, amount: 499900}
+      - {slug: employer-scale-quarterly, interval: quarter, amount: 1349700}
+      - {slug: employer-scale-yearly, interval: year, amount: 4799000}
+    features: {job_posts_active: -1, candidate_search: -1, seats: 20, ai_ranking: 2000, featured_jobs: 20, talent_pools: true, employer_branding: full, analytics: full_export, api_access: true}
+
+  employer-custom-template:   # cloned by the admin for each custom deal; never public
+    name: {en: Custom, ar: مخصصة}
+    audience: employer
+    public: false
+    prices: [{slug: employer-custom, interval: month, amount: 600000}]
+    features: {job_posts_active: -1, candidate_search: -1, seats: 50, ai_ranking: 5000, featured_jobs: 40, talent_pools: true, employer_branding: full, analytics: full_export, api_access: true}
+
+addons:
+  - {slug: addon-interview-pack, audience: individual, amount: 4900, grants: {voice_interviews: 5}}
+  - {slug: addon-ai-credits-500, audience: individual, amount: 3900, grants: {ai_credits: 500}}
+  - {slug: addon-assisted-apply-50, audience: individual, amount: 4900, grants: {assisted_apply: 50}}
+  - {slug: addon-single-job-post, audience: employer, amount: 24900, grants: {job_posts_active: 1}, duration_days: 30}
+  - {slug: addon-featured-boost, audience: employer, amount: 14900, grants: {featured_jobs: 1}, duration_days: 7}
+  - {slug: addon-urgent-badge, audience: employer, amount: 9900, grants: {urgent_badge: 1}}
+  - {slug: addon-cv-unlock-20, audience: employer, amount: 29900, grants: {candidate_search: 20}}
+
+grants:       # admin can grant any of these to: user | company | segment | all
+  targets: [user, company, segment, all]
+  kinds: [plan, feature_override, extra_limit, ai_credits, addon]
+  require_reason: true
+  optional_expiry: true
+  audited: true
+
+promotions:   # created INACTIVE; the owner activates them from the admin dashboard
+  - {code: LAUNCH50, type: percent, value: 50, audience: employer, months: 3, max_redemptions: 500, per_user: 1}
+  - {code: PRO7, type: trial, days: 7, plan: individual-pro, card_required: false, per_user: 1}
+  - {code: STUDENT50, type: percent, value: 50, plan: individual-pro, requires: student_verification}
+  - {code: WINBACK30, type: percent, value: 30, months: 1, audience: individual, requires: lapsed_30_days}
+  - {code: FIRSTPOST, type: free_addon, addon: addon-single-job-post, audience: employer, per_user: 1, requires: company_verified}
+  - {code: SPRINT, type: bundle, price: 179900, includes: [employer-growth, addon-featured-boost, addon-featured-boost, addon-featured-boost]}
+  - {referral: true, reward: {plan: individual-pro, months: 1}, both_sides: true, yearly_cap_months: 12}
