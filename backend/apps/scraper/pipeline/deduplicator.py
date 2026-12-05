@@ -114,3 +114,151 @@ def dedup_verdict(job: Dict) -> Dict:
         "l3_content_hash": content_fingerprint(job),
         "normalized_title": norm_title,
     }
+
+
+# ── Near-duplicate detection (03-scraping req 5.1-5.3): MinHash + LSH ─────────
+# Stdlib only. Runs after exact (L1/L2) matching and is gated by the setting
+# SCRAPER_NEAR_DUP_ENABLED (default False).
+
+import random
+import re
+from collections import defaultdict
+from typing import Iterable, List, Sequence, Tuple
+
+NEAR_DUP_NUM_HASHES = 64
+NEAR_DUP_BANDS = 16            # 16 bands x 4 rows
+NEAR_DUP_JACCARD_THRESHOLD = 0.85
+NEAR_DUP_DESCRIPTION_CHARS = 500
+_SHINGLE_SIZE = 3
+_MERSENNE = (1 << 61) - 1
+_MAX_HASH = (1 << 64) - 1
+
+_rng = random.Random(0xEC4EE2)
+_PERMS = [
+    (_rng.randrange(1, _MERSENNE), _rng.randrange(0, _MERSENNE))
+    for _ in range(NEAR_DUP_NUM_HASHES)
+]
+
+_COMPANY_SUFFIXES = frozenset({
+    "inc", "incorporated", "llc", "ltd", "limited", "gmbh", "plc", "corp",
+    "corporation", "co", "sae", "شمم", "شركة",
+})
+
+
+def canonical_company_name(name: str) -> str:
+    """Lowercase company name without legal suffixes, punctuation or extra
+    whitespace, so 'Acme Inc.', 'ACME LLC' and 'شركة أكمي ش.م.م' collapse."""
+    s = (name or "").lower().replace(".", "")
+    tokens = [t for t in re.split(r"[\W_]+", s) if t]
+    kept = [t for t in tokens if t not in _COMPANY_SUFFIXES]
+    return " ".join(kept or tokens)
+
+
+def _norm_text(text: str) -> str:
+    return " ".join(re.split(r"[\W_]+", (text or "").lower())).strip()
+
+
+def near_dup_text(job: Dict) -> str:
+    """Normalized title + company + location + leading description chars."""
+    desc = (job.get("description", "") or "")[:NEAR_DUP_DESCRIPTION_CHARS]
+    return _norm_text(" ".join([
+        normalize_title_for_dedup(job.get("title", "")),
+        canonical_company_name(job.get("company", "")),
+        job.get("location", "") or "",
+        desc,
+    ]))
+
+
+def minhash_signature(text: str) -> Tuple[int, ...]:
+    words = text.split()
+    if len(words) < _SHINGLE_SIZE:
+        shingles = {" ".join(words)} if words else {""}
+    else:
+        shingles = {" ".join(words[i:i + _SHINGLE_SIZE])
+                    for i in range(len(words) - _SHINGLE_SIZE + 1)}
+    base = [int.from_bytes(hashlib.blake2b(s.encode(), digest_size=8).digest(), "big")
+            for s in shingles]
+    return tuple(
+        min(((a * h + b) % _MERSENNE) for h in base) for a, b in _PERMS
+    )
+
+
+def estimated_jaccard(sig_a: Sequence[int], sig_b: Sequence[int]) -> float:
+    return sum(x == y for x, y in zip(sig_a, sig_b)) / len(sig_a)
+
+
+def find_near_duplicate_pairs(
+    items: Iterable[Tuple[object, Dict]],
+    threshold: float = NEAR_DUP_JACCARD_THRESHOLD,
+) -> List[Tuple[object, object, float]]:
+    """LSH banding over (id, job-dict) items; returns (id_a, id_b, jaccard)
+    for candidate pairs whose estimated Jaccard is >= threshold."""
+    sigs = {i: minhash_signature(near_dup_text(j)) for i, j in items}
+    rows = NEAR_DUP_NUM_HASHES // NEAR_DUP_BANDS
+    buckets = defaultdict(list)
+    for i, sig in sigs.items():
+        for b in range(NEAR_DUP_BANDS):
+            buckets[(b, sig[b * rows:(b + 1) * rows])].append(i)
+    seen, pairs = set(), []
+    for members in buckets.values():
+        for x in range(len(members)):
+            for y in range(x + 1, len(members)):
+                key = (members[x], members[y])
+                if key in seen:
+                    continue
+                seen.add(key)
+                sim = estimated_jaccard(sigs[key[0]], sigs[key[1]])
+                if sim >= threshold:
+                    pairs.append((key[0], key[1], sim))
+    return pairs
+
+
+def _job_dict(job) -> Dict:
+    return {
+        "title": job.title, "company": job.company.name,
+        "location": job.location, "description": job.description,
+    }
+
+
+def pick_canonical(a, b):
+    """Prefer the job with a verified direct apply link, then the older one."""
+    def rank(j):
+        return (0 if j.has_verified_direct_apply else 1, j.created_at)
+    return a if rank(a) <= rank(b) else b
+
+
+def mark_near_duplicates(job, candidates=None) -> List:
+    """Flag near-duplicates of `job` (no deletes). The loser gets
+    quality_state='duplicate' and field_provenance['_duplicate_of']=<canonical
+    id>. Returns the list of jobs marked duplicate. No-op unless
+    SCRAPER_NEAR_DUP_ENABLED."""
+    from django.conf import settings
+    if not getattr(settings, "SCRAPER_NEAR_DUP_ENABLED", False):
+        return []
+    from apps.jobs.models import Job
+    if candidates is None:
+        key = canonical_company_name(job.company.name)
+        candidates = [
+            c for c in Job.objects.select_related("company")
+            .exclude(pk=job.pk).exclude(quality_state="duplicate")
+            .filter(company__name__istartswith=(key.split() or [""])[0])[:500]
+            if canonical_company_name(c.company.name) == key
+        ]
+    pool = {str(c.pk): c for c in candidates}
+    pool[str(job.pk)] = job
+    marked = []
+    for ida, idb, _sim in find_near_duplicate_pairs(
+        [(k, _job_dict(j)) for k, j in pool.items()]
+    ):
+        if str(job.pk) not in (ida, idb):
+            continue
+        a, b = pool[ida], pool[idb]
+        keep = pick_canonical(a, b)
+        loser = b if keep is a else a
+        prov = dict(loser.field_provenance or {})
+        prov["_duplicate_of"] = str(keep.pk)
+        loser.field_provenance = prov
+        loser.quality_state = "duplicate"
+        loser.save(update_fields=["quality_state", "field_provenance"])
+        marked.append(loser)
+    return marked

@@ -443,6 +443,7 @@ SCRAPLING_RUNNER_PYTHON = config('SCRAPLING_RUNNER_PYTHON', default='')
 # O19-8.1 S2 politeness (apps/scraper/politeness.py): identified bot and a
 # minimum gap in seconds between two calls to the same host.
 SCRAPER_USER_AGENT = config('SCRAPER_USER_AGENT', default='E-Career-JobBot/1.0 (+https://jobs.usamif.com)')
+SCRAPER_NEAR_DUP_ENABLED = config('SCRAPER_NEAR_DUP_ENABLED', default=False, cast=bool)
 SCRAPER_MIN_INTERVAL_SECONDS = config('SCRAPER_MIN_INTERVAL_SECONDS', default=1.0, cast=float)
 # Folder for the per-host slot lock files shared by all workers on this machine.
 # Empty means a folder in the system temp dir.
