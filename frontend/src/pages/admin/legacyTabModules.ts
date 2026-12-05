@@ -65,4 +65,16 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     id: "automations", labelEn: "Automations", labelAr: "الأتمتة", permission: "sources.manage",
     healthPath: "/admin-api/celery-beat/", load: () => import("./modules/AutomationsModule"),
   },
+  {
+    id: "security", labelEn: "Security and privacy", labelAr: "الأمان والخصوصية", permission: "users.view",
+    healthPath: "/admin-api/gdpr/dashboard/", load: () => import("./modules/SecurityModule"),
+  },
+  {
+    id: "search-admin", labelEn: "Search", labelAr: "البحث", permission: "users.view",
+    healthPath: "/admin-api/me/", load: () => import("./modules/AdminSearchModule"),
+  },
+  {
+    id: "copilot", labelEn: "Copilot", labelAr: "المساعد الذكي", permission: "admin.copilot",
+    healthPath: "/admin-api/me/", load: () => import("./modules/CopilotModule"),
+  },
 ];

@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { BarChart3, Briefcase, Search, ArrowLeft, ImageIcon, Settings, ScrollText, TrendingUp, Clock, RefreshCw, Users, Loader2, Upload, LayoutDashboard, Building2, Star, ShieldCheck, Database, Globe, GitCompare, Brain, Bot, Mic, Zap, Bell, Package, Lock, Activity, MessageSquare, Send, Scale } from "lucide-react";
+import { BarChart3, Briefcase, Search, ArrowLeft, ImageIcon, Settings, TrendingUp, Clock, RefreshCw, Users, Loader2, Upload, LayoutDashboard, Building2, Star, ShieldCheck, Database, Globe, GitCompare, Brain, Bot, Mic, Zap, Bell, Package, Lock, Activity, MessageSquare, Send, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,9 @@ import AiCenterTab from "./admin/modules/AiCenterModule";
 import SystemHealthTab from "./admin/modules/SystemHealthModule";
 import ScrapingDashboardTab from "./admin/modules/ScrapingModule";
 import CeleryBeatTab from "./admin/modules/AutomationsModule";
+import { GdprDashboardTab } from "./admin/modules/SecurityModule";
+import AdminSearchTab from "./admin/modules/AdminSearchModule";
+import CopilotTab from "./admin/modules/CopilotModule";
 
 type AdminTab =
   | 'overview' | 'users' | 'companies' | 'talent'
@@ -508,161 +511,6 @@ function NotificationsTab() {
   );
 }
 
-function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoading: boolean }) {
-  const [gdprData, setGdprData] = useState<any>(null);
-  const [gdprLoading, setGdprLoading] = useState(true);
-
-  useEffect(() => {
-    apiRequest<any>("/admin-api/gdpr/dashboard/")
-      .then(setGdprData)
-      .catch(() => null)
-      .finally(() => setGdprLoading(false));
-  }, []);
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Lock className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Security & Compliance</h2>
-      </div>
-
-      {/* GDPR Dashboard */}
-      {gdprLoading ? (
-        <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : gdprData ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Object.entries(gdprData).map(([key, value]) => (
-            <Card key={key}>
-              <CardContent className="p-5">
-                <p className="text-caption text-muted-foreground capitalize">{key.replace(/_/g, " ")}</p>
-                <p className="text-heading-2 mt-1">{typeof value === "object" ? JSON.stringify(value) : String(value)}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card><CardContent className="p-5 text-center">
-          <p className="text-caption text-muted-foreground">GDPR dashboard data unavailable</p>
-        </CardContent></Card>
-      )}
-
-      {/* Activity Logs (moved from old logs tab) */}
-      <div className="space-y-4">
-        <h3 className="text-body font-medium">Activity Logs</h3>
-        {logsLoading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : logs.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <ScrollText className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-body text-muted-foreground">No activity logs recorded yet</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full text-caption">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-start p-3 font-medium">Action</th>
-                    <th className="text-start p-3 font-medium">Entity</th>
-                    <th className="text-start p-3 font-medium">Details</th>
-                    <th className="text-start p-3 font-medium">When</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.map((log: any) => (
-                    <tr key={log.id} className="border-b last:border-0">
-                      <td className="p-3">
-                        <Badge variant="outline" className="text-[10px]">{log.action}</Badge>
-                      </td>
-                      <td className="p-3 text-muted-foreground">
-                        {log.entity_type || "—"}
-                      </td>
-                      <td className="p-3 text-muted-foreground truncate max-w-[200px]">
-                        {log.details ? JSON.stringify(log.details).slice(0, 80) : "—"}
-                      </td>
-                      <td className="p-3 text-muted-foreground whitespace-nowrap">
-                        {formatDistanceToNow(new Date(log.created_at), { addSuffix: true })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function AdminSearchTab() {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
-
-  const handleSearch = async () => {
-    if (query.length < 2) return;
-    setLoading(true);
-    setSearched(true);
-    try {
-      const data = await apiRequest<any>(`/admin-api/search/?q=${encodeURIComponent(query)}`);
-      setResults(data?.results || []);
-    } catch {
-      setResults([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Search className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Global Search</h2>
-      </div>
-      <div className="flex gap-2 max-w-lg">
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search users, companies, jobs..."
-          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-          className="rounded-xl"
-        />
-        <Button onClick={handleSearch} disabled={loading || query.length < 2}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
-        </Button>
-      </div>
-      {searched && (
-        results.length ? (
-          <div className="space-y-2">
-            {results.map((r, i) => (
-              <Card key={i}>
-                <CardContent className="p-4 flex items-center gap-4">
-                  <Badge variant="outline" className="capitalize">{r.type}</Badge>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{r.label}</p>
-                    <p className="text-xs text-muted-foreground truncate">{r.detail}</p>
-                  </div>
-                  {r.role && <Badge variant="secondary" className="text-[10px]">{r.role}</Badge>}
-                  {r.industry && <Badge variant="secondary" className="text-[10px]">{r.industry}</Badge>}
-                  {r.status && <Badge variant="secondary" className="text-[10px]">{r.status}</Badge>}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : (
-          <p className="text-muted-foreground">No results found for &quot;{query}&quot;</p>
-        )
-      )}
-    </div>
-  );
-}
-
 function PackagesTab() {
   const [plans, setPlans] = useState<any[]>([]);
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
@@ -741,90 +589,6 @@ function PackagesTab() {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function CopilotTab() {
-  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
-  const [input, setInput] = useState("");
-  const [isProcessing, setIsProcessing] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  const sendMessage = async () => {
-    const text = input.trim();
-    if (!text || isProcessing) return;
-    setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
-    setIsProcessing(true);
-
-    try {
-      const data = await apiRequest<any>("/admin-api/copilot/chat/", {
-        method: "POST",
-        body: { message: text },
-      });
-      setMessages((prev) => [...prev, { role: "assistant", content: data?.response || "No response." }]);
-    } catch {
-      setMessages((prev) => [...prev, { role: "assistant", content: "Sorry, the copilot is unavailable right now." }]);
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <MessageSquare className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Admin Copilot</h2>
-        <Badge variant="secondary" className="text-[10px]">AI-powered</Badge>
-      </div>
-      <Card className="flex flex-col" style={{ height: "60vh" }}>
-        <CardContent className="flex-1 overflow-y-auto p-4 space-y-3">
-          {messages.length === 0 && (
-            <div className="text-center text-muted-foreground py-12">
-              <MessageSquare className="h-10 w-10 mx-auto mb-3 text-muted-foreground/30" />
-              <p className="text-body font-medium">Ask about platform health, scraping status, AI costs, or verification anomalies.</p>
-              <p className="text-caption mt-1">The copilot has read-only access to admin data. It cannot modify anything directly.</p>
-            </div>
-          )}
-          {messages.map((msg, i) => (
-            <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] rounded-xl px-4 py-2.5 text-sm whitespace-pre-wrap ${
-                msg.role === "user"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card border"
-              }`}>
-                {msg.content}
-              </div>
-            </div>
-          ))}
-          {isProcessing && (
-            <div className="flex justify-start">
-              <div className="bg-card border rounded-xl px-4 py-2.5">
-                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-              </div>
-            </div>
-          )}
-          <div ref={messagesEndRef} />
-        </CardContent>
-        <div className="border-t p-3 flex gap-2">
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask the copilot..."
-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-            disabled={isProcessing}
-            className="rounded-xl"
-          />
-          <Button onClick={sendMessage} disabled={isProcessing || !input.trim()} size="icon" className="shrink-0">
-            <Send className="h-4 w-4" />
-          </Button>
-        </div>
-      </Card>
     </div>
   );
 }

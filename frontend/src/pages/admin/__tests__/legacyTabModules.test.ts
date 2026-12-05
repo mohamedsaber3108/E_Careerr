@@ -19,6 +19,9 @@ const EXPECTED: Record<string, string> = {
   "system-health": "system.health",
   "scraping": "sources.manage",
   "automations": "sources.manage",
+  "security": "users.view",
+  "search-admin": "users.view",
+  "copilot": "admin.copilot",
 };
 
 describe("legacy tab modules", () => {
