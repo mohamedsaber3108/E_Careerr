@@ -65,6 +65,8 @@ STRUCTURED_ATS = {
                 # per-tenant credentials exist.
     "breezy",   # public unauthenticated JSON feed at {slug}.breezy.hr/json,
                 # verified live 2026-10-03 (see ats/breezy.py).
+    "pinpoint",   # {slug}.pinpointhq.com/postings.json (shape unconfirmed live)
+    "rippling",   # api.rippling.com ATS board jobs (shape unconfirmed live)
 }
 
 
