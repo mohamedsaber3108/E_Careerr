@@ -623,6 +623,15 @@ class Source(UUIDModel):
     notes = models.TextField(
         blank=True, help_text="Free-text admin notes about this source",
     )
+    # 03-scraping task 4: compliance gate (enforced when SCRAPER_REQUIRE_COMPLIANCE).
+    compliance_note = models.TextField(
+        blank=True, help_text="Why scraping this source is permitted (ToS/legal basis)",
+    )
+    robots_checked_at = models.DateTimeField(null=True, blank=True)
+    robots_allowed = models.BooleanField(
+        null=True, blank=True,
+        help_text="Result of the last robots.txt check for this source's crawl path",
+    )
 
     # ── §9/§10 Source lifecycle state + migration tracking ──
     # ACTIVE     : healthy, ingesting normally
