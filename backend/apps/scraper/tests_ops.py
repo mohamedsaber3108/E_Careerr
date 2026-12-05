@@ -160,3 +160,24 @@ def test_structure_change_alert_and_dedupe(src):
     n = AdminNotification.objects.get(dedupe_key=f"source:{src.pk}:structure_change")
     assert n.count == 2 and n.severity == "high"
     assert ops.alert_structure_change("https://unknown.example.org/x") is False
+
+
+# ---- task 10: analytics ----------------------------------------------------
+
+def test_analytics_endpoint(api, src):
+    _run(src, 10, created=4, updated=1, duplicates=2, direct_apply_candidates=4, direct_apply_verified=3)
+    _run(src, 5, errors=2)
+    d = api.get(BASE + "analytics/?days=7").json()["data"]
+    assert d["runs"] == {"total": 2, "failed": 1, "succeeded": 1}
+    assert d["jobs"]["new"] == 4 and d["jobs"]["duplicates"] == 2 and d["jobs"]["fetched"] == 15
+    assert d["direct_link_validity"] == 0.75
+    assert d["per_source_per_day"][0]["source"] == "Acme"
+    assert set(d["funnel"]) == {"impression", "view", "apply"}
+
+
+def test_analytics_needs_permission(src):
+    FeatureFlag.objects.update_or_create(key="scraper_control_center", defaults={"label": "x", "is_enabled": True})
+    u = User.objects.create_user(email="nobody-an@example.test", password=None)
+    c = APIClient()
+    c.force_authenticate(u)
+    assert c.get(BASE + "analytics/").status_code == 403

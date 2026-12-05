@@ -137,6 +137,7 @@ urlpatterns = [
     path("scraping/dead-letter/", src_api.DeadLetterListView.as_view(), name="scraping-dead-letter"),
     path("scraping/dead-letter/<uuid:dl_uuid>/retry/", src_api.DeadLetterRetryView.as_view(), name="scraping-dl-retry"),
     path("scraping/dead-letter/<uuid:dl_uuid>/dismiss/", src_api.DeadLetterDismissView.as_view(), name="scraping-dl-dismiss"),
+    path("scraping/analytics/", src_api.AnalyticsView.as_view(), name="scraping-analytics"),
     path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
 

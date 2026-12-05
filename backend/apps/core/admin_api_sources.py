@@ -678,3 +678,72 @@ class DeadLetterRetryView(_DeadLetterAction):
 
 class DeadLetterDismissView(_DeadLetterAction):
     action, new_status = "sources.dead_letter_dismiss", "dismissed"
+
+
+# ---------------------------------------------------------------------------
+# Task 10: scraping analytics
+# ---------------------------------------------------------------------------
+
+def _top(qs, field: str, n: int = 10) -> list[dict]:
+    from django.db.models import Count
+
+    return [{"name": r[field] or "", "count": r["c"]}
+            for r in qs.exclude(**{f"{field}__isnull": True}).values(field).annotate(c=Count("id")).order_by("-c")[:n]]
+
+
+class AnalyticsView(APIView):
+    """Scraping analytics for the last `days` days (1-90, default 7). Counts only; no personal data."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from datetime import timedelta
+
+        from django.db.models import Avg, Count, Q, Sum
+        from django.db.models.functions import TruncDate
+
+        from apps.jobs.models import Job, JobTag
+        from apps.scraper.models import ScraperRun
+        from apps.users.models import RecommendationFeedback
+
+        try:
+            days = min(max(int(request.query_params.get("days", 7)), 1), 90)
+        except ValueError:
+            days = 7
+        since = timezone.now() - timedelta(days=days)
+        runs = ScraperRun.objects.filter(started_at__gte=since)
+        tot = runs.aggregate(runs=Count("id"), failed=Count("id", filter=Q(errors__gt=0)), new=Sum("created"),
+                             updated=Sum("updated"), duplicates=Sum("duplicates"), fetched=Sum("fetched"),
+                             cand=Sum("direct_apply_candidates"), ver=Sum("direct_apply_verified"))
+        per_day = (runs.annotate(day=TruncDate("started_at")).values("day", "source__name")
+                   .annotate(jobs=Sum("created")).order_by("day", "source__name"))
+        jobs = Job.objects.filter(scraped_at__gte=since)
+        live = Job.objects.filter(is_expired=False, status="active")
+        n_live = live.count()
+        complete = live.exclude(description="").exclude(location="").exclude(direct_apply_url="")
+        feedback = RecommendationFeedback.objects.filter(created_at__gte=since)
+        ages = [(timezone.now().date() - d).days for d in live.values_list("posted_at", flat=True)[:5000]]
+        funnel = {s: feedback.filter(signal=s).count() for s in ("impression", "view", "apply")}
+        return _ok({
+            "days": days,
+            "runs": {"total": tot["runs"] or 0, "failed": tot["failed"] or 0,
+                     "succeeded": (tot["runs"] or 0) - (tot["failed"] or 0)},
+            "jobs": {"fetched": tot["fetched"] or 0, "new": tot["new"] or 0, "updated": tot["updated"] or 0,
+                     "duplicates": tot["duplicates"] or 0,
+                     "expired": Job.objects.filter(is_expired=True, updated_at__gte=since).count()},
+            "direct_link_validity": round((tot["ver"] or 0) / tot["cand"], 4) if tot["cand"] else None,
+            "freshness_days_avg": round(sum(ages) / len(ages), 1) if ages else None,
+            "completeness": round(complete.count() / n_live, 4) if n_live else None,
+            "per_source_per_day": [{"day": r["day"].isoformat(), "source": r["source__name"], "jobs": r["jobs"] or 0}
+                                   for r in per_day[:500]],
+            "top_sources": _top(jobs, "source__name"),
+            "top_companies": _top(jobs, "company__name"),
+            "top_categories": _top(jobs, "industry"),
+            "top_locations": _top(jobs, "location"),
+            "top_skills": [{"name": r["tag__name"], "count": r["c"]} for r in
+                           JobTag.objects.filter(job__in=jobs, tag__category="skill").values("tag__name")
+                           .annotate(c=Count("id")).order_by("-c")[:10]],
+            "salary": jobs.filter(salary_min__isnull=False).aggregate(
+                min_avg=Avg("salary_min"), max_avg=Avg("salary_max"), with_salary=Count("id")),
+            "funnel": funnel,
+        })
