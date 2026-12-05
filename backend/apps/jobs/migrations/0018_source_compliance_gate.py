@@ -4,7 +4,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("jobs", "0016_job_salary_currency_raw_alter_job_salary_currency"),
+        ("jobs", "0017_additive_quality_states"),
     ]
 
     operations = [
