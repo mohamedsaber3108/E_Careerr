@@ -36,6 +36,7 @@ vi.mock("@/services/auth", () => ({
 
 vi.mock("@/services/client", () => ({
   getAccessToken: clientMocks.getAccessToken,
+  hasSession: () => !!clientMocks.getAccessToken(),
   getRefreshToken: clientMocks.getRefreshToken,
   clearTokens: clientMocks.clearTokens,
 }));

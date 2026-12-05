@@ -41,6 +41,7 @@ from apps.core.admin_api_views import (
     AdminBroadcastNotificationView,
 )
 from apps.jobs.template_views import JobTemplateDownloadView
+from apps.jobs.metrics_views import DirectApplyMetricsView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
 from apps.intelligence.config_views import (
@@ -70,6 +71,8 @@ from apps.core.role_views import (
     AdminRoleAssignmentDetailView,
 )
 
+from apps.core import admin_api_sources as src_api
+
 urlpatterns = [
     # Existing routes
     path("feature-flags/", FeatureFlagListView.as_view(), name="feature-flags-list"),
@@ -80,6 +83,7 @@ urlpatterns = [
     path("media/", MediaListView.as_view(), name="media-list"),
     path("media/<uuid:uuid>/", MediaDetailView.as_view(), name="media-detail"),
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
+    path("direct-apply/metrics/", DirectApplyMetricsView.as_view(), name="direct-apply-metrics"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
     path("ai-config/", AIConfigView.as_view(), name="admin-ai-config"),
@@ -121,6 +125,23 @@ urlpatterns = [
     path("roles/assignments/", AdminRoleAssignmentCreateView.as_view(), name="admin-role-assign"),
     path("roles/assignments/<int:assignment_id>/", AdminRoleAssignmentDetailView.as_view(), name="admin-role-revoke"),
     path("platform-config/", PlatformConfigView.as_view(), name="platform-config"),
+    # 03-scraping: Source console
+    path("scraping/sources/", src_api.SourceListCreateView.as_view(), name="scraping-sources"),
+    path("scraping/sources/<uuid:source_uuid>/", src_api.SourceDetailView.as_view(), name="scraping-source"),
+    path("scraping/sources/<uuid:source_uuid>/test/", src_api.SourceTestView.as_view(), name="scraping-source-test"),
+    path("scraping/sources/<uuid:source_uuid>/pause/", src_api.SourcePauseView.as_view(), name="scraping-source-pause"),
+    path("scraping/sources/<uuid:source_uuid>/resume/", src_api.SourceResumeView.as_view(), name="scraping-source-resume"),
+    path("scraping/sources/<uuid:source_uuid>/archive/", src_api.SourceArchiveView.as_view(), name="scraping-source-archive"),
+    path("scraping/sources/<uuid:source_uuid>/run/", src_api.SourceRunNowView.as_view(), name="scraping-source-run"),
+    path("scraping/quotas/", src_api.QuotaView.as_view(), name="scraping-quotas"),
+    path("scraping/queue/", src_api.QueueView.as_view(), name="scraping-queue"),
+    path("scraping/runs/", src_api.RunHistoryView.as_view(), name="scraping-runs"),
+    path("scraping/dead-letter/", src_api.DeadLetterListView.as_view(), name="scraping-dead-letter"),
+    path("scraping/dead-letter/<uuid:dl_uuid>/retry/", src_api.DeadLetterRetryView.as_view(), name="scraping-dl-retry"),
+    path("scraping/dead-letter/<uuid:dl_uuid>/dismiss/", src_api.DeadLetterDismissView.as_view(), name="scraping-dl-dismiss"),
+    path("scraping/analytics/", src_api.AnalyticsView.as_view(), name="scraping-analytics"),
+    path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
+    path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),
