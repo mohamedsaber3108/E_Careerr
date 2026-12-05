@@ -179,6 +179,11 @@ def _wait_for_host(host: str) -> None:
         _sleep(min(wait, MAX_QUEUE_SECONDS))
 
 
+def wait_for_url_host(url: str) -> None:
+    """Block until the per-host gap allows the next call to `url`'s host."""
+    _wait_for_host(_host(url))
+
+
 def _retry_after(response) -> float:
     raw = (getattr(response, "headers", None) or {}).get("Retry-After", "")
     try:

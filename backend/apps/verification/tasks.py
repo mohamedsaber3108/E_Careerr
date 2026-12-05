@@ -186,6 +186,22 @@ def weekly_reverification():
 
 
 @shared_task
+def reverify_visible_jobs():
+    """Re-check stale visible jobs' direct apply links (spec 02 task 5).
+
+    No-op unless settings.VERIFICATION_REVERIFY_ENABLED. Two consecutive
+    failures demote a job to "broken". See apps.verification.reverify.
+    """
+    from django.conf import settings
+
+    if not getattr(settings, 'VERIFICATION_REVERIFY_ENABLED', False):
+        return {'skipped': 'disabled'}
+    from apps.verification.reverify import run_reverification
+
+    return run_reverification()
+
+
+@shared_task
 def verify_job_url(job_id: int):
     """
     Verify a single job's URL.
