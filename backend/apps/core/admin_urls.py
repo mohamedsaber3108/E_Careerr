@@ -64,6 +64,10 @@ from apps.core.custom_role_views import (
     CustomRoleCloneView, CustomRoleDetailView, CustomRoleListCreateView,
     CustomRolePreviewView, PermissionHoldersView,
 )
+from apps.core.admin_api_analytics import (
+    DashboardView, DictionaryView, ReportDetailView, ReportListCreateView, ReportRunView,
+    SegmentDetailView, SegmentListCreateView, SegmentPreviewView,
+)
 from apps.core.role_views import (
     AdminRolesView,
     AdminRoleAssignmentCreateView,
@@ -161,4 +165,14 @@ urlpatterns = [
     path("notifications/stats/", AdminNotificationStatsView.as_view(), name="admin-notifications-stats"),
     path("csv-import/", AdminCsvImportView.as_view(), name="admin-csv-import"),
     path("notifications/broadcast/", AdminBroadcastNotificationView.as_view(), name="admin-notifications-broadcast"),
+
+    # Spec 08 task 4: analytics console
+    path("analytics/dashboards/<str:name>/", DashboardView.as_view(), name="admin-analytics-dashboard"),
+    path("analytics/dictionary/", DictionaryView.as_view(), name="admin-analytics-dictionary"),
+    path("analytics/segments/", SegmentListCreateView.as_view(), name="admin-analytics-segments"),
+    path("analytics/segments/preview/", SegmentPreviewView.as_view(), name="admin-analytics-segment-preview"),
+    path("analytics/segments/<int:segment_id>/", SegmentDetailView.as_view(), name="admin-analytics-segment"),
+    path("analytics/reports/", ReportListCreateView.as_view(), name="admin-analytics-reports"),
+    path("analytics/reports/<int:report_id>/", ReportDetailView.as_view(), name="admin-analytics-report"),
+    path("analytics/reports/<int:report_id>/run/", ReportRunView.as_view(), name="admin-analytics-report-run"),
 ]

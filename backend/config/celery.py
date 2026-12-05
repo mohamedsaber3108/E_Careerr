@@ -158,3 +158,12 @@ if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
             'schedule': crontab(hour=6, minute=30),
         },
     })
+
+
+# Scheduled analytics reports (spec 08 task 4); the task also no-ops while the analytics_console switch is off.
+app.conf.beat_schedule.update({
+    'analytics-send-due-reports': {
+        'task': 'apps.analytics.tasks.send_due_reports',
+        'schedule': crontab(minute=15, hour='*/1'),
+    },
+})
