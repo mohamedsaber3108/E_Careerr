@@ -1,0 +1,52 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { stopAll } from "@/services/adminSources";
+import { ReasonDialog, useIsAr } from "./common";
+import SourcesRegistry from "./SourcesRegistry";
+
+type Tab = "sources";
+
+export default function SourcesModule() {
+  const isAr = useIsAr();
+  const [tab, setTab] = useState<Tab>("sources");
+  const [stopping, setStopping] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const tabs: { id: Tab; en: string; ar: string }[] = [{ id: "sources", en: "Sources", ar: "المصادر" }];
+
+  return (
+    <section aria-labelledby="src-h" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="src-h" className="text-lg font-semibold">{isAr ? "مصادر الجمع" : "Scraping sources"}</h2>
+        <Button variant="destructive" onClick={() => setStopping(true)}>{isAr ? "إيقاف كل الجمع" : "Stop all scraping"}</Button>
+      </div>
+      {stopped && (
+        <p role="status" className="rounded-md border border-destructive/40 p-3 text-sm">
+          {isAr ? "تم إيقاف كل الجمع. أعد تشغيل مفتاح «scraping» من صفحة مفاتيح الميزات."
+            : "All scraping is stopped. Switch `scraping` back on from Feature switches."}
+        </p>
+      )}
+      <div role="tablist" className="flex gap-2 border-b">
+        {tabs.map((t) => (
+          <button
+            key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+            className={`px-3 py-2 text-sm ${tab === t.id ? "border-b-2 border-primary font-medium" : "text-muted-foreground"}`}
+          >
+            {isAr ? t.ar : t.en}
+          </button>
+        ))}
+      </div>
+      {tab === "sources" && <SourcesRegistry />}
+      <ReasonDialog
+        open={stopping}
+        title={isAr ? "إيقاف كل الجمع" : "Stop all scraping"}
+        effect={isAr ? "يتوقف كل جمع الوظائف فورًا وتُلغى المهام الجارية." : "All job collection stops now and running scrape tasks are cancelled."}
+        confirmLabel={isAr ? "إيقاف الكل" : "Stop all"}
+        onClose={() => setStopping(false)}
+        onConfirm={async (reason) => {
+          await stopAll(reason);
+          setStopped(true);
+        }}
+      />
+    </section>
+  );
+}
