@@ -196,10 +196,20 @@ def test_arabic_name_gets_a_slug(manager):
     assert len(slugs) == 2 and all(slugs)
 
 
+def test_same_name_twice_in_sequence_gets_two_slugs(manager):
+    c = _client(manager)
+    first = c.post(LIST, {"name": "Twin Seq", "url": "https://seq1.example.com"}, format="json")
+    second = c.post(LIST, {"name": "Twin Seq", "url": "https://seq2.example.com"}, format="json")
+    assert first.status_code == 201 and second.status_code == 201, (first.content, second.content)
+    assert first.json()["data"]["slug"] != second.json()["data"]["slug"]
+
+
+import unittest  # noqa: E402
 from django.db import connection  # noqa: E402
 from django.test import TransactionTestCase  # noqa: E402
 
 
+@unittest.skipIf(connection.vendor == "sqlite", "needs a database with row-level locks (PostgreSQL)")
 class ParallelSourceCreateTests(TransactionTestCase):
     """Two managers add a source with the same name at once: never a 500."""
 
