@@ -1,3 +1,4 @@
+import { usePublicSwitch } from "@/hooks/use-public-switch";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { UserRound, Building2, Landmark } from "lucide-react";
@@ -64,6 +65,9 @@ export function AudienceSwitcher({
   const isAr = lang === "ar";
   const { audience, setAudience } = useAudience();
   const navigate = useNavigate();
+  // The Government tile is hidden unless the owner turns the switch on in the admin console.
+  const showGovernment = usePublicSwitch("government_audience");
+  const segments = SEGMENTS.filter((s) => s.key !== "governments" || showGovernment);
 
   const handleSelect = (s: (typeof SEGMENTS)[number]) => {
     if (!s.available) return;
@@ -81,7 +85,7 @@ export function AudienceSwitcher({
         aria-label={isAr ? "اختر جمهورك" : "Choose your audience"}
         className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2/60 p-1 backdrop-blur-sm"
       >
-        {SEGMENTS.map((s) => {
+        {segments.map((s) => {
           const active = !linkMode && audience === s.key;
           const Icon = s.icon;
           return (

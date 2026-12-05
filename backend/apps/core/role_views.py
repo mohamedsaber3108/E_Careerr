@@ -26,7 +26,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
-from apps.core.audit import record
+from apps.core.audit import AuditWriteFailed, record, record_strict
 from apps.core.models import AdminRoleAssignment
 
 IMPLICIT_ROLES = ("super_admin", "admin")
@@ -40,8 +40,7 @@ def _fail(message: str, code: str, http_status: int, field: str | None = None) -
     return Response({"success": False, "data": None, "message": message, "errors": errors}, status=http_status)
 
 
-class _AuditWriteFailed(Exception):
-    pass
+_AuditWriteFailed = AuditWriteFailed
 
 
 class _AlreadyGone(Exception):
@@ -50,8 +49,7 @@ class _AlreadyGone(Exception):
 
 def _audited(**kwargs):
     """record() never raises; here a missing row must undo the change."""
-    if record(**kwargs) is None:
-        raise _AuditWriteFailed
+    record_strict(**kwargs)
 
 
 def _body(request) -> dict:

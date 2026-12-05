@@ -692,6 +692,10 @@ def scrape_all_sources_orchestrated(self):
     """
     Master scraping task with orchestrator features.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     start_time = timezone.now()
     total_found = 0
     total_added = 0
@@ -796,6 +800,10 @@ def scrape_single_source_orchestrated(source_id: str) -> Dict:
     Returns:
         Dict with scrape results
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         source = Source.objects.get(id=source_id)
     except Source.DoesNotExist:
