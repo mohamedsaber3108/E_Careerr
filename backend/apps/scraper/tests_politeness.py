@@ -163,9 +163,15 @@ def test_symlinked_slot_dir_falls_back_with_one_warning(clock, settings, tmp_pat
     link.symlink_to(target)
     settings.SCRAPER_SLOT_DIR = str(link)
     fn = mock.Mock(return_value=FakeResponse())
-    with caplog.at_level("WARNING", logger=politeness.logger.name):
-        politeness.call(fn, "https://a.example.com/1")
-        politeness.call(fn, "https://a.example.com/2")
+    # The "apps" logger has propagate=False (settings LOGGING), so caplog's root
+    # handler never sees it; attach the capture handler to the logger itself.
+    politeness.logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level("WARNING", logger=politeness.logger.name):
+            politeness.call(fn, "https://a.example.com/1")
+            politeness.call(fn, "https://a.example.com/2")
+    finally:
+        politeness.logger.removeHandler(caplog.handler)
     assert clock["slept"] == [1.0]  # per-process gap still applies
     assert list(target.iterdir()) == []
     assert len([r for r in caplog.records if "scraper_slot_dir_unusable" in r.getMessage()]) == 1
