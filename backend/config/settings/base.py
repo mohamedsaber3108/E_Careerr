@@ -295,6 +295,9 @@ MPGS_WEBHOOK_ID_HEADER = config("MPGS_WEBHOOK_ID_HEADER", default="X-Notificatio
 # assessment coding questions (apps/core/code_execution.py).
 CODE_EXECUTION_ENABLED = config("CODE_EXECUTION_ENABLED", default=False, cast=bool)
 
+# SEC-21: deployed commit for /health/ when the server has no .git folder (optional).
+GIT_SHA = config("GIT_SHA", default="")
+
 # ── Internationalization ─────────────────────────────────────────────────────
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
