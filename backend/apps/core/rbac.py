@@ -235,6 +235,7 @@ MODULE_PERMISSIONS: dict[str, str] = {
     "apps.core.admin_views": "system.health",
     "apps.core.admin_api_views": "reports.view",
     "apps.jobs.views": "jobs.moderate",
+    "apps.jobs.metrics_views": "reports.view",  # spec 02 task 7: direct-apply metrics
     "apps.skills.views": "jobs.moderate",
 }
 
