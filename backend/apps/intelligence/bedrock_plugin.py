@@ -13,7 +13,6 @@ import time
 import structlog
 from typing import Any
 
-import boto3
 from django.conf import settings
 
 from .llm_plugin import LLMPlugin, LLMRequest, LLMResponse
@@ -21,15 +20,22 @@ from .llm_plugin import LLMPlugin, LLMRequest, LLMResponse
 logger = structlog.get_logger()
 
 MODEL_COSTS = {
-    "anthropic.claude-3-haiku-20240307-v1:0": {"input_per_1k": 0.00025, "output_per_1k": 0.00125},
-    "anthropic.claude-sonnet-4-20250514-v1:0": {"input_per_1k": 0.003, "output_per_1k": 0.015},
-    "anthropic.claude-3-5-sonnet-20241022-v2:0": {"input_per_1k": 0.003, "output_per_1k": 0.015},
+    "us.anthropic.claude-3-haiku-20240307-v1:0": {"input_per_1k": 0.00025, "output_per_1k": 0.00125},
+    # claude-sonnet-4-20250514-v1:0 retained here only for historical cost
+    # lookups against old logged usage rows; it is Legacy/access-denied in
+    # Bedrock as of 2026-08-30 (see audit/LIVE_VERIFICATION_REPORT.md) and
+    # must not be used as an active alias target below.
+    "us.anthropic.claude-sonnet-4-20250514-v1:0": {"input_per_1k": 0.003, "output_per_1k": 0.015},
+    "us.anthropic.claude-sonnet-4-5-20250929-v1:0": {"input_per_1k": 0.003, "output_per_1k": 0.015},
+    "us.anthropic.claude-3-5-sonnet-20241022-v2:0": {"input_per_1k": 0.003, "output_per_1k": 0.015},
 }
 
-MODEL_ALIASES = {
-    "haiku": "anthropic.claude-3-haiku-20240307-v1:0",
-    "sonnet": "anthropic.claude-sonnet-4-20250514-v1:0",
+_DEFAULT_ALIASES = {
+    "haiku": "us.anthropic.claude-3-haiku-20240307-v1:0",
+    "sonnet": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
 }
+
+MODEL_ALIASES = getattr(settings, "BEDROCK_MODEL_ALIASES", _DEFAULT_ALIASES)
 
 
 class BedrockLLMPlugin(LLMPlugin):
@@ -41,12 +47,10 @@ class BedrockLLMPlugin(LLMPlugin):
     @property
     def client(self):
         if self._client is None:
-            self._client = boto3.client(
-                "bedrock-runtime",
-                region_name=getattr(settings, "AWS_DEFAULT_REGION", "us-east-1"),
-                aws_access_key_id=getattr(settings, "AWS_ACCESS_KEY_ID", ""),
-                aws_secret_access_key=getattr(settings, "AWS_SECRET_ACCESS_KEY", ""),
-            )
+            # Use the centralized factory so this path shares one region +
+            # credential strategy with the pydantic-ai agent path.
+            from .bedrock_client import get_runtime_client
+            self._client = get_runtime_client()
         return self._client
 
     def generate(self, request: LLMRequest) -> LLMResponse:
@@ -100,11 +104,11 @@ class BedrockLLMPlugin(LLMPlugin):
         return list(MODEL_COSTS.keys())
 
     def health_check(self) -> bool:
-        try:
-            self.client.list_foundation_models(byOutputModality="TEXT")
-            return True
-        except Exception:
-            return False
+        # NOTE: list_foundation_models is a CONTROL-PLANE API and must not be
+        # called on the bedrock-runtime client. Delegate to the centralized,
+        # classified health probe which uses the correct control client.
+        from .bedrock_client import bedrock_health, BedrockStatus
+        return bedrock_health().get("status") == BedrockStatus.HEALTHY.value
 
     def _resolve_model(self, model: str) -> str:
         if not model:
@@ -120,10 +124,18 @@ class BedrockLLMPlugin(LLMPlugin):
         from apps.events.emitter import emit
         from apps.events.types import AI_MODEL_CALLED
 
+        user = None
+        if request.user_id:
+            try:
+                from django.contrib.auth import get_user_model
+                user = get_user_model().objects.get(pk=request.user_id)
+            except Exception:
+                pass
+
         emit(
             event_type=AI_MODEL_CALLED,
             category="ai",
-            user=None,
+            user=user,
             target_type="model",
             target_id=model_id,
             data={
@@ -133,6 +145,7 @@ class BedrockLLMPlugin(LLMPlugin):
                 "latency_ms": latency_ms,
                 "cost_usd": cost,
                 "user_id": request.user_id,
+                "operation": request.operation or "unknown",
             },
         )
 
@@ -143,4 +156,5 @@ class BedrockLLMPlugin(LLMPlugin):
             tokens_out=tokens_out,
             latency_ms=latency_ms,
             cost_usd=cost,
+            operation=request.operation,
         )

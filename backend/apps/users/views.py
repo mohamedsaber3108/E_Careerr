@@ -1,11 +1,14 @@
 import logging
+from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from drf_spectacular.utils import extend_schema
-from apps.users.models import SavedJob, Alert, Notification
-from apps.users.serializers import SavedJobSerializer, AlertSerializer, NotificationSerializer
+from apps.users.models import SavedJob, Alert
+from apps.notifications.models import UserNotification
+from apps.users.serializers import SavedJobSerializer, AlertSerializer, NotificationSerializer, ApplicationSerializer
+from apps.employers.models import JobApplication
 from apps.core.pagination import StandardPagination
 
 logger = logging.getLogger(__name__)
@@ -128,7 +131,7 @@ class NotificationListView(generics.ListAPIView):
     pagination_class = StandardPagination
 
     def get_queryset(self):
-        return Notification.objects.filter(user=self.request.user).order_by("-created_at")
+        return UserNotification.objects.filter(user=self.request.user).order_by("-created_at")
 
 
 @extend_schema(tags=["Notifications"])
@@ -139,14 +142,15 @@ class NotificationDetailView(APIView):
 
     def patch(self, request, uuid):
         try:
-            notif = Notification.objects.get(uuid=uuid, user=request.user)
-        except Notification.DoesNotExist:
+            notif = UserNotification.objects.get(uuid=uuid, user=request.user)
+        except UserNotification.DoesNotExist:
             return Response(
                 {"success": False, "data": None, "message": "Notification not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        notif.is_read = True
-        notif.save(update_fields=["is_read"])
+        notif.status = "read"
+        notif.read_at = timezone.now()
+        notif.save(update_fields=["status", "read_at"])
         return Response(
             {"success": True, "data": NotificationSerializer(notif).data, "message": "Marked as read.", "errors": None}
         )
@@ -159,7 +163,60 @@ class MarkAllNotificationsReadView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        count = Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+        count = UserNotification.objects.filter(
+            user=request.user, status="unread"
+        ).update(status="read", read_at=timezone.now())
         return Response(
             {"success": True, "data": {"marked_read": count}, "message": f"{count} notifications marked as read.", "errors": None}
+        )
+
+
+# ── Applications ──────────────────────────────────────────────────────────────
+
+@extend_schema(tags=["Applications"])
+class ApplicationListView(generics.ListAPIView):
+    """GET /api/v1/users/me/applications/ — List user's job applications."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = ApplicationSerializer
+    pagination_class = StandardPagination
+
+    def get_queryset(self):
+        return (
+            JobApplication.objects.filter(user=self.request.user)
+            .select_related("job", "job__company", "job__source")
+            .prefetch_related("job__tags")
+            .order_by("-applied_at")
+        )
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
+        )
+
+
+@extend_schema(tags=["Applications"])
+class ApplicationDetailView(generics.RetrieveAPIView):
+    """GET /api/v1/users/me/applications/<id>/ — Get application details."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = ApplicationSerializer
+
+    def get_queryset(self):
+        return JobApplication.objects.filter(user=self.request.user).select_related(
+            "job", "job__company", "job__source"
+        ).prefetch_related("job__tags")
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
         )

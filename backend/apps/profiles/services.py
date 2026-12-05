@@ -7,7 +7,7 @@ from typing import Dict, List, Optional
 from django.db.models import Q
 
 from apps.jobs.models import Job
-from apps.users.models import UserProfile
+from apps.career.models import CareerProfile as UserProfile
 
 logger = logging.getLogger(__name__)
 
@@ -17,52 +17,40 @@ class MatchingService:
     
     def calculate_match_score(self, profile: UserProfile, job: Job) -> float:
         """
-        Calculate comprehensive match score using AI
-        
-        Returns:
-            float: Match score 0-100
+        Calculate the match score (0-100).
+
+        CONVERGED (Phase D): the NUMBER is always the deterministic
+        UnifiedMatchingEngine, so the same (profile, job) yields the SAME score
+        on every surface (job list, job detail, match report, recommendations).
+        AI may enrich the *explanation* elsewhere but never overrides the score
+        — this kills the "different score on different pages" bug and also means
+        matching keeps working while Bedrock is unavailable.
         """
-        # Try AI-powered matching first
-        try:
-            from ai.bedrock import bedrock_service
-            
-            profile_data = self._serialize_profile(profile)
-            job_data = self._serialize_job(job)
-            
-            match_result = bedrock_service.calculate_match_score(profile_data, job_data)
-            return match_result.get('overall_score', 0)
-        
-        except Exception as e:
-            logger.warning(f"AI matching failed, falling back to basic algorithm: {e}")
-            return self._basic_match_score(profile, job)
-    
+        return self._basic_match_score(profile, job)
+
     def get_match_breakdown(self, profile: UserProfile, job: Job) -> Dict:
         """
-        Get detailed match breakdown with AI insights
-        
-        Returns:
-            dict: Detailed breakdown with scores and recommendations
+        Detailed match breakdown. The score + factor breakdown come from the
+        deterministic engine (single source of truth); AI is used ONLY to add
+        narrative improvement tips, and only when available — it never changes
+        the numbers.
         """
+        base = self._basic_match_breakdown(profile, job)
+
+        # Optional AI enrichment of the *narrative* (tips), never the score.
         try:
-            from ai.bedrock import bedrock_service
-            
+            from apps.intelligence.career_ai import career_ai_service as bedrock_service
+
             profile_data = self._serialize_profile(profile)
             job_data = self._serialize_job(job)
-            
-            match_result = bedrock_service.calculate_match_score(profile_data, job_data)
-            
-            return {
-                'overall_score': match_result.get('overall_score', 0),
-                'breakdown': match_result.get('breakdown', {}),
-                'strengths': match_result.get('strengths', []),
-                'gaps': match_result.get('gaps', []),
-                'recommendation': match_result.get('recommendation', ''),
-                'improvement_tips': self._generate_improvement_tips(match_result)
-            }
-        
+            ai = bedrock_service.calculate_match_score(profile_data, job_data)
+            tips = self._generate_improvement_tips(ai)
+            if tips:
+                base['improvement_tips'] = tips
         except Exception as e:
-            logger.error(f"Error getting match breakdown: {e}")
-            return self._basic_match_breakdown(profile, job)
+            logger.debug(f"AI breakdown enrichment unavailable, using deterministic only: {e}")
+
+        return base
     
     def get_recommended_jobs(
         self,
@@ -82,8 +70,8 @@ class MatchingService:
             List of {job, score, reasoning} dicts
         """
         # Build query based on profile preferences
-        query = Q(is_active=True)
-        
+        query = Q(status='active')
+
         # Filter by preferred locations
         if hasattr(profile, 'desired_locations') and profile.desired_locations:
             location_query = Q()
@@ -112,7 +100,7 @@ class MatchingService:
                 query &= Q(location_type='hybrid')
         
         # Get candidate jobs
-        jobs = Job.objects.filter(query).select_related('company').order_by('-posted_date')[:100]
+        jobs = Job.objects.filter(query).select_related('company').order_by('-posted_at')[:100]
         
         # Score and rank
         scored_jobs = []
@@ -133,7 +121,7 @@ class MatchingService:
     
     def get_similar_jobs(self, job: Job, limit: int = 5) -> List[Job]:
         """Get jobs similar to the given job"""
-        query = Q(is_active=True)
+        query = Q(status='active')
         query &= ~Q(id=job.id)  # Exclude the job itself
         
         # Same category/industry
@@ -149,7 +137,7 @@ class MatchingService:
         if job.experience_level:
             query &= Q(experience_level=job.experience_level)
         
-        similar_jobs = Job.objects.filter(query).select_related('company').order_by('-posted_date')[:limit]
+        similar_jobs = Job.objects.filter(query).select_related('company').order_by('-posted_at')[:limit]
         
         return list(similar_jobs)
     
@@ -187,7 +175,16 @@ class MatchingService:
         }
     
     def _basic_match_score(self, profile: UserProfile, job: Job) -> float:
-        """Fallback basic matching algorithm"""
+        """Deterministic matching — delegates to the unified engine so the score
+        is identical everywhere it is computed (Phase D convergence)."""
+        try:
+            from apps.matching.engine import unified_matching_engine
+            return unified_matching_engine.score(profile, job)
+        except Exception:
+            return self._legacy_basic_match_score(profile, job)
+
+    def _legacy_basic_match_score(self, profile: UserProfile, job: Job) -> float:
+        """Legacy fallback basic matching algorithm (kept as a safety net)."""
         score = 0.0
         
         # Skills match (40%)
@@ -248,18 +245,113 @@ class MatchingService:
         return min(score, 100)  # Cap at 100
     
     def _basic_match_breakdown(self, profile: UserProfile, job: Job) -> Dict:
-        """Fallback basic breakdown"""
+        """Deterministic breakdown — delegates to the unified engine so every
+        page shows the same score/factors (Phase D convergence)."""
+        try:
+            from apps.matching.engine import unified_matching_engine
+            result = unified_matching_engine.match(profile, job)
+            d = result.to_dict()
+            # Keep the historical key shape the callers/serializers expect.
+            return {
+                "overall_score": d["overall_score"],
+                "breakdown": d["breakdown"],
+                "strengths": d["strengths"],
+                "gaps": d["gaps"],
+                "recommendation": d["recommendation"],
+                "improvement_tips": [],
+                "eligible": d["eligible"],
+                "matched_requirements": d["matched_requirements"],
+                "missing_requirements": d["missing_requirements"],
+            }
+        except Exception:
+            return self._legacy_basic_match_breakdown(profile, job)
+
+    def _legacy_basic_match_breakdown(self, profile: UserProfile, job: Job) -> Dict:
+        """Legacy fallback breakdown (kept as a safety net)."""
+        skills_score = 0
+        skills_reasoning = 'No skills data available'
+        strengths = []
+        gaps = []
+
+        profile_skills = set(
+            skill.lower() for skill in (profile.skills or []) if skill
+        )
+        job_tags = job.tags.all() if hasattr(job, 'tags') else []
+        job_skills = set(tag.name.lower() for tag in job_tags)
+
+        if profile_skills and job_skills:
+            matched = profile_skills & job_skills
+            ratio = len(matched) / len(job_skills)
+            skills_score = int(ratio * 100)
+            if matched:
+                strengths.append(f"Matching skills: {', '.join(list(matched)[:5])}")
+            missing = job_skills - profile_skills
+            if missing:
+                gaps.append(f"Missing skills: {', '.join(list(missing)[:5])}")
+            skills_reasoning = f"{len(matched)}/{len(job_skills)} required skills matched"
+        elif not profile_skills:
+            skills_reasoning = 'Add skills to your profile for matching'
+
+        exp_score = 0
+        exp_reasoning = 'No experience data'
+        if profile.experience_years and job.experience_level:
+            exp_map = {'entry': (0, 2), 'junior': (1, 3), 'mid': (3, 6),
+                       'senior': (6, 10), 'lead': (8, None), 'executive': (10, None)}
+            min_exp, max_exp = exp_map.get(job.experience_level, (0, None))
+            yrs = profile.experience_years
+            if max_exp is None:
+                exp_score = 100 if yrs >= min_exp else int((yrs / max(min_exp, 1)) * 100)
+            elif min_exp <= yrs <= max_exp:
+                exp_score = 100
+            elif yrs > max_exp:
+                exp_score = 80
+            else:
+                exp_score = int((yrs / max(min_exp, 1)) * 100)
+            exp_reasoning = f"{yrs} years experience vs {job.experience_level} level"
+
+        loc_score = 0
+        loc_reasoning = 'No location preference set'
+        desired_locs = getattr(profile, 'desired_locations', []) or []
+        if desired_locs and job.location:
+            if any(loc and loc.lower() in job.location.lower() for loc in desired_locs):
+                loc_score = 100
+                loc_reasoning = 'Location matches your preferences'
+            else:
+                loc_reasoning = f"Job in {job.location}, not in your preferred locations"
+        if getattr(profile, 'open_to_remote', False) and getattr(job, 'location_type', '') == 'remote':
+            loc_score = max(loc_score, 90)
+            loc_reasoning = 'Remote position matches your preference'
+
+        sal_score = 0
+        sal_reasoning = 'No salary data to compare'
+        min_sal = getattr(profile, 'min_salary', None)
+        job_min = getattr(job, 'salary_min', None)
+        job_max = getattr(job, 'salary_max', None)
+        if min_sal and (job_min or job_max):
+            if job_min and float(job_min) >= float(min_sal):
+                sal_score = 100
+                sal_reasoning = 'Salary meets your minimum requirement'
+            elif job_max and float(job_max) >= float(min_sal):
+                sal_score = 75
+                sal_reasoning = 'Salary range overlaps with your minimum'
+            else:
+                sal_score = 30
+                sal_reasoning = 'Salary below your minimum requirement'
+
+        overall = self._basic_match_score(profile, job)
+
         return {
-            'overall_score': self._basic_match_score(profile, job),
+            'overall_score': overall,
             'breakdown': {
-                'skills': {'score': 0, 'reasoning': 'Basic algorithm'},
-                'experience': {'score': 0, 'reasoning': 'Basic algorithm'},
-                'location': {'score': 0, 'reasoning': 'Basic algorithm'}
+                'skills': {'score': skills_score, 'reasoning': skills_reasoning},
+                'experience': {'score': exp_score, 'reasoning': exp_reasoning},
+                'location': {'score': loc_score, 'reasoning': loc_reasoning},
+                'salary': {'score': sal_score, 'reasoning': sal_reasoning},
             },
-            'strengths': [],
-            'gaps': [],
-            'recommendation': 'Consider applying if interested',
-            'improvement_tips': []
+            'strengths': strengths,
+            'gaps': gaps,
+            'recommendation': self._generate_match_reasoning(profile, job, overall),
+            'improvement_tips': [],
         }
     
     def _generate_improvement_tips(self, match_result: Dict) -> List[str]:

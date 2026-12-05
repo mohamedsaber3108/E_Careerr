@@ -2,22 +2,17 @@
 Root URL configuration for USAM Career Compass backend.
 """
 from django.contrib import admin
+from django.contrib.sitemaps.views import sitemap
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from apps.core.views import HealthCheckView, DetailedHealthCheckView
-
-# Import custom admin views
-from apps.scraper.admin_views import scraper_dashboard, health_monitor
+from apps.jobs.sitemaps import sitemaps as job_sitemaps
 
 urlpatterns = [
     # Admin (path from ENV for security)
     path(settings.ADMIN_URL, admin.site.urls),
-    
-    # Custom admin dashboard views (Phase 3C)
-    path("admin/scraper-dashboard/", scraper_dashboard, name="admin-scraper-dashboard"),
-    path("admin/health-monitor/", health_monitor, name="admin-health-monitor"),
 
     # Health check
     path("health/", HealthCheckView.as_view(), name="health-check"),
@@ -39,11 +34,31 @@ urlpatterns = [
         path("search/", include("apps.search.urls")),
         # Vector Search (Phase 1 Week 6)
         path("vectors/", include("apps.vectors.urls")),
-        # Career Intelligence (Phase 2)
-        path("career/", include("apps.career.urls")),
-        # Core (Rule Engine, Feature Flags, GitHub) - Week 13
-        path("core/", include("apps.core.urls")),
-    ])),
+         # Career Intelligence (Phase 2)
+         path("career/", include("apps.career.urls")),
+         # Skills Taxonomy (Phase 2)
+         path("skills/", include("apps.skills.urls")),
+         # Salary Intelligence (Phase 3)
+         path("salary/", include("apps.salary.urls")),
+          # Assessment Platform (Phase 3)
+          path("assessment/", include("apps.assessment.urls")),
+          # Interviews App (Phase 4)
+          path("interviews/", include("apps.interviews.urls")),
+          # Resume Builder (Phase 5)
+          path("resume/", include("apps.resume.urls")),
+          # Notification Preferences (Phase 5)
+          path("notifications/", include("apps.notifications.urls")),
+           # Monitoring (Phase 3)
+          path("monitoring/", include("apps.monitoring.urls")),
+         # Core (Rule Engine, Feature Flags, GitHub) - Week 13
+         path("core/", include("apps.core.urls")),
+         # Intelligence Layer (Phase 6 - Unified AI)
+         path("intelligence/", include("apps.intelligence.urls")),
+         # Financial core — payments, checkout, webhooks
+         path("payments/", include("apps.payments.urls")),
+         # Legal, Privacy, Consent & Admin Legal Control Plane
+         path("legal/", include("apps.legal.urls")),
+     ])),
 
     # Email tracking (Phase 2D)
     path("emails/", include("apps.emails.urls")),
@@ -55,6 +70,10 @@ urlpatterns = [
 
     # django-allauth (for social auth callbacks)
     path("accounts/", include("allauth.urls")),
+
+    # Sitemap for SEO
+    path('sitemap.xml', sitemap, {'sitemaps': job_sitemaps},
+         name='django.contrib.sitemaps.views.sitemap'),
 ]
 
 # Serve media files in development

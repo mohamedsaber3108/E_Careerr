@@ -25,47 +25,53 @@ export function HowItWorks({ steps, sectionTitle, sectionSubtitle, className }: 
     <div ref={containerRef} className={cn("relative", className)}>
       {/* Header */}
       <motion.div
-        className="text-center mb-10 md:mb-14"
+        className="flex flex-col items-center text-center mb-12 md:mb-16"
         initial={reduced ? false : { opacity: 0, y: 20 }}
         animate={isInView ? { opacity: 1, y: 0 } : undefined}
         transition={{ duration: MOTION.duration.slow, ease: MOTION.ease.out }}
       >
-        <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold tracking-tight mb-3 md:mb-4">
-          {sectionTitle}
-        </h2>
-        <p className="text-body-lg text-muted-foreground max-w-md mx-auto">
+        <span className="eyebrow-mono mb-4">{sectionTitle}</span>
+        <h2 className="text-display-serif mb-3 max-w-xl">
           {sectionSubtitle}
-        </p>
+        </h2>
       </motion.div>
 
-      {/* Desktop: 3-card grid */}
-      <div className="hidden md:grid grid-cols-3 gap-6">
-        {steps.map((step, i) => (
-          <motion.div
-            key={step.title}
-            className="relative bg-card border rounded-xl p-6 text-center hover:shadow-md transition-shadow"
-            initial={reduced ? false : { opacity: 0, y: 24 }}
-            animate={isInView ? { opacity: 1, y: 0 } : undefined}
-            transition={{
-              duration: MOTION.duration.slow,
-              delay: reduced ? 0 : 0.15 + i * 0.12,
-              ease: MOTION.ease.out,
-            }}
-            whileHover={reduced ? {} : MOTION.presets.hoverLift}
-          >
-            {/* Number badge */}
-            <div className="mx-auto w-16 h-16 rounded-full bg-primary-muted flex items-center justify-center relative mb-5">
-              <step.icon className="h-7 w-7 text-primary" />
-              <span className="absolute -top-1 -end-1 w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center shadow-sm">
-                {i + 1}
-              </span>
-            </div>
-            <h3 className="text-lg font-semibold mb-2">{step.title}</h3>
-            <p className="text-body text-muted-foreground leading-relaxed max-w-xs mx-auto">
-              {step.description}
-            </p>
-          </motion.div>
-        ))}
+      {/* Desktop: 3 connected steps */}
+      <div className="hidden md:block relative">
+        {/* Connector line behind the cards */}
+        <div className="absolute top-[52px] left-[16%] right-[16%] h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" aria-hidden="true" />
+        <div className="grid grid-cols-3 gap-8">
+          {steps.map((step, i) => (
+            <motion.div
+              key={step.title}
+              className="relative flex flex-col items-center text-center px-4"
+              initial={reduced ? false : { opacity: 0, y: 24 }}
+              animate={isInView ? { opacity: 1, y: 0 } : undefined}
+              transition={{
+                duration: MOTION.duration.slow,
+                delay: reduced ? 0 : 0.15 + i * 0.14,
+                ease: MOTION.ease.out,
+              }}
+            >
+              {/* Numbered gradient tile */}
+              <div className="relative mb-6">
+                <div
+                  className="flex h-[104px] w-[104px] items-center justify-center rounded-2xl text-primary-foreground shadow-lg"
+                  style={{ background: "linear-gradient(145deg, hsl(var(--primary-hover)), hsl(var(--primary)))" }}
+                >
+                  <step.icon className="h-10 w-10" strokeWidth={1.6} />
+                </div>
+                <span className="absolute -top-2 -end-2 flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-sm font-bold text-[hsl(var(--primary))] shadow-md ring-4 ring-[hsl(var(--surface-2))]">
+                  {i + 1}
+                </span>
+              </div>
+              <h3 className="text-heading-3 font-semibold mb-2">{step.title}</h3>
+              <p className="text-body text-muted-foreground leading-relaxed max-w-[15rem]">
+                {step.description}
+              </p>
+            </motion.div>
+          ))}
+        </div>
       </div>
 
       {/* Mobile: vertical stepper */}

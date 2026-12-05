@@ -4,8 +4,11 @@ from apps.jobs.views import (
     SourceListView, SourceDetailView,
     TagListView, TagDetailView,
     JobListView, JobDetailView, JobApplyView, SimilarJobsView,
-    JobSaveView, JobUnsaveView, JobAskRashidView,
+    JobSaveView, JobUnsaveView, JobAskRashidView, JobSubmitApplicationView,
+    match_explanation,
 )
+
+app_name = "jobs"
 
 urlpatterns = [
     # Companies
@@ -19,10 +22,14 @@ urlpatterns = [
     path("tags/<slug:slug>/", TagDetailView.as_view(), name="tag-detail"),
     # Jobs
     path("", JobListView.as_view(), name="job-list"),
+    # Saved jobs (must come before <slug:slug>/ to avoid matching "saved" as a slug)
+    path("saved/", JobListView.as_view(), name="job-saved-list"),
     path("<slug:slug>/", JobDetailView.as_view(), name="job-detail"),
     path("<slug:slug>/apply/", JobApplyView.as_view(), name="job-apply"),
     path("<slug:slug>/similar/", SimilarJobsView.as_view(), name="job-similar"),
     path("<slug:slug>/save/", JobSaveView.as_view(), name="job-save"),
     path("<slug:slug>/unsave/", JobUnsaveView.as_view(), name="job-unsave"),
     path("<slug:slug>/ask-rashid/", JobAskRashidView.as_view(), name="job-ask-rashid"),
+    path("<slug:slug>/submit-application/", JobSubmitApplicationView.as_view(), name="job-submit-application"),
+    path("<uuid:job_id>/match-explanation/", match_explanation, name="job-match-explanation"),
 ]

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import threading
+import time
+
 import structlog
 from django.conf import settings
 
@@ -8,6 +11,22 @@ from .plugins.typesense_plugin import TypesenseSearchPlugin
 from .plugins.postgres_plugin import PostgresSearchPlugin
 
 logger = structlog.get_logger()
+
+# Circuit breaker for index_job(): during a bulk ingestion run (e.g. a Lever/
+# Ashby/Greenhouse source with hundreds of jobs), a single bad TYPESENSE_API_KEY
+# previously caused one live HTTP call + two ERROR log lines PER JOB, every
+# job, for the whole run (confirmed live: 833 jobs from openai-ashby alone).
+# This doesn't change behavior (jobs still fall back correctly, search is
+# unaffected since search_jobs already health-checks before querying) — it
+# just stops hammering an endpoint already known to be down this run, and
+# collapses the log spam to one WARNING per open/close transition instead of
+# one ERROR pair per job. Class-level (not instance-level) because callers
+# create a fresh SearchService() per job (see orchestrator._process_jobs).
+_INDEX_CIRCUIT_LOCK = threading.Lock()
+_INDEX_CIRCUIT_FAILURES = 0
+_INDEX_CIRCUIT_OPEN_UNTIL = 0.0
+_INDEX_CIRCUIT_FAILURE_THRESHOLD = 3
+_INDEX_CIRCUIT_COOLDOWN_SECONDS = 300
 
 JOBS_COLLECTION = "jobs"
 
@@ -73,13 +92,79 @@ class SearchService:
     def search_jobs(self, query: SearchQuery) -> SearchResponse:
         self._enforce_trust_score_filter(query)
         plugin = self._get_plugin()
-        return plugin.search(JOBS_COLLECTION, query)
+        try:
+            return plugin.search(JOBS_COLLECTION, query)
+        except Exception as e:
+            # Resilience: health_check may pass while the actual query fails
+            # (e.g. Typesense 401 on a misconfigured API key). Never hard-crash
+            # search — fall back to Postgres so results keep flowing. The
+            # mandatory trust filter is already applied above.
+            if plugin is not self.fallback:
+                logger.warning(
+                    "search_primary_failed_falling_back",
+                    error=str(e), backend=type(plugin).__name__,
+                )
+                try:
+                    return self.fallback.search(JOBS_COLLECTION, query)
+                except Exception as fe:
+                    logger.error("search_fallback_also_failed", error=str(fe))
+                    raise
+            raise
 
-    def index_job(self, document: dict) -> None:
+    DEFAULT_FACETS = ["location_type", "work_arrangement", "experience_level", "employment_type"]
+
+    def get_facets(self, filters: dict | None = None, facet_fields: list[str] | None = None) -> dict:
+        """Facet counts for the job filters (used by /api/v1/search/facets/).
+
+        The view called this method, but it did not exist, so the route always
+        failed (finding F8). It reuses search_jobs, so the trust filter applies.
+        """
+        query = SearchQuery(
+            q="",
+            filters=dict(filters or {}),
+            facets=list(facet_fields or self.DEFAULT_FACETS),
+            page=1,
+            per_page=1,
+        )
+        response = self.search_jobs(query)
+        return {
+            name: [{"value": f.value, "count": f.count} for f in counts]
+            for name, counts in (response.facets or {}).items()
+        }
+
+    def index_job(self, document: dict) -> bool:
+        """Index one job document. Returns True only on confirmed success -
+        callers (sync_job, signals) must not report success unless this
+        returns True. Never raises - failures are logged and reflected only
+        in the return value."""
+        global _INDEX_CIRCUIT_FAILURES, _INDEX_CIRCUIT_OPEN_UNTIL
+
+        now = time.monotonic()
+        if now < _INDEX_CIRCUIT_OPEN_UNTIL:
+            # Breaker open: skip the live call entirely during a known outage
+            # window instead of repeating it for every job in the run.
+            return False
+
         try:
             self.primary.index_document(JOBS_COLLECTION, document)
+            with _INDEX_CIRCUIT_LOCK:
+                _INDEX_CIRCUIT_FAILURES = 0
+            return True
         except Exception as e:
             logger.error("search_index_job_failed", error=str(e), doc_id=document.get("id"))
+            with _INDEX_CIRCUIT_LOCK:
+                _INDEX_CIRCUIT_FAILURES += 1
+                if _INDEX_CIRCUIT_FAILURES >= _INDEX_CIRCUIT_FAILURE_THRESHOLD:
+                    _INDEX_CIRCUIT_OPEN_UNTIL = now + _INDEX_CIRCUIT_COOLDOWN_SECONDS
+                    logger.warning(
+                        "search_index_circuit_open",
+                        reason=str(e),
+                        cooldown_seconds=_INDEX_CIRCUIT_COOLDOWN_SECONDS,
+                        note="skipping further index_job calls for this window; "
+                             "jobs remain saved to DB, just not indexed to Typesense "
+                             "until the breaker closes or the API key is fixed",
+                    )
+            return False
 
     def index_jobs_batch(self, documents: list[dict]) -> int:
         try:
@@ -87,6 +172,19 @@ class SearchService:
         except Exception as e:
             logger.error("search_batch_index_failed", error=str(e), count=len(documents))
             return 0
+
+    def sync_job(self, job) -> bool:
+        """Serialize a Job model to a search document and index it.
+
+        Convenience used by the post_save signal (apps.search.signals) and the
+        orchestrator's per-job ingestion step. Returns True only if the
+        document was actually confirmed indexed - callers must not log/count
+        success otherwise. Reuses the canonical document builder so search
+        fields stay consistent with the schema.
+        """
+        from apps.search.document import job_to_search_document
+        document = job_to_search_document(job)
+        return self.index_job(document)
 
     def delete_job(self, job_id: str) -> None:
         try:

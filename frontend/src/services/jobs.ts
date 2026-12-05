@@ -22,6 +22,23 @@ export interface Source {
   logo_url: string;
   type: string;
   is_active: boolean;
+  // Admin-only fields (present when fetched by an admin user; absent on the
+  // public-facing list) - §4/§6 Source registry audit + admin control plane.
+  ats_platform?: string;
+  lifecycle_state?: "active" | "degraded" | "migrated" | "disabled" | "invalid";
+  last_run_at?: string | null;
+  last_run_status?: string;
+  jobs_found_last_run?: number;
+  jobs_added_last_run?: number;
+  error_count?: number;
+  consecutive_zero_yield_runs?: number;
+  historical_average_jobs?: number;
+  last_success_at?: string | null;
+  last_failure_at?: string | null;
+  last_nonzero_at?: string | null;
+  adaptive_allowed?: boolean;
+  max_jobs_per_run?: number | null;
+  rate_limit_override?: number | null;
 }
 
 export interface Tag {
@@ -77,9 +94,13 @@ export interface Job {
   salary_display?: string;
   source_name?: string;
   source_logo?: string;
-  source_url: string;
+  /** Raw listing URL; null for visitors (only source managers get it). Never an apply link. */
+  source_url: string | null;
   direct_apply_url?: string;
   apply_url_verified?: boolean;
+  apply_url_checked_at?: string | null;
+  /** O19-8.3: true only when E-Career itself takes the application. */
+  on_platform_apply?: boolean;
   posted_at: string;
   posted_ago?: string;
   deadline?: string;
@@ -96,6 +117,16 @@ export interface Job {
   also_on_sources?: Source[];
   view_count?: number;
   click_count?: number;
+  custom_form_fields?: Array<{
+    id: string;
+    type: 'text' | 'textarea' | 'select' | 'multiselect' | 'yes_no' | 'number' | 'date' | 'url';
+    label: string;
+    required: boolean;
+    placeholder?: string;
+    options?: string[];
+    validation?: { min_length?: number; max_length?: number; pattern?: string };
+    knockout_value?: string;
+  }>;
 }
 
 export interface PaginatedJobs {
@@ -112,6 +143,8 @@ export interface FetchJobsParams {
   work_mode?: string;
   industry?: string;
   seniority?: string;
+  employment_type?: string;
+  company?: string;
   page?: number;
   page_size?: number;
   ordering?: string;
@@ -132,8 +165,9 @@ export async function fetchSimilarJobs(slug: string): Promise<Job[]> {
   return apiRequest<Job[]>(`/jobs/${slug}/similar/`, { auth: false });
 }
 
-export async function logApplyClick(slug: string): Promise<{ source_url: string }> {
-  return apiRequest<{ source_url: string }>(`/jobs/${slug}/apply/`, {
+export async function logApplyClick(slug: string): Promise<{ source_url: string | null }> {
+  // source_url is the verified employer URL, or null when there is none (O19-8.2).
+  return apiRequest<{ source_url: string | null }>(`/jobs/${slug}/apply/`, {
     method: "POST",
     auth: false,
   });
@@ -191,4 +225,32 @@ export async function askRashidAboutJob(slug: string): Promise<{
   skills_required: string[];
 }> {
   return apiRequest(`/jobs/${slug}/ask-rashid/`, { auth: true });
+}
+
+// Feature 2: Submit application with custom form responses
+export async function submitApplication(slug: string, data: {
+  custom_form_responses: Record<string, any>;
+  cv_file?: File;
+}): Promise<{
+  application_id: number;
+  status: string;
+  applied_at: string;
+  knockout_reason?: string;
+  knockout_results?: Array<{ field_id: string; field_label: string; user_answer: string; knockout_value: string }>;
+}> {
+  if (data.cv_file) {
+    const formData = new FormData();
+    formData.append("custom_form_responses", JSON.stringify(data.custom_form_responses));
+    formData.append("cv_file", data.cv_file);
+    return apiRequest(`/jobs/${slug}/submit-application/`, {
+      method: "POST",
+      formData,
+      auth: true,
+    });
+  }
+  return apiRequest(`/jobs/${slug}/submit-application/`, {
+    method: "POST",
+    body: { custom_form_responses: data.custom_form_responses },
+    auth: true,
+  });
 }

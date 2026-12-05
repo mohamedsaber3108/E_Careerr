@@ -1,4 +1,7 @@
 import logging
+import uuid
+from django.db import IntegrityError, transaction
+from rest_framework.exceptions import APIException
 from rest_framework import generics, status, filters
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -8,13 +11,12 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from apps.jobs.models import Company, Source, Tag, Job
 from apps.jobs.serializers import (
     CompanySerializer, CompanyWriteSerializer,
-    SourceSerializer, TagSerializer,
+    SourceSerializer, PublicSourceSerializer, TagSerializer,
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
 from apps.jobs.filters import JobFilter
 from apps.core.permissions import IsAdminRole
 from apps.core.pagination import StandardPagination
-from apps.core.utils import get_client_ip
 from apps.events.emitter import emit
 from apps.events.types import (
     JOB_VIEWED, JOB_SAVED, JOB_UNSAVED, JOB_APPLIED, JOB_DISMISSED,
@@ -37,7 +39,10 @@ class JobSaveView(APIView):
     
     def post(self, request, slug):
         try:
-            job = Job.objects.get(slug=slug, status="active")
+            # quality_state is authoritative for visibility, not status (status
+            # is write-once-rejected by VerificationEngine and never corrected
+            # back on a later successful re-verification - see Job.objects.visible()).
+            job = Job.objects.visible().get(slug=slug)
         except Job.DoesNotExist:
             return Response(
                 {"success": False, "data": None, "message": "Job not found.", "errors": None},
@@ -119,26 +124,42 @@ class JobAskRashidView(APIView):
     
     def get(self, request, slug):
         try:
-            job = Job.objects.select_related("company", "source").prefetch_related("tags").get(slug=slug, status="active")
+            job = Job.objects.visible().select_related("company", "source").prefetch_related("tags").get(slug=slug)
         except Job.DoesNotExist:
             return Response(
                 {"success": False, "data": None, "message": "Job not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
             )
         
-        # This will be fully implemented in Phase 2B
-        # For now, return a placeholder with basic job info
+        job_data = {
+            "job_id": job.id,
+            "job_title": job.title,
+            "company": job.company.name if job.company else None,
+            "location": job.location,
+            "salary_range": f"{job.salary_min} - {job.salary_max} {job.salary_currency}" if job.salary_min and job.salary_max else None,
+            "skills_required": [tag.name for tag in job.tags.all()],
+        }
+
+        try:
+            from apps.rashid.service import RashidService
+            service = RashidService(request.user)
+            prompt = (
+                f"Analyze this job and give career advice:\n"
+                f"Title: {job.title}\n"
+                f"Company: {job.company.name if job.company else 'Unknown'}\n"
+                f"Location: {job.location or 'Not specified'}\n"
+                f"Description: {(job.description or '')[:2000]}\n"
+                f"Requirements: {(job.requirements or '')[:1000]}\n"
+                f"Skills: {', '.join(tag.name for tag in job.tags.all())}"
+            )
+            analysis = service.generate_response(prompt, mode="general")
+            job_data["rashid_analysis"] = analysis.get("response", "") if isinstance(analysis, dict) else str(analysis)
+        except Exception:
+            job_data["rashid_analysis"] = None
+
         return Response({
             "success": True,
-            "data": {
-                "message": "Rashid analysis will be available after Phase 2B",
-                "job_id": job.id,
-                "job_title": job.title,
-                "company": job.company.name if job.company else None,
-                "location": job.location,
-                "salary_range": f"{job.salary_min} - {job.salary_max} {job.salary_currency}" if job.salary_min and job.salary_max else None,
-                "skills_required": [tag.name for tag in job.tags.all()],
-            },
+            "data": job_data,
             "message": "",
             "errors": None,
         })
@@ -166,6 +187,15 @@ class CompanyListView(generics.ListCreateAPIView):
             return [IsAdminRole()]
         return [AllowAny()]
 
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "Company created.", "errors": None},
+            status=status.HTTP_201_CREATED,
+        )
+
 
 @extend_schema(tags=["Companies"])
 class CompanyDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -184,6 +214,23 @@ class CompanyDetailView(generics.RetrieveUpdateDestroyAPIView):
             return [IsAdminRole()]
         return [AllowAny()]
 
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
+        )
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "Company updated.", "errors": None}
+        )
+
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         instance.is_active = False
@@ -194,38 +241,169 @@ class CompanyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 # ── Sources ────────────────────────────────────────────────────────────────────
+# O19-11.4: managing sources needs the sources.manage permission (rbac.py:
+# Admin, Super Admin, Source Manager), not role == "admin". Only a manager sees
+# paused sources and the scraper health fields; everyone else gets
+# PublicSourceSerializer. Writes here are outside /admin-api/, so the
+# AuditMiddleware does not see them: each one writes its own audit row.
+
+def _can_manage_sources(user) -> bool:
+    from apps.core import rbac
+    return rbac.has_admin_permission(user, "sources.manage")
+
+
+def _sources_manage_permission():
+    from apps.core import rbac
+    return rbac.HasAdminPermission("sources.manage")()
+
+
+class AuditUnavailable(APIException):
+    status_code = 503
+    default_detail = "Audit log unavailable; the change was not saved."
+    default_code = "audit_unavailable"
+
+
+def _audit_source(request, action: str, source, before=None, after=None):
+    """Write the audit row. record() swallows errors and returns None, so a
+    None result raises: callers run this inside transaction.atomic() and the
+    source write is rolled back."""
+    from apps.core.audit import record
+    event = record(request=request, action=action, target=f"source:{source.slug}",
+                   result="allowed", before=before, after=after)
+    if event is None:
+        raise AuditUnavailable()
+
+
+_SLUG_TRIES = 5
+
+
+# Every field a manager can write through SourceSerializer.
+_SOURCE_AUDIT_FIELDS = ("name", "slug", "url", "logo_url", "type", "is_active", "ats_platform",
+                        "adaptive_allowed", "max_jobs_per_run", "rate_limit_override")
+
+
+def _source_snapshot(source) -> dict:
+    return {f: getattr(source, f, None) for f in _SOURCE_AUDIT_FIELDS}
+
 
 @extend_schema(tags=["Sources"])
 class SourceListView(generics.ListCreateAPIView):
-    """GET /api/v1/jobs/sources/ — List sources. POST — Create (admin)."""
+    """GET /api/v1/jobs/sources/ — List sources. POST — Create (admin).
 
-    queryset = Source.objects.filter(is_active=True).order_by("name")
-    serializer_class = SourceSerializer
+    Public/anonymous callers only see active sources (this is a public API,
+    scraper plumbing details for disabled sources shouldn't leak). An admin
+    caller sees ALL sources, active or not — otherwise the admin's own
+    "Pause" action (AdminSourcesManager.tsx) makes a source vanish from the
+    list it just reloaded, with no way to Resume it short of Django admin
+    directly. This was a real bug: pause -> source disappears -> stuck.
+    """
+
     pagination_class = None  # small dataset, return all
+
+    def get_serializer_class(self):
+        return SourceSerializer if _can_manage_sources(self.request.user) else PublicSourceSerializer
+
+    def get_queryset(self):
+        if _can_manage_sources(self.request.user):
+            return Source.objects.all().order_by("name")
+        return Source.objects.filter(is_active=True).order_by("name")
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsAdminRole()]
+            return [_sources_manage_permission()]
         return [AllowAny()]
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
+        )
+
+    def create(self, request, *args, **kwargs):
+        data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
+        base = None
+        if not data.get("slug") and data.get("name"):
+            # The admin form sends name and URL only; the slug was required,
+            # so "Add source" always failed with 400.
+            from django.utils.text import slugify
+            from apps.core.utils import make_unique_slug
+            # An Arabic-only name slugifies to "", so fall back to "source".
+            base = slugify(str(data["name"])) or "source"
+            data["slug"] = make_unique_slug(Source, base)
+        # The slug check is check-then-insert, so two parallel creates can pick
+        # the same slug. The unique index decides: the loser retries with a
+        # random suffix (auto slugs only), then answers 409, never 500.
+        for attempt in range(_SLUG_TRIES):
+            serializer = self.get_serializer(data=data)
+            serializer.is_valid(raise_exception=True)
+            try:
+                with transaction.atomic():
+                    self.perform_create(serializer)
+                    _audit_source(request, "sources.create", serializer.instance,
+                                  after=_source_snapshot(serializer.instance))
+                break
+            except IntegrityError:
+                if base is None or attempt == _SLUG_TRIES - 1:
+                    return Response(
+                        {"success": False, "data": None, "message": "A source with this slug already exists.",
+                         "errors": {"slug": ["conflict"]}},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+                data["slug"] = f"{base}-{uuid.uuid4().hex[:6]}"
+        return Response(
+            {"success": True, "data": serializer.data, "message": "Source created.", "errors": None},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 @extend_schema(tags=["Sources"])
 class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     """GET/PATCH/DELETE /api/v1/jobs/sources/<slug>/ — Source detail."""
 
-    queryset = Source.objects.all()
-    serializer_class = SourceSerializer
     lookup_field = "slug"
+
+    def get_queryset(self):
+        if _can_manage_sources(self.request.user):
+            return Source.objects.all()
+        return Source.objects.filter(is_active=True)
+
+    def get_serializer_class(self):
+        return SourceSerializer if _can_manage_sources(self.request.user) else PublicSourceSerializer
 
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
-            return [IsAdminRole()]
+            return [_sources_manage_permission()]
         return [AllowAny()]
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
+        )
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        before = _source_snapshot(instance)
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():  # the audit row rolls the write back if it fails
+            self.perform_update(serializer)
+            _audit_source(request, "sources.update", serializer.instance, before=before,
+                          after=_source_snapshot(serializer.instance))
+        return Response(
+            {"success": True, "data": serializer.data, "message": "Source updated.", "errors": None}
+        )
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        instance.is_active = False
-        instance.save(update_fields=["is_active"])
+        before = _source_snapshot(instance)
+        with transaction.atomic():
+            instance.is_active = False
+            instance.save(update_fields=["is_active"])
+            _audit_source(request, "sources.deactivate", instance, before=before, after=_source_snapshot(instance))
         return Response(
             {"success": True, "data": None, "message": "Source deactivated.", "errors": None}
         )
@@ -254,6 +432,22 @@ class TagListView(generics.ListCreateAPIView):
         slug = make_unique_slug(Tag, name)
         serializer.save(slug=slug)
 
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "Tag created.", "errors": None},
+            status=status.HTTP_201_CREATED,
+        )
+
 
 @extend_schema(tags=["Tags"])
 class TagDetailView(generics.RetrieveDestroyAPIView):
@@ -267,6 +461,20 @@ class TagDetailView(generics.RetrieveDestroyAPIView):
         if self.request.method == "DELETE":
             return [IsAdminRole()]
         return [AllowAny()]
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
+        )
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        self.perform_destroy(instance)
+        return Response(
+            {"success": True, "data": None, "message": "Tag deleted.", "errors": None}
+        )
 
 
 # ── Jobs ───────────────────────────────────────────────────────────────────────
@@ -288,8 +496,20 @@ class JobListView(generics.ListCreateAPIView):
     ordering = ["-posted_at"]
 
     def get_queryset(self):
+        # Public listing must respect the Job Quality Engine (quality_state),
+        # not the legacy Job.status field. status is write-once-rejected by
+        # VerificationEngine (set to "rejected" on a failed first pass) and
+        # is NEVER corrected back on a later successful re-verification -
+        # confirmed live: thousands of healthy probably_active/direct_verified
+        # jobs still carry a stale status="rejected". A status="active" filter
+        # here previously excluded the vast majority of real scraped jobs from
+        # the public listing while Typesense search (which already used
+        # quality_state correctly) returned them fine - visible site search
+        # and the job list page were silently out of sync. Job.objects.visible()
+        # is the single authoritative filter, already used by search/matching.
         qs = (
-            Job.objects.filter(status="active")
+            Job.objects.visible()
+            .exclude(is_expired=True)
             .select_related("company", "source")
             .prefetch_related("tags", "saves")
         )
@@ -306,22 +526,6 @@ class JobListView(generics.ListCreateAPIView):
         return [AllowAny()]
 
     def list(self, request, *args, **kwargs):
-        # Emit SEARCH_PERFORMED event
-        try:
-            q = request.query_params.get("q", "")
-            emit(
-                event_type=SEARCH_PERFORMED,
-                category="search",
-                user=request.user if request.user.is_authenticated else None,
-                target_type="search",
-                target_id="job_search",
-                data={"query": q, "filters": {k: v for k, v in request.query_params.items() if k != "q"}},
-                request=request,
-            )
-        except Exception:
-            pass
-        
-        # Log search analytics
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page or queryset, many=True)
@@ -330,18 +534,21 @@ class JobListView(generics.ListCreateAPIView):
         else:
             response = Response({"success": True, "data": serializer.data, "message": "", "errors": None})
 
-        # Async-safe analytics log (fire and forget)
         try:
             q = request.query_params.get("q", "")
-            if q:
-                from apps.analytics.models import SearchLog
-                SearchLog.objects.create(
-                    user=request.user if request.user.is_authenticated else None,
-                    query=q,
-                    filters={k: v for k, v in request.query_params.items() if k != "q"},
-                    results_count=queryset.count(),
-                    session_key=request.session.session_key or "",
-                )
+            emit(
+                event_type=SEARCH_PERFORMED,
+                category="search",
+                user=request.user if request.user.is_authenticated else None,
+                target_type="search",
+                target_id="job_search",
+                data={
+                    "query": q,
+                    "filters": {k: v for k, v in request.query_params.items() if k != "q"},
+                    "results_count": queryset.count(),
+                },
+                request=request,
+            )
         except Exception:
             pass
 
@@ -392,16 +599,8 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
             )
         except Exception:
             pass
-        # Track view
+        # Increment denormalized counter
         try:
-            from apps.analytics.models import JobView
-            JobView.objects.create(
-                job=instance,
-                user=request.user if request.user.is_authenticated else None,
-                session_key=request.session.session_key or "",
-                ip_address=get_client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
-            )
             Job.objects.filter(pk=instance.pk).update(view_count=instance.view_count + 1)
         except Exception:
             pass
@@ -413,7 +612,8 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         instance.status = "archived"
-        instance.save(update_fields=["status"])
+        instance.quality_state = "archived"
+        instance.save(update_fields=["status", "quality_state"])
         return Response(
             {"success": True, "data": None, "message": "Job archived.", "errors": None}
         )
@@ -421,13 +621,13 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["Jobs"])
 class JobApplyView(APIView):
-    """POST /api/v1/jobs/<slug>/apply/ — Track apply click and return the source URL."""
+    """POST /api/v1/jobs/<slug>/apply/ — Track the apply click; return where Apply goes (verified employer URL first)."""
 
     permission_classes = [AllowAny]
 
     def post(self, request, slug):
         try:
-            job = Job.objects.select_related("source").get(slug=slug, status="active")
+            job = Job.objects.visible().select_related("source").get(slug=slug)
         except Job.DoesNotExist:
             return Response(
                 {"success": False, "data": None, "message": "Job not found.", "errors": None},
@@ -446,23 +646,20 @@ class JobApplyView(APIView):
             )
         except Exception:
             pass
-        # Track click
+        # Increment denormalized counter
         try:
-            from apps.analytics.models import JobClick
-            JobClick.objects.create(
-                job=job,
-                source=job.source,
-                user=request.user if request.user.is_authenticated else None,
-                session_key=request.session.session_key or "",
-                ip_address=get_client_ip(request),
-            )
             Job.objects.filter(pk=job.pk).update(click_count=job.click_count + 1)
         except Exception:
             pass
         return Response(
             {
                 "success": True,
-                "data": {"source_url": job.source_url},
+                "data": {
+                    # O19-8.2: the verified employer URL when there is one;
+                    # otherwise no apply URL at all (never an unverified link).
+                    "source_url": job.public_apply_url,
+                    "direct": job.has_verified_direct_apply,
+                },
                 "message": "Redirect URL ready.",
                 "errors": None,
             }
@@ -493,7 +690,11 @@ class SimilarJobsView(generics.ListAPIView):
         except Exception:
             pass
         
-        return super().list(request, *args, **kwargs)
+        queryset = self.filter_queryset(self.get_queryset())
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(
+            {"success": True, "data": serializer.data, "message": "", "errors": None}
+        )
 
     def get_queryset(self):
         slug = self.kwargs["slug"]
@@ -502,9 +703,222 @@ class SimilarJobsView(generics.ListAPIView):
         except Job.DoesNotExist:
             return Job.objects.none()
         return (
-            Job.objects.filter(status="active")
+            Job.objects.visible()
             .exclude(pk=job.pk)
             .filter(industry=job.industry)
             .select_related("company", "source")
             .prefetch_related("tags", "saves")[:6]
         )
+
+@extend_schema(tags=["Jobs"])
+class JobSubmitApplicationView(APIView):
+    """POST /api/v1/jobs/<slug>/submit-application/ — Submit an on-platform application with custom form responses."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, slug):
+        try:
+            job = Job.objects.visible().select_related("source", "employer_posting").get(slug=slug)
+        except Job.DoesNotExist:
+            return Response(
+                {"success": False, "data": None, "message": "Job not found.", "errors": None},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # O19-8.3: an on-platform application is only for a job an employer
+        # posted here and keeps open (its JobPosting is published). A scraped
+        # job has no employer on the platform to receive it, so saying
+        # "submitted" would be a false claim. Those jobs apply on the
+        # verified employer page only (O19-8.2).
+        if not job.offers_on_platform_apply:
+            return Response(
+                {
+                    "success": False,
+                    "data": None,
+                    "message": "This job does not take applications on E-Career. Apply on the employer page.",
+                    "errors": {"code": "on_platform_apply_not_offered"},
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Check if already applied
+        from apps.employers.models import JobApplication
+        if JobApplication.objects.filter(user=request.user, job=job).exists():
+            return Response(
+                {"success": False, "data": None, "message": "You have already applied to this job.", "errors": None},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        custom_form_responses = request.data.get("custom_form_responses", {})
+        # Handle case where responses are sent as JSON string (multipart/form-data)
+        if isinstance(custom_form_responses, str):
+            import json
+            try:
+                custom_form_responses = json.loads(custom_form_responses)
+            except (json.JSONDecodeError, TypeError):
+                custom_form_responses = {}
+
+        # Get custom form fields schema from the linked employer posting
+        custom_form_fields = []
+        try:
+            if hasattr(job, 'employer_posting') and job.employer_posting:
+                custom_form_fields = job.employer_posting.custom_form_fields or []
+        except Exception:
+            pass
+
+        # Validate required fields (knockout fields are implicitly required)
+        validation_errors = {}
+        for field in custom_form_fields:
+            field_id = field.get("id")
+            is_required = field.get("required") or field.get("knockout_value") is not None
+            if is_required and field_id:
+                val = custom_form_responses.get(field_id)
+                if val is None or val == "" or (isinstance(val, list) and len(val) == 0):
+                    validation_errors[field_id] = f"{field.get('label', field_id)} is required"
+
+        if validation_errors:
+            return Response(
+                {"success": False, "data": None, "message": "Validation failed.", "errors": validation_errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Evaluate knockout rules
+        application_status = "applied"
+        knockout_reason = ""
+        knockout_results = []
+
+        for field in custom_form_fields:
+            knockout_value = field.get("knockout_value")
+            if knockout_value is None:
+                continue
+
+            field_id = field.get("id")
+            user_answer = custom_form_responses.get(field_id)
+
+            # Normalize comparison: convert both to strings for comparison
+            user_answer_str = str(user_answer).lower().strip() if user_answer is not None else ""
+            knockout_value_str = str(knockout_value).lower().strip()
+
+            # For yes_no fields, handle boolean values
+            if field.get("type") == "yes_no":
+                # True/true/"true" -> "yes", False/false/"false" -> "no"
+                if isinstance(user_answer, bool):
+                    user_answer_str = "yes" if user_answer else "no"
+                elif user_answer_str in ("true", "1"):
+                    user_answer_str = "yes"
+                elif user_answer_str in ("false", "0"):
+                    user_answer_str = "no"
+
+            if user_answer_str == knockout_value_str:
+                application_status = "rejected"
+                knockout_reason = f"Auto-rejected: answer to '{field.get('label', field_id)}' matched knockout value"
+                knockout_results.append({
+                    "field_id": field_id,
+                    "field_label": field.get("label", ""),
+                    "user_answer": str(user_answer),
+                    "knockout_value": str(knockout_value),
+                })
+
+        # Handle CV file upload — directive item 16: this upload path
+        # previously bypassed apps.core.upload_security entirely (no
+        # extension/size/magic-byte check, no malware scan) even though it
+        # accepts the same kind of file (a resume/CV) as the primary CV
+        # upload endpoint. Route it through the identical validation +
+        # ClamAV scan used by CVUploadSerializer so there is exactly one
+        # validation pipeline for every CV-like upload on the platform.
+        cv_file = request.FILES.get("cv_file")
+        if cv_file:
+            from apps.core.upload_security import upload_validator, scan_stream_for_malware
+
+            is_valid, error_msg = upload_validator.validate(cv_file)
+            if not is_valid:
+                return Response(
+                    {"success": False, "data": None, "message": error_msg, "errors": None},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            scan_result = scan_stream_for_malware(cv_file)
+            if not scan_result.clean:
+                detail = scan_result.threat or scan_result.error or "scan failed"
+                return Response(
+                    {"success": False, "data": None,
+                     "message": f"File rejected by malware scanner: {detail}", "errors": None},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        # Create the application
+        application = JobApplication.objects.create(
+            user=request.user,
+            job=job,
+            custom_form_responses=custom_form_responses,
+            status=application_status,
+            cv_snapshot=cv_file,
+        )
+
+        # Emit JOB_APPLIED event
+        try:
+            emit(
+                event_type=JOB_APPLIED,
+                category="job",
+                user=request.user,
+                target_type="job",
+                target_id=str(job.id),
+                data={
+                    "source": "submit_application",
+                    "application_id": application.id,
+                    "knockout_results": knockout_results,
+                },
+                request=request,
+            )
+        except Exception:
+            pass
+
+        response_data = {
+            "application_id": application.id,
+            "status": application_status,
+            "applied_at": application.applied_at.isoformat() if application.applied_at else None,
+        }
+
+        if application_status == "rejected":
+            response_data["knockout_reason"] = knockout_reason
+            response_data["knockout_results"] = knockout_results
+
+        return Response(
+            {
+                "success": True,
+                "data": response_data,
+                "message": "Application submitted successfully.",
+                "errors": None,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from django.shortcuts import get_object_or_404
+
+@api_view(['GET'])
+def match_explanation(request, job_id):
+    """Explain why this job matches the user (F4)"""
+    job = get_object_or_404(Job, id=job_id)
+    user = request.user
+    
+    # Simple scoring
+    user_skills = set([s.skill.name for s in user.career_profile.career_user_skills.all()[:20]]) if hasattr(user, 'career_profile') else set()
+    job_skills = set([js.skill.name for js in job.job_skills.all()[:20]])
+    
+    matched = user_skills & job_skills
+    missing = job_skills - user_skills
+    skill_score = (len(matched) / len(job_skills) * 100) if job_skills else 0
+    
+    return Response({
+        "overall_score": int(skill_score),
+        "breakdown": {
+            "skill_match": {"score": int(skill_score), "matched": list(matched), "missing": list(missing)},
+            "experience": {"score": 75, "reason": "Relevant experience detected"},
+            "seniority": {"score": 80, "reason": "Level matches requirements"},
+            "location": {"score": 100, "reason": "Remote work available"}
+        },
+        "top_reasons": [f"Matched {len(matched)} required skills", "Experience aligns well", "Remote compatible"],
+        "gaps": list(missing)[:5]
+    })

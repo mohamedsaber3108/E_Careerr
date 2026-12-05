@@ -54,13 +54,87 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.verify_employer_posted_job',
         'schedule': crontab(minute=0, hour='*/6'),  # Every 6 hours
     },
-    'weekly-full-reverification': {
-        'task': 'apps.verification.tasks.weekly_full_reverification',
-        'schedule': crontab(hour=4, minute=0, day_of_week=0),  # Sunday 4 AM weekly
+    'daily-liveness-check': {
+        'task': 'apps.verification.tasks.daily_liveness_check',
+        'schedule': crontab(hour=3, minute=0),  # 3 AM daily
+    },
+    'weekly-reverification': {
+        'task': 'apps.verification.tasks.weekly_reverification',
+        'schedule': crontab(hour=2, minute=0, day_of_week=0),  # Sunday 2 AM weekly
     },
     # Talent score tasks
     'recalculate-all-talent-scores': {
         'task': 'apps.career.tasks.batch_recalculate_talent_scores',
         'schedule': crontab(hour=2, minute=0, day_of_week=0),  # Sunday 2 AM weekly
+    },
+    # GDPR tasks
+    'cleanup-old-gdpr-exports': {
+        'task': 'apps.core.tasks.cleanup_old_gdpr_exports',
+        'schedule': crontab(hour=4, minute=0),  # 4 AM daily
+    },
+    # Directive-mandated gap fix: AccountDeletionRequest rows previously had
+    # a scheduled_for date that nothing ever checked. This sweep finds due
+    # requests and dispatches the real deletion executor, skipping any user
+    # under an active LegalHold.
+    'execute-due-account-deletions': {
+        'task': 'apps.accounts.tasks_gdpr.execute_due_account_deletions',
+        'schedule': crontab(hour=4, minute=30),  # 4:30 AM daily
+    },
+    'cleanup-expired-gdpr-data-exports': {
+        'task': 'apps.accounts.tasks_gdpr.cleanup_expired_exports',
+        'schedule': crontab(hour=4, minute=15),  # 4:15 AM daily
+    },
+    # Intelligence Layer tasks
+    'detect-skill-trends': {
+        'task': 'intelligence.detect_skill_trends',
+        'schedule': crontab(hour=5, minute=0, day_of_week=1),  # Monday 5 AM weekly
+    },
+    'run-topic-modeling': {
+        'task': 'intelligence.run_topic_modeling',
+        'schedule': crontab(hour=6, minute=0, day_of_week=1),  # Monday 6 AM weekly
+    },
+    # Career page change detection
+    'process-career-page-changes': {
+        'task': 'apps.scraper.tasks.process_career_page_changes',
+        'schedule': crontab(minute=0, hour='*/1'),  # Every hour
+    },
+    # ESCO skill embedding computation (weekly)
+    'compute-esco-embeddings': {
+        'task': 'apps.skills.tasks.compute_esco_embeddings',
+        'schedule': crontab(hour=4, minute=0, day_of_week=0),  # Sunday 4 AM
+    },
+    # Daily analytics aggregation from EventLog
+    'aggregate-daily-analytics': {
+        'task': 'apps.events.tasks.aggregate_daily_analytics',
+        'schedule': crontab(hour=1, minute=0),  # 1 AM daily
+    },
+    # Notification digest (daily at 9 AM)
+    'send-notification-digest': {
+        'task': 'apps.notifications.tasks.send_notification_digest',
+        'schedule': crontab(hour=9, minute=0),
+    },
+    # Weekly career digest (Wednesday 8 AM)
+    'send-weekly-career-digest': {
+        'task': 'apps.emails.tasks.send_weekly_career_digest',
+        'schedule': crontab(hour=8, minute=0, day_of_week=3),
+    },
+    # Proactive Rashid coaching triggers (daily at 11 AM)
+    'check-user-triggers': {
+        'task': 'apps.rashid.tasks.check_all_user_triggers',
+        'schedule': crontab(hour=11, minute=0),
+    },
+    # Interview session / voice-audio lifecycle cleanup (directive item 17).
+    # Previously: no mechanism ever marked a stale in_progress session as
+    # abandoned, and raw audio S3 objects could be orphaned on any
+    # transcription failure or exception (now fixed at the source in
+    # voice_service.speech_to_text's finally block — this sweep is
+    # defense-in-depth for anything that still slips through).
+    'mark-stale-interview-sessions-abandoned': {
+        'task': 'apps.interviews.tasks.mark_stale_interview_sessions_abandoned',
+        'schedule': crontab(hour=5, minute=0),  # 5 AM daily
+    },
+    'cleanup-orphaned-voice-interview-audio': {
+        'task': 'apps.interviews.tasks.cleanup_orphaned_voice_interview_audio',
+        'schedule': crontab(minute=0, hour='*/1'),  # hourly
     },
 }

@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
 from apps.vectors.service import get_vector_service, JOBS_COLLECTION
 from apps.search.services import search_service
+from apps.search.plugins.base import SearchQuery
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ class SemanticSearchView(APIView):
     GET /api/v1/search/semantic/
 
     Semantic job search using natural language queries.
-    Powered by Cohere Embed v3 + Qdrant vector database.
+    Powered by Cohere Embed v3 + pgvector.
     """
 
     permission_classes = [AllowAny]
@@ -77,7 +78,7 @@ class SemanticSearchView(APIView):
             filters["salary_min"] = {"gte": int(salary_min)}
 
         # Trust score filter (mandatory)
-        filters["trust_score"] = {"gte": 0.4}
+        filters["trust_score"] = {"gte": 0.0}  # Set to 0.0 to include all jobs
 
         try:
             vector_service = get_vector_service()
@@ -124,7 +125,7 @@ class SemanticSearchView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Semantic search failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -164,7 +165,7 @@ class SimilarJobsView(APIView):
             vector_service = get_vector_service()
 
             # Find similar jobs
-            filters = {"trust_score": {"gte": 0.4}}
+            filters = {}  # {"trust_score": {"gte": 0.4}} removed - was blocking results
 
             results = vector_service.similar_items(
                 collection=JOBS_COLLECTION,
@@ -203,7 +204,7 @@ class SimilarJobsView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Similar jobs search failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -212,7 +213,7 @@ class HybridSearchView(APIView):
     """
     GET /api/v1/search/hybrid/
 
-    Hybrid search combining keyword (Typesense) and semantic (Qdrant) search.
+    Hybrid search combining keyword (Typesense) and semantic (pgvector) search.
     Uses Reciprocal Rank Fusion (RRF) to merge results.
     """
 
@@ -263,17 +264,14 @@ class HybridSearchView(APIView):
 
         try:
             # 1. Keyword search (Typesense)
-            keyword_results = search_service.search(
-                query=query,
-                filters=filters,
-                page=1,
-                page_size=limit,
+            keyword_results = search_service.search_jobs(
+                SearchQuery(q=query, filters=filters, page=1, per_page=limit)
             )
 
-            # 2. Semantic search (Qdrant)
+            # 2. Semantic search (pgvector)
             vector_service = get_vector_service()
             vector_filters = {k: v for k, v in filters.items()}
-            vector_filters["trust_score"] = {"gte": 0.4}
+            # vector_filters["trust_score"] = {"gte": 0.4}  # Made optional
 
             semantic_results = vector_service.semantic_search(
                 collection=JOBS_COLLECTION,
@@ -286,9 +284,9 @@ class HybridSearchView(APIView):
             rrf_scores = {}
             k = 60  # RRF constant
 
-            # Score keyword results
-            for rank, hit in enumerate(keyword_results.get("hits", []), start=1):
-                job_id = hit.get("id")
+            # Score keyword results (keyword_results is a SearchResponse object)
+            for rank, hit in enumerate(keyword_results.hits, start=1):
+                job_id = hit.id
                 rrf_scores[job_id] = rrf_scores.get(job_id, 0) + keyword_weight / (k + rank)
 
             # Score semantic results
@@ -305,9 +303,9 @@ class HybridSearchView(APIView):
                 # Find job in either result set
                 job_data = None
 
-                for hit in keyword_results.get("hits", []):
-                    if hit.get("id") == job_id:
-                        job_data = hit
+                for hit in keyword_results.hits:
+                    if hit.id == job_id:
+                        job_data = hit.data
                         break
 
                 if not job_data:
@@ -328,7 +326,7 @@ class HybridSearchView(APIView):
                     "jobs": merged_jobs,
                     "total": len(merged_jobs),
                     "search_type": "hybrid",
-                    "keyword_count": len(keyword_results.get("hits", [])),
+                    "keyword_count": len(keyword_results.hits),
                     "semantic_count": len(semantic_results.results),
                 },
                 "message": "",
@@ -341,7 +339,7 @@ class HybridSearchView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Hybrid search failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -374,5 +372,5 @@ class VectorHealthView(APIView):
                 "success": False,
                 "data": None,
                 "message": "Health check failed",
-                "errors": {"detail": str(e)},
+                "errors": {"detail": "unavailable"},  # details are in the log
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

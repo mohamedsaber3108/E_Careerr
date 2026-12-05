@@ -10,6 +10,7 @@ from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 import logging
+from urllib.parse import urlparse
 
 from .models import EmailLog, EmailTemplate
 
@@ -52,10 +53,51 @@ class TrackOpenView(View):
 class TrackClickView(View):
     """
     Track email link click and redirect to destination.
+    Validates URL to prevent open redirect attacks.
     """
     
+    # Hosts a tracked email link may send the reader to. The check is on the
+    # parsed host name only: the old regex fallback matched
+    # "https://localhost:@evil.example/" (host evil.example), an open redirect.
+    SAFE_HOSTS = ("jobs.usamif.com", "www.jobs.usamif.com")
+    DEV_HOSTS = ("localhost", "127.0.0.1")
+
+    def _is_safe_url(self, url):
+        """Check if URL is safe for redirect."""
+        from django.conf import settings
+
+        if not url:
+            return False
+
+        url_lower = url.lower().strip()
+        if url_lower.startswith(('javascript:', 'data:', 'vbscript:')):
+            return False
+
+        # Must start with https://
+        if not url_lower.startswith('https://'):
+            return False
+
+        try:
+            parsed = urlparse(url.strip())
+            hostname = (parsed.hostname or '').lower()
+            if parsed.username or parsed.password:
+                return False
+            if hostname in self.SAFE_HOSTS:
+                return True
+            # Local hosts only while developing.
+            if settings.DEBUG and hostname in self.DEV_HOSTS:
+                return True
+            return False
+        except Exception:
+            return False
+
     def get(self, request, tracking_id):
         destination = request.GET.get('url', '/')
+        
+        # Validate URL
+        if not self._is_safe_url(destination):
+            logger.warning("Unsafe redirect attempt blocked (target not logged)")
+            destination = '/'  # Default to home
         
         try:
             email_log = EmailLog.objects.get(tracking_id=tracking_id)
@@ -64,7 +106,7 @@ class TrackClickView(View):
                 email_log.clicked = True
                 email_log.clicked_at = timezone.now()
                 email_log.save()
-                logger.info(f"Email link clicked: {email_log.recipient} - {email_log.subject}")
+                logger.info("Email link clicked: log %s", email_log.pk)
         
         except EmailLog.DoesNotExist:
             logger.warning(f"Tracking ID not found: {tracking_id}")
@@ -72,26 +114,57 @@ class TrackClickView(View):
         return HttpResponseRedirect(destination)
 
 
+UNSUBSCRIBE_SALT = "emails.unsubscribe"
+UNSUBSCRIBE_MAX_AGE = 60 * 60 * 24 * 90  # 90 days
+
+
+def unsubscribe_token(user) -> str:
+    """Signed, expiring token for one-click unsubscribe links (finding F6)."""
+    from django.core import signing
+
+    return signing.TimestampSigner(salt=UNSUBSCRIBE_SALT).sign(str(user.pk))
+
+
 class UnsubscribeView(View):
     """
     Handle email unsubscribe requests.
+
+    The link carries a signed token, not the raw user id: before (F6), anyone
+    could unsubscribe any user by trying ids 1, 2, 3...
     """
     
-    def get(self, request, user_id):
+    def get(self, request, token):
         from django.contrib.auth import get_user_model
-        from apps.profiles.models import UserProfile
-        
+        from django.core import signing
         User = get_user_model()
         
         try:
-            user = User.objects.get(id=user_id)
+            user_id = signing.TimestampSigner(salt=UNSUBSCRIBE_SALT).unsign(token, max_age=UNSUBSCRIBE_MAX_AGE)
+        except signing.BadSignature:
+            return HttpResponse(
+                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Link not valid - USAM Career</title></head>"
+                "<body><p>This unsubscribe link is not valid or has expired. "
+                "Sign in and change email alerts in your notification settings.</p>"
+                "<p dir=\"rtl\" lang=\"ar\">رابط إلغاء الاشتراك غير صالح أو انتهت مدته. "
+                "سجّل الدخول وغيّر التنبيهات من إعدادات الإشعارات.</p></body></html>",
+                status=400,
+            )
+
+        try:
+            user = User.objects.get(pk=user_id)
             
-            # Update profile to disable alerts
-            profile, created = UserProfile.objects.get_or_create(user=user)
-            profile.email_alerts_enabled = False
-            profile.save()
+            # The real gate for marketing email is legal.MarketingPreference
+            # (apps/legal/services.py can_send_marketing). The old code set
+            # profile.email_alerts_enabled, which is not a model field, so the
+            # save stored nothing and the unsubscribe silently did nothing.
+            from apps.legal.models import MarketingPreference
+
+            pref, _ = MarketingPreference.objects.get_or_create(user=user)
+            pref.email_marketing_opt_in = False
+            pref.unsubscribed_at = timezone.now()
+            pref.save(update_fields=["email_marketing_opt_in", "unsubscribed_at"])
             
-            logger.info(f"User {user.email} unsubscribed from emails")
+            logger.info("User %s unsubscribed from emails", user.pk)
             
             return HttpResponse(
                 """

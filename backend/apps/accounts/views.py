@@ -8,7 +8,7 @@ from django.template.loader import render_to_string
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 
 class AuthRateThrottle(AnonRateThrottle):
-    rate = "10/minute"
     scope = "auth"
 
 
@@ -74,7 +73,7 @@ class RegisterView(APIView):
                     request=request,
                 )
             except Exception:
-                pass
+                logger.warning("register event emit failed", exc_info=True)
             tokens = get_tokens_for_user(user)
             user_data = UserMeSerializer(user, context={"request": request}).data
             return Response(
@@ -109,6 +108,23 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
+
+        # Carry an anonymous visitor's cookie-consent choice forward onto
+        # their account (directive: never re-prompt a choice they already
+        # made, but never invent/broaden consent either). Best-effort and
+        # silent: only acts if the browser actually sent a Django session
+        # cookie matching an earlier anonymous CookieConsent row; this is a
+        # pure JWT auth flow with no Django session login, so there's no
+        # guarantee a session cookie is present on this request at all —
+        # that's fine, the user just sees the banner again in that case.
+        try:
+            from apps.legal.services import sync_anonymous_cookie_consent_to_user
+            sync_anonymous_cookie_consent_to_user(
+                user=user, session_key=request.session.session_key,
+            )
+        except Exception:
+            pass
+
         # Emit USER_LOGGED_IN event
         try:
             emit(
@@ -462,3 +478,174 @@ class GoogleCallbackView(APIView):
                 "errors": None,
             }
         )
+
+
+class AdminUserListView(APIView):
+    """GET/POST /api/v1/auth/users/ - Admin user management."""
+
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    @extend_schema(tags=["Admin"], summary="List all users")
+    def get(self, request):
+        users = User.objects.filter(is_deleted=False)
+        data = UserMeSerializer(users, many=True, context={"request": request}).data
+        return Response(
+            {"success": True, "data": data, "message": "", "errors": None}
+        )
+
+    @extend_schema(tags=["Admin"], summary="Create a user")
+    def post(self, request):
+        email = request.data.get("email", "").lower()
+        password = request.data.get("password", "")
+        first_name = request.data.get("first_name", "")
+        last_name = request.data.get("last_name", "")
+        role = request.data.get("role", "jobseeker")
+        try:
+            user = User.objects.create_user(
+                email=email, password=password,
+                first_name=first_name, last_name=last_name, role=role,
+            )
+        except Exception as e:
+            return Response(
+                {"success": False, "data": None, "message": str(e), "errors": None},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        data = UserMeSerializer(user, context={"request": request}).data
+        return Response(
+            {"success": True, "data": data, "message": "User created.", "errors": None},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AdminUserDetailView(APIView):
+    """PATCH/DELETE /api/v1/auth/users/<pk>/ - Admin user detail management."""
+
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    @extend_schema(tags=["Admin"], summary="Update a user")
+    def patch(self, request, pk):
+        try:
+            user = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return Response(
+                {"success": False, "data": None, "message": "User not found.", "errors": None},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        for field in ("role", "status", "first_name", "last_name"):
+            if field in request.data:
+                setattr(user, field, request.data[field])
+        user.save()
+        data = UserMeSerializer(user, context={"request": request}).data
+        return Response(
+            {"success": True, "data": data, "message": "User updated.", "errors": None}
+        )
+
+    @extend_schema(tags=["Admin"], summary="Soft-delete a user")
+    def delete(self, request, pk):
+        try:
+            user = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return Response(
+                {"success": False, "data": None, "message": "User not found.", "errors": None},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        user.soft_delete()
+        return Response(
+            {"success": True, "data": None, "message": "User deleted.", "errors": None}
+        )
+
+
+class ExtensionTokenListCreateView(APIView):
+    """Manage browser extension tokens."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.accounts.extension_tokens import ExtensionToken
+        tokens = ExtensionToken.objects.filter(user=request.user)
+        data = [
+            {
+                'id': t.id,
+                'name': t.name,
+                'prefix': t.token_prefix,
+                'scopes': t.scopes,
+                'is_active': t.is_active,
+                'last_used_at': t.last_used_at,
+                'expires_at': t.expires_at,
+                'created_at': t.created_at,
+            }
+            for t in tokens
+        ]
+        return Response({'success': True, 'data': data, 'message': '', 'errors': None})
+
+    def post(self, request):
+        from apps.accounts.extension_tokens import ExtensionToken
+        name = request.data.get('name', 'Browser Extension')
+        scopes = request.data.get('scopes', ['profile_read', 'jobs_read', 'autofill_log'])
+        valid_scopes = {'profile_read', 'jobs_read', 'autofill_log'}
+        scopes = [s for s in scopes if s in valid_scopes]
+        token_obj, raw_token = ExtensionToken.create_token(
+            user=request.user, name=name, scopes=scopes,
+        )
+        return Response({
+            'success': True,
+            'data': {
+                'id': token_obj.id,
+                'name': token_obj.name,
+                'token': raw_token,
+                'scopes': token_obj.scopes,
+                'expires_at': token_obj.expires_at,
+            },
+            'message': 'Token created. Store it securely — it will not be shown again.',
+            'errors': None,
+        }, status=status.HTTP_201_CREATED)
+
+
+class ExtensionTokenRevokeView(APIView):
+    """Revoke an extension token."""
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, token_id):
+        from apps.accounts.extension_tokens import ExtensionToken
+        try:
+            token = ExtensionToken.objects.get(id=token_id, user=request.user)
+            token.is_active = False
+            token.save(update_fields=['is_active'])
+            return Response({'success': True, 'data': None, 'message': 'Token revoked.', 'errors': None})
+        except ExtensionToken.DoesNotExist:
+            return Response(
+                {'success': False, 'data': None, 'message': 'Token not found.', 'errors': None},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+
+class ExtensionProfileView(APIView):
+    """Read-only profile endpoint for the browser extension."""
+    permission_classes = [IsAuthenticated]
+
+    def get_authenticators(self):
+        from apps.accounts.extension_tokens import ExtensionTokenAuthentication
+        return [ExtensionTokenAuthentication()]
+
+    def get(self, request):
+        user = request.user
+        profile_data = {
+            'name': user.get_full_name(),
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+            'email': user.email,
+        }
+        try:
+            cp = user.career_profile
+            profile_data.update({
+                'skills': cp.skills or [],
+                'experience_years': cp.experience_years or 0,
+                'current_role': cp.current_role or '',
+                'current_company': cp.current_company or '',
+                'education': cp.education or [],
+                'languages': cp.languages or [],
+                'portfolio_url': cp.portfolio_url or '',
+                'location': (cp.location or '') if hasattr(cp, 'location') else '',
+            })
+        except Exception:
+            pass
+        return Response({'success': True, 'data': profile_data, 'message': '', 'errors': None})

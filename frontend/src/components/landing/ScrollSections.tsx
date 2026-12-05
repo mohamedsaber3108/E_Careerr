@@ -4,13 +4,17 @@ import { Globe, Zap, Shield } from "lucide-react";
 import { WatermarkBackground } from "@/components/WatermarkBackground";
 import { ScrollReveal } from "@/components/motion";
 import { CountUp } from "@/components/motion/CountUp";
+import { UNKNOWN } from "@/lib/landing-stats";
 
 /* ─── Stats Strip ─── */
 
 interface StatItem {
-  n: number;
+  /** null while the number is not known: the card shows a dash, never 0. */
+  n: number | null;
   suffix: string;
   label: string;
+  /** Screen-reader text for the dash, e.g. "not available yet". */
+  unknownLabel?: string;
 }
 
 export function StatsStrip({
@@ -27,12 +31,14 @@ export function StatsStrip({
   });
 
   return (
-    <section className="py-20" ref={ref}>
+    <section className="section-y" ref={ref}>
       <div className="container">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-          {stats.map((s, i) => (
-            <StatCard key={s.label} stat={s} index={i} reduced={reduced} scrollProgress={scrollYProgress} />
-          ))}
+        <div className="chamber chamber-grid relative overflow-hidden rounded-[2rem] px-6 py-12 md:px-12 md:py-14">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 relative z-10">
+            {stats.map((s, i) => (
+              <StatCard key={s.label} stat={s} index={i} reduced={reduced} scrollProgress={scrollYProgress} />
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -62,18 +68,26 @@ function StatCard({
       viewport={{ once: true, amount: 0.3 }}
       transition={{ duration: 0.5, delay: index * 0.1, ease: [0, 0, 0.2, 1] }}
     >
-      <CountUp
-        target={stat.n}
-        suffix={stat.suffix}
-        className="text-display text-primary"
-        separator={false}
-        duration={1400}
-      />
-      <p className="text-body text-muted-foreground mt-1">{stat.label}</p>
+      {stat.n === null ? (
+        <span className="text-display font-mono-data text-primary-foreground">
+          <span aria-hidden="true">{UNKNOWN}</span>
+          <span className="sr-only">{stat.unknownLabel ?? "not available yet"}</span>
+        </span>
+      ) : (
+        <CountUp
+          target={stat.n}
+          from={Math.floor(stat.n * 0.7)}
+          suffix={stat.suffix}
+          className="text-display font-mono-data text-primary-foreground"
+          separator={false}
+          duration={1400}
+        />
+      )}
+      <p className="text-caption text-primary-foreground/70 mt-1 uppercase tracking-widest">{stat.label}</p>
       {/* Scroll-driven progress underline */}
-      <div className="mx-auto mt-3 h-[2px] w-10 rounded-full bg-border">
+      <div className="mx-auto mt-3 h-[2px] w-10 rounded-full bg-primary-foreground/20">
         <motion.div
-          className="h-full rounded-full bg-primary origin-left"
+          className="h-full rounded-full bg-secondary origin-left"
           style={{ scaleX: reduced ? 1 : underlineScale }}
         />
       </div>
@@ -119,9 +133,10 @@ export function WhyUsamSection({
       <WatermarkBackground variant="tilt" />
       <div className="container">
         <ScrollReveal>
-          <div className="text-center mb-10">
-            <h2 className="text-heading-2">{isAr ? "لماذا USAM؟" : "Why USAM?"}</h2>
-            <p className="text-body text-muted-foreground mt-2 max-w-md mx-auto">
+          <div className="flex flex-col items-center text-center mb-12">
+            <span className="eyebrow-mono mb-3">{isAr ? "لماذا نحن" : "WHY CHOOSE US"}</span>
+            <h2 className="text-display-serif">{isAr ? "لماذا USAM؟" : "Why USAM?"}</h2>
+            <p className="text-body-lg text-muted-foreground mt-3 max-w-md mx-auto">
               {isAr ? "نوفر لك الوقت والجهد في البحث عن عمل" : "We save you time and effort in your job search"}
             </p>
           </div>
@@ -154,19 +169,10 @@ export function WhyUsamSection({
                 delay: reduced ? 0 : i * 0.14,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              whileHover={
-                reduced
-                  ? {}
-                  : {
-                      y: -4,
-                      boxShadow: "var(--shadow-lg)",
-                      transition: { duration: 0.25, ease: [0, 0, 0.2, 1] },
-                    }
-              }
-              className="bg-card rounded-xl border p-6 h-full transition-colors duration-200"
+              className="card-premium card-accent-top p-7 h-full"
             >
               <motion.div
-                className="rounded-lg bg-primary-muted p-3 w-fit mb-4"
+                className="icon-tile p-3 w-fit mb-5"
                 whileHover={reduced ? {} : { rotate: [0, -6, 6, 0], scale: 1.05 }}
                 transition={{ duration: 0.45 }}
               >

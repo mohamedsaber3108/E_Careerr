@@ -1,12 +1,13 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { ArrowLeft, ArrowRight, Globe, MapPin, Building2, Loader2 } from "lucide-react";
+import { Globe, MapPin, Building2, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion";
+import { ScrollReveal, JobCardMotion } from "@/components/motion";
 import { Layout } from "@/components/Layout";
+import { BackButton } from "@/components/BackButton";
 import { JobCard } from "@/components/JobCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
@@ -19,11 +20,11 @@ export default function CompanyProfile() {
   const { id } = useParams();
   const [company, setCompany] = useState<Company | null>(null);
   const [companyJobs, setCompanyJobs] = useState<Job[]>([]);
+  const [jobsTotal, setJobsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const { isSaved, save, remove } = useSavedJobs();
-  const { lang, dir } = useTheme();
+  const { lang } = useTheme();
   const isAr = lang === "ar";
-  const BackArrow = dir === "rtl" ? ArrowRight : ArrowLeft;
 
   usePageMeta(
     company ? `${company.name} — Jobs & Company Profile` : "Company",
@@ -33,16 +34,16 @@ export default function CompanyProfile() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    Promise.all([
-      fetchCompanyBySlug(id).catch(() => null),
-      fetchJobs({ page_size: 20 }),
-    ]).then(([comp, jobsRes]) => {
+    fetchCompanyBySlug(id).then((comp) => {
       setCompany(comp);
       if (comp) {
-        const filtered = (jobsRes.results ?? []).filter((j) => j.company_slug === comp.slug);
-        setCompanyJobs(filtered);
+        return fetchJobs({ company: comp.slug, page_size: 100 }).then((jobsRes) => {
+          const results = jobsRes.results ?? [];
+          setCompanyJobs(results);
+          setJobsTotal(typeof jobsRes.count === "number" ? jobsRes.count : results.length);
+        });
       }
-    }).finally(() => setLoading(false));
+    }).catch(() => null).finally(() => setLoading(false));
   }, [id]);
 
   if (loading) {
@@ -75,9 +76,7 @@ export default function CompanyProfile() {
     <Layout>
       <div className="border-b bg-surface-1">
         <div className="container py-3 max-w-4xl">
-          <Link to="/app/jobs" className="inline-flex items-center gap-1 text-body text-muted-foreground hover:text-foreground">
-            <BackArrow className="h-3.5 w-3.5" /> {isAr ? "العودة" : "Back"}
-          </Link>
+          <BackButton fallback="/app/companies" label={isAr ? "العودة" : "Back"} />
         </div>
       </div>
 
@@ -107,7 +106,7 @@ export default function CompanyProfile() {
         <Tabs defaultValue="jobs">
           <TabsList className="mb-6">
             <TabsTrigger value="jobs">
-              {isAr ? "الوظائف" : "Jobs"} ({companyJobs.length})
+              {isAr ? "الوظائف" : "Jobs"} ({jobsTotal})
             </TabsTrigger>
             <TabsTrigger value="about">{isAr ? "عن الشركة" : "About"}</TabsTrigger>
           </TabsList>
@@ -120,14 +119,23 @@ export default function CompanyProfile() {
                 description={isAr ? "لا توجد وظائف متاحة لهذه الشركة حالياً" : "Check back later for new openings"}
               />
             ) : (
-              <StaggerContainer className="space-y-3">
-                {companyJobs.map((job, i) => (
-                  <StaggerItem key={job.id}>
+              <>
+              {jobsTotal > companyJobs.length && (
+                <p className="text-caption text-muted-foreground mb-3" data-testid="company-jobs-shown">
+                  {isAr
+                    ? "عرض " + companyJobs.length + " من أصل " + jobsTotal + " وظيفة"
+                    : "Showing " + companyJobs.length + " of " + jobsTotal + " jobs"}
+                </p>
+              )}
+              <div className="space-y-3" data-testid="company-jobs">
+                {companyJobs.map((job, index) => (
+                  <JobCardMotion key={job.id} index={index}>
                     <JobCard job={job} isSaved={isSaved(job.id)}
                       onToggleSave={(jid) => (isSaved(jid) ? remove(jid) : save(Number(jid)))} />
-                  </StaggerItem>
+                  </JobCardMotion>
                 ))}
-              </StaggerContainer>
+              </div>
+              </>
             )}
           </TabsContent>
 

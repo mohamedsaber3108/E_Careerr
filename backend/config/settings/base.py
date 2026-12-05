@@ -43,6 +43,8 @@ INSTALLED_APPS = [
      "allauth.socialaccount.providers.google",
     # Project apps
     "apps.core",
+    # Monitoring & Observability
+    "apps.monitoring",
     "apps.accounts",
     "apps.jobs",
     "apps.users",
@@ -69,6 +71,22 @@ INSTALLED_APPS = [
     "apps.vectors",
     # Phase 2 - Career Intelligence
     "apps.career",
+    # Phase 3 - Salary Intelligence
+    "apps.salary",
+    # Phase 3 - Assessment Platform
+    "apps.assessment",
+    # Phase 4 - Interviews App
+    "apps.interviews",
+    # Phase 4 - Notifications
+    "apps.notifications",
+    # Phase 4 - Resume Builder
+    "apps.resume",
+    # Financial core — payments, ledger, billing
+    "apps.payments",
+    # Legal, Privacy, Consent & Admin Legal Control Plane
+    "apps.legal",
+    # Outreach domain scaffolding (Task #15) — DRY_RUN only, no real send path
+    "apps.outreach",
     # Celery Beat
     "django_celery_beat",
     # WebSocket support (Phase 2B)
@@ -77,6 +95,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # CAR-ADM-03: early, so 403s from CORS, Common and CSRF still pass through it.
+    "apps.core.audit.AuditMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -86,6 +106,10 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    # Content-Security-Policy-Report-Only (directive item 18) — additive,
+    # never blocks anything; see apps/core/csp_middleware.py for the full
+    # origin inventory and rollout rationale.
+    "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -148,11 +172,25 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "1000/hour",
-        "user": "10000/hour",
-        "auth": "10/minute",
+        "anon": "30/minute",      # Anonymous: 30 requests per minute
+        "user": "100/minute",     # Authenticated: 100 requests per minute
+        "burst": "10/second",     # Burst protection: 10 per second
+        "auth": "10/minute",      # Auth endpoints: 10 per minute
+        # Public legal/privacy reads (policy text, cookie categories, AI
+        # disclosures, legal-entity facts, processor/transfer registers).
+        # Found during the 2026-09-21 browser-E2E pass: the shared 30/min
+        # anon budget above is consumed by ALL anonymous traffic on a page
+        # (job search calls, cookie-consent recording, etc.), so a visitor
+        # casually reading a handful of /legal/<slug> pages could exhaust
+        # it and see a public legal disclosure become "couldn't be loaded"
+        # — unacceptable for pages that must always be accessible. This
+        # scope is deliberately generous and applied only to genuinely
+        # public, read-mostly legal endpoints (never to anything that
+        # mutates state, which still shares the normal anon/auth budgets).
+        "legal_public": "120/minute",
     },
 }
 
@@ -223,14 +261,76 @@ CORS_ALLOWED_ORIGINS = config(
 )
 CORS_ALLOW_CREDENTIALS = True
 
+# ── External API tokens (optional) ───────────────────────────────────────────
+GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
+
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
+EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
+
+# ── Payments: Mastercard Gateway (MPGS) Hosted Checkout, ALEXBANK ────────────
+# This site's own merchant id only. Nothing is shared with other USAM sites.
+# Everything stays off until PAYMENTS_ENABLED=true. Values come from env only.
+PAYMENTS_ENABLED = config("PAYMENTS_ENABLED", default=False, cast=bool)
+PAYMENTS_PLATFORM_PREFIX = config("PAYMENTS_PLATFORM_PREFIX", default="C")
+MPGS_MERCHANT_ID = config("MPGS_MERCHANT_ID", default="")
+MPGS_API_PASSWORD = config("MPGS_API_PASSWORD", default="")
+MPGS_WEBHOOK_SECRET = config("MPGS_WEBHOOK_SECRET", default="")  # used in P2
+MPGS_BASE_URL = config("MPGS_BASE_URL", default="")  # test or live host
+MPGS_API_VERSION = config("MPGS_API_VERSION", default="100")
+# Sale operation name. Docs list AUTHORIZE, PAY, VERIFY. Never hard-code PURCHASE.
+MPGS_SALE_OPERATION = config("MPGS_SALE_OPERATION", default="PAY")
+MPGS_RETURN_URL = config("MPGS_RETURN_URL", default="https://jobs.usamif.com/payment/result")
+MPGS_MERCHANT_NAME = config("MPGS_MERCHANT_NAME", default="")
+MPGS_ORDER_ID_MAX_LEN = config("MPGS_ORDER_ID_MAX_LEN", default=40, cast=int)
+MPGS_TIMEOUT_SECONDS = config("MPGS_TIMEOUT_SECONDS", default=15, cast=int)
+MPGS_SESSION_THROTTLE_RATE = config("MPGS_SESSION_THROTTLE_RATE", default="10/min")  # per user, session endpoint
+# Webhook header names, used in P2. Unconfirmed, see the plan.
+MPGS_WEBHOOK_SECRET_HEADER = config("MPGS_WEBHOOK_SECRET_HEADER", default="X-Notification-Secret")
+MPGS_WEBHOOK_ID_HEADER = config("MPGS_WEBHOOK_ID_HEADER", default="X-Notification-Id")
+
+# ── User code execution (owner decision OD-01) ──────────────────────────────
+# Off until an isolated runner exists. Covers interview coding practice and
+# assessment coding questions (apps/core/code_execution.py).
+CODE_EXECUTION_ENABLED = config("CODE_EXECUTION_ENABLED", default=False, cast=bool)
+
+# SEC-21: deployed commit for /health/ when the server has no .git folder (optional).
+GIT_SHA = config("GIT_SHA", default="")
 
 # ── Internationalization ─────────────────────────────────────────────────────
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
+
+# ── Currency (directive: EGP is the platform default; NEVER silently convert) ─
+# Three independent currency concepts exist on this platform and must never be
+# conflated:
+#   PLATFORM_BASE_CURRENCY   — the platform's own default/display currency.
+#                              Egyptian Pound (EGP) per the Legal/Privacy/
+#                              Payments directive. Used wherever a currency
+#                              isn't otherwise specified by the object itself
+#                              (e.g. a new Package/Order/wallet with no
+#                              explicit currency).
+#   JOB_SALARY_CURRENCY       — NOT a single global value. Each job posting
+#                              carries its OWN `salary_currency` field
+#                              (apps.jobs.models.Job.salary_currency,
+#                              apps.employers.models.<JobPosting>.salary_currency)
+#                              reflecting what the employer actually offers.
+#                              This setting is intentionally NOT defined here —
+#                              do not add one that would imply a single global
+#                              salary currency. See audit/
+#                              LEGAL_PRIVACY_COMPLIANCE_MASTER.md for the
+#                              known Job model USD-default vs employer
+#                              job-posting model EGP-default inconsistency,
+#                              flagged for a business/legal decision rather
+#                              than silently changed by this directive.
+#   PAYMENT_TRANSACTION_CURRENCY — set per Order/Payment/Invoice/Refund row
+#                              (apps.payments.models.Currency), defaulting to
+#                              PLATFORM_BASE_CURRENCY but always stored
+#                              explicitly per transaction — never implied.
+PLATFORM_BASE_CURRENCY = config("PLATFORM_BASE_CURRENCY", default="EGP")
 
 # ── Email defaults (override per environment) ────────────────────────────────
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@usam.jobs")
@@ -299,11 +399,60 @@ CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'UTC'
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 
+# ── ClamAV Malware Scanning ───────────────────────────────────────────────────
+CLAMAV_HOST = config('CLAMAV_HOST', default=None)
+CLAMAV_PORT = config('CLAMAV_PORT', default=3310, cast=int)
+CLAMAV_SOCKET = config('CLAMAV_SOCKET', default='/var/run/clamav/clamd.ctl')
+CLAMAV_FAIL_CLOSED = config('CLAMAV_FAIL_CLOSED', default=True, cast=bool)
+
 # ── AWS Bedrock Configuration ─────────────────────────────────────────────────
 AWS_ACCESS_KEY_ID = config('AWS_ACCESS_KEY_ID', default='')
 AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='')
 AWS_DEFAULT_REGION = config('AWS_DEFAULT_REGION', default='us-east-1')
-BEDROCK_MODEL_ID = config('BEDROCK_MODEL_ID', default='anthropic.claude-sonnet-4-20250514-v1:0')
+BEDROCK_MODEL_ID = config('BEDROCK_MODEL_ID', default='us.anthropic.claude-3-5-haiku-20241022-v1:0')
+
+# ── Intelligence Layer Configuration ─────────────────────────────────────────
+AI_USER_DAILY_TOKEN_LIMIT = config('AI_USER_DAILY_TOKEN_LIMIT', default=50000, cast=int)
+AI_MODEL_OVERRIDES = {}  # Override model routing per task type
+
+# Change Detection (career page monitoring)
+CHANGE_DETECTION_URL = config('CHANGE_DETECTION_URL', default='http://localhost:5000')
+CHANGE_DETECTION_API_KEY = config('CHANGE_DETECTION_API_KEY', default='')
+
+# ── Scrapling adaptive-extraction runner (Tier 3, §15/§16) ───────────────────
+# Two ways to point the Tier-3 adaptive fallback at the ISOLATED Scrapling
+# runtime (NEVER the main backend venv - lxml>=6.1.1 required by Scrapling
+# conflicts with docling's lxml<6.0.0 pin, a confirmed real conflict):
+#
+#   1. SCRAPLING_RUNNER_CMD - the full command list to invoke per-extraction,
+#      e.g. for the reproducible Docker image built from
+#      apps/scraper/extraction_runners/Dockerfile:
+#        SCRAPLING_RUNNER_CMD=docker,run,--rm,-i,usam-scrapling-runner:0.4.15
+#      Takes priority over SCRAPLING_RUNNER_PYTHON when set.
+#   2. SCRAPLING_RUNNER_PYTHON - path to a python executable inside a plain
+#      isolated venv (non-Docker setup); the runner script path is appended
+#      automatically by _adaptive_fallback_runner (apps/scraper/tasks.py).
+#
+# Both are empty by default: the Tier-3 adaptive fallback is inert (returns
+# []) until one is explicitly configured for a given environment. See
+# apps/scraper/extraction_runners/scrapling_runner.py and
+# apps/scraper/extraction_runners/Dockerfile for build/run instructions.
+SCRAPLING_RUNNER_CMD = config('SCRAPLING_RUNNER_CMD', default='', cast=Csv())
+SCRAPLING_RUNNER_PYTHON = config('SCRAPLING_RUNNER_PYTHON', default='')
+
+# O19-8.1 S2 politeness (apps/scraper/politeness.py): identified bot and a
+# minimum gap in seconds between two calls to the same host.
+SCRAPER_USER_AGENT = config('SCRAPER_USER_AGENT', default='E-Career-JobBot/1.0 (+https://jobs.usamif.com)')
+SCRAPER_MIN_INTERVAL_SECONDS = config('SCRAPER_MIN_INTERVAL_SECONDS', default=1.0, cast=float)
+# Folder for the per-host slot lock files shared by all workers on this machine.
+# Empty means a folder in the system temp dir.
+SCRAPER_SLOT_DIR = config('SCRAPER_SLOT_DIR', default='')
+
+# ── AWS Billing Alerts Configuration ───────────────────────────────────────────
+# CloudWatch billing alarm thresholds (in USD)
+AWS_BILLING_ALERT_THRESHOLD = config('AWS_BILLING_ALERT_THRESHOLD', default=100, cast=float)
+AWS_BILLING_ALERT_EMAIL = config('AWS_BILLING_ALERT_EMAIL', default='')
+AWS_BILLING_MONITOR_ENABLED = config('AWS_BILLING_MONITOR_ENABLED', default=False, cast=bool)
 
 # ── Django Channels Configuration ─────────────────────────────────────────────
 ASGI_APPLICATION = 'config.asgi.application'
@@ -324,10 +473,6 @@ TYPESENSE_PROTOCOL = config('TYPESENSE_PROTOCOL', default='http')
 TYPESENSE_API_KEY = config('TYPESENSE_API_KEY', default='ecareer_typesense_dev_key')
 SEARCH_TRUST_SCORE_THRESHOLD = config('SEARCH_TRUST_SCORE_THRESHOLD', default=0.4, cast=float)
 
-# ── Qdrant Configuration ─────────────────────────────────────────────────────
-QDRANT_HOST = config('QDRANT_HOST', default='localhost')
-QDRANT_PORT = config('QDRANT_PORT', default='6333', cast=int)
-QDRANT_API_KEY = config('QDRANT_API_KEY', default='ecareer_qdrant_dev_key')
 
 # ── Rashid AI Configuration ───────────────────────────────────────────────────
 RASHID_CONFIG = {
@@ -358,6 +503,23 @@ structlog.configure(
     logger_factory=structlog.stdlib.LoggerFactory(),
     cache_logger_on_first_use=True,
 )
+
+# ── GZIP Compression (70-90% smaller payloads) ───────────────────────────────
+MIDDLEWARE = [
+    'django.middleware.gzip.GZipMiddleware',  # Add first for compression
+] + MIDDLEWARE
+
+# ── Caching Configuration (API Response Caching) ───────────────────────────────
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': config('REDIS_CACHE_URL', default='redis://localhost:6379/1'),
+        'TIMEOUT': 300,  # 5 minutes default
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+        }
+    }
+}
 
 # ── Logging ──────────────────────────────────────────────────────────────────
 LOGGING = {
@@ -417,3 +579,17 @@ LOGGING = {
         },
     },
 }
+
+# ── Sentry Error Tracking ─────────────────────────────────────────────────────
+SENTRY_DSN = config("SENTRY_DSN", default="")
+if SENTRY_DSN:
+    import sentry_sdk
+    from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.celery import CeleryIntegration
+    
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        integrations=[DjangoIntegration(), CeleryIntegration()],
+        traces_sample_rate=0.1,
+        send_default_pii=False,
+    )

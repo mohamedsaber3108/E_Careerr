@@ -1,0 +1,417 @@
+"""
+Payment orchestration services.
+
+Ties the commerce layer to the ledger and to entitlements:
+  create_order  -> price a package (+coupon)
+  mark_order_paid -> post a balanced ledger transaction, issue invoice,
+                     grant the entitlement, write an audit event — all atomic
+                     and idempotent.
+
+No fake money movement: `mark_order_paid` is only called after a provider
+confirms payment (verify or a signature-valid webhook).
+"""
+from __future__ import annotations
+
+from django.db import transaction as db_transaction
+from django.utils import timezone
+
+from apps.core.models import SubscriptionPlan, CompanySubscription, UserSubscription
+
+from .models import Order, Payment, Invoice, InvoiceItem, Package, Coupon, FinancialAuditLog
+from .ledger import post_transaction, Posting, get_or_create_account
+from .references import Platform
+
+
+def _ensure_core_accounts(platform_code: str, currency: str):
+    """Ensure the standing ledger accounts used by a sale exist."""
+    get_or_create_account(
+        f"cash:provider:{currency.lower()}", name=f"Cash in provider ({currency})",
+        kind="asset", currency=currency,
+    )
+    plat = dict(Platform.CHOICES).get(platform_code, "Career")
+    get_or_create_account(
+        f"revenue:{platform_code.lower()}:{currency.lower()}",
+        name=f"Revenue — {plat} ({currency})", kind="revenue", currency=currency,
+    )
+
+
+def create_order(*, user, package: Package, company=None, coupon: Coupon | None = None) -> Order:
+    subtotal = int(package.price_amount)
+    discount = coupon.discount_for(subtotal) if coupon else 0
+    total = max(0, subtotal - discount)
+    order = Order.objects.create(
+        platform_code=package.platform_code,
+        user=user,
+        company=company,
+        package=package,
+        coupon=coupon,
+        subtotal=subtotal,
+        discount=discount,
+        total=total,
+        currency=package.currency,
+        status=Order.Status.CREATED,
+    )
+    return order
+
+
+@db_transaction.atomic
+def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
+    """Finalize a paid order: ledger, invoice, entitlement, audit — idempotent.
+
+    Safe to call more than once (e.g. webhook + verify race): the ledger posting
+    is keyed on the order reference, entitlement grant is get_or_create, and the
+    status flip is a no-op if already paid.
+    """
+    if order.status == Order.Status.PAID:
+        return order
+
+    currency = order.currency
+    _ensure_core_accounts(order.platform_code, currency)
+
+    # Double-entry: debit provider-cash asset, credit platform revenue.
+    if order.total > 0:
+        txn = post_transaction(
+            idempotency_key=f"order-paid:{order.reference}",
+            platform_code=order.platform_code,
+            description=f"Payment for order {order.reference}",
+            context={"order": order.reference, "payment": payment.reference},
+            postings=[
+                Posting(account_code=f"cash:provider:{currency.lower()}", amount=order.total, currency=currency),
+                Posting(account_code=f"revenue:{order.platform_code.lower()}:{currency.lower()}", amount=-order.total, currency=currency),
+            ],
+        )
+        payment.ledger_transaction = txn
+        payment.save(update_fields=["ledger_transaction"])
+
+    # Invoice (issued + paid).
+    invoice = Invoice.objects.create(
+        order=order, status=Invoice.Status.PAID, total=order.total,
+        currency=currency, issued_at=timezone.now(),
+    )
+    InvoiceItem.objects.create(
+        invoice=invoice, description=order.package.name, quantity=1,
+        unit_amount=order.subtotal, amount=order.total,
+    )
+
+    # Grant entitlement (employer packages map to CompanySubscription).
+    _grant_entitlement(order)
+
+    # Flip statuses.
+    order.status = Order.Status.PAID
+    order.save(update_fields=["status", "updated_at"])
+    if payment.can_transition_to(Payment.Status.SUCCEEDED):
+        payment.status = Payment.Status.SUCCEEDED
+        payment.save(update_fields=["status", "updated_at"])
+
+    FinancialAuditLog.objects.create(
+        actor=actor, action="order.paid", entity_type="Order",
+        entity_ref=order.reference,
+        after={"status": "paid", "total": order.total, "currency": currency},
+        context={"payment": payment.reference},
+    )
+    return order
+
+
+@db_transaction.atomic
+def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None):
+    """Issue a refund: provider refund → ledger REVERSAL → status → audit.
+
+    - `amount` in minor units; defaults to the full payment amount.
+    - Idempotent per (payment, reason-scoped key): the reversal ledger posting is
+      keyed so a retry won't double-reverse.
+    - Never mutates a balance directly — it posts a reversing double entry.
+    Returns the Refund row.
+    """
+    from .models import Refund
+    from .providers import get_provider, ProviderError
+
+    if payment.status != Payment.Status.SUCCEEDED:
+        raise ValueError("Only a succeeded payment can be refunded")
+
+    refund_amount = int(amount) if amount is not None else int(payment.amount)
+    if refund_amount <= 0 or refund_amount > payment.amount:
+        raise ValueError("Invalid refund amount")
+
+    currency = payment.currency
+    order = payment.order
+
+    refund = Refund.objects.create(
+        payment=payment, amount=refund_amount, currency=currency,
+        reason=reason, status=Refund.Status.PROCESSING,
+    )
+
+    # Attempt the provider refund (skip for zero-provider/free flows).
+    if payment.provider and payment.provider_reference:
+        try:
+            provider = get_provider(payment.provider)
+            result = provider.refund_payment(
+                provider_reference=payment.provider_reference, amount=refund_amount,
+            )
+            refund.provider_reference = result.provider_reference
+            refund.status = Refund.Status.SUCCEEDED if result.ok else Refund.Status.FAILED
+        except ProviderError as e:
+            refund.status = Refund.Status.FAILED
+            refund.save(update_fields=["status"])
+            FinancialAuditLog.objects.create(
+                actor=actor, action="refund.failed", entity_type="Refund",
+                entity_ref=refund.reference, context={"error": str(e), "payment": payment.reference},
+            )
+            raise
+    else:
+        refund.status = Refund.Status.SUCCEEDED  # internal/free order reversal
+
+    # Ledger reversal: debit revenue, credit provider-cash (mirror of the sale).
+    _ensure_core_accounts(order.platform_code, currency)
+    if refund_amount > 0:
+        txn = post_transaction(
+            idempotency_key=f"refund:{refund.reference}",
+            platform_code=order.platform_code,
+            description=f"Refund for order {order.reference}",
+            context={"order": order.reference, "payment": payment.reference, "refund": refund.reference},
+            postings=[
+                Posting(account_code=f"revenue:{order.platform_code.lower()}:{currency.lower()}", amount=refund_amount, currency=currency),
+                Posting(account_code=f"cash:provider:{currency.lower()}", amount=-refund_amount, currency=currency),
+            ],
+        )
+        refund.ledger_transaction = txn
+
+    refund.save(update_fields=["provider_reference", "status", "ledger_transaction"])
+
+    # Status transitions: full refund flips payment+order to refunded.
+    is_full_refund = refund_amount == payment.amount
+    if is_full_refund and payment.can_transition_to(Payment.Status.REFUNDED):
+        payment.status = Payment.Status.REFUNDED
+        payment.save(update_fields=["status", "updated_at"])
+        order.status = Order.Status.REFUNDED
+        order.save(update_fields=["status", "updated_at"])
+
+    # Entitlement reconciliation (directive item 12). Documented policy:
+    #   - A FULL refund (refund_amount == payment.amount) revokes whatever
+    #     entitlement that order's package granted — the subscription moves
+    #     to CANCELLED. This mirrors AdjustmentRequest/subscription-status
+    #     vocabulary (STATUS_CHOICES already includes "cancelled") rather
+    #     than inventing a new status.
+    #   - A PARTIAL refund (refund_amount < payment.amount) NEVER changes
+    #     entitlement status. There is no proportional/pro-rata downgrade —
+    #     this platform does not have per-unit entitlement granularity
+    #     (CompanySubscription/UserSubscription is a flat plan reference,
+    #     not a credit balance), so a partial refund is purely a financial
+    #     adjustment with no entitlement consequence until/unless a future
+    #     product decision adds metered entitlements.
+    #   - Revocation NEVER rewrites ledger history — it only changes the
+    #     SubscriptionPlan status row, a completely separate table from the
+    #     ledger, which this function has already finished posting to above.
+    if is_full_refund:
+        _revoke_entitlement(order)
+
+    FinancialAuditLog.objects.create(
+        actor=actor, action="refund.issued", entity_type="Refund",
+        entity_ref=refund.reference,
+        after={"amount": refund_amount, "currency": currency, "status": refund.status,
+              "entitlement_revoked": is_full_refund},
+        context={"payment": payment.reference, "order": order.reference, "reason": reason},
+    )
+    return refund
+
+
+def request_refund(*, requester, payment: Payment, amount: int | None = None, reason: str = ""):
+    """Create a PENDING RefundRequest — the maker step (directive item 13).
+
+    Does NOT touch the ledger, provider, or Payment/Order status at all —
+    that only happens in `approve_refund_request`, by a DIFFERENT admin.
+    """
+    from .models import RefundRequest
+
+    if not reason:
+        raise ValueError("A reason is required for a refund request")
+    if payment.status != Payment.Status.SUCCEEDED:
+        raise ValueError("Only a succeeded payment can be refunded")
+    refund_amount = int(amount) if amount is not None else int(payment.amount)
+    if refund_amount <= 0 or refund_amount > payment.amount:
+        raise ValueError("Invalid refund amount")
+
+    req = RefundRequest.objects.create(
+        payment=payment, amount=refund_amount, currency=payment.currency,
+        reason=reason, requested_by=requester,
+    )
+    FinancialAuditLog.objects.create(
+        actor=requester, action="refund_request.requested", entity_type="RefundRequest",
+        entity_ref=req.reference,
+        after={"amount": refund_amount, "currency": payment.currency},
+        context={"payment": payment.reference, "reason": reason},
+    )
+    return req
+
+
+@db_transaction.atomic
+def approve_refund_request(*, refund_request, approver):
+    """Approve a RefundRequest and EXECUTE the real refund — the checker
+    step. Requester != approver (dual control), same rule as adjustments.
+    """
+    from .models import RefundRequest
+
+    if refund_request.status != RefundRequest.Status.PENDING:
+        raise ValueError("Refund request is not pending")
+    if refund_request.requested_by_id == getattr(approver, "id", None):
+        raise ValueError("Approver must be different from the requester (dual control)")
+
+    refund = refund_payment(
+        payment=refund_request.payment, amount=refund_request.amount,
+        reason=refund_request.reason, actor=approver,
+    )
+
+    refund_request.status = RefundRequest.Status.APPROVED
+    refund_request.approved_by = approver
+    refund_request.executed_refund = refund
+    refund_request.resolved_at = timezone.now()
+    refund_request.save(update_fields=["status", "approved_by", "executed_refund", "resolved_at"])
+
+    FinancialAuditLog.objects.create(
+        actor=approver, action="refund_request.approved", entity_type="RefundRequest",
+        entity_ref=refund_request.reference,
+        before={"status": "pending"},
+        after={"status": "approved", "refund": refund.reference},
+    )
+    return refund_request
+
+
+def reject_refund_request(*, refund_request, approver, note: str = ""):
+    from .models import RefundRequest
+
+    if refund_request.status != RefundRequest.Status.PENDING:
+        raise ValueError("Refund request is not pending")
+    refund_request.status = RefundRequest.Status.REJECTED
+    refund_request.approved_by = approver
+    refund_request.resolved_at = timezone.now()
+    refund_request.save(update_fields=["status", "approved_by", "resolved_at"])
+    FinancialAuditLog.objects.create(
+        actor=approver, action="refund_request.rejected", entity_type="RefundRequest",
+        entity_ref=refund_request.reference, context={"note": note},
+    )
+    return refund_request
+
+
+def request_adjustment(*, requester, account_code, counter_account_code, amount,
+                       currency="EGP", reason="", platform_code=Platform.CAREER):
+    """Create a PENDING manual adjustment (no ledger movement yet)."""
+    from .models import AdjustmentRequest
+    if not reason:
+        raise ValueError("A reason is required for a manual adjustment")
+    if int(amount) == 0:
+        raise ValueError("Adjustment amount cannot be zero")
+    adj = AdjustmentRequest.objects.create(
+        platform_code=platform_code,
+        account_code=account_code,
+        counter_account_code=counter_account_code,
+        amount=int(amount), currency=currency, reason=reason,
+        requested_by=requester,
+    )
+    FinancialAuditLog.objects.create(
+        actor=requester, action="adjustment.requested", entity_type="AdjustmentRequest",
+        entity_ref=adj.reference,
+        after={"amount": int(amount), "currency": currency, "account": account_code},
+        context={"reason": reason},
+    )
+    return adj
+
+
+@db_transaction.atomic
+def approve_adjustment(*, adjustment, approver):
+    """Approve + POST a pending adjustment. Requester != approver (dual control)."""
+    from django.utils import timezone
+    from .models import AdjustmentRequest
+    if adjustment.status != AdjustmentRequest.Status.PENDING:
+        raise ValueError("Adjustment is not pending")
+    if adjustment.requested_by_id == getattr(approver, "id", None):
+        raise ValueError("Approver must be different from the requester (dual control)")
+
+    txn = post_transaction(
+        idempotency_key=f"adjustment:{adjustment.reference}",
+        platform_code=adjustment.platform_code,
+        description=f"Manual adjustment {adjustment.reference}: {adjustment.reason}"[:255],
+        context={"adjustment": adjustment.reference, "reason": adjustment.reason},
+        postings=[
+            Posting(account_code=adjustment.account_code, amount=adjustment.amount, currency=adjustment.currency),
+            Posting(account_code=adjustment.counter_account_code, amount=-adjustment.amount, currency=adjustment.currency),
+        ],
+    )
+    adjustment.status = AdjustmentRequest.Status.APPROVED
+    adjustment.approved_by = approver
+    adjustment.ledger_transaction = txn
+    adjustment.resolved_at = timezone.now()
+    adjustment.save(update_fields=["status", "approved_by", "ledger_transaction", "resolved_at"])
+
+    FinancialAuditLog.objects.create(
+        actor=approver, action="adjustment.approved", entity_type="AdjustmentRequest",
+        entity_ref=adjustment.reference,
+        before={"status": "pending"}, after={"status": "approved", "ledger": txn.reference},
+    )
+    return adjustment
+
+
+def reject_adjustment(*, adjustment, approver, note=""):
+    from django.utils import timezone
+    from .models import AdjustmentRequest
+    if adjustment.status != AdjustmentRequest.Status.PENDING:
+        raise ValueError("Adjustment is not pending")
+    adjustment.status = AdjustmentRequest.Status.REJECTED
+    adjustment.approved_by = approver
+    adjustment.resolved_at = timezone.now()
+    adjustment.save(update_fields=["status", "approved_by", "resolved_at"])
+    FinancialAuditLog.objects.create(
+        actor=approver, action="adjustment.rejected", entity_type="AdjustmentRequest",
+        entity_ref=adjustment.reference, context={"note": note},
+    )
+    return adjustment
+
+
+def _revoke_entitlement(order: Order):
+    """Inverse of `_grant_entitlement`: on a FULL refund, cancel whatever
+    subscription that order's package activated. Resolves the same way
+    `_grant_entitlement` does (order.package.entitlement_plan +
+    order.company_id/order.user) since no stored link exists from the
+    subscription back to the order that granted it (see directive note:
+    this means two orders for the same plan+subject can't be individually
+    attributed — refunding one will cancel the shared subscription row
+    even if another order for the same plan is still legitimately paid;
+    this is a known limitation of the current one-row-per-(subject,plan)
+    entitlement model, not something this function can fix by itself).
+
+    Never touches the ledger — only PROTECT/CASCADE-safe status columns on
+    CompanySubscription/UserSubscription.
+    """
+    plan: SubscriptionPlan | None = order.package.entitlement_plan
+    if not plan:
+        return
+    if order.company_id:
+        CompanySubscription.objects.filter(
+            company=order.company, plan=plan,
+        ).exclude(status="cancelled").update(status="cancelled")
+    else:
+        UserSubscription.objects.filter(
+            user=order.user, plan=plan,
+        ).exclude(status="cancelled").update(status="cancelled")
+
+
+def _grant_entitlement(order: Order):
+    """Grant the package's entitlement to the order's subject.
+
+    One plan definition, one grant path: an order billed to a Company activates
+    a CompanySubscription; an order with no company (an individual purchase)
+    activates a UserSubscription for the ordering user. Both reference the SAME
+    SubscriptionPlan, so downstream gating is identical regardless of subject.
+    Idempotent via get_or_create (safe under the webhook+verify retry race).
+    """
+    plan: SubscriptionPlan | None = order.package.entitlement_plan
+    if not plan:
+        return
+    if order.company_id:
+        CompanySubscription.objects.get_or_create(
+            company=order.company, plan=plan,
+            defaults={"status": "active"},
+        )
+    else:
+        UserSubscription.objects.get_or_create(
+            user=order.user, plan=plan,
+            defaults={"status": "active"},
+        )

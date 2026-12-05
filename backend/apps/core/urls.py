@@ -11,6 +11,13 @@ from .views import (
     github_connections,
     portfolio_analyses,
     seed_rules,
+    export_user_data,
+    delete_user_data,
+    anonymize_user_data,
+    GDPRDataExportViewSet,
+    GDPRDataDeletionViewSet,
+    GDPRDataAnonymizationViewSet,
+    public_plans,
 )
 
 urlpatterns = [
@@ -19,6 +26,8 @@ urlpatterns = [
     path('rules/test/', test_rules, name='test-rules'),
     path('rules/seed/', seed_rules, name='seed-rules'),
 
+    # Public pricing (read-only, active plans)
+    path('plans/', public_plans, name='public-plans'),
     # Feature flags endpoints
     path('feature-flags/', get_feature_flags, name='get-feature-flags'),
     path('feature-flags/<str:key>/', check_feature_flag, name='check-feature-flag'),
@@ -28,4 +37,9 @@ urlpatterns = [
 
     # Portfolio analysis endpoints
     path('portfolio/', portfolio_analyses, name='portfolio-analyses'),
+
+    # GDPR compliance endpoints
+    path('gdpr/export/', GDPRDataExportViewSet.as_view(), name='gdpr-export'),
+    path('gdpr/delete/', GDPRDataDeletionViewSet.as_view(), name='gdpr-delete'),
+    path('gdpr/anonymize/', GDPRDataAnonymizationViewSet.as_view(), name='gdpr-anonymize'),
 ]

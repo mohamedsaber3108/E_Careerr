@@ -158,3 +158,37 @@ def batch_recalculate_talent_scores() -> dict:
         "success": success_count,
         "failed": fail_count,
     }
+
+
+@shared_task(bind=True, max_retries=3)
+def sync_career_brain(self, user_id: int) -> dict:
+    """
+    Sync CareerBrain from current CareerProfile/skills/learning data.
+
+    Triggered via post_save signals on CareerProfile, CareerUserSkill,
+    CareerLearning, JobApplication, and InterviewSession.
+
+    Uses CareerBrainService.update_brain() which aggregates all user data
+    and generates AI observations via Bedrock when available.
+    """
+    from apps.career.models import CareerProfile
+    from apps.career.career_brain_service import career_brain_service
+
+    try:
+        CareerProfile.objects.get(user_id=user_id)
+    except CareerProfile.DoesNotExist:
+        logger.warning("career_brain_sync_no_profile", user_id=user_id)
+        return {"skipped": True, "reason": "No CareerProfile yet"}
+
+    try:
+        result = career_brain_service.update_brain(user_id)
+        if 'error' in result:
+            logger.error("career_brain_sync_error", user_id=user_id, error=result['error'])
+            return result
+
+        logger.info("career_brain_synced", user_id=user_id, confidence=result.get('confidence_score'))
+        return {"success": True, "user_id": user_id, **result}
+
+    except Exception as exc:
+        logger.error("career_brain_sync_failed", user_id=user_id, error=str(exc))
+        raise self.retry(exc=exc, countdown=60)

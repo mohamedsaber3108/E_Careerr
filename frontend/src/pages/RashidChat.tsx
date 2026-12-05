@@ -10,8 +10,12 @@ import { Layout } from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { getAccessToken } from '@/services/client';
 import { cn } from '@/lib/utils';
 import ToolSelector from '@/components/rashid/ToolSelector';
+import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 interface Message {
   id?: string;
@@ -52,17 +56,23 @@ export default function RashidChat() {
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState('');
-  const [isConnected, setIsConnected] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [showSidebar, setShowSidebar] = useState(true);
   const [showModeSelect, setShowModeSelect] = useState(false);
   const [selectedMode, setSelectedMode] = useState('general');
-  const [showTools, setShowTools] = useState(false);
+   const [showTools, setShowTools] = useState(false);
 
-  const wsRef = useRef<WebSocket | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+   const wsRef = useRef<WebSocket | null>(null);
+   const messagesEndRef = useRef<HTMLDivElement>(null);
+   const inputRef = useRef<HTMLInputElement>(null);
+   const [useWebSocket, setUseWebSocket] = useState(true);
+   const [connectionStatus, setConnectionStatus] = useState<'connected' | 'connecting' | 'rest' | 'error'>('connecting');
+   // Chat is usable when the socket is connected OR we've fallen back to REST.
+   const isConnected = connectionStatus === 'connected' || connectionStatus === 'rest';
+   const [restMessages, setRestMessages] = useState<Message[]>([]);
+   const [restProcessing, setRestProcessing] = useState(false);
+   const restIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -78,154 +88,283 @@ export default function RashidChat() {
     }
   }, [isAuthenticated]);
 
-  // WebSocket connection
-  useEffect(() => {
-    if (!isAuthenticated) return;
+   // WebSocket connection with REST fallback
+   useEffect(() => {
+     if (!isAuthenticated) return;
 
-    const wsUrl = conversationId
-      ? `${import.meta.env.VITE_WS_URL || 'ws://localhost:8000'}/ws/rashid/${conversationId}/`
-      : `${import.meta.env.VITE_WS_URL || 'ws://localhost:8000'}/ws/rashid/`;
+     // Derive the WS base safely. On production (HTTPS) a hardcoded
+     // ws://localhost:8000 is a mixed-content SecurityError that used to crash
+     // this whole page. Prefer an explicit VITE_WS_URL, else derive wss://<host>
+     // from the current origin, else fall back to localhost in dev only.
+     const deriveWsBase = () => {
+       const explicit = import.meta.env.VITE_WS_URL as string | undefined;
+       if (explicit) return explicit.replace(/\/$/, "");
+       if (typeof window !== "undefined" && window.location.protocol === "https:") {
+         return `wss://${window.location.host}`;
+       }
+       if (typeof window !== "undefined" && window.location.hostname !== "localhost") {
+         return `ws://${window.location.host}`;
+       }
+       return "ws://localhost:8000";
+     };
+     const wsBase = deriveWsBase();
+     const wsUrl = conversationId
+       ? `${wsBase}/ws/rashid/${conversationId}/`
+       : `${wsBase}/ws/rashid/`;
 
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
+     // Creating the socket can throw synchronously (mixed content, bad URL).
+     // Guard it so the page degrades to REST instead of hitting the error boundary.
+     let ws: WebSocket;
+     try {
+       ws = new WebSocket(wsUrl);
+     } catch (err) {
+       console.warn("WebSocket unavailable, using REST fallback:", err);
+       setConnectionStatus("rest");
+       setUseWebSocket(false);
+       return;
+     }
+     wsRef.current = ws;
 
-    ws.onopen = () => {
-      setIsConnected(true);
-      console.log('WebSocket connected');
-    };
+     let wsConnected = false;
+     const wsConnectTimer = setTimeout(() => {
+       if (!wsConnected && !useWebSocket) {
+         // WebSocket failed, switch to REST
+         setConnectionStatus('rest');
+         setUseWebSocket(false);
+         console.log('WebSocket failed, switching to REST API');
+       }
+     }, 3000);
 
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
+     ws.onopen = () => {
+       wsConnected = true;
+       clearTimeout(wsConnectTimer);
+       setConnectionStatus('connected');
+       setUseWebSocket(true);
+       console.log('WebSocket connected');
+     };
 
-      if (data.type === 'message') {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: data.role,
-            content: data.content,
-            timestamp: data.timestamp,
-          },
-        ]);
-        setIsProcessing(false);
-      } else if (data.type === 'message_received') {
-        setIsProcessing(true);
-      } else if (data.type === 'tool_processing') {
-        setIsProcessing(true);
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: 'assistant',
-            content: isAr ? `جاري تنفيذ ${data.tool}...` : `Executing ${data.tool}...`,
-            timestamp: new Date().toISOString(),
-          },
-        ]);
-      } else if (data.type === 'tool_result') {
-        setMessages((prev) => [
-          ...prev.slice(0, -1), // Remove processing message
-          {
-            role: 'assistant',
-            content: data.result,
-            timestamp: data.timestamp,
-          },
-        ]);
-        setIsProcessing(false);
-      } else if (data.type === 'error') {
-        console.error('WebSocket error:', data.message);
-        setIsProcessing(false);
-      }
-    };
+     ws.onmessage = (event) => {
+       let data: any;
+       try {
+         data = JSON.parse(event.data);
+       } catch {
+         return; // ignore malformed frames instead of crashing
+       }
 
-    ws.onclose = () => {
-      setIsConnected(false);
-      console.log('WebSocket disconnected');
-    };
+       if (data.type === 'message') {
+         setMessages((prev) => [
+           ...prev,
+           {
+             role: data.role,
+             content: data.content,
+             timestamp: data.timestamp,
+           },
+         ]);
+         setIsProcessing(false);
+       } else if (data.type === 'message_received') {
+         setIsProcessing(true);
+       } else if (data.type === 'tool_processing') {
+         setIsProcessing(true);
+         setMessages((prev) => [
+           ...prev,
+           {
+             role: 'assistant',
+             content: isAr ? `جاري تنفيذ ${data.tool}...` : `Executing ${data.tool}...`,
+             timestamp: new Date().toISOString(),
+           },
+         ]);
+       } else if (data.type === 'tool_result') {
+         setMessages((prev) => [
+           ...prev.slice(0, -1), // Remove processing message
+           {
+             role: 'assistant',
+             content: data.result,
+             timestamp: data.timestamp,
+           },
+         ]);
+         setIsProcessing(false);
+       } else if (data.type === 'error') {
+         console.error('WebSocket error:', data.message);
+         setIsProcessing(false);
+       }
+     };
 
-    ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-      setIsConnected(false);
-    };
+     ws.onclose = () => {
+       if (useWebSocket) {
+         setConnectionStatus('error');
+         console.log('WebSocket disconnected');
+       }
+     };
 
-    return () => {
-      ws.close();
-    };
-  }, [conversationId, isAuthenticated]);
+     ws.onerror = (error) => {
+       if (useWebSocket) {
+         setConnectionStatus('error');
+         console.error('WebSocket error:', error);
+       }
+     };
 
-  // Scroll to bottom on new messages
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+     return () => {
+       ws.close();
+       clearTimeout(wsConnectTimer);
+       if (restIntervalRef.current) {
+         clearInterval(restIntervalRef.current);
+       }
+     };
+   }, [conversationId, isAuthenticated, useWebSocket]);
 
-  const fetchConversations = async () => {
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/rashid/conversations/`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
-          },
-        }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        setConversations(data.results || data);
-      }
-    } catch (error) {
-      console.error('Error fetching conversations:', error);
-    }
-  };
+   // REST API polling for messages (fallback mode)
+   useEffect(() => {
+     if (!useWebSocket && conversationId && connectionStatus === 'rest') {
+       const fetchMessages = async () => {
+         try {
+           const response = await fetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/messages/`, {
+             headers: {
+               Authorization: `Bearer ${getAccessToken()}`,
+             },
+           });
+           if (response.ok) {
+             const data = await response.json();
+             const newMessages = data.map((msg: any) => ({
+               role: msg.role as 'user' | 'assistant',
+               content: msg.content,
+               timestamp: msg.created_at || new Date().toISOString(),
+             }));
+             setRestMessages(newMessages);
+           }
+         } catch (error) {
+           console.error('Error fetching messages via REST:', error);
+         }
+       };
 
-  const startNewConversation = async (mode: string = 'general') => {
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/rashid/conversations/`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
-          },
-          body: JSON.stringify({ mode }),
-        }
-      );
+       fetchMessages();
+       restIntervalRef.current = setInterval(fetchMessages, 2000);
+     }
 
-      if (response.ok) {
-        const data = await response.json();
-        setMessages([]);
-        navigate(`/app/rashid/${data.id}`);
-        fetchConversations();
-      }
-    } catch (error) {
-      console.error('Error starting conversation:', error);
-    }
-  };
+     return () => {
+       if (restIntervalRef.current) {
+         clearInterval(restIntervalRef.current);
+       }
+     };
+   }, [useWebSocket, conversationId, connectionStatus]);
 
-  const handleSendMessage = useCallback(() => {
-    if (!inputMessage.trim() || !wsRef.current || !isConnected) return;
+   const fetchConversations = async () => {
+     try {
+       const response = await fetch(
+         `${API_BASE_URL}/rashid/conversations/`,
+         {
+           headers: {
+             Authorization: `Bearer ${getAccessToken()}`,
+           },
+         }
+       );
+       if (response.ok) {
+         const data = await response.json();
+         // Tolerate paginated ({results}), enveloped ({data}), or bare-array shapes;
+         // never let a non-array reach the render (conversations.map would throw).
+         const list = Array.isArray(data)
+           ? data
+           : Array.isArray(data?.results)
+           ? data.results
+           : Array.isArray(data?.data)
+           ? data.data
+           : [];
+         setConversations(list);
+       }
+     } catch (error) {
+       console.error('Error fetching conversations:', error);
+     }
+   };
 
-    const message = inputMessage.trim();
-    setInputMessage('');
+   const startNewConversation = async (mode: string = 'general') => {
+     try {
+       const response = await fetch(
+         `${API_BASE_URL}/rashid/conversations/`,
+         {
+           method: 'POST',
+           headers: {
+             'Content-Type': 'application/json',
+             Authorization: `Bearer ${getAccessToken()}`,
+           },
+           body: JSON.stringify({ mode }),
+         }
+       );
 
-    // Add user message to UI immediately
-    setMessages((prev) => [
-      ...prev,
-      {
-        role: 'user',
-        content: message,
-        timestamp: new Date().toISOString(),
-      },
-    ]);
+       if (response.ok) {
+         const data = await response.json();
+         setMessages([]);
+         navigate(`/app/rashid/${data.id}`);
+         fetchConversations();
+       }
+     } catch (error) {
+       console.error('Error starting conversation:', error);
+     }
+   };
 
-    // Send to WebSocket
-    wsRef.current.send(
-      JSON.stringify({
-        type: 'message',
-        message,
-      })
-    );
+   const handleSendMessage = useCallback(() => {
+     if (!inputMessage.trim()) return;
 
-    setIsProcessing(true);
-    inputRef.current?.focus();
-  }, [inputMessage, isConnected]);
+     const message = inputMessage.trim();
+     setInputMessage('');
+
+     if (useWebSocket && wsRef.current && connectionStatus === 'connected') {
+       // Send via WebSocket
+       setMessages((prev) => [
+         ...prev,
+         {
+           role: 'user',
+           content: message,
+           timestamp: new Date().toISOString(),
+         },
+       ]);
+
+       wsRef.current.send(
+         JSON.stringify({
+           type: 'message',
+           message,
+         })
+       );
+
+       setIsProcessing(true);
+     } else {
+       // Send via REST API
+       setRestMessages((prev) => [
+         ...prev,
+         {
+           role: 'user',
+           content: message,
+           timestamp: new Date().toISOString(),
+         },
+       ]);
+       setRestProcessing(true);
+
+       fetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/send_message/`, {
+         method: 'POST',
+         headers: {
+           'Content-Type': 'application/json',
+           Authorization: `Bearer ${getAccessToken()}`,
+         },
+         body: JSON.stringify({ message }),
+       })
+         .then((res) => res.json())
+         .then((data) => {
+           setRestMessages((prev) => [
+             ...prev,
+             {
+               role: 'assistant',
+               content: data.assistant_response,
+               timestamp: new Date().toISOString(),
+             },
+           ]);
+           setRestProcessing(false);
+         })
+         .catch((err) => {
+           console.error('REST send error:', err);
+           setRestProcessing(false);
+         });
+     }
+
+     inputRef.current?.focus();
+   }, [inputMessage, useWebSocket, wsRef.current, connectionStatus, conversationId]);
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -241,7 +380,7 @@ export default function RashidChat() {
         {
           method: 'DELETE',
           headers: {
-            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+            Authorization: `Bearer ${getAccessToken()}`,
           },
         }
       );
@@ -254,34 +393,67 @@ export default function RashidChat() {
     }
   };
 
-  const handleToolSelection = useCallback((toolName: string) => {
-    setShowTools(false);
+   const handleToolSelection = useCallback((toolName: string) => {
+     setShowTools(false);
 
-    if (!wsRef.current || !isConnected) {
-      return;
-    }
+     if (useWebSocket && wsRef.current && connectionStatus === 'connected') {
+       // Send via WebSocket
+       wsRef.current.send(
+         JSON.stringify({
+           type: 'tool',
+           tool: toolName,
+           context: {}
+         })
+       );
 
-    // Send tool execution request via WebSocket
-    wsRef.current.send(
-      JSON.stringify({
-        type: 'tool',
-        tool: toolName,
-        context: {}
-      })
-    );
+       setMessages((prev) => [
+         ...prev,
+         {
+           role: 'user',
+           content: isAr ? `استخدام أداة: ${toolName}` : `Using tool: ${toolName}`,
+           timestamp: new Date().toISOString(),
+         },
+       ]);
 
-    // Add user message showing tool selection
-    setMessages((prev) => [
-      ...prev,
-      {
-        role: 'user',
-        content: isAr ? `استخدام أداة: ${toolName}` : `Using tool: ${toolName}`,
-        timestamp: new Date().toISOString(),
-      },
-    ]);
+       setIsProcessing(true);
+     } else {
+       // Send via REST API
+       setRestMessages((prev) => [
+         ...prev,
+         {
+           role: 'user',
+           content: isAr ? `استخدام أداة: ${toolName}` : `Using tool: ${toolName}`,
+           timestamp: new Date().toISOString(),
+         },
+       ]);
+       setRestProcessing(true);
 
-    setIsProcessing(true);
-  }, [isConnected, isAr]);
+       fetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/send_message/`, {
+         method: 'POST',
+         headers: {
+           'Content-Type': 'application/json',
+           Authorization: `Bearer ${getAccessToken()}`,
+         },
+         body: JSON.stringify({ message: `Use tool: ${toolName}` }),
+       })
+         .then((res) => res.json())
+         .then((data) => {
+           setRestMessages((prev) => [
+             ...prev,
+             {
+               role: 'assistant',
+               content: data.assistant_response,
+               timestamp: new Date().toISOString(),
+             },
+           ]);
+           setRestProcessing(false);
+         })
+         .catch((err) => {
+           console.error('REST tool error:', err);
+           setRestProcessing(false);
+         });
+     }
+   }, [useWebSocket, wsRef.current, connectionStatus, conversationId, isAr]);
 
   if (!isAuthenticated) {
     return null;
@@ -391,17 +563,17 @@ export default function RashidChat() {
               </button>
               <div>
                 <h1 className="text-lg font-semibold">
-                  {isAr ? 'رشيد - مستشارك المهني' : 'Rashid - Your Career Mentor'}
+                  {isAr ? 'رشيد - مستشارك المهني' : 'Rasheed - Your Career Mentor'}
                 </h1>
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   {isConnected ? (
                     <>
-                      <Wifi className="h-3 w-3 text-green-500" />
+                      <Wifi className="h-3 w-3 text-success" />
                       {isAr ? 'متصل' : 'Connected'}
                     </>
                   ) : (
                     <>
-                      <WifiOff className="h-3 w-3 text-red-500" />
+                      <WifiOff className="h-3 w-3 text-destructive" />
                       {isAr ? 'غير متصل' : 'Disconnected'}
                     </>
                   )}
@@ -428,18 +600,34 @@ export default function RashidChat() {
           )}
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="relative flex-1 overflow-y-auto p-4 space-y-4" style={{ background: "radial-gradient(120% 80% at 50% -10%, hsl(var(--primary) / 0.05), transparent 60%)" }}>
             {messages.length === 0 && (
-              <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-                <MessageSquare className="h-12 w-12 mb-4 opacity-50" />
-                <p className="text-lg font-medium">
-                  {isAr ? 'ابدأ محادثة مع رشيد' : 'Start a conversation with Rashid'}
+              <div className="flex flex-col items-center justify-center h-full text-center">
+                <RasheedAvatar expression="greeting" size={104} />
+                <p className="mt-5 text-xl font-semibold text-foreground">
+                  {isAr ? 'ابدأ محادثة مع رشيد' : 'Start a conversation with Rasheed'}
                 </p>
-                <p className="text-sm">
+                <p className="mt-1 text-sm text-muted-foreground max-w-sm">
                   {isAr
                     ? 'اسأل عن أي سؤال مهني - سيرتك الذاتية، المقابلات، أو المسار المهني'
-                    : 'Ask about anything career-related - CVs, interviews, or career paths'}
+                    : 'Ask about anything career-related — your CV, interviews, or career path'}
                 </p>
+                {/* Quick-start prompts */}
+                <div className="mt-6 flex flex-wrap justify-center gap-2 max-w-md">
+                  {(isAr
+                    ? ['راجع سيرتي الذاتية', 'جهّزني لمقابلة', 'اقترح مسار مهني', 'اكتب خطاب تقديم']
+                    : ['Review my CV', 'Prep me for an interview', 'Suggest a career path', 'Write a cover letter']
+                  ).map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => { setInputMessage(s); setTimeout(handleSendMessage, 0); }}
+                      disabled={!isConnected}
+                      className="rounded-full border border-primary/20 bg-primary/5 px-3.5 py-1.5 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-50 transition-colors"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

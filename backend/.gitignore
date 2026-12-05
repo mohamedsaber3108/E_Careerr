@@ -12,6 +12,8 @@ __pycache__/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
+db_e2e.sqlite3
+db_e2e.sqlite3-journal
 media/
 staticfiles/
 .env
@@ -22,6 +24,9 @@ staticfiles/
 .coverage
 htmlcov/
 *.egg-info/
+
+# Test databases
+*.db
 
 # IDE
 .idea/

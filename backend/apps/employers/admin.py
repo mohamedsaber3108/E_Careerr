@@ -21,7 +21,7 @@ except ImportError:
         BLUE = "blue"
         PURPLE = "purple"
 
-from .models import EmployerProfile, JobPosting, JobApplication
+from .models import EmployerProfile, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking, TalentDiscovery
 
 
 @admin.register(EmployerProfile)
@@ -65,17 +65,37 @@ class EmployerProfileAdmin(ModelAdmin):
     @admin.action(description="Approve selected employers")
     def approve_employers(self, request, queryset):
         """Approve selected employers"""
-        count = queryset.filter(is_verified=False).update(
+        from apps.core.models import ActivityLog
+        to_approve = queryset.filter(is_verified=False)
+        for emp in to_approve:
+            ActivityLog.objects.create(
+                user=request.user,
+                action="approve_employer",
+                target_type="EmployerProfile",
+                target_id=str(emp.pk),
+                metadata={"company": str(emp)},
+            )
+        count = to_approve.update(
             is_verified=True,
             verified_at=timezone.now(),
             verified_by=request.user
         )
         self.message_user(request, f'{count} employer(s) approved.', messages.SUCCESS)
-    
+
     @admin.action(description="Reject/unverify selected employers")
     def reject_employers(self, request, queryset):
         """Reject/unverify selected employers"""
-        count = queryset.filter(is_verified=True).update(
+        from apps.core.models import ActivityLog
+        to_reject = queryset.filter(is_verified=True)
+        for emp in to_reject:
+            ActivityLog.objects.create(
+                user=request.user,
+                action="reject_employer",
+                target_type="EmployerProfile",
+                target_id=str(emp.pk),
+                metadata={"company": str(emp)},
+            )
+        count = to_reject.update(
             is_verified=False,
             verified_at=None,
             verified_by=None
@@ -104,7 +124,9 @@ class JobPostingAdmin(ModelAdmin):
     search_fields = ['title', 'employer__company__name', 'location']
     readonly_fields = [
         'uuid', 'employer', 'company', 'views_count', 'clicks_count',
-        'published_at', 'created_at', 'updated_at', 'mirrored_job'
+        'published_at', 'created_at', 'updated_at', 'mirrored_job',
+        # O19-8.2: only the verify action (and the verification engine) may set these.
+        'apply_url_verified', 'apply_url_checked_at',
     ]
     
     fieldsets = (
@@ -161,7 +183,8 @@ class JobPostingAdmin(ModelAdmin):
         """Approve and publish selected jobs"""
         from apps.jobs.models import Job
         from apps.core.utils import make_unique_slug
-        
+        from apps.core.models import ActivityLog
+
         approved_count = 0
         for job_post in queryset.filter(status='pending_review'):
             # Create Job from JobPosting
@@ -182,19 +205,27 @@ class JobPostingAdmin(ModelAdmin):
                 apply_url_verified=job_post.apply_url_verified,
                 source_type='employer_posted',
                 status='active',
+                quality_state='direct_verified' if job_post.apply_url_verified else 'needs_verification',
                 posted_at=timezone.now().date(),
                 is_legitimate=True,
                 legitimacy_score=1.0,
             )
-            
+
             # Link the job posting to the job
             job_post.mirrored_job = job
             job_post.status = 'published'
             job_post.published_at = timezone.now()
             job_post.save()
-            
+
+            ActivityLog.objects.create(
+                user=request.user,
+                action="approve_job",
+                target_type="JobPosting",
+                target_id=str(job_post.pk),
+                metadata={"title": job_post.title, "job_id": str(job.pk)},
+            )
             approved_count += 1
-        
+
         self.message_user(
             request,
             f'{approved_count} job(s) approved and published.',
@@ -204,19 +235,58 @@ class JobPostingAdmin(ModelAdmin):
     @admin.action(description="Reject selected job postings")
     def reject_jobs(self, request, queryset):
         """Reject selected job postings"""
-        count = queryset.filter(status='pending_review').update(
-            status='rejected'
-        )
+        from apps.core.models import ActivityLog
+        to_reject = queryset.filter(status='pending_review')
+        for job_post in to_reject:
+            ActivityLog.objects.create(
+                user=request.user,
+                action="reject_job",
+                target_type="JobPosting",
+                target_id=str(job_post.pk),
+                metadata={"title": job_post.title},
+            )
+        count = to_reject.update(status='rejected')
         self.message_user(request, f'{count} job(s) rejected.', messages.WARNING)
     
-    @admin.action(description="Verify apply URLs")
+    @admin.action(description="Verify apply URLs (automated)")
     def verify_apply_urls(self, request, queryset):
-        """Mark apply URLs as verified"""
-        count = queryset.update(
-            apply_url_verified=True,
-            apply_url_checked_at=timezone.now()
+        """Run automated domain verification on selected job postings"""
+        from apps.core.audit import record
+        from .domain_verification import verify_job_posting_url
+
+        verified = 0
+        failed = 0
+        manual_review = 0
+
+        for job_posting in queryset:
+            result = verify_job_posting_url(job_posting)
+            record(
+                request=request, action="verify_apply_url", target=f"JobPosting:{job_posting.pk}",
+                result="allowed" if result['is_valid'] else "denied",
+                reason="verified" if result['is_valid'] else ("manual review" if result['requires_manual_review'] else "blocked"),
+            )
+
+            if result['is_valid']:
+                verified += 1
+            elif result['requires_manual_review']:
+                manual_review += 1
+            else:
+                failed += 1
+
+        # Build message
+        msg_parts = []
+        if verified > 0:
+            msg_parts.append(f'{verified} verified')
+        if failed > 0:
+            msg_parts.append(f'{failed} blocked (aggregators)')
+        if manual_review > 0:
+            msg_parts.append(f'{manual_review} need manual review')
+
+        self.message_user(
+            request,
+            f'Domain verification complete: {", ".join(msg_parts)}',
+            messages.SUCCESS if failed == 0 else messages.WARNING
         )
-        self.message_user(request, f'{count} job(s) apply URL verified.', messages.SUCCESS)
 
 
 @admin.register(JobApplication)
@@ -278,3 +348,137 @@ def get_pending_verifications_count():
 def get_pending_jobs_count():
     """Badge count for pending job approvals"""
     return JobPosting.objects.filter(status='pending_review').count()
+
+
+# ============================================================================
+# Employer Intelligence Admin (Phase 4)
+# ============================================================================
+
+
+@admin.register(KnockoutQuestion)
+class KnockoutQuestionAdmin(ModelAdmin):
+    """Admin for KnockoutQuestion model."""
+    
+    list_display = [
+        'question_text',
+        'employer_company',
+        'question_type',
+        'pass_if_matches',
+        'weight',
+        'is_active',
+        'created_at',
+    ]
+    list_filter = ['question_type', 'pass_if_matches', 'is_active', 'created_at']
+    search_fields = ['question_text', 'employer__company__name']
+    readonly_fields = ['created_at']
+    
+    fieldsets = (
+        ('Question', {
+            'fields': ('question_text', 'question_type', 'required_answer')
+        }),
+        ('Evaluation', {
+            'fields': ('pass_if_matches', 'weight')
+        }),
+        ('Status', {
+            'fields': ('is_active', 'created_at')
+        }),
+    )
+    
+    @display(description='Company', ordering='employer__company__name')
+    def employer_company(self, obj):
+        return obj.employer.company.name
+
+
+@admin.register(CandidateRanking)
+class CandidateRankingAdmin(ModelAdmin):
+    """Admin for CandidateRanking model."""
+    
+    list_display = [
+        'user_email',
+        'job_title',
+        'overall_score',
+        'skill_match_score',
+        'experience_score',
+        'knockout_passed',
+        'status',
+        'ranked_at',
+    ]
+    list_filter = ['status', 'knockout_passed', 'ranked_at']
+    search_fields = ['user__email', 'job__title']
+    readonly_fields = ['ranked_at']
+    
+    fieldsets = (
+        ('Candidate & Job', {
+            'fields': ('user', 'job', 'employer')
+        }),
+        ('Scores', {
+            'fields': (
+                'overall_score', 'skill_match_score', 'experience_score',
+                'education_score', 'salary_expectation_score'
+            )
+        }),
+        ('Knockout Evaluation', {
+            'fields': ('knockout_passed', 'knockout_failures')
+        }),
+        ('Explanations', {
+            'fields': ('explanations',),
+            'classes': ('collapse',)
+        }),
+        ('Status', {
+            'fields': ('status', 'ranked_at')
+        }),
+    )
+    
+    @display(description='Applicant Email', ordering='user__email')
+    def user_email(self, obj):
+        return obj.user.email
+    
+    @display(description='Job', ordering='job__title')
+    def job_title(self, obj):
+        return obj.job.title
+
+
+@admin.register(TalentDiscovery)
+class TalentDiscoveryAdmin(ModelAdmin):
+    """Admin for TalentDiscovery model."""
+    
+    list_display = [
+        'user_email',
+        'employer_company',
+        'source',
+        'search_query',
+        'matched_skills_count',
+        'viewed_at',
+        'saved',
+        'created_at',
+    ]
+    list_filter = ['source', 'saved', 'created_at']
+    search_fields = ['user__email', 'search_query', 'employer__company__name']
+    readonly_fields = ['created_at']
+    
+    fieldsets = (
+        ('Discovery', {
+            'fields': ('user', 'employer', 'source')
+        }),
+        ('Search Context', {
+            'fields': ('search_query', 'matched_skills')
+        }),
+        ('Interaction', {
+            'fields': ('viewed_at', 'saved', 'notes')
+        }),
+        ('Timestamps', {
+            'fields': ('created_at',),
+        }),
+    )
+    
+    @display(description='Applicant Email', ordering='user__email')
+    def user_email(self, obj):
+        return obj.user.email
+    
+    @display(description='Company', ordering='employer__company__name')
+    def employer_company(self, obj):
+        return obj.employer.company.name
+    
+    @display(description='Matched Skills')
+    def matched_skills_count(self, obj):
+        return len(obj.matched_skills) if obj.matched_skills else 0

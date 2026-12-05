@@ -87,13 +87,18 @@ def parse_salary(salary_str: str) -> tuple:
     Examples:
     - "$50,000 - $70,000" → (50000, 70000, "USD")
     - "EGP 10,000" → (10000, 10000, "EGP")
+    - "50,000 - 70,000" (no currency marker) → (50000, 70000, None) — never
+      invents a currency when the source string gives no signal at all.
     """
     if not salary_str:
-        return None, None, 'USD'
-    
-    # Detect currency
-    currency = 'USD'
-    if 'EGP' in salary_str or 'LE' in salary_str:
+        return None, None, None
+
+    # Detect currency — None (unknown) unless an explicit marker is present.
+    # Never default to USD/EGP/any currency just because none was mentioned.
+    currency = None
+    if '$' in salary_str or 'USD' in salary_str:
+        currency = 'USD'
+    elif 'EGP' in salary_str or 'LE' in salary_str:
         currency = 'EGP'
     elif 'AED' in salary_str:
         currency = 'AED'
@@ -104,16 +109,70 @@ def parse_salary(salary_str: str) -> tuple:
     elif '€' in salary_str or 'EUR' in salary_str:
         currency = 'EUR'
     
-    # Extract numbers
-    numbers = re.findall(r'\d{1,3}(?:,\d{3})*(?:\.\d+)?', salary_str)
-    numbers = [int(n.replace(',', '')) for n in numbers]
-    
-    if len(numbers) >= 2:
-        return min(numbers), max(numbers), currency
-    elif len(numbers) == 1:
-        return numbers[0], numbers[0], currency
-    
+    # Extract numbers. Handle BOTH comma-grouped ("120,000") and plain
+    # ("120000") amounts. The prior pattern (\d{1,3}(?:,\d{3})*) split a plain
+    # 6-digit number like 120000 into 120 + 000, badly corrupting salaries.
+    # Match a full comma-grouped number OR a run of >=2 bare digits.
+    tokens = re.findall(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{2,}(?:\.\d+)?', salary_str)
+    numbers = [int(float(n.replace(',', ''))) for n in tokens]
+    # Drop obviously-not-salary small values that slipped through (e.g. a stray
+    # "40" from "40 hours"); keep anything >= 1000 OR the only number present.
+    salaries = [n for n in numbers if n >= 1000] or numbers
+
+    if len(salaries) >= 2:
+        return min(salaries), max(salaries), currency
+    elif len(salaries) == 1:
+        return salaries[0], salaries[0], currency
+
     return None, None, currency
+
+
+_KNOWN_CURRENCY_CODES = {
+    "USD", "EGP", "AED", "SAR", "GBP", "EUR", "JOD", "QAR", "KWD", "BHD",
+    "OMR", "LBP", "TRY",
+}
+
+# Free-text/symbol -> confirmed ISO-ish code, for raw currency strings a
+# connector gives us that aren't already a bare 3-letter code (e.g. "LE" is
+# the common colloquial abbreviation for Egyptian Pound, "$" for US Dollar).
+_CURRENCY_TEXT_MAP = {
+    "le": "EGP", "l.e": "EGP", "l.e.": "EGP", "egp": "EGP",
+    "$": "USD", "usd": "USD", "us$": "USD",
+    "£": "GBP", "gbp": "GBP",
+    "€": "EUR", "eur": "EUR",
+    "aed": "AED", "sar": "SAR", "jod": "JOD", "qar": "QAR",
+    "kwd": "KWD", "bhd": "BHD", "omr": "OMR",
+}
+
+
+def resolve_salary_currency(raw_value) -> tuple:
+    """Resolve a connector/employer-supplied currency value into
+    (normalized_code_or_None, raw_text).
+
+    Directive-mandated: NEVER invents a currency. If `raw_value` is blank/
+    None, returns (None, "") — the caller must leave the Job's
+    `salary_currency` NULL rather than defaulting to USD/EGP/anything else.
+    If `raw_value` is a recognizable code or common text/symbol, it's
+    normalized; otherwise the normalized slot stays None but the raw text is
+    preserved verbatim in `salary_currency_raw` so no information is lost.
+    """
+    if raw_value is None:
+        return None, ""
+    raw_text = str(raw_value).strip()
+    if not raw_text:
+        return None, ""
+
+    upper = raw_text.upper()
+    if upper in _KNOWN_CURRENCY_CODES:
+        return upper, raw_text
+
+    mapped = _CURRENCY_TEXT_MAP.get(raw_text.lower())
+    if mapped:
+        return mapped, raw_text
+
+    # Unrecognized text (e.g. a stray free-text fragment) — preserve raw,
+    # don't guess a normalized code.
+    return None, raw_text
 
 
 def calculate_expiry_date(posted_date: Optional[datetime], default_days: int = 90) -> datetime:
@@ -124,3 +183,123 @@ def calculate_expiry_date(posted_date: Optional[datetime], default_days: int = 9
         base_date = datetime.now()
     
     return base_date + timedelta(days=default_days)
+
+
+def build_provenance(
+    job_data: Dict,
+    *,
+    source: str,
+    method: str = "ats_api",
+    confidence: float = 1.0,
+) -> Dict[str, Dict]:
+    """Build per-field provenance for extracted job data (Section 14).
+
+    Returns a mapping of field name -> {value, source, method, confidence}
+    for the fields we ingest. This records lineage WITHOUT destroying the raw
+    payload (which stays in Job.raw_data). Structured ATS-API fields get
+    confidence 1.0 by default; callers may override for AI/heuristic fields.
+
+    Args:
+        job_data: the raw/normalized job dict from a connector.
+        source: the origin, e.g. the source slug or ATS platform.
+        method: extraction method, e.g. "ats_api", "ai_extraction", "heuristic".
+        confidence: 0.0-1.0 confidence for these fields.
+    """
+    tracked_fields = (
+        "title",
+        "location",
+        "employment_type",
+        "experience_level",
+        "salary_min",
+        "salary_max",
+        "salary_currency",
+        "direct_apply_url",
+        "ats_platform",
+        "ats_job_id",
+    )
+    provenance: Dict[str, Dict] = {}
+    for field in tracked_fields:
+        if field in job_data and job_data[field] not in (None, ""):
+            provenance[field] = {
+                "value": job_data[field],
+                "source": source,
+                "method": method,
+                "confidence": round(float(confidence), 3),
+            }
+    return provenance
+
+
+# ── Phase A normalization upgrades (Section 8) ────────────────────────────────
+
+_SENIORITY_RULES = (
+    # (keywords, canonical)  — order matters: most senior first
+    (("chief", "cto", "ceo", "cfo", "coo", "vp ", "vice president", "c-level"), "executive"),
+    (("head of", "director", "principal"), "director"),
+    (("staff", "lead", "manager", "sr.", "senior", "sr "), "senior"),
+    (("mid", "intermediate", "ii", "level 2"), "mid"),
+    (("junior", "jr.", "jr ", "entry", "associate", "graduate", "trainee", "intern"), "entry"),
+)
+
+
+def normalize_seniority(title: str, raw_level: str = "") -> tuple[Optional[str], float]:
+    """Infer a canonical seniority from title + any raw level.
+
+    Returns (seniority, confidence). Deterministic keyword rules; confidence
+    reflects how the value was obtained (explicit raw level > title inference).
+    """
+    if raw_level:
+        mapped = normalize_experience_level(raw_level)
+        if mapped:
+            return mapped, 0.9
+    text = (title or "").lower()
+    for keywords, canonical in _SENIORITY_RULES:
+        if any(k in text for k in keywords):
+            return canonical, 0.6
+    return None, 0.0
+
+
+# Minimal country synonyms relevant to the platform's core markets. Extend as
+# needed; unknown countries pass through unchanged rather than being dropped.
+_COUNTRY_SYNONYMS = {
+    "egypt": "Egypt", "eg": "Egypt", "cairo": "Egypt",
+    "uae": "United Arab Emirates", "united arab emirates": "United Arab Emirates",
+    "dubai": "United Arab Emirates", "abu dhabi": "United Arab Emirates",
+    "ksa": "Saudi Arabia", "saudi arabia": "Saudi Arabia", "riyadh": "Saudi Arabia",
+    "usa": "United States", "us": "United States", "united states": "United States",
+    "uk": "United Kingdom", "united kingdom": "United Kingdom", "london": "United Kingdom",
+    "remote": "",  # remote is a work arrangement, not a country
+}
+
+
+def normalize_country_city(location: str) -> tuple[str, str, float]:
+    """Split a free-form location into (country, city, confidence).
+
+    Best-effort deterministic parse of "City, Region, Country" style strings.
+    Confidence is lower when the country can't be recognized.
+    """
+    if not location:
+        return "", "", 0.0
+    parts = [p.strip() for p in location.split(",") if p.strip()]
+    if not parts:
+        return "", "", 0.0
+
+    city = parts[0]
+    country = ""
+    confidence = 0.4
+
+    # Try to resolve any part to a known country.
+    for p in reversed(parts):
+        key = p.lower()
+        if key in _COUNTRY_SYNONYMS:
+            resolved = _COUNTRY_SYNONYMS[key]
+            if resolved:
+                country = resolved
+                confidence = 0.8
+            break
+    else:
+        # No known country token; if there are >=2 parts, assume last is country.
+        if len(parts) >= 2:
+            country = parts[-1]
+            confidence = 0.5
+
+    return country, city, confidence

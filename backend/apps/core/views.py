@@ -21,6 +21,7 @@ from .serializers import (
     PortfolioAnalyzeSerializer,
 )
 from .rule_engine import RuleEngine, get_seed_rules
+from .version import deployed_git_sha
 
 logger = structlog.get_logger()
 
@@ -43,17 +44,21 @@ class HealthCheckView(APIView):
                 "success": True,
                 "data": {
                     "status": "healthy",
-                    "database": "ok"
+                    "database": "ok",
+                    # SEC-21: which commit is deployed (short sha, or "unknown").
+                    "git_sha": deployed_git_sha(),
                 },
                 "message": "Service is running.",
                 "errors": None
             })
         except Exception as e:
+            logger.error("health_check_failed", error=str(e))
             return Response({
                 "success": False,
                 "data": None,
                 "message": "Service unhealthy",
-                "errors": [str(e)]
+                # Internal error text stays in the log, never in a public reply.
+                "errors": ["unavailable"]
             }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
@@ -70,7 +75,8 @@ class DetailedHealthCheckView(APIView):
                 cursor.execute("SELECT 1")
             checks['database'] = {'status': 'ok'}
         except Exception as e:
-            checks['database'] = {'status': 'error', 'message': str(e)}
+            logger.error("health_check_database_failed", error=str(e))
+            checks['database'] = {'status': 'error', 'message': 'unavailable'}
 
         # Redis
         try:
@@ -81,7 +87,8 @@ class DetailedHealthCheckView(APIView):
             else:
                 checks['redis'] = {'status': 'error', 'message': 'Cache read failed'}
         except Exception as e:
-            checks['redis'] = {'status': 'error', 'message': str(e)}
+            logger.error("health_check_cache_failed", error=str(e))
+            checks['redis'] = {'status': 'error', 'message': 'unavailable'}
 
         # Overall status
         overall = 'healthy' if all(c.get('status') == 'ok' for c in checks.values()) else 'degraded'
@@ -217,13 +224,66 @@ def github_connections(request):
         try:
             serializer = GitHubConnectSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
-            
-            # TODO: Implement GitHub OAuth flow
-            # For now, return placeholder response
+
+            code = serializer.validated_data['code']
+
+            import requests as http_requests
+            from django.conf import settings as django_settings
+
+            client_id = getattr(django_settings, 'GITHUB_CLIENT_ID', '') or ''
+            client_secret = getattr(django_settings, 'GITHUB_CLIENT_SECRET', '') or ''
+            if not client_id or not client_secret:
+                return Response({
+                    'success': False,
+                    'error': 'GitHub OAuth is not configured. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.',
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+            token_resp = http_requests.post(
+                'https://github.com/login/oauth/access_token',
+                json={
+                    'client_id': client_id,
+                    'client_secret': client_secret,
+                    'code': code,
+                },
+                headers={'Accept': 'application/json'},
+                timeout=15,
+            )
+            token_data = token_resp.json()
+            access_token = token_data.get('access_token')
+            if not access_token:
+                return Response({
+                    'success': False,
+                    'error': token_data.get('error_description', 'Failed to obtain GitHub access token'),
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            gh_user_resp = http_requests.get(
+                'https://api.github.com/user',
+                headers={
+                    'Authorization': f'Bearer {access_token}',
+                    'Accept': 'application/vnd.github+json',
+                },
+                timeout=15,
+            )
+            gh_user = gh_user_resp.json()
+
+            conn, created = GitHubConnection.objects.update_or_create(
+                github_id=str(gh_user['id']),
+                defaults={
+                    'user': request.user,
+                    'username': gh_user.get('login', ''),
+                    'access_token': access_token,
+                    'refresh_token': token_data.get('refresh_token', ''),
+                    'avatar_url': gh_user.get('avatar_url', ''),
+                    'profile_url': gh_user.get('html_url', ''),
+                    'email': gh_user.get('email', '') or '',
+                    'name': gh_user.get('name', '') or '',
+                },
+            )
+
             return Response({
                 'success': True,
-                'message': 'GitHub OAuth flow not yet implemented',
-                'data': serializer.validated_data,
+                'data': GitHubConnectionSerializer(conn).data,
+                'created': created,
             })
         except Exception as e:
             logger.error("create_github_connection_failed", error=str(e))
@@ -259,18 +319,67 @@ def portfolio_analyses(request):
             
             url = serializer.validated_data['url']
             
-            # Create analysis record
             analysis = PortfolioAnalysis.objects.create(
                 user=request.user,
                 url=url,
                 status='analyzing',
             )
-            
-            # TODO: Implement portfolio analysis
-            # For now, return placeholder response
+
+            import requests as http_requests
+            try:
+                page_resp = http_requests.get(url, timeout=15, headers={
+                    'User-Agent': 'E-Career Portfolio Analyzer/1.0',
+                })
+                page_text = page_resp.text[:8000]
+            except Exception:
+                page_text = f"(Could not fetch {url})"
+
+            try:
+                from apps.intelligence.career_ai import career_ai_service as bedrock_service
+                prompt = (
+                    f"Analyze this portfolio/project page and provide a professional assessment.\n"
+                    f"URL: {url}\n\nPage content (truncated):\n{page_text}\n\n"
+                    f"Return a JSON object with keys: summary (2-3 sentences), "
+                    f"strengths (list of strings), improvements (list of strings), "
+                    f"technologies_detected (list of strings), overall_score (1-10)."
+                )
+                ai_result = bedrock_service.invoke_model(
+                    prompt=prompt,
+                    system_prompt="You are a technical portfolio reviewer. Return valid JSON only.",
+                    max_tokens=1500,
+                    temperature=0.3,
+                )
+                import json
+                try:
+                    result_data = json.loads(ai_result)
+                except (json.JSONDecodeError, TypeError):
+                    result_data = {"summary": ai_result, "overall_score": None}
+
+                analysis.status = 'completed'
+                analysis.technologies = result_data.get('technologies_detected', [])
+                analysis.tech_stack = {
+                    'strengths': result_data.get('strengths', []),
+                    'improvements': result_data.get('improvements', []),
+                }
+                score = result_data.get('overall_score')
+                if score is not None:
+                    analysis.quality_score = min(float(score) / 10.0, 1.0)
+                analysis.observations = {
+                    'summary': result_data.get('summary', ''),
+                    'raw': result_data,
+                }
+                analysis.save()
+            except Exception as exc:
+                logger.warning("portfolio_analysis_ai_failed", error=str(exc))
+                analysis.status = 'completed'
+                analysis.observations = {
+                    'summary': f"Portfolio at {url} was recorded. AI analysis unavailable — "
+                               "ensure AWS Bedrock model access is configured.",
+                }
+                analysis.save()
+
             return Response({
                 'success': True,
-                'message': 'Portfolio analysis started',
                 'data': PortfolioAnalysisSerializer(analysis).data,
             })
         except Exception as e:
@@ -360,3 +469,195 @@ class PortfolioAnalysisViewSet(APIView):
     def post(self, request):
         """Analyze portfolio URL."""
         return portfolio_analyses(request)
+
+
+# ============================================================================
+# GDPR Compliance Views
+# ============================================================================
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def export_user_data(request):
+    """
+    Export all user data in GDPR-compliant format.
+    
+    Returns:
+        JSON with all user data organized by category
+    """
+    try:
+        from .gdpr_service import GDPRService
+        service = GDPRService(request.user)
+        export_data = service.export_user_data()
+        
+        return Response({
+            'success': True,
+            'data': export_data,
+        })
+    except Exception as e:
+        logger.error("export_user_data_failed", error=str(e))
+        return Response({
+            'success': False,
+            'error': str(e),
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def delete_user_data(request):
+    """
+    Delete all user data in a GDPR-compliant manner.
+    
+    This permanently deletes all user data.
+    
+    Returns:
+        Dictionary with deletion results
+    """
+    try:
+        from .gdpr_service import GDPRService
+        service = GDPRService(request.user)
+        deletion_results = service.delete_user_data()
+        
+        return Response({
+            'success': True,
+            'message': 'User data deleted successfully',
+            'data': deletion_results,
+        })
+    except Exception as e:
+        logger.error("delete_user_data_failed", error=str(e))
+        return Response({
+            'success': False,
+            'error': str(e),
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def anonymize_user_data(request):
+    """
+    Anonymize user data instead of deleting it (for analytics retention).
+    
+    This preserves analytics data while removing personally identifiable information.
+    
+    Returns:
+        Dictionary with anonymization results
+    """
+    try:
+        from .gdpr_service import GDPRService
+        service = GDPRService(request.user)
+        anonymization_results = service.delete_user_data_anonymized()
+        
+        return Response({
+            'success': True,
+            'message': 'User data anonymized successfully',
+            'data': anonymization_results,
+        })
+    except Exception as e:
+        logger.error("anonymize_user_data_failed", error=str(e))
+        return Response({
+            'success': False,
+            'error': str(e),
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class GDPRDataExportViewSet(APIView):
+    """Viewset for GDPR data export."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Export user data."""
+        try:
+            from .gdpr_service import GDPRService
+            service = GDPRService(request.user)
+            export_data = service.export_user_data()
+            # Flatten the response to provide top-level keys expected by clients
+            categories = export_data.get('data_categories', {})
+            user_info = {
+                'id': export_data.get('user_id'),
+                'email': export_data.get('email'),
+                'created_at': export_data.get('created_at'),
+                'last_login': export_data.get('last_login'),
+            }
+            response_data = {
+                'success': True,
+                'data': export_data,
+                'user': user_info,
+                'career_profile': categories.get('career_profile'),
+                'career_goals': categories.get('career_goals', []),
+                'career_learning': categories.get('learning_history', []),
+                'career_brain': categories.get('career_brain'),
+                'talent_scores': categories.get('talent_scores'),
+                'interview_sessions': categories.get('interview_sessions', []),
+                'user_skills': categories.get('user_skills', []),
+                'job_applications': categories.get('job_applications', []),
+                'export_date': export_data.get('export_date'),
+            }
+            return Response(response_data)
+        except Exception as e:
+            logger.error("export_user_data_failed", error=str(e))
+            return Response({'success': False, 'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class GDPRDataDeletionViewSet(APIView):
+    """Viewset for GDPR data deletion."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """Delete user data."""
+        try:
+            from .gdpr_service import GDPRService
+            service = GDPRService(request.user)
+            deletion_results = service.delete_user_data()
+            return Response({'success': True, 'message': 'User data deleted successfully', 'data': deletion_results})
+        except Exception as e:
+            logger.error("delete_user_data_failed", error=str(e))
+            return Response({'success': False, 'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class GDPRDataAnonymizationViewSet(APIView):
+    """Viewset for GDPR data anonymization."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """Anonymize user data."""
+        try:
+            from .gdpr_service import GDPRService
+            service = GDPRService(request.user)
+            anonymization_results = service.delete_user_data_anonymized()
+            return Response({'success': True, 'message': 'User data anonymized successfully', 'data': anonymization_results})
+        except Exception as e:
+            logger.error("anonymize_user_data_failed", error=str(e))
+            return Response({'success': False, 'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_plans(request):
+    """Public, read-only list of active subscription plans for the Pricing page.
+
+    GET /api/v1/core/plans/
+
+    Exposes only presentation-safe fields (no internal subscription data). This
+    is the marketing-facing counterpart to the admin-only /admin-api/plans/.
+    """
+    try:
+        from apps.core.models import SubscriptionPlan
+    except ImportError:
+        return Response({"success": True, "data": {"plans": []}})
+
+    plans = SubscriptionPlan.objects.filter(is_active=True).order_by("job_posting_limit")
+    data = [
+        {
+            "uuid": str(p.uuid),
+            "name": p.name,
+            "description": p.description,
+            "job_posting_limit": p.job_posting_limit,
+            "candidate_search_limit": p.candidate_search_limit,
+            "ai_features_enabled": p.ai_features_enabled,
+            "feature_flags": p.feature_flags or {},
+        }
+        for p in plans
+    ]
+    return Response({"success": True, "data": {"plans": data}})

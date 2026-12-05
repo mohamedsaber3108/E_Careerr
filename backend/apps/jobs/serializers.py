@@ -16,22 +16,48 @@ class CompanySerializer(serializers.ModelSerializer):
 
 
 class CompanyWriteSerializer(serializers.ModelSerializer):
+    slug = serializers.SlugField(required=False, allow_blank=True)
+
     class Meta:
         model = Company
         fields = ["name", "slug", "logo_url", "snippet", "about", "industry", "website", "is_active"]
 
-    def validate_name(self, value):
+    def validate(self, attrs):
         from apps.core.utils import make_unique_slug
-        if not self.instance:
-            self.initial_data["slug"] = make_unique_slug(Company, value)
-        return value
+        if not self.instance and not attrs.get("slug"):
+            attrs["slug"] = make_unique_slug(Company, attrs["name"])
+        return attrs
 
 
 class SourceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Source
-        fields = ["id", "uuid", "name", "slug", "url", "logo_url", "type", "is_active", "created_at"]
-        read_only_fields = ["id", "uuid", "created_at"]
+        fields = [
+            "id", "uuid", "name", "slug", "url", "logo_url", "type", "is_active", "created_at",
+            # §6 admin control plane: lifecycle/health fields so AdminSourcesManager
+            # can show real status instead of just is_active true/false.
+            "ats_platform", "lifecycle_state", "last_run_at", "last_run_status",
+            "jobs_found_last_run", "jobs_added_last_run", "error_count",
+            "consecutive_zero_yield_runs", "historical_average_jobs",
+            "last_success_at", "last_failure_at", "last_nonzero_at",
+            "adaptive_allowed", "max_jobs_per_run", "rate_limit_override",
+        ]
+        read_only_fields = [
+            "id", "uuid", "created_at", "lifecycle_state", "last_run_at",
+            "last_run_status", "jobs_found_last_run", "jobs_added_last_run",
+            "error_count", "consecutive_zero_yield_runs", "historical_average_jobs",
+            "last_success_at", "last_failure_at", "last_nonzero_at",
+        ]
+
+
+class PublicSourceSerializer(serializers.ModelSerializer):
+    """O19-11.4: what anyone may see about a source. Scraper health, run
+    counts, errors and rate limits stay with sources.manage (SourceSerializer)."""
+
+    class Meta:
+        model = Source
+        fields = ["id", "uuid", "name", "slug", "url", "logo_url", "type", "is_active"]
+        read_only_fields = fields
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -41,8 +67,32 @@ class TagSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "uuid", "slug", "created_at"]
 
 
+
+def _public_status(job) -> str:
+    """CAR-002: the stored `status` is written once by the first verification
+    pass (often "rejected") and never updated; visibility comes from
+    `quality_state`. Public payloads show a value derived from quality_state."""
+    return "active" if job.quality_state in Job.QUALITY_VISIBLE_STATES else "inactive"
+
+def _raw_source_url(serializer, obj):
+    """The raw listing URL (often a job board) only for sources.manage holders;
+    null for everyone else. Apply never uses it (O19-8.2: direct_apply_url)."""
+    from apps.core import rbac
+    request = serializer.context.get("request")
+    user = getattr(request, "user", None)
+    return obj.source_url if rbac.has_admin_permission(user, "sources.manage") else None
+
+
 class JobListSerializer(serializers.ModelSerializer):
     """Compact serializer for job list views."""
+    status = serializers.SerializerMethodField()
+    source_url = serializers.SerializerMethodField()
+
+    def get_source_url(self, obj):
+        return _raw_source_url(self, obj)
+
+    def get_status(self, obj):
+        return _public_status(obj)
 
     company_name = serializers.CharField(source="company.name", read_only=True)
     company_logo = serializers.CharField(source="company.logo_url", read_only=True)
@@ -54,8 +104,8 @@ class JobListSerializer(serializers.ModelSerializer):
     match_score = serializers.SerializerMethodField()
     salary_display = serializers.SerializerMethodField()
     posted_ago = serializers.SerializerMethodField()
-    employment_type = serializers.CharField(read_only=True)
-    legitimacy_score = serializers.FloatField(read_only=True)
+    employment_type = serializers.CharField(read_only=True, allow_null=True)
+    legitimacy_score = serializers.FloatField(read_only=True, allow_null=True)
 
     class Meta:
         model = Job
@@ -67,6 +117,7 @@ class JobListSerializer(serializers.ModelSerializer):
             "tags", "source_name", "source_logo", "source_url",
             "posted_at", "posted_ago", "deadline", "status", "is_saved",
             "match_score", "employment_type", "legitimacy_score",
+            "work_arrangement",
         ]
         read_only_fields = fields
 
@@ -117,22 +168,49 @@ class JobListSerializer(serializers.ModelSerializer):
 
 class JobDetailSerializer(serializers.ModelSerializer):
     """Full serializer for job detail view."""
+    status = serializers.SerializerMethodField()
+
+    def get_status(self, obj):
+        return _public_status(obj)
+
+    def get_also_on_sources(self, obj):
+        # Only active sources; filtered in Python so the view's prefetch is reused.
+        active = [s for s in obj.also_on_sources.all() if s.is_active]
+        return PublicSourceSerializer(active, many=True, context=self.context).data
 
     company = CompanySerializer(read_only=True)
-    source = SourceSerializer(read_only=True)
+    source = PublicSourceSerializer(read_only=True)  # O19-11.4: no scraper health on public jobs
     tags = TagSerializer(many=True, read_only=True)
-    also_on_sources = SourceSerializer(many=True, read_only=True)
+    also_on_sources = serializers.SerializerMethodField()
     is_saved = serializers.SerializerMethodField()
     match_score = serializers.SerializerMethodField()
     match_breakdown = serializers.SerializerMethodField()
     salary_display = serializers.SerializerMethodField()
     posted_ago = serializers.SerializerMethodField()
     similar_jobs = serializers.SerializerMethodField()
-    employment_type = serializers.CharField(read_only=True)
-    legitimacy_score = serializers.FloatField(read_only=True)
+    employment_type = serializers.CharField(read_only=True, allow_null=True)
+    legitimacy_score = serializers.FloatField(read_only=True, allow_null=True)
     legitimacy_flags = serializers.JSONField(read_only=True)
-    direct_apply_url = serializers.URLField(read_only=True)
+    # O19-8.2: the employer URL only when verified; never an unverified one.
+    direct_apply_url = serializers.URLField(source="public_apply_url", read_only=True, allow_null=True)
     apply_url_verified = serializers.BooleanField(read_only=True)
+    apply_url_checked_at = serializers.SerializerMethodField()
+
+    def get_apply_url_checked_at(self, obj):
+        """O19-8.2/8.4: the check date only for a verified employer URL; else null."""
+        return obj.apply_url_checked_at if obj.has_verified_direct_apply else None
+
+    custom_form_fields = serializers.SerializerMethodField()
+    # Judges PR 67 follow-up: the raw listing URL (often a job board) is not
+    # shown to visitors; only source managers see it. Apply uses the verified
+    # employer URL (direct_apply_url) and nothing else.
+    source_url = serializers.SerializerMethodField()
+
+    def get_source_url(self, obj):
+        return _raw_source_url(self, obj)
+
+    # O19-8.3: true only when E-Career itself takes the application.
+    on_platform_apply = serializers.BooleanField(source="offers_on_platform_apply", read_only=True)
 
     class Meta:
         model = Job
@@ -142,10 +220,12 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "industry", "experience_level", "description",
             "tags", "salary_min", "salary_max", "salary_currency", "salary_display",
             "source", "also_on_sources", "source_url", "direct_apply_url", "apply_url_verified",
+            "apply_url_checked_at",
             "posted_at", "posted_ago", "deadline", "status",
             "view_count", "click_count", "is_saved",
             "match_score", "match_breakdown", "similar_jobs",
             "employment_type", "legitimacy_score", "legitimacy_flags",
+            "custom_form_fields", "on_platform_apply", "work_arrangement",
             "created_at", "updated_at",
         ]
         read_only_fields = fields
@@ -212,26 +292,35 @@ class JobDetailSerializer(serializers.ModelSerializer):
 
     def get_similar_jobs(self, obj):
         """Get 5 similar jobs based on industry and tags"""
-        similar = Job.objects.filter(
-            status="active"
-        ).filter(
+        # visible() (quality_state), not the stale stored status (CAR-002).
+        similar = Job.objects.visible().filter(
             industry=obj.industry
         ).exclude(
             id=obj.id
         ).select_related(
             "company", "source"
         ).prefetch_related("tags")[:5]
-        
+
         return JobListSerializer(
             similar,
             many=True,
             context=self.context
         ).data
 
+    def get_custom_form_fields(self, obj):
+        """Get custom application form fields from linked employer posting."""
+        try:
+            if hasattr(obj, 'employer_posting') and obj.employer_posting:
+                return obj.employer_posting.custom_form_fields or []
+        except Exception:
+            pass
+        return []
+
 
 class JobWriteSerializer(serializers.ModelSerializer):
     """Serializer for creating/updating jobs (admin)."""
 
+    slug = serializers.SlugField(required=False, allow_blank=True)
     tag_ids = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, required=False
     )
@@ -246,14 +335,15 @@ class JobWriteSerializer(serializers.ModelSerializer):
             "industry", "experience_level", "description",
             "salary_min", "salary_max", "salary_currency",
             "source", "source_url", "posted_at", "deadline", "status",
+            "employment_type", "work_arrangement",
             "tag_ids", "also_on_source_ids",
         ]
 
-    def validate_title(self, value):
+    def validate(self, attrs):
         from apps.core.utils import make_unique_slug
-        if not self.instance:
-            self.initial_data["slug"] = make_unique_slug(Job, value)
-        return value
+        if not self.instance and not attrs.get("slug"):
+            attrs["slug"] = make_unique_slug(Job, attrs["title"])
+        return attrs
 
     def create(self, validated_data):
         tag_ids = validated_data.pop("tag_ids", [])

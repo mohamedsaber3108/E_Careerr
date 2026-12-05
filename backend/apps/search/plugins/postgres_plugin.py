@@ -136,7 +136,14 @@ class PostgresSearchPlugin(SearchPlugin):
             elif key == "company_name" and value:
                 qs = qs.filter(company__name__icontains=value)
             elif key == "trust_score" and value:
-                qs = qs.filter(legitimacy_score__gte=value)
+                if isinstance(value, tuple):
+                    low, high = value
+                    if low is not None:
+                        qs = qs.filter(legitimacy_score__gte=low)
+                    if high is not None:
+                        qs = qs.filter(legitimacy_score__lte=high)
+                else:
+                    qs = qs.filter(legitimacy_score__gte=value)
 
         return qs
 
@@ -174,7 +181,8 @@ class PostgresSearchPlugin(SearchPlugin):
             "salary_min": job.salary_min,
             "salary_max": job.salary_max,
             "salary_currency": job.salary_currency,
-            "direct_apply_url": job.direct_apply_url,
+            # O19-8.2: only a verified employer URL, never an unverified one.
+            "direct_apply_url": job.direct_apply_url if getattr(job, "apply_url_verified", False) else "",
             "source_url": job.source_url,
             "posted_at": str(job.posted_at) if job.posted_at else "",
             "trust_score": job.legitimacy_score,

@@ -6,6 +6,9 @@ and talent intelligence features.
 """
 
 import logging
+import uuid
+from datetime import timedelta
+from typing import Dict, Any
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -104,6 +107,39 @@ class CareerProfile(UUIDModel):
         help_text="User-provided LinkedIn export data"
     )
     
+    # Extracted CV fields (flat, for quick access and API responses)
+    skills = models.JSONField(
+        default=list,
+        help_text="Flat skill name list extracted from CV"
+    )
+    education = models.JSONField(
+        default=list,
+        help_text="Education entries [{degree, institution, year}]"
+    )
+    languages = models.JSONField(
+        default=list,
+        help_text="Languages spoken [{language, level}]"
+    )
+    certifications = models.JSONField(
+        default=list,
+        help_text="Professional certifications [{name, issuer, year}]"
+    )
+
+    # Privacy / discoverability
+    is_discoverable = models.BooleanField(
+        default=False,
+        help_text="If True, employers can find and add this user to talent pools"
+    )
+
+    # Job preferences
+    preferred_type = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text="full-time, part-time, contract, freelance"
+    )
+    email_alerts = models.BooleanField(default=True)
+    cv_uploaded_at = models.DateTimeField(null=True, blank=True)
+
     # Preferences
     alert_frequency = models.CharField(
         max_length=20,
@@ -118,7 +154,7 @@ class CareerProfile(UUIDModel):
         default=0.6,
         help_text="Only alert for jobs scoring above this threshold (0-1)"
     )
-    
+
     # Metadata
     completeness_score = models.FloatField(
         default=0.0,
@@ -134,53 +170,59 @@ class CareerProfile(UUIDModel):
     
     def __str__(self):
         return f"Career Profile: {self.user.email}"
-    
+
+    # Compatibility properties for code that uses UserProfile field names
+    @property
+    def desired_roles(self):
+        return [r.get('role', r) if isinstance(r, dict) else r for r in self.target_roles]
+
+    @desired_roles.setter
+    def desired_roles(self, value):
+        self.target_roles = [{'role': v, 'priority': 'medium'} if isinstance(v, str) else v for v in (value or [])]
+
+    @property
+    def desired_locations(self):
+        return [loc.get('city', loc) if isinstance(loc, dict) else loc for loc in self.target_locations]
+
+    @desired_locations.setter
+    def desired_locations(self, value):
+        self.target_locations = [{'city': v, 'country': ''} if isinstance(v, str) else v for v in (value or [])]
+
+    @property
+    def min_salary(self):
+        return int(self.target_salary_min) if self.target_salary_min else None
+
+    @min_salary.setter
+    def min_salary(self, value):
+        from decimal import Decimal
+        self.target_salary_min = Decimal(str(value)) if value else None
+
+    @property
+    def salary_currency(self):
+        return self.target_salary_currency
+
+    @salary_currency.setter
+    def salary_currency(self, value):
+        self.target_salary_currency = value or 'EGP'
+
+    @property
+    def cv_file_url(self):
+        return self.cv_file.url if self.cv_file else None
+
     def save(self, *args, **kwargs):
-        # Update last_active_at on save
         self.last_active_at = timezone.now()
         super().save(*args, **kwargs)
     
     def update_completeness(self):
         """
         Calculate and update profile completeness score.
-        
-        Each field contributes a percentage to the completeness_score.
-        Returns a list of missing/incomplete fields for UI prompts.
+        Delegates to the canonical completeness_calculator.
         """
-        fields = {
-            'target_roles': 10,
-            'target_locations': 10,
-            'target_salary_min': 10,
-            'open_to_remote': 5,
-            'experience_years': 10,
-            'current_role': 5,
-            'current_company': 5,
-            'github_username': 10,
-            'portfolio_url': 5,
-            'alert_frequency': 5,
-            'min_match_score': 5,
-            'cv_parsed_data': 20,
-        }
-        
-        total_score = 0
-        missing_fields = []
-        
-        for field, weight in fields.items():
-            value = getattr(self, field, None)
-            if value is None or (isinstance(value, (str, list, dict)) and not value):
-                missing_fields.append(field)
-            else:
-                total_score += weight
-        
-        self.completeness_score = total_score / 100.0
+        from apps.career.completeness_calculator import calculate_profile_completeness
+        result = calculate_profile_completeness(self)
+        self.completeness_score = result['score'] / 100.0
         self.save(update_fields=['completeness_score'])
-        
-        return {
-            'score': self.completeness_score,
-            'missing_fields': missing_fields,
-            'total_fields': len(fields),
-            'completed_fields': len(fields) - len(missing_fields)
-        }
+        return result
     
     def get_profile_text(self):
         """
@@ -441,7 +483,7 @@ class InterviewSession(UUIDModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='interview_sessions',
+        related_name='career_interview_sessions',
         db_index=True
     )
     
@@ -769,6 +811,31 @@ class CareerBrain(UUIDModel):
         else:
             return 'lead'
     
+    def _truncate_to_tokens(self, text: str, max_tokens: int) -> str:
+        """
+        Truncate text to approximately max_tokens.
+
+        Uses a simple word-count approximation: ~4 characters per token.
+
+        Args:
+            text: The text to truncate
+            max_tokens: Maximum number of tokens allowed
+
+        Returns:
+            Truncated text that fits within the token budget
+        """
+        if not text:
+            return text
+        max_chars = max_tokens * 4
+        if len(text) <= max_chars:
+            return text
+        # Truncate at the character limit, then back up to the last complete word
+        truncated = text[:max_chars]
+        last_space = truncated.rfind(' ')
+        if last_space > 0:
+            truncated = truncated[:last_space]
+        return truncated + '...'
+
     def _calculate_confidence(self) -> float:
         """Calculate confidence score based on data completeness."""
         score = 0.0
@@ -805,3 +872,416 @@ class CareerBrain(UUIDModel):
             weight += 0.15
         
         return round(score / max(weight, 0.01), 3)
+
+
+# ============================================================================
+# Goal Setting Models
+# ============================================================================
+
+
+class CareerGoal(UUIDModel):
+    """
+    User career goal with timeline and tracking.
+    
+    Goals can be:
+    - Role-based (e.g., "Senior Developer")
+    - Skill-based (e.g., "Learn Machine Learning")
+    - Salary-based (e.g., "$100k+")
+    - Company-based (e.g., "Work at Google")
+    """
+    
+    PRIORITY_CHOICES = [
+        ('low', 'Low Priority'),
+        ('medium', 'Medium Priority'),
+        ('high', 'High Priority'),
+        ('critical', 'Critical'),
+    ]
+    
+    STATUS_CHOICES = [
+        ('active', 'Active'),
+        ('in_progress', 'In Progress'),
+        ('paused', 'Paused'),
+        ('completed', 'Completed'),
+        ('archived', 'Archived'),
+    ]
+    
+    TYPE_CHOICES = [
+        ('role', 'Role Goal'),
+        ('skill', 'Skill Goal'),
+        ('salary', 'Salary Goal'),
+        ('company', 'Company Goal'),
+        ('learning', 'Learning Goal'),
+        ('certification', 'Certification Goal'),
+    ]
+    
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='career_goals',
+        db_index=True
+    )
+    
+    # Goal definition
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    goal_type = models.CharField(
+        max_length=20,
+        choices=TYPE_CHOICES,
+        default='role',
+        db_index=True
+    )
+    
+    # Specific goal data
+    target_role = models.CharField(max_length=200, blank=True)
+    target_skill = models.CharField(max_length=200, blank=True)
+    target_salary_min = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+    target_company = models.CharField(max_length=200, blank=True)
+    target_certification = models.CharField(max_length=200, blank=True)
+    
+    # Timeline
+    target_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    # Progress tracking
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='active',
+        db_index=True
+    )
+    priority = models.CharField(
+        max_length=20,
+        choices=PRIORITY_CHOICES,
+        default='medium',
+        db_index=True
+    )
+    progress = models.IntegerField(
+        default=0,
+        help_text="Progress percentage (0-100)"
+    )
+    
+    # Milestones
+    milestones = models.JSONField(
+        default=list,
+        help_text="[{title, due_date, completed}]"
+    )
+    
+    # Metadata
+    completed_at = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        db_table = "career_goal"
+        ordering = ["-created_at"]
+        verbose_name = "Career Goal"
+        verbose_name_plural = "Career Goals"
+    
+    def __str__(self):
+        return f"Goal: {self.title} ({self.status})"
+    
+    def save(self, *args, **kwargs):
+        # Update status based on progress
+        if self.progress >= 100 and self.status != 'completed':
+            self.status = 'completed'
+            from django.utils import timezone
+            self.completed_at = timezone.now()
+        super().save(*args, **kwargs)
+    
+    def add_milestone(self, title: str, due_date=None) -> Dict[str, Any]:
+        """Add a new milestone to the goal."""
+        from django.utils import timezone
+        
+        milestone = {
+            'id': str(uuid.uuid4())[:8],
+            'title': title,
+            'due_date': due_date.isoformat() if due_date else None,
+            'completed': False,
+            'created_at': timezone.now().isoformat(),
+        }
+        
+        self.milestones.append(milestone)
+        self.save(update_fields=['milestones'])
+        
+        return milestone
+    
+    def complete_milestone(self, milestone_id: str) -> bool:
+        """Mark a milestone as completed."""
+        for milestone in self.milestones:
+            if milestone.get('id') == milestone_id:
+                milestone['completed'] = True
+                milestone['completed_at'] = timezone.now().isoformat()
+                self.save(update_fields=['milestones'])
+                return True
+        return False
+
+
+class CareerGoalAction(UUIDModel):
+    """
+    Action item for a career goal.
+    
+    Represents specific steps to achieve a goal.
+    """
+    
+    PRIORITY_CHOICES = [
+        ('low', 'Low'),
+        ('medium', 'Medium'),
+        ('high', 'High'),
+    ]
+    
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+    ]
+    
+    goal = models.ForeignKey(
+        CareerGoal,
+        on_delete=models.CASCADE,
+        related_name='actions',
+        db_index=True
+    )
+    
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    
+    priority = models.CharField(
+        max_length=20,
+        choices=PRIORITY_CHOICES,
+        default='medium',
+        db_index=True
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending',
+        db_index=True
+    )
+    
+    due_date = models.DateField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    
+    # Context
+    category = models.CharField(
+        max_length=50,
+        blank=True,
+        help_text="e.g., learning, networking, application"
+    )
+    
+    class Meta:
+        db_table = "career_goal_action"
+        ordering = ["due_date", "-created_at"]
+        verbose_name = "Goal Action"
+        verbose_name_plural = "Goal Actions"
+    
+    def __str__(self):
+        return f"Action: {self.title}"
+    
+    def save(self, *args, **kwargs):
+        if self.status == 'completed' and not self.completed_at:
+            from django.utils import timezone
+            self.completed_at = timezone.now()
+        super().save(*args, **kwargs)
+
+
+class OnboardingProgress(UUIDModel):
+    """
+    Track user onboarding completion status.
+    
+    Stores which onboarding steps a user has completed and relevant
+    choices made during onboarding (career stage, primary interest, etc.)
+    """
+    
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='onboarding_progress',
+        db_index=True
+    )
+    
+    # Steps completed (list of step identifiers)
+    steps_completed = models.JSONField(
+        default=list,
+        help_text="List of completed step IDs: ['role', 'basic_info', 'career_stage', 'cv_upload', 'preferences', 'goals']"
+    )
+    
+    # Onboarding data captured
+    career_stage = models.CharField(
+        max_length=50,
+        blank=True,
+        choices=[
+            ('student', 'Student'),
+            ('junior', 'Junior (0-2 years)'),
+            ('mid', 'Mid-level (3-5 years)'),
+            ('senior', 'Senior (6-10 years)'),
+            ('exec', 'Executive (10+ years)'),
+            ('career_change', 'Career Change'),
+        ],
+        help_text="Career stage selected during onboarding"
+    )
+    
+    primary_interest = models.CharField(
+        max_length=50,
+        blank=True,
+        choices=[
+            ('find_job', 'Find a Job'),
+            ('explore', 'Explore Opportunities'),
+            ('improve_skills', 'Improve Skills'),
+            ('prepare_interviews', 'Prepare for Interviews'),
+        ],
+        help_text="Primary reason for using the platform"
+    )
+    
+    # Timestamps
+    completed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When user completed full onboarding"
+    )
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        db_table = "career_onboarding_progress"
+        verbose_name = "Onboarding Progress"
+        verbose_name_plural = "Onboarding Progress"
+    
+    def __str__(self):
+        return f"{self.user.email} - {len(self.steps_completed)}/6 steps"
+    
+    @property
+    def is_complete(self) -> bool:
+        """Check if all onboarding steps are completed."""
+        required_steps = {'role', 'basic_info', 'career_stage', 'preferences'}
+        completed_set = set(self.steps_completed)
+        return required_steps.issubset(completed_set)
+    
+    def mark_step_complete(self, step_id: str) -> None:
+        """Mark a step as completed."""
+        if step_id not in self.steps_completed:
+            self.steps_completed.append(step_id)
+            
+            # Auto-complete onboarding if all required steps done
+            if self.is_complete and not self.completed_at:
+                self.completed_at = timezone.now()
+            
+            self.save()
+
+
+class CoverLetter(UUIDModel):
+    """
+    Generated cover letters for job applications.
+    
+    Stores AI-generated cover letters tailored to specific jobs,
+    allowing users to refine and reuse them.
+    """
+    
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='cover_letters',
+        db_index=True
+    )
+    
+    job = models.ForeignKey(
+        'jobs.Job',
+        on_delete=models.CASCADE,
+        related_name='cover_letters',
+        db_index=True
+    )
+    
+    content = models.TextField(
+        help_text="Cover letter text"
+    )
+    
+    version = models.IntegerField(
+        default=1,
+        help_text="Version number if user regenerates"
+    )
+    
+    tone = models.CharField(
+        max_length=20,
+        default='professional',
+        choices=[
+            ('professional', 'Professional'),
+            ('enthusiastic', 'Enthusiastic'),
+            ('formal', 'Formal'),
+        ]
+    )
+    
+    confidence = models.FloatField(
+        default=0.0,
+        help_text="AI confidence score (0-1)"
+    )
+    
+    word_count = models.IntegerField(
+        default=0
+    )
+    
+    is_edited = models.BooleanField(
+        default=False,
+        help_text="User manually edited this version"
+    )
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        db_table = "career_cover_letter"
+        ordering = ["-created_at"]
+        verbose_name = "Cover Letter"
+        verbose_name_plural = "Cover Letters"
+        indexes = [
+            models.Index(fields=['user', 'job']),
+            models.Index(fields=['-created_at']),
+        ]
+    
+    def __str__(self):
+        return f"Cover Letter: {self.user.email} → {self.job.title} (v{self.version})"
+
+
+class LearningResource(models.Model):
+    """Catalog of learning resources for skill gap recommendations."""
+
+    PLATFORM_CHOICES = [
+        ('coursera', 'Coursera'),
+        ('udemy', 'Udemy'),
+        ('edx', 'edX'),
+        ('youtube', 'YouTube'),
+        ('linkedin_learning', 'LinkedIn Learning'),
+        ('pluralsight', 'Pluralsight'),
+        ('other', 'Other'),
+    ]
+
+    DIFFICULTY_CHOICES = [
+        ('beginner', 'Beginner'),
+        ('intermediate', 'Intermediate'),
+        ('advanced', 'Advanced'),
+    ]
+
+    title = models.CharField(max_length=300)
+    url = models.URLField(max_length=500)
+    platform = models.CharField(max_length=20, choices=PLATFORM_CHOICES)
+    skill_tags = models.JSONField(default=list, help_text="List of skill name strings")
+    difficulty_level = models.CharField(max_length=15, choices=DIFFICULTY_CHOICES)
+    duration_hours = models.FloatField(null=True, blank=True)
+    is_free = models.BooleanField(default=False)
+    rating = models.DecimalField(max_digits=2, decimal_places=1, null=True, blank=True)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "career_learning_resource"
+        ordering = ["-rating", "title"]
+        verbose_name = "Learning Resource"
+        verbose_name_plural = "Learning Resources"
+
+    def __str__(self):
+        return f"{self.title} ({self.platform})"

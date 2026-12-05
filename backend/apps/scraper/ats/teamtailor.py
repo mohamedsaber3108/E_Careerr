@@ -1,5 +1,7 @@
 """Teamtailor JSON API scraper."""
 import requests
+
+from apps.scraper import politeness
 from typing import List, Dict
 from .base import BaseATSScraper
 
@@ -39,7 +41,7 @@ class TeamtailorScraper(BaseATSScraper):
                     'page[size]': page_size,
                 }
                 
-                response = requests.get(self.JOBS_URL, params=params, timeout=15)
+                response = politeness.call(requests.get, self.JOBS_URL, params=params, timeout=15)
                 response.raise_for_status()
                 
                 data = response.json()
@@ -84,7 +86,8 @@ class TeamtailorScraper(BaseATSScraper):
         salary_info = attributes.get('salary', {})
         salary_min = salary_info.get('min') if isinstance(salary_info, dict) else None
         salary_max = salary_info.get('max') if isinstance(salary_info, dict) else None
-        salary_currency = salary_info.get('currency', 'USD') if isinstance(salary_info, dict) else 'USD'
+        # Never invent a currency Teamtailor didn't actually report.
+        salary_currency = salary_info.get('currency') if isinstance(salary_info, dict) else None
         
         # Get department
         department = attributes.get('department', {})

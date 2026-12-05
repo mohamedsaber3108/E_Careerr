@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 
 const filters = [
   { icon: Wifi, en: "Remote Jobs", ar: "وظائف عن بعد", query: "locationType=remote" },
-  { icon: GraduationCap, en: "Internships", ar: "تدريب", query: "experienceLevel=entry" },
+  { icon: GraduationCap, en: "Internships", ar: "تدريب", query: "employmentType=internship" },
   { icon: Rocket, en: "Entry Level", ar: "مبتدئ", query: "experienceLevel=entry" },
   { icon: Laptop, en: "Tech", ar: "تكنولوجيا", query: "industry=technology" },
   { icon: Megaphone, en: "Marketing", ar: "تسويق", query: "industry=marketing" },
@@ -25,8 +25,8 @@ export function QuickFilters() {
       <div className="container py-5">
         <ScrollReveal>
           <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
-            <span className="text-caption text-muted-foreground whitespace-nowrap shrink-0">
-              {isAr ? "فلتر سريع:" : "Quick filter:"}
+            <span className="eyebrow-mono whitespace-nowrap shrink-0">
+              {isAr ? "فلتر سريع" : "QUICK FILTER"}
             </span>
             {filters.map((f, i) => (
               <motion.div

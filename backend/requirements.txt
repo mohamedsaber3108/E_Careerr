@@ -16,8 +16,9 @@ factory-boy==3.3.0
 psycopg2-binary==2.9.9
 
 # Job scraping
-jobspy==0.31.0
-requests==2.31.0
+croniter==2.0.1
+python-jobspy==1.2.0  # PyPI name is python-jobspy (import name: jobspy) - the plain "jobspy" package on PyPI is an unrelated Redis job-queue library
+requests==2.32.3
 httpx==0.27.0
 beautifulsoup4==4.12.3
 fake-useragent==1.4.0
@@ -25,6 +26,7 @@ fake-useragent==1.4.0
 # Task queue
 celery==5.3.4
 redis==5.0.1
+django-redis==5.4.0  # cache backend in config/settings/base.py (finding R2; live has it installed by hand)
 django-celery-beat==2.5.0
 
 # WebSocket support
@@ -39,7 +41,80 @@ django-encrypted-model-fields==0.6.5
 # AWS Bedrock
 boto3==1.34.0
 
+# AI Agent Framework
+pydantic-ai-slim==2.35.3
+mcp==1.9.0
+
+# CPU-only torch (T-CPU-01): install requirements/torch-cpu.txt FIRST.
+# docling, easyocr, sentence-transformers and bertopic use torch. PyPI has no
+# "+cpu" build, so these two lines fail on purpose if that step was skipped,
+# instead of silently pulling the GPU build with nvidia-* and triton.
+torch==2.13.0+cpu
+torchvision==0.28.0+cpu
+
+# Document Processing
+docling==2.31.0
+pdfplumber==0.11.0
+python-docx==1.1.2
+easyocr==1.7.2
+pdf2image==1.17.0
+xhtml2pdf==0.2.16
+
+# Email Verification
+email-validator==2.3.0
+disposable-email-domains==0.0.103
+
+# Skills Intelligence
+bertopic==0.16.4
+
+# Scraping Enhancement
+# scrapling==0.4.15  # disabled: lxml>=6.1.1 conflicts with docling's lxml<6.0.0
+
+# Structured Logging
+structlog==24.1.0
+
+# ESCO Embedding Matching (Phase 2)
+sentence-transformers==3.0.1
+numpy>=1.24.0
+
+# Web Extraction (Phase 3)
+# crawl4ai==0.3.7  # disabled: requires litellm==1.48.0 unavailable on Python 3.10
+
+# Research Engine (Phase 3)
+# gpt-researcher==0.9.1  # disabled: heavy deps, graceful fallback in research_engine.py
+
+# Workflow Orchestration (Phase 3 - optional)
+# prefect==3.0.0  # disabled: not imported anywhere yet
+
+# Change Detection Client (Phase 2)
+# changedetection.io is self-hosted Docker, no pip package needed
+
+# Malware Scanning — REQUIRED for CV/document upload scanning to actually
+# run (apps/core/upload_security.py). A ClamAV daemon must also be reachable
+# (see CLAMAV_HOST/CLAMAV_PORT/CLAMAV_SOCKET in .env — docker-compose.yml
+# provisions a `clamav` sidecar on port 3310). If this package is missing OR
+# the daemon is unreachable, CLAMAV_FAIL_CLOSED (default True) makes EVERY
+# upload reject rather than silently skip scanning — verify this installs
+# successfully in your deployment target before going live; confirmed in
+# this pass that it is NOT currently installed in this dev sandbox despite
+# being pinned here (`import pyclamd` raises ModuleNotFoundError), which is
+# exactly the silent-degradation risk this comment flags. Check via
+# `manage.py` admin-api system-health endpoint, which now reports this.
+pyclamd==0.4.0
+
 # Admin Dashboard
 django-unfold==0.40.0
 django-import-export==4.1.1
 tablib[html,ods,xls,xlsx,yaml]
+
+# ── Packages that were only in requirements/base.txt (finding R1) ───────────
+# The Dockerfile installs only this file, so these were missing from any
+# Docker build although the code imports them (search, admin exports, Sentry,
+# scraper browser runner, ML ranking). Same pins as requirements/base.txt.
+typesense==0.21.0
+openpyxl==3.1.5
+sentry-sdk==2.13.0
+scipy==1.15.3
+scikit-learn==1.7.2
+websockets==12.0
+playwright==1.45.0

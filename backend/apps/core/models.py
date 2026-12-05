@@ -556,3 +556,199 @@ class PortfolioAnalysis(UUIDModel):
     
     def __str__(self):
         return f"Portfolio: {self.url} ({self.status})"
+
+
+# ============================================================================
+# Packages / Entitlements (Phase 7b.2)
+# ============================================================================
+
+class SubscriptionPlan(UUIDModel):
+    """
+    Defines what a plan unlocks — feature flags, limits, AI access.
+    No payment/billing fields: pure entitlement bookkeeping.
+    """
+
+    name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+    feature_flags = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=(
+            "Feature gating map {feature_key: bool}. An explicit False disables "
+            "that feature for the plan; unset keys stay enabled (so new features "
+            "aren't silently locked out). A legacy list of enabled keys is still "
+            "honored for backward compatibility."
+        ),
+    )
+    job_posting_limit = models.IntegerField(
+        default=5,
+        help_text="Max active job postings. 0 = unlimited.",
+    )
+    candidate_search_limit = models.IntegerField(
+        default=50,
+        help_text="Max candidate discoveries per month. 0 = unlimited.",
+    )
+    seat_limit = models.IntegerField(
+        default=0,
+        help_text="Max active team seats for a company on this plan. 0 = unlimited.",
+    )
+    ai_features_enabled = models.BooleanField(
+        default=False,
+        help_text="Whether AI-powered features (ranking, matching) are available",
+    )
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "core_subscription_plan"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class CompanySubscription(UUIDModel):
+    """
+    Links a Company to a SubscriptionPlan with a status lifecycle.
+    """
+
+    STATUS_CHOICES = [
+        ("trial", "Trial"),
+        ("active", "Active"),
+        ("suspended", "Suspended"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    company = models.ForeignKey(
+        "jobs.Company",
+        on_delete=models.CASCADE,
+        related_name="subscriptions",
+    )
+    plan = models.ForeignKey(
+        SubscriptionPlan,
+        on_delete=models.PROTECT,
+        related_name="subscriptions",
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="trial")
+    started_at = models.DateTimeField(default=timezone.now)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        db_table = "core_company_subscription"
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"{self.company} — {self.plan.name} ({self.status})"
+
+
+class UserSubscription(UUIDModel):
+    """
+    Links an individual User to a SubscriptionPlan with a status lifecycle.
+
+    Deliberately mirrors CompanySubscription field-for-field so the entitlement
+    engine treats an individual and an organization as the SAME kind of subject
+    (one plan definition, one gating path) — the only difference is which column
+    the subscription hangs off. This keeps the entitlement logic unified instead
+    of forking into a parallel individual-only code path.
+    """
+
+    STATUS_CHOICES = CompanySubscription.STATUS_CHOICES
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="subscriptions",
+    )
+    plan = models.ForeignKey(
+        SubscriptionPlan,
+        on_delete=models.PROTECT,
+        related_name="user_subscriptions",
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="trial")
+    started_at = models.DateTimeField(default=timezone.now)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        db_table = "core_user_subscription"
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"{self.user} — {self.plan.name} ({self.status})"
+
+
+class AdminRoleAssignment(models.Model):
+    """A-01: one admin role (bundle in apps/core/rbac.py) given to one user.
+
+    role="admin" users and superusers hold their bundle without a row; rows
+    are for every other role. Unique per user and role.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_roles"
+    )
+    role = models.CharField(max_length=40, db_index=True)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="admin_roles_granted",
+    )
+    reason = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "core_admin_role_assignment"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "role"], name="core_admin_role_unique_user_role"),
+        ]
+        ordering = ["user_id", "role"]
+
+    def __str__(self):
+        return f"{self.user_id}: {self.role}"
+
+
+class AuditQuerySet(models.QuerySet):
+    """CAR-ADM-03: audit rows are insert-only; bulk update and delete are refused."""
+
+    def update(self, **kwargs):
+        raise PermissionError("AuditEvent rows cannot be updated")
+
+    def delete(self):
+        raise PermissionError("AuditEvent rows cannot be deleted")
+
+
+class AuditEvent(models.Model):
+    """One admin action or denied attempt (apps/core/audit.py). Insert-only."""
+
+    RESULT_CHOICES = [("allowed", "Allowed"), ("denied", "Denied"), ("error", "Error")]
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="audit_events",
+    )
+    actor_email = models.CharField(max_length=254, blank=True)
+    action = models.CharField(max_length=120, db_index=True)
+    target = models.CharField(max_length=300, blank=True)
+    method = models.CharField(max_length=10, blank=True)
+    path = models.CharField(max_length=500, blank=True)
+    status_code = models.PositiveSmallIntegerField(null=True, blank=True)
+    result = models.CharField(max_length=10, choices=RESULT_CHOICES, db_index=True)
+    ip = models.CharField(max_length=45, blank=True)
+    reason = models.CharField(max_length=500, blank=True)
+    before = models.JSONField(null=True, blank=True)
+    after = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    objects = AuditQuerySet.as_manager()
+
+    class Meta:
+        db_table = "core_audit_event"
+        ordering = ["-created_at", "-id"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise PermissionError("AuditEvent rows cannot be updated")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("AuditEvent rows cannot be deleted")
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.actor_email} {self.action} ({self.result})"

@@ -12,6 +12,9 @@ export interface AdminStats {
   total_views: number;
   total_users: number;
   jobs_this_week: number;
+  /** O19-8.2 audit: jobs on the public list, and those with a verified employer apply URL. */
+  listed_jobs?: number;
+  listed_verified_apply?: number;
 }
 
 export interface AdminCharts {
@@ -176,7 +179,58 @@ export async function adminDeleteMedia(uuid: string) {
   return apiRequest<void>(`/admin-api/media/${uuid}/`, { method: "DELETE" });
 }
 
-// ── CSV Import (stub — backend endpoint to be added post-MVP) ─────────────────
-export async function adminCsvImport(_file: File) {
-  return { imported: 0, skipped: 0, total: 0, errors: ["CSV import endpoint not yet implemented."] };
+// ── CSV Import ───────────────────────────────────────────────────────────────
+export async function adminCsvImport(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiRequest<{ imported: number; skipped: number; total: number; errors: string[] }>(
+    "/admin-api/csv-import/",
+    { method: "POST", formData },
+  );
+}
+
+// ── Decision-support alerts (backend-ready, was unused) ───────────────────────
+// GET /admin-api/alerts/ — DecisionSupportAlertsView aggregates live ops alerts:
+// AI cost spikes, stale scraper sources, cache failure, missing Celery workers,
+// overdue GDPR deletions.
+export interface AdminAlert {
+  id?: string;
+  severity: "critical" | "warning" | "info" | string;
+  category?: string;
+  title?: string;
+  message: string;
+  detail?: string;
+  created_at?: string;
+}
+
+export async function fetchAdminAlerts(): Promise<AdminAlert[]> {
+  const data = await apiRequest<any>("/admin-api/alerts/");
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.alerts)) return data.alerts;
+  if (Array.isArray(data?.results)) return data.results;
+  return [];
+}
+
+// ── Scraper source control (backend-ready, was unused) ────────────────────────
+// POST /admin-api/sources/{source_uuid}/control/ — start | stop | pause | run_now
+export type SourceControlAction = "start" | "stop" | "pause" | "run_now" | "rediscover";
+
+export interface SourceControlResponse {
+  detail?: string;
+  message?: string;
+  source_uuid?: string;
+  is_active?: boolean;
+  rediscover?: {
+    verdict: "ACTIVE" | "MIGRATED" | "INVALID";
+    reason: string;
+    new_provider: string | null;
+    job_count: number;
+  };
+}
+
+export async function controlSource(sourceUuid: string, action: SourceControlAction) {
+  return apiRequest<SourceControlResponse>(
+    `/admin-api/sources/${sourceUuid}/control/`,
+    { method: "POST", body: { action } },
+  );
 }

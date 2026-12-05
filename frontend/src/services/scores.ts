@@ -2,7 +2,7 @@
  * Scores service for talent scoring and career intelligence
  */
 
-import api from './api';
+import { apiRequest } from './client';
 
 // Types
 export interface ScoreBreakdown {
@@ -116,74 +116,46 @@ export interface AllScoresWithActions {
 
 // Scores API functions
 export const scoresApi = {
-  /**
-   * Get all talent scores for the authenticated user
-   */
-  getScores: async (): Promise<{ success: boolean; data: TalentScore }> => {
-    const response = await api.get('/career/scores/');
-    return response.data;
+  getScores: async (): Promise<TalentScore> => {
+    return apiRequest<TalentScore>('/career/scores/');
   },
 
-  /**
-   * Get detailed breakdown for a specific score dimension
-   */
-  getScoreBreakdown: async (dimension: string): Promise<{ success: boolean; data: ScoreBreakdown }> => {
-    const response = await api.get(`/career/scores/breakdown/${dimension}/`);
-    return response.data;
+  getScoreBreakdown: async (dimension: string): Promise<ScoreBreakdown> => {
+    return apiRequest<ScoreBreakdown>(`/career/scores/breakdown/${dimension}/`);
   },
 
-  /**
-   * Get score trends over time
-   */
-  getScoreTrends: async (): Promise<{ success: boolean; data: ScoreTrendsResponse }> => {
-    const response = await api.get('/career/scores/trends/');
-    return response.data;
+  getScoreTrends: async (): Promise<ScoreTrendsResponse> => {
+    return apiRequest<ScoreTrendsResponse>('/career/scores/trends/');
   },
 
-  /**
-   * Trigger recalculation of all talent scores
-   */
   recalculateScores: async (): Promise<{ success: boolean; message: string }> => {
-    const response = await api.post('/career/scores/recalculate/');
-    return response.data;
+    return apiRequest<{ success: boolean; message: string }>('/career/scores/recalculate/', {
+      method: 'POST'
+    });
   },
 
-  /**
-   * Get all scores with recommended actions
-   */
-  getAllScoresWithActions: async (): Promise<{ success: boolean; data: AllScoresWithActions }> => {
-    const response = await api.get('/career/scores/with-actions/');
-    return response.data;
+  getAllScoresWithActions: async (): Promise<AllScoresWithActions> => {
+    return apiRequest<AllScoresWithActions>('/career/scores/with-actions/');
   },
 
-  /**
-   * Get composite career score
-   */
   getCompositeScore: async (): Promise<{ overall_score: number; overall_grade: string; dimensions: { [key: string]: number } }> => {
-    const response = await api.get('/career/scores/');
-    if (response.data.success) {
-      const data = response.data.data;
-      return {
-        overall_score: data.overall_score,
-        overall_grade: calculateGrade(data.overall_score),
-        dimensions: {
-          skill_score: data.skill_score,
-          experience_score: data.experience_score,
-          education_score: data.education_score,
-          portfolio_score: data.portfolio_score,
-          interview_score: data.interview_score,
-          growth_score: data.growth_score,
-          communication_score: data.communication_score,
-        },
-      };
-    }
-    throw new Error('Failed to get composite score');
+    const data = await apiRequest<TalentScore>('/career/scores/');
+    return {
+      overall_score: data.overall_score,
+      overall_grade: calculateGrade(data.overall_score),
+      dimensions: {
+        skill_score: data.skill_score,
+        experience_score: data.experience_score,
+        education_score: data.education_score,
+        portfolio_score: data.portfolio_score,
+        interview_score: data.interview_score,
+        growth_score: data.growth_score,
+        communication_score: data.communication_score,
+      },
+    };
   },
 };
 
-/**
- * Calculate letter grade from score
- */
 export const calculateGrade = (score: number): string => {
   if (score >= 0.8) return 'A';
   if (score >= 0.65) return 'B';
@@ -192,30 +164,51 @@ export const calculateGrade = (score: number): string => {
   return 'F';
 };
 
-/**
- * Get color for grade
- */
 export const getGradeColor = (grade: string): string => {
   const colors: { [key: string]: string } = {
-    A: '#10b981', // emerald-500
-    B: '#3b82f6', // blue-500
-    C: '#f59e0b', // amber-500
-    D: '#f97316', // orange-500
-    F: '#ef4444', // red-500
+    A: '#10b981',   // emerald
+    B: '#2dd4bf',   // teal-green (was blue #3b82f6) — on-brand, distinct from A
+    C: '#f59e0b',   // amber
+    D: '#f97316',   // orange
+    F: '#ef4444',   // red
   };
-  return colors[grade] || '#6b7280'; // gray-500
+  return colors[grade] || '#6b7280';
 };
 
-/**
- * Get trend color
- */
 export const getTrendColor = (trend: string): string => {
   const colors: { [key: string]: string } = {
-    improving: '#10b981', // emerald-500
-    stable: '#6b7280', // gray-500
-    declining: '#ef4444', // red-500
+    improving: '#10b981',
+    stable: '#6b7280',
+    declining: '#ef4444',
   };
   return colors[trend] || '#6b7280';
+};
+
+// ── Token-based variants (theme-aware; prefer these in UI) ──────────────────
+// Return Tailwind semantic-token classes instead of raw hex so grades/trends
+// adapt across light/dark/night.
+export const gradeToken = (grade: string): { text: string; bg: string; border: string } => {
+  switch (grade) {
+    case 'A': return { text: 'text-success', bg: 'bg-success/10', border: 'border-success/30' };
+    case 'B': return { text: 'text-info', bg: 'bg-info/10', border: 'border-info/30' };
+    case 'C': return { text: 'text-warning-foreground', bg: 'bg-warning/10', border: 'border-warning/30' };
+    case 'D': return { text: 'text-signal', bg: 'bg-signal/10', border: 'border-signal/30' };
+    default: return { text: 'text-destructive', bg: 'bg-destructive/10', border: 'border-destructive/30' };
+  }
+};
+
+export const trendTokenText = (trend: string): string => {
+  if (trend === 'improving') return 'text-success';
+  if (trend === 'declining') return 'text-destructive';
+  return 'text-muted-foreground';
+};
+
+export const priorityToken = (priority: string): { text: string; bg: string } => {
+  switch (priority) {
+    case 'high': return { text: 'text-destructive', bg: 'bg-destructive/10' };
+    case 'medium': return { text: 'text-warning-foreground', bg: 'bg-warning/10' };
+    default: return { text: 'text-info', bg: 'bg-info/10' };
+  }
 };
 
 export default scoresApi;

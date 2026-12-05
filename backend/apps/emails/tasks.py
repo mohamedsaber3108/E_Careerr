@@ -15,6 +15,13 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
+
+def _site() -> str:
+    """Public site address for links in emails (F9; same source as PR #9)."""
+    from django.conf import settings
+
+    return settings.FRONTEND_URL.rstrip("/")
+
 @shared_task
 def send_welcome_email(user_id):
     """
@@ -64,7 +71,7 @@ def send_job_alerts():
     
     # Get recent jobs (last 24 hours)
     recent_jobs = Job.objects.filter(
-        is_active=True,
+        status='active',
         posted_at__gte=timezone.now() - timedelta(hours=24)
     ).select_related('company', 'source')
     
@@ -118,7 +125,8 @@ def send_job_alerts():
                     'location': job.location,
                     'job_type': job.employment_type,
                     'salary_range': f"{job.salary_min or 0} - {job.salary_max or 0} {job.salary_currency}" if job.salary_min or job.salary_max else 'Not specified',
-                    'url': f"/jobs/{job.id}/"
+                    # Absolute link to the canonical route /app/jobs/:slug (F9).
+                    'url': f"{_site()}/app/jobs/{job.slug}",
                 })
             
             # Send alert if matches found
@@ -161,10 +169,10 @@ def send_weekly_digest():
         'week_start': week_start.strftime('%Y-%m-%d'),
         'week_end': timezone.now().strftime('%Y-%m-%d'),
         'new_jobs': Job.objects.filter(
-            is_active=True,
+            status='active',
             posted_at__gte=week_start
         ).count(),
-        'total_companies': Job.objects.filter(is_active=True).values('company').distinct().count(),
+        'total_companies': Job.objects.filter(status='active').values('company').distinct().count(),
     }
     
     digests_sent = 0
@@ -209,77 +217,123 @@ def reset_email_account_counters():
 def send_employer_application_notification(application_id):
     """
     Send notification to employer when new application received.
-    
+    Also creates a UserNotification record and triggers delivery.
+
     Args:
         application_id: Application ID
     """
     try:
         from apps.employers.models import JobApplication
-        
-        application = JobApplication.objects.select_related('job', 'job__employer').get(id=application_id)
-        
-        # Get employer
-        employer = application.job.employer
-        
+
+        application = JobApplication.objects.select_related('job', 'job__employer_posting__employer').get(id=application_id)
+
+        # Get employer (through JobPosting)
+        employer = application.job.employer_posting.employer if hasattr(application.job, 'employer_posting') else None
+
         if not employer or not employer.user.email:
             logger.warning(f"No employer email for application {application_id}")
             return False
-        
+
         context = {
             'job_title': application.job.title,
             'applicant_name': application.applicant.get_full_name() if hasattr(application, 'applicant') else 'Applicant',
             'application_date': application.applied_at.strftime('%Y-%m-%d'),
             'application_url': f"/employer/applications/{application.id}/"
         }
-        
+
         success, _ = email_service.send_template_email(
             user=employer.user,
             template_type='employer_application',
             context_data=context
         )
-        
+
+        # Also create a UserNotification for the employer (notification delivery system)
+        from apps.notifications.service import create_and_deliver_notification
+        applicant_name = context['applicant_name']
+        create_and_deliver_notification(
+            user=employer.user,
+            notification_type='application_update',
+            title=f"New application for {application.job.title}",
+            message=f"{applicant_name} applied for {application.job.title} on {context['application_date']}.",
+            related_id=str(application.id),
+            related_type='application',
+            related_url=context['application_url'],
+            priority='high',
+        )
+
         return success
-    
+
     except Exception as e:
         logger.error(f"Error sending employer application notification: {e}")
         return False
 
 
 @shared_task
-def send_dead_url_notification(employer_id, job_id, url):
+def send_dead_url_notification(job_id, url):
     """
-    Send notification to employer when apply URL is dead.
-    
-    Args:
-        employer_id: Employer ID
-        job_id: Job ID
-        url: The dead URL
+    Tell the employer users of a job's company that its apply URL is dead (F10).
+
+    Only for jobs an employer posted (`source_type="employer_posted"`): a
+    scraped job has no employer account to tell. Recipients are the
+    `EmployerProfile` users of the job's company (the old code imported an
+    `Employer` model that does not exist, so it could never send).
+
+    Returns the number of e-mails sent.
     """
+    from apps.employers.models import EmployerProfile
+    from apps.jobs.models import Job
+
     try:
-        from apps.employers.models import Employer
-        from apps.jobs.models import Job
-        
-        employer = Employer.objects.select_related('user').get(id=employer_id)
         job = Job.objects.get(id=job_id)
-        
-        context = {
-            'job_title': job.title,
-            'job_id': job.id,
-            'dead_url': url,
-            'job_edit_url': f"/employer/jobs/{job.id}/edit/"
-        }
-        
-        success, _ = email_service.send_template_email(
-            user=employer.user,
-            template_type='employer_url_dead',
-            context_data=context
-        )
-        
-        return success
-    
-    except Exception as e:
-        logger.error(f"Error sending dead URL notification: {e}")
-        return False
+    except Job.DoesNotExist:
+        logger.warning("dead_url_notification: job %s not found", job_id)
+        return 0
+    if job.source_type != "employer_posted" or not job.company_id:
+        return 0
+
+    context = {
+        'job_title': job.title,
+        'job_id': job.id,
+        'dead_url': url,
+        # The edit route needs the employer JobPosting id, not this Job id,
+        # so link to the employer dashboard instead (F9).
+        'job_edit_url': f"{_site()}/app/employer/dashboard",
+    }
+    # UX b18: one bilingual mail (Arabic first, RTL; English under it) from
+    # files in apps/emails/templates. No language is stored per user, so the
+    # mail carries both; no DB template is needed.
+    from django.template.loader import render_to_string
+
+    subject = f"رابط التقديم لا يعمل: {job.title} | Apply link not working: {job.title}"
+    html = render_to_string("employer_url_dead.html", context)
+    text = render_to_string("employer_url_dead.txt", context)
+    sent = 0
+    # Verified employers only: an admin has not confirmed the others belong
+    # to this company.
+    profiles = EmployerProfile.objects.filter(
+        company_id=job.company_id, is_verified=True
+    ).select_related('user')
+    for profile in profiles:
+        user = profile.user
+        if not user or not user.is_active:
+            continue
+        try:
+            success, _ = email_service.send_email(
+                to_email=user.email,
+                subject=subject,
+                html_content=html,
+                text_content=text,
+                template_type='employer_url_dead',
+                user=user,
+            )
+        except Exception:
+            logger.exception("dead_url_notification failed for job %s", job_id)
+            continue
+        if success:
+            sent += 1
+        else:
+            logger.warning("dead_url_notification not sent to user %s (no mail account free?)", user.pk)
+    return sent
 
 
 @shared_task
@@ -300,11 +354,21 @@ def send_re_engagement_emails():
     ).select_related('user')
     
     emails_sent = 0
+    skipped_not_eligible = 0
     
     for profile in profiles:
         try:
             user = profile.user
-            
+
+            # Re-engagement is a promotional/win-back send, not a
+            # transactional notification — gated by the canonical marketing
+            # eligibility check (directive item 11). Never sent to a user
+            # who hasn't opted into marketing email or who unsubscribed.
+            from apps.legal.services import can_send_marketing
+            if not can_send_marketing(user, "email"):
+                skipped_not_eligible += 1
+                continue
+
             # Check if re-engagement email sent recently
             last_re_engagement = EmailLog.objects.filter(
                 user=user,
@@ -331,4 +395,84 @@ def send_re_engagement_emails():
         except Exception as e:
             logger.error(f"Error sending re-engagement email: {e}")
     
-    logger.info(f"Re-engagement emails sent: {emails_sent}")
+    logger.info(f"Re-engagement emails sent: {emails_sent}, skipped (not marketing-eligible): {skipped_not_eligible}")
+
+@shared_task
+def send_weekly_career_digest():
+    """
+    F6: Send weekly career digest with matching jobs, progress, tips.
+    Runs every Sunday at 9 AM.
+    """
+    logger.info("Starting weekly career digest task (F6)")
+    
+    # Get active job seekers
+    users = User.objects.filter(
+        role__in=['jobseeker', 'user'],
+        is_active=True
+    ).select_related('career_profile')
+    
+    digests_sent = 0
+    skipped_not_eligible = 0
+    week_start = timezone.now() - timedelta(days=7)
+    
+    for user in users:
+        try:
+            # Skip if no career profile
+            if not hasattr(user, 'career_profile'):
+                continue
+
+            # Unlike send_job_alerts/send_weekly_digest (which only fire for
+            # a user who explicitly turned on UserProfile.email_alerts),
+            # this digest previously sent to EVERY active job seeker
+            # unconditionally — a broad promotional-style blast, not a
+            # feature the user opted into. Gated by the canonical marketing
+            # eligibility check (directive item 11).
+            from apps.legal.services import can_send_marketing
+            if not can_send_marketing(user, "email"):
+                skipped_not_eligible += 1
+                continue
+
+            # Fetch new matching jobs this week
+            from apps.vectors.matching_service import matching_service
+            matching_jobs = matching_service.find_matching_jobs(user, limit=5)
+            
+            # Career progress stats
+            progress_data = {
+                'applications_this_week': user.applications.filter(applied_at__gte=week_start).count() if hasattr(user, 'applications') else 0,
+                'interviews_completed': user.interview_sessions.filter(completed_at__gte=week_start).count() if hasattr(user, 'interview_sessions') else 0,
+                'profile_completeness': user.career_profile.completeness_score if hasattr(user.career_profile, 'completeness_score') else 50,
+            }
+            
+            # AI-generated skill tips
+            from apps.intelligence.career_ai import career_ai_service as bedrock_service
+            user_skills = [s.skill.name for s in user.career_profile.career_user_skills.all()[:10]] if hasattr(user.career_profile, 'career_user_skills') else []
+            tip_prompt = f"Give 1 short career tip (max 2 sentences) for someone with skills: {', '.join(user_skills) or 'entry-level'}."
+            try:
+                tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7)
+                tip = tip_result if isinstance(tip_result, str) else "Keep learning and applying to jobs regularly!"
+            except Exception:
+                tip = "Keep learning and applying to jobs regularly!"
+            
+            # Send digest
+            context = {
+                'user_name': user.get_full_name() or user.email.split('@')[0],
+                'matching_jobs': matching_jobs[:5],
+                'progress': progress_data,
+                'skill_tip': tip,
+                'platform_url': _site(),
+            }
+            
+            success, _ = email_service.send_template_email(
+                user=user,
+                template_type='weekly_career_digest',
+                context_data=context
+            )
+            
+            if success:
+                digests_sent += 1
+        
+        except Exception as e:
+            logger.error(f"Error sending career digest to {user.id}: {e}")
+    
+    logger.info(f"Weekly career digests sent: {digests_sent}, skipped (not marketing-eligible): {skipped_not_eligible}")
+    return digests_sent

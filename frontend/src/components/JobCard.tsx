@@ -16,7 +16,15 @@ interface JobCardProps {
 
 function isExpired(job: Job): boolean {
   if (!job.deadline) return false;
-  return new Date(job.deadline) < new Date();
+  const d = new Date(job.deadline);
+  return !isNaN(d.getTime()) && d < new Date();
+}
+
+function formatPostedAgo(postedAt?: string): string {
+  if (!postedAt) return "";
+  const d = new Date(postedAt);
+  if (isNaN(d.getTime())) return "";
+  return formatDistanceToNow(d, { addSuffix: true });
 }
 
 export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
@@ -32,11 +40,11 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
       ? `From ${job.salary_min.toLocaleString()} ${job.salary_currency ?? ""}`
       : null);
 
-  // Use posted_ago from API if available, otherwise format locally
-  const postedAgo = job.posted_ago || formatDistanceToNow(new Date(job.posted_at), { addSuffix: true });
+  // Use posted_ago from API if available, otherwise format locally (guard invalid dates).
+  const postedAgo = job.posted_ago || formatPostedAgo(job.posted_at);
 
   return (
-    <Card className="group hover:shadow-md hover:border-primary/20 transition-all duration-normal border-border/60 animate-fade-in relative overflow-hidden">
+    <Card className="group hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5 transition-all duration-normal animate-fade-in relative overflow-hidden">
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -87,7 +95,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
                   {formatDistanceToNow(new Date(job.posted_at), { addSuffix: true })}
                 </span>
                 {salaryLabel && (
-                  <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                  <span className="flex items-center gap-1 text-success">
                     <DollarSign className="h-3 w-3" />
                     {salaryLabel}
                   </span>
@@ -96,12 +104,12 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">
-            {/* Match Score - Phase 1C */}
+            {/* Match Score — brand-aligned */}
             {job.match_score !== null && job.match_score !== undefined && (
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 rounded-lg">
-                <Star className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-caption font-semibold text-emerald-700 dark:text-emerald-300">
-                  {job.match_score}% Match
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20">
+                <Star className="h-3.5 w-3.5 text-primary" />
+                <span className="text-caption font-semibold text-primary">
+                  {job.match_score}% <span className="font-normal">Match</span>
                 </span>
               </div>
             )}
@@ -133,9 +141,9 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
         )}
         
         {/* Legitimacy Warning - Phase 1C */}
-        {job.legitimacy_score !== null && job.legitimacy_score !== undefined && job.legitimacy_score < 50 && (
-          <div className="mt-3 p-2 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg">
-            <p className="text-caption text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
+        {job.legitimacy_score !== null && job.legitimacy_score !== undefined && job.legitimacy_score < 0.5 && (
+          <div className="mt-3 p-2 bg-warning/10 border border-warning/30 rounded-lg">
+            <p className="text-caption text-warning-foreground flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5" />
               This job has been flagged for potential issues. Please verify before applying.
             </p>

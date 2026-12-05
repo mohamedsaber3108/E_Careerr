@@ -16,8 +16,8 @@ factory-boy==3.3.0
 psycopg2-binary==2.9.9
 
 # Job scraping
-jobspy==0.31.0
-requests==2.31.0
+python-jobspy==1.2.0  # PyPI name is python-jobspy (import name: jobspy) - the plain "jobspy" package on PyPI is an unrelated Redis job-queue library
+requests==2.32.3  # >=2.32.3 required by docling 2.5.0; also satisfies cohere/typesense
 httpx==0.27.0
 beautifulsoup4==4.12.3
 fake-useragent==1.4.0
@@ -28,6 +28,7 @@ playwright==1.45.0
 # Task queue
 celery==5.3.4
 redis==5.0.1
+django-redis==5.4.0  # cache backend in config/settings/base.py (finding R2; live has it installed by hand)
 django-celery-beat==2.5.0
 
 # Cron expression parsing
@@ -48,11 +49,14 @@ boto3==1.34.0
 # Search
 typesense==0.21.0
 
-# Vector search
-qdrant-client==1.11.3
+# Vector search (pgvector via Django ORM — no external vector DB needed)
+# pgvector extension is managed at the PostgreSQL level
 
-# Graph database
-apache-age-python==0.0.6
+# Cohere embeddings for semantic search — see requirements/ml.txt
+# (cohere conflicts with docling's transformers/tokenizers on a clean resolve;
+#  installed separately, treated as optional at runtime)
+
+# Graph queries use recursive CTEs (no external extension needed)
 
 # Admin Dashboard
 django-unfold==0.40.0
@@ -61,9 +65,31 @@ tablib[html,ods,xls,xlsx,yaml]
 openpyxl==3.1.5
 
 # CV Parsing
-docling==2.5.0  # IBM Docling - MIT license
-pdfplumber==0.11.0  # PDF text extraction
-easyocr==1.7.0  # OCR for scanned/image CVs
-pytesseract==0.3.10  # Tesseract OCR wrapper
-python-docx==1.1.0  # DOCX parsing
-PyPDF2==3.0.1  # PDF parsing (fallback)
+# docling (IBM Docling) is in requirements/ml.txt — heavy AI stack, optional,
+# installed separately. pdfplumber is the always-available fallback parser.
+pdfplumber==0.11.0  # PDF text extraction (primary fallback, no heavy deps)
+
+# PDF Generation (resume export)
+xhtml2pdf==0.2.16
+
+# Monitoring & Observability
+sentry-sdk==2.13.0  # Error tracking and monitoring
+# easyocr (OCR for scanned CVs) is in requirements/ml.txt (pulls torch/CUDA)
+python-docx==1.1.2  # DOCX parsing
+
+# Recommendation Engine
+# lightfm is OPTIONAL: the recommendation engine (apps/search/recommendation_engine.py)
+# falls back gracefully when it is not installed. It is left commented because
+# version 1.17.2 does not exist on PyPI (latest is 1.17) and lightfm requires a
+# C build toolchain + Python < 3.11, which is not available on all hosts.
+# To enable ML recommendations on a compatible host: pip install "lightfm==1.17"
+# lightfm==1.17
+# numpy/scipy/scikit-learn are imported at module load by search/skills/core
+# services, so they stay in base (they do not conflict with each other).
+# Pinned to the working production venv.
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+
+# Voice Interview / WebSocket
+websockets==12.0

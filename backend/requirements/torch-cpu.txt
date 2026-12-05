@@ -1,0 +1,11 @@
+# CPU-only torch (T-CPU-01). Install this file FIRST, on its own:
+#   pip install --no-cache-dir -r requirements/torch-cpu.txt
+#   pip install --no-cache-dir -r requirements.txt
+# --index-url (not --extra-index-url) makes the PyTorch CPU index the only
+# index for this step, so no other package can come from it (no dependency
+# confusion). The hosts have no GPU; the default PyPI torch wheels add about
+# 3.4G of nvidia-* and triton packages. Versions match production
+# (requirements/ml.txt). CPU wheels exist for cp311/cp312, x86_64 and aarch64.
+--index-url https://download.pytorch.org/whl/cpu
+torch==2.13.0+cpu
+torchvision==0.28.0+cpu

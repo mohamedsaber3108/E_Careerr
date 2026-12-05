@@ -1,9 +1,13 @@
 import type { Config } from "tailwindcss";
+import { usamPreset } from "./tailwind.usam";
 
 export default {
   darkMode: ["class"],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
+  presets: [usamPreset],
   prefix: "",
+  // Register a `night:` variant so logo/asset inversions can target the deep theme.
+  // (Colors already flow through CSS variables; this is only for utilities like invert.)
   theme: {
     container: {
       center: true,
@@ -13,9 +17,6 @@ export default {
       },
     },
     extend: {
-      fontFamily: {
-        poppins: ["Poppins", "sans-serif"],
-      },
       colors: {
         border: "hsl(var(--border))",
         "border-subtle": "hsl(var(--border-subtle))",
@@ -28,6 +29,11 @@ export default {
           foreground: "hsl(var(--primary-foreground))",
           hover: "hsl(var(--primary-hover))",
           muted: "hsl(var(--primary-muted))",
+          deep: "hsl(var(--primary-deep))",
+        },
+        signal: {
+          DEFAULT: "hsl(var(--signal))",
+          foreground: "hsl(var(--signal-foreground))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -186,5 +192,13 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-rtl") as any,
+    require("tailwindcss-animate") as any,
+    require("@tailwindcss/typography") as any,
+    // Enable `night:` utility variant driven by the `.night` root class.
+    function nightVariant({ addVariant }: { addVariant: (name: string, def: string) => void }) {
+      addVariant("night", ".night &");
+    },
+  ],
 } satisfies Config;

@@ -1,4 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@200;300;400;500;600;700&display=swap');
+/* Fonts: Inter (Latin) + Cairo (Arabic), self-hosted with @fontsource and imported in
+   main.tsx. No Google Fonts request. Font stacks live in tailwind.usam.ts. */
+
+/* Rashid Character Animations */
+@import './components/rashid/rashid-animations.css';
+
+/* RTL Support for Arabic */
+@import './index-rtl.css';
 
 @tailwind base;
 @tailwind components;
@@ -13,35 +20,49 @@
 
   /* ─── LIGHT THEME (default) ─── */
   :root {
-    /* Core palette */
+    /* Core palette — brand teal preserved */
     --primary: 178 72% 13%;          /* #0A3836 — brand teal */
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 178 72% 18%;
-    --primary-muted: 178 40% 90%;
+    --primary-hover: 178 66% 19%;    /* slightly lifted teal for the "chamber" gradient */
+    --primary-muted: 178 38% 90%;
+    --primary-deep: 178 78% 9%;      /* deepest teal for chamber floors */
 
-    /* Surfaces */
-    --background: 0 0% 97%;          /* #F7F7F7 */
-    --foreground: 0 0% 7%;           /* near-black */
+    /* Signal accent — one warm signal color, used sparingly (badges, live dots,
+       key highlights). Warm amber reads against the cool teal without competing. */
+    --signal: 38 92% 55%;            /* warm amber signal */
+    --signal-foreground: 178 78% 9%;
+
+    /* Brand green — energetic action/accent (Section 26). The deep-teal
+       --primary stays the anchor; this is the lively green for CTAs, hovers and
+       icon accents so green reads as ACTION, not just a dark background. */
+    --brand-green: 158 64% 40%;       /* vivid emerald */
+    --brand-green-hover: 158 66% 34%;
+    --brand-green-soft: 158 55% 92%;  /* tint for chips/backgrounds */
+    --brand-green-foreground: 0 0% 100%;
+
+    /* Surfaces — WARM PAPER canvas (replaces flat cold gray) */
+    --background: 40 30% 97%;        /* #F8F6F1 warm paper */
+    --foreground: 200 12% 10%;       /* warm near-black ink */
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 7%;
+    --card-foreground: 200 12% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 7%;
+    --popover-foreground: 200 12% 10%;
 
     /* Surface levels */
     --surface-1: 0 0% 100%;
-    --surface-2: 160 6% 93%;         /* #ECECEC */
-    --surface-3: 180 18% 87%;        /* #BECFCF tinted */
+    --surface-2: 40 24% 94%;         /* warm sand card wash */
+    --surface-3: 178 20% 88%;        /* teal-tinted */
     --surface-elevated: 0 0% 100%;
 
     /* Secondary / Accent */
-    --secondary: 180 24% 87%;        /* #BECFCF */
+    --secondary: 178 26% 86%;        /* soft teal mist #BECFCF-ish, richer */
     --secondary-foreground: 178 72% 13%;
-    --accent: 178 30% 92%;
+    --accent: 178 30% 93%;
     --accent-foreground: 178 72% 13%;
 
     /* Muted / Subtle */
-    --muted: 0 0% 93%;               /* #ECECEC */
-    --muted-foreground: 0 0% 40%;
+    --muted: 40 20% 93%;             /* warm muted */
+    --muted-foreground: 200 8% 38%;
 
     /* Destructive */
     --destructive: 0 84% 60%;
@@ -55,10 +76,10 @@
     --info: 210 80% 55%;
     --info-foreground: 0 0% 100%;
 
-    /* Borders & Inputs */
-    --border: 0 0% 86%;
-    --border-subtle: 0 0% 91%;
-    --input: 0 0% 86%;
+    /* Borders & Inputs — warm hairlines */
+    --border: 40 14% 85%;
+    --border-subtle: 40 16% 90%;
+    --input: 40 14% 85%;
     --ring: 178 72% 13%;
 
     /* Radius scale */
@@ -119,140 +140,154 @@
 
   /* ─── DARK THEME ─── */
   .dark {
-    --primary: 178 50% 55%;
-    --primary-foreground: 0 0% 7%;
-    --primary-hover: 178 50% 62%;
-    --primary-muted: 178 30% 18%;
+    /* ── USAM GREEN HIERARCHY (dark) ──
+       Brand Deep 170 / Base 162 / Bright 160 emerald-teal. One controlled
+       family: emerald-leaning green that is unmistakably USAM, never cyan. */
+    --primary: 162 62% 46%;          /* Brand Base — emerald-teal */
+    --primary-foreground: 165 45% 6%;
+    --primary-hover: 160 66% 54%;    /* Brand Bright — hover/lift */
+    --primary-muted: 168 34% 16%;    /* Brand Surface — tinted fill */
+    --primary-deep: 170 50% 12%;     /* Brand Deep — chamber floors */
+    --signal: 38 90% 60%;            /* warm amber, unchanged (distinct accent) */
+    --signal-foreground: 0 0% 7%;
 
-    --background: 220 15% 8%;
-    --foreground: 0 0% 93%;
-    --card: 220 13% 12%;
-    --card-foreground: 0 0% 93%;
-    --popover: 220 13% 12%;
-    --popover-foreground: 0 0% 93%;
+    /* Layered deep-green surfaces (not one flat black). Hue drifts 174→168 and
+       lightness steps 6→16 so panels read with real depth. */
+    --background: 174 38% 6%;        /* deep green-black canvas */
+    --foreground: 158 18% 93%;       /* soft warm-white, faint green cast */
+    --card: 172 30% 9%;
+    --card-foreground: 158 18% 93%;
+    --popover: 172 30% 10%;
+    --popover-foreground: 158 18% 93%;
 
-    --surface-1: 220 13% 12%;
-    --surface-2: 220 12% 15%;
-    --surface-3: 220 10% 18%;
-    --surface-elevated: 220 13% 14%;
+    --surface-1: 172 30% 9%;
+    --surface-2: 170 27% 12%;
+    --surface-3: 168 24% 16%;
+    --surface-elevated: 170 30% 11%;
 
-    --secondary: 178 25% 18%;
-    --secondary-foreground: 180 24% 87%;
-    --accent: 178 20% 16%;
-    --accent-foreground: 180 24% 87%;
+    --secondary: 168 30% 18%;
+    --secondary-foreground: 160 34% 88%;
+    --accent: 168 30% 16%;
+    --accent-foreground: 160 34% 88%;
 
-    --muted: 220 10% 18%;
-    --muted-foreground: 0 0% 55%;
+    --muted: 172 18% 16%;
+    --muted-foreground: 158 14% 66%;  /* lifted for readability (was 62%) */
 
-    --destructive: 0 70% 45%;
+    --destructive: 0 66% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 152 55% 42%;
+    --success: 145 58% 46%;           /* leaf green — distinct from brand emerald */
     --success-foreground: 0 0% 100%;
-    --warning: 38 85% 55%;
+    --warning: 38 88% 56%;
     --warning-foreground: 0 0% 7%;
-    --info: 210 75% 58%;
-    --info-foreground: 0 0% 100%;
+    --info: 168 45% 52%;              /* was cyan 190 — now on-brand green-teal */
+    --info-foreground: 165 45% 6%;
 
-    --border: 220 10% 20%;
-    --border-subtle: 220 10% 16%;
-    --input: 220 10% 20%;
-    --ring: 178 50% 55%;
+    --border: 168 20% 22%;            /* green-tinted hairlines */
+    --border-subtle: 172 22% 15%;
+    --input: 168 20% 22%;
+    --ring: 160 66% 52%;              /* Brand Bright focus ring */
 
-    --shadow-xs: 0 1px 2px 0 hsl(0 0% 0% / 0.15);
-    --shadow-sm: 0 1px 3px 0 hsl(0 0% 0% / 0.2), 0 1px 2px -1px hsl(0 0% 0% / 0.15);
-    --shadow-md: 0 4px 6px -1px hsl(0 0% 0% / 0.25), 0 2px 4px -2px hsl(0 0% 0% / 0.15);
-    --shadow-lg: 0 10px 15px -3px hsl(0 0% 0% / 0.3), 0 4px 6px -4px hsl(0 0% 0% / 0.15);
-    --shadow-xl: 0 20px 25px -5px hsl(0 0% 0% / 0.35), 0 8px 10px -6px hsl(0 0% 0% / 0.15);
-    --shadow-glow: 0 0 25px hsl(178 50% 55% / 0.15);
+    /* Shadows carry a soft brand-green emission so elevation reads on-brand. */
+    --shadow-xs: 0 1px 2px 0 hsl(174 45% 2% / 0.45);
+    --shadow-sm: 0 1px 3px 0 hsl(174 45% 2% / 0.5), 0 1px 2px -1px hsl(174 45% 2% / 0.45);
+    --shadow-md: 0 4px 8px -1px hsl(174 45% 2% / 0.55), 0 2px 4px -2px hsl(174 45% 2% / 0.45);
+    --shadow-lg: 0 12px 20px -4px hsl(174 50% 2% / 0.6), 0 4px 8px -4px hsl(162 55% 30% / 0.14);
+    --shadow-xl: 0 24px 30px -6px hsl(174 50% 1% / 0.66), 0 10px 12px -6px hsl(162 55% 32% / 0.16);
+    --shadow-glow: 0 0 30px hsl(160 66% 50% / 0.22);   /* Brand Glow — soft, sparing */
 
-    --sidebar-background: 220 15% 6%;
-    --sidebar-foreground: 0 0% 85%;
-    --sidebar-primary: 178 50% 55%;
-    --sidebar-primary-foreground: 0 0% 7%;
-    --sidebar-accent: 220 10% 14%;
-    --sidebar-accent-foreground: 0 0% 85%;
-    --sidebar-border: 220 10% 16%;
-    --sidebar-ring: 178 50% 55%;
+    --sidebar-background: 176 40% 5%;
+    --sidebar-foreground: 158 16% 88%;
+    --sidebar-primary: 162 62% 48%;
+    --sidebar-primary-foreground: 165 45% 6%;
+    --sidebar-accent: 170 27% 12%;
+    --sidebar-accent-foreground: 160 30% 90%;
+    --sidebar-border: 172 22% 14%;
+    --sidebar-ring: 160 66% 52%;
 
-    --location-remote-bg: 152 30% 16%;
-    --location-remote-text: 152 50% 65%;
-    --location-remote-border: 152 25% 25%;
-    --location-hybrid-bg: 210 30% 16%;
-    --location-hybrid-text: 210 50% 65%;
-    --location-hybrid-border: 210 25% 25%;
-    --location-onsite-bg: 38 30% 16%;
-    --location-onsite-text: 38 60% 65%;
-    --location-onsite-border: 38 25% 25%;
+    --location-remote-bg: 152 38% 14%;
+    --location-remote-text: 145 58% 70%;
+    --location-remote-border: 150 32% 26%;
+    --location-hybrid-bg: 168 34% 14%;   /* was cyan 190 — now brand green-teal */
+    --location-hybrid-text: 162 56% 70%;
+    --location-hybrid-border: 166 30% 26%;
+    --location-onsite-bg: 38 34% 15%;
+    --location-onsite-text: 38 64% 70%;
+    --location-onsite-border: 38 30% 26%;
   }
 
   /* ─── NIGHT THEME (deep immersive) ─── */
   .night {
-    --primary: 178 60% 48%;
-    --primary-foreground: 0 0% 2%;
-    --primary-hover: 178 60% 55%;
-    --primary-muted: 178 35% 12%;
+    /* ── USAM GREEN HIERARCHY (night) — deepest immersive brand-green. ── */
+    --primary: 160 64% 50%;          /* Brand Bright base for the darkest env */
+    --primary-foreground: 168 50% 4%;
+    --primary-hover: 158 68% 58%;
+    --primary-muted: 168 38% 12%;
+    --primary-deep: 170 52% 10%;
+    --signal: 38 88% 58%;
+    --signal-foreground: 0 0% 2%;
 
-    --background: 230 20% 4%;
-    --foreground: 220 10% 88%;
-    --card: 230 18% 7%;
-    --card-foreground: 220 10% 88%;
-    --popover: 230 18% 7%;
-    --popover-foreground: 220 10% 88%;
+    /* Deepest layered green-black. */
+    --background: 176 44% 4%;        /* near-black green */
+    --foreground: 158 16% 91%;
+    --card: 174 34% 6%;
+    --card-foreground: 158 16% 91%;
+    --popover: 174 34% 7%;
+    --popover-foreground: 158 16% 91%;
 
-    --surface-1: 230 18% 7%;
-    --surface-2: 230 16% 10%;
-    --surface-3: 230 14% 13%;
-    --surface-elevated: 230 18% 9%;
+    --surface-1: 174 34% 6%;
+    --surface-2: 172 30% 9%;
+    --surface-3: 170 26% 12%;
+    --surface-elevated: 172 32% 8%;
 
-    --secondary: 178 20% 12%;
-    --secondary-foreground: 178 40% 75%;
-    --accent: 178 18% 10%;
-    --accent-foreground: 178 40% 75%;
+    --secondary: 168 32% 15%;
+    --secondary-foreground: 160 42% 80%;
+    --accent: 168 32% 13%;
+    --accent-foreground: 160 42% 80%;
 
-    --muted: 230 14% 13%;
-    --muted-foreground: 220 8% 48%;
+    --muted: 174 20% 13%;
+    --muted-foreground: 158 14% 60%;   /* lifted for readability (was 55%) */
 
-    --destructive: 0 65% 40%;
+    --destructive: 0 66% 46%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 152 50% 38%;
+    --success: 145 56% 44%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 80% 48%;
+    --warning: 38 84% 54%;
     --warning-foreground: 0 0% 7%;
-    --info: 210 70% 52%;
-    --info-foreground: 0 0% 100%;
+    --info: 166 46% 50%;               /* was cyan 190 — now on-brand green-teal */
+    --info-foreground: 168 50% 4%;
 
-    --border: 230 12% 14%;
-    --border-subtle: 230 12% 10%;
-    --input: 230 12% 14%;
-    --ring: 178 60% 48%;
+    --border: 168 22% 17%;
+    --border-subtle: 174 22% 12%;
+    --input: 168 22% 17%;
+    --ring: 158 68% 52%;
 
-    --shadow-xs: 0 1px 2px 0 hsl(0 0% 0% / 0.3);
-    --shadow-sm: 0 1px 3px 0 hsl(0 0% 0% / 0.4), 0 1px 2px -1px hsl(0 0% 0% / 0.3);
-    --shadow-md: 0 4px 6px -1px hsl(0 0% 0% / 0.45), 0 2px 4px -2px hsl(0 0% 0% / 0.3);
-    --shadow-lg: 0 10px 15px -3px hsl(0 0% 0% / 0.5), 0 4px 6px -4px hsl(0 0% 0% / 0.3);
-    --shadow-xl: 0 20px 25px -5px hsl(0 0% 0% / 0.55), 0 8px 10px -6px hsl(0 0% 0% / 0.3);
-    --shadow-glow: 0 0 30px hsl(178 60% 48% / 0.12);
+    --shadow-xs: 0 1px 2px 0 hsl(176 52% 1% / 0.55);
+    --shadow-sm: 0 1px 3px 0 hsl(176 52% 1% / 0.6), 0 1px 2px -1px hsl(176 52% 1% / 0.55);
+    --shadow-md: 0 4px 8px -1px hsl(176 52% 1% / 0.64), 0 2px 4px -2px hsl(176 52% 1% / 0.55);
+    --shadow-lg: 0 12px 20px -4px hsl(176 52% 1% / 0.7), 0 4px 8px -4px hsl(160 58% 30% / 0.16);
+    --shadow-xl: 0 24px 30px -6px hsl(176 52% 1% / 0.74), 0 10px 12px -6px hsl(160 58% 32% / 0.2);
+    --shadow-glow: 0 0 34px hsl(158 68% 50% / 0.22);
 
-    --sidebar-background: 230 20% 3%;
-    --sidebar-foreground: 220 10% 80%;
-    --sidebar-primary: 178 60% 48%;
-    --sidebar-primary-foreground: 0 0% 2%;
-    --sidebar-accent: 230 14% 10%;
-    --sidebar-accent-foreground: 220 10% 80%;
-    --sidebar-border: 230 12% 10%;
-    --sidebar-ring: 178 60% 48%;
+    --sidebar-background: 178 46% 3%;
+    --sidebar-foreground: 158 15% 86%;
+    --sidebar-primary: 160 64% 52%;
+    --sidebar-primary-foreground: 168 50% 4%;
+    --sidebar-accent: 172 30% 9%;
+    --sidebar-accent-foreground: 158 15% 88%;
+    --sidebar-border: 174 22% 12%;
+    --sidebar-ring: 158 68% 52%;
 
-    --location-remote-bg: 152 25% 10%;
-    --location-remote-text: 152 45% 58%;
-    --location-remote-border: 152 20% 18%;
-    --location-hybrid-bg: 210 25% 10%;
-    --location-hybrid-text: 210 45% 58%;
-    --location-hybrid-border: 210 20% 18%;
-    --location-onsite-bg: 38 25% 10%;
-    --location-onsite-text: 38 55% 58%;
-    --location-onsite-border: 38 20% 18%;
+    --location-remote-bg: 152 34% 11%;
+    --location-remote-text: 145 56% 64%;
+    --location-remote-border: 150 28% 20%;
+    --location-hybrid-bg: 168 34% 11%;   /* was cyan 190 — now brand green-teal */
+    --location-hybrid-text: 162 54% 64%;
+    --location-hybrid-border: 166 28% 20%;
+    --location-onsite-bg: 38 30% 11%;
+    --location-onsite-text: 38 60% 64%;
+    --location-onsite-border: 38 26% 20%;
   }
 }
 
@@ -332,13 +367,39 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: 'Poppins', sans-serif;
-    font-weight: 300;
+    font-weight: 400;               /* was 300 — 400 reads clearer on the warm canvas */
+    font-feature-settings: "ss01";
+  }
+
+  /* Dark/Night ambient depth: two faint, fixed brand-green auras behind all
+     content so the canvas reads as layered depth, not one flat black. Very low
+     opacity — green appears as depth, never dominating the surface. */
+  .dark body,
+  .night body {
+    background-image:
+      radial-gradient(80% 60% at 12% -5%, hsl(162 60% 20% / 0.16) 0%, transparent 55%),
+      radial-gradient(70% 55% at 100% 0%, hsl(170 55% 16% / 0.14) 0%, transparent 55%);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Poppins', sans-serif;
     font-weight: 500;
     letter-spacing: -0.01em;
+  }
+
+  /* Editorial display serif — the redesign's signature voice for hero and
+     section headers. Opt in with .font-display or the .text-display-serif /
+     .serif-accent utilities; UI chrome stays on Poppins. */
+  .font-display {
+    font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+    font-optical-sizing: auto;
+    letter-spacing: -0.02em;
+  }
+  .font-mono-data {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-feature-settings: "tnum";
   }
 
   /* Accessibility: focus-visible ring */
@@ -381,27 +442,11 @@
    ═══════════════════════════════════════ */
 
 @layer components {
-  /* US watermark pattern */
+  /* (Removed the "US US" text watermark per design direction.)
+     Kept as an inert relative container in case any legacy markup
+     still references the class. */
   .us-watermark {
     position: relative;
-    overflow: hidden;
-  }
-
-  .us-watermark::before {
-    content: 'US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US US';
-    position: absolute;
-    inset: 0;
-    font-family: 'Poppins', sans-serif;
-    font-weight: 700;
-    font-size: 3rem;
-    line-height: 3.5rem;
-    letter-spacing: 1.5rem;
-    word-spacing: 2rem;
-    color: currentColor;
-    opacity: 0.04;
-    pointer-events: none;
-    z-index: 0;
-    white-space: normal;
     overflow: hidden;
   }
 
@@ -429,6 +474,21 @@
   .press-feedback:active {
     transform: scale(0.97);
     opacity: 0.9;
+  }
+
+  /* Green-forward action button (Section 26): energetic emerald CTA. */
+  .btn-green {
+    background: hsl(var(--brand-green));
+    color: hsl(var(--brand-green-foreground));
+    transition: background-color var(--duration-fast), transform var(--duration-fast);
+  }
+  .btn-green:hover { background: hsl(var(--brand-green-hover)); }
+  .btn-green:active { transform: scale(0.97); }
+
+  /* Soft green chip / accent surface. */
+  .accent-green {
+    background: hsl(var(--brand-green-soft));
+    color: hsl(var(--brand-green-hover));
   }
 
   /* Underline link animation */
@@ -490,6 +550,247 @@
   /* Scrollbar hide utility */
   .scrollbar-none::-webkit-scrollbar { display: none; }
   .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* ─────────────────────────────────────────────
+     SHARED PAGE STRUCTURE (adopt across all pages
+     so legacy screens stop hard-coding gray/blue
+     palettes and inconsistent spacing)
+     ───────────────────────────────────────────── */
+
+  /* Standard authenticated page wrapper */
+  .page-shell {
+    @apply container py-8 md:py-10;
+  }
+
+  /* Page header block: title + optional description + actions */
+  .page-header {
+    @apply mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between;
+  }
+  .page-title {
+    @apply text-foreground relative ps-4;
+    font-family: 'Fraunces', Georgia, serif;
+    font-optical-sizing: auto;
+    font-size: 2.25rem;
+    line-height: 1.1;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  /* Brand accent bar before the page title */
+  .page-title::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0.15em;
+    bottom: 0.15em;
+    width: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, hsl(var(--primary-hover)), hsl(var(--primary)));
+  }
+  .page-subtitle {
+    @apply text-body text-muted-foreground mt-1.5 max-w-2xl ps-4;
+  }
+
+  /* Elevated surface card that respects tokens in every theme */
+  .surface-card {
+    @apply rounded-xl border bg-card text-card-foreground shadow-sm;
+  }
+  .surface-card-interactive {
+    @apply rounded-xl border bg-card text-card-foreground shadow-sm transition-all duration-normal hover:shadow-md hover:border-primary/25;
+  }
+
+  /* Stat tile used by dashboards */
+  .stat-tile {
+    @apply surface-card p-5 flex flex-col gap-1;
+  }
+  .stat-value {
+    @apply text-heading-2 text-foreground font-semibold;
+  }
+  .stat-label {
+    @apply text-caption text-muted-foreground;
+  }
+
+  /* Subtle section divider heading */
+  .section-heading {
+    @apply text-heading-3 text-foreground mb-4;
+  }
+
+  /* ─────────────────────────────────────────────
+     PREMIUM VISUAL PRIMITIVES (landing + marketing)
+     Brand-color only. Add depth, gradient, glow.
+     ───────────────────────────────────────────── */
+
+  /* Rich layered hero background: deep teal + radial glows + soft mesh.
+     Uses brand tokens so it adapts to light/dark/night. */
+  .hero-gradient {
+    position: relative;
+    background:
+      radial-gradient(120% 120% at 85% 10%, hsl(var(--primary-hover) / 0.55) 0%, transparent 55%),
+      radial-gradient(90% 90% at 15% 90%, hsl(var(--secondary) / 0.18) 0%, transparent 50%),
+      linear-gradient(160deg, hsl(var(--primary)) 0%, hsl(var(--primary-hover)) 55%, hsl(var(--primary) / 0.92) 100%);
+  }
+  /* Faint dotted grid overlay for depth (place inside a relative container) */
+  .hero-grid::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(hsl(var(--primary-foreground) / 0.10) 1px, transparent 1px);
+    background-size: 26px 26px;
+    -webkit-mask-image: radial-gradient(ellipse at 40% 30%, black 0%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 40% 30%, black 0%, transparent 75%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Ambient blurred color blob (decorative) */
+  .glow-blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(64px);
+    opacity: 0.5;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Section wrapper with generous rhythm */
+  .section-y {
+    @apply py-16 md:py-24;
+  }
+
+  /* Eyebrow chip above section titles */
+  .eyebrow {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-caption font-medium text-primary;
+  }
+
+  /* Premium elevated card: soft ring + layered shadow + lift on hover */
+  .card-premium {
+    @apply relative rounded-2xl border border-border/60 bg-card text-card-foreground;
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--duration-normal) var(--ease-out),
+                box-shadow var(--duration-normal) var(--ease-out),
+                border-color var(--duration-normal) var(--ease-out);
+  }
+  .card-premium:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-xl);
+    border-color: hsl(var(--primary) / 0.25);
+  }
+
+  /* Gradient hairline top accent for feature cards */
+  .card-accent-top::after {
+    content: '';
+    position: absolute;
+    inset-inline: 1.25rem;
+    top: 0;
+    height: 2px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.5), transparent);
+    opacity: 0;
+    transition: opacity var(--duration-normal) var(--ease-out);
+  }
+  .card-premium.card-accent-top:hover::after {
+    opacity: 1;
+  }
+
+  /* Icon tile with subtle gradient + ring */
+  .icon-tile {
+    @apply inline-flex items-center justify-center rounded-xl;
+    background: linear-gradient(140deg, hsl(var(--primary) / 0.14), hsl(var(--primary) / 0.05));
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.12);
+  }
+
+  /* Frosted panel for hero cards / stats on colored bg */
+  .glass-panel {
+    background: hsl(var(--primary-foreground) / 0.08);
+    border: 1px solid hsl(var(--primary-foreground) / 0.14);
+    backdrop-filter: blur(var(--blur-md));
+    -webkit-backdrop-filter: blur(var(--blur-md));
+  }
+
+  /* Gradient text (brand) */
+  .text-gradient-brand {
+    background: linear-gradient(120deg, hsl(var(--primary)), hsl(var(--primary-hover)) 60%, hsl(var(--secondary-foreground)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Soft divider band between light sections */
+  .section-band {
+    background:
+      linear-gradient(180deg, hsl(var(--surface-2) / 0.6), transparent 30%),
+      hsl(var(--background));
+  }
+
+  /* ─────────────────────────────────────────────
+     REDESIGN v2 — Career-OS editorial primitives
+     (additive; existing utilities above untouched)
+     ───────────────────────────────────────────── */
+
+  /* Deep teal "chamber" — full-bleed inverted section that alternates with the
+     paper canvas for rhythm (Wispr/Increase-inspired, USAM teal). */
+  .chamber {
+    position: relative;
+    color: hsl(var(--primary-foreground));
+    background:
+      radial-gradient(120% 130% at 85% 0%, hsl(var(--primary-hover) / 0.65) 0%, transparent 55%),
+      radial-gradient(90% 90% at 10% 100%, hsl(var(--primary) / 0.9) 0%, transparent 60%),
+      linear-gradient(165deg, hsl(var(--primary)) 0%, hsl(var(--primary-deep)) 100%);
+  }
+  .chamber-grid::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(hsl(var(--primary-foreground) / 0.08) 1px, transparent 1px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 20%, black 0%, transparent 78%);
+    mask-image: radial-gradient(ellipse at 50% 20%, black 0%, transparent 78%);
+    pointer-events: none;
+  }
+
+  /* Flat, border-driven paper card (Subframe/Increase discipline). Depth comes
+     from a warm hairline + one-step surface shift, not heavy shadow. */
+  .paper-card {
+    @apply rounded-2xl border bg-card text-card-foreground;
+    border-color: hsl(var(--border));
+    box-shadow: var(--shadow-xs);
+    transition: border-color var(--duration-normal) var(--ease-out),
+                box-shadow var(--duration-normal) var(--ease-out),
+                transform var(--duration-normal) var(--ease-out);
+  }
+  .paper-card-interactive:hover {
+    border-color: hsl(var(--primary) / 0.35);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+
+  /* Small pill tag / badge — signal or teal variants */
+  .pill-tag {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--surface-2));
+    color: hsl(var(--foreground) / 0.75);
+  }
+  .pill-tag-signal {
+    border-color: hsl(var(--signal) / 0.35);
+    background: hsl(var(--signal) / 0.12);
+    color: hsl(var(--foreground));
+  }
+
+  /* Live signal dot */
+  .signal-dot {
+    @apply inline-block h-2 w-2 rounded-full;
+    background: hsl(var(--signal));
+    box-shadow: 0 0 0 3px hsl(var(--signal) / 0.18);
+  }
+
+  /* Refined eyebrow (overrides look, same class name is used elsewhere via
+     .eyebrow above — this variant is opt-in via .eyebrow-mono) */
+  .eyebrow-mono {
+    @apply inline-flex items-center gap-2 text-overline;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    color: hsl(var(--primary) / 0.8);
+    letter-spacing: 0.12em;
+  }
 }
 
 /* ═══════════════════════════════════════
@@ -522,12 +823,62 @@
   .text-body-lg {
     font-size: 1.125rem;
     line-height: 1.6;
-    font-weight: 300;
+    font-weight: 400;
   }
   .text-body {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;   /* 15px — was 14px/300; larger + heavier reads clearly */
     line-height: 1.6;
-    font-weight: 300;
+    font-weight: 400;
+  }
+
+  /* Editorial display in Fraunces serif — hero + big section statements.
+     Scales large; pair with .font-display or use directly. */
+  .text-display-serif {
+    font-family: 'Fraunces', Georgia, serif;
+    font-optical-sizing: auto;
+    font-size: clamp(2.75rem, 5.5vw, 4.75rem);
+    line-height: 1.02;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+  }
+  .text-hero-serif {
+    font-family: 'Fraunces', Georgia, serif;
+    /* Pin optical sizing small so Fraunces does NOT switch to its ultra
+       high-contrast display cut (which renders an oversized leading capital).
+       This is the real fix for the giant "O". */
+    font-optical-sizing: none;
+    font-variation-settings: "opsz" 40;
+    font-size: clamp(2.75rem, 6vw, 4.5rem);
+    line-height: 1.06;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-transform: none;
+    /* Also disable swash / titling / discretionary alternates as a belt-and-
+       braces measure so no glyph is substituted for an oversized variant. */
+    font-variant-ligatures: no-discretionary-ligatures;
+    font-feature-settings: "dlig" 0, "swsh" 0, "salt" 0, "titl" 0;
+  }
+  /* Leading capital control: the Fraunces cap "O" reads much larger than the
+     lowercase that follows, so scale it down and align it optically to the
+     x-line of "ne". em-based + inline-block so it holds across breakpoints
+     without disturbing the baseline. */
+  .hero-cap {
+    display: inline-block;
+    font-size: 0.8em;
+    line-height: 1;
+    letter-spacing: 0;
+    transform: translateY(0.04em);
+    vertical-align: baseline;
+  }
+  /* A single serif word/phrase used as editorial punctuation inside a sans line */
+  .serif-accent {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 500;
+    font-style: italic;
+    letter-spacing: -0.02em;
+    font-optical-sizing: none;
+    font-variation-settings: "opsz" 40;
+    font-feature-settings: "dlig" 0, "swsh" 0, "salt" 0, "titl" 0;
   }
   .text-caption {
     font-size: 0.75rem;
@@ -584,4 +935,76 @@
   z-index: 1;
   transform: none;
   border-top: 1px solid hsl(var(--border) / 0.3);
+}
+
+
+/* ═══════════════════════════════════════════════
+   USAM Career logo — per-letter + accent motion.
+   Load: letters reveal in sequence (stroke draw) and the teal
+   ascent rises through the U. Hover: subtle per-letter shift +
+   the ascent re-rises. Idle: still. No whole-logo bounce/float.
+   Fully disabled under prefers-reduced-motion.
+   ═══════════════════════════════════════════════ */
+
+.usam-letter { transform-box: fill-box; transform-origin: center bottom; }
+.usam-ascent { transform-box: fill-box; transform-origin: center bottom; }
+
+/* Stroke draw-in for each letter. */
+@keyframes usam-draw {
+  from { stroke-dashoffset: 240; opacity: 0; }
+  55%  { opacity: 1; }
+  to   { stroke-dashoffset: 0; opacity: 1; }
+}
+
+/* The teal ascent rises up through the U's counter on load. */
+@keyframes usam-rise {
+  0%   { transform: translateY(9px); opacity: 0; }
+  40%  { opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* A quick friendly wiggle for the Rasheed nav icon on hover (kept). */
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(-9deg); }
+  60%      { transform: rotate(7deg); }
+  80%      { transform: rotate(-3deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* One-time staggered load reveal (~700ms total). */
+  .usam-anim {
+    stroke-dasharray: 240;
+    animation: usam-draw 0.55s ease-out both;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, stroke-dashoffset;
+  }
+  .usam-anim-0 { animation-delay: 0.02s; }
+  .usam-anim-1 { animation-delay: 0.14s; }
+  .usam-anim-2 { animation-delay: 0.26s; }
+  .usam-anim-3 { animation-delay: 0.38s; }
+
+  .usam-ascent-anim {
+    animation: usam-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+  }
+
+  /* Hover: subtle sequential letter lift + the ascent nudges up. Idle stays
+     still (no infinite loop). */
+  .usam-logo:hover .usam-anim-0 { transform: translateY(-1.5px); transition-delay: 0s; }
+  .usam-logo:hover .usam-anim-1 { transform: translateY(-1.5px); transition-delay: 0.04s; }
+  .usam-logo:hover .usam-anim-2 { transform: translateY(-1.5px); transition-delay: 0.08s; }
+  .usam-logo:hover .usam-anim-3 { transform: translateY(-1.5px); transition-delay: 0.12s; }
+  .usam-logo:hover .usam-ascent-anim { transform: translateY(-2.5px); }
+
+  /* Keyboard focus gets the same accent response (accessibility-safe). */
+  a:focus-visible .usam-ascent-anim,
+  .usam-logo:focus-visible .usam-ascent-anim { transform: translateY(-2.5px); }
+}
+
+/* Reduced-motion: fully drawn, static, legible. */
+@media (prefers-reduced-motion: reduce) {
+  .usam-anim { stroke-dasharray: none; stroke-dashoffset: 0; opacity: 1; animation: none; }
+  .usam-ascent-anim { animation: none; opacity: 1; transform: none; }
 }

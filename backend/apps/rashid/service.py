@@ -6,10 +6,34 @@ import logging
 import time
 from django.conf import settings
 from django.utils import timezone
-from ai.bedrock import bedrock_service
+from apps.intelligence.career_ai import career_ai_service as bedrock_service
+
 from .models import RashidConfig, RashidConversation, RashidMessage, RashidProfile, RashidUsage
 
 logger = logging.getLogger(__name__)
+
+# Shown before canned replies when the AI model is not available (CAR-019).
+# One language per reply, no brackets or slash (UX judge, PR #10): Arabic when
+# the user wrote Arabic, English otherwise.
+FALLBACK_LABEL_AR = "رد تلقائي: رشيد غير متاح الآن.\n"
+FALLBACK_LABEL_EN = "Automatic reply: Rashid is unavailable right now.\n"
+FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN)
+
+
+def _has_arabic(text: str) -> bool:
+    return any("\u0600" <= ch <= "\u06FF" for ch in (text or ""))
+
+
+def fallback_label(user_message: str) -> str:
+    return FALLBACK_LABEL_AR if _has_arabic(user_message) else FALLBACK_LABEL_EN
+
+
+def strip_fallback_label(text: str) -> str:
+    """Keep the label out of the model context (UX/Engineering hand-off)."""
+    for label in FALLBACK_LABELS:
+        if text.startswith(label):
+            return text[len(label):]
+    return text
 
 
 def estimate_tokens(text: str) -> int:
@@ -27,7 +51,13 @@ class RashidService:
     """Core Rashid AI service"""
 
     def __init__(self):
-        self.config = self._get_config()
+        self._config = None
+
+    @property
+    def config(self):
+        if self._config is None:
+            self._config = self._get_config()
+        return self._config
 
     def _get_config(self):
         """Get or create Rashid configuration"""
@@ -112,10 +142,23 @@ class RashidService:
                 
                 # History Summary from Career Brain
                 if career_brain.history_summary:
-                    if career_brain.history_summary.get("experiences"):
-                        exps = career_brain.history_summary["experiences"][:2]
-                        if exps:
-                            context_parts.append(f"- الخبرة: {len(exps)} سنوات")
+                    exps = career_brain.history_summary.get("experiences") or []
+                    if exps:
+                        # Previously this printed len(exps[:2]) as "years", so every user with
+                        # two or more roles was described as having "2 years" (audit CAR-018).
+                        # Report the roles themselves; never invent a years figure.
+                        # Titles come from CV text: force str, one line, at most
+                        # 60 characters before they enter the prompt (J2-1).
+                        roles = [
+                            " ".join(str(e.get("title") or e.get("role") or "").split())[:60]
+                            for e in exps[:3]
+                            if isinstance(e, dict)
+                        ]
+                        roles = [r for r in roles if r]
+                        line = f"- الخبرات السابقة: {len(exps)} وظيفة"
+                        if roles:
+                            line += f" ({', '.join(roles)})"
+                        context_parts.append(line)
                 
                 # Learning from Career Brain
                 if career_brain.learning and career_brain.learning.get("completed"):
@@ -179,9 +222,12 @@ class RashidService:
         
         history = []
         for msg in messages:
+            content = msg.content  # Decrypted automatically by encrypted field
+            if msg.role == 'assistant':
+                content = strip_fallback_label(content)
             history.append({
                 'role': msg.role,
-                'content': msg.content  # Decrypted automatically by encrypted field
+                'content': content,
             })
         
         return history
@@ -255,12 +301,15 @@ class RashidService:
         })
         
         # Call Bedrock
+        served_by_model = False
         try:
             if bedrock_service.is_available:
-                response = self._invoke_bedrock(system_prompt, messages)
+                response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
+                served_by_model = True
             else:
-                # Fallback response when Bedrock is not available
-                response = self._get_fallback_response(user_message)
+                # Fallback when the AI model is not available. It is labelled,
+                # so it is never shown as if Rashid had answered (CAR-019).
+                response = fallback_label(user_message) + self._get_fallback_response(user_message)
         
         except Exception as e:
             logger.error(f"Bedrock error: {e}")
@@ -273,9 +322,9 @@ class RashidService:
         # Calculate latency
         latency_ms = int((time.time() - start_time) * 1000)
         
-        # Estimate tokens used
-        input_tokens = estimate_tokens(user_message)
-        output_tokens = estimate_tokens(response)
+        # Estimate tokens used. Canned and error replies cost the user nothing.
+        input_tokens = estimate_tokens(user_message) if served_by_model else 0
+        output_tokens = estimate_tokens(response) if served_by_model else 0
         total_tokens = input_tokens + output_tokens
         
         # Save assistant message
@@ -290,34 +339,123 @@ class RashidService:
         conversation.updated_at = timezone.now()
         conversation.save()
         
-        # Record token usage
-        self.record_token_usage(conversation.user, total_tokens)
+        # Record token usage (only real model replies count against the daily cap)
+        if served_by_model:
+            self.record_token_usage(conversation.user, total_tokens)
         
         return response
 
-    def _invoke_bedrock(self, system_prompt, messages):
-        """Invoke Bedrock with conversation history"""
+    def _invoke_bedrock(self, system_prompt, messages, user=None):
+        """Invoke Bedrock via the pydantic-ai tool-calling agent, falling
+        back to raw invoke_model if the agent layer is unavailable."""
         try:
-            # Build the prompt with history
-            full_prompt = ""
-            for msg in messages:
-                if msg['role'] == 'user':
-                    full_prompt += f"\n\nHuman: {msg['content']}"
-                else:
-                    full_prompt += f"\n\nAssistant: {msg['content']}"
-            
-            response = bedrock_service.invoke_model(
-                prompt=full_prompt,
-                system_prompt=system_prompt,
-                max_tokens=self.config.max_tokens,
-                temperature=self.config.temperature
-            )
-            
-            return response.strip()
-        
+            return self._invoke_via_agent(system_prompt, messages, user)
+        except ImportError:
+            logger.info("pydantic-ai agent unavailable, falling back to raw Bedrock")
         except Exception as e:
-            logger.error(f"Error invoking Bedrock: {e}")
-            raise
+            logger.warning("Agent call failed (%s), falling back to raw Bedrock", e)
+
+        return self._invoke_bedrock_raw(system_prompt, messages)
+
+    def _invoke_via_agent(self, system_prompt, messages, user=None):
+        """Call the pydantic-ai Rashid agent with tool-calling support."""
+        import asyncio
+        from apps.intelligence.agent import get_rashid_agent, PlatformDeps
+        from pydantic_ai.messages import (
+            ModelRequest, ModelResponse, UserPromptPart, TextPart,
+        )
+
+        agent = get_rashid_agent()
+
+        deps = PlatformDeps(
+            user_id=user.id if user else None,
+            user_email=user.email if user else "",
+            user_name=getattr(user, "full_name", "") if user else "",
+        )
+
+        history = []
+        for msg in messages[:-1]:
+            if msg["role"] == "user":
+                history.append(ModelRequest(parts=[UserPromptPart(content=msg["content"])]))
+            else:
+                history.append(ModelResponse(parts=[TextPart(content=msg["content"])]))
+
+        last_msg = messages[-1]["content"] if messages else ""
+
+        loop = asyncio.new_event_loop()
+        try:
+            result = loop.run_until_complete(
+                agent.run(
+                    last_msg,
+                    deps=deps,
+                    message_history=history if history else None,
+                    instructions=system_prompt,
+                )
+            )
+        finally:
+            loop.close()
+
+        self._track_agent_usage(result, user)
+        return result.output.strip()
+
+    def _track_agent_usage(self, result, user):
+        """Emit an EventLog entry for the agent call's cost."""
+        try:
+            from apps.events.emitter import emit
+            from apps.events.types import AI_MODEL_CALLED
+            from apps.intelligence.bedrock_plugin import MODEL_COSTS, MODEL_ALIASES
+            from django.conf import settings
+
+            usage = result.usage if hasattr(result, "usage") else None
+            tokens_in = getattr(usage, "input_tokens", 0) if usage else 0
+            tokens_out = getattr(usage, "output_tokens", 0) if usage else 0
+
+            model_alias = getattr(settings, "RASHID_MODEL", "sonnet")
+            model_id = MODEL_ALIASES.get(model_alias, "")
+            rates = MODEL_COSTS.get(model_id, {"input_per_1k": 0.003, "output_per_1k": 0.015})
+            cost = round(
+                (tokens_in / 1000) * rates["input_per_1k"]
+                + (tokens_out / 1000) * rates["output_per_1k"],
+                6,
+            )
+
+            emit(
+                event_type=AI_MODEL_CALLED,
+                category="ai",
+                user=user,
+                target_type="model",
+                target_id=model_id,
+                data={
+                    "model": model_id,
+                    "tokens_in": tokens_in,
+                    "tokens_out": tokens_out,
+                    "cost_usd": cost,
+                    "user_id": user.id if user else None,
+                    "operation": "chat",
+                    "agent": "rashid_pydantic_ai",
+                },
+            )
+        except Exception:
+            # Cost tracking must never break a reply, but a silent failure hides AI spend
+            # from the admin AI-costs dashboard (audit CAR-016).
+            logger.exception("Failed to record Rashid agent usage")
+
+    def _invoke_bedrock_raw(self, system_prompt, messages):
+        """Raw Bedrock invoke_model fallback (no tool-calling)."""
+        full_prompt = ""
+        for msg in messages:
+            if msg["role"] == "user":
+                full_prompt += f"\n\nHuman: {msg['content']}"
+            else:
+                full_prompt += f"\n\nAssistant: {msg['content']}"
+
+        response = bedrock_service.invoke_model(
+            prompt=full_prompt,
+            system_prompt=system_prompt,
+            max_tokens=self.config.max_tokens,
+            temperature=self.config.temperature,
+        )
+        return response.strip()
 
     def _get_fallback_response(self, user_message):
         """Fallback response when Bedrock is not available"""

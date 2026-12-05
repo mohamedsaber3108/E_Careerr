@@ -2,7 +2,7 @@
  * Profile service for user profile management
  */
 
-import api from './api';
+import { apiRequest } from './client';
 
 // Types
 export interface UserProfile {
@@ -112,76 +112,83 @@ export interface UpdatePreferencesData {
 // Profile API functions
 export const profileApi = {
   /**
-   * Get current user's profile
+   * Get current user's profile.
+   * The app is mounted at /profile/ and the DRF router registers the ViewSet
+   * under `profile`, so the real collection URL is /profile/profile/ (the
+   * ViewSet.list() returns the current user's own profile).
    */
   getProfile: async (): Promise<UserProfile> => {
-    const response = await api.get('/profile/');
-    return response.data;
+    return apiRequest<UserProfile>('/profile/profile/');
   },
 
   /**
-   * Update profile
+   * Update profile. DRF maps update/partial_update to the detail route
+   * (/profile/profile/{id}/); the ViewSet resolves the object to the current
+   * user regardless of id, so we pass the loaded profile id.
    */
-  updateProfile: async (data: UpdateProfileData): Promise<UserProfile> => {
-    const response = await api.patch('/profile/', data);
-    return response.data;
+  updateProfile: async (id: number, data: UpdateProfileData): Promise<UserProfile> => {
+    return apiRequest<UserProfile>(`/profile/profile/${id}/`, {
+      method: 'PATCH',
+      body: data,
+    });
   },
 
   /**
-   * Upload CV file
+   * Upload CV file (detail=False action -> /profile/profile/upload_cv/)
    */
   uploadCV: async (file: File): Promise<{ status: string; message: string; profile: UserProfile }> => {
     const formData = new FormData();
     formData.append('cv_file', file);
 
-    const response = await api.post('/profile/upload_cv/', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+    return apiRequest<{ status: string; message: string; profile: UserProfile }>('/profile/profile/upload_cv/', {
+      method: 'POST',
+      formData,
     });
-    return response.data;
   },
 
   /**
    * Get profile completion status
    */
   getCompletion: async (): Promise<ProfileCompletion> => {
-    const response = await api.get('/profile/completion/');
-    return response.data;
+    return apiRequest<ProfileCompletion>('/profile/profile/completion/');
   },
 
   /**
    * Update skills manually
    */
   updateSkills: async (skills: string[]): Promise<{ status: string; skills: string[] }> => {
-    const response = await api.post('/profile/skills/', { skills });
-    return response.data;
+    return apiRequest<{ status: string; skills: string[] }>('/profile/profile/skills/', {
+      method: 'POST',
+      body: { skills },
+    });
   },
 
   /**
    * Update job preferences
    */
   updatePreferences: async (data: UpdatePreferencesData): Promise<UserProfile> => {
-    const response = await api.post('/profile/preferences/', data);
-    return response.data;
+    return apiRequest<UserProfile>('/profile/profile/preferences/', {
+      method: 'POST',
+      body: data,
+    });
   },
 
   /**
-   * Get job matches
+   * Get job matches (JobMatchViewSet is registered at `matches` -> /profile/matches/)
    */
   getMatches: async (limit = 20, minScore = 50): Promise<JobMatch[]> => {
-    const response = await api.get('/profile/matches/', {
+    return apiRequest<JobMatch[]>('/profile/profile/matches/', {
       params: { limit, min_score: minScore },
     });
-    return response.data;
   },
 
   /**
    * Calculate match scores
    */
   calculateMatches: async (): Promise<{ status: string; matches_calculated: number }> => {
-    const response = await api.post('/profile/calculate_matches/');
-    return response.data;
+    return apiRequest<{ status: string; matches_calculated: number }>('/profile/profile/calculate_matches/', {
+      method: 'POST',
+    });
   },
 };
 

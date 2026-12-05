@@ -4,10 +4,32 @@ Phase 3A: Employer self-service portal
 """
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import EmployerProfile, JobPosting, JobApplication
+from .models import EmployerProfile, EmployerTeamMember, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking, TalentDiscovery, TalentPool, TalentPoolCandidate
 from apps.jobs.serializers import CompanySerializer
+from apps.jobs.models import Company
 
 User = get_user_model()
+
+
+class CompanyManageSerializer(serializers.ModelSerializer):
+    """Editable company profile for the company's own employers/owners.
+
+    Scoped to the branding/identity fields an employer should control. Slug,
+    verification and activation are NOT editable here (slug is identity;
+    is_verified is an admin decision; is_active is an admin/ops lever).
+    """
+
+    class Meta:
+        model = Company
+        fields = [
+            "id", "uuid", "name", "slug", "org_type", "logo_url", "snippet", "about",
+            "description", "industry", "website", "domain", "size",
+            "headquarters", "linkedin_url", "careers_page_url", "github_org",
+            "is_verified", "is_active", "created_at",
+        ]
+        read_only_fields = [
+            "id", "uuid", "slug", "is_verified", "is_active", "created_at",
+        ]
 
 
 class EmployerProfileSerializer(serializers.ModelSerializer):
@@ -22,9 +44,13 @@ class EmployerProfileSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'user_email', 'user_name', 'company', 'company_id',
             'job_title', 'phone', 'is_verified', 'verified_at',
+            'verification_requested_at', 'verification_note',
             'created_at'
         ]
-        read_only_fields = ['id', 'is_verified', 'verified_at', 'created_at']
+        read_only_fields = [
+            'id', 'is_verified', 'verified_at', 'verification_requested_at',
+            'created_at',
+        ]
 
 
 class EmployerProfileWriteSerializer(serializers.ModelSerializer):
@@ -91,24 +117,25 @@ class JobPostingDetailSerializer(JobPostingListSerializer):
     """Detailed serializer for job posting"""
     company = CompanySerializer(read_only=True)
     employer = EmployerProfileSerializer(read_only=True)
-    
+
     class Meta(JobPostingListSerializer.Meta):
         fields = JobPostingListSerializer.Meta.fields + [
             'company', 'employer', 'description', 'requirements',
-            'apply_url', 'apply_url_verified', 'rejected_reason'
+            'apply_url', 'apply_url_verified', 'rejected_reason',
+            'custom_form_fields'
         ]
 
 
 class JobPostingWriteSerializer(serializers.ModelSerializer):
     """Serializer for creating/updating job postings"""
-    
+
     class Meta:
         model = JobPosting
         fields = [
             'title', 'description', 'requirements',
             'employment_type', 'experience_level', 'remote_type', 'location',
             'salary_min', 'salary_max', 'salary_currency',
-            'apply_url'
+            'apply_url', 'custom_form_fields'
         ]
     
     def validate_apply_url(self, value):
@@ -155,22 +182,28 @@ class JobApplicationSerializer(serializers.ModelSerializer):
     job_id = serializers.IntegerField(source='job.id', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     cv_url = serializers.SerializerMethodField()
-    
+
     class Meta:
         model = JobApplication
         fields = [
             'id', 'user_name', 'user_email', 'job_title', 'job_id',
             'status', 'status_display', 'cv_snapshot', 'cv_url',
-            'applied_at'
+            'custom_form_responses', 'applied_at'
         ]
-        read_only_fields = ['id', 'applied_at', 'cv_snapshot']
+        read_only_fields = ['id', 'applied_at', 'cv_snapshot', 'custom_form_responses']
     
     def get_cv_url(self, obj):
-        """Get CV URL if available"""
+        """Authenticated, authorization-checked download URL (directive
+        item 16) — points at JobApplicationViewSet.download_cv rather than
+        the bare, predictable, unauthenticated media path
+        (obj.cv_snapshot.url). The old value would let anyone who obtained
+        the URL (shared, cached, logged) fetch the file with zero auth
+        check, forever; this endpoint re-checks that the requester is the
+        owning employer on every single request."""
         if obj.cv_snapshot:
             request = self.context.get('request')
             if request:
-                return request.build_absolute_uri(obj.cv_snapshot.url)
+                return request.build_absolute_uri(f"/api/v1/employer/applications/{obj.id}/cv/")
         return None
 
 
@@ -230,3 +263,260 @@ class EmployerRegistrationSerializer(serializers.Serializer):
                 "You already have an employer profile."
             )
         return data
+
+
+# ============================================================================
+# Employer Intelligence Serializers (Phase 4)
+# ============================================================================
+
+
+class KnockoutQuestionSerializer(serializers.ModelSerializer):
+    """Serializer for KnockoutQuestion model."""
+    
+    employer_name = serializers.CharField(source='employer.company.name', read_only=True)
+    
+    class Meta:
+        model = KnockoutQuestion
+        fields = [
+            'id',
+            'employer',
+            'employer_name',
+            'question_text',
+            'question_type',
+            'required_answer',
+            'pass_if_matches',
+            'weight',
+            'is_active',
+            'created_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'employer_name']
+
+
+class KnockoutQuestionCreateSerializer(serializers.ModelSerializer):
+    """Serializer for creating/updating KnockoutQuestion."""
+    
+    class Meta:
+        model = KnockoutQuestion
+        fields = [
+            'question_text',
+            'question_type',
+            'required_answer',
+            'pass_if_matches',
+            'weight',
+            'is_active',
+        ]
+
+
+class CandidateRankingSerializer(serializers.ModelSerializer):
+    """Serializer for CandidateRanking model."""
+    
+    user_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True)
+    job_title = serializers.CharField(source='job.title', read_only=True)
+    employer_name = serializers.CharField(source='employer.company.name', read_only=True)
+    
+    class Meta:
+        model = CandidateRanking
+        fields = [
+            'id',
+            'job',
+            'job_title',
+            'employer',
+            'employer_name',
+            'user',
+            'user_name',
+            'user_email',
+            'overall_score',
+            'skill_match_score',
+            'experience_score',
+            'education_score',
+            'salary_expectation_score',
+            'knockout_passed',
+            'knockout_failures',
+            'explanations',
+            'status',
+            'ranked_at',
+        ]
+        read_only_fields = ['id', 'ranked_at', 'user_name', 'user_email']
+
+
+class CandidateRankingUpdateSerializer(serializers.ModelSerializer):
+    """Serializer for updating CandidateRanking status."""
+    
+    class Meta:
+        model = CandidateRanking
+        fields = ['status']
+
+
+class TalentDiscoverySerializer(serializers.ModelSerializer):
+    """Serializer for TalentDiscovery model."""
+    
+    user_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True)
+    employer_name = serializers.CharField(source='employer.company.name', read_only=True)
+    
+    class Meta:
+        model = TalentDiscovery
+        fields = [
+            'id',
+            'employer',
+            'employer_name',
+            'user',
+            'user_name',
+            'user_email',
+            'source',
+            'search_query',
+            'matched_skills',
+            'viewed_at',
+            'saved',
+            'notes',
+            'created_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'user_name', 'user_email']
+
+
+class TalentDiscoveryCreateSerializer(serializers.ModelSerializer):
+    """Serializer for creating TalentDiscovery."""
+    
+    class Meta:
+        model = TalentDiscovery
+        fields = [
+            'user',
+            'source',
+            'search_query',
+            'matched_skills',
+            'saved',
+            'notes',
+        ]
+
+
+class EmployerRankingRequestSerializer(serializers.Serializer):
+    """Serializer for ranking candidates for a job."""
+    
+    job_id = serializers.IntegerField(required=True)
+    candidate_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        required=False,
+        default=list
+    )
+    rank_all = serializers.BooleanField(
+        default=False,
+        help_text="Rank all candidates for this job"
+    )
+
+
+class EmployerRankingResponseSerializer(serializers.Serializer):
+    """Serializer for ranking response."""
+
+    job_id = serializers.IntegerField()
+    candidates_ranked = serializers.IntegerField()
+    rankings = serializers.ListField(
+        child=serializers.DictField()
+    )
+
+
+# ============================================================================
+# Talent Pool Serializers
+# ============================================================================
+
+
+class TalentPoolCandidateSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True)
+
+    class Meta:
+        model = TalentPoolCandidate
+        fields = [
+            'id', 'user', 'user_name', 'user_email',
+            'tags', 'notes', 'rating', 'source', 'added_at',
+        ]
+        read_only_fields = ['id', 'added_at', 'user_name', 'user_email']
+
+
+class TalentPoolSerializer(serializers.ModelSerializer):
+    # Reads the model's `candidate_count` @property directly (raw member
+    # count, not discoverability-filtered — see TalentPool.candidate_count
+    # vs TalentPool.active_candidates()). No queryset annotation needed/used.
+    candidate_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = TalentPool
+        fields = [
+            'id', 'name', 'description', 'is_active',
+            'candidate_count', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'candidate_count', 'created_at', 'updated_at']
+
+
+class TalentPoolDetailSerializer(serializers.ModelSerializer):
+    # Privacy: only candidates who are STILL opted in to Talent Pool
+    # discovery right now are exposed to the employer here — a candidate who
+    # withdrew consent after being added must stop appearing, even though
+    # the underlying TalentPoolCandidate row (audit record) is retained.
+    # See TalentPool.active_candidates().
+    candidates = serializers.SerializerMethodField()
+    candidate_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TalentPool
+        fields = [
+            'id', 'name', 'description', 'is_active',
+            'candidate_count', 'candidates', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'candidate_count', 'created_at', 'updated_at']
+
+    def get_candidates(self, obj):
+        return TalentPoolCandidateSerializer(obj.active_candidates(), many=True).data
+
+    def get_candidate_count(self, obj):
+        return obj.active_candidates().count()
+
+
+class AddCandidateSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    tags = serializers.ListField(child=serializers.CharField(), required=False, default=list)
+    notes = serializers.CharField(required=False, default='')
+    source = serializers.ChoiceField(
+        choices=['manual', 'search', 'application', 'recommendation'],
+        default='manual'
+    )
+
+
+class EmployerTeamMemberSerializer(serializers.ModelSerializer):
+    # Null-safe: a pending email invite has no linked user yet.
+    user_email = serializers.SerializerMethodField()
+    user_name = serializers.SerializerMethodField()
+    company_name = serializers.CharField(source='company.name', read_only=True)
+    role_display = serializers.CharField(source='get_role_display', read_only=True)
+    invited_by_email = serializers.EmailField(source='invited_by.email', read_only=True)
+    is_pending = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EmployerTeamMember
+        fields = [
+            'id', 'user_email', 'user_name', 'company_name', 'invite_email',
+            'role', 'role_display', 'invited_by_email',
+            'invited_at', 'accepted_at', 'is_active', 'is_pending',
+        ]
+        read_only_fields = ['invited_at', 'accepted_at', 'invite_email']
+
+    def get_user_email(self, obj):
+        return obj.user.email if obj.user_id else (obj.invite_email or None)
+
+    def get_user_name(self, obj):
+        if obj.user_id:
+            return obj.user.get_full_name() or obj.user.email
+        return obj.invite_email or None
+
+    def get_is_pending(self, obj):
+        # Pending = invited but not yet accepted (or user not yet registered).
+        return obj.accepted_at is None
+
+
+class EmployerTeamInviteSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    role = serializers.ChoiceField(
+        choices=['admin', 'recruiter', 'hiring_manager', 'viewer'],
+    )
+    # Note: a non-registered email is allowed — it becomes a pending invite that
+    # links to the user when they sign up / accept with that email.
