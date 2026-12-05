@@ -41,6 +41,7 @@ from apps.core.admin_api_views import (
     AdminBroadcastNotificationView,
 )
 from apps.jobs.template_views import JobTemplateDownloadView
+from apps.jobs.metrics_views import DirectApplyMetricsView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
 from apps.intelligence.config_views import (
@@ -80,6 +81,7 @@ urlpatterns = [
     path("media/", MediaListView.as_view(), name="media-list"),
     path("media/<uuid:uuid>/", MediaDetailView.as_view(), name="media-detail"),
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
+    path("direct-apply/metrics/", DirectApplyMetricsView.as_view(), name="direct-apply-metrics"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
     path("ai-config/", AIConfigView.as_view(), name="admin-ai-config"),
