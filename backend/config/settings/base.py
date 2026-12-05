@@ -355,6 +355,8 @@ ADMIN_URL = config("ADMIN_URL", default="admin/")
 ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=False, cast=bool)
 ADMIN_STEPUP_MINUTES = config("ADMIN_STEPUP_MINUTES", default=10, cast=int)
 MFA_ISSUER = config("MFA_ISSUER", default="E-Career")
+# Key for the recovery-code hashes. Set it once, before staff enrol, and never change it. Empty: SECRET_KEY is used.
+MFA_PEPPER = config("MFA_PEPPER", default="")
 
 # ── Unfold Admin Theme ───────────────────────────────────────────────────────
 UNFOLD = {

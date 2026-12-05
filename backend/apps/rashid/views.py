@@ -383,6 +383,13 @@ def get_config(request):
             error_response("Admin access required."),
             status=status.HTTP_403_FORBIDDEN,
         )
+    from apps.accounts import mfa
+
+    if mfa.mfa_block_reason(request):
+        return Response(
+            error_response("Two-step sign-in is required."),
+            status=status.HTTP_403_FORBIDDEN,
+        )
     serializer = RashidConfigSerializer(config, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
     serializer.save()

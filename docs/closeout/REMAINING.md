@@ -28,6 +28,10 @@ Nothing here was built or changed by this closeout. "Merged" means into `origin/
 | F10: dead-URL email imports a model that does not exist | owner decision | P3 | S | Owner says who should get the email. PR 23 fixed the link only. |
 | Dockerfile `playwright install chromium` | not built | P3 | S | Owner decides image size. |
 | Rotate the AWS key found in old history (SEC-16, Q9) | blocked | P1 | S | Owner rotates. |
+| PR 79 judges, later: QR code in the enrolment dialog | not built | P2 | S | Needs the `qrcode` package as a pinned direct dependency (8.2 is already installed as a dependency of pyHanko), or a client library. Until then the dialog shows the setup key and an `otpauth://` link. |
+| PR 79 judges, later: stronger first enrolment (signed one-time link by e-mail, or Super Admin approval) | not built | P2 | M | Today a staff account with no device can enrol on password alone; the owner gets an e-mail and an audit row for the start and the confirmation. Enrol every staff account right after the deploy. |
+| PR 79 judges, later (engineering): permission checks run 6 to 9 queries per admin request (roles, custom roles and the device are read several times); `PermissionHoldersView` runs one query per user | not built | P3 | S | Cache roles and permissions on the request object. |
+| PR 79 judges, later: an accepted code one step ahead makes the real current code unusable for up to 30 seconds | not built | P3 | S | Store the matched step and accept any step greater than it, or only the exact current step. |
 | Counsel review of 13 draft legal policies (SEC-17, Q12) | blocked | P2 | M | Owner or counsel. |
 | Payment provider, merchant setup, prices, monetisation, ads, WhatsApp/SMS, gateway terms (ADM-14, ADM-15, FT-09, 10, 11, 17, 19, SHC-18, SEC-25) | blocked | P2 | L | Owner decides and signs. Code for card checkout is merged behind the flag. |
 | SSO choice (Cognito or Keycloak) and what depends on it (SHC-11, 12, FT-16, AI-19, ADM-25) | blocked | P2 | L | Owner picks. |

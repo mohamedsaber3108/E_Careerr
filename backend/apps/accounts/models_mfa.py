@@ -16,6 +16,10 @@ class StaffMFA(models.Model):
     backup_code_hashes = models.JSONField(default=list, blank=True)
     # Step-up: sensitive admin actions need a code entered within this window.
     stepup_until = models.DateTimeField(null=True, blank=True)
+    # Brute-force guard (apps/accounts/mfa.py verify_code): 5 wrong codes in 10 minutes lock the device for 15.
+    failed_count = models.PositiveSmallIntegerField(default=0)
+    window_started_at = models.DateTimeField(null=True, blank=True)
+    locked_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
