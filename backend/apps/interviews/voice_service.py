@@ -10,7 +10,6 @@ import base64
 from typing import Dict, Any, Optional
 from io import BytesIO
 
-import boto3
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
@@ -27,22 +26,23 @@ class VoiceInterviewService:
     """
     
     def __init__(self):
-        self.polly_client = boto3.client(
-            'polly',
-            region_name=getattr(settings, 'AWS_REGION', 'us-east-1')
-        )
-        self.transcribe_client = boto3.client(
-            'transcribe',
-            region_name=getattr(settings, 'AWS_REGION', 'us-east-1')
-        )
-        self.s3_client = boto3.client(
-            's3',
-            region_name=getattr(settings, 'AWS_REGION', 'us-east-1')
-        )
-        
+        # Clients come from the AI gateway, the only place that builds AI SDK clients (spec 01b).
+        from apps.intelligence.gateway.voice import aws_voice_clients
+
+        self.polly_client, self.transcribe_client, self.s3_client = aws_voice_clients()
+
         self.aws_bucket = getattr(settings, 'AWS_STORAGE_BUCKET_NAME', None)
         self.aws_media_prefix = getattr(settings, 'AWS_MEDIA_PREFIX', 'interviews')
     
+    @staticmethod
+    def _count(task: str, *, ok: bool, error: str = "") -> None:
+        try:
+            from apps.intelligence.gateway.voice import record_voice
+
+            record_voice(task, ok=ok, error=error)
+        except Exception:
+            pass
+
     def text_to_speech(self, text: str, language: str = 'en') -> Optional[bytes]:
         """
         Convert text to speech using AWS Polly.
@@ -68,10 +68,13 @@ class VoiceInterviewService:
                 LanguageCode='en-US' if language == 'en' else 'ar-SA'
             )
             
-            return response['AudioStream'].read()
-            
+            audio = response['AudioStream'].read()
+            self._count("voice_tts", ok=True)
+            return audio
+
         except Exception as e:
             logger.error(f"Text-to-speech error: {e}")
+            self._count("voice_tts", ok=False, error=type(e).__name__)
             return None
     
     def speech_to_text(self, audio_bytes: bytes, language: str = 'en') -> Optional[str]:
@@ -155,7 +158,9 @@ class VoiceInterviewService:
             import json
             transcript_data = json.loads(transcript_obj['Body'].read())
 
-            return transcript_data['results']['transcripts'][0]['transcript']
+            text = transcript_data['results']['transcripts'][0]['transcript']
+            self._count("voice_stt", ok=True)
+            return text
 
         except Exception as e:
             logger.error(f"Speech-to-text error: {e}")

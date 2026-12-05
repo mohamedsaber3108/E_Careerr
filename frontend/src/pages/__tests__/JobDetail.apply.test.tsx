@@ -65,10 +65,10 @@ const applyButtons = () => screen.getAllByText(/^(Apply Now|قدّم الآن)$/
 
 describe("applyMode", () => {
   it.each([
-    ["expired wins", { on_platform_apply: true, apply_url_verified: true, direct_apply_url: EMPLOYER }, true, "expired"],
+    ["expired wins", { on_platform_apply: true, can_apply_direct: true, apply_url_verified: true, direct_apply_url: EMPLOYER }, true, "expired"],
     ["on platform", { on_platform_apply: true }, false, "on_platform"],
-    ["on platform over verified URL", { on_platform_apply: true, apply_url_verified: true, direct_apply_url: EMPLOYER }, false, "on_platform"],
-    ["verified URL", { apply_url_verified: true, direct_apply_url: EMPLOYER }, false, "external"],
+    ["on platform over verified URL", { on_platform_apply: true, can_apply_direct: true, apply_url_verified: true, direct_apply_url: EMPLOYER }, false, "on_platform"],
+    ["verified URL", { can_apply_direct: true, apply_url_verified: true, direct_apply_url: EMPLOYER }, false, "external"],
     ["flag without URL", { apply_url_verified: true, direct_apply_url: "" }, false, "unverified"],
     ["nothing", {}, false, "unverified"],
   ])("%s", (_n, over, expired, kind) => {
@@ -97,7 +97,7 @@ describe("JobDetail Apply buttons", () => {
   });
 
   it("external: both buttons link to the employer URL and log the click once each", async () => {
-    mocks.fetchJobBySlug.mockResolvedValue(job({ apply_url_verified: true, direct_apply_url: EMPLOYER }));
+    mocks.fetchJobBySlug.mockResolvedValue(job({ can_apply_direct: true, apply_url_verified: true, direct_apply_url: EMPLOYER }));
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     renderPage();
     await screen.findByRole("heading", { name: "Data Analyst" });
@@ -123,7 +123,7 @@ describe("JobDetail Apply buttons", () => {
   });
 
   it("expired verified job: no link out, Expired shown", async () => {
-    mocks.fetchJobBySlug.mockResolvedValue(job({ apply_url_verified: true, direct_apply_url: EMPLOYER, deadline: "2020-01-01" }));
+    mocks.fetchJobBySlug.mockResolvedValue(job({ can_apply_direct: true, apply_url_verified: true, direct_apply_url: EMPLOYER, deadline: "2020-01-01" }));
     renderPage();
     await screen.findByRole("heading", { name: "Data Analyst" });
     expect(screen.queryByText("Apply Now")).toBeNull();

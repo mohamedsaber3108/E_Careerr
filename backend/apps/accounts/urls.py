@@ -27,6 +27,10 @@ from apps.accounts.views_gdpr import (
     deletion_status,
 )
 
+from apps.accounts.views_mfa import (
+    MFAStatusView, MFAEnrollView, MFAConfirmView, MFAVerifyView, MFAStepUpView, MFARecoveryCodesView,
+)
+
 app_name = "accounts"
 
 urlpatterns = [
@@ -35,6 +39,14 @@ urlpatterns = [
     path("login/", LoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+
+    # Staff MFA (spec 01 task 2)
+    path("mfa/status/", MFAStatusView.as_view(), name="mfa-status"),
+    path("mfa/enroll/", MFAEnrollView.as_view(), name="mfa-enroll"),
+    path("mfa/confirm/", MFAConfirmView.as_view(), name="mfa-confirm"),
+    path("mfa/verify/", MFAVerifyView.as_view(), name="mfa-verify"),
+    path("mfa/step-up/", MFAStepUpView.as_view(), name="mfa-step-up"),
+    path("mfa/recovery-codes/", MFARecoveryCodesView.as_view(), name="mfa-recovery-codes"),
 
     # Password reset
     path("password/reset/", PasswordResetRequestView.as_view(), name="password-reset-request"),

@@ -36,13 +36,25 @@ class TestQualityStateField(TestCase):
 
     def test_all_nine_states_are_valid(self):
         states = [c[0] for c in Job.QUALITY_STATE_CHOICES]
-        self.assertEqual(len(states), 9)
-        expected = {
+        original = {
             "active", "probably_active", "needs_verification",
             "expired", "archived", "broken", "duplicate",
             "rejected", "direct_verified",
         }
-        self.assertEqual(set(states), expected)
+        self.assertTrue(original.issubset(set(states)))
+        # Additive states (spec 02 req 4.1), non-visible by default.
+        added = {"pending_review", "stale", "broken_link"}
+        self.assertEqual(set(states), original | added)
+        self.assertEqual(len(states), 12)
+        self.assertFalse(added & set(Job.QUALITY_VISIBLE_STATES))
+        self.assertFalse(added & set(Job.QUALITY_ACTIVE_STATES))
+
+    def test_new_states_excluded_from_visible(self):
+        for i, state in enumerate(("pending_review", "stale", "broken_link")):
+            self._make_job(slug=f"new-state-{i}", quality_state=state)
+        self._make_job(slug="vis-ok", quality_state="active")
+        slugs = set(Job.objects.visible().values_list("slug", flat=True))
+        self.assertEqual(slugs, {"vis-ok"})
 
     def test_expired_now_in_status_choices(self):
         values = [c[0] for c in Job.STATUS_CHOICES]

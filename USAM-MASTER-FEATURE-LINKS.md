@@ -78,7 +78,7 @@ Production base URL: `https://jobs.usamif.com`
 |---|---|---|---|---|---|---|---|
 | `admin-console` | Admin Console / لوحة الإدارة | Platform administrators | Requires sign-in with an Admin account | live | — | [Open](https://jobs.usamif.com/admin) | admin-finance |
 | `admin-finance` | Financial Control Center / مركز التحكّم المالي | Platform administrators | Requires sign-in with an Admin account | live | — | [Open](https://jobs.usamif.com/admin/finance) | admin-console |
-| `api-docs` | API Documentation / وثائق الواجهة البرمجية | Everyone (any signed-in account) | None — publicly accessible | live | — | [Open](https://jobs.usamif.com/api-docs) | — |
+| `api-docs` | API Documentation / وثائق الواجهة البرمجية | Staff only (admin role, two-step sign-in) | Staff sign-in with MFA; the schema is read from /api/schema/ with the access token | live | — | [Open](https://jobs.usamif.com/api-docs) | — |
 
 ---
 
@@ -571,11 +571,11 @@ Production base URL: `https://jobs.usamif.com`
 - **Arabic name:** وثائق الواجهة البرمجية
 - **English description:** Interactive OpenAPI 3.0 reference for the USAM Careers API.
 - **Arabic description:** مرجع تفاعلي بمعيار OpenAPI 3.0 لواجهة USAM البرمجية.
-- **Audience:** Everyone (any signed-in account)
+- **Audience:** Staff only (a signed-in user with an admin role and two-step sign-in)
 - **Navigation category:** platform
 - **Public overview URL:** _(none — no dedicated explainer page; see /features)_
 - **Direct application / deep-link URL:** https://jobs.usamif.com/api-docs
-- **Access requirement:** None — publicly accessible
+- **Access requirement:** Staff sign-in with MFA. The old public /openapi.yaml file was removed. The schema is served by /api/schema/ and needs the access token (a Bearer header).
 - **Availability status:** live
 - **Related features:** none
 - **How Master should link to this:** Link directly — no authentication required.

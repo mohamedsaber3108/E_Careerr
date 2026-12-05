@@ -24,6 +24,7 @@ from .ats import (
     greenhouse, lever, ashby, bamboohr, workday,
     smartrecruiters, workable, teamtailor, eightfold, icims,
     oracle, sap, recruitee, personio, jobvite, breezy,
+    pinpoint, rippling,
 )
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score, assess_job
@@ -212,6 +213,8 @@ class ScraperOrchestrator:
             'personio': personio.fetch_personio_jobs,
             'jobvite': jobvite.fetch_jobvite_jobs,
             'breezy': breezy.fetch_breezy_jobs,
+            'pinpoint': pinpoint.fetch_pinpoint_jobs,
+            'rippling': rippling.fetch_rippling_jobs,
         }
         fn = dispatch.get(platform)
         if not fn:
@@ -280,6 +283,10 @@ class ScraperOrchestrator:
                 jobs = jobvite.fetch_jobvite_jobs(company_slug)
             elif platform == 'breezy':
                 jobs = breezy.fetch_breezy_jobs(company_slug)
+            elif platform == 'pinpoint':
+                jobs = pinpoint.fetch_pinpoint_jobs(company_slug)
+            elif platform == 'rippling':
+                jobs = rippling.fetch_rippling_jobs(company_slug)
             else:
                 logger.warning(f"Unknown platform: {platform}")
                 return [], 0
@@ -590,6 +597,14 @@ class ScraperOrchestrator:
                 if job_verified:
                     metrics.publishable += 1
 
+                # 8b. Near-duplicate detection (MinHash/LSH) after exact
+                #     matching; flag-gated, never deletes rows.
+                try:
+                    from .pipeline.deduplicator import mark_near_duplicates
+                    metrics.duplicates += len(mark_near_duplicates(job))
+                except Exception as de:
+                    logger.warning("near_dup_failed job=%s error=%s", job.id, de)
+
                 # 9. Search index sync — measure that persisted jobs actually
                 #    reach the search backend (§20). Counted separately so a
                 #    Typesense outage shows as indexed<created, not silent loss.
@@ -692,6 +707,10 @@ def scrape_all_sources_orchestrated(self):
     """
     Master scraping task with orchestrator features.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     start_time = timezone.now()
     total_found = 0
     total_added = 0
@@ -796,6 +815,10 @@ def scrape_single_source_orchestrated(source_id: str) -> Dict:
     Returns:
         Dict with scrape results
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         source = Source.objects.get(id=source_id)
     except Source.DoesNotExist:

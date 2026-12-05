@@ -1,0 +1,139 @@
+"""
+THE model gateway (spec 01b). Every AI text call in the platform goes through `generate()`.
+
+    from apps.intelligence import gateway
+    response = gateway.generate(LLMRequest(prompt=..., operation="cv_parsing"), feature="cv_parsing")
+
+How a call is routed
+1. Budget check: a used-up hard-stop budget refuses the call (AIBudgetExceeded).
+2. If the gateway is switched ON in the admin and an active route exists for the task, that route is used,
+   then its fallback route if the first one fails.
+3. Otherwise the legacy path runs: AWS Bedrock with the server's own credentials, exactly as before.
+Every call, success or failure, writes one AIUsage row (tokens, cost, latency, error class; no text, no key).
+
+SDK clients and keys live only inside this package. apps/intelligence/tests/test_single_gateway.py enforces it.
+"""
+from __future__ import annotations
+
+import time
+
+from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
+
+from . import budget, usage
+from .embeddings import embed
+from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIProviderError
+from .providers import PROVIDERS, ResolvedRoute
+from .resolve import enabled, invalidate, resolve
+from .sanitize import scrub
+
+__all__ = [
+    "generate", "embed", "test_connection", "task_for", "invalidate", "enabled", "resolve",
+    "AIBudgetExceeded", "AIGatewayError", "AINotConfigured", "AIProviderError", "ResolvedRoute",
+]
+
+_ALIAS_TASK = {"haiku": "fast", "sonnet": "chat"}
+
+
+def task_for(request: LLMRequest) -> str:
+    """The gateway task of a request: explicit `task`, else derived from the model alias."""
+    task = getattr(request, "task", "") or ""
+    if task:
+        return task
+    return _ALIAS_TASK.get(request.model, "chat")
+
+
+def _legacy_route(request: LLMRequest, task: str) -> ResolvedRoute:
+    return ResolvedRoute(provider="bedrock", model_id=request.model, source="env", task=task)
+
+
+def _call(route: ResolvedRoute, request: LLMRequest) -> LLMResponse:
+    provider = PROVIDERS.get(route.provider)
+    if provider is None:
+        raise AIProviderError(f"Unknown provider: {route.provider}")
+    attempts = max(1, int(route.retries) + 1)
+    last: AIProviderError | None = None
+    for i in range(attempts):
+        try:
+            return provider.complete(route, request)
+        except AIProviderError as e:
+            last = e
+            if not e.retryable or i == attempts - 1:
+                break
+            time.sleep(min(0.25 * (2 ** i), 2.0))
+    assert last is not None
+    raise last
+
+
+def _alert(route: ResolvedRoute, err: Exception) -> None:
+    try:
+        from apps.core.admin_notifications import raise_notification
+
+        raise_notification(
+            category="ai", severity="warning", title=f"AI provider failing: {route.provider}",
+            body=scrub(err, (route.api_key,)), dedupe_key=f"ai:provider:{route.provider}:{route.source}",
+            entity_ref=f"route:{route.route_id or 'env'}",
+        )
+    except Exception:
+        pass
+
+
+def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
+    task = task_for(request)
+    feature = feature or request.operation or "unknown"
+    try:
+        budget.check(feature)
+    except AIBudgetExceeded as e:
+        try:
+            from apps.core.admin_notifications import raise_notification
+
+            raise_notification(category="ai", severity="high", title="AI budget reached: calls are paused",
+                               body=str(e), dedupe_key=f"ai:budget:{e.scope}", entity_ref=f"budget:{e.scope}")
+        except Exception:
+            pass
+        raise
+
+    primary = resolve(task) if enabled() else None
+    chain: list[ResolvedRoute] = []
+    r = primary
+    while r is not None:
+        chain.append(r)
+        r = r.fallback
+    if not chain:
+        chain = [_legacy_route(request, task)]
+
+    last_exc: Exception | None = None
+    for route in chain:
+        try:
+            resp = _call(route, request)
+        except AIProviderError as e:
+            last_exc = e
+            usage.record(route=route, task=task, feature=feature, user_id=request.user_id,
+                         error=type(e).__name__)
+            _alert(route, e)
+            continue
+        usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp)
+        return resp
+    assert last_exc is not None
+    raise last_exc
+
+
+def test_connection(*, provider: str, model_id: str, api_key: str = "", base_url: str = "",
+                    timeout_s: int = 15) -> dict:
+    """One tiny live call. Returns {ok, latency_ms, model, provider, error}. The error text never has the key."""
+    route = ResolvedRoute(provider=provider, model_id=model_id, source="db", base_url=base_url,
+                          api_key=api_key, timeout_s=timeout_s, retries=0)
+    req = LLMRequest(prompt="Reply with the single word: ok", max_tokens=8, temperature=0.0, operation="connection_test")
+    start = time.time()
+    try:
+        impl = PROVIDERS.get(provider)
+        if impl is None:
+            raise AIProviderError(f"Unknown provider: {provider}")
+        impl.complete(route, req)
+    except AIProviderError as e:
+        return {"ok": False, "latency_ms": int((time.time() - start) * 1000), "model": model_id,
+                "provider": provider, "error": scrub(e, (api_key,))}
+    except Exception as e:
+        return {"ok": False, "latency_ms": int((time.time() - start) * 1000), "model": model_id,
+                "provider": provider, "error": scrub(type(e).__name__, (api_key,))}
+    return {"ok": True, "latency_ms": int((time.time() - start) * 1000), "model": model_id,
+            "provider": provider, "error": ""}

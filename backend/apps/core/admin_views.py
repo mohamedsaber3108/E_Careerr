@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import generics, filters, status
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -5,6 +6,8 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from apps.core.models import FeatureFlag, ActivityLog, Media, PlatformConfig
 from apps.core.serializers import FeatureFlagSerializer, ActivityLogSerializer, MediaSerializer, PlatformConfigSerializer
+from apps.accounts.mfa import RequiresStepUp
+from apps.core.audit import AuditWriteFailed, record_strict
 from apps.core.permissions import IsAdminRole
 from apps.core.pagination import StandardPagination
 
@@ -29,6 +32,33 @@ class FeatureFlagDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = FeatureFlagSerializer
     queryset = FeatureFlag.objects.all()
     lookup_field = "uuid"
+
+    def get_permissions(self):
+        # The main switch is the kill switch for a whole feature: changing it needs a fresh authenticator code.
+        perms = super().get_permissions()
+        if self.request.method in ("PUT", "PATCH"):
+            perms.append(RequiresStepUp())
+        return perms
+
+    def update(self, request, *args, **kwargs):
+        try:
+            return super().update(request, *args, **kwargs)
+        except AuditWriteFailed:
+            return Response(
+                {"success": False, "data": None, "errors": {"code": "audit_unavailable"},
+                 "message": "The change was not saved because the audit log could not be written. Try again."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+    def perform_update(self, serializer):
+        before = {"is_enabled": serializer.instance.is_enabled}
+        with transaction.atomic():  # no audit row, no change
+            obj = serializer.save()
+            record_strict(
+                request=self.request, action="flags.global.set", target=f"flag:{obj.key}", result="allowed",
+                status_code=200, reason=str(self.request.data.get("reason") or "")[:500], before=before,
+                after={"is_enabled": obj.is_enabled},
+            )
 
 
 @extend_schema(tags=["Analytics"])

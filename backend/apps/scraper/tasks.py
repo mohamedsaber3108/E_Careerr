@@ -13,7 +13,7 @@ from apps.core.models import PipelineHealth, PlatformConfig
 from .ats import (
     greenhouse, lever, ashby, bamboohr, smartrecruiters, workable, teamtailor,
     workday, icims, oracle, sap, eightfold, recruitee, personio, jobvite,
-    breezy,
+    breezy, pinpoint, rippling,
 )
 from .orchestrator import orchestrator, scrape_all_sources_orchestrated
 from .strategy_router import StrategyRouter
@@ -40,6 +40,13 @@ def scrape_all_sources(self):
     Master scraping task - runs all active sources.
     Called by Celery Beat every 6 hours.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        import logging
+
+        logging.getLogger(__name__).warning("scrape_all_sources skipped: feature 'scraping' is switched off")
+        return {"skipped": "feature_disabled"}
     start_time = timezone.now()
     total_found = 0
     total_added = 0
@@ -94,6 +101,13 @@ def scrape_all_sources(self):
                 source.last_error = str(e)
                 source.last_failure_at = timezone.now()
                 source.save()
+                from apps.core.admin_notifications import raise_notification
+
+                raise_notification(
+                    category="scraping", severity="high" if source.error_count >= 3 else "warning",
+                    title=f"Source failed: {source.name}"[:200], body=str(e)[:500],
+                    dedupe_key=f"source:{source.pk}:failed", entity_ref=f"source:{source.pk}",
+                )
                 continue
         
         # Update pipeline health
@@ -174,6 +188,10 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
         return jobvite.fetch_jobvite_jobs(company_slug)
     elif platform == 'breezy':
         return breezy.fetch_breezy_jobs(company_slug)
+    elif platform == 'pinpoint':
+        return pinpoint.fetch_pinpoint_jobs(company_slug)
+    elif platform == 'rippling':
+        return rippling.fetch_rippling_jobs(company_slug)
     else:
         # A configured Source routed here with an unknown platform string.
         # StrategyRouter only calls this for Tier.STRUCTURED decisions, i.e.
@@ -185,6 +203,19 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
             "scrape_source_structured_dispatch_gap", platform=platform
         )
         return []
+
+
+def _fetch_careers_page(source: Source):
+    """Fetch the careers page HTML for the JSON-LD step (SSRF-guarded)."""
+    import requests
+    from .pipeline.ssrf_guard import validate_url_safe
+
+    url = source.url
+    if not validate_url_safe(url).safe:
+        raise ValueError("unsafe careers url")
+    r = requests.get(url, timeout=15, headers={"User-Agent": "usam-jobs-discovery/1.0"})
+    r.raise_for_status()
+    return r.text[:5_000_000], r.url
 
 
 def _adaptive_fallback_runner(source: Source) -> List[Dict]:
@@ -295,6 +326,7 @@ def scrape_source(source: Source) -> List[Dict]:
     router = StrategyRouter(
         structured_runner=_dispatch_structured_ats,
         adaptive_runner=_adaptive_fallback_runner,
+        page_fetcher=_fetch_careers_page,
     )
     jobs, _decision = router.run(source)
     return jobs
@@ -505,6 +537,15 @@ def verify_apply_urls():
                 except Exception as qe:
                     print(f"Dead-URL e-mail not queued for job {job.id}: {qe}")
         
+        if expired:
+            from apps.core.admin_notifications import raise_notification
+
+            raise_notification(
+                category="apply_links", severity="high" if expired >= 50 else "warning",
+                title=f"{expired} apply links found dead in the daily check",
+                dedupe_key=f"apply_links:{timezone.now().date().isoformat()}",
+            )
+
         # Update pipeline health
         duration = (timezone.now() - start_time).total_seconds()
         pipeline_health, created = PipelineHealth.objects.get_or_create(
@@ -584,6 +625,10 @@ def scrape_single_source(source_id: str):
     Scrape a single source by ID.
     Useful for manual testing or on-demand scraping.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         source = Source.objects.get(id=source_id)
     except Source.DoesNotExist:
@@ -605,6 +650,10 @@ def scrape_single_url(url: str):
     Scrape jobs from a single URL using the adaptive scraper.
     Triggered by changedetection.io when a career page changes.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         from apps.intelligence.adaptive_scraper import get_adaptive_scraper
 

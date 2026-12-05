@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { UserRound, Building2, Landmark, ArrowRight, ArrowLeft } from "lucide-react";
 import { ScrollReveal } from "@/components/motion";
 import { useTheme } from "@/hooks/use-theme";
+import { usePublicSwitch } from "@/hooks/use-public-switch";
 
 /**
  * AudiencePathways — the Master Landing's routing component.
@@ -11,12 +12,13 @@ import { useTheme } from "@/hooks/use-theme";
  * Individual + Business content on one page:
  *   Explore All Individuals -> /for-individuals
  *   Explore All Business    -> /for-businesses
- *   Government              -> Coming soon (disabled)
+ *   Government              -> hidden unless the switch government_audience is on
  */
 export function AudiencePathways() {
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
+  const showGovernment = usePublicSwitch("government_audience");
 
   return (
     <section className="section-y">
@@ -64,14 +66,14 @@ export function AudiencePathways() {
           </Link>
         </div>
 
-        {/* Government — coming soon */}
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface-2/40 px-5 py-3 text-caption text-muted-foreground">
+        {/* Government: hidden unless the switch "government_audience" is on. */}
+        {showGovernment && <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface-2/40 px-5 py-3 text-caption text-muted-foreground">
           <Landmark className="h-4 w-4" />
           {isAr ? "للحكومات والمؤسسات" : "For Governments & Institutions"}
           <span className="rounded-full bg-signal/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-signal-foreground">
             {isAr ? "قريباً" : "Soon"}
           </span>
-        </div>
+        </div>}
       </div>
     </section>
   );

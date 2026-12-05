@@ -6,6 +6,7 @@ AI features (Rashid, cover letters, CV parsing, etc.)
 """
 from django.db import models
 from django.conf import settings
+from encrypted_model_fields.fields import EncryptedTextField
 from apps.core.models import UUIDModel
 
 
@@ -151,3 +152,154 @@ class PromptUsage(UUIDModel):
 
     def __str__(self):
         return f"{self.prompt_version.name} - {self.created_at.strftime('%Y-%m-%d %H:%M')}"
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# AI gateway configuration (spec 01b). One place decides provider, model and
+# key for every AI feature. Nothing here is active until the Super Admin turns
+# the gateway on (AIGatewayConfig.enabled); until then the platform behaves as
+# before (Bedrock through the server's AWS credentials).
+# ──────────────────────────────────────────────────────────────────────────
+
+AI_TASKS = [
+    ("chat", "Chat (Rashid)"),
+    ("reasoning", "Reasoning"),
+    ("fast", "Fast"),
+    ("embeddings", "Embeddings"),
+    ("vision", "Vision"),
+    ("voice_stt", "Voice: speech to text"),
+    ("voice_tts", "Voice: text to speech"),
+]
+
+
+class AIGatewayConfig(models.Model):
+    """Single row. `enabled` is OFF by default."""
+
+    enabled = models.BooleanField(default=False)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_gateway_config"
+
+    @classmethod
+    def get(cls) -> "AIGatewayConfig":
+        obj = cls.objects.first()
+        return obj or cls.objects.create()
+
+
+class AIProviderCredential(models.Model):
+    """A provider account. The key is encrypted at rest and is never sent back by any API."""
+
+    PROVIDERS = [
+        ("bedrock", "AWS Bedrock (server IAM or key)"),
+        ("anthropic", "Anthropic"),
+        ("openai_compat", "OpenAI-compatible endpoint"),
+        ("google", "Google"),
+    ]
+
+    provider = models.CharField(max_length=20, choices=PROVIDERS)
+    label = models.CharField(max_length=80)
+    base_url = models.CharField(max_length=300, blank=True)
+    api_key = EncryptedTextField(blank=True, default="")
+    key_last4 = models.CharField(max_length=4, blank=True)
+    # [{"last4": "abcd", "at": iso, "by": user id}] — never the key itself.
+    rotation_history = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    rotated_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_credential"
+        ordering = ["provider", "label"]
+
+    def __str__(self):
+        return f"{self.provider}:{self.label} (...{self.key_last4})"
+
+    def set_key(self, plain: str, user=None):
+        from django.utils import timezone
+
+        self.api_key = plain
+        self.key_last4 = plain[-4:] if plain else ""
+        now = timezone.now()
+        self.rotated_at = now
+        self.rotation_history = list(self.rotation_history or []) + [
+            {"last4": self.key_last4, "at": now.isoformat(), "by": getattr(user, "pk", None)}
+        ]
+
+
+class AIModelRoute(models.Model):
+    """Which credential and model serve one task."""
+
+    task = models.CharField(max_length=20, choices=AI_TASKS)
+    credential = models.ForeignKey(AIProviderCredential, on_delete=models.PROTECT, related_name="routes")
+    model_id = models.CharField(max_length=200)
+    temperature = models.FloatField(null=True, blank=True)
+    max_tokens = models.PositiveIntegerField(null=True, blank=True)
+    timeout_s = models.PositiveIntegerField(default=30)
+    retries = models.PositiveSmallIntegerField(default=1)
+    # price per 1000 tokens, USD. 0 means "unknown": cost shows as 0 and budgets cannot count it.
+    cost_in_per_1k = models.DecimalField(max_digits=10, decimal_places=6, default=0)
+    cost_out_per_1k = models.DecimalField(max_digits=10, decimal_places=6, default=0)
+    fallback_route = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    is_active = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_route"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["task"], condition=models.Q(is_active=True), name="intelligence_one_active_route_per_task"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.task} -> {self.credential.provider}:{self.model_id}"
+
+
+class AIBudget(models.Model):
+    """Monthly spend limit. scope=global covers every feature; scope=feature covers one feature key."""
+
+    SCOPES = [("global", "Global"), ("feature", "One feature")]
+
+    scope = models.CharField(max_length=10, choices=SCOPES)
+    feature_key = models.CharField(max_length=60, blank=True)
+    monthly_limit_usd = models.DecimalField(max_digits=10, decimal_places=2)
+    hard_stop = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_budget"
+        constraints = [
+            models.UniqueConstraint(fields=["scope", "feature_key"], name="intelligence_budget_unique_scope"),
+        ]
+
+
+class AIUsage(models.Model):
+    """One AI call. No prompt text, no answer text, no key."""
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    task = models.CharField(max_length=20, blank=True)
+    feature = models.CharField(max_length=60, blank=True, db_index=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    provider = models.CharField(max_length=20)
+    source = models.CharField(max_length=10, default="env")  # "db" route or "env" legacy Bedrock
+    model_id = models.CharField(max_length=200, blank=True)
+    tokens_in = models.PositiveIntegerField(default=0)
+    tokens_out = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
+    latency_ms = models.PositiveIntegerField(default=0)
+    ok = models.BooleanField(default=True)
+    error_class = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        db_table = "intelligence_ai_usage"
+        indexes = [models.Index(fields=["feature", "created_at"]), models.Index(fields=["ok", "created_at"])]
