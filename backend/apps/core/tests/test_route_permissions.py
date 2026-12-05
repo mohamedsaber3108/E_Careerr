@@ -67,7 +67,7 @@ def _client_for(role, db_unused=None, staff=False):
 
 def test_route_lists_match_the_url_files():
     # Exact counts: a new admin route must be added here on purpose.
-    assert len(ADMIN_API) == 39
+    assert len(ADMIN_API) == 42  # +3 role routes (O19-11.2)
     assert len(PAYMENT_ADMIN) == 17
 
 
