@@ -23,6 +23,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -31,6 +32,7 @@ from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.views import APIView
 
+from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
 from apps.core.audit import record
 from apps.core.models import (
@@ -59,11 +61,18 @@ class AdminUserDetailView(APIView):
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         from apps.core.models import AuditEvent
 
-        apps_qs = _safe(lambda: __import__("apps.employers.models", fromlist=["JobApplication"]).JobApplication.objects.filter(user=u))
-        orders = _safe(lambda: __import__("apps.payments.models", fromlist=["Order"]).Order.objects.filter(user=u))
-        consents = _safe(lambda: __import__("apps.legal.models", fromlist=["ConsentRecord"]).ConsentRecord.objects.filter(user=u).select_related("purpose"))
-        usage = _safe(lambda: __import__("apps.rashid.models", fromlist=["RashidUsage"]).RashidUsage.objects.filter(user=u))
-        sessions = _safe(lambda: __import__("rest_framework_simplejwt.token_blacklist.models", fromlist=["OutstandingToken"]).OutstandingToken.objects.filter(user=u, expires_at__gt=timezone.now()).exclude(blacklistedtoken__isnull=False))
+        from apps.employers.models import JobApplication
+        from apps.legal.models import ConsentRecord
+        from apps.payments.models import Order
+        from apps.rashid.models import RashidUsage
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+
+        apps_qs = JobApplication.objects.filter(user=u)
+        orders = Order.objects.filter(user=u)
+        consents = ConsentRecord.objects.filter(user=u).select_related("purpose")
+        usage = RashidUsage.objects.filter(user=u)
+        sessions = OutstandingToken.objects.filter(user=u, expires_at__gt=timezone.now()).exclude(
+            blacklistedtoken__isnull=False)
         from apps.accounts import mfa
 
         device = mfa.get_device(u)
@@ -116,7 +125,7 @@ class AdminUserDetailView(APIView):
             "audit": [
                 {"at": e.created_at.isoformat(), "actor": e.actor_email, "action": e.action, "result": e.result,
                  "reason": e.reason}
-                for e in AuditEvent.objects.filter(target__contains=f"user:{u.pk}")[:30]
+                for e in AuditEvent.objects.filter(Q(target=f"user:{u.pk}") | Q(target__startswith=f"user:{u.pk} "))[:30]
             ],
         }
         return _ok(data)
@@ -138,12 +147,18 @@ def _notes(u):
 
 
 def _protected(request, target) -> bool:
-    """Staff can only be suspended by a Super Admin."""
+    """A user who holds a staff role can only be changed by a Super Admin."""
     return bool(rbac.user_roles(target)) and "super_admin" not in rbac.user_roles(request.user)
 
 
+def _staff_refusal(request, target):
+    if target is not None and _protected(request, target):
+        return _fail("Only a Super Admin can change a staff account.", "staff_protected", status.HTTP_403_FORBIDDEN)
+    return None
+
+
 class _StateChange(APIView):
-    permission_classes = [rbac.HasAdminPermission("users.manage")]
+    permission_classes = [rbac.HasAdminPermission("users.manage"), RequiresStepUp]
     target_active = False
     action = ""
 
@@ -161,8 +176,8 @@ class _StateChange(APIView):
                            status_code=403, reason="self_change_blocked")
                     return _fail("You cannot change your own account state.", "self_change_blocked",
                                  status.HTTP_403_FORBIDDEN)
-                if not self.target_active and _protected(request, u):
-                    return _fail("Only a Super Admin can suspend staff.", "staff_protected", status.HTTP_403_FORBIDDEN)
+                if (refusal := _staff_refusal(request, u)) is not None:
+                    return refusal
                 before = {"is_active": u.is_active}
                 u.is_active = self.target_active
                 u.save(update_fields=["is_active"])
@@ -196,7 +211,7 @@ class AdminUserReactivateView(_StateChange):
 
 
 class AdminUserPasswordResetView(APIView):
-    permission_classes = [rbac.HasAdminPermission("users.manage")]
+    permission_classes = [rbac.HasAdminPermission("users.manage"), RequiresStepUp]
 
     def post(self, request, user_id: int):
         reason = _reason(request)
@@ -205,6 +220,15 @@ class AdminUserPasswordResetView(APIView):
         u = _get(user_id)
         if u is None or not u.is_active:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        if (refusal := _staff_refusal(request, u)) is not None:
+            return refusal
+        try:
+            # The audit row comes first: no row, no e-mail. (An e-mail cannot be taken back.)
+            with transaction.atomic():
+                _audited(request=request, action="users.password_reset_sent", target=f"user:{u.pk}",
+                         result="allowed", status_code=200, reason=reason[:500])
+        except _AuditWriteFailed:
+            return _audit_down()
         uid = urlsafe_base64_encode(force_bytes(u.pk))
         token = default_token_generator.make_token(u)
         link = f"{getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')}/reset-password?uid={uid}&token={token}"
@@ -217,9 +241,9 @@ class AdminUserPasswordResetView(APIView):
             )
         except Exception:
             logger.exception("admin_password_reset_mail_failed")
+            record(request=request, action="users.password_reset_failed", target=f"user:{u.pk}", result="error",
+                   status_code=502, reason="mail_not_sent")
             return _fail("The e-mail could not be sent.", "mail_failed", status.HTTP_502_BAD_GATEWAY)
-        record(request=request, action="users.password_reset_sent", target=f"user:{u.pk}", result="allowed",
-               status_code=200, reason=reason[:500])
         return _ok({"id": u.pk, "sent": True})
 
 
@@ -246,7 +270,7 @@ class AdminUserNoteView(APIView):
 
 
 class AdminUserPlanView(APIView):
-    permission_classes = [rbac.HasAdminPermission("users.manage")]
+    permission_classes = [rbac.HasAdminPermission("users.manage"), RequiresStepUp]
 
     def post(self, request, user_id: int):
         reason = _reason(request)
@@ -257,6 +281,8 @@ class AdminUserPlanView(APIView):
             if _valid_uuid(_body(request).get("plan_uuid")) else None
         if u is None or plan is None:
             return _fail("User or plan not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        if (refusal := _staff_refusal(request, u)) is not None:
+            return refusal
         try:
             with transaction.atomic():
                 sub = UserSubscription.objects.create(user=u, plan=plan, status="active",
@@ -269,12 +295,14 @@ class AdminUserPlanView(APIView):
 
 
 class AdminUserPlanEndView(APIView):
-    permission_classes = [rbac.HasAdminPermission("users.manage")]
+    permission_classes = [rbac.HasAdminPermission("users.manage"), RequiresStepUp]
 
     def delete(self, request, user_id: int, sub_uuid):
         reason = _reason(request)
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        if (refusal := _staff_refusal(request, _get(user_id))) is not None:
+            return refusal
         sub = UserSubscription.objects.filter(uuid=sub_uuid, user_id=user_id).first()
         if sub is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -302,7 +330,7 @@ def _valid_uuid(v) -> bool:
 
 
 class AdminUserFeatureGrantView(APIView):
-    permission_classes = [rbac.HasAdminPermission("users.manage"), rbac.HasAdminPermission("system.flags")]
+    permission_classes = [rbac.HasAdminPermission("users.manage"), rbac.HasAdminPermission("system.flags"), RequiresStepUp]
 
     def post(self, request, user_id: int):
         body = _body(request)
@@ -311,6 +339,8 @@ class AdminUserFeatureGrantView(APIView):
         u = _get(user_id)
         if u is None or flag is None:
             return _fail("User or feature not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        if (refusal := _staff_refusal(request, u)) is not None:
+            return refusal
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
         if not isinstance(body.get("enabled"), bool):
@@ -337,12 +367,14 @@ class AdminUserFeatureGrantView(APIView):
 
 
 class AdminUserFeatureGrantEndView(APIView):
-    permission_classes = [rbac.HasAdminPermission("users.manage"), rbac.HasAdminPermission("system.flags")]
+    permission_classes = [rbac.HasAdminPermission("users.manage"), rbac.HasAdminPermission("system.flags"), RequiresStepUp]
 
     def delete(self, request, user_id: int, override_id: int):
         reason = _reason(request)
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        if (refusal := _staff_refusal(request, _get(user_id))) is not None:
+            return refusal
         try:
             with transaction.atomic():
                 o = FeatureOverride.objects.select_related("flag").filter(

@@ -58,11 +58,13 @@ export function StateBox({
 
 /** Asks for the reason every audited write needs, then runs the action. */
 export function ReasonDialog({
-  open, title, confirmLabel, onClose, onConfirm,
+  open, title, confirmLabel, onClose, onConfirm, effect,
 }: {
   open: boolean;
   title: string;
   confirmLabel: string;
+  /** One sentence that says what will happen, shown above the reason box. */
+  effect?: string;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }) {
@@ -91,6 +93,7 @@ export function ReasonDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
+            {effect ? <strong className="block text-foreground">{effect}</strong> : null}
             {isAr ? "السبب مطلوب ويُسجَّل في سجل التدقيق." : "A reason is required and is saved in the audit log."}
           </DialogDescription>
         </DialogHeader>

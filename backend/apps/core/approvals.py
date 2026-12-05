@@ -9,7 +9,10 @@ runs on approval. Rules:
 - On approval, the requester must STILL hold the request permission (checked at
   execution time, not only when the request was made). Otherwise it is marked failed.
 - A request expires (default 48 h). An expired request cannot be approved.
-- Every create and decision is written to the audit log.
+- Every state change writes its audit row in the same transaction. If the row cannot be
+  written, AuditWriteFailed is raised and the change is rolled back (the view answers 503).
+- A refused attempt (self-approval, no permission, expired) is recorded AFTER the transaction,
+  so raising the refusal cannot roll the audit row back.
 """
 from __future__ import annotations
 
@@ -21,7 +24,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core import rbac
-from apps.core.audit import record
+from apps.core.audit import AuditWriteFailed, record, record_strict  # noqa: F401  (AuditWriteFailed re-exported)
 from apps.core.models import ApprovalRequest
 
 DEFAULT_TTL_HOURS = 48
@@ -56,12 +59,13 @@ def create_request(*, user, action: str, payload: dict, summary: str, request=No
         raise ApprovalError("Unknown approval action.", "unknown_action")
     if not rbac.has_admin_permission(user, spec.request_permission):
         raise ApprovalError("You cannot request this action.", "not_allowed")
-    req = ApprovalRequest.objects.create(
-        action=action, summary=summary[:300], payload=payload, risk=spec.risk, requested_by=user,
-        expires_at=timezone.now() + timedelta(hours=ttl_hours),
-    )
-    record(request=request, actor=user, action="approvals.request", target=f"approval:{req.pk} {action}",
-           result="allowed", reason=summary[:500], after={"payload_keys": sorted(payload)})
+    with transaction.atomic():
+        req = ApprovalRequest.objects.create(
+            action=action, summary=summary[:300], payload=payload, risk=spec.risk, requested_by=user,
+            expires_at=timezone.now() + timedelta(hours=ttl_hours),
+        )
+        record_strict(request=request, actor=user, action="approvals.request", target=f"approval:{req.pk} {action}",
+                      result="allowed", reason=summary[:500], after={"payload_keys": sorted(payload)})
     from apps.core.admin_notifications import raise_notification
 
     raise_notification(category="approvals", severity="warning", title=f"Approval needed: {summary[:120]}",
@@ -69,63 +73,74 @@ def create_request(*, user, action: str, payload: dict, summary: str, request=No
     return req
 
 
-def _expire_if_due(req: ApprovalRequest) -> bool:
-    if req.status == "pending" and req.expires_at <= timezone.now():
-        req.status = "expired"
-        req.save(update_fields=["status"])
-        return True
-    return req.status == "expired"
-
-
 def decide(*, approval_id: int, approver, approve: bool, note: str = "", request=None) -> ApprovalRequest:
+    error: ApprovalError | None = None
+    denial: dict | None = None  # audit row written after the transaction
+    req: ApprovalRequest | None = None
+
     with transaction.atomic():
         req = ApprovalRequest.objects.select_for_update().select_related("requested_by").filter(pk=approval_id).first()
+        spec = ACTIONS.get(req.action) if req is not None else None
         if req is None:
-            raise ApprovalError("Not found.", "not_found")
-        spec = ACTIONS.get(req.action)
-        if spec is None:
-            raise ApprovalError("Unknown approval action.", "unknown_action")
-        if _expire_if_due(req):
-            raise ApprovalError("This request has expired.", "expired")
-        if req.status != "pending":
-            raise ApprovalError("This request was already decided.", "already_decided")
-        if req.requested_by_id == approver.pk:
-            record(request=request, actor=approver, action="approvals.decide", target=f"approval:{req.pk}",
-                   result="denied", status_code=403, reason="self_approval_blocked")
-            raise ApprovalError("You cannot approve your own request.", "self_approval_blocked")
-        if not (rbac.has_admin_permission(approver, "approvals.decide")
-                and rbac.has_admin_permission(approver, spec.approve_permission)):
-            raise ApprovalError("You cannot decide this request.", "not_allowed")
+            error = ApprovalError("Not found.", "not_found")
+        elif spec is None:
+            error = ApprovalError("Unknown approval action.", "unknown_action")
+        elif req.status == "pending" and req.expires_at <= timezone.now():
+            # The status change is kept: only the answer is an error.
+            req.status = "expired"
+            req.save(update_fields=["status"])
+            error = ApprovalError("This request has expired.", "expired")
+            denial = dict(request=request, actor=approver, action="approvals.decide", target=f"approval:{req.pk}",
+                          result="denied", status_code=409, reason="expired")
+        elif req.status == "expired":
+            error = ApprovalError("This request has expired.", "expired")
+        elif req.status != "pending":
+            error = ApprovalError("This request was already decided.", "already_decided")
+        elif req.requested_by_id == approver.pk:
+            error = ApprovalError("You cannot approve your own request.", "self_approval_blocked")
+            denial = dict(request=request, actor=approver, action="approvals.decide", target=f"approval:{req.pk}",
+                          result="denied", status_code=403, reason="self_approval_blocked")
+        elif not (approver.is_active and rbac.has_admin_permission(approver, "approvals.decide")
+                  and rbac.has_admin_permission(approver, spec.approve_permission)):
+            error = ApprovalError("You cannot decide this request.", "not_allowed")
+            denial = dict(request=request, actor=approver, action="approvals.decide", target=f"approval:{req.pk}",
+                          result="denied", status_code=403, reason="approver_not_allowed")
+        else:
+            req.decided_by = approver
+            req.decided_at = timezone.now()
+            req.decision_note = note[:500]
+            if not approve:
+                req.status = "rejected"
+                req.save()
+                record_strict(request=request, actor=approver, action="approvals.reject",
+                              target=f"approval:{req.pk}", result="allowed", reason=note[:500])
+            else:
+                requester = req.requested_by
+                if requester is None or not requester.is_active or not rbac.has_admin_permission(
+                        requester, spec.request_permission):
+                    req.status = "failed"
+                    req.result = {"error": "requester_lost_permission"}
+                    req.save()
+                    record_strict(request=request, actor=approver, action="approvals.approve",
+                                  target=f"approval:{req.pk}", result="denied", status_code=403,
+                                  reason="requester_lost_permission")
+                else:
+                    try:
+                        with transaction.atomic():
+                            req.result = spec.execute(req) or {}
+                        req.status = "executed"
+                    except Exception as exc:  # the action failed; the approval stays on record
+                        req.status = "failed"
+                        req.result = {"error": type(exc).__name__}
+                    req.save()
+                    record_strict(request=request, actor=approver, action="approvals.approve",
+                                  target=f"approval:{req.pk} {req.action}",
+                                  result="allowed" if req.status == "executed" else "error", reason=note[:500],
+                                  after={"status": req.status})
 
-        req.decided_by = approver
-        req.decided_at = timezone.now()
-        req.decision_note = note[:500]
-        if not approve:
-            req.status = "rejected"
-            req.save()
-            record(request=request, actor=approver, action="approvals.reject", target=f"approval:{req.pk}",
-                   result="allowed", reason=note[:500])
-            return req
-
-        # Permission re-check at execution time.
-        requester = req.requested_by
-        if requester is None or not requester.is_active or not rbac.has_admin_permission(
-                requester, spec.request_permission):
-            req.status = "failed"
-            req.result = {"error": "requester_lost_permission"}
-            req.save()
-            record(request=request, actor=approver, action="approvals.approve", target=f"approval:{req.pk}",
-                   result="denied", status_code=403, reason="requester_lost_permission")
-            return req
-        try:
-            with transaction.atomic():
-                req.result = spec.execute(req) or {}
-            req.status = "executed"
-        except Exception as exc:  # the action failed; the approval stays on record
-            req.status = "failed"
-            req.result = {"error": type(exc).__name__}
-        req.save()
-        record(request=request, actor=approver, action="approvals.approve", target=f"approval:{req.pk} {req.action}",
-               result="allowed" if req.status == "executed" else "error", reason=note[:500],
-               after={"status": req.status})
-        return req
+    # Outside the transaction: a refusal must leave its audit row even though it raises.
+    if denial is not None:
+        record(**denial)
+    if error is not None:
+        raise error
+    return req

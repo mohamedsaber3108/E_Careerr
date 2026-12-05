@@ -16,6 +16,18 @@ from rest_framework import generics, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
+from rest_framework.permissions import BasePermission
+
+
+class PaymentsEnabled(BasePermission):
+    """Payments stay off until PAYMENTS_ENABLED is true in the server environment (go-live rule)."""
+
+    message = {"code": "payments_disabled", "detail": "Payments are not switched on."}
+
+    def has_permission(self, request, view):
+        from django.conf import settings
+
+        return bool(getattr(settings, "PAYMENTS_ENABLED", False))
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -39,7 +51,7 @@ class PackageListView(generics.ListAPIView):
 
 class CheckoutView(APIView):
     """Create an order for a package and start a provider checkout session."""
-    permission_classes = [IsAuthenticated, FeatureEnabled("checkout")]
+    permission_classes = [IsAuthenticated, FeatureEnabled("checkout", default=False), PaymentsEnabled]
 
     def post(self, request):
         package_slug = request.data.get("package")

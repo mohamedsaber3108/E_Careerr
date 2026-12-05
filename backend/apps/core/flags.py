@@ -134,3 +134,16 @@ def _override_changed(sender, instance, **kwargs):
         clear_cache(instance.flag.key)
     except Exception:  # the flag row is already gone (cascade); its own signal cleared the cache
         pass
+
+
+def refusal(key: str, request, default: bool = True):
+    """In-body check for code that cannot use a permission class. None when allowed, else a 403 Response."""
+    if is_enabled(key, user=getattr(request, "user", None), default=default):
+        return None
+    from rest_framework.response import Response
+
+    return Response(
+        {"success": False, "data": None, "message": "This feature is switched off right now.",
+         "errors": {"code": "feature_disabled"}},
+        status=403,
+    )

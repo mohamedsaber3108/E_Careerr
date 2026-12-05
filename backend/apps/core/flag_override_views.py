@@ -14,6 +14,7 @@ from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.views import APIView
 
+from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
 from apps.core.models import FeatureFlag, FeatureOverride
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
@@ -31,7 +32,11 @@ def _row(o: FeatureOverride) -> dict:
 
 
 class FlagOverrideListCreateView(APIView):
-    permission_classes = [rbac.HasAdminPermission("system.flags")]
+    def get_permissions(self):
+        perms = [rbac.HasAdminPermission("system.flags")()]
+        if self.request.method == "POST":
+            perms.append(RequiresStepUp())
+        return perms
 
     def get(self, request, uuid):
         flag = FeatureFlag.objects.filter(uuid=uuid).first()
@@ -86,7 +91,7 @@ class FlagOverrideListCreateView(APIView):
 
 
 class FlagOverrideDetailView(APIView):
-    permission_classes = [rbac.HasAdminPermission("system.flags")]
+    permission_classes = [rbac.HasAdminPermission("system.flags"), RequiresStepUp]
 
     def delete(self, request, uuid, override_id: int):
         reason = str(_body(request).get("reason") or "").strip()

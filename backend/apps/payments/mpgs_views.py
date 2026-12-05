@@ -35,7 +35,7 @@ class MpgsSessionThrottle(UserRateThrottle):
 
 
 class MpgsSessionView(APIView):
-    permission_classes = [IsAuthenticated, FeatureEnabled("checkout")]
+    permission_classes = [IsAuthenticated, FeatureEnabled("checkout", default=False)]
     throttle_classes = [MpgsSessionThrottle]
 
     def post(self, request):

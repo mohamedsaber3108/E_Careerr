@@ -11,16 +11,24 @@ from __future__ import annotations
 
 import os
 
+from django.db import transaction
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.mfa import RequiresStepUp
-from apps.core import exports, rbac
-from apps.core.audit import record
+from apps.core import approvals, exports, rbac
+from apps.core.audit import AuditWriteFailed, record_strict
 from apps.core.models import ExportJob
-from apps.core.role_views import _body, _fail, _ok
+from apps.core.role_views import _audit_down, _body, _fail, _ok
+
+
+class ExportRateThrottle(UserRateThrottle):
+    """Each export is a full table scan: 5 requests per hour per user (REST_FRAMEWORK rate `admin_exports`)."""
+
+    scope = "admin_exports"
 
 
 def _row(j: ExportJob) -> dict:
@@ -60,6 +68,9 @@ class ExportListCreateView(APIView):
             perms.append(RequiresStepUp())
         return perms
 
+    def get_throttles(self):
+        return [ExportRateThrottle()] if self.request.method == "POST" else super().get_throttles()
+
     def get(self, request):
         qs = ExportJob.objects.filter(requested_by=request.user)[:50]
         return _ok({"results": [_row(j) for j in qs]})
@@ -72,7 +83,15 @@ class ExportListCreateView(APIView):
         reason = str(body.get("reason") or "").strip()
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
-        job = exports.request_export(user=request.user, kind=kind, params=params, reason=reason, request=request)
+        try:
+            job = exports.request_export(user=request.user, kind=kind, params=params, reason=reason, request=request)
+        except exports.TooManyPending:
+            return _fail("You already have the maximum number of exports waiting or running. Wait for one to finish.",
+                         "too_many_pending", status.HTTP_429_TOO_MANY_REQUESTS)
+        except AuditWriteFailed:
+            return _audit_down()
+        except approvals.ApprovalError as e:
+            return _fail(str(e), e.code, status.HTTP_403_FORBIDDEN)
         return _ok(_row(job), status.HTTP_201_CREATED)
 
 
@@ -103,7 +122,11 @@ class ExportDownloadView(APIView):
         if job.status != "done" or (job.expires_at and job.expires_at <= timezone.now()) \
                 or not job.file_path or not os.path.exists(job.file_path):
             return _fail("This export has expired.", "expired", status.HTTP_410_GONE)
-        record(request=request, action="exports.download", target=f"export:{job.pk} {job.kind}",
-               result="allowed", status_code=200, reason=job.reason[:500])
+        try:
+            with transaction.atomic():  # no audit row, no download
+                record_strict(request=request, action="exports.download", target=f"export:{job.pk} {job.kind}",
+                              result="allowed", status_code=200, reason=job.reason[:500])
+        except AuditWriteFailed:
+            return _audit_down()
         return FileResponse(open(job.file_path, "rb"), as_attachment=True, filename=f"export-{job.pk}.csv",
                             content_type="text/csv")

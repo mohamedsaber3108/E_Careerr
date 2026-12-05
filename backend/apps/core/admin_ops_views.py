@@ -24,9 +24,9 @@ from rest_framework.views import APIView
 from apps.accounts import mfa
 from apps.accounts.mfa import RequiresStepUp
 from apps.core import approvals, rbac
-from apps.core.audit import record
+from apps.core.audit import AuditWriteFailed, record, record_strict
 from apps.core.models import AdminNotification, ApprovalRequest
-from apps.core.role_views import _body, _fail, _ok
+from apps.core.role_views import _audit_down, _body, _fail, _ok
 
 
 class IsStaff(BasePermission):
@@ -83,6 +83,8 @@ class ApprovalDecideView(APIView):
         try:
             req = approvals.decide(approval_id=approval_id, approver=request.user, approve=body["approve"],
                                    note=str(body.get("note") or ""), request=request)
+        except AuditWriteFailed:
+            return _audit_down()
         except approvals.ApprovalError as e:
             http = {"not_found": 404, "self_approval_blocked": 403, "not_allowed": 403}.get(e.code, 409)
             return _fail(str(e), e.code, http)
@@ -145,6 +147,12 @@ class NotificationActionView(APIView):
         body = _body(request)
         action = str(body.get("action") or "")
         note = str(body.get("note") or "").strip()
+        try:
+            return self._act(request, notification_id, body, action, note)
+        except AuditWriteFailed:
+            return _audit_down()
+
+    def _act(self, request, notification_id, body, action, note):
         with transaction.atomic():
             n = AdminNotification.objects.select_for_update().filter(pk=notification_id).first()
             if n is None:
@@ -179,9 +187,9 @@ class NotificationActionView(APIView):
             elif action == "note":
                 return _fail("A note is required.", "note_required", status.HTTP_400_BAD_REQUEST, "note")
             n.save()
-            record(request=request, action=f"notifications.{action}", target=f"notification:{n.pk}",
-                   result="allowed", status_code=200, reason=note[:500], before=before,
-                   after={"status": n.status, "assignee": n.assignee_id})
+            record_strict(request=request, action=f"notifications.{action}", target=f"notification:{n.pk}",
+                          result="allowed", status_code=200, reason=note[:500], before=before,
+                          after={"status": n.status, "assignee": n.assignee_id})
         return _ok(_note_row(n))
 
 

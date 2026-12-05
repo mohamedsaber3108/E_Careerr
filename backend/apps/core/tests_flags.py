@@ -29,7 +29,8 @@ def _user(email="fl@example.test", role="jobseeker"):
 @pytest.mark.django_db
 def test_core_flags_are_seeded_and_on():
     for key in SEEDED:
-        assert FeatureFlag.objects.filter(key=key, is_enabled=True).exists(), key
+        # payments start OFF (they also need PAYMENTS_ENABLED); everything else is live today
+        assert FeatureFlag.objects.filter(key=key, is_enabled=(key != "checkout")).exists(), key
 
 
 @pytest.mark.django_db

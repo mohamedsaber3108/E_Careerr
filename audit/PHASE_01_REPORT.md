@@ -75,3 +75,9 @@ Lost phone:
 - Another Super Admin opens `/admin/console/users`, picks the user, presses "Reset authenticator". The user enrols again at next sign-in.
 - Last Super Admin locked out: on the server, as the app user, run `python manage.py reset_staff_mfa --email <address> --reason "<why>"`. It is written to the audit log with actor `cli`.
 - Emergency switch for everyone: set `ADMIN_MFA_REQUIRED=false` in the server environment and restart the app. Turn it back on after.
+
+## Deploy notes added after the PR 80 judges
+- Export files are now written to `EXPORT_ROOT` (default `<backend>/private_exports`, mode 0700), not under the media folder. nginx serves `/media/` to everybody (`deploy/nginx.conf`, `alias /var/www/usam/media/`), so exports must never go there. The app user must be able to create the folder. Setting `EXPORT_ROOT` inside `MEDIA_ROOT` makes the export fail on purpose.
+- Payments stay OFF twice over: the `checkout` switch is seeded OFF and `PAYMENTS_ENABLED` must be true. Turn both on to take payments.
+- Exports: 5 requests per hour per user (`admin_exports` rate) and at most 3 waiting or running (`EXPORT_MAX_PENDING`).
+- The step-up error code is `step_up_required` (the judges wrote `mfa_step_up_required`).

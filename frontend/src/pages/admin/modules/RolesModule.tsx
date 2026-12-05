@@ -10,6 +10,7 @@ import {
 import { ReasonDialog, StateBox, errorText, useIsAr, when } from "./common";
 
 type Pending =
+  | { kind: "toggle"; role: CustomRole }
   | { kind: "create" }
   | { kind: "clone"; role: CustomRole }
   | { kind: "save"; role: CustomRole }
@@ -71,7 +72,7 @@ export default function RolesModule() {
                 <Button size="sm" variant="outline" onClick={() => { setName(`${r.name} copy`); setPending({ kind: "clone", role: r }); }}>
                   {isAr ? "نسخ" : "Clone"}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => updateCustomRole(r.id, { active: !r.active, reason: "toggle active" }).then(refresh).catch((e) => setErr(errorText(e)))}>
+                <Button size="sm" variant="outline" onClick={() => setPending({ kind: "toggle", role: r })}>
                   {r.active ? (isAr ? "تعطيل" : "Deactivate") : (isAr ? "تفعيل" : "Activate")}
                 </Button>
               </div>
@@ -122,14 +123,22 @@ export default function RolesModule() {
       <ReasonDialog
         open={pending !== null}
         title={isAr ? "تأكيد التغيير" : "Confirm change"}
+        effect={
+          pending?.kind === "toggle"
+            ? pending.role.active
+              ? (isAr ? `تعطيل «${pending.role.name}» يسحب صلاحياته من كل من يحمله فوراً.` : `Deactivating "${pending.role.name}" removes its permissions from everyone who holds it, at once.`)
+              : (isAr ? `تفعيل «${pending.role.name}» يعيد صلاحياته لكل من يحمله.` : `Activating "${pending.role.name}" gives its permissions back to everyone who holds it.`)
+            : undefined
+        }
         confirmLabel={isAr ? "تأكيد" : "Confirm"}
         onClose={() => setPending(null)}
         onConfirm={async (reason) => {
           if (!pending) return;
-          if (pending.kind === "create") await createCustomRole({ name: name.trim(), permissions: picked, reason });
+          if (pending.kind === "toggle") await updateCustomRole(pending.role.id, { active: !pending.role.active, reason });
+          else if (pending.kind === "create") await createCustomRole({ name: name.trim(), permissions: picked, reason });
           else if (pending.kind === "clone") await cloneCustomRole(pending.role.id, name.trim(), reason);
           else await updateCustomRole(pending.role.id, { permissions: picked, reason });
-          reset();
+          if (pending.kind !== "toggle") reset();
           await refresh();
         }}
       />

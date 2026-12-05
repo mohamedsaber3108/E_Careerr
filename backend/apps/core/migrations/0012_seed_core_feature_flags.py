@@ -1,7 +1,7 @@
 """Spec 01 task 4: one row per kill switch the backend now enforces.
 
-Existing rows are never changed. New rows start ON because every one of these
-features is already live; the admin can switch them off.
+Existing rows are never changed. New rows start ON because the feature is already live,
+except `checkout`: payments stay OFF until the owner turns them on (this switch AND PAYMENTS_ENABLED).
 """
 from django.db import migrations
 
@@ -11,7 +11,7 @@ FLAGS = [
     ("voice", "Voice interviews", "Spoken interview answers and audio", "ai"),
     ("recommendations", "Recommendations", "Personalised job recommendations", "matching"),
     ("assisted_apply", "Assisted apply", "Quick apply preparation and tracking", "apply"),
-    ("checkout", "Checkout", "Paid checkout and payment sessions", "payments"),
+    ("checkout", "Checkout", "Paid checkout and payment sessions (also needs PAYMENTS_ENABLED)", "payments"),
     ("campaigns", "Campaigns", "Outreach campaigns", "growth"),
     ("admin_agent", "Admin AI assistant", "The admin copilot chat", "ai"),
 ]
@@ -22,7 +22,8 @@ def seed(apps, schema_editor):
     for key, label, description, category in FLAGS:
         FeatureFlag.objects.get_or_create(
             key=key,
-            defaults={"label": label, "description": description, "category": category, "is_enabled": True},
+            defaults={"label": label, "description": description, "category": category,
+                      "is_enabled": key != "checkout"},
         )
 
 
