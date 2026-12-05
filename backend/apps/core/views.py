@@ -661,3 +661,19 @@ def public_plans(request):
         for p in plans
     ]
     return Response({"success": True, "data": {"plans": data}})
+
+
+# Switches a visitor may read. Only keys listed here are ever exposed; a key with no row is OFF.
+PUBLIC_SWITCHES = ("government_audience",)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def public_switches(request):
+    """GET /api/v1/core/public-switches/ -> {"government_audience": false}. No user data."""
+    from apps.core.flags import is_enabled
+
+    return Response({
+        'success': True,
+        'data': {key: is_enabled(key, user=request.user, default=False) for key in PUBLIC_SWITCHES},
+    })

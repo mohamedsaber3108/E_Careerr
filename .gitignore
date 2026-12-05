@@ -91,3 +91,6 @@ celerybeat.pid
 # OS files
 Thumbs.db
 .DS_Store
+
+# Controlled export files (kept outside the served media folder)
+backend/private_exports/

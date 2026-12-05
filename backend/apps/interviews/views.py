@@ -8,6 +8,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from django.db import models
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -48,6 +49,16 @@ class InterviewViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class = InterviewSessionSerializer
     throttle_scope = 'burst'
+
+    # Voice kill switch (spec 01 task 4). Not an @action kwarg: some routes map the
+    # action by hand with as_view({...}), which would skip it.
+    VOICE_ACTIONS = {"voice_answer", "question_audio"}
+
+    def get_permissions(self):
+        perms = super().get_permissions()
+        if getattr(self, "action", None) in self.VOICE_ACTIONS:
+            perms.append(FeatureEnabled("voice")())
+        return perms
 
     def get_queryset(self):
         return InterviewSession.objects.filter(

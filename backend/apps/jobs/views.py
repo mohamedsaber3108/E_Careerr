@@ -140,6 +140,10 @@ class JobAskRashidView(APIView):
             "skills_required": [tag.name for tag in job.tags.all()],
         }
 
+        from apps.core.flags import refusal
+
+        if (blocked := refusal("rashid", request)) is not None:
+            return blocked
         try:
             from apps.rashid.service import RashidService
             service = RashidService(request.user)

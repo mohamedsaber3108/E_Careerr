@@ -6,6 +6,7 @@ from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from apps.core.flags import FeatureEnabled
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, Sum, Q
@@ -1413,7 +1414,7 @@ def insider_connections(request, company_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("assisted_apply")])
 def quick_apply_prepare(request, job_id):
     """
     Prepare application data from the user's CareerProfile for review.
@@ -1450,7 +1451,7 @@ def quick_apply_prepare(request, job_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("assisted_apply")])
 def quick_apply_record(request, job_id):
     """
     Record that the user clicked through to apply on the employer's site.

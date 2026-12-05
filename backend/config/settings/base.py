@@ -179,6 +179,7 @@ REST_FRAMEWORK = {
         "user": "100/minute",     # Authenticated: 100 requests per minute
         "burst": "10/second",     # Burst protection: 10 per second
         "auth": "10/minute",      # Auth endpoints: 10 per minute
+        "admin_exports": "5/hour",  # Controlled exports: 5 per hour per staff user (spec 01 task 8)
         # Public legal/privacy reads (policy text, cookie categories, AI
         # disclosures, legal-entity facts, processor/transfer registers).
         # Found during the 2026-09-21 browser-E2E pass: the shared 30/min
@@ -349,6 +350,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Admin URL ────────────────────────────────────────────────────────────────
 ADMIN_URL = config("ADMIN_URL", default="admin/")
+
+# Controlled exports (spec 01 task 8). Files are kept OUTSIDE MEDIA_ROOT: nginx serves /media/ to everybody.
+EXPORT_ROOT = config("EXPORT_ROOT", default=str(BASE_DIR / "private_exports"))
+EXPORT_MAX_PENDING = config("EXPORT_MAX_PENDING", default=3, cast=int)
 
 # Spec 01 task 2: staff must sign in with TOTP. Off in dev and tests unless set.
 # Production turns it on in production.py (break-glass: ADMIN_MFA_REQUIRED=false in the env).

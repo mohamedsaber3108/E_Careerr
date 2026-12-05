@@ -40,6 +40,13 @@ def scrape_all_sources(self):
     Master scraping task - runs all active sources.
     Called by Celery Beat every 6 hours.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        import logging
+
+        logging.getLogger(__name__).warning("scrape_all_sources skipped: feature 'scraping' is switched off")
+        return {"skipped": "feature_disabled"}
     start_time = timezone.now()
     total_found = 0
     total_added = 0
@@ -94,6 +101,13 @@ def scrape_all_sources(self):
                 source.last_error = str(e)
                 source.last_failure_at = timezone.now()
                 source.save()
+                from apps.core.admin_notifications import raise_notification
+
+                raise_notification(
+                    category="scraping", severity="high" if source.error_count >= 3 else "warning",
+                    title=f"Source failed: {source.name}"[:200], body=str(e)[:500],
+                    dedupe_key=f"source:{source.pk}:failed", entity_ref=f"source:{source.pk}",
+                )
                 continue
         
         # Update pipeline health
@@ -505,6 +519,15 @@ def verify_apply_urls():
                 except Exception as qe:
                     print(f"Dead-URL e-mail not queued for job {job.id}: {qe}")
         
+        if expired:
+            from apps.core.admin_notifications import raise_notification
+
+            raise_notification(
+                category="apply_links", severity="high" if expired >= 50 else "warning",
+                title=f"{expired} apply links found dead in the daily check",
+                dedupe_key=f"apply_links:{timezone.now().date().isoformat()}",
+            )
+
         # Update pipeline health
         duration = (timezone.now() - start_time).total_seconds()
         pipeline_health, created = PipelineHealth.objects.get_or_create(
@@ -584,6 +607,10 @@ def scrape_single_source(source_id: str):
     Scrape a single source by ID.
     Useful for manual testing or on-demand scraping.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         source = Source.objects.get(id=source_id)
     except Source.DoesNotExist:
@@ -605,6 +632,10 @@ def scrape_single_url(url: str):
     Scrape jobs from a single URL using the adaptive scraper.
     Triggered by changedetection.io when a career page changes.
     """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "feature_disabled"}
     try:
         from apps.intelligence.adaptive_scraper import get_adaptive_scraper
 

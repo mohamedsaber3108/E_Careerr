@@ -421,6 +421,46 @@ class FeatureFlag(UUIDModel):
         return True
 
 
+class FeatureOverride(models.Model):
+    """Spec 01 task 4: switch one feature on or off for one scope.
+
+    The global switch is FeatureFlag.is_enabled and it is the kill switch: when
+    it is off the feature is off for everybody. An override can switch the
+    feature OFF for a scope at any time, or ON for a scope while the global
+    switch is on. Order: user, company, plan, audience.
+    """
+
+    SCOPE_USER = "user"
+    SCOPE_COMPANY = "company"
+    SCOPE_PLAN = "plan"
+    SCOPE_AUDIENCE = "audience"
+    SCOPE_CHOICES = [
+        (SCOPE_USER, "User"), (SCOPE_COMPANY, "Company"), (SCOPE_PLAN, "Plan"), (SCOPE_AUDIENCE, "Audience"),
+    ]
+
+    flag = models.ForeignKey(FeatureFlag, on_delete=models.CASCADE, related_name="overrides")
+    scope_type = models.CharField(max_length=10, choices=SCOPE_CHOICES)
+    scope_id = models.CharField(max_length=64, help_text="User id, company uuid, plan key, or audience name")
+    enabled = models.BooleanField()
+    reason = models.CharField(max_length=300, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "core_feature_override"
+        constraints = [
+            models.UniqueConstraint(fields=["flag", "scope_type", "scope_id"], name="core_flag_override_unique"),
+        ]
+        ordering = ["flag_id", "scope_type", "scope_id"]
+
+    def __str__(self):
+        return f"{self.flag.key} {self.scope_type}:{self.scope_id} -> {'on' if self.enabled else 'off'}"
+
+
 # ============================================================================
 # GitHub Integration (Week 13)
 # ============================================================================
@@ -737,6 +777,130 @@ class CustomRole(models.Model):
 
     def __str__(self):
         return f"{self.name} v{self.version}"
+
+
+class ApprovalRequest(models.Model):
+    """Spec 01 task 2.3: a sensitive action waits here for a second person.
+
+    `action` is a key in apps.core.approvals.ACTIONS. The requester can never
+    approve their own request. Permissions are checked again when it runs.
+    """
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"), ("approved", "Approved"), ("rejected", "Rejected"),
+        ("expired", "Expired"), ("executed", "Executed"), ("failed", "Failed"),
+    ]
+
+    action = models.CharField(max_length=80, db_index=True)
+    summary = models.CharField(max_length=300)
+    payload = models.JSONField(default=dict)
+    risk = models.CharField(max_length=10, default="medium")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending", db_index=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="approval_requests",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="approval_decisions",
+    )
+    decision_note = models.CharField(max_length=500, blank=True)
+    result = models.JSONField(null=True, blank=True)
+    expires_at = models.DateTimeField()
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "core_approval_request"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.action} ({self.status})"
+
+
+class AdminNotification(models.Model):
+    """Spec 01 task 6: an alert for staff. Repeats of the same dedupe_key raise `count`, not new rows."""
+
+    SEVERITY_CHOICES = [("info", "Info"), ("warning", "Warning"), ("high", "High"), ("critical", "Critical")]
+    STATUS_CHOICES = [
+        ("open", "Open"), ("acknowledged", "Acknowledged"), ("snoozed", "Snoozed"), ("resolved", "Resolved"),
+    ]
+    CATEGORY_CHOICES = [
+        ("payments", "Payments"), ("users", "Users"), ("scraping", "Scraping and sources"),
+        ("apply_links", "Broken apply links"), ("health", "Technical health"), ("security", "Security"),
+        ("ai", "AI budget and failures"), ("approvals", "Approvals"),
+    ]
+
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, db_index=True)
+    severity = models.CharField(max_length=10, choices=SEVERITY_CHOICES, db_index=True)
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    dedupe_key = models.CharField(max_length=200, db_index=True)
+    entity_ref = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=14, choices=STATUS_CHOICES, default="open", db_index=True)
+    count = models.PositiveIntegerField(default=1)
+    first_seen = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(default=timezone.now)
+    snoozed_until = models.DateTimeField(null=True, blank=True)
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_notifications",
+    )
+    notes = models.JSONField(default=list, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "core_admin_notification"
+        ordering = ["-last_seen"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["dedupe_key"], condition=~models.Q(status="resolved"),
+                name="core_admin_notification_open_dedupe",
+            ),
+        ]
+
+    def __str__(self):
+        return f"[{self.severity}] {self.title}"
+
+
+class ExportJob(models.Model):
+    """Spec 01 task 8: a controlled data export (reason, preview count, masking, expiry, audit)."""
+
+    STATUS_CHOICES = [
+        ("awaiting_approval", "Awaiting approval"), ("queued", "Queued"), ("running", "Running"),
+        ("done", "Done"), ("failed", "Failed"), ("expired", "Expired"),
+    ]
+
+    kind = models.CharField(max_length=40)
+    params = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=500)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="queued", db_index=True)
+    row_count = models.PositiveIntegerField(default=0)
+    file_path = models.CharField(max_length=500, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="export_jobs",
+    )
+    approval = models.ForeignKey(ApprovalRequest, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "core_export_job"
+        ordering = ["-created_at"]
+
+
+class AdminUserNote(models.Model):
+    """Spec 01 task 7: an internal note on a user, visible to staff only."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_notes")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "core_admin_user_note"
+        ordering = ["-created_at"]
 
 
 class AuditQuerySet(models.QuerySet):

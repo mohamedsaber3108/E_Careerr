@@ -12,9 +12,11 @@ from rest_framework.permissions import IsAuthenticated
 from apps.accounts.mfa import IsStaffMFA
 from rest_framework.response import Response
 
+from apps.core.flags import FeatureEnabled
+
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
 def chat_with_rashid(request):
     """Send a message to Rashid and get a response using Pydantic AI agent."""
     message = request.data.get("message", "").strip()

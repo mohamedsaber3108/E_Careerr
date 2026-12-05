@@ -1,0 +1,79 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { decideApproval, listApprovals, type Approval } from "@/services/adminPlane";
+import { ReasonDialog, StateBox, useIsAr, when } from "./common";
+
+export default function ApprovalsModule() {
+  const isAr = useIsAr();
+  const qc = useQueryClient();
+  const [status, setStatus] = useState("pending");
+  const [deciding, setDeciding] = useState<{ a: Approval; approve: boolean } | null>(null);
+  const q = useQuery({ queryKey: ["admin", "approvals", status], queryFn: () => listApprovals(status || undefined) });
+  const rows = q.data?.results ?? [];
+
+  const decide = useMutation({
+    mutationFn: ({ id, approve, note }: { id: number; approve: boolean; note: string }) =>
+      decideApproval(id, approve, note),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "approvals"] });
+      qc.invalidateQueries({ queryKey: ["admin", "summary"] });
+    },
+  });
+
+  return (
+    <section aria-labelledby="appr-h" className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="appr-h" className="text-lg font-semibold">{isAr ? "صندوق الموافقات" : "Approvals inbox"}</h2>
+        <select
+          aria-label={isAr ? "الحالة" : "Status"} value={status} onChange={(e) => setStatus(e.target.value)}
+          className="rounded-md border bg-background px-2 py-1 text-sm"
+        >
+          <option value="pending">{isAr ? "بانتظار القرار" : "Pending"}</option>
+          <option value="executed">{isAr ? "نُفذت" : "Executed"}</option>
+          <option value="rejected">{isAr ? "مرفوضة" : "Rejected"}</option>
+          <option value="expired">{isAr ? "منتهية" : "Expired"}</option>
+          <option value="failed">{isAr ? "فشلت" : "Failed"}</option>
+          <option value="">{isAr ? "الكل" : "All"}</option>
+        </select>
+      </div>
+      <StateBox loading={q.isLoading} error={q.error} empty={rows.length === 0}
+        emptyText={isAr ? "لا توجد طلبات." : "No requests."}>
+        <ul className="space-y-3">
+          {rows.map((a) => (
+            <li key={a.id} className="rounded-lg border p-4 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={a.risk === "high" ? "destructive" : "outline"}>{a.risk}</Badge>
+                <Badge variant="outline">{a.status}</Badge>
+                <span className="font-medium">{a.summary}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {isAr ? "الطالب" : "Requested by"}: {a.requested_by} · {when(a.created_at)} ·{" "}
+                {isAr ? "ينتهي" : "expires"} {when(a.expires_at)}
+              </p>
+              {a.decision_note && <p className="text-xs">{a.decided_by}: {a.decision_note}</p>}
+              {a.status === "pending" && (
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => setDeciding({ a, approve: true })}>{isAr ? "موافقة" : "Approve"}</Button>
+                  <Button size="sm" variant="outline" onClick={() => setDeciding({ a, approve: false })}>
+                    {isAr ? "رفض" : "Reject"}
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </StateBox>
+      <ReasonDialog
+        open={!!deciding}
+        title={deciding?.approve ? (isAr ? "الموافقة على الطلب" : "Approve request") : (isAr ? "رفض الطلب" : "Reject request")}
+        confirmLabel={deciding?.approve ? (isAr ? "موافقة" : "Approve") : (isAr ? "رفض" : "Reject")}
+        onClose={() => setDeciding(null)}
+        onConfirm={async (note) => {
+          if (deciding) await decide.mutateAsync({ id: deciding.a.id, approve: deciding.approve, note });
+        }}
+      />
+    </section>
+  );
+}
