@@ -624,6 +624,12 @@ class SourceControlView(APIView):
 
         rediscover_result = None
         if action == "start":
+            from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+
+            try:
+                assert_can_activate(source)
+            except SourceNotCompliant as exc:
+                return Response(exc.as_dict(), status=status.HTTP_409_CONFLICT)
             source.is_active = True
             source.save(update_fields=["is_active"])
         elif action in ("stop", "pause"):

@@ -41,8 +41,10 @@ class SourceSerializer(serializers.ModelSerializer):
             "consecutive_zero_yield_runs", "historical_average_jobs",
             "last_success_at", "last_failure_at", "last_nonzero_at",
             "adaptive_allowed", "max_jobs_per_run", "rate_limit_override",
+            "compliance_note", "robots_allowed", "robots_checked_at",
         ]
         read_only_fields = [
+            "robots_allowed", "robots_checked_at",
             "id", "uuid", "created_at", "lifecycle_state", "last_run_at",
             "last_run_status", "jobs_found_last_run", "jobs_added_last_run",
             "error_count", "consecutive_zero_yield_runs", "historical_average_jobs",

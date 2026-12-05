@@ -457,6 +457,10 @@ SCRAPLING_RUNNER_PYTHON = config('SCRAPLING_RUNNER_PYTHON', default='')
 # minimum gap in seconds between two calls to the same host.
 SCRAPER_USER_AGENT = config('SCRAPER_USER_AGENT', default='E-Career-JobBot/1.0 (+https://jobs.usamif.com)')
 SCRAPER_MIN_INTERVAL_SECONDS = config('SCRAPER_MIN_INTERVAL_SECONDS', default=1.0, cast=float)
+# When True, a Source can only be (re)activated with a compliance_note and a passing
+# robots.txt check (error code source_not_compliant). Default False keeps current
+# behaviour; already-active sources are never deactivated by the gate.
+SCRAPER_REQUIRE_COMPLIANCE = config('SCRAPER_REQUIRE_COMPLIANCE', default=False, cast=bool)
 # Folder for the per-host slot lock files shared by all workers on this machine.
 # Empty means a folder in the system temp dir.
 SCRAPER_SLOT_DIR = config('SCRAPER_SLOT_DIR', default='')
