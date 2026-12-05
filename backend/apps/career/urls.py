@@ -38,7 +38,12 @@ from .views_api import (
     CareerBrainDetailView,
 )
 from .cv_parser_views import cv_status, cv_delete
-from .views_onboarding import onboarding_progress
+from .views_onboarding import (
+    onboarding_progress,
+    onboarding_report,
+    onboarding_wizard_goals,
+    onboarding_wizard_state,
+)
 from .views_cover_letter import generate_cover_letter, cover_letter_detail, list_cover_letters
 from .views_cv_tailor import cv_tailor_suggestions
 from .views_discoverability import discoverability
@@ -96,6 +101,9 @@ urlpatterns = [
 
     # Onboarding endpoints
     path('onboarding/', onboarding_progress, name='onboarding-progress'),
+    path('onboarding/wizard/', onboarding_wizard_state, name='onboarding-wizard'),
+    path('onboarding/goals/', onboarding_wizard_goals, name='onboarding-goals'),
+    path('onboarding/report/', onboarding_report, name='onboarding-report'),
 
     # Cover Letter endpoints
     path('cover-letters/', list_cover_letters, name='cover-letters-list'),
