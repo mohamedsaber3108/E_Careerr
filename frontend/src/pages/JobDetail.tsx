@@ -30,6 +30,7 @@ import { QuickApplyPanel } from "@/components/QuickApplyPanel";
 import { applyHref, applyMode, verifiedCheckedLabel } from "@/lib/apply-url";
 import { ApiError } from "@/services/client";
 import { deadlineLabel } from "@/lib/job-dates";
+import { track } from "@/lib/track";
 import { formatDistanceToNow } from "date-fns";
 import type { Job } from "@/services/jobs";
 
@@ -295,6 +296,7 @@ export default function JobDetail() {
     fetchJobBySlug(id)
       .then((data) => {
         setJob(data);
+        track("job_viewed", { job_id: String(data.id) });
         fetchSimilarJobs(id).then(setSimilarJobs).catch(() => {});
       })
       .catch(() => setJob(null))
@@ -352,6 +354,7 @@ export default function JobDetail() {
   // on_platform opens the form here; external is a plain link to the verified
   // employer URL, and the click is only logged (the link itself opens it).
   const handleApplyClick = () => {
+    track("apply_clicked", { job_id: String(job.id), mode: mode.kind });
     if (mode.kind === "on_platform") {
       setShowApplicationModal(true);
       return;
