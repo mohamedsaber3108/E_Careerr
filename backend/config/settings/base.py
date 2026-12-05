@@ -485,6 +485,8 @@ TYPESENSE_PORT = config('TYPESENSE_PORT', default='8108')
 TYPESENSE_PROTOCOL = config('TYPESENSE_PROTOCOL', default='http')
 TYPESENSE_API_KEY = config('TYPESENSE_API_KEY', default='ecareer_typesense_dev_key')
 SEARCH_TRUST_SCORE_THRESHOLD = config('SEARCH_TRUST_SCORE_THRESHOLD', default=0.4, cast=float)
+# Spec 02 task 3: GET-only check that the direct apply page still shows the vacancy.
+VERIFICATION_POSTING_PRESENCE_ENABLED = config('VERIFICATION_POSTING_PRESENCE_ENABLED', default=False, cast=bool)
 
 
 # ── Rashid AI Configuration ───────────────────────────────────────────────────
