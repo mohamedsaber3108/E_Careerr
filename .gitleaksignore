@@ -23,5 +23,6 @@ f763aaf5933f42fd9c5eb8323c947aa54f671762:DEPLOYMENT_RUNBOOK.md:curl-auth-header:
 # PROJECT_AUDIT.md:396 - curl example against localhost health URL, no credential on this line.
 1435f7808980fe42a2bf08a93f792a1bc9edab3e:PROJECT_AUDIT.md:curl-auth-header:396
 
-# NOT listed on purpose: the 2 findings in READY_FOR_PHASE_1A.md (lines 16 and 207).
-# They wait for an owner check before any decision.
+# READY_FOR_PHASE_1A.md: old sample FIELD_ENCRYPTION_KEY, not the prod key; checked by the owner on 2026-12-05 by hash compare
+8449a4468e5f862c3bd911fe798fb8b114e64396:READY_FOR_PHASE_1A.md:generic-api-key:16
+8449a4468e5f862c3bd911fe798fb8b114e64396:READY_FOR_PHASE_1A.md:generic-api-key:207
