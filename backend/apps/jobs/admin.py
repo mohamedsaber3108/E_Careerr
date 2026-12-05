@@ -261,7 +261,17 @@ class SourceAdmin(ModelAdmin):
 
     @admin.action(description="Enable selected sources")
     def enable_sources(self, request, queryset):
-        count = queryset.update(is_active=True)
+        from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+
+        ok_ids = []
+        for src in queryset:
+            try:
+                assert_can_activate(src)
+                ok_ids.append(src.pk)
+            except SourceNotCompliant as exc:
+                self.message_user(
+                    request, f"source_not_compliant: {src.name}: {exc.reason}", level="error")
+        count = queryset.filter(pk__in=ok_ids).update(is_active=True)
         self.message_user(request, f"{count} source(s) enabled.")
 
     @admin.action(description="Disable selected sources")

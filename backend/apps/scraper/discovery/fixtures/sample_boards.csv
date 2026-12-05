@@ -1,0 +1,6 @@
+company,platform,slug,board_url,country
+Example Alpha,greenhouse,example-alpha-test,,US
+Example Beta,lever,example-beta-test,,DE
+Example Gamma,recruitee,,https://example-gamma-test.recruitee.com/,NL
+Example Unknown,notaplatform,example-delta-test,,US
+Example Aggregator,greenhouse,,https://www.indeed.com/example-aggregator-test,US

@@ -3,13 +3,14 @@ Recommendation API views.
 """
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from rest_framework.response import Response
 
 from apps.search.recommendation_engine import get_recommendation_engine
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("recommendations")])
 def get_recommendations(request):
     """
     Get personalized job recommendations for the authenticated user.

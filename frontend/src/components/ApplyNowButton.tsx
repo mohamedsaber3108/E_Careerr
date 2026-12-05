@@ -19,6 +19,8 @@ interface ApplyNowButtonProps {
   size?: "default" | "compact";
   /** With an href: runs on click, the link still opens. Without an href: the button is a <button>. */
   onClick?: () => void;
+  /** Server-side gate (job.can_apply_direct). A link Apply renders only when this is exactly true. */
+  canApplyDirect?: boolean;
 }
 
 export function ApplyNowButton({
@@ -28,6 +30,7 @@ export function ApplyNowButton({
   className,
   size = "default",
   onClick,
+  canApplyDirect,
 }: ApplyNowButtonProps) {
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
@@ -40,6 +43,8 @@ export function ApplyNowButton({
 
   const isCompact = size === "compact";
   const height = isCompact ? "h-11" : "h-12";
+
+  if (href && canApplyDirect !== true && !disabled) return null;
 
   if (disabled) {
     return (

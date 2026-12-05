@@ -18,9 +18,18 @@ from apps.payments.providers import (
 
 
 # ── Factory wiring ────────────────────────────────────────────────────────────
+@override_settings(DEBUG=True)
 def test_factory_resolves_alexbank_and_mock():
     assert isinstance(get_provider("alexbank"), AlexBankProvider)
     assert isinstance(get_provider("alexbank_mock"), AlexBankMockProvider)
+
+
+@override_settings(DEBUG=False)
+def test_factory_refuses_the_mock_when_debug_is_off(monkeypatch):
+    # Go-live rule 4: even with ALEXBANK_ALLOW_MOCK set, production cannot pick the test double.
+    monkeypatch.setenv("ALEXBANK_ALLOW_MOCK", "true")
+    with pytest.raises(ProviderError):
+        get_provider("alexbank_mock")
 
 
 def test_factory_rejects_unknown():

@@ -32,6 +32,9 @@ def _build_operation_task_map():
 
 _OPERATION_TASK_MAP = _build_operation_task_map()
 
+# Operations that need the strongest reasoning (gateway task "reasoning").
+_REASONING_OPERATIONS = frozenset({"job_matching", "salary_guidance", "interview_eval", "ranking", "assessment_feedback"})
+
 
 class CareerAIService:
     """AI-powered career services backed by apps.intelligence."""
@@ -87,6 +90,9 @@ class CareerAIService:
             temperature=temperature,
             user_id=getattr(user, 'id', None) if user else None,
             operation=operation,
+            # Gateway task: judgement-heavy operations use the admin's "reasoning" route;
+            # the rest follow the model alias (haiku -> fast, sonnet -> chat).
+            task="reasoning" if operation in _REASONING_OPERATIONS else "",
         )
         response = self._ai.generate(request)
 

@@ -4,6 +4,7 @@ from .domain_verifier import DomainVerifierStage
 from .legitimacy_scorer import LegitimacyScorerStage
 from .freshness_checker import FreshnessCheckerStage
 from .deduplicator import DeduplicatorStage
+from .posting_presence import PostingPresenceStage
 
 __all__ = [
     "ATSFingerprintStage",
@@ -12,4 +13,5 @@ __all__ = [
     "LegitimacyScorerStage",
     "FreshnessCheckerStage",
     "DeduplicatorStage",
+    "PostingPresenceStage",
 ]

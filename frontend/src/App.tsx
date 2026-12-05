@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, useLocation, useParams } from "react-rout
 import { RouteTransition } from "@/components/motion/RouteTransition";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { AuthProvider } from "@/hooks/use-auth";
+import { MfaDialogs } from "@/components/auth/MfaDialogs";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -27,6 +28,7 @@ const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
 const TalentScore = lazy(() => import("./pages/TalentScore"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AdminConsole = lazy(() => import("./pages/admin/AdminConsole"));
 const About = lazy(() => import("./pages/About"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Alerts = lazy(() => import("./pages/Alerts"));
@@ -146,11 +148,13 @@ function AnimatedRoutes() {
         <Route path="/app/billing" element={<RequireAuth><Billing /></RequireAuth>} />
         <Route path="/app/applications" element={<RequireAuth><Applications /></RequireAuth>} />
         <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
+        {/* Staff console (spec 01). Any signed-in user may open it: the backend answers 403 unless they hold a staff role. */}
+        <Route path="/admin/console/:module?" element={<RequireAuth><AdminConsole /></RequireAuth>} />
         <Route path="/admin/intelligence" element={<RequireAdmin><IntelligenceDashboard /></RequireAdmin>} />
         <Route path="/admin/finance" element={<RequireAdmin><AdminFinance /></RequireAdmin>} />
         <Route path="/admin/legal" element={<RequireAdmin><AdminLegal /></RequireAdmin>} />
         <Route path="/app/privacy-center" element={<RequireAuth><PrivacyCenter /></RequireAuth>} />
-        <Route path="/api-docs" element={<ApiDocs />} />
+        <Route path="/api-docs" element={<RequireAuth><ApiDocs /></RequireAuth>} />
         
         {/* Employer routes */}
         <Route path="/app/employer/dashboard" element={<RequireEmployer><EmployerDashboard /></RequireEmployer>} />
@@ -246,6 +250,7 @@ function AppContent() {
             {/* Cookie consent must never block login/auth — isolated so a
                 failure here can't take down the rest of the app either. */}
             <ErrorBoundary fallback={null}><CookieConsentBanner /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><MfaDialogs /></ErrorBoundary>
           </BrowserRouter>
           {showRasheedCheck && (
             <Suspense fallback={null}>
