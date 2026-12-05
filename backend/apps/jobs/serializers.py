@@ -64,9 +64,22 @@ def _public_status(job) -> str:
     `quality_state`. Public payloads show a value derived from quality_state."""
     return "active" if job.quality_state in Job.QUALITY_VISIBLE_STATES else "inactive"
 
+def _raw_source_url(serializer, obj):
+    """The raw listing URL (often a job board) only for sources.manage holders;
+    null for everyone else. Apply never uses it (O19-8.2: direct_apply_url)."""
+    from apps.core import rbac
+    request = serializer.context.get("request")
+    user = getattr(request, "user", None)
+    return obj.source_url if rbac.has_admin_permission(user, "sources.manage") else None
+
+
 class JobListSerializer(serializers.ModelSerializer):
     """Compact serializer for job list views."""
     status = serializers.SerializerMethodField()
+    source_url = serializers.SerializerMethodField()
+
+    def get_source_url(self, obj):
+        return _raw_source_url(self, obj)
 
     def get_status(self, obj):
         return _public_status(obj)
@@ -173,6 +186,14 @@ class JobDetailSerializer(serializers.ModelSerializer):
         return obj.apply_url_checked_at if obj.has_verified_direct_apply else None
 
     custom_form_fields = serializers.SerializerMethodField()
+    # Judges PR 67 follow-up: the raw listing URL (often a job board) is not
+    # shown to visitors; only source managers see it. Apply uses the verified
+    # employer URL (direct_apply_url) and nothing else.
+    source_url = serializers.SerializerMethodField()
+
+    def get_source_url(self, obj):
+        return _raw_source_url(self, obj)
+
     # O19-8.3: true only when E-Career itself takes the application.
     on_platform_apply = serializers.BooleanField(source="offers_on_platform_apply", read_only=True)
 

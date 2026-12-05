@@ -132,3 +132,32 @@ def test_expired_flag_closes_on_platform_apply(candidate_client, company, employ
     assert job.offers_on_platform_apply is False
     assert submit(candidate_client, job).status_code in (403, 404)
     assert not JobApplication.objects.filter(job=job).exists()
+
+
+def test_detail_hides_raw_source_url_from_visitors(company, candidate_client):
+    from apps.core.models import AdminRoleAssignment
+    job = make_job(company, "src-url-hidden")
+    url = f"/api/v1/jobs/{job.slug}/"
+    assert APIClient().get(url).json()["data"]["source_url"] is None
+    assert candidate_client.get(url).json()["data"]["source_url"] is None
+    mgr = User.objects.create_user(email="src-url-mgr@test.com", password="pw12345x")
+    AdminRoleAssignment.objects.create(user=mgr, role="source_manager")
+    c = APIClient()
+    c.force_authenticate(user=mgr)
+    assert c.get(url).json()["data"]["source_url"] == job.source_url
+
+
+def test_list_and_similar_hide_raw_source_url(company):
+    from apps.core.models import AdminRoleAssignment
+    a = make_job(company, "src-list-a")
+    make_job(company, "src-list-b")
+    rows = APIClient().get("/api/v1/jobs/?page_size=10").json()["data"]["results"]
+    assert rows and all(r.get("source_url") is None for r in rows)
+    detail = APIClient().get(f"/api/v1/jobs/{a.slug}/").json()["data"]
+    assert all(r.get("source_url") is None for r in detail.get("similar_jobs") or [])
+    mgr = User.objects.create_user(email="src-list-mgr@test.com", password="pw12345x")
+    AdminRoleAssignment.objects.create(user=mgr, role="source_manager")
+    c = APIClient()
+    c.force_authenticate(user=mgr)
+    rows = c.get("/api/v1/jobs/?page_size=10").json()["data"]["results"]
+    assert all(r["source_url"] for r in rows)
