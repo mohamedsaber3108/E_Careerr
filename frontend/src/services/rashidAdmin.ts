@@ -54,6 +54,37 @@ export const updateKnowledgeDoc = (id: number, body: Partial<KbDocInput> & { is_
 export const restoreKnowledgeVersion = (id: number, version: number, reason: string) =>
   apiRequest<KbDocRow>(`${R}/knowledge/${id}/restore/`, { method: "POST", body: { version, reason } });
 
+// ── dynamic rules ────────────────────────────────────────────────────────
+export interface RashidRuleRow {
+  id: number;
+  name: string;
+  instruction: string;
+  condition: Record<string, unknown>;
+  priority: number;
+  audience: string;
+  language: string;
+  is_active: boolean;
+  updated_at: string;
+}
+export interface RashidRuleInput {
+  name: string;
+  instruction: string;
+  condition: Record<string, unknown>;
+  priority: number;
+  audience: string;
+  language: string;
+}
+export const getRashidRules = () =>
+  apiRequest<{ rules: RashidRuleRow[]; fields: string[]; audiences: string[]; languages: string[] }>(`${R}/rules/`);
+export const createRashidRule = (body: RashidRuleInput, reason: string) =>
+  apiRequest<RashidRuleRow>(`${R}/rules/`, { method: "POST", body: { ...body, reason } });
+export const updateRashidRule = (id: number, body: Partial<RashidRuleInput> & { is_active?: boolean }, reason: string) =>
+  apiRequest<RashidRuleRow>(`${R}/rules/${id}/`, { method: "PATCH", body: { ...body, reason } });
+export const testRashidRules = (body: { message: string; role?: string; language?: string; state?: Record<string, unknown> }) =>
+  apiRequest<{ applied: RashidRuleRow[]; prompt_block: string; state: Record<string, unknown> }>(
+    `${R}/rules/test/`, { method: "POST", body },
+  );
+
 export const setKnowledgeCollectionActive = (kind: string, is_active: boolean, reason: string) =>
   apiRequest<{ kind: string; is_active: boolean }>(`${R}/knowledge/collections/${kind}/`, {
     method: "PATCH", body: { is_active, reason },
