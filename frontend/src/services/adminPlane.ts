@@ -178,6 +178,8 @@ export interface UserDetail {
 export const getUserDetail = (id: number) => apiRequest<UserDetail>(`${A}/users/${id}/`);
 export const userAction = (id: number, action: "suspend" | "reactivate" | "password-reset", reason: string) =>
   apiRequest<unknown>(`${A}/users/${id}/${action}/`, { method: "POST", body: { reason } });
+export const resetUserMfa = (id: number, reason: string) =>
+  apiRequest<{ user_id: number; reset: boolean }>(`${A}/users/${id}/mfa-reset/`, { method: "POST", body: { reason } });
 export const addUserNote = (id: number, text: string) =>
   apiRequest<unknown>(`${A}/users/${id}/notes/`, { method: "POST", body: { text } });
 export const grantUserFeature = (
@@ -186,3 +188,94 @@ export const grantUserFeature = (
 ) => apiRequest<unknown>(`${A}/users/${id}/feature-grants/`, { method: "POST", body });
 export const removeUserFeatureGrant = (id: number, overrideId: number, reason: string) =>
   apiRequest<unknown>(`${A}/users/${id}/feature-grants/${overrideId}/`, { method: "DELETE", body: { reason } });
+
+// ── AI Model & API Key (spec 01b). The key is sent once and never comes back. ───────
+export interface AiCredential {
+  id: number;
+  provider: string;
+  label: string;
+  base_url: string;
+  has_key: boolean;
+  key_last4: string;
+  is_active: boolean;
+  rotated_at: string | null;
+  rotation_history: { last4: string; at: string }[];
+}
+export interface AiRoute {
+  id: number;
+  task: string;
+  credential_id: number;
+  provider: string;
+  model_id: string;
+  temperature: number | null;
+  max_tokens: number | null;
+  timeout_s: number;
+  retries: number;
+  cost_in_per_1k: string;
+  cost_out_per_1k: string;
+  fallback_route_id: number | null;
+  is_active: boolean;
+}
+export interface AiBudget {
+  id: number;
+  scope: "global" | "feature";
+  feature_key: string;
+  monthly_limit_usd: string;
+  hard_stop: boolean;
+  spent_usd: string;
+  remaining_usd: string;
+}
+export interface AiConfig {
+  tasks: { key: string; label: string }[];
+  providers: { key: string; label: string }[];
+  key_source: { gateway_enabled: boolean; legacy_source: string; legacy_credentials: string };
+  credentials: AiCredential[];
+  routes: AiRoute[];
+  budgets: AiBudget[];
+}
+export interface AiTestResult {
+  ok: boolean;
+  latency_ms: number;
+  model: string;
+  provider: string;
+  error: string;
+}
+export interface AiUsage {
+  days: number;
+  month_spend_usd: string;
+  by_feature: { feature: string; calls: number; tokens_in: number; tokens_out: number; cost_usd: string; errors: number }[];
+  by_day: { day: string; calls: number; cost_usd: string }[];
+  by_user: { user_id: number; calls: number; tokens: number; cost_usd: string }[];
+  status: {
+    feature: string;
+    enabled: boolean | null;
+    model: string;
+    provider: string;
+    last_success: string | null;
+    calls_24h: number;
+    error_rate_24h: number | null;
+  }[];
+}
+const AI = `${A}/ai-config`;
+export const getAiConfig = () => apiRequest<AiConfig>(`${AI}/`);
+export const getAiUsage = (days = 30) => apiRequest<AiUsage>(`${AI}/usage/`, { params: { days } });
+export const setAiEnabled = (enabled: boolean, reason: string) =>
+  apiRequest<{ enabled: boolean }>(`${AI}/enabled/`, { method: "PUT", body: { enabled, reason } });
+export const createAiCredential = (body: Record<string, unknown>) =>
+  apiRequest<AiCredential>(`${AI}/credentials/`, { method: "POST", body });
+export const updateAiCredential = (id: number, body: Record<string, unknown>) =>
+  apiRequest<AiCredential>(`${AI}/credentials/${id}/`, { method: "PUT", body });
+export const deleteAiCredential = (id: number, reason: string) =>
+  apiRequest<{ id: number }>(`${AI}/credentials/${id}/`, { method: "DELETE", body: { reason } });
+export const testAiCredential = (body: Record<string, unknown>) =>
+  apiRequest<AiTestResult>(`${AI}/credentials/test/`, { method: "POST", body });
+export const saveAiRoute = (id: number | null, body: Record<string, unknown>) =>
+  id
+    ? apiRequest<AiRoute>(`${AI}/routes/${id}/`, { method: "PUT", body })
+    : apiRequest<AiRoute>(`${AI}/routes/`, { method: "POST", body });
+export const deleteAiRoute = (id: number, reason: string) =>
+  apiRequest<{ id: number }>(`${AI}/routes/${id}/`, { method: "DELETE", body: { reason } });
+export const saveAiBudget = (body: Record<string, unknown>) =>
+  apiRequest<AiBudget>(`${AI}/budgets/`, { method: "PUT", body });
+export const deleteAiBudget = (id: number, reason: string) =>
+  apiRequest<{ id: number }>(`${AI}/budgets/${id}/`, { method: "DELETE", body: { reason } });

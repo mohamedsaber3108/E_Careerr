@@ -171,3 +171,20 @@ def test_super_admin_resets_a_lost_device_with_audit():
         # no self reset
         own = f"/api/v1/admin-api/users/{root.pk}/mfa-reset/"
         assert c.post(own, {"reason": "x"}, format="json").status_code == 403
+
+
+@pytest.mark.django_db
+def test_cli_break_glass_removes_the_device_and_audits():
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    u = _staff("cli-staff@example.test")
+    StaffMFA.objects.create(user=u, secret=mfa.new_secret(), confirmed_at="2026-01-01T00:00:00Z")
+    call_command("reset_staff_mfa", email="CLI-staff@example.test", reason="lost phone")
+    assert not StaffMFA.objects.filter(user=u).exists()
+    ev = AuditEvent.objects.get(action="mfa.reset", actor_email="cli")
+    assert ev.reason == "lost phone"
+    with pytest.raises(CommandError):
+        call_command("reset_staff_mfa", email="cli-staff@example.test", reason="again")
+    with pytest.raises(CommandError):
+        call_command("reset_staff_mfa", email="nobody@example.test", reason="x")

@@ -30,6 +30,8 @@ class LLMRequest:
     json_mode: bool = False
     user_id: int | None = None
     operation: str = ""
+    # Gateway task (chat, reasoning, fast, ...). Empty: derived from `model` by the gateway.
+    task: str = ""
 
 
 @dataclass

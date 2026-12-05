@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  addUserNote, getUserDetail, grantUserFeature, listUsers, removeUserFeatureGrant, userAction,
+  addUserNote, getUserDetail, grantUserFeature, listUsers, removeUserFeatureGrant, resetUserMfa, userAction,
   type UserPage, type UserRow,
 } from "@/services/adminPlane";
 import { ReasonDialog, StateBox, errorText, useIsAr, when } from "./common";
@@ -63,6 +63,11 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
               ) : (
                 <Button size="sm" variant="outline" onClick={() => setAsk({ title: isAr ? "إعادة تفعيل" : "Reactivate user", run: (r) => userAction(id, "reactivate", r) })}>
                   {isAr ? "إعادة تفعيل" : "Reactivate"}
+                </Button>
+              )}
+              {d.overview.mfa.enrolled && (
+                <Button size="sm" variant="outline" onClick={() => setAsk({ title: isAr ? "إعادة ضبط المصادقة الثنائية" : "Reset two-step sign-in", run: (r) => resetUserMfa(id, r) })}>
+                  {isAr ? "إعادة ضبط المصادقة الثنائية" : "Reset authenticator"}
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => setAsk({ title: isAr ? "إرسال رابط إعادة كلمة المرور" : "Send password reset link", run: (r) => userAction(id, "password-reset", r) })}>

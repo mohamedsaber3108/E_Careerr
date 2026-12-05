@@ -38,6 +38,7 @@ PERMISSIONS: dict[str, str] = {
     "admin.copilot": "Use the admin AI assistant",
     "approvals.decide": "Approve or reject requests from other staff",
     "exports.run": "Request controlled data exports",
+    "ai.config": "Set the AI provider, models, API key, budgets and the gateway switch",
 }
 
 # Arabic labels for the admin UI (spec 01 requirement 2.1).
@@ -66,9 +67,10 @@ PERMISSION_LABELS_AR: dict[str, str] = {
     "admin.copilot": "استخدام مساعد الإدارة الذكي",
     "approvals.decide": "الموافقة على طلبات الموظفين الآخرين أو رفضها",
     "exports.run": "طلب تصدير بيانات خاضع للرقابة",
+    "ai.config": "ضبط مزوّد الذكاء الاصطناعي والنماذج ومفتاح الـAPI والميزانيات ومفتاح البوابة",
 }
 
-_LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage")]
+_LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage", "ai.config")]
 
 # role -> (level, label, permissions)
 ROLE_BUNDLES: dict[str, tuple[int, str, list[str]]] = {

@@ -11,6 +11,20 @@ DEBUG = False
 # ADMIN_MFA_REQUIRED=false in the server env, then restart.
 ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=True, cast=bool)
 
+# ── Go-live guard (spec 01b): encrypted fields (AI key, MFA secrets) need a valid key ──
+from django.core.exceptions import ImproperlyConfigured  # noqa: E402
+
+try:
+    from cryptography.fernet import Fernet as _Fernet  # noqa: E402
+
+    _Fernet(FIELD_ENCRYPTION_KEY.encode() if isinstance(FIELD_ENCRYPTION_KEY, str) else FIELD_ENCRYPTION_KEY)  # noqa: F405
+except Exception as _exc:
+    raise ImproperlyConfigured(
+        "FIELD_ENCRYPTION_KEY is missing or not a valid Fernet key. Production will not start without it. "
+        "Create one with: python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\" "
+        "and put it in the server environment (never in git)."
+    ) from _exc
+
 # ── Database ─────────────────────────────────────────────────────────────────
 DATABASES = {
     "default": dj_database_url.parse(

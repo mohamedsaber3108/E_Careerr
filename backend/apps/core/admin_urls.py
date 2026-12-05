@@ -43,6 +43,10 @@ from apps.core.admin_api_views import (
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
+from apps.intelligence.config_views import (
+    AIBudgetDetailView, AIBudgetView, AIConfigView, AICredentialDetailView, AICredentialListCreateView,
+    AICredentialTestView, AIEnabledView, AIRouteDetailView, AIRouteListCreateView, AIUsageView,
+)
 from apps.core.admin_user_views import (
     AdminUserDetailView, AdminUserFeatureGrantEndView, AdminUserFeatureGrantView, AdminUserNoteView,
     AdminUserPasswordResetView, AdminUserPlanEndView, AdminUserPlanView, AdminUserReactivateView,
@@ -78,6 +82,16 @@ urlpatterns = [
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
+    path("ai-config/", AIConfigView.as_view(), name="admin-ai-config"),
+    path("ai-config/enabled/", AIEnabledView.as_view(), name="admin-ai-enabled"),
+    path("ai-config/credentials/", AICredentialListCreateView.as_view(), name="admin-ai-credentials"),
+    path("ai-config/credentials/test/", AICredentialTestView.as_view(), name="admin-ai-credential-test"),
+    path("ai-config/credentials/<int:cred_id>/", AICredentialDetailView.as_view(), name="admin-ai-credential"),
+    path("ai-config/routes/", AIRouteListCreateView.as_view(), name="admin-ai-routes"),
+    path("ai-config/routes/<int:route_id>/", AIRouteDetailView.as_view(), name="admin-ai-route"),
+    path("ai-config/budgets/", AIBudgetView.as_view(), name="admin-ai-budgets"),
+    path("ai-config/budgets/<int:budget_id>/", AIBudgetDetailView.as_view(), name="admin-ai-budget"),
+    path("ai-config/usage/", AIUsageView.as_view(), name="admin-ai-usage"),
     path("me/", AdminMeView.as_view(), name="admin-me"),
     path("users/<int:user_id>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
     path("users/<int:user_id>/suspend/", AdminUserSuspendView.as_view(), name="admin-user-suspend"),

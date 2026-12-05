@@ -86,40 +86,20 @@ def format_match_score(user_id: int, job_id: str) -> str:
     return TOOL_REGISTRY.execute("get_match_score", ctx).with_trailer()
 
 
-def get_bedrock_model(model_alias: str = "sonnet") -> str:
-    """Resolve model alias to Bedrock model string for Pydantic AI."""
-    from apps.intelligence.bedrock_plugin import MODEL_ALIASES
+def get_bedrock_model(model_alias: str = "sonnet"):
+    """Model for a Pydantic AI agent, resolved by the AI gateway (kept under this name for old callers)."""
     if model_alias.startswith("bedrock:"):
         return model_alias
-    model_id = MODEL_ALIASES.get(model_alias, MODEL_ALIASES.get("sonnet"))
-    return f"bedrock:{model_id}"
+    from apps.intelligence.gateway.agent_model import build_agent_model
+
+    return build_agent_model("fast" if model_alias == "haiku" else "chat", model_alias, feature="agent")
 
 
 def _build_rashid_model():
-    """Build the Bedrock model for Rashid.
+    """Model for Rashid, built by the AI gateway (region, credentials, admin-chosen model id, budget)."""
+    from apps.intelligence.gateway.agent_model import build_agent_model
 
-    Prefer an explicit BedrockProvider backed by the SAME boto3 client the app
-    configures (region + credentials from settings). Without this, pydantic-ai
-    builds its own client with no region and fails at construction with
-    'You must provide a region_name'. Falls back to the plain model string if
-    the explicit-provider API is unavailable in the installed pydantic-ai.
-    """
-    from apps.intelligence.bedrock_plugin import MODEL_ALIASES
-
-    alias = getattr(settings, "RASHID_MODEL", "sonnet")
-    model_id = MODEL_ALIASES.get(alias, MODEL_ALIASES.get("sonnet"))
-
-    try:
-        from pydantic_ai.models.bedrock import BedrockConverseModel
-        from pydantic_ai.providers.bedrock import BedrockProvider
-        from apps.intelligence.bedrock_client import get_runtime_client
-
-        # Shared factory → same region + credential chain as BedrockLLMPlugin.
-        provider = BedrockProvider(bedrock_client=get_runtime_client())
-        return BedrockConverseModel(model_id, provider=provider)
-    except Exception as exc:  # pragma: no cover - defensive fallback
-        logger.warning("rashid_model_explicit_provider_failed", error=str(exc))
-        return get_bedrock_model(alias)
+    return build_agent_model("chat", getattr(settings, "RASHID_MODEL", "sonnet"), feature="rashid_agent")
 
 
 def create_rashid_agent() -> Agent[PlatformDeps, str]:

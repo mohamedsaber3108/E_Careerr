@@ -62,6 +62,20 @@ Revert the PRs. All migrations are additive. To lock nobody out during a rollout
 2. Name who enrols first: the Super Admin account must enrol the moment the release is live.
 3. For spec 01b: the preferred AI provider and model names. The key is typed in the admin UI only.
 
+## How a staff member turns on two-step sign-in (right after the deploy)
+Do this for every staff account, Super Admin first. It takes two minutes. Until a staff account has done it, the admin APIs answer 403 `mfa_enroll_required` for that account.
+1. Open `https://<site>/login` and sign in with e-mail and password as usual.
+2. Open `https://<site>/admin/console`. A window "Set up two-step sign-in" opens by itself. (It also opens from the old `/admin` page the first time an admin call is refused.)
+3. In an authenticator app (Google Authenticator, Microsoft Authenticator, Authy or 1Password) choose "Enter a setup key". Type the key from the window. Any account name is fine.
+4. Type the 6-digit code the app shows and press "Confirm and turn on".
+5. The window shows 8 recovery codes once. Save them in a password manager. Each works one time.
+6. The page reloads. From now on, sign-in asks for the code after the password. Sensitive actions (role changes, refunds, exports, AI key) ask for a fresh code and repeat the action after it is accepted.
+
+Lost phone:
+- Another Super Admin opens `/admin/console/users`, picks the user, presses "Reset authenticator". The user enrols again at next sign-in.
+- Last Super Admin locked out: on the server, as the app user, run `python manage.py reset_staff_mfa --email <address> --reason "<why>"`. It is written to the audit log with actor `cli`.
+- Emergency switch for everyone: set `ADMIN_MFA_REQUIRED=false` in the server environment and restart the app. Turn it back on after.
+
 ## Deploy notes added after the PR 80 judges
 - Export files are now written to `EXPORT_ROOT` (default `<backend>/private_exports`, mode 0700), not under the media folder. nginx serves `/media/` to everybody (`deploy/nginx.conf`, `alias /var/www/usam/media/`), so exports must never go there. The app user must be able to create the folder. Setting `EXPORT_ROOT` inside `MEDIA_ROOT` makes the export fail on purpose.
 - Payments stay OFF twice over: the `checkout` switch is seeded OFF and `PAYMENTS_ENABLED` must be true. Turn both on to take payments.

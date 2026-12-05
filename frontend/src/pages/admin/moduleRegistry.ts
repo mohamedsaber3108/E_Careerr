@@ -75,6 +75,10 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/roles/custom/", load: () => import("./modules/RolesModule"),
   },
   {
+    id: "ai", labelEn: "AI Model & API Key", labelAr: "موديل الذكاء الاصطناعي ومفتاح الـAPI", permission: "ai.config",
+    healthPath: "/admin-api/ai-config/", load: () => import("./modules/AiConfigModule"),
+  },
+  {
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
   },
