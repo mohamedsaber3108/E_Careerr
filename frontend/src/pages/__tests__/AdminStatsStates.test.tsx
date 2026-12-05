@@ -10,12 +10,12 @@ import AdminDashboard from "../AdminDashboard";
 
 const mocks = vi.hoisted(() => ({
   reload: vi.fn(),
-  state: { error: "boom" as string | null, lang: "en" as "en" | "ar" },
+  state: { error: "boom" as string | null, lang: "en" as "en" | "ar", verified: true },
 }));
 
 vi.mock("@/hooks/use-admin-stats", () => ({
   useAdminStats: () => ({
-    stats: mocks.state.error ? null : { total_jobs: 12, pending_review: 1, active_sources: 2, total_saves: 3, total_clicks: 4, total_views: 5, total_users: 6, jobs_this_week: 7 },
+    stats: mocks.state.error ? null : { total_jobs: 12, pending_review: 1, active_sources: 2, total_saves: 3, total_clicks: 4, total_views: 5, total_users: 6, jobs_this_week: 7, ...(mocks.state.verified ? { listed_jobs: 8713, listed_verified_apply: 108 } : {}) },
     charts: { jobs_by_industry: [], jobs_by_source: [] },
     isLoading: false,
     error: mocks.state.error,
@@ -46,12 +46,13 @@ describe("Admin overview numbers (CAR-ADM-01)", () => {
     mocks.reload.mockClear();
     mocks.state.error = "boom";
     mocks.state.lang = "en";
+    mocks.state.verified = true;
   });
 
   it("shows — and an error line, never 0, when the stats query fails", () => {
     renderOverview();
     expect(screen.getByRole("alert").textContent).toMatch(/could not load the numbers/i);
-    for (const label of ["Total Jobs", "Pending Review", "Total Users", "Job Views"]) {
+    for (const label of ["Total Jobs", "Pending Review", "Total Users", "Job Views", "Verified Apply URL"]) {
       const card = screen.getByText(label).parentElement as HTMLElement;
       expect(card.textContent).toContain("—");
       expect(card.textContent).not.toMatch(/(^|[^0-9])0([^0-9]|$)/);
@@ -85,5 +86,22 @@ describe("Admin overview numbers (CAR-ADM-01)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("+7 this week")).toBeInTheDocument();
+  });
+
+  it("O19-8.2 audit: shows verified apply URLs out of listed jobs", () => {
+    mocks.state.error = null;
+    renderOverview();
+    const card = screen.getByText("Verified Apply URL").parentElement as HTMLElement;
+    expect(card.textContent).toContain("108 / 8713");
+    expect(screen.getByText("1.2% of listed jobs")).toBeInTheDocument();
+  });
+
+  it("O19-8.2 audit: an older API without the fields shows —, never 0", () => {
+    mocks.state.error = null;
+    mocks.state.verified = false;
+    renderOverview();
+    const card = screen.getByText("Verified Apply URL").parentElement as HTMLElement;
+    expect(card.textContent).toContain("—");
+    expect(screen.queryByText(/of listed jobs/)).toBeNull();
   });
 });
