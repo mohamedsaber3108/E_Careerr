@@ -120,3 +120,24 @@ def test_permission_class_refuses_with_feature_disabled_code():
 
     assert perm.has_permission(R(), None) is False
     assert perm.message["code"] == "feature_disabled"
+
+
+@pytest.mark.django_db
+def test_government_tile_switch_is_seeded_off_and_public():
+    from rest_framework.test import APIClient
+
+    assert FeatureFlag.objects.filter(key="government_audience", is_enabled=False).exists()
+    c = APIClient()
+    r = c.get("/api/v1/core/public-switches/")
+    assert r.status_code == 200 and r.json()["data"] == {"government_audience": False}
+    FeatureFlag.objects.filter(key="government_audience").update(is_enabled=True)
+    cache.clear()
+    assert c.get("/api/v1/core/public-switches/").json()["data"] == {"government_audience": True}
+
+
+@pytest.mark.django_db
+def test_public_switches_never_expose_other_keys():
+    from rest_framework.test import APIClient
+
+    _flag(key="secret_internal", on=True)
+    assert set(APIClient().get("/api/v1/core/public-switches/").json()["data"]) == {"government_audience"}
