@@ -14,6 +14,7 @@ import { getAccessToken } from '@/services/client';
 import { cn } from '@/lib/utils';
 import ToolSelector from '@/components/rashid/ToolSelector';
 import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
+import { MemoryPanel } from '@/components/rashid/MemoryPanel';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -514,6 +515,8 @@ export default function RashidChat() {
               )}
             </div>
           </div>
+
+          <MemoryPanel />
 
           {/* Conversations List */}
           <div className="flex-1 overflow-y-auto p-2">

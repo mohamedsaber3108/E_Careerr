@@ -1,4 +1,4 @@
-import { apiRequest, setTokens, ApiError } from "./client";
+import { apiRequest, storeAuth, ApiError } from "./client";
 
 export interface MfaStatus {
   required: boolean;
@@ -33,11 +33,11 @@ export const startMfaEnrollment = () =>
 
 /** Confirms the first code. The new tokens carry the MFA claim, so they replace the old ones. */
 export async function confirmMfa(code: string): Promise<string[]> {
-  const data = await apiRequest<{ recovery_codes: string[]; access: string; refresh: string }>(
+  const data = await apiRequest<{ recovery_codes: string[]; access?: string; refresh?: string; csrf?: string }>(
     "/auth/mfa/confirm/",
     { method: "POST", body: { code } },
   );
-  setTokens(data.access, data.refresh);
+  storeAuth(data);
   return data.recovery_codes;
 }
 
@@ -47,15 +47,16 @@ export const stepUp = (code: string) =>
 export async function verifyMfaLogin(mfaToken: string, code: string) {
   const data = await apiRequest<{
     user: import("./auth").AppUser;
-    access: string;
-    refresh: string;
+    access?: string;
+    refresh?: string;
+    csrf?: string;
     recovery_codes_left?: number;
     recovery_low?: boolean;
   }>(
     "/auth/mfa/verify/",
     { method: "POST", body: { mfa_token: mfaToken, code }, auth: false },
   );
-  setTokens(data.access, data.refresh);
+  storeAuth(data);
   return data;
 }
 

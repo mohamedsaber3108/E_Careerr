@@ -152,7 +152,7 @@ SITE_ID = 1
 # ── DRF ─────────────────────────────────────────────────────────────────────
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.cookie_auth.CookieJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -211,6 +211,23 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "AUTH_TOKEN_CLASSES": ("rest_framework_simplejwt.tokens.AccessToken",),
 }
+
+# ── Auth cookies (spec 09 task 3) ────────────────────────────────────────────
+# Off by default: the browser keeps tokens in localStorage and sends a Bearer header, as before.
+# On: login, register and MFA sign-in set the access and refresh tokens as httpOnly cookies and
+# leave them out of the JSON body. Cookie-authenticated unsafe requests also need the Django CSRF
+# token in the X-CSRFToken header. A request with an Authorization header is always accepted.
+AUTH_COOKIE_MODE = config("AUTH_COOKIE_MODE", default=False, cast=bool)
+AUTH_COOKIE_ACCESS = "ecareer_access"
+AUTH_COOKIE_REFRESH = "ecareer_refresh"
+AUTH_COOKIE_SECURE = config("AUTH_COOKIE_SECURE", default=True, cast=bool)
+AUTH_COOKIE_SAMESITE = "Lax"
+AUTH_COOKIE_DOMAIN = config("AUTH_COOKIE_DOMAIN", default="") or None
+# The refresh cookie is only sent to the auth endpoints.
+AUTH_COOKIE_REFRESH_PATH = "/api/v1/auth/"
+if AUTH_COOKIE_MODE:
+    # Lets the Origin check pass for the web app's origin (API on another host or port).
+    CSRF_TRUSTED_ORIGINS = [o for o in config("CORS_ALLOWED_ORIGINS", default="", cast=Csv()) if o.startswith("http")]
 
 # ── django-allauth ────────────────────────────────────────────────────────────
 ACCOUNT_EMAIL_REQUIRED = True
@@ -312,6 +329,8 @@ MPGS_WEBHOOK_ID_HEADER = config("MPGS_WEBHOOK_ID_HEADER", default="X-Notificatio
 # ── User code execution (owner decision OD-01) ──────────────────────────────
 # Off until an isolated runner exists. Covers interview coding practice and
 # assessment coding questions (apps/core/code_execution.py).
+# Recommendations: boost scores by saved/applied/viewed/dismissed jobs (max +/-10%).
+RECO_BEHAVIOUR_SIGNALS_ENABLED = config("RECO_BEHAVIOUR_SIGNALS_ENABLED", default=False, cast=bool)
 CODE_EXECUTION_ENABLED = config("CODE_EXECUTION_ENABLED", default=False, cast=bool)
 
 # SEC-21: deployed commit for /health/ when the server has no .git folder (optional).

@@ -1,4 +1,4 @@
-import { apiRequest, setTokens, clearTokens } from "./client";
+import { apiRequest, storeAuth, clearTokens } from "./client";
 
 export interface AppUser {
   id: number;
@@ -18,8 +18,10 @@ export interface AppUser {
 
 interface AuthResponse {
   user: AppUser;
-  access: string;
-  refresh: string;
+  // Cookie mode: no tokens in the body (they are httpOnly cookies); `csrf` is sent instead.
+  access?: string;
+  refresh?: string;
+  csrf?: string;
 }
 
 export async function register(
@@ -35,7 +37,7 @@ export async function register(
     body: { email, password, password_confirm, first_name, last_name, account_type },
     auth: false,
   });
-  setTokens(data.access, data.refresh);
+  storeAuth(data);
   return data;
 }
 
@@ -56,7 +58,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
     auth: false,
   });
   if (data.mfa_required && data.mfa_token) throw new MfaRequiredError(data.mfa_token);
-  setTokens(data.access, data.refresh);
+  storeAuth(data);
   return data;
 }
 
