@@ -138,6 +138,19 @@ def user_roles(user) -> set[str]:
     return {r for r in roles if r in ROLE_BUNDLES or _custom_role_id(r) is not None}
 
 
+def role_permissions(role_key: str) -> set[str]:
+    """The permission codes of one role key: a built-in bundle or `custom:<id>`. Unknown or inactive: empty."""
+    if role_key in ROLE_BUNDLES:
+        return set(ROLE_BUNDLES[role_key][2])
+    cid = _custom_role_id(role_key)
+    if cid is None:
+        return set()
+    from apps.core.models import CustomRole
+
+    row = CustomRole.objects.filter(pk=cid, active=True).values_list("permissions", flat=True).first()
+    return {c for c in (row or []) if c in PERMISSIONS}
+
+
 def user_permissions(user) -> set[str]:
     perms: set[str] = set()
     custom_ids = []
@@ -187,7 +200,12 @@ def HasAdminPermission(code: str):
 def admin_site_has_permission(request) -> bool:
     """Django admin gate: `is_staff` alone is not enough (A-01)."""
     user = request.user
-    return bool(user.is_active and user.is_staff and has_admin_permission(user, "django_admin.access"))
+    if not (user.is_active and user.is_staff and has_admin_permission(user, "django_admin.access")):
+        return False
+    # Two-step sign-in applies here too: a staff password alone never opens the Django admin.
+    from apps.accounts import mfa
+
+    return mfa.django_block_reason(request) is None
 
 
 # ---------------------------------------------------------------------------

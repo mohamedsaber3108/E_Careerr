@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTheme } from "@/hooks/use-theme";
-import { confirmMfa, startMfaEnrollment, stepUp, type MfaEnrollment } from "@/services/mfa";
+import { useToast } from "@/hooks/use-toast";
+import { confirmMfa, mfaErrorMessage, regenerateRecoveryCodes, startMfaEnrollment, stepUp, type MfaEnrollment } from "@/services/mfa";
 
 /**
  * Two global dialogs for staff accounts (spec 01 task 2):
@@ -15,6 +16,19 @@ import { confirmMfa, startMfaEnrollment, stepUp, type MfaEnrollment } from "@/se
 export function MfaDialogs() {
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  const { toast } = useToast();
+
+  // The server refused an admin call because this sign-in had no code step: say why before the sign-out.
+  useEffect(() => {
+    const onExpired = () =>
+      toast({
+        title: isAr ? "سجّل الدخول من جديد" : "Sign in again",
+        description: isAr ? "هذه الجلسة لم تمرّ بخطوة رمز المصادقة. ادخل بالرمز." : "This session did not use your authenticator code. Sign in again with your code.",
+        variant: "destructive",
+      });
+    window.addEventListener("auth:mfa-expired", onExpired);
+    return () => window.removeEventListener("auth:mfa-expired", onExpired);
+  }, [isAr, toast]);
 
   // ── enrolment ──────────────────────────────────────────────────────────
   const [enrollOpen, setEnrollOpen] = useState(false);
@@ -48,7 +62,7 @@ export function MfaDialogs() {
       setRecovery(await confirmMfa(code.trim()));
       setCode("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(mfaErrorMessage(err, isAr));
     } finally {
       setBusy(false);
     }
@@ -91,7 +105,34 @@ export function MfaDialogs() {
       await stepUp(stepCode.trim());
       closeStep(true);
     } catch (err) {
-      setStepError(err instanceof Error ? err.message : String(err));
+      setStepError(mfaErrorMessage(err, isAr));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ── few recovery codes left ────────────────────────────────────────────
+  const [lowOpen, setLowOpen] = useState(false);
+  const [lowLeft, setLowLeft] = useState<number | null>(null);
+  const [fresh, setFresh] = useState<string[] | null>(null);
+  const [lowError, setLowError] = useState<string | null>(null);
+  useEffect(() => {
+    const open = (ev: Event) => {
+      setLowLeft((ev as CustomEvent<{ left?: number }>).detail?.left ?? null);
+      setFresh(null);
+      setLowError(null);
+      setLowOpen(true);
+    };
+    window.addEventListener("auth:recovery-low", open);
+    return () => window.removeEventListener("auth:recovery-low", open);
+  }, []);
+  const makeFresh = async () => {
+    setBusy(true);
+    setLowError(null);
+    try {
+      setFresh((await regenerateRecoveryCodes()).recovery_codes);
+    } catch (err) {
+      setLowError(mfaErrorMessage(err, isAr));
     } finally {
       setBusy(false);
     }
@@ -99,6 +140,33 @@ export function MfaDialogs() {
 
   return (
     <>
+      <Dialog open={lowOpen} onOpenChange={setLowOpen}>
+        <DialogContent data-testid="mfa-recovery-low" dir={isAr ? "rtl" : "ltr"}>
+          <DialogHeader>
+            <DialogTitle>{isAr ? "رموز الاسترداد توشك على النفاد" : "You are running out of recovery codes"}</DialogTitle>
+            <DialogDescription>
+              {isAr
+                ? `بقي ${lowLeft ?? "القليل من"} رمز. اصنع مجموعة جديدة الآن حتى لا تُحبس خارج حسابك. الرموز القديمة تتوقف.`
+                : `${lowLeft ?? "Only a few"} left. Make a new set now so you cannot be locked out. The old codes stop working.`}
+            </DialogDescription>
+          </DialogHeader>
+          {fresh ? (
+            <div className="space-y-3">
+              <pre className="rounded-md bg-muted p-3 text-sm font-mono" dir="ltr">{fresh.join("\n")}</pre>
+              <RecoveryCodeButtons codes={fresh} isAr={isAr} />
+              <Button className="w-full" onClick={() => setLowOpen(false)}>{isAr ? "تم الحفظ" : "I saved them"}</Button>
+            </div>
+          ) : (
+            <>
+              {lowError && <p role="alert" className="text-sm text-destructive">{lowError}</p>}
+              <Button className="w-full" disabled={busy} onClick={() => void makeFresh()}>
+                {isAr ? "اصنع رموزاً جديدة (يطلب رمز المصادقة)" : "Make new codes (asks for your code)"}
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={enrollOpen} onOpenChange={(o) => { if (!o && !recovery) setEnrollOpen(false); }}>
         <DialogContent data-testid="mfa-enroll" dir={isAr ? "rtl" : "ltr"}>
           <DialogHeader>
@@ -118,6 +186,7 @@ export function MfaDialogs() {
                   : "Save these recovery codes now. Each works once and they are not shown again."}
               </p>
               <pre className="rounded-md bg-muted p-3 text-sm font-mono" dir="ltr">{recovery.join("\n")}</pre>
+              <RecoveryCodeButtons codes={recovery} isAr={isAr} />
               <Button onClick={finishEnrollment} className="w-full">{isAr ? "تم الحفظ" : "I saved them"}</Button>
             </div>
           ) : (
@@ -167,5 +236,30 @@ export function MfaDialogs() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Copy or download the recovery codes so they can be kept somewhere safe. */
+function RecoveryCodeButtons({ codes, isAr }: { codes: string[]; isAr: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const text = codes.join("\n");
+  return (
+    <div className="flex gap-2">
+      <Button type="button" variant="outline" size="sm"
+        onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } }}>
+        {copied ? (isAr ? "تم النسخ" : "Copied") : (isAr ? "نسخ" : "Copy")}
+      </Button>
+      <Button type="button" variant="outline" size="sm"
+        onClick={() => {
+          const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain" }));
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "e-career-recovery-codes.txt";
+          a.click();
+          URL.revokeObjectURL(url);
+        }}>
+        {isAr ? "تنزيل" : "Download"}
+      </Button>
+    </div>
   );
 }

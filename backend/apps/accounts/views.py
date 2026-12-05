@@ -8,7 +8,8 @@ from django.template.loader import render_to_string
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from apps.accounts.mfa import IsStaffMFA
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -497,7 +498,7 @@ class GoogleCallbackView(APIView):
 class AdminUserListView(APIView):
     """GET/POST /api/v1/auth/users/ - Admin user management."""
 
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated, IsStaffMFA]
 
     @extend_schema(tags=["Admin"], summary="List all users")
     def get(self, request):
@@ -534,7 +535,7 @@ class AdminUserListView(APIView):
 class AdminUserDetailView(APIView):
     """PATCH/DELETE /api/v1/auth/users/<pk>/ - Admin user detail management."""
 
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated, IsStaffMFA]
 
     @extend_schema(tags=["Admin"], summary="Update a user")
     def patch(self, request, pk):

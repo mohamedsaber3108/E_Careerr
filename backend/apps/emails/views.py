@@ -208,6 +208,10 @@ class EmailPreviewView(View):
         # Check if user is staff
         if not request.user.is_staff:
             return HttpResponse("Unauthorized", status=403)
+        from apps.accounts import mfa
+
+        if mfa.django_block_reason(request):
+            return HttpResponse("Two-step sign-in is required", status=403)
         
         template = get_object_or_404(EmailTemplate, id=template_id)
         
