@@ -41,4 +41,16 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     id: "verification", labelEn: "Verification", labelAr: "التحقق", permission: "jobs.moderate",
     healthPath: "/admin-api/me/", load: () => import("./modules/VerificationModule"),
   },
+  {
+    id: "matching", labelEn: "Matching", labelAr: "المطابقة", permission: "reports.view",
+    healthPath: "/admin-api/me/", load: () => import("./modules/MatchingModule"),
+  },
+  {
+    id: "interviews", labelEn: "Interviews", labelAr: "المقابلات", permission: "reports.view",
+    healthPath: "/admin-api/interviews/stats/", load: () => import("./modules/InterviewsModule"),
+  },
+  {
+    id: "ai-center", labelEn: "AI center", labelAr: "مركز الذكاء الاصطناعي", permission: "reports.view",
+    healthPath: "/admin-api/ai-costs/", load: () => import("./modules/AiCenterModule"),
+  },
 ];

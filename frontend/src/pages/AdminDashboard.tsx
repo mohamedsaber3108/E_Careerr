@@ -25,6 +25,9 @@ import { OverviewView } from "./admin/modules/OverviewModule";
 import JobsModule from "./admin/modules/JobsModule";
 import TalentTab from "./admin/modules/TalentModule";
 import VerificationTab from "./admin/modules/VerificationModule";
+import MatchingTab from "./admin/modules/MatchingModule";
+import InterviewsTab from "./admin/modules/InterviewsModule";
+import AiCenterTab from "./admin/modules/AiCenterModule";
 
 type AdminTab =
   | 'overview' | 'users' | 'companies' | 'talent'
@@ -286,94 +289,6 @@ function CompaniesTab() {
   );
 }
 
-function MatchingTab() {
-  const [userId, setUserId] = useState("");
-  const [jobUuid, setJobUuid] = useState("");
-  const [result, setResult] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-
-  const handleDiagnose = async () => {
-    if (!userId || !jobUuid) return;
-    setLoading(true);
-    setError(false);
-    setResult(null);
-    try {
-      const data = await apiRequest<any>(`/admin-api/recommendations/diagnostics/?user_id=${encodeURIComponent(userId)}&job_uuid=${encodeURIComponent(jobUuid)}`);
-      setResult(data);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <GitCompare className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Match Diagnostics</h2>
-      </div>
-
-      <Card><CardContent className="p-5 space-y-4">
-        <h3 className="text-body font-medium">Diagnose Match</h3>
-        <p className="text-caption text-muted-foreground">Enter a user ID and job UUID to see how the matching engine scores them.</p>
-        <div className="flex flex-col sm:flex-row gap-2 max-w-2xl">
-          <Input
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            placeholder="User ID"
-            className="rounded-xl"
-          />
-          <Input
-            value={jobUuid}
-            onChange={(e) => setJobUuid(e.target.value)}
-            placeholder="Job UUID"
-            className="rounded-xl"
-          />
-          <Button onClick={handleDiagnose} disabled={loading || !userId || !jobUuid}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Diagnose"}
-          </Button>
-        </div>
-      </CardContent></Card>
-
-      {error && (
-        <Card><CardContent className="p-5 text-center">
-          <p className="text-caption text-destructive">Failed to load diagnostics. Check that both IDs are valid.</p>
-        </CardContent></Card>
-      )}
-
-      {result && (
-        <div className="space-y-4">
-          {result.match_breakdown ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Object.entries(result.match_breakdown as Record<string, unknown>).map(([key, value]) => (
-                <Card key={key}>
-                  <CardContent className="p-5">
-                    <p className="text-caption text-muted-foreground capitalize">{key.replace(/_/g, " ")}</p>
-                    <p className="text-heading-2 mt-1">{typeof value === "number" ? `${Math.round(value * 100)}%` : String(value)}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Object.entries(result as Record<string, unknown>).map(([key, value]) => (
-                <Card key={key}>
-                  <CardContent className="p-5">
-                    <p className="text-caption text-muted-foreground capitalize">{key.replace(/_/g, " ")}</p>
-                    <p className="text-heading-2 mt-1">{typeof value === "object" ? JSON.stringify(value) : String(value)}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function RashidTab() {
   const [rashidStats, setRashidStats] = useState<any>(null);
   const [aiCosts, setAiCosts] = useState<any>(null);
@@ -466,88 +381,6 @@ function RashidTab() {
           <p className="text-caption text-muted-foreground">No AI cost data available</p>
         )}
       </CardContent></Card>
-    </div>
-  );
-}
-
-function InterviewsTab() {
-  const [stats, setStats] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiRequest<any>("/admin-api/interviews/stats/")
-      .then(setStats)
-      .catch(() => null)
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Mic className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Interview Management</h2>
-      </div>
-
-      {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            { label: "Total Sessions", value: stats.total_sessions },
-            { label: "Completed", value: stats.completed_sessions },
-            { label: "Avg Score", value: stats.avg_score != null ? stats.avg_score.toFixed(1) : "—" },
-          ].map((s) => (
-            <Card key={s.label}><CardContent className="p-5">
-              <p className="text-caption text-muted-foreground">{s.label}</p>
-              <p className="text-heading-2 mt-1">{s.value ?? "—"}</p>
-            </CardContent></Card>
-          ))}
-        </div>
-      )}
-
-      {stats?.by_type && Object.keys(stats.by_type).length > 0 && (
-        <Card><CardContent className="p-5">
-          <h3 className="text-body font-medium mb-4">Sessions by Type</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {Object.entries(stats.by_type as Record<string, number>).map(([type, count]) => (
-              <div key={type} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                <span className="text-caption capitalize">{type.replace(/_/g, " ")}</span>
-                <Badge variant="secondary">{String(count)}</Badge>
-              </div>
-            ))}
-          </div>
-        </CardContent></Card>
-      )}
-
-      {stats?.recent_sessions?.length > 0 && (
-        <Card><CardContent className="p-5">
-          <h3 className="text-body font-medium mb-4">Recent Sessions</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-caption">
-              <thead><tr className="border-b">
-                <th className="text-start p-3 font-medium">User</th>
-                <th className="text-start p-3 font-medium">Type</th>
-                <th className="text-start p-3 font-medium">Status</th>
-                <th className="text-start p-3 font-medium">Score</th>
-                <th className="text-start p-3 font-medium">Started</th>
-              </tr></thead>
-              <tbody>
-                {stats.recent_sessions.map((s: any, i: number) => (
-                  <tr key={s.id || i} className="border-b last:border-0">
-                    <td className="p-3">{s.user_email}</td>
-                    <td className="p-3"><Badge variant="outline" className="text-[10px]">{s.interview_type}</Badge></td>
-                    <td className="p-3"><Badge variant={s.status === "completed" ? "default" : "secondary"} className="text-[10px]">{s.status}</Badge></td>
-                    <td className="p-3">{s.overall_score != null ? s.overall_score.toFixed(1) : "—"}</td>
-                    <td className="p-3 text-muted-foreground whitespace-nowrap">
-                      {s.started_at ? formatDistanceToNow(new Date(s.started_at), { addSuffix: true }) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent></Card>
-      )}
     </div>
   );
 }
@@ -748,47 +581,6 @@ function ScrapingDashboardTab() {
         <Card><CardContent className="p-8 text-center">
           <Globe className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
           <p className="text-body text-muted-foreground">{error ? "Unable to load scraper data" : "No scraping data available"}</p>
-        </CardContent></Card>
-      )}
-    </div>
-  );
-}
-
-function AiCenterTab() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    apiRequest<any>("/admin-api/ai-costs/")
-      .then(setData)
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Brain className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">AI Center</h2>
-      </div>
-      {data ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Object.entries(data).map(([key, value]) => (
-            <Card key={key}>
-              <CardContent className="p-5">
-                <p className="text-caption text-muted-foreground capitalize">{key.replace(/_/g, " ")}</p>
-                <p className="text-heading-2 mt-1">{typeof value === "object" ? JSON.stringify(value) : String(value)}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card><CardContent className="p-8 text-center">
-          <Brain className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-          <p className="text-body text-muted-foreground">{error ? "Unable to load AI cost data" : "No AI cost data available"}</p>
         </CardContent></Card>
       )}
     </div>
