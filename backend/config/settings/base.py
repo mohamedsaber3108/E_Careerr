@@ -447,6 +447,8 @@ SCRAPER_MIN_INTERVAL_SECONDS = config('SCRAPER_MIN_INTERVAL_SECONDS', default=1.
 # Folder for the per-host slot lock files shared by all workers on this machine.
 # Empty means a folder in the system temp dir.
 SCRAPER_SLOT_DIR = config('SCRAPER_SLOT_DIR', default='')
+# Spec 02: resolve aggregator-discovered jobs to the employer's own apply URL.
+SCRAPER_EMPLOYER_RESOLVER_ENABLED = config('SCRAPER_EMPLOYER_RESOLVER_ENABLED', default=False, cast=bool)
 
 # ── AWS Billing Alerts Configuration ───────────────────────────────────────────
 # CloudWatch billing alarm thresholds (in USD)
