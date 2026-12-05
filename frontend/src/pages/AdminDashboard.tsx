@@ -18,6 +18,7 @@ import { AdminJobsTable } from "@/components/admin/AdminJobsTable";
 import { AdminSourcesManager } from "@/components/admin/AdminSourcesManager";
 import { AdminMediaManager } from "@/components/admin/AdminMediaManager";
 import { AdminAlertsBanner } from "@/components/admin/AdminAlertsBanner";
+import { AdminRolesManager } from "@/components/admin/AdminRolesManager";
 import { useAdminStats, fetchActivityLogs } from "@/hooks/use-admin-stats";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { useTheme } from "@/hooks/use-theme";
@@ -341,6 +342,9 @@ function UsersTab() {
           )}
         </CardContent></Card>
       )}
+
+      {/* O19-11.2: admin roles (view needs roles.view, changes need roles.manage) */}
+      <AdminRolesManager />
     </div>
   );
 }
