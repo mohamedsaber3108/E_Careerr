@@ -256,3 +256,30 @@ def _map_skills_to_taxonomy(user_id: int, skills: list[str]):
                 )
     except Exception as e:
         logger.warning("skill_mapping_failed", user_id=user_id, error=str(e))
+
+
+# Daily/weekly duties of the admin AI agent: reports only. No state change, no AI call, one
+# notification per duty per day (deduped) so the admin sees it in the existing notification list.
+_DUTY_CATEGORY = {"scraping_health": "scraping", "broken_links": "apply_links"}
+
+
+@shared_task(name="intelligence.admin_agent_duty")
+def admin_agent_duty(duty: str):
+    from apps.core import flags
+    from apps.core.admin_notifications import raise_notification
+    from apps.core.audit import record
+    from apps.intelligence import admin_agent
+    from django.utils import timezone
+
+    if duty not in admin_agent.DUTIES:
+        return {"skipped": "unknown_duty"}
+    if not flags.is_enabled(admin_agent.FLAG_KEY, default=False):
+        return {"skipped": "kill_switch_off"}
+    report = admin_agent.build_duty_report(duty)
+    title = admin_agent.DUTIES[duty][0]
+    raise_notification(category=_DUTY_CATEGORY.get(duty, "health"), severity="info",
+                       title=f"Admin agent report: {title}", body=report,
+                       dedupe_key=f"admin_agent:{duty}:{timezone.now().date().isoformat()}",
+                       entity_ref=f"admin_agent:{duty}")
+    record(action="admin_agent.duty", target=duty, result="allowed")
+    return {"duty": duty}

@@ -72,6 +72,7 @@ from apps.core.role_views import (
 )
 
 from apps.core import admin_api_sources as src_api
+from apps.intelligence import admin_agent_console as agent_console
 
 urlpatterns = [
     # Existing routes
@@ -174,6 +175,8 @@ urlpatterns = [
     path("subscriptions/", CompanySubscriptionListView.as_view(), name="company-subscriptions-list"),
     path("subscriptions/<uuid:uuid>/", CompanySubscriptionDetailView.as_view(), name="company-subscriptions-detail"),
     path("copilot/chat/", AdminCopilotChatView.as_view(), name="admin-copilot-chat"),
+    path("copilot/tools/", agent_console.AgentToolsView.as_view(), name="admin-copilot-tools"),
+    path("copilot/duties/", agent_console.AgentDutiesView.as_view(), name="admin-copilot-duties"),
 
     # Phase 7c: New admin dashboard endpoints
     path("users/", AdminUserListView.as_view(), name="admin-users-list"),
