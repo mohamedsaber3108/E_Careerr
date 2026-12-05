@@ -55,7 +55,10 @@ class AIService:
             )
 
         try:
-            response = self.plugin.generate(request)
+            # Every call goes through the gateway (spec 01b): budgets, routing, usage, fallback.
+            from apps.intelligence import gateway
+
+            response = gateway.generate(request, feature=request.operation or "unknown")
             ai_circuit_breaker.record_success()
 
             if request.user_id:
@@ -64,8 +67,17 @@ class AIService:
             return response
 
         except Exception as e:
+            from apps.intelligence.gateway import AIBudgetExceeded
+
+            if isinstance(e, AIBudgetExceeded):
+                # A used-up budget is a decision, not an outage: do not trip the circuit breaker.
+                logger.warning("ai_budget_reached", scope=getattr(e, "scope", ""))
+                return LLMResponse(
+                    content="AI is paused because the monthly budget was reached.",
+                    model="budget_stop", metadata={"is_fallback": True, "budget_exceeded": True},
+                )
             ai_circuit_breaker.record_failure()
-            logger.error("ai_generate_failed", error=str(e), model=request.model)
+            logger.error("ai_generate_failed", error_class=type(e).__name__, model=request.model)
             return FALLBACK_RESPONSE
 
     def generate_with_haiku(self, prompt: str, system: str = "", user_id: int | None = None) -> str:

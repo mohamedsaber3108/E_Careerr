@@ -15,6 +15,11 @@ class CoreConfig(AppConfig):
         from apps.core.rbac import admin_site_has_permission
         admin.site.has_permission = admin_site_has_permission
 
+        # Go-live rule 4: refuse to start with a test double switched on while DEBUG is off.
+        from apps.core.startup_checks import assert_no_mock_providers_in_production
+
+        assert_no_mock_providers_in_production()
+
         # Spec 01 task 4: registers the cache-clearing signals for feature flags.
         from apps.core import flags  # noqa: F401
         from apps.core import exports  # noqa: F401  (registers the large-export approval action)
