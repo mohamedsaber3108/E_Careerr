@@ -387,6 +387,8 @@ class RecommendationEngine:
                 r for r in recommendations if r['job_id'] not in applied_jobs
             ]
         
+        from apps.search import reco_signals
+        recommendations = reco_signals.finalize_model_path(self.user, recommendations, self)
         return recommendations[:n_recommendations]
     
     def _calculate_content_score(self, job: Job) -> float:
@@ -515,17 +517,24 @@ class RecommendationEngine:
         # stale for most real scraped jobs, see Job.objects.visible())
         jobs = Job.objects.visible().select_related('company').prefetch_related('skills')[:500]
 
+        from apps.search import reco_signals
+        behaviour = reco_signals.BehaviourProfile.load(self.user)
+
         # Score jobs
         scored_jobs = []
         company_counts = {}
 
         for job in jobs:
-            # Skip jobs the user explicitly dismissed / marked not interested.
-            if job.id in suppressed:
+            # Skip jobs the user explicitly dismissed / marked not interested,
+            # and jobs they already applied to.
+            if job.id in suppressed or job.id in behaviour.applied_ids:
                 continue
 
             # Calculate comprehensive score
             score = self._calculate_fallback_score(job, user_data, collab_signals, user_profile)
+
+            # Bounded (+/-10%) behaviour boost; 1.0 when the flag is off.
+            score = score * behaviour.multiplier(job)
 
             # Nudge by behavioral feedback weight (bounded so it re-ranks, not dominates).
             fb = fb_weights.get(job.id, 0.0)
@@ -578,6 +587,10 @@ class RecommendationEngine:
                 except Exception:
                     item.setdefault('match_reasons', [])
                     item.setdefault('explanation', '')
+                item['why'] = reco_signals.build_why(
+                    job_obj, item.get('match_factors'), behaviour,
+                    bool(getattr(user_profile, 'open_to_remote', False)),
+                )
             item.pop('job', None)
 
         return final_recommendations
