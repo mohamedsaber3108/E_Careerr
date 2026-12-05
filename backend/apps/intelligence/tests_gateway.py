@@ -210,8 +210,13 @@ def test_feature_budget_only_stops_that_feature(monkeypatch):
 
 @pytest.mark.django_db
 def test_ai_service_turns_a_budget_stop_into_a_clean_fallback_without_tripping_the_breaker(monkeypatch):
-    from apps.intelligence.circuit_breaker import ai_circuit_breaker
+    from apps.intelligence import service as service_module
+    from apps.intelligence.circuit_breaker import CircuitBreaker
     from apps.intelligence.service import AIService
+
+    # other tests may have tripped the process-wide breaker: use a private one
+    ai_circuit_breaker = CircuitBreaker()
+    monkeypatch.setattr(service_module, "ai_circuit_breaker", ai_circuit_breaker)
 
     _route(cost_in_per_1k=Decimal("1"))
     _on()
