@@ -8,6 +8,8 @@ from django.conf import settings
 from django.utils import timezone
 from apps.intelligence.career_ai import career_ai_service as bedrock_service
 
+from .brain import composer as brain
+from .brain.composer import compose as brain_compose
 from .models import RashidConfig, RashidConversation, RashidMessage, RashidProfile, RashidUsage
 
 logger = logging.getLogger(__name__)
@@ -17,7 +19,10 @@ logger = logging.getLogger(__name__)
 # the user wrote Arabic, English otherwise.
 FALLBACK_LABEL_AR = "رد تلقائي: رشيد غير متاح الآن.\n"
 FALLBACK_LABEL_EN = "Automatic reply: Rashid is unavailable right now.\n"
-FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN)
+# Brain mode: the reply is built from the knowledge base, so the label says that.
+KB_LABEL_AR = "رد من قاعدة المعرفة: نموذج الذكاء الاصطناعي غير متاح الآن.\n"
+KB_LABEL_EN = "Answer from the knowledge base: the AI model is not available right now.\n"
+FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN, KB_LABEL_AR, KB_LABEL_EN)
 
 
 def _has_arabic(text: str) -> bool:
@@ -284,6 +289,8 @@ class RashidService:
             user=conversation.user,
             conversation=conversation
         )
+        turn = brain_compose(conversation.user, user_message, conversation.mode)
+        system_prompt += turn.prompt_extra
         conversation_history = self.get_conversation_history(conversation)
         
         # Build messages for Bedrock
@@ -300,17 +307,28 @@ class RashidService:
             'content': user_message
         })
         
-        # Call Bedrock
+        # Call the model. With the brain on, a missing model or a failed call is answered from the knowledge
+        # base (spec 05 task 5); with it off, the old fixed replies stay exactly as they were.
         served_by_model = False
+        brain_on = brain.brain_enabled(conversation.user)
         try:
-            if bedrock_service.is_available:
-                response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
-                served_by_model = True
+            if bedrock_service.is_available and not (brain_on and not brain.model_configured()):
+                try:
+                    response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
+                    served_by_model = True
+                    response = turn.with_sources(response)
+                except Exception:
+                    if not brain_on:
+                        raise
+                    logger.exception("Rashid model call failed; answering from the knowledge base")
+                    response = self._kb_reply(conversation, user_message)
+            elif brain_on:
+                response = self._kb_reply(conversation, user_message)
             else:
                 # Fallback when the AI model is not available. It is labelled,
                 # so it is never shown as if Rashid had answered (CAR-019).
                 response = fallback_label(user_message) + self._get_fallback_response(user_message)
-        
+
         except Exception as e:
             logger.error(f"Bedrock error: {e}")
             # Check if circuit breaker is open
@@ -318,7 +336,7 @@ class RashidService:
                 response = "عذراً، الخادم مزدحم حالياً. حاول تاني بعد شوية."
             else:
                 response = "عذراً، حصل خطأ تقني. جرب تاني بعد شوية."
-        
+
         # Calculate latency
         latency_ms = int((time.time() - start_time) * 1000)
         
@@ -345,9 +363,17 @@ class RashidService:
         
         return response
 
+    def _kb_reply(self, conversation, user_message):
+        label = KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN
+        return label + brain.offline_answer(conversation.user, user_message, conversation.mode)
+
     def _invoke_bedrock(self, system_prompt, messages, user=None):
         """Invoke Bedrock via the pydantic-ai tool-calling agent, falling
         back to raw invoke_model if the agent layer is unavailable."""
+        if not self._agent_supports_route():
+            # The admin chose a provider the tool-calling agent cannot run on yet, so the
+            # plain gateway call serves the reply on the admin's route (spec 05 task 1).
+            return self._invoke_bedrock_raw(system_prompt, messages, user)
         try:
             return self._invoke_via_agent(system_prompt, messages, user)
         except ImportError:
@@ -355,7 +381,17 @@ class RashidService:
         except Exception as e:
             logger.warning("Agent call failed (%s), falling back to raw Bedrock", e)
 
-        return self._invoke_bedrock_raw(system_prompt, messages)
+        return self._invoke_bedrock_raw(system_prompt, messages, user)
+
+    @staticmethod
+    def _agent_supports_route():
+        """True unless the admin's gateway route for chat is a provider other than Bedrock."""
+        from apps.intelligence import gateway
+
+        if not gateway.enabled():
+            return True
+        route = gateway.resolve("chat")
+        return route is None or route.provider == "bedrock"
 
     def _invoke_via_agent(self, system_prompt, messages, user=None):
         """Call the pydantic-ai Rashid agent with tool-calling support."""
@@ -440,8 +476,8 @@ class RashidService:
             # from the admin AI-costs dashboard (audit CAR-016).
             logger.exception("Failed to record Rashid agent usage")
 
-    def _invoke_bedrock_raw(self, system_prompt, messages):
-        """Raw Bedrock invoke_model fallback (no tool-calling)."""
+    def _invoke_bedrock_raw(self, system_prompt, messages, user=None):
+        """Plain gateway call (no tool-calling), charged to the user under feature rashid_chat."""
         full_prompt = ""
         for msg in messages:
             if msg["role"] == "user":
@@ -454,6 +490,8 @@ class RashidService:
             system_prompt=system_prompt,
             max_tokens=self.config.max_tokens,
             temperature=self.config.temperature,
+            user=user,
+            operation="rashid_chat",
         )
         return response.strip()
 
