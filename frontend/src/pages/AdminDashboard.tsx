@@ -27,6 +27,7 @@ import { adminCsvImport, fetchClickAnalytics, fetchSearchAnalytics, fetchConvers
 import { apiRequest } from "@/services/client";
 import { formatDistanceToNow } from "date-fns";
 import { useEffect } from "react";
+import { AdminAuditLog } from "@/components/admin/AdminAuditLog";
 
 type AdminTab =
   | 'overview' | 'users' | 'companies' | 'talent'
@@ -34,7 +35,7 @@ type AdminTab =
   | 'matching' | 'ai-center' | 'rashid' | 'interviews'
   | 'automations' | 'notifications' | 'analytics'
   | 'packages' | 'security' | 'search-admin' | 'system-health' | 'settings'
-  | 'copilot';
+  | 'copilot' | 'audit';
 
 /** Every valid tab id — used to validate the `?tab=` deep-link param so an
  * unknown/stale value falls back to "overview" instead of rendering blank. */
@@ -44,7 +45,7 @@ const ADMIN_TABS: AdminTab[] = [
   'matching', 'ai-center', 'rashid', 'interviews',
   'automations', 'notifications', 'analytics',
   'packages', 'security', 'search-admin', 'system-health', 'settings',
-  'copilot',
+  'copilot', 'audit',
 ];
 function isAdminTab(value: string | null): value is AdminTab {
   return !!value && (ADMIN_TABS as string[]).includes(value);
@@ -1653,6 +1654,7 @@ export default function AdminDashboard() {
       items: [
         { icon: Package, label: "Packages", tab: "packages" as AdminTab },
         { icon: Lock, label: "Security", tab: "security" as AdminTab },
+        { icon: ShieldCheck, label: "Audit Log", tab: "audit" as AdminTab },
         { icon: Search, label: "Search", tab: "search-admin" as AdminTab },
         { icon: Activity, label: "System Health", tab: "system-health" as AdminTab },
         { icon: Settings, label: "Settings", tab: "settings" as AdminTab },
@@ -1989,6 +1991,9 @@ export default function AdminDashboard() {
 
           {/* SECURITY (includes GDPR dashboard + activity logs) */}
           {activeTab === "security" && <GdprDashboardTab logs={logs} logsLoading={logsLoading} />}
+
+          {/* AUDIT LOG (O19-11.3, read only, needs audit.view) */}
+          {activeTab === "audit" && <AdminAuditLog />}
 
           {/* SYSTEM HEALTH */}
           {activeTab === "system-health" && <SystemHealthTab />}
