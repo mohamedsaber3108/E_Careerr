@@ -32,8 +32,12 @@ sets are unchanged. Three values are new (`pending_review`, `stale`,
 | spec: broken_link | `broken_link` (new) | no | no | Reserved; `broken` remains the value in use today |
 | spec: expired / duplicate / rejected / archived | same-named existing values | no | no | see above |
 
-"Apply allowed" means the Apply button may render. Only visible jobs are
-served publicly, so non-visible states never expose an Apply action.
+"Apply allowed" means the state does not block the Apply button. The button
+still renders only when the job also has a verified direct apply URL on a
+non-aggregator host (the `can_apply_direct` gate, spec 02 task 2, PR 88).
+With PR 88, `needs_verification` jobs get no Apply button at all (shown
+without Apply, per the ground rules). Only visible jobs are served publicly,
+so non-visible states never expose an Apply action.
 
 ## Consequences
 
