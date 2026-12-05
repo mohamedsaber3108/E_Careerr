@@ -144,11 +144,19 @@ class IsAdminRole(BasePermission):
     message = "Admin access required."
 
     def has_permission(self, request, view):
-        return (
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == "admin"
-        )
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        # Spec 01 task 1.2: when the view has an entry in rbac.VIEW_PERMISSIONS
+        # or MODULE_PERMISSIONS, the catalogue decides (so a staff user with a
+        # narrow role can reach only its own screens). Unmapped views keep the
+        # old rule.
+        from apps.core import rbac
+
+        code = rbac.required_permission(view)
+        if code is not None:
+            return rbac.has_admin_permission(user, code)
+        return user.role == "admin"
 
 
 class IsOwnerOrAdmin(BasePermission):
