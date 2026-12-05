@@ -17,4 +17,20 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     id: "media", labelEn: "Media library", labelAr: "مكتبة الوسائط", permission: "content.review",
     healthPath: "/admin-api/media/", load: () => import("./modules/MediaModule"),
   },
+  {
+    id: "overview", labelEn: "Overview", labelAr: "نظرة عامة", permission: "reports.view",
+    healthPath: "/admin-api/me/", load: () => import("./modules/OverviewModule"),
+  },
+  {
+    id: "jobs", labelEn: "Jobs", labelAr: "الوظائف", permission: "jobs.moderate",
+    healthPath: "/admin-api/me/", load: () => import("./modules/JobsModule"),
+  },
+  {
+    id: "sources", labelEn: "Sources", labelAr: "المصادر", permission: "sources.manage",
+    healthPath: "/admin-api/me/", load: () => import("./modules/SourcesModule"),
+  },
+  {
+    id: "audit", labelEn: "Audit log", labelAr: "سجل التدقيق", permission: "audit.view",
+    healthPath: "/admin-api/audit/", load: () => import("./modules/AuditModule"),
+  },
 ];

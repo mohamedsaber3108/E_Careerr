@@ -7,6 +7,10 @@ const EXPECTED: Record<string, string> = {
   "analytics": "reports.view",
   "csv-import": "jobs.import",
   "media": "content.review",
+  "overview": "reports.view",
+  "jobs": "jobs.moderate",
+  "sources": "sources.manage",
+  "audit": "audit.view",
 };
 
 describe("legacy tab modules", () => {
