@@ -83,6 +83,7 @@ from apps.core.admin_api_companies import (
 )
 from apps.core import admin_api_sources as src_api
 from apps.intelligence import admin_agent_console as agent_console
+from apps.core import admin_api_cms as cms_api
 
 urlpatterns = [
     # Spec 04 company administration
@@ -160,6 +161,16 @@ urlpatterns = [
     path("scraping/analytics/", src_api.AnalyticsView.as_view(), name="scraping-analytics"),
     path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
+
+    # 04-candidate-company-admin task 5: CMS
+    path("cms/blocks/", cms_api.BlockListCreateView.as_view(), name="cms-blocks"),
+    path("cms/blocks/<uuid:block_uuid>/", cms_api.BlockDetailView.as_view(), name="cms-block"),
+    path("cms/blocks/<uuid:block_uuid>/versions/", cms_api.VersionCreateView.as_view(), name="cms-versions"),
+    path("cms/blocks/<uuid:block_uuid>/versions/<int:number>/approve/", cms_api.VersionApproveView.as_view(),
+         name="cms-version-approve"),
+    path("cms/blocks/<uuid:block_uuid>/versions/<int:number>/publish/", cms_api.VersionPublishView.as_view(),
+         name="cms-version-publish"),
+    path("cms/blocks/<uuid:block_uuid>/rollback/", cms_api.BlockRollbackView.as_view(), name="cms-rollback"),
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),

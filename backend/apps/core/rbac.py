@@ -43,6 +43,7 @@ PERMISSIONS: dict[str, str] = {
     "sources.run": "Run one scraper source now",
     "sources.backfill": "Start a controlled backfill run (step-up)",
     "sources.stop_all": "Stop all scraping at once (step-up)",
+    "content.publish": "Publish or roll back CMS content (step-up)",
 }
 
 # Arabic labels for the admin UI (spec 01 requirement 2.1).
@@ -76,6 +77,7 @@ PERMISSION_LABELS_AR: dict[str, str] = {
     "sources.run": "تشغيل مصدر جمع واحد الآن",
     "sources.backfill": "بدء تشغيل استدراكي مضبوط (يتطلب تأكيد الهوية)",
     "sources.stop_all": "إيقاف كل عمليات الجمع فورًا (يتطلب تأكيد الهوية)",
+    "content.publish": "نشر محتوى الموقع أو التراجع عنه (يتطلب تأكيد الهوية)",
 }
 
 _LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage", "ai.config")]

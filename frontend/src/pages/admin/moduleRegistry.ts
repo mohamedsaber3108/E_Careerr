@@ -113,5 +113,9 @@ export const MODULES: AdminModuleDef[] = [
     id: "sources", labelEn: "Scraping sources", labelAr: "مصادر الجمع", permission: "sources.view",
     flag: "scraper_control_center", flagOffByDefault: true, healthPath: "/admin-api/scraping/queue/", load: () => import("./modules/SourcesModule"),
   },
+  {
+    id: "cms", labelEn: "Content (CMS)", labelAr: "إدارة المحتوى", permission: "content.review",
+    flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
+  },
   ...LEGACY_TAB_MODULES,
 ];
