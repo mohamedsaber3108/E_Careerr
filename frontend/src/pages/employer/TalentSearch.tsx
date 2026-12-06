@@ -329,7 +329,7 @@ const TalentSearch: React.FC = () => {
                 >
                   {rankMutation.isPending ? (
                     <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white me-2"></div>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-foreground me-2"></div>
                       {t("talentUi.ranking")}
                     </>
                   ) : (

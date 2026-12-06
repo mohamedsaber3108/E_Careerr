@@ -860,7 +860,7 @@ export default function InterviewPractice() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-5xl font-bold text-foreground dark:text-white">
+              <div className="text-5xl font-bold text-foreground">
                 {session.score_breakdown.total_questions}
               </div>
               <div className="mt-2 text-muted-foreground">
@@ -876,7 +876,7 @@ export default function InterviewPractice() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground dark:text-white">
+              <div className="text-2xl font-bold text-foreground">
                 {session.target_role}
               </div>
               <div className="mt-2 text-muted-foreground capitalize">
@@ -904,21 +904,21 @@ export default function InterviewPractice() {
                     <PolarGrid />
                     <PolarAngleAxis 
                       dataKey="subject" 
-                      tick={{ fill: '#6b7280', fontSize: 12 }}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                     />
                     <PolarRadiusAxis angle={30} domain={[0, 10]} />
                     <Radar
                       name="Score"
                       dataKey="A"
-                      stroke="#2dd4bf"
-                      fill="#2dd4bf"
+                      stroke="hsl(var(--primary))"
+                      fill="hsl(var(--primary))"
                       fillOpacity={0.6}
                     />
                     <Tooltip 
                       contentStyle={{ 
-                        backgroundColor: 'white',
+                        backgroundColor: 'hsl(var(--card))',
                         borderRadius: '8px',
-                        border: '1px solid #e5e7eb'
+                        border: '1px solid hsl(var(--border))'
                       }}
                     />
                   </RadarChart>
