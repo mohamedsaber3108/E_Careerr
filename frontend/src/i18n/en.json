@@ -176,5 +176,15 @@
       "apply": "Apply on employer site",
       "reasons": "Why: {{value}}",
       "flagOff": "The setup wizard is not available right now."
+  },
+  "reportProblem": {
+    "title": "Report a problem",
+    "hint": "Tell us what went wrong. We receive the page you are on and your text, nothing else.",
+    "label": "What went wrong?",
+    "send": "Send",
+    "close": "Close",
+    "thanks": "Thank you. We received your report.",
+    "error": "We could not send it. Try again later.",
+    "footer": "Report a problem"
   }
 }

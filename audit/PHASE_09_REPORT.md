@@ -74,3 +74,10 @@ Switch row to seed (OFF): `incident_center`.
 How to roll back: turn `incident_center` off; the rules and checks are read-only. Migration 0004 only adds tables.
 
 Owner input: the backup marker path (the file the backup job touches) to turn the backup check on.
+
+## Update 2026-12-06 (2): issue center and test-run history (package P10)
+Migration: monitoring 0005 (Issue, TestRun, TestFailure, TestFlake). Switch `issue_center`, OFF (row for the Lead to seed).
+- Issues: staff list, filter, create, triage (status, severity, assignee, linked incident, AR/EN notes); every write is audited. 3 admin routes (system.health). Console module "Issues".
+- User reports: signed-in users send a page path and text from a footer button ("Report a problem"); 5 per hour per user; only the user id, path (query string dropped) and text are stored. With the switch off the dialog shows an error.
+- Test history: `python manage.py import_test_report junit.xml --sha <commit> [--label ci]` stores pass/fail/skip counts, duration and each failure (message cut to 500 characters). A test that failed in one run and passed in a later run of the same commit is listed as flaky. The Issues module shows the last runs, the latest failures and the flaky tests. CI does not call the command yet (workflow files are outside this package).
+- Roll back: turn `issue_center` off; migration 0005 only adds tables.

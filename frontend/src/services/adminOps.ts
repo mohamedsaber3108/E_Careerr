@@ -50,3 +50,30 @@ export const startCampaignSend = (template_id: number, segment_id: number, confi
   apiRequest<CampaignSend>(`${A}/campaigns/sends/`, { method: "POST", body: { template_id, segment_id, confirm_count } });
 export const stopCampaignSend = (id: number) =>
   apiRequest<CampaignSend>(`${A}/campaigns/sends/${id}/`, { method: "POST", body: { action: "stop" } });
+
+// ── issue center and test history ────────────────────────────────────────
+export type IssueStatus = "open" | "triaged" | "fixed" | "wontfix";
+export type IssueSource = "synthetic" | "error" | "user-report" | "admin";
+export interface Issue {
+  id: number; title: string; severity: IncidentSeverity; source: IssueSource; status: IssueStatus;
+  incident_id: number | null; assignee_id: number | null; assignee: string;
+  notes_en: string; notes_ar: string; reporter_id: number | null; page_url: string; report_text: string;
+  created_at: string; updated_at: string;
+}
+export interface TestRunRow {
+  id: number; sha: string; label: string; passed: number; failed: number; skipped: number;
+  duration_seconds: number; imported_at: string;
+}
+export interface TestHistory {
+  runs: TestRunRow[];
+  latest_failures: { test_id: string; kind: string; message: string }[];
+  flaky: { test_id: string; commits: number; last_seen: string }[];
+}
+export const listIssues = (params?: Record<string, string>) => apiRequest<{ issues: Issue[] }>(`${A}/issues/`, { params });
+export const createIssue = (body: { title: string; severity: IncidentSeverity; notes_en?: string; notes_ar?: string }) =>
+  apiRequest<Issue>(`${A}/issues/`, { method: "POST", body });
+export const updateIssue = (id: number, body: Partial<Pick<Issue, "status" | "severity" | "notes_en" | "notes_ar" | "assignee_id" | "incident_id">>) =>
+  apiRequest<Issue>(`${A}/issues/${id}/`, { method: "PATCH", body });
+export const getTestHistory = () => apiRequest<TestHistory>(`${A}/test-runs/`);
+export const reportProblem = (page_url: string, text: string) =>
+  apiRequest<{ received: boolean }>("/monitoring/report-problem/", { method: "POST", body: { page_url, text } });

@@ -88,6 +88,11 @@ export const MODULES: AdminModuleDef[] = [
     load: () => import("./modules/IncidentsModule"),
   },
   {
+    id: "issues", labelEn: "Issues", labelAr: "المشكلات", permission: "system.health",
+    flag: "issue_center", flagOffByDefault: true, healthPath: "/admin-api/issues/",
+    load: () => import("./modules/IssuesModule"),
+  },
+  {
     id: "campaigns", labelEn: "Campaigns", labelAr: "الحملات", permission: "notifications.manage",
     flag: "campaigns", flagOffByDefault: true, healthPath: "/admin-api/campaigns/templates/",
     load: () => import("./modules/CampaignsModule"),
