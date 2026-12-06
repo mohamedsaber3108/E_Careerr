@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 API_PREFIX = "/api/v1/admin-api/"
+PAYMENTS_ADMIN_PREFIX = "/api/v1/payments/admin/"  # the finance console is admin API too: audited the same way
 ADMIN_MASK = "/<admin>/"
 
 
@@ -46,6 +47,15 @@ def safe_path(path: str) -> str:
     return path
 
 
+def route_target(request) -> str:
+    """Which record a request was about, taken from the URL (ids only, never the body): `user_id:5`, else the route name."""
+    match = getattr(request, "resolver_match", None)
+    if match is None:
+        return ""
+    parts = [f"{k}:{v}" for k, v in (match.kwargs or {}).items()]
+    return (" ".join(parts) if parts else f"route:{match.url_name or match.view_name or ''}")[:300]
+
+
 def client_ip(request) -> str:
     return (request.META.get("REMOTE_ADDR") or "")[:45]
 
@@ -53,6 +63,10 @@ def client_ip(request) -> str:
 def record(*, request=None, actor=None, action: str, target: str = "", result: str = "allowed",
            status_code: int | None = None, reason: str = "", before=None, after=None) -> AuditEvent | None:
     """Write one audit row; never breaks the request if the write fails."""
+    if result == "denied" and request is not None:
+        # The request middleware writes the denied row for a 401 or 403. A domain refusal that already wrote its own
+        # row marks the request, so the same refusal is never audited twice.
+        setattr(getattr(request, "_request", request), "_audit_denied_written", True)
     try:
         user = actor if actor is not None else getattr(request, "user", None)
         if user is not None and not getattr(user, "is_authenticated", False):
@@ -102,18 +116,23 @@ class AuditMiddleware:
         response = self.get_response(request)
         path = request.path or ""
         admin_prefix = _django_admin_prefix()
-        if not path.startswith((API_PREFIX, admin_prefix)):
+        if not path.startswith((API_PREFIX, PAYMENTS_ADMIN_PREFIX, admin_prefix)):
             return response
         code = getattr(response, "status_code", 0)
         shown = safe_path(path)
+        target = route_target(request)
         if code in (401, 403):
-            record(request=request, action=f"denied {request.method} {shown}", result="denied", status_code=code)
+            if not getattr(request, "_audit_denied_written", False):
+                # No body, no query string: the row says who tried which route, nothing they sent.
+                record(request=request, action=f"denied {request.method} {shown}", target=target, result="denied",
+                       status_code=code)
         elif request.method == "POST" and path == admin_prefix + "login/" and code == 200:
             # Django admin re-renders the login form with 200 on bad credentials.
             record(request=request, action=f"failed login {shown}", result="denied", status_code=code)
         elif request.method in WRITE_METHODS:
             result = "allowed" if code < 400 else "error"
-            record(request=request, action=f"{request.method} {shown}", result=result, status_code=code)
+            record(request=request, action=f"{request.method} {shown}", target=target, result=result,
+                   status_code=code)
         return response
 
 

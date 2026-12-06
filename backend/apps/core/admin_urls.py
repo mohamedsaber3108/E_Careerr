@@ -44,6 +44,7 @@ from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.admin_api_health import SystemHealthSummaryView
 from apps.jobs.metrics_views import DirectApplyMetricsView
 from apps.core.audit import AuditEventListView
+from apps.core.audit_export import AuditEventExportView
 from apps.core.mfa_admin_views import StaffMFAResetView
 from apps.intelligence.config_views import (
     AIBudgetDetailView, AIBudgetView, AIConfigView, AICredentialDetailView, AICredentialListCreateView,
@@ -117,6 +118,7 @@ urlpatterns = [
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("direct-apply/metrics/", DirectApplyMetricsView.as_view(), name="direct-apply-metrics"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
+    path("audit/export/", AuditEventExportView.as_view(), name="audit-events-export"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
     path("ai-config/", AIConfigView.as_view(), name="admin-ai-config"),
     path("ai-config/enabled/", AIEnabledView.as_view(), name="admin-ai-enabled"),

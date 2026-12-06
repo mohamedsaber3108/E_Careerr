@@ -136,7 +136,7 @@ def test_unlimited_and_unknown_feature(world):
 def test_kill_switch_and_user_override_give_403(world):
     _enforce()
     u = world["user"]
-    flag = FeatureFlag.objects.create(key="cv_tailor", label="CV tailor", is_enabled=True)
+    flag, _ = FeatureFlag.objects.update_or_create(key="cv_tailor", defaults={"label": "CV tailor", "is_enabled": True})  # core 0019 seeds it
     FeatureOverride.objects.create(flag=flag, scope_type="user", scope_id=str(u.pk), enabled=False, reason="abuse")
     cache.clear()
     with pytest.raises(ent.EntitlementDenied) as e:
