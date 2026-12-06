@@ -145,6 +145,10 @@ class JobPostingWriteSerializer(serializers.ModelSerializer):
             'salary_min', 'salary_max', 'salary_currency',
             'apply_url', 'custom_form_fields'
         ]
+        extra_kwargs = {
+            'salary_min': {'min_value': 0, 'max_value': 10**9},
+            'salary_max': {'min_value': 0, 'max_value': 10**9},
+        }
     
     def validate_apply_url(self, value):
         """Validate apply URL is on company domain"""

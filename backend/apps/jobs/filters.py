@@ -5,6 +5,11 @@ from datetime import timedelta
 from apps.jobs.models import Job
 
 
+
+from django.core.validators import MaxValueValidator, MinValueValidator  # noqa: E402
+
+_SALARY_BOUNDS = [MinValueValidator(0), MaxValueValidator(10**9)]
+
 class JobFilter(django_filters.FilterSet):
     """Advanced filtering for job listings"""
     
@@ -42,8 +47,8 @@ class JobFilter(django_filters.FilterSet):
     tags = django_filters.CharFilter(method="filter_tags", label="Multiple tags")
     
     # Salary
-    salary_min = django_filters.NumberFilter(field_name="salary_min", lookup_expr="gte")
-    salary_max = django_filters.NumberFilter(field_name="salary_max", lookup_expr="lte")
+    salary_min = django_filters.NumberFilter(field_name="salary_min", lookup_expr="gte", validators=_SALARY_BOUNDS)
+    salary_max = django_filters.NumberFilter(field_name="salary_max", lookup_expr="lte", validators=_SALARY_BOUNDS)
     has_salary = django_filters.BooleanFilter(method="filter_has_salary", label="Has salary info")
     
     # Date posted
