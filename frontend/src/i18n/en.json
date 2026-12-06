@@ -366,7 +366,11 @@
   },
   "dailyPicks": {
     "title": "Today's picks",
-    "subtitle": "Jobs chosen for your skills, with the reasons.",
+    "subtitle": "Jobs you can apply to directly, chosen for your skills.",
+    "profileNeeded": "Add your CV or skills to get daily picks.",
+    "completeProfile": "Complete profile",
+    "matched": "Matches your skills",
+    "upgradeWith": "Available on: {{plans}}",
     "error": "We could not load today's picks.",
     "retry": "Try again",
     "empty": "No picks today. Check back tomorrow, or add skills to your profile.",

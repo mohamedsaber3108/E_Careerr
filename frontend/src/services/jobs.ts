@@ -1,4 +1,5 @@
 import { apiRequest } from "./client";
+import type { UpgradeInfo } from "@/components/UpgradePrompt";
 
 export interface Company {
   size?: string;
@@ -307,20 +308,29 @@ export async function fetchGroupedJobs(): Promise<GroupedJobs> {
 
 /**
  * Product rule 4: today's explained picks (GET /analytics/daily-picks/, apps/analytics/daily_picks.py).
- * While the daily_picks switch is off the server answers 403 feature_disabled. `entitled` is false when the plan lacks it.
+ * While the daily_picks switch is off the server answers 403 feature_disabled. `entitled` is false when the plan lacks it,
+ * and `upgrade` then carries the same body other gated features answer with 402.
  */
+export interface DailyPick {
+  job_id: string;
+  slug: string;
+  title: string;
+  company: string;
+  location: string;
+  day: string;
+  score: number;
+  reasons: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  /** Always true: the server picks only jobs with a verified, open employer link. */
+  can_apply_direct: boolean;
+}
+
 export interface DailyPicks {
+  profile_ready: boolean;
   entitled: boolean;
-  picks: Array<{
-    job_id: string;
-    slug: string;
-    title: string;
-    company: string;
-    location: string;
-    score: number;
-    reasons: string[];
-    day: string;
-  }>;
+  upgrade: UpgradeInfo | null;
+  picks: DailyPick[];
 }
 
 export async function fetchDailyPicks(): Promise<DailyPicks> {
