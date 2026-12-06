@@ -21,6 +21,17 @@ from .models_ledger import (  # noqa: F401
 )
 
 
+from .models_catalogue import (  # noqa: F401
+    Feature, Plan, PlanFeature, PlanPrice, PricingSetting,
+)
+from .models_subscriptions import (  # noqa: F401
+    Subscription, AddonPurchase, Grant, UsageCounter,
+)
+from .models_promotions import (  # noqa: F401
+    Promotion, Bundle, BundleItem, CouponRedemption, Referral, StudentVerification,
+)
+
+
 class Currency(models.TextChoices):
     EGP = "EGP", "Egyptian Pound"
     USD = "USD", "US Dollar"
@@ -78,6 +89,14 @@ class Coupon(UUIDModel):
     times_redeemed = models.IntegerField(default=0)
     active = models.BooleanField(default=True)
     expires_at = models.DateTimeField(null=True, blank=True)
+    # Spec 07 task 1 extensions (rules come with task 7). Defaults keep every existing coupon as it was.
+    start_at = models.DateTimeField(null=True, blank=True)
+    per_user_limit = models.PositiveIntegerField(default=0, help_text="0 = unlimited")
+    audience = models.CharField(max_length=12, blank=True, help_text="individual, employer, or empty for both")
+    packages = models.ManyToManyField("payments.Package", blank=True, related_name="coupons")
+    first_purchase_only = models.BooleanField(default=False)
+    min_amount = models.BigIntegerField(default=0, help_text="Minor units")
+    stackable = models.BooleanField(default=False)
 
     class Meta:
         db_table = "payments_coupon"

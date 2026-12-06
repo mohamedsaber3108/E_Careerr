@@ -1,0 +1,413 @@
+"""
+Spec 07 task 3: the entitlement engine.
+
+    from apps.payments import entitlements as ent
+    ent.check(user, "cv_tailor")                  # raises EntitlementDenied
+    ent.consume(user, "cv_tailor", amount=1)      # race-safe, counts toward the period
+    permission_classes = [IsAuthenticated, RequiresFeature("cv_tailor", cost=1)]
+
+Resolution (spec 07 requirement 2.1): active plan -> add-ons -> grants -> feature switches.
+- plan:    a live payments.Subscription, else a live Grant of kind plan, else the legacy
+           core.SubscriptionPlan (mapped, see LEGACY_MAP), else the audience's free plan.
+- add-ons: AddonPurchase.grants_json adds to a limit.
+- grants:  extra_limit / ai_credits add to a limit; feature_override replaces the value.
+- switches: core.flags (the kill switch and per scope off overrides from spec 01 task 4).
+
+Enforcement is OFF until the `entitlements_enforced` switch is on (default off), so shipping this
+changes nothing for customers until the owner decides. When off, check() and consume() still
+compute, but never refuse and never count.
+
+Limits: -1 is unlimited, 0 is not included. Bool features are True or False. Enum features hold one of
+Feature.enum_values (ordered low to high). Subjects: a User or a Company, or a Subject tuple.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+
+from django.db import IntegrityError, transaction
+from django.db.models import F, Q
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.exceptions import APIException
+from rest_framework.permissions import BasePermission
+
+from apps.core import flags
+
+from .models import AddonPurchase, Feature, Grant, Plan, PlanFeature, Subscription, UsageCounter
+
+ENFORCE_FLAG = "entitlements_enforced"
+LIVE_STATUSES = ("active", "trial", "past_due")
+
+# core.SubscriptionPlan field -> (feature key, converter). 0 means unlimited in the legacy plan.
+LEGACY_MAP = {
+    "job_posting_limit": ("job_posts_active", lambda v: -1 if not v else int(v)),
+    "candidate_search_limit": ("candidate_search", lambda v: -1 if not v else int(v)),
+    "seat_limit": ("seats", lambda v: -1 if not v else int(v)),
+    "ai_features_enabled": ("ai_ranking", lambda v: -1 if v else 0),
+}
+
+
+@dataclass(frozen=True)
+class Subject:
+    type: str  # "user" or "company"
+    id: str
+
+
+def subject_of(obj) -> Subject:
+    if isinstance(obj, Subject):
+        return obj
+    from apps.jobs.models import Company
+
+    if isinstance(obj, Company):
+        return Subject("company", str(obj.pk))
+    return Subject("user", str(obj.pk))
+
+
+def subjects_for_user(user) -> list[Subject]:
+    """A company owner or member is gated by the company first, then by their own user."""
+    out = []
+    cid = flags.company_of(user) if getattr(user, "is_authenticated", False) else None
+    if cid:
+        out.append(Subject("company", cid))
+    out.append(Subject("user", str(user.pk)))
+    return out
+
+
+class EntitlementDenied(APIException):
+    """402 when more spend could fix it, 403 when the feature is switched off. Body is machine readable."""
+
+    status_code = status.HTTP_402_PAYMENT_REQUIRED
+    default_code = "upgrade_required"
+
+    def __init__(self, payload: dict, http_status: int = 402):
+        self.status_code = http_status
+        self.errors_payload = payload
+        super().__init__(detail=payload["message"], code=payload["code"])
+
+
+@dataclass
+class Resolved:
+    key: str
+    type: str
+    period: str
+    value: object          # bool, int, str, or None
+    source: str            # plan slug, "grant", "none"
+    switched_off: bool = False
+
+    @property
+    def unlimited(self) -> bool:
+        return self.type == "limit" and self.value == -1
+
+
+def _now():
+    return timezone.now()
+
+
+def _segment_ids(subject: Subject, plan: Plan | None) -> list[str]:
+    ids = ["audience:employer" if subject.type == "company" else "audience:candidate"]
+    if plan is not None:
+        ids.append(f"plan:{plan.slug}")
+    return ids
+
+
+def _live_grants(subject: Subject, plan: Plan | None):
+    now = _now()
+    q = Q(target_type="all")
+    q |= Q(target_type=subject.type, target_id=subject.id)
+    q |= Q(target_type="segment", target_id__in=_segment_ids(subject, plan))
+    return (Grant.objects.filter(q, revoked_at__isnull=True)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .select_related("feature", "plan").order_by("created_at"))
+
+
+def _free_plan(subject: Subject) -> Plan | None:
+    slug = "employer-free" if subject.type == "company" else "individual-free"
+    return Plan.objects.filter(slug=slug, is_active=True).first()
+
+
+def plan_for(subject: Subject) -> Plan | None:
+    sub = (Subscription.objects.filter(subject_type=subject.type, subject_id=subject.id, status__in=LIVE_STATUSES)
+           .filter(Q(current_period_end__isnull=True) | Q(current_period_end__gt=_now()))
+           .select_related("plan").order_by("-current_period_start").first())
+    if sub:
+        return sub.plan
+    granted = _live_grants(subject, None).filter(kind=Grant.Kind.PLAN, plan__isnull=False).last()
+    if granted:
+        return granted.plan
+    legacy = _legacy_plan(subject)
+    if legacy is not None:
+        return legacy
+    return _free_plan(subject)
+
+
+def _legacy_plan(subject: Subject):
+    """core.SubscriptionPlan for the subject, as the catalogue Plan when linked, else None."""
+    from apps.core.permissions import resolve_active_plan
+
+    obj = _object_for(subject)
+    legacy = resolve_active_plan(obj) if obj is not None else None
+    if legacy is None:
+        return None
+    return getattr(legacy, "catalogue_plan", None) or _LegacyOnly(legacy)
+
+
+def _object_for(subject: Subject):
+    if subject.type == "company":
+        from apps.jobs.models import Company
+        return Company.objects.filter(pk=subject.id).first()
+    from django.contrib.auth import get_user_model
+    return get_user_model().objects.filter(pk=subject.id).first()
+
+
+class _LegacyOnly:
+    """A core.SubscriptionPlan with no catalogue Plan yet: read through LEGACY_MAP."""
+
+    def __init__(self, legacy):
+        self.legacy = legacy
+        self.slug = f"legacy:{legacy.name}"
+        self.audience = ""
+        self.pk = None
+
+
+def _plan_value(plan, feature: Feature):
+    if isinstance(plan, _LegacyOnly):
+        for field, (key, conv) in LEGACY_MAP.items():
+            if key == feature.key:
+                return conv(getattr(plan.legacy, field))
+        flags_map = getattr(plan.legacy, "feature_flags", None) or {}
+        if isinstance(flags_map, dict) and flags_map.get(feature.key) is False:
+            return False if feature.type == "bool" else 0
+        return None  # legacy rule: unset keys stay enabled
+    row = PlanFeature.objects.filter(plan=plan, feature=feature).first()
+    return row.value_json if row else None
+
+
+def _default_for(feature: Feature):
+    return {"bool": False, "limit": 0, "enum": None, "number": 0}[feature.type]
+
+
+def resolve(subject, key: str) -> Resolved:
+    subject = subject_of(subject)
+    feature = Feature.objects.filter(key=key, is_active=True).first()
+    if feature is None:
+        return Resolved(key, "bool", "none", True, "none")  # not in the catalogue: not gated
+    plan = plan_for(subject)
+    value = _plan_value(plan, feature) if plan is not None else None
+    source = plan.slug if plan is not None else "none"
+    if value is None and plan is not None and isinstance(plan, _LegacyOnly):
+        value = True if feature.type == "bool" else -1
+    if value is None:
+        value = _default_for(feature)
+
+    if feature.type == "limit" and value != -1:
+        extra = 0
+        for add in (AddonPurchase.objects.filter(subject_type=subject.type, subject_id=subject.id,
+                                                 revoked_at__isnull=True, starts_at__lte=_now())
+                    .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=_now()))):
+            extra += int((add.grants_json or {}).get(key, 0) or 0)
+        value = int(value) + extra
+
+    real_plan = plan if isinstance(plan, Plan) else None
+    for g in _live_grants(subject, real_plan):
+        gkey = "ai_credits" if g.kind == Grant.Kind.AI_CREDITS else (g.feature.key if g.feature_id else None)
+        if gkey != key:
+            continue
+        if g.kind in (Grant.Kind.EXTRA_LIMIT, Grant.Kind.AI_CREDITS) and feature.type == "limit" and value != -1:
+            value = int(value) + int((g.payload_json or {}).get("amount", 0))
+        elif g.kind == Grant.Kind.FEATURE_OVERRIDE and "value" in (g.payload_json or {}):
+            value = g.payload_json["value"]
+        source = "grant"
+
+    user_obj = _object_for(subject) if subject.type == "user" else None
+    company = subject.id if subject.type == "company" else None
+    on = flags.is_enabled(key, user=user_obj, company=company,
+                          plan=plan.slug if plan is not None else None, default=True)
+    return Resolved(key, feature.type, feature.period, value, source, switched_off=not on)
+
+
+def period_start(feature_period: str, today: date | None = None) -> date:
+    today = today or timezone.now().date()
+    if feature_period == "month":
+        return today.replace(day=1)
+    if feature_period == "year":
+        return today.replace(month=1, day=1)
+    return date(1970, 1, 1)
+
+
+def used(subject, key: str) -> int:
+    subject = subject_of(subject)
+    feature = Feature.objects.filter(key=key).first()
+    if feature is None:
+        return 0
+    row = UsageCounter.objects.filter(subject_type=subject.type, subject_id=subject.id, feature=feature,
+                                      period_start=period_start(feature.period)).first()
+    return row.used if row else 0
+
+
+def enforced() -> bool:
+    return flags.is_enabled(ENFORCE_FLAG, default=False)
+
+
+def upgrade_options(subject: Subject, key: str, current) -> list[dict]:
+    """Public plans of the same audience that give more of this feature. No prices are invented."""
+    feature = Feature.objects.filter(key=key).first()
+    if feature is None:
+        return []
+    audience = "employer" if subject.type == "company" else "individual"
+    out = []
+    for pf in (PlanFeature.objects.filter(plan__audience=audience, plan__is_public=True, plan__is_active=True,
+                                          feature=feature).select_related("plan").order_by("plan__sort")):
+        better = _is_better(feature, pf.value_json, current)
+        if better:
+            prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
+                      for p in pf.plan.prices.filter(is_active=True)]
+            out.append({"plan": pf.plan.slug, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
+                        "value": pf.value_json, "prices": prices})
+    return out
+
+
+def _is_better(feature: Feature, candidate, current) -> bool:
+    if feature.type == "bool":
+        return bool(candidate) and not bool(current)
+    if feature.type in ("limit", "number"):
+        if candidate == -1:
+            return current != -1
+        return current != -1 and (candidate or 0) > (current or 0)
+    if feature.type == "enum":
+        vals = list(feature.enum_values or [])
+        ci = vals.index(candidate) if candidate in vals else -1
+        ui = vals.index(current) if current in vals else -1
+        return ci > ui
+    return False
+
+
+def _deny(subject: Subject, r: Resolved, amount: int, used_now: int, reason: str):
+    if r.switched_off:
+        payload = {"code": "feature_disabled", "feature": r.key, "message": "This feature is switched off right now.",
+                   "upgrade_options": []}
+        raise EntitlementDenied(payload, 403)
+    feat = Feature.objects.filter(key=r.key).first()
+    payload = {
+        "code": "upgrade_required", "reason": reason, "feature": r.key, "limit": r.value, "used": used_now,
+        "feature_label_en": feat.label_en if feat else r.key, "feature_label_ar": feat.label_ar if feat else "",
+        "period": r.period, "requested": amount,
+        "message": "Your plan does not include this." if reason == "not_included" else "You have reached your plan limit.",
+        "upgrade_options": upgrade_options(subject, r.key, r.value),
+    }
+    raise EntitlementDenied(payload, 402)
+
+
+def _allowed(r: Resolved, amount: int, used_now: int):
+    """None when allowed, else the reason string."""
+    if r.switched_off:
+        return "switched_off"
+    if r.type == "bool":
+        return None if r.value else "not_included"
+    if r.type == "enum":
+        return None if r.value not in (None, "", False) else "not_included"
+    if r.value == -1:
+        return None
+    if not r.value:
+        return "not_included"
+    return None if used_now + amount <= int(r.value) else "limit_reached"
+
+
+def check(subject, key: str, amount: int = 1, current: int | None = None) -> Resolved:
+    """Raise EntitlementDenied unless the subject may use `amount` more of `key`.
+
+    `current` is the live count for standing caps (job posts, seats); periodic features read the counter.
+    """
+    subject = subject_of(subject)
+    r = resolve(subject, key)
+    if not enforced():
+        return r
+    used_now = current if current is not None else (used(subject, key) if r.period != "none" else 0)
+    reason = _allowed(r, amount, used_now)
+    if reason:
+        _deny(subject, r, amount, used_now, reason)
+    return r
+
+
+def pick_subject(user, key: str) -> Subject:
+    """A company user is gated by the company when the company's plan says anything about the key, else by the user."""
+    subjects = subjects_for_user(user)
+    for s in subjects[:-1]:
+        if resolve(s, key).value not in (None, False, 0):
+            return s
+    return subjects[-1]
+
+
+def check_user(user, key: str, amount: int = 1, current: int | None = None) -> Resolved:
+    return check(pick_subject(user, key), key, amount, current)
+
+
+def consume(subject, key: str, amount: int = 1) -> Resolved:
+    """Check and count in one atomic step. Two requests at the limit cannot both pass."""
+    subject = subject_of(subject)
+    r = resolve(subject, key)
+    if not enforced():
+        return r
+    feature = Feature.objects.get(key=key)
+    start = period_start(feature.period)
+    with transaction.atomic():
+        try:
+            with transaction.atomic():
+                UsageCounter.objects.get_or_create(subject_type=subject.type, subject_id=subject.id,
+                                                   feature=feature, period_start=start)
+        except IntegrityError:
+            pass
+        row = UsageCounter.objects.select_for_update().get(
+            subject_type=subject.type, subject_id=subject.id, feature=feature, period_start=start)
+        reason = _allowed(r, amount, row.used)
+        if reason:
+            _deny(subject, r, amount, row.used, reason)
+        if r.type == "limit":
+            UsageCounter.objects.filter(pk=row.pk).update(used=F("used") + amount)
+    return r
+
+
+def snapshot(subject) -> dict:
+    """Every active feature as the subject sees it: value, usage, and where the value came from."""
+    subject = subject_of(subject)
+    plan = plan_for(subject)
+    rows = []
+    for f in Feature.objects.filter(is_active=True).order_by("key"):
+        r = resolve(subject, f.key)
+        rows.append({"key": f.key, "type": f.type, "period": f.period, "label_en": f.label_en,
+                     "label_ar": f.label_ar, "value": r.value, "source": r.source,
+                     "used": used(subject, f.key) if f.period != "none" else None,
+                     "switched_off": r.switched_off})
+    return {"subject": {"type": subject.type, "id": subject.id},
+            "plan": plan.slug if plan is not None else None, "enforced": enforced(), "features": rows}
+
+
+def ai_credit_cost(action: str, default: int = 1) -> int:
+    """Admin-editable weight (PricingSetting `ai_credit_weights`) for one AI action."""
+    from .models import PricingSetting
+
+    row = PricingSetting.objects.filter(key="ai_credit_weights").first()
+    weights = row.value_json if row else {}
+    try:
+        return max(0, int(weights.get(action, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def RequiresFeature(key: str, cost: int = 1):
+    """DRF permission class. cost=0 only checks; cost>0 checks and counts. Refuses with 402 or 403 and a body."""
+
+    class _RequiresFeature(BasePermission):
+        def has_permission(self, request, view):
+            user = getattr(request, "user", None)
+            if user is None or not getattr(user, "is_authenticated", False):
+                return True  # authentication is another permission class's job
+            target = pick_subject(user, key)
+            if cost > 0:
+                consume(target, key, cost)
+            else:
+                check(target, key, 1)
+            return True
+
+    _RequiresFeature.__name__ = f"RequiresFeature[{key}]"
+    return _RequiresFeature

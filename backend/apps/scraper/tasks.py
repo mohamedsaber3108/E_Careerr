@@ -13,7 +13,7 @@ from apps.core.models import PipelineHealth, PlatformConfig
 from .ats import (
     greenhouse, lever, ashby, bamboohr, smartrecruiters, workable, teamtailor,
     workday, icims, oracle, sap, eightfold, recruitee, personio, jobvite,
-    breezy, pinpoint, rippling,
+    breezy, pinpoint, rippling, freshteam, manatal, join,
 )
 from .orchestrator import orchestrator, scrape_all_sources_orchestrated
 from .strategy_router import StrategyRouter
@@ -209,6 +209,12 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
         return pinpoint.fetch_pinpoint_jobs(company_slug)
     elif platform == 'rippling':
         return rippling.fetch_rippling_jobs(company_slug)
+    elif platform == 'freshteam':
+        return freshteam.fetch_freshteam_jobs(company_slug)
+    elif platform == 'manatal':
+        return manatal.fetch_manatal_jobs(company_slug)
+    elif platform == 'join':
+        return join.fetch_join_jobs(company_slug)
     else:
         # A configured Source routed here with an unknown platform string.
         # StrategyRouter only calls this for Tier.STRUCTURED decisions, i.e.

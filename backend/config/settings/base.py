@@ -295,6 +295,13 @@ MONITORING_SYNTHETIC_TIMEOUT = config("MONITORING_SYNTHETIC_TIMEOUT", default=10
 MONITORING_DIRECT_LINK_SAMPLE_SIZE = config("MONITORING_DIRECT_LINK_SAMPLE_SIZE", default=20, cast=int)
 MONITORING_DIRECT_LINK_MIN_ALIVE = config("MONITORING_DIRECT_LINK_MIN_ALIVE", default=0.9, cast=float)
 MONITORING_DIRECT_LINK_HOST_DELAY = config("MONITORING_DIRECT_LINK_HOST_DELAY", default=1.0, cast=float)
+# ── Security summary (spec 09 task 5). One digest, off by default ────────────
+MONITORING_SECURITY_SUMMARY_ENABLED = config("MONITORING_SECURITY_SUMMARY_ENABLED", default=False, cast=bool)
+# Window per run, in hours. The beat runs every 6 hours: keep both equal.
+MONITORING_SECURITY_SUMMARY_HOURS = config("MONITORING_SECURITY_SUMMARY_HOURS", default=6, cast=int)
+MONITORING_SECURITY_FAILED_LOGIN_PER_IP = config("MONITORING_SECURITY_FAILED_LOGIN_PER_IP", default=5, cast=int)
+MONITORING_SECURITY_DENIED_PER_ACTOR = config("MONITORING_SECURITY_DENIED_PER_ACTOR", default=20, cast=int)
+MONITORING_SECURITY_EXPORTS_PER_ACTOR = config("MONITORING_SECURITY_EXPORTS_PER_ACTOR", default=5, cast=int)
 # Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
 EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
 

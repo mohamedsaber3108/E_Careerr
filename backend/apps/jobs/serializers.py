@@ -215,6 +215,53 @@ class JobDetailSerializer(serializers.ModelSerializer):
 
     # O19-8.3: true only when E-Career itself takes the application.
     on_platform_apply = serializers.BooleanField(source="offers_on_platform_apply", read_only=True)
+    # Spec 06 task 1: the job page v2 switch (default OFF) and the company's open role count.
+    new_job_page = serializers.SerializerMethodField()
+    company_open_roles = serializers.SerializerMethodField()
+
+    def get_new_job_page(self, obj):
+        from apps.core.flags import is_enabled
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return is_enabled("new_job_page", user=user, default=False)
+
+    # Spec 06 task 4: kill switches the page reads (free, default on). Enforced again on the server.
+    native_quick_apply = serializers.SerializerMethodField()
+    assisted_apply = serializers.SerializerMethodField()
+
+    def _flag_on(self, key):
+        from apps.core.flags import is_enabled
+
+        request = self.context.get("request")
+        return is_enabled(key, user=getattr(request, "user", None), default=True)
+
+    def get_native_quick_apply(self, obj):
+        return bool(obj.offers_on_platform_apply) and self._flag_on("native_quick_apply")
+
+    def get_assisted_apply(self, obj):
+        return bool(obj.can_apply_direct) and self._flag_on("assisted_apply")
+
+    # Spec 06 task 2: the cached AI summary in the page language, or null (never generated per view).
+    ai_summary = serializers.SerializerMethodField()
+
+    def get_ai_summary(self, obj):
+        if not self.get_new_job_page(obj):
+            return None
+        from apps.jobs import job_summary
+
+        request = self.context.get("request")
+        language = job_summary.normalise_language(request.query_params.get("lang") if request else None)
+        row = job_summary.get_cached(obj, language)
+        if row is None:
+            job_summary.queue_summary(obj, language)
+            return None
+        return {"text": row.summary, "language": row.language, "generated_at": row.generated_at, "is_ai": True}
+
+    def get_company_open_roles(self, obj):
+        if not obj.company_id:
+            return None
+        return Job.objects.visible().filter(company_id=obj.company_id).count()
 
     class Meta:
         model = Job
@@ -230,6 +277,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "match_score", "match_breakdown", "similar_jobs",
             "employment_type", "legitimacy_score", "legitimacy_flags",
             "custom_form_fields", "on_platform_apply", "work_arrangement", "can_apply_direct",
+            "new_job_page", "company_open_roles", "ai_summary", "native_quick_apply", "assisted_apply",
             "created_at", "updated_at",
         ]
         read_only_fields = fields

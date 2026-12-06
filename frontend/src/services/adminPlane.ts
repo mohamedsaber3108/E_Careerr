@@ -33,6 +33,18 @@ export const notificationSummary = () =>
   apiRequest<{ open: number; by_severity: Record<string, number>; pending_approvals: number }>(
     `${A}/notifications/summary/`,
   );
+export interface SystemHealth {
+  overall: "healthy" | "warning" | "error";
+  checks: { name: string; status: "healthy" | "warning" | "error"; message: string }[];
+  synthetic: {
+    enabled: boolean;
+    checks: { name: string; passed: boolean; status_code: number; latency_ms: number | null; checked_at: string }[];
+  };
+  alerts: { open_by_severity: Record<string, number>; open_total: number };
+  error_tracking: { dsn_configured: boolean };
+  security_summary_enabled: boolean;
+}
+export const getSystemHealth = () => apiRequest<SystemHealth>(`${A}/system-health/summary/`);
 export const notificationAction = (id: number, body: Record<string, unknown>) =>
   apiRequest<AdminNotification>(`${A}/notifications/${id}/action/`, { method: "POST", body });
 
