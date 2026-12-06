@@ -375,20 +375,14 @@ common_crawl_discovery = CommonCrawlDiscovery()
 
 
 def discover_companies_from_common_crawl() -> Dict[str, int]:
+    """Discover companies from Common Crawl and queue them as source PROPOSALS for staff review.
+
+    Needs the `scraper_discovery` switch (default off). Nothing is created as a Source and nothing is activated here;
+    see apps/scraper/discovery/proposals.py. (`save_to_database` above stays for the explicit import command.)
     """
-    Convenience function to discover companies from Common Crawl.
-    
-    Returns:
-        Dict with 'discovered' and 'saved' counts
-    """
-    # Discover companies
+    from apps.scraper.discovery import proposals
+
+    if not proposals.enabled():
+        return {"skipped": "feature_disabled"}
     companies = common_crawl_discovery.discover_companies()
-    
-    # Save to database
-    result = common_crawl_discovery.save_to_database(companies)
-    
-    return {
-        'discovered': len(companies),
-        'saved': result['created'],
-        'skipped': result['skipped'],
-    }
+    return {"discovered": len(companies), **proposals.queue_common_crawl(companies)}

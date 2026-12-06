@@ -1093,6 +1093,12 @@ class SourceFromUrlView(APIView):
             return _fail("Check the fields.", "validation_error", status.HTTP_400_BAD_REQUEST)
         if Source.objects.filter(url=source_url, archived_at__isnull=True).exists():
             return _fail("This source already exists.", "duplicate", status.HTTP_409_CONFLICT, "url")
+        from apps.scraper.models import SourceProposal
+
+        proposal = (SourceProposal.objects.filter(uuid=str(body["proposal"])).first()
+                    if body.get("proposal") else None)
+        if proposal is not None and proposal.status != "open":
+            return _fail("This proposal was already handled.", "already_handled", status.HTTP_409_CONFLICT)
         try:
             with transaction.atomic():
                 s = Source.objects.create(slug=_unique_slug(ser.validated_data["name"]), type="scraper",
@@ -1101,6 +1107,13 @@ class SourceFromUrlView(APIView):
                 record_strict(request=request, action="sources.create_from_url", target=f"source:{s.uuid}",
                               status_code=201, reason=reason[:500],
                               after={"name": s.name, "url": s.url, "ats_platform": platform, "from": url})
+                if proposal is not None:
+                    proposal.status, proposal.source = "accepted", s
+                    proposal.decided_at, proposal.decision_note = timezone.now(), reason[:300]
+                    proposal.save(update_fields=["status", "source", "decided_at", "decision_note", "updated_at"])
+                    record_strict(request=request, action="sources.proposal_accept",
+                                  target=f"source_proposal:{proposal.uuid}", status_code=201, reason=reason[:500],
+                                  after={"source": str(s.uuid), "origin": proposal.origin})
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(source_row(s), status.HTTP_201_CREATED)
@@ -1196,3 +1209,61 @@ class QualityStatusView(APIView):
                 "at": last.last_run_at, "status": last.last_status, "seconds": last.last_duration,
                 "runs": last.run_count, "error": (last.last_error or "")[:200]},
         })
+
+
+# ---------------------------------------------------------------------------
+# Source proposals: discovered employers waiting for staff review (never active, never auto-created)
+# ---------------------------------------------------------------------------
+
+def _proposal_row(p) -> dict:
+    return {"uuid": str(p.uuid), "name": p.name, "domain": p.domain, "careers_url": p.careers_url,
+            "platform": p.platform, "slug": p.slug, "board_url": p.board_url, "origin": p.origin, "region": p.region,
+            "country": p.country, "evidence": p.evidence, "seen_count": p.seen_count, "status": p.status,
+            "created_at": p.created_at, "decision_note": p.decision_note}
+
+
+class ProposalListView(APIView):
+    """GET ?status=open|accepted|dismissed|all (default open), ?region=egypt|gulf|other, ?origin=, ?page="""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.scraper.models import SourceProposal
+
+        qs = SourceProposal.objects.order_by("-created_at")
+        st = request.query_params.get("status", "open")
+        if st != "all":
+            qs = qs.filter(status=st)
+        for field in ("region", "origin"):
+            if request.query_params.get(field):
+                qs = qs.filter(**{field: request.query_params[field]})
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE,
+                    "results": [_proposal_row(p) for p in rows]})
+
+
+class ProposalDismissView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request, proposal_uuid):
+        from apps.scraper.models import SourceProposal
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        try:
+            with transaction.atomic():
+                p = SourceProposal.objects.select_for_update().filter(uuid=proposal_uuid).first()
+                if p is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                if p.status != "open":
+                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                p.status, p.decided_at, p.decision_note = "dismissed", timezone.now(), reason[:300]
+                p.save(update_fields=["status", "decided_at", "decision_note", "updated_at"])
+                record_strict(request=request, action="sources.proposal_dismiss",
+                              target=f"source_proposal:{p.uuid}", status_code=200, reason=reason[:500],
+                              after={"origin": p.origin, "dedupe_key": p.dedupe_key})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(_proposal_row(p))

@@ -699,6 +699,17 @@ def scrape_single_source(source_id: str):
 
 
 @shared_task
+def discover_source_proposals():
+    """Weekly: JobSpy (aggregator, discovery only) finds employers; each becomes a source proposal for staff review.
+    No-op unless the switch `scraper_discovery` is on. Common Crawl only when SCRAPER_DISCOVERY_COMMON_CRAWL is true."""
+    from django.conf import settings
+
+    from .discovery.proposals import run_discovery
+
+    return run_discovery(jobspy=True, common_crawl=bool(getattr(settings, "SCRAPER_DISCOVERY_COMMON_CRAWL", False)))
+
+
+@shared_task
 def dispatch_due_sources():
     """Beat tick (every 5 minutes): queue every source whose own schedule says it is due.
 

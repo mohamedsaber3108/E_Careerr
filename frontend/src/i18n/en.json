@@ -261,5 +261,20 @@
       "expired": "Expired", "archived": "Archived", "broken": "Broken link", "duplicate": "Duplicate",
       "rejected": "Rejected", "broken_link": "Broken link (reserved)"
     }
+  },
+  "adminProposals": {
+    "title": "Discovered employers",
+    "intro": "Employers found through job aggregators or web crawls. Nothing is collected from them until you accept, check the address and resume the source.",
+    "empty": "No proposals waiting.",
+    "region": "Region",
+    "allRegions": "All regions",
+    "regions": { "egypt": "Egypt", "gulf": "Gulf", "other": "Other" },
+    "origins": { "jobspy_egypt": "Aggregator discovery (Egypt)", "jobspy_gulf": "Aggregator discovery (Gulf)", "common_crawl": "Web crawl" },
+    "postings": "postings seen",
+    "seen": "seen",
+    "accept": "Accept and add source",
+    "dismiss": "Dismiss",
+    "dismissEffect": "The employer is not proposed again.",
+    "noAddress": "No careers address yet. Paste it in the next step."
   }
 }
