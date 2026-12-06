@@ -176,5 +176,19 @@
       "apply": "Apply on employer site",
       "reasons": "Why: {{value}}",
       "flagOff": "The setup wizard is not available right now."
+  },
+  "adminIntegrations": {
+    "title": "Integrations",
+    "intro": "Every external service the platform uses. Only whether a setting exists is shown, never its value.",
+    "refresh": "Refresh",
+    "configured": "Configured",
+    "notConfigured": "Not configured",
+    "missing": "Missing settings",
+    "lastSuccess": "Last success",
+    "lastError": "Last error",
+    "never": "Not recorded",
+    "empty": "No integrations found.",
+    "status": { "green": "Healthy", "amber": "Latest run failed", "red": "Needs setup", "grey": "No activity yet" },
+    "category": { "ats": "ATS connectors", "ai": "AI providers", "payments": "Payments", "email": "Email", "infra": "Infrastructure", "search": "Search and vectors", "storage": "Storage", "voice": "Voice", "monitoring": "Monitoring" }
   }
 }

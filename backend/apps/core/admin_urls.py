@@ -85,6 +85,7 @@ from apps.core.admin_api_candidates import (
     AdminCandidateDetailView, AdminCandidateDropOffsView, AdminCandidateNudgeView,
 )
 from apps.core import admin_api_sources as src_api
+from apps.core.admin_api_integrations import IntegrationsView
 from apps.intelligence import admin_agent_console as agent_console
 from apps.core import admin_api_cms as cms_api
 
@@ -186,6 +187,7 @@ urlpatterns = [
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),
+    path("integrations/", IntegrationsView.as_view(), name="integrations-registry"),
     # Phase I: per-engine health/observability for enriched engines
     path("engine-health/", EngineHealthView.as_view(), name="engine-health"),
     path("scraper-dashboard/", ScraperDashboardView.as_view(), name="scraper-dashboard-api"),

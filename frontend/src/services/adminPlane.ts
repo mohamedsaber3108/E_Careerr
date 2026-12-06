@@ -361,3 +361,19 @@ export const saveWinbackDraft = (id: number, body: Pick<WinbackDraft, "subject_e
   apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/`, { method: "PUT", body });
 export const submitWinbackDraft = (id: number) =>
   apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/submit/`, { method: "POST" });
+
+// ── integrations registry (read-only) ────────────────────────────────────
+export interface IntegrationRow {
+  key: string;
+  category: string;
+  name: string;
+  configured: boolean;
+  missing_env: string[];
+  optional_env_missing: string[];
+  last_success_at: string | null;
+  last_error_at: string | null;
+  status: "green" | "amber" | "red" | "grey";
+  note: string;
+}
+export const getIntegrations = () =>
+  apiRequest<{ summary: Record<string, number>; results: IntegrationRow[] }>(`${A}/integrations/`);
