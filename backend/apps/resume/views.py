@@ -12,6 +12,8 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.payments import entitlements
+
 from .models import (
     ResumeTemplate,
     Resume,
@@ -61,6 +63,9 @@ def resumes_list_create(request):
     POST: Create a new resume.
     """
     if request.method == 'POST':
+        # Standing cap on stored CVs; inert while entitlements_enforced is OFF.
+        entitlements.check_user(request.user, 'cv_profiles', 1,
+                                current=Resume.objects.filter(user=request.user).count())
         return _create_resume(request)
     try:
         resumes = Resume.objects.filter(user=request.user).order_by('-updated_at')
