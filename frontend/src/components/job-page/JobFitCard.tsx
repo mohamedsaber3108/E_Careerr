@@ -16,7 +16,7 @@ export function SkillGroup({ title, skills, tone }: { title: string; skills: str
   if (skills.length === 0) return null;
   return (
     <div>
-      <h4 className="text-caption font-medium text-muted-foreground mb-1.5">{title}</h4>
+      <h3 className="text-caption font-medium text-muted-foreground mb-1.5">{title}</h3>
       <ul className="flex flex-wrap gap-1.5">
         {skills.map((s) => (
           <li key={s} className={`rounded-lg border px-2.5 py-1 text-caption ${tone}`}>{s}</li>
@@ -48,10 +48,12 @@ interface Props {
   isAr: boolean;
   signedIn: boolean;
   matchScore?: number | null;
+  /** Server skill split with Career Graph "near" skills; overrides the breakdown lists when present. */
+  fitSkills?: { matched: string[]; near: string[]; missing: string[] } | null;
 }
 
 /** Fit card: match % with matched / near / missing skills. Data is the existing match-breakdown endpoint. */
-export function JobFitCard({ jobUuid, isAr, signedIn, matchScore }: Props) {
+export function JobFitCard({ jobUuid, isAr, signedIn, matchScore, fitSkills }: Props) {
   const t = copyFor(isAr);
   const { data, isLoading, isError } = useQuery<FitData>({
     queryKey: ["job-fit", jobUuid],
@@ -76,7 +78,12 @@ export function JobFitCard({ jobUuid, isAr, signedIn, matchScore }: Props) {
           </p>
         )}
         {signedIn && isError && <p className="text-caption text-muted-foreground">{t.fitUnavailable}</p>}
-        {data && <JobFitView fit={data} isAr={isAr} />}
+        {data && (
+          <JobFitView
+            fit={fitSkills ? { ...data, matched_requirements: fitSkills.matched, near_requirements: fitSkills.near, missing_requirements: fitSkills.missing } : data}
+            isAr={isAr}
+          />
+        )}
       </CardContent>
     </Card>
   );

@@ -101,6 +101,12 @@ export interface Job {
   /** Spec 06: the job page v2 switch (server decides; default off). */
   new_job_page?: boolean;
   company_open_roles?: number | null;
+  /** P05: labelled market estimate from apps/salary; only when no salary is published and data exists. */
+  salary_estimate?: { min: number; max: number; currency: string; sample_size: number; is_estimate: true } | null;
+  /** P05: only the fields with data are present. */
+  company_snapshot?: { size?: string; open_roles?: number; median_response_hours?: number } | null;
+  /** P05: matched / near (Career Graph related) / missing skill names for the signed-in user. */
+  fit_skills?: { matched: string[]; near: string[]; missing: string[] } | null;
   native_quick_apply?: boolean;
   assisted_apply?: boolean;
   /** Spec 06 task 2: cached AI summary in the page language; null when none exists yet. */
