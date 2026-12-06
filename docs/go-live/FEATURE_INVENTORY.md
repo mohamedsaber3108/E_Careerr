@@ -16,9 +16,18 @@ Result: every route, beat task, AI task, notification type and extension file ma
 `docs/kiro-plan/pricing/pricing_catalog.yaml` (34 feature keys). The `payments.Feature` model from spec 07 is read first
 when it exists and has rows; it is not on this base. The test therefore reads the yaml today and the DB later.
 
-## Gap 1: features that exist in code but not in the catalogue (11)
+## Gap 1: features that exist in code but not in the catalogue (11) - CLOSED by spec 07 catalogue completion
 
-Each needs a catalogue entry with package values (spec 07 owns the yaml and seed; this task does not edit them).
+All 11 are now in `pricing_catalog.yaml`, in `catalogue_labels.NEW_FEATURES` (type, period, EN and AR label) and in
+payments migration 0008 (get_or_create, no price or Package touched). The seed assigns them to `individual-pro` and
+`individual-plus` as disabled (false or 0). Nothing is added to `individual-free`, and `career_brain` (enum, no
+disabled value) and `billing_checkout` are left unassigned: the owner decides, see the list below.
+
+Owner decisions needed: which of the 11 are free today and should be included in `individual-free` (and at what limit);
+what the paid plans get for each (all are disabled now, so turning `entitlements_enforced` on would block paying users
+from them); the `career_brain` level per plan; whether `billing_checkout` is always on.
+
+Original list. Each needed a catalogue entry with package values (spec 07 owns the yaml and seed; this task does not edit them).
 Proposed type in brackets.
 
 | Key | What it is | Proposed type | Kill switch today |
@@ -38,6 +47,10 @@ Proposed type in brackets.
 `profile_visibility_boost` is in the catalogue and is now mapped to `career/discoverability`, so it is not a gap.
 
 ## Gap 2: catalogue keys with no surface found in code
+
+Status: **planned**. `payments.Feature` has no status field, so the catalogue marks them in `description`
+("Planned: ...", from `catalogue_labels.PLANNED_NOTES`, set by the seed and migration 0008 on blank descriptions only).
+They stay in the catalogue and are not counted as unwired.
 
 | Key | Note |
 |---|---|
