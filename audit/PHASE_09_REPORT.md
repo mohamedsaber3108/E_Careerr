@@ -81,3 +81,10 @@ Migration: monitoring 0005 (Issue, TestRun, TestFailure, TestFlake). Switch `iss
 - User reports: signed-in users send a page path and text from a footer button ("Report a problem"); 5 per hour per user; only the user id, path (query string dropped) and text are stored. With the switch off the dialog shows an error.
 - Test history: `python manage.py import_test_report junit.xml --sha <commit> [--label ci]` stores pass/fail/skip counts, duration and each failure (message cut to 500 characters). A test that failed in one run and passed in a later run of the same commit is listed as flaky. The Issues module shows the last runs, the latest failures and the flaky tests. CI does not call the command yet (workflow files are outside this package).
 - Roll back: turn `issue_center` off; migration 0005 only adds tables.
+
+## Update 2026-12-06 (3): security console, scan imports, restore drills (package P10)
+Migration: monitoring 0006 (SecuritySummaryRun, ScanReport, ScanFinding, RestoreDrill). 4 new admin routes.
+- Security summaries: console module "Security summaries" lists the last 30 scheduled summaries with each rule's count. Selecting a rule opens the audit rows (or, for `scraping_egress`, the scraper runs) of that summary's time window. Needs `audit.view` and switch `security_console` (OFF, row for the Lead). Summaries sent before this release are read from their notifications on first view.
+- Scans: `python manage.py import_scan_report --kind pip-audit|npm-audit|gitleaks <file.json> [--label ci]`. Stores counts and findings; gitleaks keeps only rule id and file:line (no secret, match, author or e-mail). Shown on the "Scans" tab of the Issues module (switch `issue_center`). CI does not call the command yet.
+- Restore drills: staff record date, minutes, result and notes on the "Restore drills" tab (audited). System health shows "Restore drill" with its age: none recorded = not configured, over 95 days or a partial result = warning, over 190 days or a failed result = error (`MONITORING_DRILL_MAX_DAYS`).
+- Roll back: turn the two switches off; migration 0006 only adds tables.

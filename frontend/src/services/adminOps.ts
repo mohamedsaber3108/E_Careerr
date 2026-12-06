@@ -77,3 +77,34 @@ export const updateIssue = (id: number, body: Partial<Pick<Issue, "status" | "se
 export const getTestHistory = () => apiRequest<TestHistory>(`${A}/test-runs/`);
 export const reportProblem = (page_url: string, text: string) =>
   apiRequest<{ received: boolean }>("/monitoring/report-problem/", { method: "POST", body: { page_url, text } });
+
+// ── security console, scans, restore drills ──────────────────────────────
+export interface SecuritySummary {
+  id: number; created_at: string; severity: IncidentSeverity; window_start: string; window_end: string;
+  rules: { rule: string; severity: IncidentSeverity; count: number; lines: string[] }[];
+}
+export type DrillDown =
+  | { kind: "audit"; rows: { id: number; created_at: string; actor_email: string; action: string; target: string; result: string; ip: string; status_code: number | null }[] }
+  | { kind: "scraper_runs"; rows: { id: string; source: string; started_at: string; fetched: number }[] };
+export const listSecuritySummaries = () => apiRequest<{ summaries: SecuritySummary[] }>(`${A}/security/summaries/`);
+export const getSummaryRows = (id: number, rule: string) =>
+  apiRequest<DrillDown>(`${A}/security/summaries/${id}/rows/`, { params: { rule } });
+
+export interface ScanReportRow {
+  id: number; kind: string; label: string; imported_at: string; total: number;
+  critical: number; high: number; moderate: number; low: number;
+}
+export interface ScanData {
+  reports: ScanReportRow[]; report_id: number | null;
+  findings: { severity: string; identifier: string; location: string; detail: string }[];
+}
+export const getScans = (report?: number) =>
+  apiRequest<ScanData>(`${A}/scans/`, { params: report ? { report: String(report) } : undefined });
+
+export type DrillResult = "ok" | "partial" | "failed";
+export interface RestoreDrillRow {
+  id: number; performed_on: string; duration_minutes: number; result: DrillResult; notes: string; recorded_by: string;
+}
+export const listDrills = () => apiRequest<{ drills: RestoreDrillRow[] }>(`${A}/drills/`);
+export const recordDrill = (body: { performed_on: string; duration_minutes: number; result: DrillResult; notes?: string }) =>
+  apiRequest<RestoreDrillRow>(`${A}/drills/`, { method: "POST", body });

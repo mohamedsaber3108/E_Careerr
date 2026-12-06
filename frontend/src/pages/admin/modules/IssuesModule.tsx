@@ -7,6 +7,7 @@ import {
   type Issue, type IssueSource, type IssueStatus, type IncidentSeverity,
 } from "@/services/adminOps";
 import { StateBox, errorText, useIsAr, when } from "./common";
+import { DrillsPanel, ScansPanel } from "./ScansAndDrills";
 
 const STATUS_EN: Record<IssueStatus, string> = { open: "Open", triaged: "Triaged", fixed: "Fixed", wontfix: "Won't fix" };
 const STATUS_AR: Record<IssueStatus, string> = { open: "مفتوحة", triaged: "تم الفرز", fixed: "تم الإصلاح", wontfix: "لن تُصلح" };
@@ -97,6 +98,7 @@ function TestHistoryPanel() {
 export default function IssuesModule() {
   const isAr = useIsAr();
   const qc = useQueryClient();
+  const [tab, setTab] = useState<"issues" | "scans" | "drills">("issues");
   const [status, setStatus] = useState<IssueStatus | "">("");
   const [source, setSource] = useState<IssueSource | "">("");
   const [title, setTitle] = useState("");
@@ -112,6 +114,14 @@ export default function IssuesModule() {
   return (
     <section aria-labelledby="iss-h" className="space-y-4">
       <h2 id="iss-h" className="text-lg font-semibold">{isAr ? "المشكلات" : "Issues"}</h2>
+      <div role="tablist" className="flex gap-2">
+        {([["issues", isAr ? "المشكلات" : "Issues"], ["scans", isAr ? "الفحوص" : "Scans"], ["drills", isAr ? "تجارب الاسترجاع" : "Restore drills"]] as const).map(([id, label]) => (
+          <Button key={id} role="tab" aria-selected={tab === id} size="sm" variant={tab === id ? "default" : "outline"} onClick={() => setTab(id)}>{label}</Button>
+        ))}
+      </div>
+      {tab === "scans" && <ScansPanel />}
+      {tab === "drills" && <DrillsPanel />}
+      {tab === "issues" && (<>
       <div className="flex flex-wrap gap-2">
         <select aria-label={isAr ? "الحالة" : "Status"} className={sel} value={status} onChange={(e) => setStatus(e.target.value as IssueStatus | "")}>
           <option value="">{isAr ? "كل الحالات" : "All statuses"}</option>
@@ -137,6 +147,7 @@ export default function IssuesModule() {
         <ul className="space-y-2">{rows.map((i) => <IssueRow key={`${i.id}-${i.updated_at}`} issue={i} onChange={refresh} />)}</ul>
       </StateBox>
       <TestHistoryPanel />
+      </>)}
     </section>
   );
 }
