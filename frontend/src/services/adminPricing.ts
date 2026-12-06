@@ -75,3 +75,38 @@ export const getPricingSettings = () =>
   );
 export const savePricingSetting = (key: string, value: Record<string, number>, reason: string) =>
   apiRequest<{ key: string }>(`${P}/settings/`, { method: "PUT", body: { key, value, reason } });
+
+/** Spec 07 task 7: coupons, promotions, student verification and the referral program. */
+export interface AdminCoupon {
+  uuid: string; code: string; discount_type: "percent" | "fixed"; value: number; active: boolean;
+  max_redemptions: number; per_user_limit: number; first_purchase_only: boolean; stackable: boolean;
+  min_amount: number; used: number; audience: string; packages: string[];
+}
+export interface AdminPromotion {
+  uuid: string; code: string; kind: string; value: number; plan: string | null; is_active: boolean;
+  max_redemptions: number; per_user_limit: number; budget_cap: number; spent_or_reserved: number; used: number;
+  requires: string; audience: string;
+}
+export interface StudentRow {
+  uuid: string; user: string; institution: string; evidence_ref: string; status: string; created_at: string;
+}
+export interface ReferralProgram {
+  enabled: boolean; reward_plan: string; reward_months: number; both_sides: boolean; yearly_cap_months: number;
+}
+export interface ActivationResult { status?: string; approval_id?: number }
+
+export const listAdminCoupons = () => apiRequest<{ coupons: AdminCoupon[] }>(`${P}/coupons/`);
+export const createAdminCoupon = (body: Record<string, unknown>) =>
+  apiRequest<AdminCoupon>(`${P}/coupons/`, { method: "POST", body });
+export const patchAdminCoupon = (uuid: string, body: Record<string, unknown>) =>
+  apiRequest<AdminCoupon & ActivationResult>(`${P}/coupons/${uuid}/`, { method: "PATCH", body });
+export const listAdminPromotions = () => apiRequest<{ promotions: AdminPromotion[] }>(`${P}/promotions/`);
+export const patchAdminPromotion = (uuid: string, body: Record<string, unknown>) =>
+  apiRequest<AdminPromotion & ActivationResult>(`${P}/promotions/${uuid}/`, { method: "PATCH", body });
+export const listStudentRequests = () =>
+  apiRequest<{ verifications: StudentRow[] }>(`${P}/student-verifications/`);
+export const decideStudent = (uuid: string, approve: boolean, reason: string, note = "") =>
+  apiRequest<StudentRow>(`${P}/student-verifications/${uuid}/decide/`, { method: "POST", body: { approve, reason, note } });
+export const getReferralProgram = () => apiRequest<{ program: ReferralProgram }>(`${P}/referral-program/`);
+export const saveReferralProgram = (value: ReferralProgram, reason: string) =>
+  apiRequest<{ program: ReferralProgram } & ActivationResult>(`${P}/referral-program/`, { method: "PUT", body: { value, reason } });
