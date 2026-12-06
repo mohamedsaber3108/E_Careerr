@@ -508,5 +508,87 @@
       "goBack": "Go Back",
       "componentError": "Component Error",
       "componentBody": "This component failed to load"
+  },
+  "emptyState": {
+      "rashidSays": "Rasheed says:",
+      "rashidDefault": "No results. Want me to help you improve your search?",
+      "helpMe": "Help me",
+      "noJobsTitle": "No jobs found",
+      "noJobsDesc": "Try adjusting your search criteria or filters to find more opportunities",
+      "clearFilters": "Clear Filters",
+      "noJobsRashid": "Can't find suitable jobs? Let me help!",
+      "noAppsTitle": "No applications yet",
+      "noAppsDesc": "Start applying to jobs and track your application status here",
+      "findJobs": "Find Jobs",
+      "noAppsRashid": "Ready to start? Let me help you find suitable jobs!",
+      "noSavedTitle": "No saved jobs",
+      "noSavedDesc": "Save jobs you're interested in to review later and get notified of updates",
+      "browseJobs": "Browse Jobs",
+      "noSavedRashid": "Save the jobs you like so you can come back to them later!",
+      "noRecTitle": "Complete your profile for recommendations",
+      "noRecDesc": "We need to know more about your skills and experience to suggest the best jobs for you",
+      "completeProfile": "Complete Profile",
+      "noRecRashid": "Complete your profile and I'll recommend the best jobs for you!",
+      "noInterviewsTitle": "No interview practice sessions",
+      "noInterviewsDesc": "Start practicing with AI-powered mock interviews to improve your skills",
+      "startPractice": "Start Practice",
+      "noInterviewsRashid": "Ready for the interview? Let's practice together!",
+      "noNotifsTitle": "No notifications",
+      "noNotifsDesc": "You're all caught up! We'll notify you of new job matches and application updates",
+      "noResultsFor": "No results for \"{{query}}\"",
+      "noResults": "No results found",
+      "noResultsDesc": "Try different keywords or adjust your search filters",
+      "noResultsRashid": "Can't find what you're looking for? Try other keywords!",
+      "errorTitle": "Something went wrong",
+      "errorDesc": "We encountered an error loading this content",
+      "tryAgain": "Try Again"
+  },
+  "resumePreview": {
+      "empty": "Start adding content to see your resume preview",
+      "summary": "Professional Summary",
+      "experience": "Experience",
+      "education": "Education",
+      "skills": "Skills",
+      "projects": "Projects",
+      "certs": "Certifications",
+      "languages": "Languages"
+  },
+  "apiDocs": {
+      "denied": "The API documentation is for staff accounts that signed in with two-step verification.",
+      "error": "The API documentation could not be loaded. Try again later."
+  },
+  "dynForm": {
+      "title": "Additional Questions"
+  },
+  "guideUi": {
+      "guide": "Career Guide",
+      "character": "Career Guide character"
+  },
+  "mascot": {
+      "usami": "Usami career guide mascot",
+      "rasheed": "Rasheed, AI career coach",
+      "rasheed3d": "Rasheed 3D career coach"
+  },
+  "intel": {
+      "title": "Intelligence Dashboard",
+      "back": "Back to admin",
+      "subtitle": "Platform intelligence, trends, and market insights",
+      "serviceHealth": "Service Health",
+      "aiService": "AI Service",
+      "circuit": "Circuit Breaker: {{state}}",
+      "docProcessor": "Doc Processor: {{backend}}",
+      "na": "N/A",
+      "trendDetection": "Trend Detection",
+      "activeJobs": "Active Jobs",
+      "thisWeek": "+{{n}} this week",
+      "companies": "Companies",
+      "thisMonth": "+{{n}} this month",
+      "activeUsers": "Active Users",
+      "growth": "Job Growth Rate",
+      "vsLast": "vs last month",
+      "emerging": "Emerging Skills",
+      "declining": "Declining Skills",
+      "noTrend": "No trend data available yet. Run trend detection first.",
+      "noDecline": "No decline data available yet."
   }
 }

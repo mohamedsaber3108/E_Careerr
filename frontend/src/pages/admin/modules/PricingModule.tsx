@@ -57,10 +57,10 @@ function PricesBox({ plan, onDone }: { plan: PricingPlan; onDone: () => void }) 
         </ul>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <select aria-label="interval" className={selectCls} value={interval} onChange={(e) => setInterval_(e.target.value)}>
+        <select aria-label={isAr ? "الفترة" : "interval"} className={selectCls} value={interval} onChange={(e) => setInterval_(e.target.value)}>
           {["month", "quarter", "year", "one_time"].map((i) => <option key={i}>{i}</option>)}
         </select>
-        <Input aria-label="price in EGP" className="h-8 w-32" inputMode="decimal" placeholder="EGP" value={egp} onChange={(e) => setEgp(e.target.value)} />
+        <Input aria-label={isAr ? "السعر بالجنيه المصري" : "price in EGP"} className="h-8 w-32" inputMode="decimal" placeholder={isAr ? "ج.م" : "EGP"} value={egp} onChange={(e) => setEgp(e.target.value)} />
         <Button size="sm" disabled={!valid} onClick={() => setOpen(true)}>{isAr ? "اقتراح سعر جديد" : "Propose new price"}</Button>
       </div>
       {sent && <p role="status" className="text-sm">{isAr ? `أُرسل للموافقة رقم ${sent}. يحتاج موظفاً ثانياً.` : `Sent for approval #${sent}. A second staff member must approve it.`}</p>}
@@ -88,8 +88,8 @@ function PlanEditor({ plan, features, onDone }: { plan: PricingPlan; features: P
     <div className="space-y-4 rounded-lg border p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-base font-semibold">{isAr && plan.name_ar ? plan.name_ar : plan.name_en} <span className="font-mono text-xs text-muted-foreground">{plan.slug}</span></h3>
-        <label className="flex items-center gap-1 text-sm"><Switch aria-label="public" checked={plan.is_public} onCheckedChange={(v) => setToggle({ field: "is_public", value: v })} />{isAr ? "ظاهرة للعامة" : "Public"}</label>
-        <label className="flex items-center gap-1 text-sm"><Switch aria-label="active" checked={plan.is_active} onCheckedChange={(v) => setToggle({ field: "is_active", value: v })} />{isAr ? "مفعّلة" : "Active"}</label>
+        <label className="flex items-center gap-1 text-sm"><Switch aria-label={isAr ? "ظاهرة للعامة" : "public"} checked={plan.is_public} onCheckedChange={(v) => setToggle({ field: "is_public", value: v })} />{isAr ? "ظاهرة للعامة" : "Public"}</label>
+        <label className="flex items-center gap-1 text-sm"><Switch aria-label={isAr ? "مفعّلة" : "active"} checked={plan.is_active} onCheckedChange={(v) => setToggle({ field: "is_active", value: v })} />{isAr ? "مفعّلة" : "Active"}</label>
       </div>
       <table className="w-full text-sm">
         <thead><tr className="text-start text-muted-foreground"><th className="text-start">{isAr ? "الميزة" : "Feature"}</th><th className="text-start">{isAr ? "القيمة" : "Value"}</th></tr></thead>
@@ -148,9 +148,9 @@ function PlansTab() {
         {current && <PlanEditor key={current.uuid} plan={current} features={feats.data?.features ?? []} onDone={refresh} />}
       </StateBox>
       <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-        <Input aria-label="new slug" className="h-8 w-44" placeholder="slug" value={slug} onChange={(e) => setSlug(e.target.value)} />
-        <Input aria-label="new name" className="h-8 w-44" placeholder={isAr ? "الاسم" : "Name"} value={name} onChange={(e) => setName(e.target.value)} />
-        <Input aria-label="company id" className="h-8 w-32" placeholder={isAr ? "رقم شركة (اختياري)" : "Company id (custom)"} value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
+        <Input aria-label={isAr ? "المعرّف الجديد" : "new slug"} className="h-8 w-44" placeholder={isAr ? "المعرّف" : "slug"} value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <Input aria-label={isAr ? "الاسم الجديد" : "new name"} className="h-8 w-44" placeholder={isAr ? "الاسم" : "Name"} value={name} onChange={(e) => setName(e.target.value)} />
+        <Input aria-label={isAr ? "رقم الشركة" : "company id"} className="h-8 w-32" placeholder={isAr ? "رقم شركة (اختياري)" : "Company id (custom)"} value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
         <Button size="sm" disabled={!slug.trim() || !name.trim()} onClick={() => setCloning(true)}>
           {current ? (isAr ? `نسخ «${current.slug}»` : `Clone "${current.slug}"`) : (isAr ? "إنشاء باقة" : "Create plan")}
         </Button>
@@ -204,33 +204,33 @@ function GrantsTab() {
         </ul>
       </StateBox>
       <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-        <select aria-label="target type" className={selectCls} value={f.target_type} onChange={(e) => set("target_type", e.target.value)}>
+        <select aria-label={isAr ? "نوع المستهدف" : "target type"} className={selectCls} value={f.target_type} onChange={(e) => set("target_type", e.target.value)}>
           <option value="user">{isAr ? "مستخدم" : "user"}</option><option value="company">{isAr ? "شركة" : "company"}</option>
           <option value="segment">{isAr ? "شريحة" : "segment"}</option><option value="all">{isAr ? "الجميع" : "everyone"}</option>
         </select>
         {f.target_type !== "all" && (
-          <Input aria-label="target id" className="h-8 w-48" value={f.target_id} onChange={(e) => set("target_id", e.target.value)}
+          <Input aria-label={isAr ? "معرّف المستهدف" : "target id"} className="h-8 w-48" value={f.target_id} onChange={(e) => set("target_id", e.target.value)}
             placeholder={f.target_type === "segment" ? "audience:candidate / plan:slug" : "id"} />
         )}
-        <select aria-label="kind" className={selectCls} value={f.kind} onChange={(e) => set("kind", e.target.value)}>
+        <select aria-label={isAr ? "النوع" : "kind"} className={selectCls} value={f.kind} onChange={(e) => set("kind", e.target.value)}>
           {["extra_limit", "ai_credits", "feature_override", "plan"].map((k) => <option key={k}>{k}</option>)}
         </select>
         {f.kind === "plan" ? (
-          <select aria-label="plan" className={selectCls} value={f.plan} onChange={(e) => set("plan", e.target.value)}>
+          <select aria-label={isAr ? "الباقة" : "plan"} className={selectCls} value={f.plan} onChange={(e) => set("plan", e.target.value)}>
             <option value="">—</option>{(plans.data?.plans ?? []).map((p) => <option key={p.slug}>{p.slug}</option>)}
           </select>
         ) : f.kind !== "ai_credits" && (
-          <select aria-label="feature" className={selectCls} value={f.feature} onChange={(e) => set("feature", e.target.value)}>
+          <select aria-label={isAr ? "الميزة" : "feature"} className={selectCls} value={f.feature} onChange={(e) => set("feature", e.target.value)}>
             <option value="">—</option>
             {(f.kind === "extra_limit" ? limitFeatures : feats.data?.features ?? []).map((x) => <option key={x.key}>{x.key}</option>)}
           </select>
         )}
         {f.kind === "feature_override" ? (
-          <Input aria-label="value" className="h-8 w-28" placeholder="true / 10 / full" value={f.value} onChange={(e) => set("value", e.target.value)} />
+          <Input aria-label={isAr ? "القيمة" : "value"} className="h-8 w-28" placeholder="true / 10 / full" value={f.value} onChange={(e) => set("value", e.target.value)} />
         ) : f.kind !== "plan" && (
-          <Input aria-label="amount" className="h-8 w-24" type="number" min={1} value={f.amount} onChange={(e) => set("amount", e.target.value)} />
+          <Input aria-label={isAr ? "الكمية" : "amount"} className="h-8 w-24" type="number" min={1} value={f.amount} onChange={(e) => set("amount", e.target.value)} />
         )}
-        <Input aria-label="expires" className="h-8 w-52" type="datetime-local" value={f.expires_at} onChange={(e) => set("expires_at", e.target.value)} />
+        <Input aria-label={isAr ? "تاريخ الانتهاء" : "expires"} className="h-8 w-52" type="datetime-local" value={f.expires_at} onChange={(e) => set("expires_at", e.target.value)} />
         <Button size="sm" onClick={() => setOpen(true)}>{isAr ? "منح" : "Grant"}</Button>
       </div>
       {note && <p role="status" className="text-sm">{note}</p>}
@@ -276,7 +276,7 @@ function SettingsTab() {
         <section className="space-y-2">
           <h3 className="font-medium">{isAr ? "ضريبة القيمة المضافة (٪)" : "VAT rate (%)"}</h3>
           <p className="text-sm text-muted-foreground">{isAr ? "قرار المالك والمحاسب." : "Owner and accountant decision."}</p>
-          <Input aria-label="vat rate" type="number" min={0} max={100} className="h-8 w-24" value={vatShown} onChange={(e) => setVat(e.target.value)} />
+          <Input aria-label={isAr ? "نسبة ضريبة القيمة المضافة" : "vat rate"} type="number" min={0} max={100} className="h-8 w-24" value={vatShown} onChange={(e) => setVat(e.target.value)} />
           <Button size="sm" disabled={vat === null || vat === ""} onClick={() => setSaving("vat")}>{isAr ? "حفظ" : "Save"}</Button>
         </section>
       </div>

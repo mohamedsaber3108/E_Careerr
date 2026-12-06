@@ -71,7 +71,7 @@ function CredentialForm({ cfg, replace, onDone }: { cfg: AiConfig; replace: AiCr
         )}
         <Input aria-label={isAr ? "الاسم" : "Label"} placeholder={isAr ? "اسم للتعريف" : "Label"} value={label} onChange={(e) => setLabel(e.target.value)} />
         {(provider === "openai_compat" || provider === "anthropic" || provider === "google") && (
-          <Input aria-label="Base URL" placeholder="https://…/v1" dir="ltr" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+          <Input aria-label={isAr ? "الرابط الأساسي" : "Base URL"} placeholder="https://…/v1" dir="ltr" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
         )}
         {provider !== "bedrock" && (
           <Input
@@ -138,11 +138,11 @@ function RouteRow({ cfg, task, refresh }: { cfg: AiConfig; task: { key: string; 
       </td>
       <td className="p-2">
         <div className="grid grid-cols-2 gap-1 text-xs">
-          <Input aria-label={`${task.key} max tokens`} placeholder="max tokens" className="h-8" value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
-          <Input aria-label={`${task.key} timeout`} placeholder="timeout s" className="h-8" value={timeout} onChange={(e) => setTimeoutS(e.target.value)} />
-          <Input aria-label={`${task.key} retries`} placeholder="retries" className="h-8" value={retries} onChange={(e) => setRetries(e.target.value)} />
+          <Input aria-label={`${task.key} max tokens`} placeholder={isAr ? "الحد الأقصى للرموز" : "max tokens"} className="h-8" value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
+          <Input aria-label={`${task.key} timeout`} placeholder={isAr ? "المهلة بالثواني" : "timeout s"} className="h-8" value={timeout} onChange={(e) => setTimeoutS(e.target.value)} />
+          <Input aria-label={`${task.key} retries`} placeholder={isAr ? "عدد المحاولات" : "retries"} className="h-8" value={retries} onChange={(e) => setRetries(e.target.value)} />
           <Input aria-label={`${task.key} price in`} placeholder="$/1k in" className="h-8" value={cin} onChange={(e) => setCin(e.target.value)} />
-          <Input aria-label={`${task.key} price out`} placeholder="$/1k out" className="h-8" value={cout} onChange={(e) => setCout(e.target.value)} />
+          <Input aria-label={`${task.key} price out`} placeholder={isAr ? "$ لكل 1000 رمز ناتج" : "$/1k out"} className="h-8" value={cout} onChange={(e) => setCout(e.target.value)} />
         </div>
       </td>
       <td className="p-2">
@@ -223,7 +223,7 @@ export default function AiConfigModule() {
                     {isAr ? "مصدر المفتاح الاحتياطي" : "Fallback key source"}: {cfg.key_source.legacy_source} ({cfg.key_source.legacy_credentials})
                   </p>
                 </div>
-                <Switch aria-label="gateway switch" checked={cfg.key_source.gateway_enabled} onCheckedChange={(on) => setToggle(on)} />
+                <Switch aria-label={isAr ? "مفتاح البوابة" : "gateway switch"} checked={cfg.key_source.gateway_enabled} onCheckedChange={(on) => setToggle(on)} />
               </div>
             </div>
 
@@ -294,12 +294,12 @@ export default function AiConfigModule() {
                 ))}
               </ul>
               <div className="flex flex-wrap items-end gap-2">
-                <select aria-label="budget scope" className={select} value={bScope} onChange={(e) => setBScope(e.target.value)}>
+                <select aria-label={isAr ? "نطاق الميزانية" : "budget scope"} className={select} value={bScope} onChange={(e) => setBScope(e.target.value)}>
                   <option value="global">{isAr ? "عام" : "Global"}</option>
                   <option value="feature">{isAr ? "ميزة" : "One feature"}</option>
                 </select>
-                {bScope === "feature" && <Input aria-label="feature key" className="h-9 w-40" placeholder="cv_parsing" value={bFeature} onChange={(e) => setBFeature(e.target.value)} />}
-                <Input aria-label="monthly limit" className="h-9 w-32" placeholder="USD / month" value={bLimit} onChange={(e) => setBLimit(e.target.value)} />
+                {bScope === "feature" && <Input aria-label={isAr ? "مفتاح الميزة" : "feature key"} className="h-9 w-40" placeholder="cv_parsing" value={bFeature} onChange={(e) => setBFeature(e.target.value)} />}
+                <Input aria-label={isAr ? "الحد الشهري" : "monthly limit"} className="h-9 w-32" placeholder={isAr ? "دولار / شهرياً" : "USD / month"} value={bLimit} onChange={(e) => setBLimit(e.target.value)} />
                 <Button size="sm" disabled={!bLimit.trim() || (bScope === "feature" && !bFeature.trim())} onClick={() => setBAsk(true)}>
                   {isAr ? "حفظ الميزانية" : "Save budget"}
                 </Button>
