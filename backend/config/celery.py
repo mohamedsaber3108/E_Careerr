@@ -37,6 +37,27 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.expire_old_jobs',
         'schedule': crontab(minute=0, hour=3),  # 3 AM daily
     },
+    # Admin AI agent duties (reports only; gated by the admin_agent switch)
+    'admin-agent-daily-scraping-health': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('scraping_health',),
+        'schedule': crontab(minute=15, hour=6),
+    },
+    'admin-agent-daily-broken-links': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('broken_links',),
+        'schedule': crontab(minute=30, hour=6),
+    },
+    'admin-agent-weekly-supply-demand': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('supply_demand',),
+        'schedule': crontab(minute=0, hour=7, day_of_week=1),
+    },
+    'admin-agent-weekly-conversion': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('conversion',),
+        'schedule': crontab(minute=10, hour=7, day_of_week=1),
+    },
+    'admin-agent-weekly-churn-risk': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('churn_risk',),
+        'schedule': crontab(minute=20, hour=7, day_of_week=1),
+    },
     # Email tasks
     'send-job-alerts': {
         'task': 'apps.emails.tasks.send_job_alerts',
