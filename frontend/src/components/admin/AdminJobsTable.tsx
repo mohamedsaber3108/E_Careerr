@@ -5,7 +5,8 @@ import {
   createColumnHelper, type SortingState, type ColumnFiltersState, type RowSelectionState,
 } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
-import { ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, XCircle, Eye, Trash2, MoreHorizontal, Loader2 } from "lucide-react";
+import { ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, XCircle, Eye, History, Trash2, MoreHorizontal, Loader2 } from "lucide-react";
+import { num, whenDate } from "@/pages/admin/modules/common";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -18,7 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 
 const columnHelper = createColumnHelper<Job>();
 
-export function AdminJobsTable() {
+export function AdminJobsTable({ search = "", onHistory }: { search?: string; onHistory?: (job: Job) => void } = {}) {
   const { lang } = useTheme();
   const isAr = lang === "ar";
   const { toast } = useToast();
@@ -39,21 +40,22 @@ export function AdminJobsTable() {
   };
 
   useEffect(() => { load(); }, []);
+  useEffect(() => { setGlobalFilter(search); }, [search]);
 
   const handleDelete = async (slug: string) => {
     try {
       await adminArchiveJob(slug);
-      toast({ title: "Job archived" });
+      toast({ title: isAr ? "تمت أرشفة الوظيفة" : "Job archived" });
       load();
-    } catch { toast({ title: "Failed", variant: "destructive" }); }
+    } catch { toast({ title: isAr ? "فشل التنفيذ" : "Failed", variant: "destructive" }); }
   };
 
   const handlePublish = async (slug: string) => {
     try {
       await adminPublishJob(slug);
-      toast({ title: "Job published" });
+      toast({ title: isAr ? "تم نشر الوظيفة" : "Job published" });
       load();
-    } catch { toast({ title: "Failed", variant: "destructive" }); }
+    } catch { toast({ title: isAr ? "فشل التنفيذ" : "Failed", variant: "destructive" }); }
   };
 
   const columns = useMemo(() => [
@@ -61,11 +63,11 @@ export function AdminJobsTable() {
       id: "select",
       header: ({ table }) => (
         <Checkbox checked={table.getIsAllPageRowsSelected()}
-          onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)} aria-label="Select all" />
+          onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)} aria-label={isAr ? "تحديد الكل" : "Select all"} />
       ),
       cell: ({ row }) => (
         <Checkbox checked={row.getIsSelected()}
-          onCheckedChange={(v) => row.toggleSelected(!!v)} aria-label="Select row" />
+          onCheckedChange={(v) => row.toggleSelected(!!v)} aria-label={isAr ? "تحديد الصف" : "Select row"} />
       ),
       size: 40,
     }),
@@ -126,7 +128,7 @@ export function AdminJobsTable() {
       ),
       cell: ({ getValue }) => (
         <span className="hidden sm:inline text-muted-foreground">
-          {new Date(getValue()).toLocaleDateString()}
+          {whenDate(getValue(), isAr)}
         </span>
       ),
     }),
@@ -149,6 +151,11 @@ export function AdminJobsTable() {
             <DropdownMenuItem className="gap-2" onClick={() => handlePublish(row.original.slug)}>
               <CheckCircle className="h-3.5 w-3.5" /> {isAr ? "نشر" : "Publish"}
             </DropdownMenuItem>
+            {onHistory && (
+              <DropdownMenuItem className="gap-2" onClick={() => onHistory(row.original)}>
+                <History className="h-3.5 w-3.5" /> {isAr ? "السجل" : "History"}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(row.original.slug)}>
               <Trash2 className="h-3.5 w-3.5" /> {isAr ? "أرشفة" : "Archive"}
@@ -231,13 +238,13 @@ export function AdminJobsTable() {
         </div>
         <div className="p-3 border-t flex items-center justify-between">
           <span className="text-caption text-muted-foreground">
-            {table.getState().pagination.pageIndex * 10 + 1}–
-            {Math.min((table.getState().pagination.pageIndex + 1) * 10, table.getFilteredRowModel().rows.length)}{" "}
-            of {table.getFilteredRowModel().rows.length}
+            {num(table.getFilteredRowModel().rows.length === 0 ? 0 : table.getState().pagination.pageIndex * 10 + 1, isAr)}–
+            {num(Math.min((table.getState().pagination.pageIndex + 1) * 10, table.getFilteredRowModel().rows.length), isAr)}{" "}
+            {isAr ? "من" : "of"} {num(table.getFilteredRowModel().rows.length, isAr)}
           </span>
           <div className="flex gap-1">
             <Button variant="outline" size="sm" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
-              {isAr ? "السابق" : "Prev"}
+              {isAr ? "السابق" : "Previous"}
             </Button>
             <Button variant="outline" size="sm" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
               {isAr ? "التالي" : "Next"}

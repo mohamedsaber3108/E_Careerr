@@ -7,7 +7,9 @@ import {
   type CompanyVerification, type VerificationDecision, type VerificationState,
 } from "@/services/adminCompanies";
 import CompanyInsights from "./CompanyInsights";
-import { ReasonDialog, StateBox, useIsAr, when } from "./common";
+import { ReasonDialog, StateBox, useIsAr, when, word } from "./common";
+import { RecordHistoryDialog } from "./RecordHistory";
+import { SavedViewsBar } from "./SavedViewsBar";
 
 const STATES: { id: VerificationState; en: string; ar: string }[] = [
   { id: "pending", en: "Pending", ar: "قيد المراجعة" },
@@ -26,6 +28,7 @@ export default function CompaniesModule() {
   const [state, setState] = useState<VerificationState>("pending");
   const [pending, setPending] = useState<Pending | null>(null);
   const [insights, setInsights] = useState<string | null>(null);
+  const [history, setHistory] = useState<{ target: string; name: string } | null>(null);
   const q = useQuery({ queryKey: ["admin", "company-verifications", state], queryFn: () => listCompanyVerifications(state) });
   const rows = q.data?.results ?? [];
 
@@ -48,6 +51,8 @@ export default function CompaniesModule() {
   return (
     <section aria-labelledby="co-h" className="space-y-4">
       <h2 id="co-h" className="text-lg font-semibold">{isAr ? "الشركات وطلبات التوثيق" : "Companies and verification"}</h2>
+      <SavedViewsBar module="companies" params={{ state }}
+        onApply={(p) => { const s = String(p.state ?? "pending"); if (STATES.some((x) => x.id === s)) setState(s as VerificationState); }} />
       <div role="tablist" className="flex flex-wrap gap-2">
         {STATES.map((s) => (
           <Button key={s.id} role="tab" aria-selected={state === s.id} size="sm"
@@ -63,7 +68,7 @@ export default function CompaniesModule() {
             <li key={r.id} className="space-y-2 rounded-lg border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <strong>{r.company.name}</strong>
-                <Badge variant="outline">{r.state}</Badge>
+                <Badge variant="outline">{word(r.state, isAr)}</Badge>
                 {!r.company.is_active && <Badge variant="destructive">{isAr ? "معلّقة" : "Suspended"}</Badge>}
                 {r.domain_email_match === true && <Badge variant="outline">{isAr ? "نطاق البريد مطابق" : "E-mail domain matches"}</Badge>}
                 {r.domain_email_match === false && <Badge variant="destructive">{isAr ? "نطاق البريد غير مطابق" : "E-mail domain differs"}</Badge>}
@@ -89,12 +94,18 @@ export default function CompaniesModule() {
                 <Button size="sm" variant="outline" onClick={() => setInsights(insights === r.company.uuid ? null : r.company.uuid)}>
                   {insights === r.company.uuid ? (isAr ? "إخفاء المؤشرات" : "Hide insights") : (isAr ? "مؤشرات الشركة" : "Company insights")}
                 </Button>
+                {r.company.id !== undefined && (
+                  <Button size="sm" variant="outline" onClick={() => setHistory({ target: `company:${r.company.id}`, name: r.company.name })}>
+                    {isAr ? "السجل" : "History"}
+                  </Button>
+                )}
               </div>
               {insights === r.company.uuid && <CompanyInsights uuid={r.company.uuid} />}
             </li>
           ))}
         </ul>
       </StateBox>
+      <RecordHistoryDialog target={history?.target ?? null} title={history?.name ?? ""} onClose={() => setHistory(null)} />
       <ReasonDialog
         open={pending !== null}
         title={title}

@@ -3,9 +3,12 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AdminJobsTable } from "@/components/admin/AdminJobsTable";
 import { useIsAr } from "./common";
+import { RecordHistoryDialog } from "./RecordHistory";
+import { SavedViewsBar } from "./SavedViewsBar";
 
 export default function JobsModule() {
   const [tableSearch, setTableSearch] = useState("");
+  const [history, setHistory] = useState<{ target: string; name: string } | null>(null);
   const isAr = useIsAr();
 
   return (
@@ -17,11 +20,14 @@ export default function JobsModule() {
             value={tableSearch}
             onChange={(e) => setTableSearch(e.target.value)}
             placeholder={isAr ? "ابحث في الوظائف..." : "Search jobs..."}
+            aria-label={isAr ? "ابحث في الوظائف" : "Search jobs"}
             className="ps-10 rounded-xl"
           />
         </div>
       </div>
-      <AdminJobsTable />
+      <SavedViewsBar module="jobs" params={{ search: tableSearch }} onApply={(p) => setTableSearch(String(p.search ?? ""))} />
+      <AdminJobsTable search={tableSearch} onHistory={(j) => setHistory({ target: `job:${j.id}`, name: j.title })} />
+      <RecordHistoryDialog target={history?.target ?? null} title={history?.name ?? ""} onClose={() => setHistory(null)} />
     </div>
   );
 }

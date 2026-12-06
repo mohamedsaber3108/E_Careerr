@@ -113,6 +113,50 @@ export function ReasonDialog({
   );
 }
 
-export function when(iso: string | null | undefined): string {
-  return iso ? new Date(iso).toLocaleString() : "—";
+/** Locale of the language the staff user chose (the page's lang attribute), not the browser's. */
+export function uiLocale(isAr?: boolean): string {
+  const ar = isAr ?? (typeof document !== "undefined" && document.documentElement.lang === "ar");
+  return ar ? "ar-EG" : "en-GB";
+}
+
+export function when(iso: string | null | undefined, isAr?: boolean): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString(uiLocale(isAr));
+}
+
+export function whenDate(iso: string | null | undefined, isAr?: boolean): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString(uiLocale(isAr));
+}
+
+export function num(n: number | null | undefined, isAr?: boolean): string {
+  return n === null || n === undefined ? "—" : n.toLocaleString(uiLocale(isAr));
+}
+
+/** Console badge and header words in both languages; unknown codes are shown as they are. */
+const WORDS: Record<string, [string, string]> = {
+  pending: ["Pending", "قيد المراجعة"], verified: ["Verified", "موثّقة"], rejected: ["Rejected", "مرفوضة"],
+  not_requested: ["Not requested", "لم يُطلب"], active: ["Active", "نشطة"], archived: ["Archived", "مؤرشفة"],
+  suspended: ["Suspended", "معلّقة"], expired: ["Expired", "منتهية"], all: ["All", "الكل"],
+  info: ["Info", "معلومة"], warning: ["Warning", "تحذير"], critical: ["Critical", "حرج"], error: ["Error", "خطأ"],
+  high: ["High", "عالٍ"], medium: ["Medium", "متوسط"], low: ["Low", "منخفض"],
+  open: ["Open", "مفتوح"], resolved: ["Resolved", "تم الحل"], acknowledged: ["Acknowledged", "تم الاطلاع"],
+  allowed: ["Allowed", "مسموح"], denied: ["Denied", "مرفوض"],
+  email: ["Email", "البريد الإلكتروني"], mfa: ["MFA", "التحقق الثنائي"], status: ["Status", "الحالة"],
+  severity: ["Severity", "الخطورة"], category: ["Category", "الفئة"], role: ["Role", "الدور"],
+  state: ["State", "الحالة"], jobseeker: ["Job seeker", "باحث عن عمل"], employer: ["Employer", "صاحب عمل"],
+  admin: ["Admin", "مشرف"], paused: ["Paused", "متوقف"], degraded: ["Degraded", "متدهور"],
+  broken: ["Broken", "معطّل"], draft: ["Draft", "مسودة"], retired: ["Retired", "متقاعد"],
+  failed: ["Failed", "فشل"], completed: ["Completed", "مكتمل"], ready: ["Ready", "جاهز"],
+  running: ["Running", "قيد التشغيل"], approved: ["Approved", "تمت الموافقة"],
+  production: ["Production", "الإنتاج"], development: ["Development", "التطوير"], staging: ["Staging", "التجريبية"],
+  needs_attention: ["Needs attention", "يحتاج انتباهاً"], unknown: ["Unknown", "غير معروف"],
+};
+
+export function word(code: string | null | undefined, isAr: boolean): string {
+  if (!code) return "—";
+  const w = WORDS[String(code).toLowerCase()];
+  return w ? (isAr ? w[1] : w[0]) : String(code);
 }
