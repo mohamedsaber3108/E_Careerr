@@ -22,13 +22,39 @@ export interface CataloguePlan {
   prices: { interval: string; amount: number; currency: string }[];
 }
 
-export const getCatalogue = async (audience?: "individual" | "employer"): Promise<CataloguePlan[]> => {
-  const res = await apiRequest<{ plans: CataloguePlan[] }>("/payments/catalogue/", {
+export type VatMode = "inclusive" | "exclusive";
+export interface CatalogueVat {
+  rate_percent: number;
+  display_mode: VatMode;
+  audience_override: { individual: VatMode; employer: VatMode };
+}
+export interface CatalogueAddon {
+  slug: string; name_en: string; name_ar: string; audience: "individual" | "employer";
+  amount: number; currency: string; duration_days: number | null;
+  grants: { key: string; amount: number; label_en: string; label_ar: string }[];
+}
+export interface CatalogueBundle {
+  slug: string; name_en: string; name_ar: string; amount: number; currency: string;
+  items: { package: string; name_en: string; quantity: number }[];
+}
+export interface CatalogueData {
+  plans: CataloguePlan[];
+  vat: CatalogueVat | null;
+  addons: CatalogueAddon[];
+  bundles: CatalogueBundle[];
+}
+
+/** Plans, VAT display, add-ons and bundles: the one public catalogue call the pricing and billing pages use. */
+export const getCatalogueData = async (audience?: "individual" | "employer"): Promise<CatalogueData> => {
+  const res = await apiRequest<Partial<CatalogueData>>("/payments/catalogue/", {
     auth: false,
     params: audience ? { audience } : undefined,
   });
-  return res?.plans ?? [];
+  return { plans: res?.plans ?? [], vat: res?.vat ?? null, addons: res?.addons ?? [], bundles: res?.bundles ?? [] };
 };
+
+export const getCatalogue = async (audience?: "individual" | "employer"): Promise<CataloguePlan[]> =>
+  (await getCatalogueData(audience)).plans;
 
 export interface EntitlementRow {
   key: string;

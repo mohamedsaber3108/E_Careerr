@@ -22,7 +22,7 @@ from .models_ledger import (  # noqa: F401
 
 
 from .models_catalogue import (  # noqa: F401
-    Feature, Plan, PlanFeature, PlanPrice, PricingSetting,
+    Feature, Plan, PlanFeature, PlanPrice, PricingSetting, AddonSpec,
 )
 from .models_subscriptions import (  # noqa: F401
     Subscription, AddonPurchase, Grant, UsageCounter,

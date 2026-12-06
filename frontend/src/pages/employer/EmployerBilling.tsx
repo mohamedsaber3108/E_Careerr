@@ -9,7 +9,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
 import {
-  Loader2, AlertCircle, RotateCcw, Users, Briefcase, Sparkles, CheckCircle2, CreditCard,
+  Loader2, AlertCircle, RotateCcw, CheckCircle2, CreditCard,
 } from "lucide-react";
 import { getEmployerBilling } from "@/services/employer";
 import { listPackages, checkout, formatMoney, type Package } from "@/services/billing";
@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { VatNote } from "@/components/pricing/VatNote";
 
 function UsageBar({ used, limit, label, isAr }: { used: number; limit: number; label: string; isAr: boolean }) {
   const unlimited = !limit;
@@ -147,23 +148,6 @@ export default function EmployerBilling() {
               label={isAr ? "الوظائف النشطة" : "Active jobs"} isAr={isAr} />
           </div>
 
-          {b.plan && (
-            <div className="flex flex-wrap gap-3 mt-4 text-caption text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <Users className="h-3.5 w-3.5" />
-                {isAr ? "حد المقاعد:" : "Seat limit:"} {b.plan.seat_limit || (isAr ? "غير محدود" : "unlimited")}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Briefcase className="h-3.5 w-3.5" />
-                {isAr ? "حد الوظائف:" : "Job limit:"} {b.plan.job_posting_limit || (isAr ? "غير محدود" : "unlimited")}
-              </span>
-              {b.plan.ai_features_enabled && (
-                <span className="inline-flex items-center gap-1 text-primary">
-                  <Sparkles className="h-3.5 w-3.5" /> {isAr ? "ميزات الذكاء مفعّلة" : "AI features enabled"}
-                </span>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Available employer packages */}
@@ -171,6 +155,7 @@ export default function EmployerBilling() {
           <div className="p-6 border-b">
             <h2 className="section-heading mb-0">{isAr ? "الباقات المتاحة" : "Available plans"}</h2>
           </div>
+          <div className="px-6 pt-4"><VatNote audience="employer" /></div>
           <div className="px-6 pt-4 text-caption text-muted-foreground">
             {isAr ? (
               <>

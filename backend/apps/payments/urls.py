@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, admin_views, mpgs_views, admin_pricing, entitlement_views, promotion_views, admin_promotions, catalogue_views
+from . import views, admin_views, mpgs_views, admin_pricing, entitlement_views, promotion_views, admin_promotions, catalogue_views, catalogue_admin
 
 app_name = "payments"
 
@@ -53,12 +53,22 @@ urlpatterns = [
     path("admin/pricing/promotions/", admin_promotions.PromotionListCreateView.as_view(), name="pricing-promotions"),
     path("admin/pricing/promotions/<uuid:uuid>/", admin_promotions.PromotionDetailView.as_view(),
          name="pricing-promotion"),
+    path("admin/pricing/promotions/<uuid:uuid>/margin/", admin_promotions.PromotionMarginView.as_view(),
+         name="pricing-promotion-margin"),
     path("admin/pricing/student-verifications/", admin_promotions.StudentVerificationListView.as_view(),
          name="pricing-students"),
     path("admin/pricing/student-verifications/<uuid:uuid>/decide/",
          admin_promotions.StudentVerificationDecideView.as_view(), name="pricing-student-decide"),
     path("admin/pricing/referral-program/", admin_promotions.ReferralProgramView.as_view(),
          name="pricing-referral-program"),
+    path("admin/pricing/addons/", catalogue_admin.AddonListCreateView.as_view(), name="pricing-addons"),
+    path("admin/pricing/addons/<uuid:uuid>/", catalogue_admin.AddonDetailView.as_view(), name="pricing-addon"),
+    path("admin/pricing/bundles/", catalogue_admin.BundleListCreateView.as_view(), name="pricing-bundles"),
+    path("admin/pricing/bundles/<uuid:uuid>/", catalogue_admin.BundleDetailView.as_view(), name="pricing-bundle"),
+    path("admin/pricing/custom-packages/", catalogue_admin.CustomPackageListCreateView.as_view(),
+         name="pricing-custom-packages"),
+    path("admin/pricing/custom-packages/<uuid:uuid>/assign/", catalogue_admin.CustomPackageAssignView.as_view(),
+         name="pricing-custom-package-assign"),
     path("admin/pricing/settings/", admin_pricing.SettingsView.as_view(), name="pricing-settings"),
     path("admin/pricing/subject/<str:subject_type>/<str:subject_id>/", admin_pricing.SubjectEntitlementsView.as_view(),
          name="pricing-subject"),

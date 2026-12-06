@@ -3,7 +3,20 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Plan
+from .catalogue_suggested import VAT_DEFAULT
+from .models import Bundle, Feature, Package, Plan, PricingSetting
+
+
+def _vat() -> dict:
+    """The one VAT setting, as the pages show it: rate and, per audience, inclusive or exclusive."""
+    value = {**VAT_DEFAULT, **(PricingSetting.objects.filter(key="vat").values_list("value_json", flat=True).first() or {})}
+    mode = value.get("display_mode", "inclusive")
+    override = {**{"individual": mode, "employer": mode}, **(value.get("audience_override") or {})}
+    return {"rate_percent": value.get("rate_percent", 14), "display_mode": mode, "audience_override": override}
+
+
+def _labels(keys) -> dict:
+    return {f.key: f for f in Feature.objects.filter(key__in=list(keys))}
 
 
 def _included(value) -> bool:
@@ -38,4 +51,22 @@ class PublicCatalogueView(APIView):
                       for p in plan.prices.all() if p.is_active]
             out.append({"slug": plan.slug, "name_en": plan.name_en, "name_ar": plan.name_ar,
                         "audience": plan.audience, "features": features, "prices": prices})
-        return Response({"success": True, "data": {"plans": out}, "message": "", "errors": None})
+        addons = []
+        qs = Package.objects.filter(is_active=True, addon_spec__isnull=False).select_related("addon_spec")
+        if audience in ("individual", "employer"):
+            qs = qs.filter(audience=audience)
+        feats = _labels({k for p in qs for k in p.addon_spec.grants_json})
+        for p in qs.order_by("audience", "slug"):
+            addons.append({"slug": p.slug, "name_en": p.name, "name_ar": p.addon_spec.name_ar,
+                           "audience": p.audience, "amount": p.price_amount, "currency": p.currency,
+                           "duration_days": p.addon_spec.duration_days,
+                           "grants": [{"key": k, "amount": v, "label_en": feats[k].label_en if k in feats else k,
+                                       "label_ar": feats[k].label_ar if k in feats else ""}
+                                      for k, v in p.addon_spec.grants_json.items()]})
+        bundles = [{"slug": b.slug, "name_en": b.name_en, "name_ar": b.name_ar, "amount": b.price_amount,
+                    "currency": b.currency,
+                    "items": [{"package": i.package.slug, "name_en": i.package.name, "quantity": i.quantity}
+                              for i in b.items.select_related("package")]}
+                   for b in Bundle.objects.filter(is_active=True).order_by("slug")]
+        return Response({"success": True, "data": {"plans": out, "vat": _vat(), "addons": addons,
+                                                   "bundles": bundles}, "message": "", "errors": None})

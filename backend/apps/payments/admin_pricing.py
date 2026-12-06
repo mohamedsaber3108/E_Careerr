@@ -24,10 +24,13 @@ from apps.core.models import FeatureFlag
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
 from . import entitlements as ent
+from .catalogue_suggested import ADMIN_SOURCE
 from .models import (Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
 PERM = "pricing.manage"
-SETTING_KEYS = ("ai_credit_weights", "vat")
+SETTING_KEYS = ("ai_credit_weights", "vat", "max_discount_percent")
+VAT_MODES = ("inclusive", "exclusive")
+VAT_AUDIENCES = ("individual", "employer")
 SEGMENT_PREFIXES = ("audience:", "plan:")
 
 
@@ -84,6 +87,7 @@ def _feature_row(f: Feature) -> dict:
 def _price_row(p: PlanPrice) -> dict:
     return {"uuid": str(p.uuid), "interval": p.interval, "amount": p.amount, "currency": p.currency,
             "version": p.version, "is_active": p.is_active, "package": p.package.slug if p.package_id else None,
+            "grandfather_existing": p.grandfather_existing,
             "valid_from": p.valid_from.isoformat(), "valid_to": p.valid_to.isoformat() if p.valid_to else None}
 
 
@@ -92,6 +96,7 @@ def _plan_row(p: Plan) -> dict:
             "audience": p.audience, "is_public": p.is_public, "is_custom": p.is_custom,
             "company_id": p.company_id, "sort": p.sort, "is_active": p.is_active,
             "features": {pf.feature.key: pf.value_json for pf in p.plan_features.all()},
+            "feature_sources": {pf.feature.key: pf.source for pf in p.plan_features.all() if pf.source},
             "prices": [_price_row(x) for x in p.prices.all()]}
 
 
@@ -277,7 +282,7 @@ class PlanMatrixView(APIView):
                         PlanFeature.objects.filter(plan=plan, feature=feats[key]).delete()
                         continue
                     v = clean_value(feats[key], raw)
-                    PlanFeature.objects.update_or_create(plan=plan, feature=feats[key], defaults={"value_json": v})
+                    PlanFeature.objects.update_or_create(plan=plan, feature=feats[key], defaults={"value_json": v, "source": ADMIN_SOURCE})
                     after[key] = v
                 plan.admin_edited = True
                 plan.save(update_fields=["admin_edited", "updated_at"])
@@ -299,6 +304,11 @@ def _activate_price(price_id: int) -> dict:
     price.save()
     if price.package_id:  # the SKU checkout sells; existing subscribers keep their own price_version
         Package.objects.filter(pk=price.package_id).update(price_amount=price.amount)
+    if not price.grandfather_existing:  # grandfathering off: current subscribers move to this version
+        from .models import Subscription
+        Subscription.objects.filter(plan_id=price.plan_id, price__interval=price.interval,
+                                    status__in=("trial", "active", "past_due")).exclude(price=price) \
+            .update(price=price, price_version=price.version)
     return {"price": price.pk, "plan": price.plan.slug, "interval": price.interval, "amount": price.amount}
 
 
@@ -348,11 +358,16 @@ class PlanPriceView(APIView):
                     prev = plan.prices.filter(interval=interval).exclude(package=None).first()
                     package = prev.package if prev else None
                 latest = plan.prices.filter(interval=interval).aggregate(m=Max("version"))["m"] or 0
+                grandfather = body.get("grandfather_existing", True)
+                if not isinstance(grandfather, bool):
+                    raise _Bad("grandfather_existing must be true or false.", "bad_price", "grandfather_existing")
                 price = PlanPrice.objects.create(plan=plan, interval=interval, amount=amount, version=latest + 1,
-                                                 package=package, is_active=False, created_by=request.user)
+                                                 package=package, is_active=False, created_by=request.user,
+                                                 grandfather_existing=grandfather)
                 _audited(request=request, action="pricing.price.propose", target=f"plan:{plan.slug} {interval}",
                          result="allowed", status_code=201, reason=reason, before=None,
-                         after={"version": price.version, "amount": amount})
+                         after={"version": price.version, "amount": amount,
+                                "grandfather_existing": grandfather})
                 req = approvals.create_request(
                     user=request.user, action="pricing.price_activate", payload={"price_id": price.pk},
                     summary=f"Price {plan.slug} {interval} v{price.version}: {amount} piastres. {reason}",
@@ -500,6 +515,20 @@ class GrantRevokeView(APIView):
         return _ok({"uuid": str(g.uuid)})
 
 
+def _clean_vat(value: dict) -> dict:
+    """One VAT setting: rate, display mode, and a per-audience override that defaults to the display mode."""
+    mode = value.get("display_mode", "inclusive")
+    if mode not in VAT_MODES:
+        raise _Bad("display_mode is inclusive or exclusive.", "bad_setting", "display_mode")
+    override = value.get("audience_override") or {}
+    if not isinstance(override, dict) or any(k not in VAT_AUDIENCES or v not in VAT_MODES
+                                             for k, v in override.items()):
+        raise _Bad("audience_override: individual and employer, each inclusive or exclusive.", "bad_setting",
+                   "audience_override")
+    return {"rate_percent": value["rate_percent"], "display_mode": mode,
+            "audience_override": {a: override.get(a, mode) for a in VAT_AUDIENCES}}
+
+
 class SettingsView(APIView):
     """GET all pricing settings; PUT {key, value, reason} for `ai_credit_weights` or `vat`."""
 
@@ -507,6 +536,8 @@ class SettingsView(APIView):
         return _perms(self.request)
 
     def get(self, request):
+        from .promotion_margin import max_discount_percent
+        max_discount_percent()  # creates the row with its default on first read
         rows = {s.key: s.value_json for s in PricingSetting.objects.filter(key__in=SETTING_KEYS)}
         flag = FeatureFlag.objects.filter(key=ent.ENFORCE_FLAG).first()
         return _ok({"settings": rows, "enforcement_flag": {"key": ent.ENFORCE_FLAG,
@@ -519,14 +550,20 @@ class SettingsView(APIView):
             reason = _reason(body)
             key, value = body.get("key"), body.get("value")
             if key not in SETTING_KEYS or not isinstance(value, dict):
-                raise _Bad("key must be ai_credit_weights or vat, value an object.", "bad_setting", "key")
+                raise _Bad("key must be ai_credit_weights, vat or max_discount_percent, value an object.", "bad_setting", "key")
             if key == "ai_credit_weights":
                 if not value or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in value.values()):
                     raise _Bad("Every weight is a whole number, 0 or more.", "bad_setting", "value")
+            elif key == "max_discount_percent":
+                pct = value.get("percent")
+                if isinstance(pct, bool) or not isinstance(pct, int) or not 0 <= pct <= 100:
+                    raise _Bad("percent is a whole number between 0 and 100.", "bad_setting", "value")
+                value = {"percent": pct}
             else:
                 rate = value.get("rate_percent")
                 if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0 <= rate <= 100:
                     raise _Bad("rate_percent is between 0 and 100.", "bad_setting", "value")
+                value = _clean_vat(value)
             with transaction.atomic():
                 row, _ = PricingSetting.objects.get_or_create(key=key)
                 before = row.value_json
