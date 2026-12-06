@@ -110,8 +110,8 @@ describe("browser extension ATS fixtures (spec 06 task 5)", () => {
   it("the manifest has a content script and host permission for each new ATS, and no broad permissions", () => {
     const manifest = JSON.parse(readFileSync(path.join(extDir, "manifest.json"), "utf8"));
     expect(manifest.manifest_version).toBe(3);
-    expect(manifest.permissions).toEqual(["storage", "activeTab"]);
-    const hosts: string[] = manifest.host_permissions;
+    expect(manifest.permissions).toEqual(["storage"]);
+    const hosts: string[] = manifest.content_scripts.flatMap((c: { matches: string[] }) => c.matches);
     for (const h of ["apply.workable.com", "jobs.smartrecruiters.com", "teamtailor.com", "recruitee.com", "myworkdayjobs.com", "icims.com"]) {
       expect(hosts.some((x) => x.includes(h))).toBe(true);
     }

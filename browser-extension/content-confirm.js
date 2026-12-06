@@ -5,22 +5,17 @@
  * application appears in the tracker as confirmed. No form contents, answers, files or page text are
  * read or sent. Never clicks or submits anything.
  */
-const API_BASE = "https://jobs.usamif.com/api/v1";
 const SENT_KEY = "eck_confirm_sent";
 
 async function confirmOnce() {
   const ats = globalThis.EcareerAtsConfirm.detectConfirmation(document, location);
   if (!ats || sessionStorage.getItem(SENT_KEY) === location.href) return false;
-  const { eck_token: token } = await chrome.storage.local.get("eck_token");
-  if (!token) return true;
   sessionStorage.setItem(SENT_KEY, location.href);
   try {
-    const res = await fetch(`${API_BASE}/jobs/apply-clicks/confirm/`, {
-      method: "POST",
-      headers: { Authorization: `ExtToken ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ host: location.hostname }),
-    });
-    if (res.ok) showBanner();
+    // Only the page host is sent, by background.js, which holds the token. No form content, no page text.
+    const res = await chrome.runtime.sendMessage({ type: "ecareer:confirm" });
+    if (res && res.ok) showBanner();
+    else if (!res || res.reason !== "not_connected") sessionStorage.removeItem(SENT_KEY);
   } catch (e) {
     sessionStorage.removeItem(SENT_KEY); // try again on the next page change
   }

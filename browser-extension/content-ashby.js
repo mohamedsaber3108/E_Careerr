@@ -8,8 +8,6 @@
  * Form renders React inputs inside ._form or [data-testid] containers.
  */
 
-const API_BASE = "https://jobs.usamif.com/api/v1";
-
 const FIELD_MAP = {
   first_name: ['input[name="first_name"]', 'input[name="_systemfield_name"]', 'input[placeholder*="First"]'],
   last_name: ['input[name="last_name"]', 'input[placeholder*="Last"]'],
@@ -40,13 +38,10 @@ function fillField(el, value) {
   return true;
 }
 
-async function fetchProfile(token) {
-  const res = await fetch(`${API_BASE}/auth/extension/profile/`, {
-    headers: { Authorization: `ExtToken ${token}` },
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
-  return data.data || data;
+/** The token and the API call live in background.js; the page-side script only gets the profile back. */
+async function fetchProfile() {
+  const res = await chrome.runtime.sendMessage({ type: "ecareer:profile" });
+  return res && res.ok ? res.profile : null;
 }
 
 function createBanner(filled) {
@@ -69,10 +64,8 @@ function createBanner(filled) {
 }
 
 async function main() {
-  const { eck_token: token } = await chrome.storage.local.get("eck_token");
-  if (!token) return;
 
-  const profile = await fetchProfile(token);
+  const profile = await fetchProfile();
   if (!profile) return;
 
   const nameParts = (profile.name || "").split(" ");

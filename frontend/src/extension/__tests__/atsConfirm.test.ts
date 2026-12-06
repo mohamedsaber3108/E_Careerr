@@ -56,7 +56,8 @@ describe("ATS confirmation detection (spec 06 req 3.4)", () => {
     const src = readFileSync(path.join(extDir, "ats-confirm.js"), "utf8");
     expect(src).not.toMatch(/\.value\b|FormData|innerText|input\.|textarea\.value/);
     const sender = readFileSync(path.join(extDir, "content-confirm.js"), "utf8");
-    expect(sender).toContain("JSON.stringify({ host: location.hostname })");
+    expect(sender).toContain('sendMessage({ type: "ecareer:confirm" })');
+    expect(readFileSync(path.join(extDir, "background.js"), "utf8")).toContain("JSON.stringify({ host })");
     expect(sender).not.toMatch(/\.value\b|FormData|\.click\(|\.submit\(/);
   });
 
@@ -68,14 +69,17 @@ describe("ATS confirmation detection (spec 06 req 3.4)", () => {
       "teamtailor.com", "recruitee.com", "myworkdayjobs.com", "icims.com"]) {
       expect(cs.matches.some((m: string) => m.includes(h))).toBe(true);
     }
-    expect(manifest.permissions).toEqual(["storage", "activeTab"]);
+    expect(manifest.permissions).toEqual(["storage"]);
   });
 
-  it("marks the E-Career site when the extension is installed, reading nothing from the page", () => {
+  it("marks the E-Career site only on the production origin", () => {
     const site = manifest0().content_scripts.find((c: { js: string[] }) => c.js.includes("content-site.js"));
     expect(site.matches).toEqual(["https://jobs.usamif.com/*"]);
     delete document.documentElement.dataset.ecareerExtension;
-    req(path.join(extDir, "content-site.js"));
+    const src = readFileSync(path.join(extDir, "content-site.js"), "utf8");
+    new Function("location", "document", src)({ origin: "https://evil.example" }, document);
+    expect(document.documentElement.dataset.ecareerExtension).toBeUndefined();
+    new Function("location", "document", src)({ origin: "https://jobs.usamif.com" }, document);
     expect(document.documentElement.dataset.ecareerExtension).toBe("1");
   });
 });

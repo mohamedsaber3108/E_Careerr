@@ -4,15 +4,10 @@
  * Loaded after ats-common.js and ats-selectors.js. Pre-fills the form and shows a banner. It never presses
  * Submit and never sends the form: the user reviews every field and submits.
  */
-const API_BASE = "https://jobs.usamif.com/api/v1";
-
-async function fetchProfile(token) {
-  const res = await fetch(`${API_BASE}/auth/extension/profile/`, {
-    headers: { Authorization: `ExtToken ${token}` },
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
-  return data.data || data;
+/** The token and the API call live in background.js; the page-side script only gets the profile back. */
+async function fetchProfile() {
+  const res = await chrome.runtime.sendMessage({ type: "ecareer:profile" });
+  return res && res.ok ? res.profile : null;
 }
 
 function showBanner(count) {
@@ -36,9 +31,7 @@ function showBanner(count) {
 async function main() {
   const ats = globalThis.EcareerAtsSelectors.detectAts(location.hostname);
   if (!ats) return;
-  const { eck_token: token } = await chrome.storage.local.get("eck_token");
-  if (!token) return;
-  const profile = await fetchProfile(token);
+  const profile = await fetchProfile();
   if (!profile) return;
   const filled = globalThis.EcareerAts.fillForm(
     document,
