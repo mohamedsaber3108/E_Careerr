@@ -62,6 +62,10 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/users/?page_size=1", load: () => import("./modules/UsersModule"),
   },
   {
+    id: "companies", labelEn: "Companies", labelAr: "الشركات", permission: "employers.verify",
+    healthPath: "/admin-api/company-verifications/", load: () => import("./modules/CompaniesModule"),
+  },
+  {
     id: "approvals", labelEn: "Approvals", labelAr: "الموافقات", permission: "approvals.decide",
     healthPath: "/admin-api/approvals/?status=pending", load: () => import("./modules/ApprovalsModule"),
   },
