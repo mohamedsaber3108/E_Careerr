@@ -19,7 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.core.models import FeatureFlag, SubscriptionPlan
-from apps.payments.catalogue_labels import LABELS_AR
+from apps.payments.catalogue_labels import LABELS_AR, NEW_FEATURES, PLANNED_NOTES
 from apps.payments.models import Feature, Package, Plan, PlanFeature, PlanPrice, PricingSetting, Promotion
 
 DEFAULT_FILE = Path(__file__).resolve().parents[5] / "docs" / "kiro-plan" / "pricing" / "pricing_catalog.yaml"
@@ -86,8 +86,9 @@ class Command(BaseCommand):
                 "period": item.get("period", "none"),
                 "enum_values": item.get("values", []),
                 "audience": audiences.get(key, "both"),
-                "label_en": _label(key),
+                "label_en": NEW_FEATURES[key][2] if key in NEW_FEATURES else _label(key),
                 "label_ar": LABELS_AR.get(key, ""),
+                "description": PLANNED_NOTES.get(key, ""),
                 "legacy_field": (item.get("maps_to") or "").replace("SubscriptionPlan.", ""),
             }
             obj, created = Feature.objects.get_or_create(key=key, defaults=defaults)
@@ -98,8 +99,8 @@ class Command(BaseCommand):
                 obj.save(update_fields=["label_ar", "updated_at"])
             if not created and force:
                 for k, v in defaults.items():
-                    if k == "label_ar" and obj.label_ar:
-                        continue  # an Arabic label already there stays, even with --force
+                    if k in ("label_ar", "description") and getattr(obj, k):
+                        continue  # an Arabic label or description already there stays, even with --force
                     setattr(obj, k, v)
                 obj.save()
             out[key] = obj

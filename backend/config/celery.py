@@ -163,6 +163,11 @@ app.conf.beat_schedule = {
         'task': 'apps.interviews.tasks.cleanup_orphaned_voice_interview_audio',
         'schedule': crontab(minute=0, hour='*/1'),  # hourly
     },
+    # Spec 07: mark trials past their end date as expired (no-op while promotions are off).
+    'expire-trials': {
+        'task': 'apps.payments.tasks.expire_trials',
+        'schedule': crontab(hour=1, minute=30),  # 1:30 AM daily
+    },
 }
 
 # Synthetic monitoring (spec 09 req 1.1); tasks also no-op when the flag is off.

@@ -41,3 +41,30 @@ LABELS_AR = {
     "analytics": "التحليلات",
     "api_access": "الوصول عبر واجهة البرمجة",
 }
+
+# Spec 07 catalogue completion: features that exist in code but were missing from the catalogue.
+# key -> (type, period, English label, Arabic label). The yaml lists the same keys; a test keeps them equal.
+NEW_FEATURES = {
+    "semantic_search": ("bool", "none", "Semantic search", "البحث الدلالي"),
+    "companies_directory": ("bool", "none", "Companies directory", "دليل الشركات"),
+    "cover_letters": ("limit", "month", "Cover letters", "خطابات التقديم"),
+    "resume_builder": ("limit", "none", "Resume builder", "منشئ السيرة الذاتية"),
+    "ats_score": ("limit", "month", "ATS score check", "فحص درجة التوافق مع أنظمة التتبع"),
+    "career_brain": ("enum", "none", "Career brain", "العقل المهني"),
+    "career_goals": ("bool", "none", "Career goals and learning plan", "الأهداف المهنية وخطة التعلم"),
+    "rashid_assistant": ("bool", "none", "Rashid assistant", "المساعد رشيد"),
+    "notification_center": ("bool", "none", "Notification center", "مركز الإشعارات"),
+    "portfolio_analysis": ("limit", "month", "Portfolio analysis", "تحليل الأعمال والمشاريع"),
+    "billing_checkout": ("bool", "none", "Checkout and billing history", "الدفع وسجل الفواتير"),
+}
+
+# Catalogue keys with no code surface of their own yet. They stay in the catalogue, marked planned in the
+# description (the Feature model has no status field), so the registry gate does not count them as unwired.
+PLANNED_NOTES = {
+    "ai_credits": "Planned: not a route. Spend is checked and charged inside the AI gateway (spec 07 task 8).",
+    "cv_profiles": "Planned: a cap on stored CVs. No separate surface; the limit applies to resume/resumes.",
+    "featured_jobs": "Planned: employer job boost is not built yet.",
+    "priority_support": "Planned: needs an owner decision (what support, who answers).",
+}
+
+LABELS_AR.update({key: spec[3] for key, spec in NEW_FEATURES.items()})
