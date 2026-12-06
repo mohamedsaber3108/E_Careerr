@@ -27,6 +27,8 @@ CREATE_CLIENT = [
     r"\bBedrockProvider\(",
     r"\bBedrockConverseModel\(",
     r"\b(OpenAIChatModel|OpenAIModel|AnthropicModel|GoogleModel|GeminiModel)\(",
+    # a Bedrock runtime client from any boto3 session, not only boto3.client(...)
+    r"\.client\(\s*(service_name\s*=\s*)?['\"]bedrock(-agent)?-runtime['\"]",
 ]
 READ_KEY = [
     r"settings\.(ANTHROPIC|OPENAI|GOOGLE_API|GEMINI|COHERE|OPENROUTER|TOGETHER)[A-Z_]*",
@@ -34,6 +36,10 @@ READ_KEY = [
     r"os\.(environ\.get|getenv)\(\s*['\"](ANTHROPIC|OPENAI|GOOGLE_API|GEMINI|COHERE|OPENROUTER|TOGETHER)[A-Z_]*['\"]",
     r"os\.environ\[\s*['\"](ANTHROPIC|OPENAI|GOOGLE_API|GEMINI|COHERE|OPENROUTER|TOGETHER)[A-Z_]*['\"]",
     r"(settings\.|getattr\(\s*settings,\s*['\"])AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)",
+    r"os\.(environ\.get|getenv)\(\s*['\"]AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)['\"]",
+    r"os\.environ\[\s*['\"]AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)['\"]",
+    # any env read whose name says it is an AI key, e.g. MISTRAL_API_KEY, GROQ_API_KEY
+    r"os\.(environ\.get|getenv)\(\s*['\"]([A-Z0-9]+_)*(LLM|AI|GPT|CLAUDE|MISTRAL|GROQ|DEEPSEEK)(_[A-Z0-9]+)*_API_KEY['\"]",
 ]
 LEGACY_IMPORT = [
     r"\bget_runtime_client\b",
@@ -104,3 +110,19 @@ def test_the_scanner_catches_a_violation(tmp_path):
     lines = [line for _, line in _code_lines(bad)]
     assert any(re.search(CREATE_CLIENT[0], line) for line in lines)
     assert any(re.search(READ_KEY[0], line) for line in lines)
+
+
+def test_the_scanner_catches_session_clients_and_env_key_reads(tmp_path):
+    bad = tmp_path / "bad2.py"
+    env_name = "AWS_" + "SECRET_ACCESS_KEY"  # built here so the test file itself stays clean
+    bad.write_text(
+        "s = boto3.Session()\nc = s.client('bedrock-runtime')\n"
+        "k = os.environ.get('MISTRAL_API_KEY')\n"
+        f"a = os.getenv('{env_name}')\n"
+    )
+    lines = [line for _, line in _code_lines(bad)]
+    create = [re.compile(p) for p in CREATE_CLIENT]
+    read = [re.compile(p) for p in READ_KEY]
+    assert any(p.search(lines[1]) for p in create)
+    assert any(p.search(lines[2]) for p in read)
+    assert any(p.search(lines[3]) for p in read)
