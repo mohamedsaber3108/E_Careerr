@@ -34,6 +34,7 @@ from rest_framework.views import APIView
 from .models import Package, Order, Payment, WebhookEvent
 from . import promotions, services
 from .providers import get_provider, ProviderError
+from .providers.base import blocked_reason
 from .serializers import PackageSerializer, OrderSerializer
 
 
@@ -56,6 +57,11 @@ class CheckoutView(APIView):
     def post(self, request):
         package_slug = request.data.get("package")
         provider_name = (request.data.get("provider") or "stripe").lower()
+        reason = blocked_reason(provider_name)
+        if reason:  # refuse before any order or payment row exists
+            return Response({"success": False, "message": "This payment provider is not available.",
+                             "errors": {"code": "provider_blocked", "reason": reason}},
+                            status=status.HTTP_400_BAD_REQUEST)
         pkg = Package.objects.filter(slug=package_slug, is_active=True).first()
         if not pkg:
             return Response({"success": False, "message": "Unknown package"},
@@ -112,6 +118,27 @@ class CheckoutView(APIView):
             "checkout_url": result.checkout_url,
             "provider_reference": result.provider_reference,
         }})
+
+
+class AddonPurchaseView(APIView):
+    """Create the order for an add-on. The buyer then pays it through POST /payments/mpgs/session/;
+    the entitlement is added only after the gateway confirms the payment (mpgs_confirm)."""
+    permission_classes = [IsAuthenticated, FeatureEnabled("addon_checkout", default=False), PaymentsEnabled]
+
+    def post(self, request):
+        from . import addons
+
+        try:
+            order = addons.create_addon_order(user=request.user, package_slug=str(request.data.get("addon") or ""))
+        except addons.AddonError as e:
+            code = 404 if e.code == "unknown_addon" else 400
+            return Response({"success": False, "message": "Add-on not available.",
+                             "errors": {"code": e.code}}, status=code)
+        order.status = Order.Status.PENDING
+        order.save(update_fields=["status", "updated_at"])
+        return Response({"success": True, "data": {"order": order.reference, "amount": order.total,
+                                                    "currency": order.currency}},
+                        status=status.HTTP_201_CREATED)
 
 
 class OrderStatusView(generics.RetrieveAPIView):

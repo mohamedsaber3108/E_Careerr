@@ -184,3 +184,119 @@ def reconcile(*, provider_verify=False) -> dict:
         "exceptions": exceptions[:200],
         "provider_verified": bool(provider_verify),
     }
+
+
+# ── P09: transaction center ──────────────────────────────────────────────────
+
+def _event(at, kind, title, **extra):
+    return {"at": at, "kind": kind, "title": title, **extra}
+
+
+def transaction_timeline(reference: str) -> dict | None:
+    """Everything that happened to one transaction, oldest first. `reference` is a payment or order reference.
+
+    Real rows only: order, payment, provider attempts, ledger posting, invoice, refunds and refund requests,
+    and the financial audit trail for those references. Webhook rows carry no payment link, so are not listed.
+    Card data is never stored, and attempt payloads are not returned here (only whether the attempt worked).
+    """
+    from .models import FinancialAuditLog
+
+    payment = Payment.objects.select_related("order", "order__package", "order__coupon",
+                                             "ledger_transaction").filter(reference=reference).first()
+    order = payment.order if payment else Order.objects.select_related("package", "coupon").filter(
+        reference=reference).first()
+    if order is None:
+        return None
+    payments = [payment] if payment else list(order.payments.select_related("ledger_transaction"))
+    refs = {order.reference} | {p.reference for p in payments}
+    events = [_event(order.created_at, "order", f"Order created ({order.package.name})",
+                     reference=order.reference, status=order.status, amount=order.total,
+                     currency=order.currency)]
+    for p in payments:
+        events.append(_event(p.created_at, "payment", f"Payment started via {p.provider or 'none'}",
+                             reference=p.reference, status=p.status, amount=p.amount, currency=p.currency))
+        for a in p.attempts.all():
+            events.append(_event(a.created_at, "attempt",
+                                 "Provider call succeeded" if a.succeeded else "Provider call failed",
+                                 provider=a.provider, http_status=a.http_status, error=(a.error or "")[:200]))
+        if p.ledger_transaction_id:
+            t = p.ledger_transaction
+            events.append(_event(t.created_at, "ledger", "Ledger posted", reference=t.reference))
+        for r in p.refunds.all():
+            events.append(_event(r.created_at, "refund", f"Refund {r.status}", reference=r.reference,
+                                 amount=r.amount, currency=r.currency))
+            refs.add(r.reference)
+        for rr in p.refund_requests.all():
+            events.append(_event(rr.created_at, "refund_request", f"Refund request {rr.status}",
+                                 reference=rr.reference, amount=rr.amount))
+            refs.add(rr.reference)
+    for inv in order.invoices.all():
+        events.append(_event(inv.created_at, "invoice", f"Invoice {inv.status}", reference=inv.reference,
+                             amount=inv.total, currency=inv.currency))
+        refs.add(inv.reference)
+    for log in FinancialAuditLog.objects.filter(entity_ref__in=refs):
+        events.append(_event(log.created_at, "audit", log.action, reference=log.entity_ref))
+    events.sort(key=lambda e: e["at"])
+    return {"order": order.reference, "payments": [p.reference for p in payments], "events": events}
+
+
+def finance_metrics(*, currency=None, since=None, until=None) -> dict:
+    """Revenue, MRR, churn, ARPU and the checkout funnel from real rows (spec 07 requirement 6.2).
+
+    * revenue: paid orders in the window, refunds subtracted.
+    * MRR: active Subscription rows with a price, each normalised to one month (month=1, quarter=3, year=12).
+      Subscriptions without a price are counted under `unpriced_subscriptions` and not guessed.
+    * churn: subscriptions cancelled or expired whose period ended in the window, divided by those that were
+      running when the window opened.
+    * funnel: orders created -> payment started -> paid. A "pricing page viewed" stage is not recorded yet.
+    """
+    from .models import Subscription
+
+    now = timezone.now()
+    since = since or now - timedelta(days=30)
+    until = until or now
+    orders = _apply_filters(Order.objects.all(), currency=currency, since=since, until=until)
+    paid = orders.filter(status=Order.Status.PAID)
+    gross = int(paid.aggregate(t=Sum("total"))["t"] or 0)
+    refunds = Refund.objects.filter(status=Refund.Status.SUCCEEDED, created_at__gte=since, created_at__lte=until)
+    if currency:
+        refunds = refunds.filter(currency=currency)
+    refunded = int(refunds.aggregate(t=Sum("amount"))["t"] or 0)
+
+    months = {"month": 1, "quarter": 3, "year": 12}
+    mrr, unpriced, active_n = 0.0, 0, 0
+    active = Subscription.objects.filter(status__in=["active", "past_due"]).select_related("price")
+    for s in active:
+        active_n += 1
+        if s.price is None or (currency and s.price.currency != currency):
+            unpriced += 1 if s.price is None else 0
+            continue
+        mrr += s.price.amount / months.get(s.price.interval, 1)
+
+    base = Subscription.objects.filter(current_period_start__lt=since).filter(
+        Q(current_period_end__isnull=True) | Q(current_period_end__gte=since)).count()
+    churned = Subscription.objects.filter(status__in=["cancelled", "expired"],
+                                          current_period_end__gte=since, current_period_end__lte=until).count()
+    payers = paid.values("user_id").distinct().count()
+
+    started = orders.exclude(status=Order.Status.CREATED).count()
+    created = orders.count()
+    paid_n = paid.count()
+
+    def pct(a, b):
+        return round(100 * a / b, 1) if b else 0.0
+
+    coupon_cost = int(paid.aggregate(t=Sum("discount"))["t"] or 0)
+    return {
+        "window": {"since": since, "until": until, "currency": currency or "mixed"},
+        "revenue": {"gross": gross, "refunded": refunded, "net": gross - refunded, "coupon_cost": coupon_cost},
+        "mrr": {"amount": int(round(mrr)), "active_subscriptions": active_n, "unpriced_subscriptions": unpriced},
+        "arpu": int(gross / payers) if payers else 0,
+        "churn": {"base": base, "churned": churned, "rate_percent": pct(churned, base)},
+        "funnel": [
+            {"stage": "orders_created", "count": created, "percent_of_previous": 100.0 if created else 0.0},
+            {"stage": "payment_started", "count": started, "percent_of_previous": pct(started, created)},
+            {"stage": "paid", "count": paid_n, "percent_of_previous": pct(paid_n, started)},
+        ],
+        "conversion_percent": pct(paid_n, created),
+    }
