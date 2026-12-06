@@ -174,7 +174,8 @@ class MediaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Media
         fields = ['uuid', 'filename', 'file', 'size', 'mime_type', 'uploaded_by', 'created_at', 'updated_at']
-        read_only_fields = ['uuid', 'created_at', 'updated_at']
+        # The server derives these from the checked file; the client cannot set them.
+        read_only_fields = ['uuid', 'filename', 'size', 'mime_type', 'uploaded_by', 'created_at', 'updated_at']
 
 
 class PlatformConfigSerializer(serializers.ModelSerializer):

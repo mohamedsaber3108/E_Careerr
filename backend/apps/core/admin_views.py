@@ -84,13 +84,41 @@ class MediaListView(generics.ListCreateAPIView):
     pagination_class = StandardPagination
     parser_classes = [MultiPartParser, FormParser]
 
+    ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"}
+
     def perform_create(self, serializer):
+        """Admin media library: raster images and PDFs only (no SVG, which can carry script); the real type is
+        checked, images are re-encoded without EXIF, and the stored name is random."""
+        import os
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from rest_framework.exceptions import ValidationError
+
+        from apps.core.upload_security import UploadValidator, random_upload_name, sanitize_image
+
         file = self.request.FILES.get("file")
+        if file is None:
+            raise ValidationError({"file": "No file uploaded."})
+        shown_name = os.path.basename(file.name or "")
+        shown_name = "".join(ch for ch in shown_name if ch.isprintable() and ch not in "\x00/\\")[:200]
+        ok, error = UploadValidator(allowed_extensions=self.ALLOWED_EXTENSIONS).validate(file)
+        if not ok:
+            raise ValidationError({"file": error})
+        if file.name.lower().endswith(".pdf"):
+            mime = "application/pdf"
+            stored = file
+        else:
+            data, ext, error = sanitize_image(file)
+            if error:
+                raise ValidationError({"file": error})
+            mime = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[ext]
+            stored = SimpleUploadedFile(random_upload_name(f"media{ext}"), data)
         serializer.save(
+            file=stored,
             uploaded_by=self.request.user,
-            filename=file.name if file else "",
-            size=file.size if file else 0,
-            mime_type=file.content_type if file else "",
+            filename=shown_name or "upload",
+            size=stored.size,
+            mime_type=mime,
         )
 
 

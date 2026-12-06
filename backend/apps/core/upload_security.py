@@ -8,8 +8,10 @@ Provides defense-in-depth file validation:
 4. Filename sanitization
 5. Path traversal prevention
 """
+import io
 import os
 import re
+import uuid
 import logging
 from typing import Optional, Set, Tuple
 
@@ -34,6 +36,59 @@ DEFAULT_ALLOWED_EXTENSIONS: Set[str] = {
 }
 
 DEFAULT_MAX_SIZE = 10 * 1024 * 1024  # 10MB
+
+
+def random_upload_name(filename: str) -> str:
+    """A random stored name that keeps only the (lower-case, whitelisted-shape) final extension."""
+    ext = os.path.splitext(os.path.basename(filename or ""))[1].lower()
+    if not re.fullmatch(r"\.[a-z0-9]{1,5}", ext):
+        ext = ""
+    return f"{uuid.uuid4().hex}{ext}"
+
+
+IMAGE_FORMATS = {"PNG": ".png", "JPEG": ".jpg", "GIF": ".gif", "WEBP": ".webp"}
+MAX_IMAGE_PIXELS = 25_000_000  # 25 megapixels; a 10 MB file can hold a far larger decompressed image
+
+
+def sanitize_image(file, max_pixels: int = MAX_IMAGE_PIXELS, formats=None):
+    """
+    Check and clean an uploaded raster image (avatar, logo). Returns (clean_bytes, extension, error).
+
+    Refuses SVG and anything Pillow cannot open, anything whose real format is not allowed (the client's name and
+    content type are ignored), and anything over `max_pixels` (read from the header, before decoding, so a
+    decompression bomb is never expanded). The image is then re-encoded from its pixels, which drops EXIF (GPS,
+    camera, owner), ICC and text chunks; orientation is applied first so the picture stays upright.
+    """
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    allowed = set(formats or IMAGE_FORMATS)
+    pos = file.tell() if hasattr(file, "tell") else 0
+    raw = file.read()
+    if hasattr(file, "seek"):
+        file.seek(pos)
+    head = raw[:512].lstrip().lower()
+    if head.startswith(b"<?xml") or b"<svg" in raw[:2048].lower():
+        return None, None, "SVG images are not accepted. Use PNG, JPEG, GIF or WebP."
+    try:
+        with Image.open(io.BytesIO(raw)) as probe:
+            fmt = probe.format
+            width, height = probe.size
+            if fmt not in allowed:
+                return None, None, "Unsupported image type. Use PNG, JPEG, GIF, or WebP."
+            if width * height > max_pixels:
+                return None, None, f"Image is too large ({width}x{height} pixels)."
+        image = Image.open(io.BytesIO(raw))
+        image.load()
+        image = ImageOps.exif_transpose(image)
+        if fmt == "JPEG" and image.mode not in ("RGB", "L"):
+            image = image.convert("RGB")
+        out = io.BytesIO()
+        image.save(out, format=fmt)
+    except Image.DecompressionBombError:
+        return None, None, "Image is too large."
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
+        return None, None, "The file is not a valid image."
+    return out.getvalue(), IMAGE_FORMATS[fmt], None
 
 
 class UploadValidator:
@@ -68,9 +123,13 @@ class UploadValidator:
             if not self._verify_magic_bytes(file, ext):
                 return False, "File content does not match its extension (possible spoofing attempt)"
 
-        # 4. Path traversal check
-        if '..' in file.name or '/' in file.name or '\\' in file.name:
+        # 4. Path traversal and null-byte check
+        if '..' in file.name or '/' in file.name or '\\' in file.name or '\x00' in file.name:
             return False, "Invalid filename (path traversal attempt detected)"
+
+        # 5. The stored name is random: the client's name never reaches the file system, which also removes
+        #    double extensions and reserved names (CON, NUL, AUX ...). Only the checked extension is kept.
+        file.name = random_upload_name(filename)
 
         return True, None
 
@@ -99,10 +158,10 @@ class UploadValidator:
 
             # If no magic match found but it's a known binary format, reject
             # For text-like formats (.txt, unknown), allow
-            if expected_ext in {'.pdf', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.tiff', '.tif', '.doc'}:
+            if expected_ext in {'.pdf', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.tiff', '.tif', '.doc', '.docx'}:
                 return False
 
-            # .docx is a ZIP, already covered by PK magic bytes
+            # .docx is a ZIP: it must start with the PK signature, so it is in the binary set above
             return True
 
         except Exception as e:
