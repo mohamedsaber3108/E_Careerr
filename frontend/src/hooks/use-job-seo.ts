@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { Job } from "@/services/jobs";
-import { buildJobListJsonLd, buildJobPostingJsonLd, jobPageUrl, metaDescription } from "@/lib/job-seo";
+import { buildJobListJsonLd, buildJobPostingJsonLd, buildOrganizationJsonLd, jobPageUrl, metaDescription } from "@/lib/job-seo";
 
 type Restore = () => void;
 
@@ -91,4 +91,18 @@ export function useJobListSeo(jobs: Job[], name: string) {
     ];
     return () => undo.reverse().forEach((fn) => fn());
   }, [jobs.map((j) => j.slug).join("|"), name]);
+}
+
+/** Company page head: Organization JSON-LD (verified companies only) and canonical /companies/<slug>. */
+export function useCompanySeo(company: Parameters<typeof buildOrganizationJsonLd>[0] | null) {
+  useEffect(() => {
+    if (!company) return;
+    const origin = window.location.origin;
+    const ld = buildOrganizationJsonLd(company, origin);
+    const undo: Restore[] = [
+      ...(ld ? [jsonLd("company-jsonld", ld)] : []),
+      link("canonical", `${origin}/companies/${encodeURIComponent(company.slug)}`),
+    ];
+    return () => undo.reverse().forEach((fn) => fn());
+  }, [company?.slug, company?.is_verified]);
 }

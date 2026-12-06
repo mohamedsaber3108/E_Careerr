@@ -1,6 +1,8 @@
 import { apiRequest } from "./client";
 
 export interface Company {
+  size?: string;
+  is_verified?: boolean;
   id: number;
   uuid: string;
   name: string;
@@ -159,6 +161,12 @@ export interface FetchJobsParams {
   seniority?: string;
   employment_type?: string;
   company?: string;
+  /** ISO country code; the server matches English and Arabic names and main cities. */
+  country?: string;
+  /** Days since posted (1, 7, 30). */
+  posted_within?: number;
+  /** Only jobs that pass the Apply gate (Job.can_apply_direct) on the server. */
+  direct_only?: boolean;
   page?: number;
   page_size?: number;
   ordering?: string;

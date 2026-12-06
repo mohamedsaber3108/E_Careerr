@@ -103,3 +103,24 @@ export function buildJobListJsonLd(jobs: Array<Pick<Job, "title" | "slug">>, ori
     })),
   };
 }
+
+/**
+ * schema.org Organization for a company page. Only for admin-verified companies (null otherwise), and the
+ * company website is included only when it is not a job board.
+ */
+export function buildOrganizationJsonLd(
+  company: { name: string; slug: string; logo_url?: string; website?: string; is_verified?: boolean; snippet?: string },
+  origin: string,
+): Record<string, unknown> | null {
+  if (company.is_verified !== true) return null;
+  const out: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: company.name,
+    url: `${origin.replace(/\/$/, "")}/companies/${encodeURIComponent(company.slug)}`,
+  };
+  if (company.logo_url) out.logo = company.logo_url;
+  if (company.snippet) out.description = company.snippet;
+  if (company.website && !isAggregatorUrl(company.website)) out.sameAs = company.website;
+  return out;
+}
