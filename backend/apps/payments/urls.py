@@ -11,6 +11,8 @@ urlpatterns = [
     path("mpgs/session/", mpgs_views.MpgsSessionView.as_view(), name="mpgs-session"),
     path("orders/<str:reference>/", views.OrderStatusView.as_view(), name="order-status"),
     path("invoices/", views.invoice_list, name="invoices"),
+    path("subscription/cancel-at-period-end/", views.subscription_cancel_at_period_end,
+         name="subscription-cancel-at-period-end"),
     path("invoices/<str:reference>/", views.invoice_detail, name="invoice-detail"),
     path("transactions/", views.transaction_history, name="transactions"),
     path("wallet/", views.wallet_view, name="wallet"),

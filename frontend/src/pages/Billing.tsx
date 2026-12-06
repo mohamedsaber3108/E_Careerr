@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { CancelAtPeriodEnd } from "@/components/billing/CancelAtPeriodEnd";
 import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
 import { useTranslation } from "react-i18next";
 import {
@@ -106,6 +107,8 @@ export default function Billing() {
       {payOff && <PaymentsDisabledNotice />}
 
       <PlanUsagePanel subject="user" />
+
+      <CancelAtPeriodEnd scope="me" />
 
       {/* Legal disclosure — shown before any purchase, per directive: recurring
           billing/cancellation/refund terms must be disclosed before checkout. */}

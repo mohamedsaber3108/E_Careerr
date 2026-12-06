@@ -298,5 +298,19 @@
     "issued": "Issued",
     "draft": "Draft",
     "void": "Void"
+  },
+  "cancelAtPeriodEnd": {
+    "title": "Plan renewal",
+    "renews": "Your {{plan}} plan is active until {{date}}.",
+    "scheduled": "Your {{plan}} plan is set to end on {{date}}. You keep access until then.",
+    "cancel": "Cancel at period end",
+    "undo": "Keep my plan",
+    "confirmTitle": "Cancel at the end of this period?",
+    "confirmBody": "Your {{plan}} plan stays active until {{date}}. You keep full access until then, and nothing is refunded. You can undo this before that date.",
+    "confirm": "Cancel at period end",
+    "keep": "Keep my plan",
+    "doneCancel": "Your plan will end at the period end.",
+    "doneUndo": "Your plan will continue.",
+    "failed": "Could not change the plan. Please try again."
   }
 }

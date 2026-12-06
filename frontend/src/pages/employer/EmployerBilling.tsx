@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { CancelAtPeriodEnd } from "@/components/billing/CancelAtPeriodEnd";
 
 function UsageBar({ used, limit, label, isAr }: { used: number; limit: number; label: string; isAr: boolean }) {
   const unlimited = !limit;
@@ -153,6 +154,8 @@ export default function EmployerBilling() {
         />
 
         <PlanUsagePanel subject="company" />
+
+        <CancelAtPeriodEnd scope="company" />
 
         {/* Current plan */}
         <div className="surface-card p-6 mb-6">

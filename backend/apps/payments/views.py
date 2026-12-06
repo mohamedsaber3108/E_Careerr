@@ -190,6 +190,74 @@ class AddonPurchaseView(APIView):
                         status=status.HTTP_201_CREATED)
 
 
+def _subscription_subject(request):
+    """('user'|'company', id) the caller may manage, or a refusal Response."""
+    scope = request.query_params.get("scope") or (request.data.get("scope") if hasattr(request.data, "get") else "")
+    if scope == "company":
+        from .billing_access import billing_company
+
+        company = billing_company(request.user)
+        if company is None:
+            return Response({"success": False, "message": "Only a company owner or admin can manage the company plan.",
+                             "errors": {"code": "company_billing_required"}}, status=status.HTTP_403_FORBIDDEN)
+        return ("company", str(company.pk))
+    return ("user", str(request.user.pk))
+
+
+def _live_subscription(subject):
+    from .models import Subscription
+
+    return (Subscription.objects.filter(subject_type=subject[0], subject_id=subject[1],
+                                        status__in=[Subscription.Status.ACTIVE, Subscription.Status.TRIAL,
+                                                    Subscription.Status.PAST_DUE],
+                                        current_period_end__isnull=False, current_period_end__gt=timezone.now())
+            .select_related("plan").order_by("-current_period_start").first())
+
+
+def _subscription_data(sub) -> dict:
+    return {"uuid": str(sub.uuid), "plan": sub.plan.slug, "plan_name_en": sub.plan.name_en,
+            "plan_name_ar": sub.plan.name_ar, "status": sub.status,
+            "current_period_end": sub.current_period_end, "cancel_at_period_end": sub.cancel_at_period_end}
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def subscription_cancel_at_period_end(request):
+    """GET the caller's live subscription; POST {cancel: true|false, scope?: "company"} to cancel at period end or
+    undo it. Access continues until `current_period_end`; nothing is refunded and no money moves.
+
+    Personal plans: the user themselves. Company plans (scope=company): the company's owner or admin only.
+    Idempotent: asking for the state it already has changes nothing and writes no audit row.
+    """
+    subject = _subscription_subject(request)
+    if isinstance(subject, Response):
+        return subject
+    sub = _live_subscription(subject)
+    if sub is None:
+        return Response({"success": False, "message": "There is no active subscription with a period end.",
+                         "errors": {"code": "no_active_subscription"}}, status=status.HTTP_409_CONFLICT)
+    if request.method == "GET":
+        return Response({"success": True, "data": _subscription_data(sub)})
+    raw = request.data.get("cancel") if hasattr(request.data, "get") else None
+    if not isinstance(raw, bool):
+        return Response({"success": False, "message": "cancel must be true or false.",
+                         "errors": {"code": "bad_request"}}, status=status.HTTP_400_BAD_REQUEST)
+    if sub.cancel_at_period_end != raw:
+        from django.db import transaction
+
+        from .models import FinancialAuditLog, Subscription
+
+        with transaction.atomic():
+            Subscription.objects.filter(pk=sub.pk).update(cancel_at_period_end=raw, updated_at=timezone.now())
+            FinancialAuditLog.objects.create(
+                actor=request.user, action="subscription.cancel_at_period_end" if raw else "subscription.cancel_undone",
+                entity_type="Subscription", entity_ref=str(sub.uuid),
+                before={"cancel_at_period_end": not raw}, after={"cancel_at_period_end": raw},
+                context={"subject": f"{subject[0]}:{subject[1]}", "period_end": sub.current_period_end.isoformat()})
+        sub.refresh_from_db()
+    return Response({"success": True, "data": _subscription_data(sub)})
+
+
 class OrderStatusView(generics.RetrieveAPIView):
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
