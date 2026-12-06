@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
@@ -13,12 +14,12 @@ import Page from "../CodingPractice";
 describe("CodingPractice signed out", () => {
   it("redirects to /login once, without a render loop", () => {
     render(
-      <ThemeProvider><MemoryRouter initialEntries={["/app/coding-practice"]}>
+      <QueryClientProvider client={new QueryClient()}><ThemeProvider><MemoryRouter initialEntries={["/app/coding-practice"]}>
         <Routes>
           <Route path="/app/coding-practice" element={<Page />} />
           <Route path="/login" element={<div>login screen</div>} />
         </Routes>
-      </MemoryRouter></ThemeProvider>,
+      </MemoryRouter></ThemeProvider></QueryClientProvider>,
     );
     expect(screen.getByText("login screen")).toBeTruthy();
   });
