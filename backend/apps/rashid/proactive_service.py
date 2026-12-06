@@ -202,7 +202,10 @@ class ProactiveRashidService:
         # Build user context
         try:
             career_brain = user.career_brain
-            user_context = career_brain.to_prompt_context(max_tokens=300)
+            from apps.intelligence.pii import redact_pii
+
+            # This text is CV-derived and goes to an outside model (CAR-017).
+            user_context = redact_pii(career_brain.to_prompt_context(max_tokens=300))
         except Exception:
             user_context = "لا توجد معلومات مفصلة عن المستخدم."
         

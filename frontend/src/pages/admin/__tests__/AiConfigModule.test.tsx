@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   updateAiCredential: vi.fn(),
   setAiEnabled: vi.fn(),
   testAiCredential: vi.fn(),
+  testAiRoutes: vi.fn(),
   deleteAiCredential: vi.fn(),
   deleteAiRoute: vi.fn(),
   saveAiRoute: vi.fn(),
@@ -116,6 +117,25 @@ describe("AiConfigModule", () => {
     fireEvent.change(reason, { target: { value: "go live" } });
     fireEvent.click(confirm);
     await waitFor(() => expect(mocks.setAiEnabled).toHaveBeenCalledWith(true, "go live"));
+  });
+
+  it("tests every task route and shows latency and result per task", async () => {
+    mocks.getAiConfig.mockResolvedValue(cfg({
+      routes: [{ id: 5, task: "chat", credential_id: 1, model_id: "m1", is_active: true, fallback_route_id: null }],
+    }));
+    mocks.testAiRoutes.mockResolvedValue({ results: [
+      { route_id: 5, task: "chat", provider: "openai_compat", model: "m1", fallback: "m2", ok: true, latency_ms: 120, error: "" },
+      { route_id: 6, task: "fast", provider: "openai_compat", model: "m3", fallback: "", ok: false, latency_ms: 40, error: "Provider answered 401" },
+      { route_id: 7, task: "chat", provider: "openai_compat", model: "v", fallback: "", ok: null, latency_ms: 0, error: "" },
+    ] });
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Test every task route" }));
+    const box = await screen.findByTestId("route-tests");
+    await waitFor(() => expect(box).toHaveTextContent("120 ms"));
+    expect(box).toHaveTextContent("works");
+    expect(box).toHaveTextContent("Provider answered 401");
+    expect(box).toHaveTextContent("not testable here");
+    expect(document.body.innerHTML).not.toMatch(/sk-/);
   });
 
   it("shows permission denied for a 403", async () => {

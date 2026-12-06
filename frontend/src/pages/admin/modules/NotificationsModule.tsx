@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listNotifications, notificationAction, type AdminNotification } from "@/services/adminPlane";
-import { ReasonDialog, StateBox, useIsAr, when } from "./common";
+import { ReasonDialog, StateBox, useIsAr, when, word } from "./common";
 
 const SEVERITY_CLASS: Record<string, string> = {
   critical: "bg-destructive text-destructive-foreground",
@@ -49,9 +49,9 @@ export default function NotificationsModule() {
           {rows.map((n) => (
             <li key={n.id} className="rounded-lg border p-4 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className={SEVERITY_CLASS[n.severity]}>{n.severity}</Badge>
-                <Badge variant="outline">{n.category}</Badge>
-                <Badge variant="outline">{n.status}</Badge>
+                <Badge className={SEVERITY_CLASS[n.severity]}>{word(n.severity, isAr)}</Badge>
+                <Badge variant="outline">{word(n.category, isAr)}</Badge>
+                <Badge variant="outline">{word(n.status, isAr)}</Badge>
                 <span className="font-medium">{n.title}</span>
                 {n.count > 1 && <span className="text-xs text-muted-foreground">×{n.count}</span>}
               </div>

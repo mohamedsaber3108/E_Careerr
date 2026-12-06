@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.core.flags import FeatureEnabled
+from apps.payments.entitlements import RequiresMinLevel
 
 from .models import OnboardingProgress
 from . import onboarding_service
@@ -83,7 +84,7 @@ def onboarding_wizard_goals(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, WizardEnabled])
+@permission_classes([IsAuthenticated, WizardEnabled, RequiresMinLevel("career_report", "basic")])
 def onboarding_report(request):
     """GET /api/v1/career/onboarding/report/ - strengths, gaps and up to 10 direct-apply jobs."""
     return Response({'success': True, 'data': onboarding_service.build_report(request.user)})

@@ -15,8 +15,10 @@ from apps.jobs.serializers import (
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
 from apps.jobs.filters import JobFilter
+from apps.payments.entitlements import RequiresFeatureFor
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
+from apps.core.flags import FeatureEnabled
 from apps.core.pagination import StandardPagination
 from apps.events.emitter import emit
 from apps.events.types import (
@@ -121,7 +123,7 @@ class JobUnsaveView(APIView):
 class JobAskRashidView(APIView):
     """GET /api/v1/jobs/<slug>/ask-rashid/ — Get Rashid's analysis of this job (Phase 2B integration)."""
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("rashid")]
     
     def get(self, request, slug):
         try:
@@ -190,7 +192,7 @@ class CompanyListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -217,7 +219,7 @@ class CompanyDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -638,21 +640,43 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
             {"success": True, "data": serializer.data, "message": "", "errors": None}
         )
 
+    def perform_update(self, serializer):
+        # P01: staff job edits leave an audit row with target job:<id> (read by the console's History tab).
+        from apps.core.audit import record
+
+        before = {"status": serializer.instance.status}
+        super().perform_update(serializer)
+        record(request=self.request, action="job.update", target=f"job:{serializer.instance.pk}",
+               status_code=200, before=before,
+               after={"status": serializer.instance.status, "fields": sorted(self.request.data.keys())})
+
     def destroy(self, request, *args, **kwargs):
+        from apps.core.audit import record
+
         instance = self.get_object()
+        before = {"status": instance.status}
         instance.status = "archived"
         instance.quality_state = "archived"
         instance.save(update_fields=["status", "quality_state"])
+        record(request=request, action="job.archive", target=f"job:{instance.pk}", status_code=200,
+               before=before, after={"status": "archived"})
         return Response(
             {"success": True, "data": None, "message": "Job archived.", "errors": None}
         )
+
+
+def _assisted_apply_spec(request):
+    data = request.data if hasattr(request.data, "get") else {}
+    return [("assisted_apply", 1)] if data.get("channel") == "assisted" else []
 
 
 @extend_schema(tags=["Jobs"])
 class JobApplyView(APIView):
     """POST /api/v1/jobs/<slug>/apply/ — Track the apply click; return where Apply goes (verified employer URL first)."""
 
-    permission_classes = [AllowAny]
+    # Spec 06 req 3.2: the assisted (extension) channel counts against the plan's assisted_apply
+    # limit. Inert while entitlement enforcement is off; plain external clicks are never counted.
+    permission_classes = [AllowAny, RequiresFeatureFor(_assisted_apply_spec)]
 
     def post(self, request, slug):
         try:
@@ -976,11 +1000,13 @@ class JobSubmitApplicationView(APIView):
         )
 
 
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+from apps.payments.entitlements import RequiresFeature
 from django.shortcuts import get_object_or_404
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated, RequiresFeature("match_explanation", cost=0)])
 def match_explanation(request, job_id):
     """Explain why this job matches the user (F4)"""
     job = get_object_or_404(Job, id=job_id)

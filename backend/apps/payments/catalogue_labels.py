@@ -48,10 +48,10 @@ NEW_FEATURES = {
     "semantic_search": ("bool", "none", "Semantic search", "البحث الدلالي"),
     "companies_directory": ("bool", "none", "Companies directory", "دليل الشركات"),
     "cover_letters": ("limit", "month", "Cover letters", "خطابات التقديم"),
-    "resume_builder": ("limit", "none", "Resume builder", "منشئ السيرة الذاتية"),
+    "resume_builder": ("bool", "none", "Resume builder", "منشئ السيرة الذاتية"),
     "ats_score": ("limit", "month", "ATS score check", "فحص درجة التوافق مع أنظمة التتبع"),
     "career_brain": ("enum", "none", "Career brain", "العقل المهني"),
-    "career_goals": ("bool", "none", "Career goals and learning plan", "الأهداف المهنية وخطة التعلم"),
+    "career_goals": ("limit", "none", "Career goals and learning plan", "الأهداف المهنية وخطة التعلم"),
     "rashid_assistant": ("bool", "none", "Rashid assistant", "المساعد رشيد"),
     "notification_center": ("bool", "none", "Notification center", "مركز الإشعارات"),
     "portfolio_analysis": ("limit", "month", "Portfolio analysis", "تحليل الأعمال والمشاريع"),
@@ -67,4 +67,5 @@ PLANNED_NOTES = {
     "priority_support": "Planned: needs an owner decision (what support, who answers).",
 }
 
+LABELS_AR["urgent_badge"] = "شارة وظيفة عاجلة"
 LABELS_AR.update({key: spec[3] for key, spec in NEW_FEATURES.items()})

@@ -58,13 +58,17 @@ export function StateBox({
 
 /** Asks for the reason every audited write needs, then runs the action. */
 export function ReasonDialog({
-  open, title, confirmLabel, onClose, onConfirm, effect,
+  open, title, confirmLabel, onClose, onConfirm, effect, children, blocked,
 }: {
   open: boolean;
   title: string;
   confirmLabel: string;
   /** One sentence that says what will happen, shown above the reason box. */
   effect?: string;
+  /** Extra content shown above the reason box (for example a margin table). */
+  children?: ReactNode;
+  /** When set, confirm is disabled and this text is shown as the reason. */
+  blocked?: string | null;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }) {
@@ -97,6 +101,8 @@ export function ReasonDialog({
             {isAr ? "السبب مطلوب ويُسجَّل في سجل التدقيق." : "A reason is required and is saved in the audit log."}
           </DialogDescription>
         </DialogHeader>
+        {children}
+        {blocked && <p role="alert" className="text-sm text-destructive">{blocked}</p>}
         <Textarea
           aria-label={isAr ? "السبب" : "Reason"}
           value={reason}
@@ -106,13 +112,57 @@ export function ReasonDialog({
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{isAr ? "إلغاء" : "Cancel"}</Button>
-          <Button onClick={submit} disabled={busy || reason.trim().length < 3}>{confirmLabel}</Button>
+          <Button onClick={submit} disabled={busy || !!blocked || reason.trim().length < 3}>{confirmLabel}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-export function when(iso: string | null | undefined): string {
-  return iso ? new Date(iso).toLocaleString() : "—";
+/** Locale of the language the staff user chose (the page's lang attribute), not the browser's. */
+export function uiLocale(isAr?: boolean): string {
+  const ar = isAr ?? (typeof document !== "undefined" && document.documentElement.lang === "ar");
+  return ar ? "ar-EG" : "en-GB";
+}
+
+export function when(iso: string | null | undefined, isAr?: boolean): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString(uiLocale(isAr));
+}
+
+export function whenDate(iso: string | null | undefined, isAr?: boolean): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString(uiLocale(isAr));
+}
+
+export function num(n: number | null | undefined, isAr?: boolean): string {
+  return n === null || n === undefined ? "—" : n.toLocaleString(uiLocale(isAr));
+}
+
+/** Console badge and header words in both languages; unknown codes are shown as they are. */
+const WORDS: Record<string, [string, string]> = {
+  pending: ["Pending", "قيد المراجعة"], verified: ["Verified", "موثّقة"], rejected: ["Rejected", "مرفوضة"],
+  not_requested: ["Not requested", "لم يُطلب"], active: ["Active", "نشطة"], archived: ["Archived", "مؤرشفة"],
+  suspended: ["Suspended", "معلّقة"], expired: ["Expired", "منتهية"], all: ["All", "الكل"],
+  info: ["Info", "معلومة"], warning: ["Warning", "تحذير"], critical: ["Critical", "حرج"], error: ["Error", "خطأ"],
+  high: ["High", "عالٍ"], medium: ["Medium", "متوسط"], low: ["Low", "منخفض"],
+  open: ["Open", "مفتوح"], resolved: ["Resolved", "تم الحل"], acknowledged: ["Acknowledged", "تم الاطلاع"],
+  allowed: ["Allowed", "مسموح"], denied: ["Denied", "مرفوض"],
+  email: ["Email", "البريد الإلكتروني"], mfa: ["MFA", "التحقق الثنائي"], status: ["Status", "الحالة"],
+  severity: ["Severity", "الخطورة"], category: ["Category", "الفئة"], role: ["Role", "الدور"],
+  state: ["State", "الحالة"], jobseeker: ["Job seeker", "باحث عن عمل"], employer: ["Employer", "صاحب عمل"],
+  admin: ["Admin", "مشرف"], paused: ["Paused", "متوقف"], degraded: ["Degraded", "متدهور"],
+  broken: ["Broken", "معطّل"], draft: ["Draft", "مسودة"], retired: ["Retired", "متقاعد"],
+  failed: ["Failed", "فشل"], completed: ["Completed", "مكتمل"], ready: ["Ready", "جاهز"],
+  running: ["Running", "قيد التشغيل"], approved: ["Approved", "تمت الموافقة"],
+  production: ["Production", "الإنتاج"], development: ["Development", "التطوير"], staging: ["Staging", "التجريبية"],
+  needs_attention: ["Needs attention", "يحتاج انتباهاً"], unknown: ["Unknown", "غير معروف"],
+};
+
+export function word(code: string | null | undefined, isAr: boolean): string {
+  if (!code) return "—";
+  const w = WORDS[String(code).toLowerCase()];
+  return w ? (isAr ? w[1] : w[0]) : String(code);
 }

@@ -17,6 +17,7 @@ from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import generics, serializers
@@ -156,6 +157,10 @@ class AuditEventListView(generics.ListAPIView):
             qs = qs.filter(result=params["result"])
         if params.get("action"):
             qs = qs.filter(action__icontains=params["action"])
+        if params.get("target"):  # P01: exact target such as company:<id> or job:<id>
+            t = params["target"][:300]  # a target can hold several tokens: "employer_profile:3 company:5"
+            qs = qs.filter(Q(target=t) | Q(target__startswith=t + " ") | Q(target__endswith=" " + t)
+                           | Q(target__contains=" " + t + " "))
         start = end = None
         if params.get("from"):
             start, _ = self._bound(params["from"], "from")

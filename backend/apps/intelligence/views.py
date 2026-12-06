@@ -38,7 +38,10 @@ def chat_with_rashid(request):
 
         loop = asyncio.new_event_loop()
         try:
-            result = loop.run_until_complete(agent.run(message, deps=deps))
+            # A pasted CV must not reach the model with contact data or ID numbers (CAR-017).
+            from .pii import redact_pii
+
+            result = loop.run_until_complete(agent.run(redact_pii(message), deps=deps))
         finally:
             loop.close()
 

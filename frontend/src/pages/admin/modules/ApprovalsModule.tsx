@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { decideApproval, listApprovals, type Approval } from "@/services/adminPlane";
-import { ReasonDialog, StateBox, useIsAr, when } from "./common";
+import { ReasonDialog, StateBox, useIsAr, when, word } from "./common";
 
 export default function ApprovalsModule() {
   const isAr = useIsAr();
@@ -45,7 +45,7 @@ export default function ApprovalsModule() {
             <li key={a.id} className="rounded-lg border p-4 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={a.risk === "high" ? "destructive" : "outline"}>{a.risk}</Badge>
-                <Badge variant="outline">{a.status}</Badge>
+                <Badge variant="outline">{word(a.status, isAr)}</Badge>
                 <span className="font-medium">{a.summary}</span>
               </div>
               <p className="text-xs text-muted-foreground">

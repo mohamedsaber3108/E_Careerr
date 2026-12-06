@@ -524,10 +524,17 @@ def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
 
 
 _admin_agent: Agent[AdminDeps, str] | None = None
+_admin_fingerprint = ""
 
 
 def get_admin_agent() -> Agent[AdminDeps, str]:
-    global _admin_agent
-    if _admin_agent is None:
+    """The admin agent. It is rebuilt when the admin changes the fast route, so no redeploy is needed."""
+    global _admin_agent, _admin_fingerprint
+    from .gateway import agent_model, budget
+
+    budget.check("agent")
+    fp = agent_model.fingerprint("fast")
+    if _admin_agent is None or fp != _admin_fingerprint:
         _admin_agent = create_admin_agent()
+        _admin_fingerprint = fp
     return _admin_agent

@@ -42,6 +42,14 @@ def run_synthetic_checks():
             detail={'expected_status': check['expected_status']},
         )
         summary[name] = passed
+        if not passed:
+            from . import incidents
+
+            incidents.auto_open_from_check(name, url, status, check['expected_status'], error or '')
+        elif previous is False:
+            from . import incidents
+
+            incidents.resolve_for_key(f"synthetic:{name}"[:200], 'Check passes again')
         if previous is True and not passed:
             synthetic.notify_ops(
                 f"Synthetic check FAILED: {name} ({url}) got {status}, "
@@ -49,6 +57,14 @@ def run_synthetic_checks():
         elif previous is False and passed:
             synthetic.notify_ops(f"Synthetic check RECOVERED: {name} ({url})")
     return summary
+
+
+@shared_task(name='apps.monitoring.tasks.sweep_incidents')
+def sweep_incidents():
+    """Open an incident for every open critical admin alert. No-op while incident_center is off."""
+    from . import incidents
+
+    return {'touched': incidents.sweep_critical_alerts()}
 
 
 @shared_task(name='apps.monitoring.tasks.send_security_summary')

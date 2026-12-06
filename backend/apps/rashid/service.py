@@ -370,9 +370,13 @@ class RashidService:
     def _invoke_bedrock(self, system_prompt, messages, user=None):
         """Invoke Bedrock via the pydantic-ai tool-calling agent, falling
         back to raw invoke_model if the agent layer is unavailable."""
+        # CV text pasted into the chat must not reach an outside model with contact data or ID numbers (CAR-017).
+        from apps.intelligence.pii import redact_pii
+
+        messages = [{**m, "content": redact_pii(m["content"])} for m in messages]
         if not self._agent_supports_route():
-            # The admin chose a provider the tool-calling agent cannot run on yet, so the
-            # plain gateway call serves the reply on the admin's route (spec 05 task 1).
+            # A provider the tool-calling agent cannot run on: the plain gateway call serves the reply
+            # on the admin's route.
             return self._invoke_bedrock_raw(system_prompt, messages, user)
         try:
             return self._invoke_via_agent(system_prompt, messages, user)
@@ -385,13 +389,14 @@ class RashidService:
 
     @staticmethod
     def _agent_supports_route():
-        """True unless the admin's gateway route for chat is a provider other than Bedrock."""
+        """True when the agent can run on the admin's chat route: Bedrock, Anthropic, OpenAI-compatible, Google."""
         from apps.intelligence import gateway
+        from apps.intelligence.gateway.http_agent_model import supports
 
         if not gateway.enabled():
             return True
         route = gateway.resolve("chat")
-        return route is None or route.provider == "bedrock"
+        return route is None or route.provider == "bedrock" or supports(route.provider)
 
     def _invoke_via_agent(self, system_prompt, messages, user=None):
         """Call the pydantic-ai Rashid agent with tool-calling support."""

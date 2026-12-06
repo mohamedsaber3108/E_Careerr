@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from drf_spectacular.utils import extend_schema
 
+from apps.payments.entitlements import RequiresMinLevel
 from apps.skills.graph import SkillGraph
 
 logger = logging.getLogger(__name__)
@@ -37,7 +38,7 @@ class RelatedSkillsView(APIView):
 class SkillPathView(APIView):
     """GET /api/v1/graph/skills/<id>/path/<to_id>/ — Get paths between skills."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, RequiresMinLevel("career_graph", "basic")]
     
     def get(self, request, skill_id, to_skill_id, *args, **kwargs):
         """Get paths between two skills."""
@@ -113,7 +114,7 @@ class OccupationSkillsView(APIView):
 class CareerPathsView(APIView):
     """GET /api/v1/graph/occupations/<id>/career-paths/ — Get career paths."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, RequiresMinLevel("career_graph", "basic")]
     
     def get(self, request, occupation_id, *args, **kwargs):
         """Get all career paths from an occupation."""

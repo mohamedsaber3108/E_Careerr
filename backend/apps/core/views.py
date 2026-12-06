@@ -664,7 +664,7 @@ def public_plans(request):
 
 
 # Switches a visitor may read. Only keys listed here are ever exposed; a key with no row is OFF.
-PUBLIC_SWITCHES = ("government_audience",)
+PUBLIC_SWITCHES = ("government_audience", "redirects_manager")
 
 
 @api_view(['GET'])

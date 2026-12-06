@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
+import { track } from "@/lib/track";
 
 /** Body of a 402 `upgrade_required` answer (apps/payments/entitlements.py). */
 export interface UpgradeInfo {
@@ -42,7 +43,11 @@ export function UpgradePrompt() {
   const [info, setInfo] = useState<UpgradeInfo | null>(null);
 
   useEffect(() => {
-    const on = (e: Event) => setInfo((e as CustomEvent<UpgradeInfo>).detail);
+    const on = (e: Event) => {
+      const detail = (e as CustomEvent<UpgradeInfo>).detail;
+      setInfo(detail);
+      if (detail?.feature) track("upgrade_viewed", { feature: detail.feature, reason: detail.reason });
+    };
     window.addEventListener("entitlement:upgrade", on);
     return () => window.removeEventListener("entitlement:upgrade", on);
   }, []);

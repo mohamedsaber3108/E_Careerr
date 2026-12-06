@@ -240,3 +240,25 @@ def _update_batch_counters(success: bool):
         batch.save()
     except Exception as exc:
         logger.warning(f"Failed to update batch counters: {exc}")
+
+
+@shared_task(name='apps.notifications.tasks.run_campaign_send')
+def run_campaign_send(send_id: int) -> dict:
+    """Send the pending deliveries of one campaign (spec 08 task 5). No-op while `campaigns` is off."""
+    from . import campaigns
+
+    return campaigns.run_send(send_id)
+
+
+@shared_task(name='apps.notifications.tasks.resume_campaign_sends')
+def resume_campaign_sends() -> int:
+    """Hourly: continue running campaigns whose deliveries waited for quiet hours or mail room."""
+    from . import campaigns
+    from .models import CampaignSend
+
+    if not campaigns.enabled():
+        return 0
+    ids = list(CampaignSend.objects.filter(status="running").values_list("pk", flat=True))
+    for pk in ids:
+        run_campaign_send.delay(pk)
+    return len(ids)

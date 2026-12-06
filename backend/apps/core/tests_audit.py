@@ -181,3 +181,14 @@ def test_date_filter_rejects_bad_input():
     assert admin.get("/api/v1/admin-api/audit/?from=yesterday").status_code == 400
     assert admin.get("/api/v1/admin-api/audit/?to=2026-02-30").status_code == 400
     assert admin.get("/api/v1/admin-api/audit/?from=2026-11-20&to=2026-11-10").status_code == 400
+
+
+@pytest.mark.django_db
+def test_target_filter_matches_one_token_exactly():
+    record(action="a.one", target="company:5", result="allowed")
+    record(action="a.two", target="employer_profile:3 company:5", result="allowed")
+    record(action="a.three", target="company:55", result="allowed")
+    record(action="a.four", target="job:5", result="allowed")
+    admin = _client(_user("adm03-tg@example.test", role="admin"))
+    assert _actions(admin, "?target=company:5") == {"a.one", "a.two"}
+    assert _actions(admin, "?target=job:5") == {"a.four"}

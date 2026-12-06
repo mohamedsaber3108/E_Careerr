@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const mocks = vi.hoisted(() => ({ lang: "ar" as "en" | "ar" }));
 vi.mock("@/hooks/use-theme", () => ({
@@ -71,7 +72,7 @@ describe("legacy tab modules i18n", () => {
 
   it("Jobs module search placeholder is Arabic in ar", () => {
     mocks.lang = "ar";
-    render(<JobsModule />);
+    render(<QueryClientProvider client={new QueryClient()}><JobsModule /></QueryClientProvider>);
     expect(screen.getByPlaceholderText("ابحث في الوظائف...")).toBeInTheDocument();
   });
 });

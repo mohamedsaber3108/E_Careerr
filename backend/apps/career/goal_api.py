@@ -13,6 +13,7 @@ from rest_framework import status, generics
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
 from apps.career.models import CareerGoal, CareerGoalAction
@@ -35,7 +36,7 @@ class CareerGoalListCreateView(APIView):
     List and create career goals.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def get(self, request):
         """List all goals for the current user."""
@@ -69,7 +70,7 @@ class CareerGoalDetailView(APIView):
     Retrieve, update, or delete a specific career goal.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def get_object(self, pk: str, user) -> Optional[CareerGoal]:
         """Get goal by ID, ensuring ownership."""
@@ -155,7 +156,7 @@ class CareerGoalActionListCreateView(APIView):
     List and create actions for a specific goal.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def get_goal(self, goal_id: str, user) -> Optional[CareerGoal]:
         """Get goal by ID, ensuring ownership."""
@@ -210,7 +211,7 @@ class CareerGoalActionDetailView(APIView):
     Retrieve, update, or delete a specific action.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def get_goal(self, goal_id: str, user) -> Optional[CareerGoal]:
         """Get goal by ID, ensuring ownership."""
@@ -330,7 +331,7 @@ class CareerGoalMilestoneView(APIView):
     Add a milestone to a goal.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def post(self, request, goal_id):
         """Add a new milestone to a goal."""
@@ -378,7 +379,7 @@ class CareerGoalCompleteMilestoneView(APIView):
     Mark a milestone as completed.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def post(self, request, goal_id, milestone_id):
         """Mark a milestone as completed."""
@@ -409,7 +410,7 @@ class CareerGoalProgressView(APIView):
     Get overall progress across all goals.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def get(self, request):
         """Get progress summary for all goals."""
@@ -459,7 +460,7 @@ class CareerGoalAnalyticsView(APIView):
     Get analytics for goal completion patterns.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
     
     def get(self, request):
         """Get goal analytics."""

@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { track } from '@/lib/track';
 import {
   Mic,
   MicOff,
@@ -160,6 +161,7 @@ export default function InterviewPractice() {
       });
       setStep(2);
       setCurrentQuestionIndex(0);
+      track('interview_started', { mode });
       // Read first question aloud in voice mode
       if (mode === 'voice' && data.current_question?.question && 'speechSynthesis' in window) {
         const utter = new SpeechSynthesisUtterance(data.current_question.question);

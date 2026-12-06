@@ -8,7 +8,7 @@ export type VerificationDecision = "approve" | "reject" | "revoke";
 export interface CompanyVerification {
   id: number;
   state: "pending" | "verified" | "rejected" | "not_requested";
-  company: { uuid: string; name: string; domain: string; website: string; is_active: boolean };
+  company: { id?: number; uuid: string; name: string; domain: string; website: string; is_active: boolean };
   employer: { user_id: number; email: string; job_title: string };
   /** null when the company has no domain on file */
   domain_email_match: boolean | null;

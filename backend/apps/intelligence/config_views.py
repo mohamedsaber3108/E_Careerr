@@ -7,6 +7,7 @@ POST   /admin-api/ai-config/credentials/        {provider, label, base_url?, api
 PUT    /admin-api/ai-config/credentials/<id>/   same fields, all optional; api_key REPLACES the stored key
 DELETE /admin-api/ai-config/credentials/<id>/   {reason}
 POST   /admin-api/ai-config/credentials/test/   {credential_id | provider+api_key+base_url, model_id}
+POST   /admin-api/ai-config/credentials/test/   {routes: true} or {task}: live check per task route (latency, result)
 POST   /admin-api/ai-config/routes/             {task, credential_id, model_id, ..., is_active, reason}
 PUT    /admin-api/ai-config/routes/<id>/        partial
 DELETE /admin-api/ai-config/routes/<id>/        {reason}
@@ -282,6 +283,16 @@ class AICredentialTestView(APIView):
 
     def post(self, request):
         body = _body(request)
+        if body.get("routes") or body.get("task"):  # "test the key" for every active task route
+            task = str(body.get("task") or "")
+            if task and task not in TASKS:
+                return _fail("task is not valid.", "bad_task", status.HTTP_400_BAD_REQUEST, "task")
+            results = gateway.test_routes(task)
+            from apps.core.audit import record
+
+            record(request=request, action="ai.route.test", target=f"ai-routes:{task or 'all'}", result="allowed",
+                   status_code=200, reason=f"ok={sum(1 for r in results if r['ok'])}/{len(results)}"[:500])
+            return _ok({"results": results})
         model = str(body.get("model_id") or "").strip()
         if not model:
             return _fail("model_id is required.", "bad_model", status.HTTP_400_BAD_REQUEST, "model_id")

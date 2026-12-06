@@ -21,7 +21,7 @@ from apps.core.models import AdminNotification
 from apps.core.role_views import _ok
 
 SYNTHETIC_ROWS = 20
-RANK = {"healthy": 0, "warning": 1, "error": 2}
+RANK = {"healthy": 0, "not_configured": 0, "warning": 1, "error": 2}
 
 
 def _live_checks(request) -> list:
@@ -63,7 +63,9 @@ class SystemHealthSummaryView(APIView):
     permission_classes = [rbac.HasAdminPermission("system.health")]
 
     def get(self, request):
-        checks = _live_checks(request)
+        from apps.monitoring import health_extra
+
+        checks = _live_checks(request) + health_extra.all_checks()
         synthetic = _synthetic()
         alerts = _alerts()
         worst = max((RANK.get(c.get("status"), 1) for c in checks), default=0)

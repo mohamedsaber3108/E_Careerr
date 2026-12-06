@@ -320,11 +320,17 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
 
 
 _rashid_agent: Agent[PlatformDeps, str] | None = None
+_rashid_fingerprint = ""
 
 
 def get_rashid_agent() -> Agent[PlatformDeps, str]:
-    """Get or create the singleton Rashid agent."""
-    global _rashid_agent
-    if _rashid_agent is None:
+    """The Rashid agent. It is rebuilt when the admin changes the chat route, so no redeploy is needed."""
+    global _rashid_agent, _rashid_fingerprint
+    from apps.intelligence.gateway import agent_model, budget
+
+    budget.check("rashid_agent")  # a used-up budget stops a cached agent too
+    fp = agent_model.fingerprint("chat")
+    if _rashid_agent is None or fp != _rashid_fingerprint:
         _rashid_agent = create_rashid_agent()
+        _rashid_fingerprint = fp
     return _rashid_agent

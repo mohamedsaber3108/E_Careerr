@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from apps.core.models import UUIDModel
 
@@ -242,3 +243,29 @@ def is_blocked_domain(domain: str) -> bool:
         if host == blocked or host.endswith("." + blocked):
             return True
     return False
+
+
+class ApplyLinkSetting(models.Model):
+    """Spec 02 req 1.2 and 2.2: one admin-editable row (pk=1).
+
+    unverified_policy: "label" keeps a job without a verified direct link in lists with no Apply
+    button and an "unverified" label; "hide" removes it from the public lists.
+    resolver_threshold: minimum confidence for the employer-link resolver to accept a match.
+    """
+
+    POLICY_CHOICES = [("label", "Show with an unverified label"), ("hide", "Hide from public lists")]
+    DEFAULT_POLICY = "label"
+    DEFAULT_THRESHOLD = 0.85
+
+    unverified_policy = models.CharField(max_length=10, choices=POLICY_CHOICES, default="label")
+    resolver_threshold = models.FloatField(default=0.85)
+    # 0 = off. When > 0, can_apply_direct also needs apply_url_checked_at within this many hours (spec 02 req 1.1).
+    require_fresh_check_hours = models.PositiveIntegerField(default=0)
+    last_reverify_summary = models.JSONField(default=dict, blank=True)
+    last_reverify_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+
+    class Meta:
+        db_table = "verification_applylinksetting"

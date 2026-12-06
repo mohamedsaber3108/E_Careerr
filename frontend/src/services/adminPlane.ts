@@ -35,7 +35,7 @@ export const notificationSummary = () =>
   );
 export interface SystemHealth {
   overall: "healthy" | "warning" | "error";
-  checks: { name: string; status: "healthy" | "warning" | "error"; message: string }[];
+  checks: { name: string; status: "healthy" | "warning" | "error" | "not_configured"; message: string }[];
   synthetic: {
     enabled: boolean;
     checks: { name: string; passed: boolean; status_code: number; latency_ms: number | null; checked_at: string }[];
@@ -252,6 +252,16 @@ export interface AiTestResult {
   provider: string;
   error: string;
 }
+export interface AiRouteTestResult {
+  route_id: number;
+  task: string;
+  provider: string;
+  model: string;
+  fallback: string;
+  ok: boolean | null; // null: cannot be tested here (voice needs audio)
+  latency_ms: number;
+  error: string;
+}
 export interface AiUsage {
   days: number;
   month_spend_usd: string;
@@ -282,6 +292,9 @@ export const deleteAiCredential = (id: number, reason: string) =>
   apiRequest<{ id: number }>(`${AI}/credentials/${id}/`, { method: "DELETE", body: { reason } });
 export const testAiCredential = (body: Record<string, unknown>) =>
   apiRequest<AiTestResult>(`${AI}/credentials/test/`, { method: "POST", body });
+/** "Test the key" for every active task route (or one): latency and result per route. */
+export const testAiRoutes = (task?: string) =>
+  apiRequest<{ results: AiRouteTestResult[] }>(`${AI}/credentials/test/`, { method: "POST", body: task ? { task } : { routes: true } });
 export const saveAiRoute = (id: number | null, body: Record<string, unknown>) =>
   id
     ? apiRequest<AiRoute>(`${AI}/routes/${id}/`, { method: "PUT", body })
@@ -316,7 +329,7 @@ export interface Segment {
 export interface SegmentField { field: string; ops: string[]; label: string }
 export interface SavedReport {
   id: number; name: string; dashboards: DashboardName[]; days: number; segment_id: number | null;
-  schedule: "none" | "weekly" | "monthly"; recipients: number[]; enabled: boolean;
+  schedule: "none" | "weekly" | "monthly"; formats?: "csv" | "xlsx" | "both"; recipients: number[]; enabled: boolean;
   last_sent_at: string | null; last_status: string;
 }
 export const getDashboard = (name: DashboardName, days: number) =>
@@ -361,3 +374,29 @@ export const saveWinbackDraft = (id: number, body: Pick<WinbackDraft, "subject_e
   apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/`, { method: "PUT", body });
 export const submitWinbackDraft = (id: number) =>
   apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/submit/`, { method: "POST" });
+
+// ── direct apply (spec 02) ───────────────────────────────────────────────
+export interface ApplyLinkPolicy {
+  unverified_policy: "label" | "hide";
+  resolver_threshold: number;
+  require_fresh_check_hours: number;
+  last_reverify: { summary: Record<string, number>; at: string } | null;
+}
+export const getApplyLinkPolicy = () => apiRequest<ApplyLinkPolicy>(`${A}/apply-link-policy/`);
+export const updateApplyLinkPolicy = (
+  body: Partial<Pick<ApplyLinkPolicy, "unverified_policy" | "resolver_threshold" | "require_fresh_check_hours">> & {
+    reason: string;
+  },
+) => apiRequest<ApplyLinkPolicy>(`${A}/apply-link-policy/`, { method: "PUT", body });
+
+export interface DirectApplyMetrics {
+  total_visible: number;
+  verified_direct: number;
+  verified_percent: number;
+  missing_direct_url: number;
+  unverified_direct_url: number;
+  blocked_aggregator_host: number;
+  checked_last_7_days: number;
+  by_source: { source: string; visible: number; verified: number; percent: number }[];
+}
+export const getDirectApplyMetrics = () => apiRequest<DirectApplyMetrics>(`${A}/direct-apply/metrics/`);

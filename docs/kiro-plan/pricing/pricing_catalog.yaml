@@ -5,8 +5,8 @@
 currency: EGP
 vat:
   rate_percent: 14          # owner/accountant to confirm
-  individuals_price_includes_vat: true
-  companies_price_includes_vat: false
+  display_mode: inclusive   # owner order 2026-12-06: inclusive for all plans (this file used to say companies exclusive)
+  audience_override: {individual: inclusive, employer: inclusive}
 
 ai_credit_weights:
   rashid_message: 1
@@ -53,14 +53,16 @@ features:
   - {key: semantic_search, type: bool}
   - {key: companies_directory, type: bool}
   - {key: cover_letters, type: limit, period: month}
-  - {key: resume_builder, type: limit}
+  - {key: resume_builder, type: bool}
   - {key: ats_score, type: limit, period: month}
   - {key: career_brain, type: enum, values: [basic, full]}
-  - {key: career_goals, type: bool}
+  - {key: career_goals, type: limit}
   - {key: rashid_assistant, type: bool}
   - {key: notification_center, type: bool}
   - {key: portfolio_analysis, type: limit, period: month}
   - {key: billing_checkout, type: bool}
+  - {key: urgent_badge, type: limit}   # employer; granted by addon-urgent-badge
+# Plan values for the 11 features above are SUGGESTED (pending owner approval) and live in apps/payments/catalogue_suggested.py.
 # Planned (no code surface of their own yet; kept, not unwired): ai_credits (charged by the AI gateway),
 # cv_profiles, featured_jobs, priority_support. See catalogue_labels.PLANNED_NOTES.
 
@@ -77,14 +79,14 @@ plans:
     prices:
       - {slug: individual-pro-monthly, interval: month, amount: 9900}
       - {slug: individual-pro-yearly, interval: year, amount: 99000}
-    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: 15, coding_practice: 20, interview_practice_text: 20, profile_visibility_boost: 2, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 60, cv_profiles: 5, cv_tailor: 40, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 800, voice_interviews: 4, job_alerts: daily, salary_insights: full, priority_support: false, semantic_search: false, companies_directory: false, cover_letters: 0, resume_builder: 0, ats_score: 0, career_goals: false, rashid_assistant: false, notification_center: false, portfolio_analysis: 0}
+    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: 15, coding_practice: 20, interview_practice_text: 20, profile_visibility_boost: 2, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 60, cv_profiles: 5, cv_tailor: 40, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 800, voice_interviews: 4, job_alerts: daily, salary_insights: full, priority_support: false}
   individual-plus:
     name: {en: Plus, ar: بلس}
     audience: individual
     prices:
       - {slug: individual-plus-monthly, interval: month, amount: 19900}
       - {slug: individual-plus-yearly, interval: year, amount: 199000}
-    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: -1, coding_practice: -1, interview_practice_text: -1, profile_visibility_boost: 8, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 200, cv_profiles: 20, cv_tailor: 150, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 2500, voice_interviews: 12, job_alerts: instant, salary_insights: full, priority_support: true, semantic_search: false, companies_directory: false, cover_letters: 0, resume_builder: 0, ats_score: 0, career_goals: false, rashid_assistant: false, notification_center: false, portfolio_analysis: 0}
+    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: -1, coding_practice: -1, interview_practice_text: -1, profile_visibility_boost: 8, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 200, cv_profiles: 20, cv_tailor: 150, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 2500, voice_interviews: 12, job_alerts: instant, salary_insights: full, priority_support: true}
   employer-free:
     name: {en: Free, ar: مجاني}
     audience: employer

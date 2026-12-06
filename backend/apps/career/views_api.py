@@ -12,6 +12,7 @@ explicitly wrap responses for tests to see the envelope.
 import structlog
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -202,7 +203,7 @@ class UserSkillListView(APIView):
 class LearningListView(APIView):
     """GET / POST / PATCH learning entries."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
 
     def get(self, request):
         entries = CareerLearning.objects.filter(user=request.user)
@@ -296,7 +297,7 @@ class TalentScoreBreakdownView(APIView):
 class InterviewSessionListCreateView(APIView):
     """GET / POST interview sessions."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
 
     def get(self, request):
         sessions = InterviewSession.objects.filter(user=request.user)
@@ -324,7 +325,7 @@ class InterviewSessionListCreateView(APIView):
 class InterviewSessionDetailView(APIView):
     """GET / PATCH a single interview session."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
 
     def get(self, request, pk):
         try:
@@ -364,7 +365,7 @@ class InterviewSessionDetailView(APIView):
 class WrappedGoalListCreateView(APIView):
     """GET / POST career goals with envelope."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
 
     def get(self, request):
         goals = CareerGoal.objects.filter(user=request.user).order_by("-created_at")
@@ -389,7 +390,7 @@ class WrappedGoalListCreateView(APIView):
 class WrappedGoalDetailView(APIView):
     """GET / PATCH / DELETE a career goal with envelope."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
 
     def _get_goal(self, pk, user):
         try:
@@ -418,7 +419,7 @@ class WrappedGoalDetailView(APIView):
 class GoalAddMilestoneView(APIView):
     """POST to add a milestone to a goal."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
 
     def post(self, request, pk):
         try:
@@ -435,7 +436,7 @@ class GoalAddMilestoneView(APIView):
 class GoalCompleteMilestoneView(APIView):
     """POST to complete a milestone (milestone_id from request body)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_goals")]
 
     def post(self, request, pk):
         try:

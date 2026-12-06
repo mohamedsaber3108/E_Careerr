@@ -12,10 +12,10 @@ Run `pytest backend/apps/core/tests_go_live_no_stubs.py -rx` to see the live hit
 | # | File:line | Kind | Verdict | Action |
 |---|---|---|---|---|
 | 1 | `backend/apps/core/admin_api_sources.py:280` | `raise NotImplementedError` in `_Transition.apply` | Template-method base class. Every subclass overrides `apply`. Not reachable. | Mark `apply` as `@abstractmethod` or give the base a real default. Spec 03 owns this file. |
-| 2 | `backend/apps/payments/providers/alexbank_provider.py:182` | `raise AlexBankNotImplemented` (create_payment, live) | Real stub: live bank call not wired. | BLOCKED: needs the bank's API contract and credentials (spec 07). Gateway stays off (`PAYMENTS_ENABLED`). |
-| 3 | `.../alexbank_provider.py:189` | `raise AlexBankNotImplemented` (verify) | Same. | Same. |
-| 4 | `.../alexbank_provider.py:195` | `raise AlexBankNotImplemented` (refund) | Same. | Same. |
-| 5 | `.../alexbank_provider.py:201` | `raise AlexBankNotImplemented` (parse_webhook) | Same. | Same. Needs the callback payload and signature spec. |
+| 2 | `backend/apps/payments/providers/alexbank_provider.py:182` | `raise AlexBankNotImplemented` (create_payment, live) | BLOCKED, not a live stub: live bank call not wired. The provider cannot be selected for a generic checkout (`providers.base.BLOCKED_PROVIDERS`; checkout answers 400 provider_blocked before any order exists). | BLOCKED: needs the bank's API contract and credentials (spec 07). Gateway stays off (`PAYMENTS_ENABLED`). |
+| 3 | `.../alexbank_provider.py:189` | `raise AlexBankNotImplemented` (verify) | BLOCKED, not a live stub (same as row 2). | Same. |
+| 4 | `.../alexbank_provider.py:195` | `raise AlexBankNotImplemented` (refund) | BLOCKED, not a live stub (same as row 2). | Same. |
+| 5 | `.../alexbank_provider.py:201` | `raise AlexBankNotImplemented` (parse_webhook) | BLOCKED, not a live stub (same as row 2). | Same. Needs the callback payload and signature spec. |
 | 6 | `.../alexbank_provider.py:207` | `class AlexBankMockProvider` | Test double. Cannot be selected in production: `get_provider("alexbank_mock")` raises `ProviderError` when `DEBUG` is off, and `startup_checks.assert_no_mock_providers_in_production` rejects `ALEXBANK_ALLOW_MOCK`. | Covered by the passing test `test_mock_payment_provider_refuses_to_run_in_production`. Move the class under a tests-only module when the live provider lands. |
 
 Excluded on purpose (they detect TODO text in user data, they are not stubs): `backend/apps/interviews/coding_service.py`
@@ -24,7 +24,7 @@ The list is `MARKER_DETECTORS` in `go_live.py`.
 
 No TODO, FIXME or "coming soon" text was found in other backend production code.
 
-## Frontend hits (4)
+## Frontend hits (4) - FIXED in P06 (badges removed, gate is strict)
 
 | # | File:line | Text | Action |
 |---|---|---|---|

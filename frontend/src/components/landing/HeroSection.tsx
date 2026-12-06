@@ -5,6 +5,7 @@ import { HeroAssistant } from "@/components/landing/HeroAssistant";
 import { useTheme } from "@/hooks/use-theme";
 import type { LandingData } from "@/hooks/use-landing-data";
 import { honestCount, UNKNOWN } from "@/lib/landing-stats";
+import { useCmsBlocks, cmsText } from "@/components/landing/use-cms-blocks";
 
 /**
  * HeroSection — rebuilt from zero.
@@ -35,6 +36,11 @@ export function HeroSection({ query, setQuery, onSubmit, landing, industryCount 
   const reduced = useReducedMotion();
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
+  // Published CMS block "home/hero" (fields: eyebrow, headline, subtitle). Missing or flag off: built-in text.
+  const cms = useCmsBlocks("home", lang);
+  const cmsEyebrow = cmsText(cms, "hero", "eyebrow");
+  const cmsHeadline = cmsText(cms, "hero", "headline");
+  const cmsSubtitle = cmsText(cms, "hero", "subtitle");
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
 
   const jobs = honestCount(landing?.totalJobs);
@@ -79,7 +85,7 @@ export function HeroSection({ query, setQuery, onSubmit, landing, industryCount 
             transition={{ duration: 0.5, delay: 0.05 }}
           >
             <span className="signal-dot" />
-            {isAr ? "منصة المسار المهني الذكية" : "THE AI CAREER OPERATING SYSTEM"}
+            {cmsEyebrow ?? (isAr ? "منصة المسار المهني الذكية" : "THE AI CAREER OPERATING SYSTEM")}
           </motion.span>
 
           <motion.h1
@@ -88,7 +94,9 @@ export function HeroSection({ query, setQuery, onSubmit, landing, industryCount 
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 82, damping: 18, mass: 1.05, delay: 0.12 }}
           >
-            {isAr ? (
+            {cmsHeadline ? (
+              cmsHeadline
+            ) : isAr ? (
               <>بحث واحد، <span className="serif-accent text-primary">كل الفرص.</span></>
             ) : (
               <>
@@ -107,9 +115,9 @@ export function HeroSection({ query, setQuery, onSubmit, landing, industryCount 
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.3 }}
           >
-            {isAr
+            {cmsSubtitle ?? (isAr
               ? "وظائف موثقة مجمّعة من أفضل المصادر عبر الشرق الأوسط — مع رشيد، مساعدك المهني الذكي، من البحث حتى التوظيف والنمو."
-              : "Verified jobs aggregated from top sources across MENA — plus Rasheed, your AI career coach, from search to hire to growth."}
+              : "Verified jobs aggregated from top sources across MENA — plus Rasheed, your AI career coach, from search to hire to growth.")}
           </motion.p>
 
           {/* Search — the primary action */}

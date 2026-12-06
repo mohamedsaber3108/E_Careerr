@@ -52,7 +52,7 @@ export function CataloguePlanCard({ plan, quoteTo, buyTo }: { plan: CataloguePla
             {plan.prices.length > 0 ? (
               <Link to={buyTo}>{t("pricingCatalogue.choosePlan")}</Link>
             ) : (
-              <Link to={quoteTo}>{t("pricingCatalogue.requestQuote")}</Link>
+              <Link to={quoteTo} aria-label={t("pricingCatalogue.requestQuoteFor", { name })}>{t("pricingCatalogue.requestQuote")}</Link>
             )}
           </Button>
         </div>

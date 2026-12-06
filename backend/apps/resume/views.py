@@ -9,8 +9,11 @@ from django.utils import timezone
 from rest_framework import status, serializers as drf_serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from apps.core.flags import FeatureEnabled
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.payments import entitlements
 
 from .models import (
     ResumeTemplate,
@@ -34,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([AllowAny, FeatureEnabled("resume_builder")])
 def get_resume_templates(request):
     """
     Get available resume templates.
@@ -54,13 +57,16 @@ def get_resume_templates(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
 def resumes_list_create(request):
     """
     GET: Get resumes for the authenticated user.
     POST: Create a new resume.
     """
     if request.method == 'POST':
+        # Standing cap on stored CVs; inert while entitlements_enforced is OFF.
+        entitlements.check_user(request.user, 'cv_profiles', 1,
+                                current=Resume.objects.filter(user=request.user).count())
         return _create_resume(request)
     try:
         resumes = Resume.objects.filter(user=request.user).order_by('-updated_at')
@@ -77,7 +83,7 @@ def resumes_list_create(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
 def get_resume(request, resume_id):
     """
     Get a specific resume by ID.
@@ -150,7 +156,7 @@ def _create_resume(request):
 
 
 @api_view(['PUT'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
 def update_resume(request, resume_id):
     """
     Update a resume.
@@ -207,7 +213,7 @@ def update_resume(request, resume_id):
 
 
 @api_view(['DELETE'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
 def delete_resume(request, resume_id):
     """
     Delete a resume.
@@ -233,7 +239,7 @@ def delete_resume(request, resume_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
 def export_resume(request):
     """
     Export a resume to a specific format. Returns the file directly.
@@ -298,7 +304,7 @@ def export_resume(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
 def profile_sections_list_create(request):
     """
     GET: Get profile sections for the authenticated user.
@@ -350,7 +356,7 @@ def _create_profile_section(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
 def skill_verifications_list_create(request):
     """
     GET: Get skill verifications for the authenticated user.
@@ -406,7 +412,7 @@ def _create_skill_verification(request):
 class ResumeViewSet(APIView):
     """Viewset for Resume model."""
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("resume_builder")]
     
     def get(self, request):
         """Get user resumes."""

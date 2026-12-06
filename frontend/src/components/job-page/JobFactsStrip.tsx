@@ -9,6 +9,7 @@ export interface FactsJob {
   location_type?: string;
   experience_level?: string;
   posted_ago?: string | null;
+  salary_estimate?: { min: number; max: number; currency: string } | null;
 }
 
 /** The salary text, or null. Only a published salary is shown; nothing is estimated here. */
@@ -18,6 +19,13 @@ export function publishedSalary(job: FactsJob): string | null {
     return `${job.salary_min.toLocaleString()}–${job.salary_max.toLocaleString()} ${job.salary_currency ?? ""}`.trim();
   }
   return null;
+}
+
+/** A clearly labelled estimate; only used when no salary is published. */
+export function estimateText(job: FactsJob, label: string): string | null {
+  const e = job.salary_estimate;
+  if (!e) return null;
+  return `${label}: ${e.min.toLocaleString()}–${e.max.toLocaleString()} ${e.currency}`;
 }
 
 interface Props {
@@ -30,7 +38,7 @@ interface Props {
 export function JobFactsStrip({ job, isAr, verifiedLabel }: Props) {
   const t = copyFor(isAr);
   const facts: Array<[string, string]> = [
-    [t.salary, publishedSalary(job) ?? t.salaryNotPublished],
+    [t.salary, publishedSalary(job) ?? estimateText(job, t.salaryEstimate) ?? t.salaryNotPublished],
     [t.location, [job.location, job.location_type].filter(Boolean).join(" · ")],
     [t.level, job.experience_level ?? ""],
     [t.posted, job.posted_ago ?? ""],
@@ -45,6 +53,9 @@ export function JobFactsStrip({ job, isAr, verifiedLabel }: Props) {
           </div>
         ))}
       </dl>
+      {!publishedSalary(job) && job.salary_estimate && (
+        <p className="mt-2 text-caption text-muted-foreground">{t.salaryEstimateNote}</p>
+      )}
       {verifiedLabel && <p className="mt-2 text-caption text-muted-foreground">{verifiedLabel}</p>}
     </section>
   );

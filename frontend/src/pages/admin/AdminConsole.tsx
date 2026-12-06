@@ -1,7 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Bell, ChevronLeft, ChevronRight, ClipboardCheck, Moon, Languages, Search } from "lucide-react";
+import {
+  Activity, BarChart3, Bell, Bot, Briefcase, Building2, ChevronLeft, ChevronRight, ClipboardCheck, CreditCard,
+  Database, FileText, Image, KeyRound, Languages, LayoutGrid, Link2, Moon, Search, ShieldCheck, ToggleLeft, Upload,
+  UserCheck, Users, type LucideIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,9 +15,18 @@ import { useTheme } from "@/hooks/use-theme";
 import { getAdminMe, notificationSummary } from "@/services/adminPlane";
 import { apiRequest } from "@/services/client";
 import { MODULES, visibleModules, type Health } from "./moduleRegistry";
-import { StateBox } from "./modules/common";
+import { StateBox, word } from "./modules/common";
+import CopilotDock from "./modules/CopilotDock";
 
 const SIDEBAR_KEY = "admin-console-collapsed";
+
+/** Icon per module id for the collapsed sidebar; modules without one get the generic grid icon. */
+const ICONS: Record<string, LucideIcon> = {
+  users: Users, companies: Building2, candidates: UserCheck, approvals: ClipboardCheck, notifications: Bell,
+  "system-health": Activity, switches: ToggleLeft, roles: ShieldCheck, ai: KeyRound, "rashid-kb": Bot,
+  "rashid-rules": Bot, pricing: CreditCard, exports: Upload, analytics: BarChart3, sources: Database,
+  cms: FileText, jobs: Briefcase, media: Image, audit: ShieldCheck, redirects: Link2,
+};
 
 /** Admin console shell (spec 01 task 5): sidebar, Ctrl/Cmd+K palette, environment badge, alerts, approvals. */
 export default function AdminConsole() {
@@ -90,7 +103,7 @@ export default function AdminConsole() {
         className={`border-e bg-card transition-[width] duration-sidebar ${collapsed ? "w-14" : "w-60"} shrink-0`}>
         <div className="flex items-center justify-between p-3">
           {!collapsed && <span className="font-semibold">{isAr ? "لوحة الإدارة" : "Admin console"}</span>}
-          <Button size="icon" variant="ghost" aria-label={collapsed ? "Expand" : "Collapse"} onClick={() => setCollapsed(!collapsed)}>
+          <Button size="icon" variant="ghost" aria-label={collapsed ? (isAr ? "توسيع القائمة" : "Expand") : (isAr ? "طي القائمة" : "Collapse")} onClick={() => setCollapsed(!collapsed)}>
             {collapsed ? <ChevronRight className="h-4 w-4 rtl:rotate-180" /> : <ChevronLeft className="h-4 w-4 rtl:rotate-180" />}
           </Button>
         </div>
@@ -98,8 +111,10 @@ export default function AdminConsole() {
           {visible.map((m) => (
             <li key={m.id}>
               <Link to={`/admin/console/${m.id}`} aria-current={m.id === module ? "page" : undefined}
+                title={isAr ? m.labelAr : m.labelEn}
                 className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted ${m.id === module ? "bg-muted font-medium" : ""}`}>
-                {collapsed ? (isAr ? m.labelAr : m.labelEn).slice(0, 1) : isAr ? m.labelAr : m.labelEn}
+                {collapsed ? (() => { const Icon = ICONS[m.id] ?? LayoutGrid; return <Icon className="h-4 w-4 mx-auto" aria-hidden="true" />; })() : null}
+                <span className={collapsed ? "sr-only" : ""}>{isAr ? m.labelAr : m.labelEn}</span>
               </Link>
             </li>
           ))}
@@ -118,7 +133,7 @@ export default function AdminConsole() {
             <Search className="h-4 w-4" /> {isAr ? "بحث" : "Search"} <kbd className="text-xs text-muted-foreground">Ctrl K</kbd>
           </Button>
           <div className="ms-auto flex items-center gap-2">
-            <Badge className={envClass} aria-label="environment">{me.data?.environment}</Badge>
+            <Badge className={envClass} aria-label={isAr ? "البيئة" : "Environment"}>{word(me.data?.environment, isAr)}</Badge>
             {me.data?.permissions.includes("approvals.decide") && (
               <Button size="sm" variant="ghost" onClick={() => navigate("/admin/console/approvals")} aria-label={isAr ? "الموافقات" : "Approvals"}>
                 <ClipboardCheck className="h-4 w-4" />
@@ -131,8 +146,8 @@ export default function AdminConsole() {
                 {!!summary.data?.open && <Badge className="ms-1" variant="destructive">{summary.data.open}</Badge>}
               </Button>
             )}
-            <Button size="icon" variant="ghost" aria-label="theme" onClick={(e) => cycleTheme(e)}><Moon className="h-4 w-4" /></Button>
-            <Button size="icon" variant="ghost" aria-label="language" onClick={toggleLang}><Languages className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label={isAr ? "السمة" : "Theme"} onClick={(e) => cycleTheme(e)}><Moon className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label={isAr ? "اللغة" : "Language"} onClick={toggleLang}><Languages className="h-4 w-4" /></Button>
           </div>
         </header>
         <main className="p-4 lg:p-6">
@@ -147,6 +162,9 @@ export default function AdminConsole() {
           )}
         </main>
       </div>
+      {module !== "copilot" && me.data?.permissions.includes("admin.copilot") && me.data.flags["admin_agent"] === true && (
+        <CopilotDock moduleId={module} />
+      )}
 
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <CommandInput placeholder={isAr ? "اذهب إلى وحدة أو ابحث عن مستخدم…" : "Go to a module or find a user…"} value={term} onValueChange={setTerm} />
