@@ -121,7 +121,8 @@ def test_a_failed_notification_send_can_be_retried():
 
     u = User.objects.create_user(email="idem2@example.test", password=None)
     n = UserNotification.objects.create(user=u, notification_type="system", title="t", message="m")
-    with mock.patch("apps.emails.service.email_service.send_email", side_effect=[(False, None), (True, "id")]) as send:
+    with mock.patch("apps.emails.service.email_service.send_email", side_effect=[(False, None), (True, "id")]) as send, \
+            mock.patch.object(deliver_notification, "apply_async"):
         deliver_notification(n.pk)
         deliver_notification(n.pk)
         deliver_notification(n.pk)

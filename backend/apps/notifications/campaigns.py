@@ -217,7 +217,7 @@ def deliver_one(delivery_id: int, now=None) -> str:
         d.save(update_fields=["status", "sent_at"])
     subject, page, text = render_email(template, user)
     ok, _ = email_service.send_email(user.email, subject, page, text_content=text,
-                                     template_type="campaign", user=user)
+                                     template_type="campaign" if kind == "marketing" else "campaign_transactional", user=user)
     if not ok:
         d.status, d.reason, d.sent_at = "failed", "send_failed", None
         d.save(update_fields=["status", "reason", "sent_at"])

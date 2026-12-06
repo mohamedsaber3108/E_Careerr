@@ -3,6 +3,7 @@ Celery tasks for notification email delivery and digest batching.
 """
 
 import logging
+from html import escape
 from datetime import timedelta
 
 from celery import shared_task
@@ -65,6 +66,7 @@ def deliver_notification(notification_id: int):
 
     if not success:
         unclaim(claim)
+        _retry_later(notification_id)
 
     # Update batch counters if a batch exists for today
     _update_batch_counters(success)
@@ -73,6 +75,27 @@ def deliver_notification(notification_id: int):
         logger.info(f"Notification email sent for notification {notification_id} to {user.email}")
     else:
         logger.error(f"Failed to send notification email for {notification_id} to {user.email}")
+
+
+def _retry_later(notification_id: int) -> bool:
+    """After a failed send, try again with a growing delay, at most EMAIL_PROVIDER_MAX_ATTEMPTS in all
+    (default 3). The failure itself is already stored in EmailLog by the mail service. Returns True when
+    a retry was queued, False when the cap is reached (the notification stays in the app inbox)."""
+    from django.conf import settings
+    from django.core.cache import cache
+
+    limit = int(getattr(settings, "EMAIL_PROVIDER_MAX_ATTEMPTS", 3))
+    key = f"notification-email-attempts:{notification_id}"
+    cache.add(key, 0, 24 * 3600)
+    try:
+        attempts = cache.incr(key)
+    except ValueError:
+        attempts = 1
+    if attempts >= limit:
+        logger.error(f"deliver_notification: giving up on {notification_id} after {attempts} attempts")
+        return False
+    deliver_notification.apply_async(args=[notification_id], countdown=60 * 2 ** attempts)
+    return True
 
 
 @shared_task
@@ -171,6 +194,7 @@ def _send_digest_for_user(user, prefs: NotificationPreference, period_hours: int
         subject=subject,
         html_content=html_content,
         text_content=text_content,
+        template_type="notification_digest",
         user=user,
     )
 
@@ -179,18 +203,41 @@ def _send_digest_for_user(user, prefs: NotificationPreference, period_hours: int
     return success
 
 
+def _safe_link(url: str) -> str:
+    """An http(s) address, or a site path made absolute; anything else (javascript:, data:) becomes ''."""
+    from urllib.parse import urlparse
+
+    from apps.emails.service import site_links
+
+    url = (url or "").strip()
+    parsed = urlparse(url)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return url
+    if not parsed.scheme and not parsed.netloc and url.startswith("/"):
+        return site_links()["site_url"] + url
+    return ""
+
+
 def _build_notification_html(notification: UserNotification) -> str:
-    """Build HTML email content for a single notification."""
+    """Build HTML email content for a single notification. Every user-supplied value is escaped."""
+    from apps.emails.service import site_links
+
+    link = _safe_link(notification.related_url)
+    button = (
+        f'<a href="{escape(link, quote=True)}" style="display: inline-block; padding: 10px 20px; '
+        f'background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; '
+        f'margin-top: 15px;">View Details</a>' if link else ''
+    )
     return f"""
     <html>
     <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <h2 style="color: #2c3e50;">{notification.title}</h2>
-        <p style="color: #555; font-size: 16px; line-height: 1.5;">{notification.message}</p>
-        {f'<a href="{notification.related_url}" style="display: inline-block; padding: 10px 20px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; margin-top: 15px;">View Details</a>' if notification.related_url else ''}
+        <h2 style="color: #2c3e50;">{escape(notification.title)}</h2>
+        <p style="color: #555; font-size: 16px; line-height: 1.5;">{escape(notification.message)}</p>
+        {button}
         <hr style="margin-top: 30px; border: none; border-top: 1px solid #eee;">
         <p style="color: #999; font-size: 12px;">
             You received this because you have instant notifications enabled.
-            <a href="/settings/notifications/">Manage preferences</a>
+            <a href="{escape(site_links()['unsubscribe_url'], quote=True)}">Manage preferences</a>
         </p>
     </body>
     </html>
@@ -198,14 +245,16 @@ def _build_notification_html(notification: UserNotification) -> str:
 
 
 def _build_digest_html(user, notifications) -> str:
-    """Build HTML email content for a digest of notifications."""
+    """Build HTML email content for a digest of notifications. Every user-supplied value is escaped."""
+    from apps.emails.service import site_links
+
     items_html = ""
     for n in notifications[:20]:  # Cap at 20 items
         items_html += f"""
         <tr>
             <td style="padding: 10px; border-bottom: 1px solid #eee;">
-                <strong>{n.title}</strong><br>
-                <span style="color: #666; font-size: 14px;">{n.message[:100]}</span>
+                <strong>{escape(n.title)}</strong><br>
+                <span style="color: #666; font-size: 14px;">{escape(n.message[:100])}</span>
             </td>
         </tr>
         """
@@ -220,7 +269,7 @@ def _build_digest_html(user, notifications) -> str:
         </table>
         <hr style="margin-top: 30px; border: none; border-top: 1px solid #eee;">
         <p style="color: #999; font-size: 12px;">
-            <a href="/settings/notifications/">Manage notification preferences</a>
+            <a href="{escape(site_links()['unsubscribe_url'], quote=True)}">Manage notification preferences</a>
         </p>
     </body>
     </html>
@@ -232,7 +281,9 @@ def _build_digest_text(notifications) -> str:
     lines = [f"You have {notifications.count()} new notifications:\n"]
     for n in notifications[:20]:
         lines.append(f"- {n.title}: {n.message[:80]}")
-    lines.append("\nManage preferences: /settings/notifications/")
+    from apps.emails.service import site_links
+
+    lines.append(f"\nManage preferences: {site_links()['unsubscribe_url']}")
     return "\n".join(lines)
 
 
