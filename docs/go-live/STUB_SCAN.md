@@ -24,7 +24,7 @@ The list is `MARKER_DETECTORS` in `go_live.py`.
 
 No TODO, FIXME or "coming soon" text was found in other backend production code.
 
-## Frontend hits (4)
+## Frontend hits (4) - FIXED in P06 (badges removed, gate is strict)
 
 | # | File:line | Text | Action |
 |---|---|---|---|

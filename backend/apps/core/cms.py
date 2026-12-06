@@ -135,6 +135,12 @@ def publish(version: CmsVersion, user, publish_at=None) -> CmsVersion:
         raise CmsError("This version is already published. Use rollback to restore it.", "bad_state")
     if version.ai_generated and version.status != CmsVersion.APPROVED:
         raise CmsError("AI-created content must be approved by a person before it is published.", "needs_approval")
+    for loc in ("en", "ar"):
+        if not getattr(version, f"content_{loc}", None):
+            raise CmsError(
+                f"Both English and Arabic content are required before publishing (missing {loc.upper()}).",
+                "missing_translation", f"content_{loc}",
+            )
     validate_content(version.content_en, "en")
     validate_content(version.content_ar, "ar")
     now = timezone.now()
