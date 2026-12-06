@@ -16,7 +16,7 @@ export function SkillGroup({ title, skills, tone }: { title: string; skills: str
   if (skills.length === 0) return null;
   return (
     <div>
-      <h4 className="text-caption font-medium text-muted-foreground mb-1.5">{title}</h4>
+      <h3 className="text-caption font-medium text-muted-foreground mb-1.5">{title}</h3>
       <ul className="flex flex-wrap gap-1.5">
         {skills.map((s) => (
           <li key={s} className={`rounded-lg border px-2.5 py-1 text-caption ${tone}`}>{s}</li>

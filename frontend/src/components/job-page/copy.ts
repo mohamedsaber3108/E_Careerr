@@ -1,127 +1,23 @@
-/** Spec 06: every string of the job page v2, English and Arabic side by side. */
-export const jobPageCopy = {
-  en: {
-    fitTitle: "How well you fit",
-    fitSignIn: "Sign in to see how your skills match this job.",
-    fitLoading: "Checking your skills...",
-    fitUnavailable: "We could not work out your fit for this job yet.",
-    matched: "Skills you have",
-    near: "Skills you are close to",
-    missing: "Skills to build",
-    reason: "Why",
-    factsTitle: "At a glance",
-    salary: "Salary",
-    salaryNotPublished: "Not published",
-    salaryEstimate: "Estimate",
-    location: "Location",
-    level: "Level",
-    posted: "Posted",
-    company: "Company",
-    openRoles: "Open roles",
-    viewCompany: "View company",
-    winTitle: "How to win it",
-    winCv: "Tailor your CV for this job",
-    winCover: "Draft a cover letter",
-    winInterview: "Practise the interview with Rashid",
-    winNote: "Everything Rashid writes is a draft. You review it before you use it.",
-    fullDescription: "Original description",
-    applyTitle: "Apply",
-    quickApply: "Quick Apply",
-    quickApplyHint: "Your saved CV goes straight to the employer on E-Career. Free.",
-    assistTitle: "Apply on the employer's page",
-    assistStep1: "Review your tailored CV and cover letter above. Rashid's text is a draft until you approve it.",
-    assistStep2: "Prepare your details so the E-Career browser extension can pre-fill the form.",
-    assistStep3: "Open the employer's page, check every field and press Submit yourself.",
-    assistNever: "E-Career never submits an application for you.",
-    assistPrepare: "Prepare my details",
-    assistPreparing: "Preparing...",
-    assistReady: "Your details are ready.",
-    assistAlready: "You already have an application recorded for this job.",
-    assistOpen: "Open the employer's page",
-    assistUnavailable: "Assisted apply is not available right now. You can still open the employer's page.",
-    followupTitle: "Did you finish applying?",
-    followupYes: "Yes, I applied",
-    followupNo: "Not yet",
-    followupYesDone: "Saved. This job is now in your applications.",
-    followupNoDone: "No problem. The apply link is still here when you are ready.",
-    followupError: "We could not save your answer. Try again.",
-    groupReady: "Ready to apply now",
-    groupOneSkill: "One skill away",
-    groupNextStep: "Next step in your path",
-    groupMissing: "Missing",
-    groupsTitle: "Picked for you",
-    summaryTitle: "What you'll actually do",
-    salaryEstimateNote: "Estimate from market data, not published by the employer",
-    companySize: "Company size",
-    hiringSpeed: "Usually replies in",
-    hoursUnit: "hours",
-    daysUnit: "days",
-    winQuestions: "Likely interview questions",
-    summaryAiLabel: "AI summary of the job description. Check the original below.",
-  },
-  ar: {
-    fitTitle: "مدى ملاءمتك",
-    fitSignIn: "سجّل الدخول لترى مدى تطابق مهاراتك مع هذه الوظيفة.",
-    fitLoading: "نراجع مهاراتك...",
-    fitUnavailable: "تعذّر تحديد مدى ملاءمتك لهذه الوظيفة حاليًا.",
-    matched: "مهارات لديك",
-    near: "مهارات قريبة منك",
-    missing: "مهارات تحتاج إلى تطويرها",
-    reason: "السبب",
-    factsTitle: "نظرة سريعة",
-    salary: "الراتب",
-    salaryNotPublished: "غير معلن",
-    salaryEstimate: "تقدير",
-    location: "الموقع",
-    level: "المستوى",
-    posted: "تاريخ النشر",
-    company: "الشركة",
-    openRoles: "وظائف مفتوحة",
-    viewCompany: "عرض الشركة",
-    winTitle: "كيف تفوز بها",
-    winCv: "خصّص سيرتك الذاتية لهذه الوظيفة",
-    winCover: "اكتب خطاب تغطية",
-    winInterview: "تدرّب على المقابلة مع رشيد",
-    winNote: "كل ما يكتبه رشيد مسودة. تراجعه أنت قبل استخدامه.",
-    fullDescription: "الوصف الأصلي",
-    applyTitle: "تقديم",
-    quickApply: "تقديم سريع",
-    quickApplyHint: "تصل سيرتك المحفوظة إلى صاحب العمل مباشرة عبر E-Career. مجانًا.",
-    assistTitle: "قدّم في صفحة صاحب العمل",
-    assistStep1: "راجع سيرتك وخطاب التغطية المخصصين أعلاه. نص رشيد مسودة حتى توافق عليه.",
-    assistStep2: "جهّز بياناتك لتملأ إضافة المتصفح من E-Career النموذج.",
-    assistStep3: "افتح صفحة صاحب العمل وراجع كل حقل واضغط إرسال بنفسك.",
-    assistNever: "لا ترسل E-Career أي طلب نيابةً عنك أبدًا.",
-    assistPrepare: "جهّز بياناتي",
-    assistPreparing: "جارٍ التجهيز...",
-    assistReady: "بياناتك جاهزة.",
-    assistAlready: "لديك طلب مسجّل لهذه الوظيفة بالفعل.",
-    assistOpen: "افتح صفحة صاحب العمل",
-    assistUnavailable: "التقديم المساعَد غير متاح حاليًا. لا يزال بإمكانك فتح صفحة صاحب العمل.",
-    followupTitle: "هل أكملت التقديم؟",
-    followupYes: "نعم، قدّمت",
-    followupNo: "ليس بعد",
-    followupYesDone: "تم الحفظ. أصبحت هذه الوظيفة ضمن طلباتك.",
-    followupNoDone: "لا بأس. رابط التقديم هنا عندما تكون جاهزًا.",
-    followupError: "تعذّر حفظ إجابتك. حاول مرة أخرى.",
-    groupReady: "جاهز للتقديم الآن",
-    groupOneSkill: "تفصلك مهارة واحدة",
-    groupNextStep: "الخطوة التالية في مسارك",
-    groupMissing: "ينقصك",
-    groupsTitle: "مختارة لك",
-    summaryTitle: "ما ستفعله فعليًا",
-    salaryEstimateNote: "تقدير من بيانات السوق وليس معلنًا من صاحب العمل",
-    companySize: "حجم الشركة",
-    hiringSpeed: "يرد عادةً خلال",
-    hoursUnit: "ساعة",
-    daysUnit: "يومًا",
-    winQuestions: "أسئلة المقابلة المتوقعة",
-    summaryAiLabel: "ملخص بالذكاء الاصطناعي لوصف الوظيفة. راجع الوصف الأصلي أدناه.",
-  },
-} as const;
+/** Job page strings. The text lives in i18n/en.json and ar.json under `jobPage`; this file only reads it. */
+import en from "@/i18n/en.json";
+import ar from "@/i18n/ar.json";
 
-export type JobPageCopy = (typeof jobPageCopy)["en"];
+export const jobPageCopy = { en: en.jobPage, ar: ar.jobPage } as const;
+
+export type JobPageCopy = typeof en.jobPage;
 
 export function copyFor(isAr: boolean): JobPageCopy {
   return (isAr ? jobPageCopy.ar : jobPageCopy.en) as JobPageCopy;
+}
+
+/** Classic list page and grouped listing strings, under `jobsList`. */
+export type JobsListCopy = typeof en.jobsList;
+
+export function listCopyFor(isAr: boolean): JobsListCopy {
+  return (isAr ? ar.jobsList : en.jobsList) as JobsListCopy;
+}
+
+/** Fill {{name}} placeholders. */
+export function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{\{(\w+)\}\}/g, (_, k) => String(values[k] ?? ""));
 }
