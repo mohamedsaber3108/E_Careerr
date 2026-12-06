@@ -7,6 +7,7 @@ import { RouteTransition } from "@/components/motion/RouteTransition";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { AuthProvider } from "@/hooks/use-auth";
 import { MfaDialogs } from "@/components/auth/MfaDialogs";
+import { SessionEndedScreen } from "@/components/auth/SessionEndedScreen";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
@@ -254,6 +255,7 @@ function AppContent() {
                 failure here can't take down the rest of the app either. */}
             <ErrorBoundary fallback={null}><CookieConsentBanner /></ErrorBoundary>
             <ErrorBoundary fallback={null}><MfaDialogs /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><SessionEndedScreen /></ErrorBoundary>
             <ErrorBoundary fallback={null}><UpgradePrompt /></ErrorBoundary>
           </BrowserRouter>
           {showRasheedCheck && (

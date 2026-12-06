@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.mfa import _notify_user
 from apps.accounts.models_mfa import StaffMFA
-from apps.core.mfa_admin_views import revoke_sessions
+from apps.accounts.admin_session import revoke_user_sessions as revoke_sessions
 from apps.core.models import AuditEvent
 
 
