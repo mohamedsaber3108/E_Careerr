@@ -42,6 +42,7 @@ from apps.core.admin_api_views import (
 )
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.admin_api_health import SystemHealthSummaryView
+from apps.monitoring.admin_incident_views import IncidentActionView, IncidentDetailView, IncidentListCreateView
 from apps.jobs.metrics_views import DirectApplyMetricsView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
@@ -136,6 +137,9 @@ urlpatterns = [
     path("approvals/mine/", MyApprovalsView.as_view(), name="admin-approvals-mine"),
     path("approvals/<int:approval_id>/decide/", ApprovalDecideView.as_view(), name="admin-approval-decide"),
     path("system-health/summary/", SystemHealthSummaryView.as_view(), name="admin-system-health"),
+    path("incidents/", IncidentListCreateView.as_view(), name="admin-incidents"),
+    path("incidents/<int:incident_id>/", IncidentDetailView.as_view(), name="admin-incident"),
+    path("incidents/<int:incident_id>/action/", IncidentActionView.as_view(), name="admin-incident-action"),
     path("notifications/", NotificationListView.as_view(), name="admin-notifications"),
     path("notifications/summary/", NotificationSummaryView.as_view(), name="admin-notifications-summary"),
     path("notifications/<int:notification_id>/action/", NotificationActionView.as_view(), name="admin-notification-action"),

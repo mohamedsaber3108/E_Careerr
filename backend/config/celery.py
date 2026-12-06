@@ -194,6 +194,14 @@ if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
     })
 
 
+# Incident center: critical alerts open incidents (no-op while the incident_center switch is off).
+app.conf.beat_schedule.update({
+    'monitoring-sweep-incidents': {
+        'task': 'apps.monitoring.tasks.sweep_incidents',
+        'schedule': crontab(minute='*/10'),
+    },
+})
+
 # Scheduled analytics reports (spec 08 task 4); the task also no-ops while the analytics_console switch is off.
 app.conf.beat_schedule.update({
     'analytics-send-due-reports': {
