@@ -297,16 +297,24 @@ export async function fetchGroupedJobs(): Promise<GroupedJobs> {
   return apiRequest<GroupedJobs>("/search/grouped/");
 }
 
-/** Product rule 4: today's curated direct-apply picks. `enabled` is false while the daily_picks switch is off. */
+/**
+ * Product rule 4: today's explained picks (GET /analytics/daily-picks/, apps/analytics/daily_picks.py).
+ * While the daily_picks switch is off the server answers 403 feature_disabled. `entitled` is false when the plan lacks it.
+ */
 export interface DailyPicks {
-  enabled: boolean;
   entitled: boolean;
-  profile_ready: boolean;
-  date: string;
-  picks: Array<Job & { matched_skills: string[]; missing_skills: string[]; pick_reason: string }>;
-  upgrade: { message: string; options: Array<{ plan: string; name_en: string; name_ar: string }> } | null;
+  picks: Array<{
+    job_id: string;
+    slug: string;
+    title: string;
+    company: string;
+    location: string;
+    score: number;
+    reasons: string[];
+    day: string;
+  }>;
 }
 
 export async function fetchDailyPicks(): Promise<DailyPicks> {
-  return apiRequest<DailyPicks>("/search/daily-picks/");
+  return apiRequest<DailyPicks>("/analytics/daily-picks/");
 }

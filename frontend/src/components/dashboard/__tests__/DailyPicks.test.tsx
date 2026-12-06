@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axe from "axe-core";
+import { ApiError } from "@/services/client";
 import { DailyPicks } from "../DailyPicks";
 
 const mocks = vi.hoisted(() => ({ fetchDailyPicks: vi.fn() }));
 vi.mock("@/services/jobs", () => ({ fetchDailyPicks: mocks.fetchDailyPicks }));
 
-const base = { enabled: true, entitled: true, profile_ready: true, date: "2026-12-06", picks: [], upgrade: null };
-const pick = { id: 1, slug: "j-1", title: "Backend Dev", company_name: "Acme", match_score: 82.4, matched_skills: ["python", "django"], missing_skills: [], pick_reason: "x" };
+const base = { entitled: true, picks: [] as unknown[] };
+const pick = { job_id: "u-1", slug: "j-1", title: "Backend Dev", company: "Acme", location: "Cairo", score: 82.4, reasons: ["Matching skills: python, django"], day: "2026-12-06" };
 
 function wrap(isAr = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -21,48 +22,48 @@ function wrap(isAr = false) {
 }
 
 describe("Today's picks", () => {
-  beforeEach(() => mocks.fetchDailyPicks.mockReset());
-
-  it("renders nothing while the switch is off", async () => {
-    mocks.fetchDailyPicks.mockResolvedValue({ ...base, enabled: false, entitled: false });
-    const { container } = wrap();
-    await vi.waitFor(() => expect(mocks.fetchDailyPicks).toHaveBeenCalled());
-    await vi.waitFor(() => expect(container).toBeEmptyDOMElement());
+  beforeEach(() => {
+    mocks.fetchDailyPicks.mockReset();
   });
 
-  it("shows picks with the matched skills", async () => {
+  it("renders nothing while the switch is off (403 feature_disabled)", async () => {
+    let rejected = false;
+    mocks.fetchDailyPicks.mockImplementation(async () => {
+      rejected = true;
+      throw new ApiError("off", 403);
+    });
+    const { container } = wrap();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(rejected).toBe(true);
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows picks with their reasons", async () => {
     mocks.fetchDailyPicks.mockResolvedValue({ ...base, picks: [pick] });
     wrap();
     expect(await screen.findByText("Backend Dev")).toBeInTheDocument();
     expect(screen.getByText("82% match")).toBeInTheDocument();
-    expect(screen.getByText("python")).toBeInTheDocument();
-    expect(screen.getByText("django")).toBeInTheDocument();
+    expect(screen.getByText("Acme · Cairo")).toBeInTheDocument();
+    expect(screen.getByText("Matching skills: python, django")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Backend Dev" })).toHaveAttribute("href", "/app/jobs/j-1");
   });
 
-  it("shows an upgrade note with the plans the server named when the plan does not include it", async () => {
-    mocks.fetchDailyPicks.mockResolvedValue({
-      ...base, entitled: false,
-      upgrade: { message: "no", options: [{ plan: "individual-pro", name_en: "Pro", name_ar: "برو" }] },
-    });
+  it("shows an upgrade note when the plan does not include it", async () => {
+    mocks.fetchDailyPicks.mockResolvedValue({ entitled: false, picks: [] });
     wrap();
     expect(await screen.findByText("Daily picks are part of a paid plan.")).toBeInTheDocument();
-    expect(screen.getByText("Available on: Pro")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
   });
 
-  it("shows empty and profile-needed states", async () => {
+  it("shows the empty state", async () => {
     mocks.fetchDailyPicks.mockResolvedValue(base);
-    const first = wrap();
-    expect(await screen.findByText(/No picks today/)).toBeInTheDocument();
-    first.unmount();
-    mocks.fetchDailyPicks.mockResolvedValue({ ...base, profile_ready: false });
     wrap();
-    expect(await screen.findByText("Add your CV or skills to get daily picks.")).toBeInTheDocument();
+    expect(await screen.findByText(/No picks today/)).toBeInTheDocument();
   });
 
-  it("shows a retryable error", async () => {
-    mocks.fetchDailyPicks.mockRejectedValueOnce(new Error("down"));
+  it("shows a retryable error for other failures", async () => {
+    mocks.fetchDailyPicks.mockRejectedValueOnce(new ApiError("down", 500));
     wrap();
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not load today's picks.");
     mocks.fetchDailyPicks.mockResolvedValue({ ...base, picks: [pick] });
