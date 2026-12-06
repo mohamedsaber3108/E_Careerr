@@ -31,7 +31,7 @@ describe("apply flows (spec 06 task 4)", () => {
     const link = screen.getByRole("link", { name: /Open the employer's page/ });
     expect(link).toHaveAttribute("href", ext.direct_apply_url);
     fireEvent.click(link);
-    expect(mocks.logApplyClick).toHaveBeenCalledWith("j1");
+    expect(mocks.logApplyClick).toHaveBeenCalledWith("j1", "external");
     expect(screen.getByText("E-Career never submits an application for you.")).toBeInTheDocument();
   });
 

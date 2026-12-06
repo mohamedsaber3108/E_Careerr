@@ -13,3 +13,11 @@ def generate_job_summary(job_id: str, language: str) -> None:
     job = Job.objects.filter(pk=job_id).first()
     if job is not None:
         generate_summary(job, language)
+
+
+@shared_task(ignore_result=True)
+def send_apply_followup(click_id: int) -> None:
+    """Two hours after an Apply click, ask "Did you finish applying?" once (skips if answered or applied)."""
+    from apps.jobs.apply_tracking import send_followup
+
+    send_followup(click_id)

@@ -95,7 +95,7 @@ export function ApplyAssistPanel({ job, isAr, signedIn, onQuickApply }: Props) {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => { logApplyClick(job.slug).catch(() => {}); }}
+            onClick={() => { logApplyClick(job.slug, state === "ready" ? "assisted" : "external").catch(() => {}); }}
           >
             {t.assistOpen}<ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>

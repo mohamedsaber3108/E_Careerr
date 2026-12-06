@@ -174,11 +174,27 @@ export async function fetchSimilarJobs(slug: string): Promise<Job[]> {
   return apiRequest<Job[]>(`/jobs/${slug}/similar/`, { auth: false });
 }
 
-export async function logApplyClick(slug: string): Promise<{ source_url: string | null }> {
+export async function logApplyClick(
+  slug: string,
+  channel: "external" | "assisted" = "external",
+): Promise<{ source_url: string | null; click_id?: number | null }> {
   // source_url is the verified employer URL, or null when there is none (O19-8.2).
-  return apiRequest<{ source_url: string | null }>(`/jobs/${slug}/apply/`, {
+  // Sent with the sign-in when there is one, so the server can ask later "Did you finish applying?" (spec 06).
+  return apiRequest<{ source_url: string | null; click_id?: number | null }>(`/jobs/${slug}/apply/`, {
     method: "POST",
-    auth: false,
+    body: { channel },
+  });
+}
+
+/** Spec 06 task 6: the answer to "Did you finish applying?". "Yes" adds the job to the user's applications. */
+export async function answerApplyFollowup(
+  slug: string,
+  clickId: number,
+  finished: boolean,
+): Promise<{ outcome: string; application_recorded: boolean }> {
+  return apiRequest<{ outcome: string; application_recorded: boolean }>(`/jobs/${slug}/apply-followup/`, {
+    method: "POST",
+    body: { click_id: clickId, finished },
   });
 }
 
