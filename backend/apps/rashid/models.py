@@ -334,6 +334,11 @@ class KnowledgeDocument(models.Model):
     as_of = models.DateField(null=True, blank=True, help_text="Date the facts were true; shown with the answer.")
     version = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=True)
+    # Built from platform data (brain/kb_builder.py): the source record, e.g. "skill:<uuid>", and a hash of
+    # what the text was built from, so a rebuild only makes a new version when the source changed.
+    # Both empty for documents an admin wrote by hand.
+    source_key = models.CharField(max_length=200, blank=True, db_index=True)
+    source_hash = models.CharField(max_length=64, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name="+")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
@@ -343,6 +348,10 @@ class KnowledgeDocument(models.Model):
 
     class Meta:
         ordering = ["collection__kind", "title"]
+        constraints = [
+            models.UniqueConstraint(fields=["source_key", "language"], condition=~models.Q(source_key=""),
+                                    name="uniq_kb_doc_source_language"),
+        ]
 
     def __str__(self):
         return f"{self.title} v{self.version}"
