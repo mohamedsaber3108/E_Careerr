@@ -207,7 +207,6 @@ class JobPostingAdmin(ModelAdmin):
                 status='active',
                 quality_state='direct_verified' if job_post.apply_url_verified else 'needs_verification',
                 posted_at=timezone.now().date(),
-                is_legitimate=True,
                 legitimacy_score=1.0,
             )
 
