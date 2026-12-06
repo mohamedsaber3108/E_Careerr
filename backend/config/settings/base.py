@@ -110,6 +110,8 @@ MIDDLEWARE = [
     # never blocks anything; see apps/core/csp_middleware.py for the full
     # origin inventory and rollout rationale.
     "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
+    # Private API answers are never stored by a browser or a shared cache (AUDIT.md 12.10).
+    "apps.core.middleware.cache_headers.PrivateApiCacheControlMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
