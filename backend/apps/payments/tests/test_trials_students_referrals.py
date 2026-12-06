@@ -239,3 +239,12 @@ def test_referral_routes(world):
     assert mine["enabled"] and mine["code"] and mine["invited"] == 0
     assert c2.post("/api/v1/payments/referrals/claim/", {"code": mine["code"]}, format="json").status_code == 201
     assert c1.get("/api/v1/payments/referrals/me/").json()["data"]["invited"] == 1
+
+
+def test_expire_trials_task(world):
+    from apps.payments.tasks import expire_trials
+
+    promotions.start_trial(_user("task"), "PRO7")
+    Subscription.objects.update(current_period_end=timezone.now() - timedelta(hours=1))
+    assert expire_trials() == 1
+    assert Subscription.objects.get().status == "expired"

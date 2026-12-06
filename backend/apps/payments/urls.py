@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, admin_views, mpgs_views, admin_pricing, entitlement_views, promotion_views
+from . import views, admin_views, mpgs_views, admin_pricing, entitlement_views, promotion_views, admin_promotions
 
 app_name = "payments"
 
@@ -47,6 +47,17 @@ urlpatterns = [
     path("admin/pricing/plans/<uuid:uuid>/prices/", admin_pricing.PlanPriceView.as_view(), name="pricing-prices"),
     path("admin/pricing/grants/", admin_pricing.GrantListCreateView.as_view(), name="pricing-grants"),
     path("admin/pricing/grants/<uuid:uuid>/", admin_pricing.GrantRevokeView.as_view(), name="pricing-grant"),
+    path("admin/pricing/coupons/", admin_promotions.CouponListCreateView.as_view(), name="pricing-coupons"),
+    path("admin/pricing/coupons/<uuid:uuid>/", admin_promotions.CouponDetailView.as_view(), name="pricing-coupon"),
+    path("admin/pricing/promotions/", admin_promotions.PromotionListCreateView.as_view(), name="pricing-promotions"),
+    path("admin/pricing/promotions/<uuid:uuid>/", admin_promotions.PromotionDetailView.as_view(),
+         name="pricing-promotion"),
+    path("admin/pricing/student-verifications/", admin_promotions.StudentVerificationListView.as_view(),
+         name="pricing-students"),
+    path("admin/pricing/student-verifications/<uuid:uuid>/decide/",
+         admin_promotions.StudentVerificationDecideView.as_view(), name="pricing-student-decide"),
+    path("admin/pricing/referral-program/", admin_promotions.ReferralProgramView.as_view(),
+         name="pricing-referral-program"),
     path("admin/pricing/settings/", admin_pricing.SettingsView.as_view(), name="pricing-settings"),
     path("admin/pricing/subject/<str:subject_type>/<str:subject_id>/", admin_pricing.SubjectEntitlementsView.as_view(),
          name="pricing-subject"),

@@ -57,3 +57,25 @@ def test_existing_legacy_plans_are_linked_not_duplicated():
     _seed()
     assert Plan.objects.get(slug="employer-growth").legacy_plan_id == legacy.pk
     assert SubscriptionPlan.objects.count() == 1
+
+
+def test_promotions_are_seeded_inactive_and_never_switched_on():
+    from apps.core.models import FeatureFlag
+    from apps.payments.models import Plan, PricingSetting, Promotion
+
+    call_command("seed_pricing_catalog", verbosity=0)
+    codes = set(Promotion.objects.values_list("code", flat=True))
+    assert {"LAUNCH50", "PRO7", "STUDENT50", "WINBACK30", "FIRSTPOST"} <= codes
+    assert not Promotion.objects.filter(is_active=True).exists()
+    pro7 = Promotion.objects.get(code="PRO7")
+    assert pro7.kind == "trial" and pro7.value == 7 and pro7.needs_payment_method is False
+    assert pro7.plan == Plan.objects.get(slug="individual-pro")
+    assert Promotion.objects.get(code="STUDENT50").requires == "student_verification"
+    assert Promotion.objects.get(code="FIRSTPOST").addon_slug == "addon-single-job-post"
+    assert PricingSetting.objects.get(key="referral_program").value_json["enabled"] is False
+    assert FeatureFlag.objects.get(key="promotions").is_enabled is False
+    # an admin switches one on; a re-seed (even --force) leaves it on and creates nothing twice
+    Promotion.objects.filter(code="PRO7").update(is_active=True)
+    call_command("seed_pricing_catalog", "--force", verbosity=0)
+    assert Promotion.objects.get(code="PRO7").is_active is True
+    assert Promotion.objects.filter(code="PRO7").count() == 1
