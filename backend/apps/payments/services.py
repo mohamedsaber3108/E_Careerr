@@ -97,6 +97,7 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
 
     # Grant entitlement (employer packages map to CompanySubscription).
     _grant_entitlement(order)
+    _grant_catalogue_subscription(order)  # in addition to the legacy rows above, never instead of them
 
     # Flip statuses.
     order.status = Order.Status.PAID
@@ -392,6 +393,10 @@ def _revoke_entitlement(order: Order):
     Never touches the ledger — only PROTECT/CASCADE-safe status columns on
     CompanySubscription/UserSubscription.
     """
+    from .models import Subscription
+
+    Subscription.objects.filter(order=order).exclude(status=Subscription.Status.CANCELLED).update(
+        status=Subscription.Status.CANCELLED)
     plan: SubscriptionPlan | None = order.package.entitlement_plan
     if not plan:
         return
@@ -403,6 +408,44 @@ def _revoke_entitlement(order: Order):
         UserSubscription.objects.filter(
             user=order.user, plan=plan,
         ).exclude(status="cancelled").update(status="cancelled")
+
+
+_PRICE_MONTHS = {"month": 1, "quarter": 3, "year": 12}
+
+
+def _grant_catalogue_subscription(order: Order):
+    """Create or extend the catalogue `Subscription` for a paid plan order (MRR and churn read these rows).
+
+    The plan comes from the PlanPrice linked to the order's package (newest version). A package with no such
+    price (an add-on, a legacy package) gets no row. Renewing the same plan extends the current period from
+    its end; a new or different plan starts now. Idempotent per order. The legacy tables are untouched.
+    """
+    from dateutil.relativedelta import relativedelta
+
+    from .models import PlanPrice, Subscription
+
+    if Subscription.objects.filter(order=order).exists():
+        return None
+    price = PlanPrice.objects.filter(package=order.package).select_related("plan").order_by("-version").first()
+    if price is None:
+        return None
+    subject_type, subject_id = ("company", str(order.company_id)) if order.company_id else ("user", str(order.user_id))
+    now = timezone.now()
+    months = _PRICE_MONTHS.get(price.interval)
+    live = (Subscription.objects.filter(subject_type=subject_type, subject_id=subject_id, plan=price.plan,
+                                        status__in=[Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE])
+            .order_by("-current_period_start").first())
+    if live is not None and months:
+        base = live.current_period_end if live.current_period_end and live.current_period_end > now else now
+        live.current_period_end = base + relativedelta(months=months)
+        live.price, live.price_version, live.order = price, price.version, order
+        live.status, live.cancel_at_period_end = Subscription.Status.ACTIVE, False
+        live.save()
+        return live
+    return Subscription.objects.create(
+        subject_type=subject_type, subject_id=subject_id, plan=price.plan, price=price,
+        price_version=price.version, status=Subscription.Status.ACTIVE, current_period_start=now,
+        current_period_end=(now + relativedelta(months=months)) if months else None, order=order)
 
 
 def _grant_entitlement(order: Order):
