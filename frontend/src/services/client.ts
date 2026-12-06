@@ -3,7 +3,7 @@
  * and automatic token refresh on 401.
  */
 
-const API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000") + "/api/v1";
+import { API_V1 as API_BASE } from "@/lib/api-base";
 
 const TOKEN_KEY = "usam_access";
 const REFRESH_KEY = "usam_refresh";
@@ -55,10 +55,15 @@ export function setTokens(access: string, refresh: string) {
   localStorage.setItem(TOKEN_KEY, access);
   localStorage.setItem(REFRESH_KEY, refresh);
 }
+// Per-person data kept in the browser besides the tokens: removed on sign-out so the next person on a shared
+// computer does not see it (audit 12.11).
+export const PRIVATE_BROWSER_KEYS = ["usam-recent-searches", "usam_job_prefs", "admin-users-saved-views"];
+
 export function clearTokens() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(SESSION_KEY);
+  PRIVATE_BROWSER_KEYS.forEach((k) => localStorage.removeItem(k));
   csrfToken = null;
 }
 

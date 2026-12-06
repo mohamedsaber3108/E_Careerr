@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { authFetch } from '@/services/client';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+import { API_V1 as API_BASE_URL } from '@/lib/api-base';
 
 interface Message {
   id: number;
