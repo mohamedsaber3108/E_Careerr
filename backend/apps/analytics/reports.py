@@ -29,24 +29,49 @@ def _cell(value):
     return "" if value is None else value
 
 
-def render_csv(report) -> str:
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(["report", report.name])
-    w.writerow(["generated_at", timezone.now().isoformat()])
-    w.writerow(["days", report.days])
+def _rows(report) -> list:
+    rows = [["report", report.name], ["generated_at", timezone.now().isoformat()], ["days", report.days]]
     if report.segment_id:
         info = segments.preview(report.segment.definition)
-        w.writerow(["segment", report.segment.name, info["count"], info["counted_at"]])
-    w.writerow([])
-    w.writerow(["dashboard", "metric", "value", "definition"])
+        rows.append(["segment", report.segment.name, info["count"], info["counted_at"]])
+    rows.append([])
+    rows.append(["dashboard", "metric", "value", "definition"])
     for name in report.dashboards:
         if name not in dictionary.DASHBOARDS:
             continue
         data = dashboards.build(name, report.days)
         for key, value in data["metrics"].items():
-            w.writerow([name, key, _cell(value), dictionary.BY_KEY[key].definition_en])
+            rows.append([name, key, _cell(value), dictionary.BY_KEY[key].definition_en])
+    return rows
+
+
+def render_csv(report) -> str:
+    buf = io.StringIO()
+    csv.writer(buf).writerows(_rows(report))
     return buf.getvalue()
+
+
+def _safe_cell(value):
+    """Spreadsheet programs run text that starts with = + - @ as a formula: keep it as text."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@"):
+        return "'" + value
+    return value
+
+
+def render_xlsx(report) -> bytes:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Report"
+    for row in _rows(report):
+        ws.append([_safe_cell(c) for c in row])
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def is_due(report, now=None) -> bool:
@@ -66,13 +91,18 @@ def eligible_recipients(report):
 def deliver(report) -> int:
     """Send the report; returns the number of recipients mailed. Never raises for one bad address."""
     users = eligible_recipients(report)
-    body = render_csv(report)
+    want = report.formats or "csv"
+    csv_body = render_csv(report) if want in ("csv", "both") else None
+    xlsx_body = render_xlsx(report) if want in ("xlsx", "both") else None
     sent = 0
     for user in users:
         try:
-            msg = EmailMessage(subject=f"E-Career report: {report.name}", body="The report is attached as CSV.",
-                               to=[user.email])
-            msg.attach(f"{report.pk}-report.csv", body, "text/csv")
+            msg = EmailMessage(subject=f"E-Career report: {report.name}",
+                               body="The report is attached.", to=[user.email])
+            if csv_body is not None:
+                msg.attach(f"{report.pk}-report.csv", csv_body, "text/csv")
+            if xlsx_body is not None:
+                msg.attach(f"{report.pk}-report.xlsx", xlsx_body, XLSX_TYPE)
             msg.send(fail_silently=False)
             sent += 1
         except Exception:  # one failed mailbox must not stop the others

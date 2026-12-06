@@ -202,6 +202,14 @@ app.conf.beat_schedule.update({
     },
 })
 
+# Daily picks (spec 08 task 3); no-op while the daily_picks switch is off.
+app.conf.beat_schedule.update({
+    'analytics-build-daily-picks': {
+        'task': 'apps.analytics.tasks.build_daily_picks',
+        'schedule': crontab(hour=4, minute=15),
+    },
+})
+
 # Scheduled analytics reports (spec 08 task 4); the task also no-ops while the analytics_console switch is off.
 app.conf.beat_schedule.update({
     'analytics-send-due-reports': {
