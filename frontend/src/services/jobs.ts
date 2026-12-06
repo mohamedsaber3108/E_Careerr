@@ -98,6 +98,9 @@ export interface Job {
   source_url: string | null;
   direct_apply_url?: string;
   can_apply_direct?: boolean;
+  /** Spec 06: the job page v2 switch (server decides; default off). */
+  new_job_page?: boolean;
+  company_open_roles?: number | null;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;
   /** O19-8.3: true only when E-Career itself takes the application. */
