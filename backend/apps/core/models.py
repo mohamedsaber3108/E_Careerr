@@ -956,3 +956,4 @@ class AuditEvent(models.Model):
 from apps.core.models_cms import CmsBlock, CmsVersion  # noqa: E402,F401  (spec 04 task 5)
 from apps.core.saved_views import SavedView  # noqa: E402,F401  (P01 saved views)
 from apps.core.redirects import Redirect  # noqa: E402,F401  (P01 redirects)
+from apps.core.permission_denies import StaffPermissionDeny  # noqa: E402,F401  (P01 deny rules)

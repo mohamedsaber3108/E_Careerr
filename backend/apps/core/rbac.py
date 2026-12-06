@@ -180,6 +180,11 @@ def user_permissions(user) -> set[str]:
 
         for plist in CustomRole.objects.filter(pk__in=custom_ids).values_list("permissions", flat=True):
             perms.update(c for c in (plist or []) if c in PERMISSIONS)
+    if perms:
+        # P01: an explicit deny wins over every role grant.
+        from apps.core.permission_denies import denied_codes
+
+        perms -= denied_codes(user)
     return perms
 
 

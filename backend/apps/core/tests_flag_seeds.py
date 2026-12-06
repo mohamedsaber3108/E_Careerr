@@ -39,6 +39,52 @@ def test_seed_does_not_touch_existing_rows():
     assert f.is_enabled and f.label == "Mine"
 
 
+# Core 0019: key -> the default the code reads it with (FeatureEnabled / is_enabled when the row is missing).
+CODE_DEFAULTS_0019 = {
+    "admin_saved_views": False, "redirects_manager": False, "staff_permission_denies": False,
+    "billing_receipt_email": False, "billing_renewal_reminders": False, "billing_reconciliation": False,
+    "addon_checkout": False, "incident_center": False,
+    "bulk_job_moderation": True, "companies_directory": True, "cover_letters": True, "resume_builder": True,
+    "ats_score": True, "career_goals": True,
+}
+
+
+def test_0019_seeded_state_equals_the_code_default():
+    from apps.core import flags
+
+    for key, default in CODE_DEFAULTS_0019.items():
+        row = FeatureFlag.objects.get(key=key)
+        assert row.is_enabled is default, key
+        flags.clear_cache(key)
+        with_row = flags.is_enabled(key, default=default)
+        row.delete()
+        assert flags.is_enabled(key, default=default) is with_row, key  # same answer with and without the row
+
+
+def test_0019_code_defaults_in_this_branch_agree_with_the_seed():
+    """Where a key is read in this branch, its default must be the seeded state (other keys land with their PRs)."""
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for key, default in CODE_DEFAULTS_0019.items():
+        for p in root.rglob("*.py"):
+            if "test" in p.name or "migrations" in p.parts:
+                continue
+            for m in re.finditer(r'FeatureEnabled\("%s"([^)]*)\)' % key, p.read_text(encoding="utf-8")):
+                assert ("default=False" not in m.group(1)) is default, (key, p)
+
+
+def test_0019_seed_never_changes_an_existing_row():
+    mig = importlib.import_module("apps.core.migrations.0019_permission_denies_and_flag_seeds")
+    FeatureFlag.objects.filter(key="incident_center").update(is_enabled=True, label="Mine")
+    FeatureFlag.objects.filter(key="cover_letters").update(is_enabled=False)
+    mig.seed(apps, None)
+    assert FeatureFlag.objects.get(key="incident_center").is_enabled is True
+    assert FeatureFlag.objects.get(key="incident_center").label == "Mine"
+    assert FeatureFlag.objects.get(key="cover_letters").is_enabled is False
+
+
 def test_earlier_seeds_are_still_there():
     keys = set(FeatureFlag.objects.values_list("key", flat=True))
     assert {"scraping", "rashid", "government_audience", "rashid_brain"} <= keys
