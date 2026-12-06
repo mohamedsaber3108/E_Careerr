@@ -37,17 +37,17 @@ export function JobPageV2({ job, isAr, verifiedLabel, onQuickApply }: Props) {
   const { isAuthenticated } = useAuth();
   const t = copyFor(isAr);
   return (
-    <div className="space-y-6" data-testid="job-page-v2">
+    <div className="min-w-0 space-y-6" data-testid="job-page-v2">
       <JobFactsStrip job={job} isAr={isAr} verifiedLabel={verifiedLabel} />
-      <JobSummary summary={job.ai_summary} isAr={isAr} />
+      <JobSummary summary={job.ai_summary} description={job.description} isAr={isAr} />
       <JobFitCard jobUuid={job.uuid} isAr={isAr} signedIn={!!isAuthenticated} matchScore={job.match_score} fitSkills={job.fit_skills} />
       <CompanySnapshot company={job.company} openRoles={job.company_open_roles} snapshot={job.company_snapshot} isAr={isAr} />
       {isAuthenticated && <WinThisJobPanel jobUuid={job.uuid} jobSlug={job.slug} jobTitle={job.title} isAr={isAr} />}
       <ApplyAssistPanel job={job as ApplyAssistJob} isAr={isAr} signedIn={!!isAuthenticated} onQuickApply={onQuickApply ?? (() => {})} />
       {job.description && (
-        <details className="rounded-xl border p-4">
+        <details className="rounded-xl border p-4 min-w-0">
           <summary className="cursor-pointer text-heading-3">{t.fullDescription}</summary>
-          <p className="mt-3 text-body leading-[1.8] text-foreground/80 whitespace-pre-line">{job.description}</p>
+          <p className="mt-3 text-body leading-[1.8] text-foreground/80 whitespace-pre-line break-words">{job.description}</p>
         </details>
       )}
     </div>

@@ -282,7 +282,18 @@
     "hoursUnit": "hours",
     "daysUnit": "days",
     "winQuestions": "Likely interview questions",
-    "summaryAiLabel": "AI summary of the job description. Check the original below."
+    "summaryAiLabel": "AI summary of the job description. Check the original below.",
+    "excerptTitle": "About this job",
+    "excerptLabel": "Excerpt from the employer's description. No AI summary yet.",
+    "winCvTitle": "Tailored CV",
+    "winCoverTitle": "Cover letter",
+    "winCoverGenerate": "Draft a cover letter",
+    "winCoverBusy": "Writing a draft...",
+    "winCoverDraft": "Draft. Review and edit it before you send it.",
+    "winCoverOpen": "Open in cover letters",
+    "winCoverError": "We could not draft a cover letter. Try again.",
+    "winQuestionsTitle": "Likely interview questions",
+    "winQuestionsHint": "Rashid lists the questions this employer is likely to ask, and practises them with you."
   },
   "jobsList": {
     "pageTitle": "Browse Jobs",
