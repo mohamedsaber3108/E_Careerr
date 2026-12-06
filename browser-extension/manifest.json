@@ -11,7 +11,9 @@
     "https://apply.workable.com/*",
     "https://jobs.smartrecruiters.com/*",
     "https://*.teamtailor.com/*",
-    "https://*.recruitee.com/*"
+    "https://*.recruitee.com/*",
+    "https://*.myworkdayjobs.com/*",
+    "https://*.icims.com/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -49,6 +51,16 @@
     },
     {
       "matches": ["https://*.teamtailor.com/jobs/*"],
+      "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.myworkdayjobs.com/*/job/*", "https://*.myworkdayjobs.com/*/apply*"],
+      "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.icims.com/jobs/*"],
       "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
       "run_at": "document_idle"
     },
