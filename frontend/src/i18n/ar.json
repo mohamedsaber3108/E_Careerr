@@ -140,7 +140,12 @@
     "durationDays": "صالحة {{count}} يومًا",
     "bundleIncludes": "تشمل",
     "loading": "جاري التحميل",
-    "billingPlanFeatures": "ما تشمله باقتك"
+    "billingPlanFeatures": "ما تشمله باقتك",
+    "buyAddon": "اشترِ",
+    "buying": "جارٍ البدء…",
+    "addonOrderCreated": "تم إنشاء الطلب {{ref}} بمبلغ {{amount}}. أكمل الدفع في صفحة البوابة.",
+    "addonOrderFailed": "تعذّر بدء الشراء",
+    "addonInfoTitle": "الإضافات والحزم"
   },
   "onboardingWizard": {
       "title": "جهّز ملفك المهني",

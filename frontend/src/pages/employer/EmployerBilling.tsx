@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
 
 function UsageBar({ used, limit, label, isAr }: { used: number; limit: number; label: string; isAr: boolean }) {
@@ -149,6 +150,8 @@ export default function EmployerBilling() {
           </div>
 
         </div>
+
+        <AddonShelf audience="employer" />
 
         {/* Available employer packages */}
         <div className="surface-card">

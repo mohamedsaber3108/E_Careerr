@@ -66,3 +66,13 @@ export async function listTransactions(): Promise<TransactionRow[]> {
   const res = await apiRequest<TransactionRow[]>(`/payments/transactions/`);
   return Array.isArray(res) ? res : [];
 }
+
+/** P09: POST /payments/addons/ creates the order for an add-on. The entitlement is added only after the gateway confirms payment. */
+export async function createAddonOrder(addon: string): Promise<{ order: string; amount: number; currency: string }> {
+  return apiRequest(`/payments/addons/`, { method: "POST", body: { addon } });
+}
+
+/** Opens the gateway session for an order that is already created. */
+export async function createPaymentSession(order: string): Promise<{ order: string; session_id: string }> {
+  return apiRequest(`/payments/mpgs/session/`, { method: "POST", body: { order } });
+}

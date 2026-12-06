@@ -140,7 +140,12 @@
     "durationDays": "valid {{count}} days",
     "bundleIncludes": "Includes",
     "loading": "Loading",
-    "billingPlanFeatures": "What your plan includes"
+    "billingPlanFeatures": "What your plan includes",
+    "buyAddon": "Buy",
+    "buying": "Starting…",
+    "addonOrderCreated": "Order {{ref}} created for {{amount}}. Complete the payment on the gateway page.",
+    "addonOrderFailed": "Could not start the purchase",
+    "addonInfoTitle": "Add-ons and bundles"
   },
   "onboardingWizard": {
       "title": "Set up your career profile",
