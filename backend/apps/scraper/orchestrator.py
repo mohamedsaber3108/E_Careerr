@@ -24,7 +24,7 @@ from .ats import (
     greenhouse, lever, ashby, bamboohr, workday,
     smartrecruiters, workable, teamtailor, eightfold, icims,
     oracle, sap, recruitee, personio, jobvite, breezy,
-    pinpoint, rippling,
+    pinpoint, rippling, freshteam, manatal, join,
 )
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score, assess_job
@@ -215,6 +215,9 @@ class ScraperOrchestrator:
             'breezy': breezy.fetch_breezy_jobs,
             'pinpoint': pinpoint.fetch_pinpoint_jobs,
             'rippling': rippling.fetch_rippling_jobs,
+            'freshteam': freshteam.fetch_freshteam_jobs,
+            'manatal': manatal.fetch_manatal_jobs,
+            'join': join.fetch_join_jobs,
         }
         fn = dispatch.get(platform)
         if not fn:
@@ -287,6 +290,12 @@ class ScraperOrchestrator:
                 jobs = pinpoint.fetch_pinpoint_jobs(company_slug)
             elif platform == 'rippling':
                 jobs = rippling.fetch_rippling_jobs(company_slug)
+            elif platform == 'freshteam':
+                jobs = freshteam.fetch_freshteam_jobs(company_slug)
+            elif platform == 'manatal':
+                jobs = manatal.fetch_manatal_jobs(company_slug)
+            elif platform == 'join':
+                jobs = join.fetch_join_jobs(company_slug)
             else:
                 logger.warning(f"Unknown platform: {platform}")
                 return [], 0
