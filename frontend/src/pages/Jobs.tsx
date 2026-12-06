@@ -19,6 +19,7 @@ import { usePageMeta } from "@/hooks/use-seo";
 import { filterLabel } from "@/lib/filter-labels";
 import type { Job } from "@/services/jobs";
 import { GroupedJobs } from "@/components/job-page/GroupedJobs";
+import { listCopyFor, fill } from "@/components/job-page/copy";
 
 const ITEMS_PER_PAGE = 8;
 type SortOption = "latest" | "salary-high" | "salary-low";
@@ -40,49 +41,50 @@ function FilterControls({
 }) {
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  const t = listCopyFor(isAr);
 
   return (
     <div className="space-y-4">
-      <h3 className="eyebrow-mono">{isAr ? "عوامل التصفية" : "FILTERS"}</h3>
+      <h3 className="eyebrow-mono">{t.filtersCaps}</h3>
       <div>
-        <label className="text-caption text-muted-foreground mb-1.5 block">{isAr ? "نوع الموقع" : "Location Type"}</label>
+        <label className="text-caption text-muted-foreground mb-1.5 block">{t.locationType}</label>
         <Select value={locationType || "all"} onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}>
           <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{isAr ? "الكل" : "All Types"}</SelectItem>
-            <SelectItem value="remote">{isAr ? "عن بعد" : "Remote"}</SelectItem>
-            <SelectItem value="hybrid">{isAr ? "هجين" : "Hybrid"}</SelectItem>
-            <SelectItem value="onsite">{isAr ? "في المقر" : "On-site"}</SelectItem>
+            <SelectItem value="all">{t.allTypes}</SelectItem>
+            <SelectItem value="remote">{t.remote}</SelectItem>
+            <SelectItem value="hybrid">{t.hybrid}</SelectItem>
+            <SelectItem value="onsite">{t.onsite}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       <div>
-        <label className="text-caption text-muted-foreground mb-1.5 block">{isAr ? "القطاع" : "Industry"}</label>
+        <label className="text-caption text-muted-foreground mb-1.5 block">{t.industry}</label>
         <Select value={industry || "all"} onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}>
           <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{isAr ? "كل القطاعات" : "All Industries"}</SelectItem>
-            <SelectItem value="technology">{isAr ? "التكنولوجيا" : "Technology"}</SelectItem>
-            <SelectItem value="finance">{isAr ? "المالية" : "Finance"}</SelectItem>
-            <SelectItem value="healthcare">{isAr ? "الرعاية الصحية" : "Healthcare"}</SelectItem>
-            <SelectItem value="education">{isAr ? "التعليم" : "Education"}</SelectItem>
-            <SelectItem value="marketing">{isAr ? "التسويق" : "Marketing"}</SelectItem>
-            <SelectItem value="engineering">{isAr ? "الهندسة" : "Engineering"}</SelectItem>
-            <SelectItem value="design">{isAr ? "التصميم" : "Design"}</SelectItem>
-            <SelectItem value="sales">{isAr ? "المبيعات" : "Sales"}</SelectItem>
+            <SelectItem value="all">{t.allIndustries}</SelectItem>
+            <SelectItem value="technology">{t.technology}</SelectItem>
+            <SelectItem value="finance">{t.finance}</SelectItem>
+            <SelectItem value="healthcare">{t.healthcare}</SelectItem>
+            <SelectItem value="education">{t.education}</SelectItem>
+            <SelectItem value="marketing">{t.marketing}</SelectItem>
+            <SelectItem value="engineering">{t.engineering}</SelectItem>
+            <SelectItem value="design">{t.design}</SelectItem>
+            <SelectItem value="sales">{t.sales}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       <div>
-        <label className="text-caption text-muted-foreground mb-1.5 block">{isAr ? "مستوى الخبرة" : "Experience"}</label>
+        <label className="text-caption text-muted-foreground mb-1.5 block">{t.experience}</label>
         <Select value={experienceLevel || "all"} onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}>
           <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{isAr ? "كل المستويات" : "All Levels"}</SelectItem>
-            <SelectItem value="entry">{isAr ? "مبتدئ" : "Entry Level"}</SelectItem>
-            <SelectItem value="mid">{isAr ? "متوسط" : "Mid Level"}</SelectItem>
-            <SelectItem value="senior">{isAr ? "خبير" : "Senior"}</SelectItem>
-            <SelectItem value="lead">{isAr ? "قائد" : "Lead"}</SelectItem>
+            <SelectItem value="all">{t.allLevels}</SelectItem>
+            <SelectItem value="entry">{t.entry}</SelectItem>
+            <SelectItem value="mid">{t.mid}</SelectItem>
+            <SelectItem value="senior">{t.senior}</SelectItem>
+            <SelectItem value="lead">{t.lead}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -100,11 +102,9 @@ export default function Jobs() {
   const [reloadKey, setReloadKey] = useState(0);
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  const t = listCopyFor(isAr);
 
-  usePageMeta(
-    isAr ? "تصفح الوظائف" : "Browse Jobs",
-    isAr ? "اكتشف فرص العمل من مصادر متعددة" : "Discover job opportunities from multiple sources across MENA"
-  );
+  usePageMeta(t.pageTitle, t.pageDescription);
 
   const q = searchParams.get("q") || "";
   const locationType = searchParams.get("locationType") || "";
@@ -192,11 +192,11 @@ export default function Jobs() {
         <div className="glow-blob" style={{ width: 320, height: 320, top: -120, insetInlineEnd: "10%", background: "hsl(var(--secondary) / 0.25)" }} />
         <div className="container relative z-10 py-12 md:py-14">
           <span className="eyebrow-mono text-primary-foreground/70 mb-3">
-            <span className="signal-dot" /> {isAr ? "استكشف الفرص" : "EXPLORE OPPORTUNITIES"}
+            <span className="signal-dot" /> {t.eyebrow}
           </span>
-          <h1 className="text-display-serif mt-3">{isAr ? "تصفح الوظائف" : "Browse jobs"}</h1>
+          <h1 className="text-display-serif mt-3">{t.heading}</h1>
           <p className="text-body-lg opacity-80 mt-2">
-            {isAr ? "وظائف موثوقة من مصادر متعددة عبر المنطقة" : "Verified roles from multiple sources across MENA"}
+            {t.subheading}
           </p>
         </div>
       </div>
@@ -207,7 +207,7 @@ export default function Jobs() {
             <Input
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder={isAr ? "ابحث عن وظائف..." : "Search jobs..."}
+              placeholder={t.searchPlaceholder}
               className="ps-11 h-12 rounded-xl border-border/60 bg-card shadow-lg focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </SearchBarMotion>
@@ -218,12 +218,12 @@ export default function Jobs() {
               </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="rounded-t-2xl max-h-[70vh]">
-              <SheetTitle>{isAr ? "عوامل التصفية" : "Filters"}</SheetTitle>
+              <SheetTitle>{t.filters}</SheetTitle>
               <div className="mt-4">
                 <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} setParam={setParam} />
                 {hasFilters && (
                   <Button variant="outline" onClick={clearFilters} className="w-full mt-4">
-                    <X className="h-3 w-3 me-1" /> {isAr ? "مسح الكل" : "Clear all"}
+                    <X className="h-3 w-3 me-1" /> {t.clearAll}
                   </Button>
                 )}
               </div>
@@ -237,7 +237,7 @@ export default function Jobs() {
               filters={activeFilters}
               onRemove={(key) => setParam(key, "")}
               onClearAll={clearFilters}
-              clearLabel={isAr ? "مسح الكل" : "Clear all"}
+              clearLabel={t.clearAll}
             />
           </div>
         )}
@@ -248,7 +248,7 @@ export default function Jobs() {
               <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} setParam={setParam} />
               {hasFilters && (
                 <button onClick={clearFilters} className="mt-4 text-caption text-primary hover:underline flex items-center gap-1">
-                  <X className="h-3 w-3" /> {isAr ? "مسح الكل" : "Clear all"}
+                  <X className="h-3 w-3" /> {t.clearAll}
                 </button>
               )}
             </div>
@@ -258,7 +258,7 @@ export default function Jobs() {
             {!hasFilters && <GroupedJobs isAr={isAr} />}
             <div className="flex items-center justify-between mb-4">
               <p className="text-body text-muted-foreground">
-                {loading ? "..." : `${total} ${isAr ? "وظيفة" : `job${total !== 1 ? "s" : ""} found`}`}
+                {loading ? "..." : total === 1 ? t.jobsFoundOne : fill(t.jobsFoundMany, { count: total })}
               </p>
               <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
                 <SelectTrigger className="w-auto gap-1 text-caption border-0 bg-transparent">
@@ -266,9 +266,9 @@ export default function Jobs() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="latest">{isAr ? "الأحدث" : "Latest"}</SelectItem>
-                  <SelectItem value="salary-high">{isAr ? "الراتب (الأعلى)" : "Salary (High)"}</SelectItem>
-                  <SelectItem value="salary-low">{isAr ? "الراتب (الأقل)" : "Salary (Low)"}</SelectItem>
+                  <SelectItem value="latest">{t.sortLatest}</SelectItem>
+                  <SelectItem value="salary-high">{t.sortSalaryHigh}</SelectItem>
+                  <SelectItem value="salary-low">{t.sortSalaryLow}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -276,7 +276,7 @@ export default function Jobs() {
             {loading ? (
               <div className="flex items-center justify-center py-20" role="status" aria-live="polite">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <span className="sr-only">{isAr ? "جاري التحميل" : "Loading"}</span>
+                <span className="sr-only">{t.loading}</span>
               </div>
             ) : error ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -284,16 +284,14 @@ export default function Jobs() {
                   <AlertTriangle className="h-6 w-6 text-destructive" />
                 </div>
                 <h3 className="text-heading-3 mb-1">
-                  {isAr ? "تعذّر تحميل الوظائف" : "Couldn't load jobs"}
+                  {t.errorTitle}
                 </h3>
                 <p className="text-body text-muted-foreground mb-4 max-w-sm">
-                  {isAr
-                    ? "حدثت مشكلة في الاتصال بالخادم. تحقق من اتصالك وحاول مرة أخرى."
-                    : "Something went wrong reaching the server. Check your connection and try again."}
+                  {t.errorBody}
                 </p>
                 <Button onClick={() => setReloadKey((k) => k + 1)} className="press-feedback gap-2">
                   <RotateCcw className="h-4 w-4" />
-                  {isAr ? "إعادة المحاولة" : "Try again"}
+                  {t.retry}
                 </Button>
               </div>
             ) : jobs.length > 0 ? (
@@ -311,17 +309,17 @@ export default function Jobs() {
             ) : (
               <EmptyState
                 icon={SearchX}
-                title={isAr ? "لا توجد وظائف تطابق عوامل التصفية" : "No jobs match your filters"}
-                description={isAr ? "حاول تعديل بحثك أو عوامل التصفية" : "Try adjusting your search or filters"}
-                actionLabel={isAr ? "مسح الفلاتر" : "Clear filters"}
+                title={t.emptyTitle}
+                description={t.emptyBody}
+                actionLabel={t.emptyAction}
                 actionHref="/app/jobs"
               />
             )}
 
             {!error && totalPages > 1 && (
-              <div className="flex justify-center gap-2 mt-8">
+              <div className="flex flex-wrap justify-center gap-2 mt-8">
                 <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setParam("page", String(page - 1))} className="press-feedback">
-                  {isAr ? "السابق" : "Prev"}
+                  {t.prev}
                 </Button>
                 {getPageWindow(page, totalPages).map((p) => (
                   <Button key={p} variant={page === p ? "default" : "outline"} size="sm" onClick={() => setParam("page", String(p))} className="press-feedback w-9">
@@ -329,7 +327,7 @@ export default function Jobs() {
                   </Button>
                 ))}
                 <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setParam("page", String(page + 1))} className="press-feedback">
-                  {isAr ? "التالي" : "Next"}
+                  {t.next}
                 </Button>
               </div>
             )}
