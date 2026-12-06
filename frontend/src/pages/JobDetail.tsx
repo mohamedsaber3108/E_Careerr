@@ -19,7 +19,9 @@ import { ReadingProgress, SectionReveal, JobCardMotion } from "@/components/moti
 import { fetchJobBySlug, fetchSimilarJobs, logApplyClick, submitApplication } from "@/services/jobs";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
-import { useJobStructuredData, usePageMeta, useBreadcrumbStructuredData } from "@/hooks/use-seo";
+import { usePageMeta, useBreadcrumbStructuredData } from "@/hooks/use-seo";
+import { useJobDetailSeo } from "@/hooks/use-job-seo";
+import { metaDescription } from "@/lib/job-seo";
 import { AskRashidCard } from "@/components/rashid/AskRashidButton";
 import { DirectApplyBadge, DirectApplyText } from "@/components/DirectApplyBadge";
 import DynamicFormFields, { validateDynamicFields } from "@/components/application/DynamicFormFields";
@@ -69,6 +71,9 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
             layoutId={reduced ? undefined : `job-${job.id}-logo`}
             src={company?.logo_url || job.company_logo}
             alt={company?.name || job.company_name}
+            width={64}
+            height={64}
+            decoding="async"
             className="h-16 w-16 rounded-xl shadow-sm"
             loading="lazy"
             transition={{ type: "spring", stiffness: 300, damping: 26 }}
@@ -250,7 +255,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
         <Card className="mt-4">
           <CardContent className="p-5">
             <div className="flex items-center gap-3 mb-3">
-              {company.logo_url && <img src={company.logo_url} alt={company.name} className="h-10 w-10 rounded-lg" />}
+              {company.logo_url && <img src={company.logo_url} alt={company.name} width={40} height={40} loading="lazy" decoding="async" className="h-10 w-10 rounded-lg" />}
               <div>
                 <h3 className="text-body font-medium">{company.name}</h3>
                 <p className="text-caption text-muted-foreground">{company.industry}</p>
@@ -315,7 +320,7 @@ export default function JobDetail() {
       .finally(() => setLoading(false));
   }, [id, isAr, reloadKey]);
 
-  useJobStructuredData(job);
+  useJobDetailSeo(job, isAr);
   useBreadcrumbStructuredData(
     job
       ? [
@@ -327,7 +332,7 @@ export default function JobDetail() {
   );
   usePageMeta(
     job ? `${job.title} at ${job.company_name}` : t.jobNotFound,
-    job?.description?.substring(0, 155)
+    job ? metaDescription(job) : undefined
   );
 
   if (loading) {

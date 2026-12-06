@@ -51,3 +51,9 @@ The 3D avatar (`RasheedAvatar3D`) was already behind `VITE_RASHEED_3D=on` plus a
 ## Not measured
 
 No Lighthouse run was possible here (no Chrome on this host). Run it against a production build of the job page, on mobile emulation, before claiming the 85 score.
+
+## Fonts
+
+`frontend/src/main.tsx` now imports only the `latin` subset of Inter (400/500/600/700) and the `arabic` and `latin` subsets of Cairo.
+The build went from 80 font files / 1,226,772 bytes to 24 files / 484,476 bytes (greek, cyrillic, vietnamese and latin-ext files are gone).
+`frontend/index.html` preloads `inter-latin-400` and `inter-latin-600` (Vite rewrites the hrefs to the hashed files).

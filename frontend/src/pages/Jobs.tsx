@@ -16,6 +16,7 @@ async function logSearch(_query: string, _filters: Record<string, string>, _coun
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
+import { useJobListSeo } from "@/hooks/use-job-seo";
 import { filterLabel } from "@/lib/filter-labels";
 import type { Job } from "@/services/jobs";
 import { GroupedJobs } from "@/components/job-page/GroupedJobs";
@@ -174,6 +175,8 @@ export default function Jobs() {
 
     return () => { active = false; };
   }, [q, locationType, industry, experienceLevel, employmentType, page, sort, reloadKey]);
+
+  useJobListSeo(jobs, t.heading);
 
   const activeFilters = [
     locationType && { key: "locationType", label: filterLabel("locationType", locationType, isAr) },
