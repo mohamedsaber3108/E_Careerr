@@ -37,6 +37,8 @@ class CompanyClaimSerializer(serializers.ModelSerializer):
             "id", "uuid", "status", "claimant_email_domain", "is_free_mail_domain",
             "dns_challenge_token", "dns_verified_at", "confidence", "evidence",
             "reviewed_at", "review_note", "created_at",
+            # Only CompanyClaimCreateSerializer (which validates the document) sets these.
+            "company", "evidence_type", "document",
         ]
 
     def get_dns_record_name(self, obj):
