@@ -31,9 +31,10 @@ class ApplyLinkPolicyView(APIView):
 
     def get(self, request):
         row = ApplyLinkSetting.objects.filter(pk=1).first()
-        last = {"summary": row.last_reverify_summary, "at": row.last_reverify_at.isoformat()} \
-            if row and row.last_reverify_at else None
-        return _ok({**_state(), "last_reverify": last, "choices": list(policy.POLICIES), "default_threshold": policy.DEFAULT_THRESHOLD})
+        summary = dict(row.last_reverify_summary) if row and isinstance(row.last_reverify_summary, dict) else {}
+        history = summary.pop("history", [])
+        last = {"summary": summary, "at": row.last_reverify_at.isoformat()} if row and row.last_reverify_at else None
+        return _ok({**_state(), "last_reverify": last, "reverify_runs": history, "choices": list(policy.POLICIES), "default_threshold": policy.DEFAULT_THRESHOLD})
 
     def put(self, request):
         body = _body(request)

@@ -54,15 +54,19 @@ def require_fresh_check_hours() -> int:
     return _load()["require_fresh_check_hours"]
 
 
-def save_reverify_summary(summary: dict) -> None:
-    """Remember the last re-verification run for the admin screen. Never raises."""
+def save_reverify_summary(summary: dict, history_limit: int = 30) -> None:
+    """Remember the last re-verification run for the admin screen, and keep a short history of run rows. Never raises."""
     try:
         from django.utils import timezone
 
         from apps.verification.models import ApplyLinkSetting
 
         row, _ = ApplyLinkSetting.objects.get_or_create(pk=1)
-        row.last_reverify_summary = dict(summary)
+        old = row.last_reverify_summary if isinstance(row.last_reverify_summary, dict) else {}
+        history = list(old.get("history") or [])
+        run = {k: v for k, v in summary.items() if k != "history"}
+        history = ([run] + history)[:history_limit]
+        row.last_reverify_summary = {**run, "history": history}
         row.last_reverify_at = timezone.now()
         row.save(update_fields=["last_reverify_summary", "last_reverify_at"])
         clear_cache()
