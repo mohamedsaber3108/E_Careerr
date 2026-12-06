@@ -83,6 +83,6 @@ class DefaultsTests(TestCase):
     @override_settings(MONITORING_BACKUP_MARKER_PATH="", FRONTEND_URL="http://localhost:5173", MONITORING_TLS_HOSTS=[])
     def test_unconfigured_checks_do_not_turn_health_red(self):
         from apps.core.admin_api_health import RANK
-        rows = he.all_checks()
+        rows = [r for r in he.all_checks() if r["name"] != "Celery beat"]  # beat has its own tests
         self.assertTrue(all(r["status"] == "not_configured" for r in rows))
         self.assertEqual(max(RANK[r["status"]] for r in rows), 0)

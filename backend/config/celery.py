@@ -194,6 +194,14 @@ if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
     })
 
 
+# Scheduler heartbeat (AUDIT 12.13): always on; its age shows whether beat is alive.
+app.conf.beat_schedule.update({
+    'monitoring-beat-heartbeat': {
+        'task': 'apps.monitoring.tasks.beat_heartbeat',
+        'schedule': crontab(minute='*'),
+    },
+})
+
 # Incident center: critical alerts open incidents (no-op while the incident_center switch is off).
 app.conf.beat_schedule.update({
     'monitoring-sweep-incidents': {

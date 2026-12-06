@@ -80,11 +80,14 @@ def test_same_key_adds_to_open_incident_and_raises_severity():
 
 
 @pytest.mark.django_db
-def test_failed_synthetic_check_opens_and_recovery_resolves():
+def test_failed_synthetic_check_opens_after_three_failures_and_recovery_resolves():
     _on()
     from django.test import override_settings
     with override_settings(**SYN):
         with mock.patch(FETCH, return_value=_res(500)), mock.patch("apps.monitoring.synthetic.notify_ops"):
+            tasks.run_synthetic_checks()
+            tasks.run_synthetic_checks()
+            assert Incident.objects.count() == 0
             tasks.run_synthetic_checks()
         assert Incident.objects.filter(source="synthetic", status="open").count() == 3
         with mock.patch(FETCH, return_value=_res(200)), mock.patch("apps.monitoring.synthetic.notify_ops"):
