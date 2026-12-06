@@ -204,6 +204,12 @@
     "timelineTitle": "Timeline for {{reference}}",
     "timelineEmpty": "No events found.",
     "timelineFailed": "Could not load the timeline.",
+    "sellerTitle": "Seller details on invoices",
+    "seller_name": "Seller name",
+    "seller_tax_id": "Tax ID",
+    "seller_address": "Address",
+    "notSet": "Not set",
+    "sellerHint": "Set BILLING_SELLER_NAME, BILLING_SELLER_TAX_ID and BILLING_SELLER_ADDRESS in the server environment.",
     "close": "Close"
   },
   "paymentsDisabled": {

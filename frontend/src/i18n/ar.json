@@ -204,6 +204,12 @@
     "timelineTitle": "الجدول الزمني للمعاملة {{reference}}",
     "timelineEmpty": "لا توجد أحداث.",
     "timelineFailed": "تعذّر تحميل الجدول الزمني.",
+    "sellerTitle": "بيانات البائع في الفواتير",
+    "seller_name": "اسم البائع",
+    "seller_tax_id": "الرقم الضريبي",
+    "seller_address": "العنوان",
+    "notSet": "غير محدد",
+    "sellerHint": "اضبط BILLING_SELLER_NAME و BILLING_SELLER_TAX_ID و BILLING_SELLER_ADDRESS في بيئة الخادم.",
     "close": "إغلاق"
   },
   "paymentsDisabled": {

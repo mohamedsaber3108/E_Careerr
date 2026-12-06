@@ -1,4 +1,4 @@
-"""P09: VAT line (inclusive) read from the VAT setting, receipt email once, all behind PAYMENTS_ENABLED."""
+"""P09: VAT line (inclusive) from the VAT terms fixed at order time, receipt email once, switch off by default."""
 from unittest import mock
 
 import pytest
@@ -36,10 +36,10 @@ def test_split_inclusive_keeps_the_total():
         assert n + v == total
 
 
-def test_vat_line_written_from_the_setting_and_sums_to_the_total():
+def test_vat_line_written_at_payment_and_sums_to_the_total():
     _vat(rate_percent=14, individuals_price_includes_vat=True)
     _order, inv = _paid()
-    line = invoices.add_vat_line(inv)
+    line = inv.items.get(description__startswith="VAT ")
     assert line.description == "VAT 14% (included)" and line.amount == 1400
     assert sum(i.amount for i in inv.items.all()) == inv.total == 11400
     assert invoices.add_vat_line(inv).pk == line.pk  # idempotent
@@ -48,21 +48,20 @@ def test_vat_line_written_from_the_setting_and_sums_to_the_total():
 
 def test_no_vat_line_without_rate_when_switched_off_or_exclusive():
     _order, inv = _paid(5000)
-    assert invoices.add_vat_line(inv) is None  # no setting
+    assert inv.items.count() == 1  # no setting: no VAT
     _vat(rate_percent=14, active=False)
-    assert invoices.add_vat_line(inv) is None
+    _o1, inv1 = _paid(6000)
+    assert inv1.items.count() == 1
     _vat(rate_percent=14, companies_price_includes_vat=False)
     _o2, inv2 = _paid(7000, audience="employer")
-    assert invoices.add_vat_line(inv2) is None  # exclusive price: owner decision, charge untouched
+    assert invoices.add_vat_line(inv2) is None  # exclusive price: charge untouched, no line
     assert inv2.items.count() == 1
 
 
-def test_finalize_does_nothing_while_payments_are_off(settings):
-    settings.PAYMENTS_ENABLED = False
+def test_companies_default_to_inclusive_like_everyone_else():
     _vat(rate_percent=14)
-    order, inv = _paid()
-    invoices.finalize_paid_order(order)
-    assert inv.items.count() == 1
+    _order, inv = _paid(11400, audience="employer")
+    assert inv.items.filter(description__startswith="VAT ").get().amount == 1400
 
 
 def test_receipt_sent_once_and_only_when_switched_on(settings):

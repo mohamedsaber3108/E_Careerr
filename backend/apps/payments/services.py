@@ -101,6 +101,9 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
         invoice=invoice, description=order.package.name, quantity=1,
         unit_amount=order.subtotal, amount=order.total,
     )
+    from . import invoices
+
+    invoices.add_vat_line(invoice)  # VAT split by the terms fixed at order time; net + VAT == total
 
     # Grant entitlement (employer packages map to CompanySubscription).
     _grant_entitlement(order)

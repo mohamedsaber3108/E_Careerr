@@ -221,7 +221,18 @@ def invoice_detail(request, reference):
            .prefetch_related("items").first())
     if inv is None:
         return Response({"success": False, "message": "Not found"}, status=status.HTTP_404_NOT_FOUND)
-    return Response({"success": True, "data": _invoice_data(inv)})
+    from . import invoices
+
+    doc = invoices.invoice_document(inv)
+    if request.query_params.get("view") == "html":
+        from django.http import HttpResponse
+
+        lang = "ar" if request.query_params.get("lang") == "ar" else "en"
+        _subject, _text, html = invoices.render(doc, lang)
+        return HttpResponse(f"<!doctype html><html lang=\"{lang}\" dir=\"{'rtl' if lang == 'ar' else 'ltr'}\">"
+                            f"<head><meta charset=\"utf-8\"></head><body>{html}</body></html>",
+                            content_type="text/html; charset=utf-8")
+    return Response({"success": True, "data": {**_invoice_data(inv), "document": doc}})
 
 
 @api_view(["GET"])

@@ -484,7 +484,8 @@ def provider_health(request):
     """
     from .providers import AlexBankProvider
     from .providers.base import blocked_reason
-    return Response({"success": True, "data": {
+    from .invoices import seller_status
+    return Response({"success": True, "seller": seller_status(), "data": {
         "alexbank": {**AlexBankProvider().health(), "status": "blocked" if blocked_reason("alexbank") else "ready",
                      "blocked_reason": blocked_reason("alexbank")},
     }})

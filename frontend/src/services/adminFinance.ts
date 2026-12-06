@@ -124,6 +124,14 @@ export interface ProviderHealth {
   note?: string;
 }
 
+export interface SellerStatus { name: string | null; tax_id: string | null; address: string | null; missing: string[] }
+
+/** Seller details printed on invoices (from server settings). Null fields are not set. */
+export async function getSellerStatus(): Promise<SellerStatus | null> {
+  const res = await apiRequest<{ success: boolean; seller?: SellerStatus }>(`/payments/admin/provider-health/`);
+  return res?.seller ?? null;
+}
+
 export async function getProviderHealth(): Promise<Record<string, ProviderHealth>> {
   const res = await apiRequest<{ success: boolean; data: Record<string, ProviderHealth> }>(
     `/payments/admin/provider-health/`,
