@@ -16,18 +16,32 @@ from rest_framework import generics, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
+from rest_framework.exceptions import APIException
 from rest_framework.permissions import BasePermission
 
 
-class PaymentsEnabled(BasePermission):
-    """Payments stay off until PAYMENTS_ENABLED is true in the server environment (go-live rule)."""
+class PaymentsDisabled(APIException):
+    """503 with a stable code, so a client can show why paying is unavailable instead of a generic error."""
 
-    message = {"code": "payments_disabled", "detail": "Payments are not switched on."}
+    status_code = 503
+    default_code = "payments_disabled"
+    default_detail = "Payments are not switched on."
+    # The API error handler (apps/core/exceptions.py) puts this in `errors`.
+    errors_payload = {"code": "payments_disabled"}
+
+
+class PaymentsEnabled(BasePermission):
+    """Payments stay off until PAYMENTS_ENABLED is true in the server environment (go-live rule).
+
+    Answers 503 `payments_disabled` (never a success body) and runs before the per-feature switch.
+    """
 
     def has_permission(self, request, view):
         from django.conf import settings
 
-        return bool(getattr(settings, "PAYMENTS_ENABLED", False))
+        if not getattr(settings, "PAYMENTS_ENABLED", False):
+            raise PaymentsDisabled()
+        return True
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -73,7 +87,7 @@ class PackageListView(generics.ListAPIView):
 
 class CheckoutView(APIView):
     """Create an order for a package and start a provider checkout session."""
-    permission_classes = [IsAuthenticated, FeatureEnabled("checkout", default=False), PaymentsEnabled]
+    permission_classes = [IsAuthenticated, PaymentsEnabled, FeatureEnabled("checkout", default=False)]
 
     def post(self, request):
         package_slug = request.data.get("package")
@@ -148,7 +162,7 @@ class CheckoutView(APIView):
 class AddonPurchaseView(APIView):
     """Create the order for an add-on. The buyer then pays it through POST /payments/mpgs/session/;
     the entitlement is added only after the gateway confirms the payment (mpgs_confirm)."""
-    permission_classes = [IsAuthenticated, FeatureEnabled("addon_checkout", default=False), PaymentsEnabled]
+    permission_classes = [IsAuthenticated, PaymentsEnabled, FeatureEnabled("addon_checkout", default=False)]
 
     def post(self, request):
         from . import addons
@@ -175,6 +189,39 @@ class OrderStatusView(generics.RetrieveAPIView):
     def get_queryset(self):
         # Owner-scoped: a user can only read their own orders.
         return Order.objects.filter(user=self.request.user)
+
+
+def _invoice_data(inv) -> dict:
+    return {
+        "reference": inv.reference, "order": inv.order.reference, "status": inv.status, "total": inv.total,
+        "currency": inv.currency, "issued_at": inv.issued_at, "created_at": inv.created_at,
+        "items": [{"description": i.description, "quantity": i.quantity, "unit_amount": i.unit_amount,
+                   "amount": i.amount} for i in inv.items.order_by("created_at")],
+    }
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def invoice_list(request):
+    """The signed-in user's own invoices (receipt data). Nobody else's, ever."""
+    from .models import Invoice
+
+    rows = (Invoice.objects.filter(order__user=request.user).select_related("order")
+            .prefetch_related("items").order_by("-created_at")[:200])
+    return Response({"success": True, "data": [_invoice_data(i) for i in rows]})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def invoice_detail(request, reference):
+    """One invoice of the signed-in user. Another user's reference answers 404, the same as an unknown one."""
+    from .models import Invoice
+
+    inv = (Invoice.objects.filter(reference=reference, order__user=request.user).select_related("order")
+           .prefetch_related("items").first())
+    if inv is None:
+        return Response({"success": False, "message": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+    return Response({"success": True, "data": _invoice_data(inv)})
 
 
 @api_view(["GET"])

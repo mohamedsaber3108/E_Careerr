@@ -42,7 +42,7 @@ def test_off_by_default_and_when_payments_off(buyer, settings):
     assert c.post(URL, {"addon": "addon-interview-pack"}, format="json").status_code == 403  # switch off
     _flag()
     settings.PAYMENTS_ENABLED = False
-    assert c.post(URL, {"addon": "addon-interview-pack"}, format="json").status_code == 403
+    assert c.post(URL, {"addon": "addon-interview-pack"}, format="json").status_code == 503
     assert Order.objects.count() == 0
 
 

@@ -93,7 +93,7 @@
     {"key": "portfolio_analysis", "label": "GitHub and portfolio analysis", "kind": "individual", "in_catalogue_yaml": true, "flag": "portfolio_analysis",
      "api": ["api/v1/core/github", "api/v1/core/portfolio"]},
     {"key": "billing_checkout", "label": "Checkout, wallet and billing history", "kind": "individual", "in_catalogue_yaml": true, "flag": "PAYMENTS_ENABLED",
-     "api": ["api/v1/payments/checkout", "api/v1/payments/mpgs", "api/v1/payments/orders", "api/v1/payments/packages", "api/v1/payments/transactions", "api/v1/payments/wallet", "api/v1/payments/webhooks", "api/v1/payments/catalogue", "api/v1/payments/entitlements", "api/v1/payments/promotions", "api/v1/payments/referrals", "api/v1/payments/student-verification", "api/v1/payments/trials", "api/v1/payments/addons"],
+     "api": ["api/v1/payments/checkout", "api/v1/payments/mpgs", "api/v1/payments/orders", "api/v1/payments/packages", "api/v1/payments/transactions", "api/v1/payments/wallet", "api/v1/payments/webhooks", "api/v1/payments/catalogue", "api/v1/payments/entitlements", "api/v1/payments/promotions", "api/v1/payments/referrals", "api/v1/payments/student-verification", "api/v1/payments/trials", "api/v1/payments/addons", "api/v1/payments/invoices"],
      "beat": ["apps.payments.tasks.expire_trials", "apps.payments.tasks.reconcile_daily", "apps.payments.tasks.send_renewal_reminders", "apps.payments.tasks.process_renewal_grace"], "frontend": ["/app/billing", "/app/employer/billing", "/pricing"]},
     {"key": "api_access", "label": "API access and documentation", "kind": "company", "in_catalogue_yaml": true,
      "api": ["api/docs", "api/redoc", "api/schema"], "frontend": ["/api-docs"]},
