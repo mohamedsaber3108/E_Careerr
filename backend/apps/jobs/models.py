@@ -1024,8 +1024,8 @@ class Job(UUIDModel):
 
     @property
     def public_apply_url(self) -> str | None:
-        """Where Apply goes: the verified employer URL, else None (no apply link)."""
-        return self.direct_apply_url if self.has_verified_direct_apply else None
+        """Where Apply goes: the verified employer URL while the gate is open (can_apply_direct), else None."""
+        return self.direct_apply_url if self.can_apply_direct else None
 
 
 class JobTag(models.Model):

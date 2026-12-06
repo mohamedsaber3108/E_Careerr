@@ -15,6 +15,7 @@ from apps.jobs.serializers import (
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
 from apps.jobs.filters import JobFilter
+from apps.payments.entitlements import RequiresFeatureFor
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.pagination import StandardPagination
@@ -648,11 +649,18 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
         )
 
 
+def _assisted_apply_spec(request):
+    data = request.data if hasattr(request.data, "get") else {}
+    return [("assisted_apply", 1)] if data.get("channel") == "assisted" else []
+
+
 @extend_schema(tags=["Jobs"])
 class JobApplyView(APIView):
     """POST /api/v1/jobs/<slug>/apply/ — Track the apply click; return where Apply goes (verified employer URL first)."""
 
-    permission_classes = [AllowAny]
+    # Spec 06 req 3.2: the assisted (extension) channel counts against the plan's assisted_apply
+    # limit. Inert while entitlement enforcement is off; plain external clicks are never counted.
+    permission_classes = [AllowAny, RequiresFeatureFor(_assisted_apply_spec)]
 
     def post(self, request, slug):
         try:
