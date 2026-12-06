@@ -101,6 +101,8 @@ export interface Job {
   /** Spec 06: the job page v2 switch (server decides; default off). */
   new_job_page?: boolean;
   company_open_roles?: number | null;
+  native_quick_apply?: boolean;
+  assisted_apply?: boolean;
   /** Spec 06 task 2: cached AI summary in the page language; null when none exists yet. */
   ai_summary?: { text: string; language: string; generated_at: string; is_ai: boolean } | null;
   apply_url_verified?: boolean;

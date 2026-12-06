@@ -754,6 +754,19 @@ class JobSubmitApplicationView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        # Spec 06 task 4: free kill switch for one-click Quick Apply (default on when no row exists).
+        from apps.core.flags import is_enabled
+
+        if not is_enabled("native_quick_apply", user=request.user, default=True):
+            return Response(
+                {
+                    "success": False, "data": None,
+                    "message": "Quick Apply is switched off right now.",
+                    "errors": {"code": "feature_disabled"},
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         # O19-8.3: an on-platform application is only for a job an employer
         # posted here and keeps open (its JobPosting is published). A scraped
         # job has no employer on the platform to receive it, so saying

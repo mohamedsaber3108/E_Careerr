@@ -226,6 +226,22 @@ class JobDetailSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         return is_enabled("new_job_page", user=user, default=False)
 
+    # Spec 06 task 4: kill switches the page reads (free, default on). Enforced again on the server.
+    native_quick_apply = serializers.SerializerMethodField()
+    assisted_apply = serializers.SerializerMethodField()
+
+    def _flag_on(self, key):
+        from apps.core.flags import is_enabled
+
+        request = self.context.get("request")
+        return is_enabled(key, user=getattr(request, "user", None), default=True)
+
+    def get_native_quick_apply(self, obj):
+        return bool(obj.offers_on_platform_apply) and self._flag_on("native_quick_apply")
+
+    def get_assisted_apply(self, obj):
+        return bool(obj.can_apply_direct) and self._flag_on("assisted_apply")
+
     # Spec 06 task 2: the cached AI summary in the page language, or null (never generated per view).
     ai_summary = serializers.SerializerMethodField()
 
@@ -261,7 +277,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "match_score", "match_breakdown", "similar_jobs",
             "employment_type", "legitimacy_score", "legitimacy_flags",
             "custom_form_fields", "on_platform_apply", "work_arrangement", "can_apply_direct",
-            "new_job_page", "company_open_roles", "ai_summary",
+            "new_job_page", "company_open_roles", "ai_summary", "native_quick_apply", "assisted_apply",
             "created_at", "updated_at",
         ]
         read_only_fields = fields

@@ -415,7 +415,7 @@ export default function JobDetail() {
           <div className="lg:col-span-2 space-y-8">
             <JobHeader job={job} isAr={isAr} reduced={reduced} expired={expired} />
             {job.new_job_page ? (
-              <JobPageV2 job={job as any} isAr={isAr} verifiedLabel={verifiedCheckedLabel(job, isAr)} />
+              <JobPageV2 job={job as any} isAr={isAr} verifiedLabel={verifiedCheckedLabel(job, isAr)} onQuickApply={() => setShowApplicationModal(true)} />
             ) : (
               <>
             <SectionReveal><OverviewGrid job={job} isAr={isAr} /></SectionReveal>
