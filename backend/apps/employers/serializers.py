@@ -413,7 +413,8 @@ class EmployerRankingRequestSerializer(serializers.Serializer):
     candidate_ids = serializers.ListField(
         child=serializers.IntegerField(),
         required=False,
-        default=list
+        default=list,
+        max_length=100,  # one ranking request names at most 100 candidates
     )
     rank_all = serializers.BooleanField(
         default=False,

@@ -192,9 +192,13 @@ REST_FRAMEWORK = {
         # public, read-mostly legal endpoints (never to anything that
         # mutates state, which still shares the normal anon/auth budgets).
         "legal_public": "120/minute",
-        # Client product-event batches (analytics/events/).
+        # Client product-event batches (analytics/events/). Each event in a batch counts as one hit.
         "analytics_events": "60/minute",
     },
+    # How many reverse proxies sit in front of Django (nginx = 1). DRF then takes the client address from the
+    # right-hand end of X-Forwarded-For, which the proxy wrote. With this unset, a caller could send any
+    # X-Forwarded-For and get a fresh anonymous limit bucket every time (login and register limits included).
+    "NUM_PROXIES": config("NUM_PROXIES", default=1, cast=int),
 }
 
 # ── JWT ──────────────────────────────────────────────────────────────────────

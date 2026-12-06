@@ -116,10 +116,13 @@ class NotificationBulkUpdateSerializer(serializers.Serializer):
     """Serializer for bulk notification updates."""
     
     notification_ids = serializers.ListField(
-        child=serializers.UUIDField(),
-        required=True
+        child=serializers.IntegerField(min_value=1),  # the `id` the notification list returns
+        required=True,
+        allow_empty=False,
+        max_length=100,  # one request updates at most 100 notifications
     )
-    status = serializers.ChoiceField(choices=UserNotificationSerializer.Meta.fields[11])
+    # Was ChoiceField(choices=Meta.fields[11]), which is the string "status", so no real value ever validated.
+    status = serializers.ChoiceField(choices=['unread', 'read', 'archived'])
 
 
 class DigestSettingsSerializer(serializers.Serializer):

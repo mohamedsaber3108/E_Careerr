@@ -15,7 +15,7 @@ from apps.accounts.cookie_auth import (
     attach_cookies, clear_auth_cookies, cookie_mode, csrf_token_for, enforce_csrf, token_payload,
 )
 from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from drf_spectacular.utils import extend_schema, OpenApiResponse
@@ -37,8 +37,16 @@ from apps.events.types import (
 logger = logging.getLogger(__name__)
 
 
-class AuthRateThrottle(AnonRateThrottle):
+class AuthRateThrottle(SimpleRateThrottle):
+    """Limit on the sign-in, sign-up and password endpoints, per client address.
+
+    Unlike AnonRateThrottle this also counts requests that carry a valid Authorization header. Otherwise anyone with
+    one free account could attach its token and try passwords on other accounts without limit."""
+
     scope = "auth"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
 def get_tokens_for_user(user, mfa=False):
