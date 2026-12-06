@@ -40,6 +40,11 @@ class EmployerProfile(models.Model):
         help_text="Optional context the employer provides when requesting verification",
     )
 
+    # Admin decision on a verification request (spec 04 task 1). The reason is
+    # shown to the employer; the audit row keeps the full trail.
+    verification_rejected_at = models.DateTimeField(null=True, blank=True)
+    verification_decision_note = models.CharField(max_length=500, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     
     class Meta:
