@@ -12,6 +12,8 @@ const EXPECTED: Record<string, string> = {
   "sources-legacy": "sources.manage",
   "audit": "audit.view",
   "talent": "employers.verify",
+  "companies-legacy": "employers.verify",
+  "packages-legacy": "pricing.manage",
   "verification": "jobs.moderate",
   "matching": "reports.view",
   "interviews": "reports.view",

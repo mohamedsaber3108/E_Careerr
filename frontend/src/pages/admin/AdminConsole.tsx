@@ -27,6 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   "system-health": Activity, switches: ToggleLeft, roles: ShieldCheck, ai: KeyRound, "rashid-kb": Bot,
   "rashid-rules": Bot, pricing: CreditCard, exports: Upload, analytics: BarChart3, sources: Database,
   cms: FileText, jobs: Briefcase, media: Image, audit: ShieldCheck, redirects: Link2,
+  "companies-legacy": Building2, "packages-legacy": CreditCard,
 };
 
 /** Admin console shell (spec 01 task 5): sidebar, Ctrl/Cmd+K palette, environment badge, alerts, approvals. */

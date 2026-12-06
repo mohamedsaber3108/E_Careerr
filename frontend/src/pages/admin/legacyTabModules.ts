@@ -38,6 +38,14 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/talent-pools/", load: () => import("./modules/TalentModule"),
   },
   {
+    id: "companies-legacy", labelEn: "Company directory", labelAr: "دليل الشركات", permission: "employers.verify",
+    healthPath: "/admin-api/companies/", load: () => import("./modules/LegacyCompaniesModule"),
+  },
+  {
+    id: "packages-legacy", labelEn: "Plans and subscriptions (classic)", labelAr: "الباقات والاشتراكات (العرض القديم)", permission: "pricing.manage",
+    healthPath: "/admin-api/plans/", load: () => import("./modules/LegacyPackagesModule"),
+  },
+  {
     id: "verification", labelEn: "Verification", labelAr: "التحقق", permission: "jobs.moderate",
     healthPath: "/admin-api/me/", load: () => import("./modules/VerificationModule"),
   },
