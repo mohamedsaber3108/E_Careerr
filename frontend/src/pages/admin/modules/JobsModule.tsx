@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AdminJobsTable } from "@/components/admin/AdminJobsTable";
+import { useIsAr } from "./common";
 
 export default function JobsModule() {
   const [tableSearch, setTableSearch] = useState("");
+  const isAr = useIsAr();
 
   return (
     <div className="space-y-4">
@@ -14,7 +16,7 @@ export default function JobsModule() {
           <Input
             value={tableSearch}
             onChange={(e) => setTableSearch(e.target.value)}
-            placeholder="Search jobs..."
+            placeholder={isAr ? "ابحث في الوظائف..." : "Search jobs..."}
             className="ps-10 rounded-xl"
           />
         </div>

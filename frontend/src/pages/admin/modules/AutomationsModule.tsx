@@ -4,10 +4,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { apiRequest } from "@/services/client";
 import { formatDistanceToNow } from "date-fns";
+import { ar as arLocale } from "date-fns/locale";
+import { useIsAr } from "./common";
 
 export default function CeleryBeatTab() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const isAr = useIsAr();
 
   useEffect(() => {
     apiRequest<any>("/admin-api/celery-beat/")
@@ -37,7 +40,7 @@ export default function CeleryBeatTab() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Zap className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Automations (Celery Beat)</h2>
+        <h2 className="text-heading-3">{isAr ? "الأتمتة (Celery Beat)" : "Automations (Celery Beat)"}</h2>
       </div>
       {data?.tasks?.length ? (
         <Card>
@@ -45,11 +48,11 @@ export default function CeleryBeatTab() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b">
-                  <th className="text-start p-3 font-medium">Task</th>
-                  <th className="text-start p-3 font-medium">Schedule</th>
-                  <th className="text-start p-3 font-medium">Last Run</th>
-                  <th className="text-start p-3 font-medium">Runs</th>
-                  <th className="text-start p-3 font-medium">Enabled</th>
+                  <th className="text-start p-3 font-medium">{isAr ? "المهمة" : "Task"}</th>
+                  <th className="text-start p-3 font-medium">{isAr ? "الجدولة" : "Schedule"}</th>
+                  <th className="text-start p-3 font-medium">{isAr ? "آخر تشغيل" : "Last Run"}</th>
+                  <th className="text-start p-3 font-medium">{isAr ? "عدد التشغيلات" : "Runs"}</th>
+                  <th className="text-start p-3 font-medium">{isAr ? "مفعّلة" : "Enabled"}</th>
                 </tr>
               </thead>
               <tbody>
@@ -61,7 +64,7 @@ export default function CeleryBeatTab() {
                     </td>
                     <td className="p-3 text-muted-foreground font-mono text-xs">{task.schedule}</td>
                     <td className="p-3 text-muted-foreground whitespace-nowrap">
-                      {task.last_run_at ? formatDistanceToNow(new Date(task.last_run_at), { addSuffix: true }) : "Never"}
+                      {task.last_run_at ? formatDistanceToNow(new Date(task.last_run_at), { addSuffix: true, locale: isAr ? arLocale : undefined }) : isAr ? "أبدًا" : "Never"}
                     </td>
                     <td className="p-3 text-muted-foreground">{task.total_run_count}</td>
                     <td className="p-3">
@@ -76,7 +79,7 @@ export default function CeleryBeatTab() {
       ) : (
         <Card><CardContent className="p-8 text-center">
           <Zap className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
-          <p className="text-body text-muted-foreground">No periodic tasks found</p>
+          <p className="text-body text-muted-foreground">{isAr ? "لا توجد مهام دورية" : "No periodic tasks found"}</p>
         </CardContent></Card>
       )}
     </div>
