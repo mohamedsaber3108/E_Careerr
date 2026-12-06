@@ -141,6 +141,10 @@ def _default_fetch(url: str) -> str:
     from apps.core.safe_fetch import safe_fetch
     from apps.scraper import politeness
 
+    from apps.scraper.compliance import fetch_allowed
+
+    if not fetch_allowed(url):  # robots.txt disallows this page: do not read it
+        return ""
     politeness._wait_for_host(urlparse(url).hostname or "")
     res = safe_fetch(url, method="GET", allow_http=False, read_body=True)
     if not res.is_live:

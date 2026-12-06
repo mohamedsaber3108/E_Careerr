@@ -4,7 +4,6 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
 
-import httpx
 import structlog
 
 logger = structlog.get_logger()

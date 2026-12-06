@@ -92,8 +92,11 @@ class DomainVerifierStage:
         if ":" in host:
             host = host.split(":")[0]
         try:
+            from apps.core.safe_fetch import _resolve_and_validate
+
+            safe_ip = _resolve_and_validate(host, host)  # refuses private, loopback, link-local, metadata
             context = ssl.create_default_context()
-            with socket.create_connection((host, 443), timeout=5) as sock:
+            with socket.create_connection((safe_ip, 443), timeout=5) as sock:
                 with context.wrap_socket(sock, server_hostname=host) as ssock:
                     cert = ssock.getpeercert()
                     return cert is not None

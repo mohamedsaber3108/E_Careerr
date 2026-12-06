@@ -5,6 +5,7 @@ passing robots.txt check. Enforced only when settings.SCRAPER_REQUIRE_COMPLIANCE
 is True (default False, so current behaviour is unchanged). Sources that are
 already active are never deactivated by this module.
 """
+import hashlib
 import logging
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
@@ -72,6 +73,31 @@ def check_robots(source, save: bool = True):
     if save and getattr(source, "pk", None):
         source.save(update_fields=["robots_allowed", "robots_checked_at"])
     return allowed
+
+
+ROBOTS_CACHE_SECONDS = 3600
+
+
+def fetch_allowed(url: str) -> bool:
+    """Gate for crawling one page: robots.txt must not disallow it (explicit disallow is False; an unreachable
+    or missing robots.txt is not a disallow), then the host is spaced by the politeness layer.
+    The robots answer is cached per URL for an hour so repeat fetches do not re-request robots.txt."""
+    from django.core.cache import cache
+
+    from apps.scraper import politeness
+
+    key = "scraper:robots:v1:" + hashlib.sha256((url or "").encode()).hexdigest()
+    verdict = cache.get(key)
+    if verdict is None:
+        class _Probe:  # check_robots only needs .url and writable robots fields
+            pass
+        probe = _Probe()
+        probe.url = url
+        verdict = check_robots(probe, save=False) is not False
+        cache.set(key, verdict, ROBOTS_CACHE_SECONDS)
+    if verdict:
+        politeness.wait_for_url_host(url)
+    return verdict
 
 
 def assert_can_activate(source) -> None:

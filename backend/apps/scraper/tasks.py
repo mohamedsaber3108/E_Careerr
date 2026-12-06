@@ -241,15 +241,18 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
 
 def _fetch_careers_page(source: Source):
     """Fetch the careers page HTML for the JSON-LD step (SSRF-guarded)."""
-    import requests
-    from .pipeline.ssrf_guard import validate_url_safe
+    from apps.core.safe_fetch import safe_fetch
+    from . import compliance, politeness
 
     url = source.url
-    if not validate_url_safe(url).safe:
-        raise ValueError("unsafe careers url")
-    r = requests.get(url, timeout=15, headers={"User-Agent": "usam-jobs-discovery/1.0"})
-    r.raise_for_status()
-    return r.text[:5_000_000], r.url
+    # robots.txt: a stored "disallowed" always stops the fetch; with compliance required it must be a pass.
+    if source.robots_allowed is False or (compliance.compliance_required() and source.robots_allowed is not True):
+        raise ValueError("robots.txt does not allow this careers url")
+    politeness.wait_for_url_host(url)
+    res = safe_fetch(url, method="GET", allow_http=True, read_body=True, max_size=5_000_000)  # SSRF check on every hop
+    if not res.is_live:
+        raise ValueError(f"careers page answered {res.status_code}")
+    return res.content.decode("utf-8", errors="replace"), res.final_url
 
 
 def _adaptive_fallback_runner(source: Source) -> List[Dict]:
@@ -275,17 +278,10 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
     # Step 1: source discovery — probe known ATS endpoint templates before
     # ever paying for the heavier adaptive/out-of-process tier.
     try:
-        import requests
         from .strategy_router import STRUCTURED_ATS
-        from .pipeline.source_discovery import discover_ats
+        from .pipeline.source_discovery import discover_ats, safe_json_fetcher
 
-        def _fetcher(url):
-            r = requests.get(url, timeout=15, headers={"User-Agent": "usam-jobs-discovery/1.0"})
-            try:
-                payload = r.json()
-            except ValueError:
-                payload = None
-            return r.status_code, payload
+        _fetcher = safe_json_fetcher  # SSRF-guarded, rate-limited, honest User-Agent
 
         discovery = discover_ats(company_slug, fetcher=_fetcher)
         if discovery.healthy and discovery.provider in STRUCTURED_ATS:
