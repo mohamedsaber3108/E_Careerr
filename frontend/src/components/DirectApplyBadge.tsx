@@ -118,7 +118,7 @@ export function DirectApplyBadge({
           </p>
           {sourceUrl && (
             <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="h-3 w-3 rtl:-scale-x-100" />
               <span className="truncate">{new URL(sourceUrl).hostname}</span>
             </p>
           )}
@@ -159,7 +159,7 @@ export function DirectApplyText({
 
   return (
     <span className={`inline-flex items-center gap-1 text-sm text-warning-foreground ${className}`}>
-      <ExternalLink className="h-3.5 w-3.5" />
+      <ExternalLink className="h-3.5 w-3.5 rtl:-scale-x-100" />
       <span>{isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet"}</span>
     </span>
   );

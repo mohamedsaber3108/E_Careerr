@@ -134,7 +134,7 @@ export function LoginCareerGuide({
                   animate={{ opacity: 0.4, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.5 }}
                   transition={{ duration: 0.4 }}
-                  className="ml-0.5"
+                  className="ms-0.5"
                 >
                   <Lock className="w-2.5 h-2.5" style={{ color: "rgba(255,255,255,0.4)" }} />
                 </motion.span>

@@ -446,7 +446,7 @@ function NotificationsTab() {
               } catch { alert(isAr ? "تعذّر إرسال الإشعار العام" : "Failed to send broadcast"); }
             }}
           >
-            <Send className="h-4 w-4 me-1.5" /> {isAr ? "إرسال الإشعار العام" : "Send Broadcast"}
+            <Send className="h-4 w-4 me-1.5 rtl:-scale-x-100" /> {isAr ? "إرسال الإشعار العام" : "Send Broadcast"}
           </Button>
         </div>
       </CardContent></Card>

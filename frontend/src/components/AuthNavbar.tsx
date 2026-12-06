@@ -257,7 +257,7 @@ export function AuthNavbar() {
                   ))}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={signOut} className="text-destructive cursor-pointer">
-                    <LogOut className="h-3.5 w-3.5 me-2" />
+                    <LogOut className="h-3.5 w-3.5 me-2 rtl:-scale-x-100" />
                     {isAr ? "تسجيل الخروج" : "Sign out"}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -409,7 +409,7 @@ export function AuthNavbar() {
                       onClick={() => { signOut(); setOpen(false); }}
                       className="flex items-center gap-2.5 px-4 py-3 rounded-lg text-body font-medium text-destructive hover:bg-accent"
                     >
-                      <LogOut className="h-4 w-4" />
+                      <LogOut className="h-4 w-4 rtl:-scale-x-100" />
                       {isAr ? "تسجيل الخروج" : "Sign out"}
                     </button>
                   </>

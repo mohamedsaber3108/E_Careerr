@@ -280,7 +280,7 @@ export default function CodingPractice() {
                     ) : (
                       <>
                         {isAr ? 'إنشاء المسألة' : 'Generate Problem'}
-                        <ChevronRight className="w-5 h-5 ms-2" />
+                        <ChevronRight className="w-5 h-5 ms-2 rtl:rotate-180" />
                       </>
                     )}
                   </Button>
@@ -422,7 +422,7 @@ export default function CodingPractice() {
                         {evaluateMutation.isPending ? (
                           <Loader2 className="w-4 h-4 animate-spin me-2" />
                         ) : (
-                          <Send className="w-4 h-4 me-2" />
+                          <Send className="w-4 h-4 me-2 rtl:-scale-x-100" />
                         )}
                         {isAr ? 'تقييم' : 'Submit'}
                       </Button>

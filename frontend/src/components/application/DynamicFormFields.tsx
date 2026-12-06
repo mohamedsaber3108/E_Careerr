@@ -46,7 +46,7 @@ export default function DynamicFormFields({ fields, values, onChange, errors }: 
         <div key={field.id} className="space-y-1.5">
           <Label htmlFor={field.id} className="text-sm">
             {field.label}
-            {field.required && <span className="text-destructive ml-1">*</span>}
+            {field.required && <span className="text-destructive ms-1">*</span>}
           </Label>
 
           {field.type === 'text' && (

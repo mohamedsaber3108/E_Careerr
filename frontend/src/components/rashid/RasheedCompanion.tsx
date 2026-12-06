@@ -284,8 +284,8 @@ export function RasheedCompanion() {
                   key={i}
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-body ${
                     m.role === "user"
-                      ? "ms-auto bg-primary text-primary-foreground rounded-br-md"
-                      : "me-auto bg-card border border-border rounded-bl-md"
+                      ? "ms-auto bg-primary text-primary-foreground rounded-ee-md"
+                      : "me-auto bg-card border border-border rounded-es-md"
                   }`}
                 >
                   {m.content}
@@ -321,7 +321,7 @@ export function RasheedCompanion() {
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {isAr ? "سجّل الدخول للمساعد الكامل" : "Sign in for the full AI coach"}
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                 </Link>
               )}
               <div ref={endRef} />
@@ -344,7 +344,7 @@ export function RasheedCompanion() {
                 aria-label={isAr ? "إرسال" : "Send"}
                 className="rounded-full bg-primary p-2.5 text-primary-foreground disabled:opacity-40 press-feedback"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-4 w-4 rtl:-scale-x-100" />
               </button>
             </form>
           </motion.div>

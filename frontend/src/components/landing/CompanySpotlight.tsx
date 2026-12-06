@@ -70,7 +70,7 @@ export function CompanySpotlight() {
                       rel="noopener noreferrer"
                       className="flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <ExternalLink className="h-3 w-3" />
+                      <ExternalLink className="h-3 w-3 rtl:-scale-x-100" />
                       {isAr ? "الموقع" : "Website"}
                     </a>
                   )}

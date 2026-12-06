@@ -181,7 +181,7 @@ export function QuickApplyPanel({ jobId, jobTitle, atsPlatform, applyUrl, isAr }
               {isAr ? "إلغاء" : "Cancel"}
             </Button>
             <Button onClick={handleApplyClick} className="rounded-xl gap-2">
-              <ExternalLink className="h-4 w-4" />
+              <ExternalLink className="h-4 w-4 rtl:-scale-x-100" />
               {isAr ? "التقديم الآن" : "Apply Now"}
             </Button>
           </DialogFooter>

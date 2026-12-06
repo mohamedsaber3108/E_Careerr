@@ -575,7 +575,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                 disabled={isLoading}
                 className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4 rtl:-scale-x-100" />
                 {t("jobForm.submitReview")}
               </button>
             </div>

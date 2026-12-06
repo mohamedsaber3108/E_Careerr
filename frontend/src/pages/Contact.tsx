@@ -151,7 +151,7 @@ export default function Contact() {
                 <Textarea id="c-message" value={message} onChange={(e) => setMessage(e.target.value)} required rows={5} className="mt-1" />
               </div>
               <Button type="submit" size="lg" className="w-full gap-2 rounded-xl">
-                <Send className="h-4 w-4" /> {isAr ? "إرسال" : "Send message"}
+                <Send className="h-4 w-4 rtl:-scale-x-100" /> {isAr ? "إرسال" : "Send message"}
               </Button>
             </form>
           </div>
