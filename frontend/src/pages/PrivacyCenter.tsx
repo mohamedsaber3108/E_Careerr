@@ -188,7 +188,11 @@ export default function PrivacyCenter() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2"><Download className="h-5 w-5" /><CardTitle>{isAr ? "تصدير بياناتك" : "Export your data"}</CardTitle></div>
-            <CardDescription>{isAr ? "احصل على نسخة من بياناتك الشخصية بصيغة JSON." : "Get a copy of your personal data as a JSON file."}</CardDescription>
+            <CardDescription>
+              {isAr
+                ? "احصل على نسخة من بياناتك الشخصية بصيغة JSON، تشمل ملفك وسيرتك ورسائل التقديم ومحادثات رشيد والوظائف المحفوظة والإشعارات وسجلات النشاط والطلبات. يبقى الملف 30 يوماً ثم يُحذف."
+                : "Get a copy of your personal data as a JSON file: your profile and CV data, cover letters, Rasheed chats, saved jobs, notifications, activity records and orders. The file is kept for 30 days, then removed."}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <Button onClick={handleExport} disabled={exportLoading}>
@@ -326,7 +330,11 @@ export default function PrivacyCenter() {
         <Card className="border-destructive/50">
           <CardHeader>
             <div className="flex items-center gap-2"><Trash2 className="h-5 w-5 text-destructive" /><CardTitle className="text-destructive">{isAr ? "حذف الحساب" : "Delete account"}</CardTitle></div>
-            <CardDescription>{isAr ? "فترة سماح 30 يوماً — يمكنك الإلغاء خلالها." : "30-day grace period — you can cancel at any time during it."}</CardDescription>
+            <CardDescription>
+              {isAr
+                ? "فترة سماح 30 يوماً — يمكنك الإلغاء خلالها. بعدها تُحذف بياناتك الشخصية (الملف والسير الذاتية ورسائل التقديم ومحادثات رشيد والوظائف المحفوظة والإشعارات) وتُجهَّل سجلات النشاط، وتبقى الطلبات والفواتير دون بيانات شخصية."
+                : "30-day grace period — you can cancel at any time during it. After that your personal data (profile, CVs, cover letters, Rasheed chats, saved jobs, notifications) is deleted, activity records lose their link to you, and orders and invoices are kept without personal details."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {deletionStatus?.pending ? (
