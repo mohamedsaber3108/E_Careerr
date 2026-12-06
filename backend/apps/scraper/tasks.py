@@ -2,6 +2,7 @@
 Celery tasks for job scraping pipeline.
 """
 from celery import shared_task
+from apps.core.task_locks import single_instance
 from django.utils import timezone
 from datetime import timedelta
 from typing import List, Dict
@@ -36,6 +37,7 @@ from apps.verification.stages import ATSFingerprintStage
 
 
 @shared_task(bind=True, max_retries=3)
+@single_instance("scraper.scrape_all", ttl=21600)
 def scrape_all_sources(self):
     """
     Master scraping task - runs all active sources.
@@ -515,6 +517,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
 
 
 @shared_task
+@single_instance("scraper.verify_apply_urls", ttl=14400)
 def verify_apply_urls():
     """
     Daily task - checks every active job's apply URL using verification engine.
@@ -624,6 +627,7 @@ def verify_employer_posted_job(job_id: int):
 
 
 @shared_task
+@single_instance("scraper.expire_old_jobs", ttl=3600)
 def expire_old_jobs():
     """
     Daily task - marks jobs older than max_job_age_days as expired.
@@ -643,6 +647,7 @@ def expire_old_jobs():
 
 
 @shared_task
+@single_instance("scraper.scrape_source", ttl=3600, key=lambda source_id, *a, **k: source_id)
 def scrape_single_source(source_id: str):
     """
     Scrape a single source by ID.
@@ -700,6 +705,7 @@ def scrape_single_url(url: str):
 
 
 @shared_task
+@single_instance("scraper.career_page_changes", ttl=3600)
 def process_career_page_changes():
     """
     Process all detected career page changes from changedetection.io.

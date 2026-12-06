@@ -6,6 +6,7 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
+from apps.core.task_locks import claim_once, single_instance, unclaim
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -40,6 +41,13 @@ def deliver_notification(notification_id: int):
         )
         return
 
+    # A retry or a double queue must not mail the same notification twice: the first run claims it, and the
+    # claim is given back only when the send failed, so a later retry can try again.
+    claim = f"notification-email:{notification_id}"
+    if not claim_once(claim, 7 * 24 * 3600):
+        logger.info(f"deliver_notification: {notification_id} already handled, not sending again")
+        return
+
     # Send email via the email service
     from apps.emails.service import email_service
 
@@ -55,6 +63,9 @@ def deliver_notification(notification_id: int):
         user=user,
     )
 
+    if not success:
+        unclaim(claim)
+
     # Update batch counters if a batch exists for today
     _update_batch_counters(success)
 
@@ -65,6 +76,7 @@ def deliver_notification(notification_id: int):
 
 
 @shared_task
+@single_instance("notifications.digest", ttl=3600)
 def send_notification_digest():
     """
     Send batched digest emails for users with daily/weekly frequency.
@@ -141,6 +153,12 @@ def _send_digest_for_user(user, prefs: NotificationPreference, period_hours: int
     if not notifications.exists():
         return False  # Nothing to send
 
+    # One digest per user per day (or week): a re-run of the task after a crash does not mail it again.
+    bucket = timezone.now().strftime("%G-%V" if period_hours >= 168 else "%Y%m%d")
+    claim = f"notification-digest:{user.pk}:{period_hours}:{bucket}"
+    if not claim_once(claim, 8 * 24 * 3600):
+        return False
+
     # Build digest content
     subject = f"Your notification digest ({notifications.count()} updates)"
     html_content = _build_digest_html(user, notifications)
@@ -156,6 +174,8 @@ def _send_digest_for_user(user, prefs: NotificationPreference, period_hours: int
         user=user,
     )
 
+    if not success:
+        unclaim(claim)
     return success
 
 
@@ -243,6 +263,7 @@ def _update_batch_counters(success: bool):
 
 
 @shared_task(name='apps.notifications.tasks.run_campaign_send')
+@single_instance("notifications.campaign_send", ttl=3600, key=lambda send_id, *a, **k: send_id)
 def run_campaign_send(send_id: int) -> dict:
     """Send the pending deliveries of one campaign (spec 08 task 5). No-op while `campaigns` is off."""
     from . import campaigns
@@ -251,6 +272,7 @@ def run_campaign_send(send_id: int) -> dict:
 
 
 @shared_task(name='apps.notifications.tasks.resume_campaign_sends')
+@single_instance("notifications.campaign_resume", ttl=1800)
 def resume_campaign_sends() -> int:
     """Hourly: continue running campaigns whose deliveries waited for quiet hours or mail room."""
     from . import campaigns

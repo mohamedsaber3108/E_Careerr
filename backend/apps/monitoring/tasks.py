@@ -4,6 +4,7 @@ import random
 from urllib.parse import urlparse
 
 from celery import shared_task
+from apps.core.task_locks import single_instance
 from django.conf import settings
 
 from . import synthetic
@@ -22,6 +23,7 @@ def _previous_passed(name: str):
 
 
 @shared_task(name='apps.monitoring.tasks.run_synthetic_checks')
+@single_instance("monitoring.synthetic", ttl=600)
 def run_synthetic_checks():
     """GET each own-site check, record it, notify only on state change."""
     if not _enabled():
@@ -60,6 +62,7 @@ def run_synthetic_checks():
 
 
 @shared_task(name='apps.monitoring.tasks.sweep_incidents')
+@single_instance("monitoring.sweep_incidents", ttl=600)
 def sweep_incidents():
     """Open an incident for every open critical admin alert. No-op while incident_center is off."""
     from . import incidents
@@ -68,6 +71,7 @@ def sweep_incidents():
 
 
 @shared_task(name='apps.monitoring.tasks.send_security_summary')
+@single_instance("monitoring.security_summary", ttl=1800)
 def send_security_summary():
     """One digest of the security detection rules (spec 09 task 5). Off by default."""
     if not getattr(settings, 'MONITORING_SECURITY_SUMMARY_ENABLED', False):
@@ -78,6 +82,7 @@ def send_security_summary():
 
 
 @shared_task(name='apps.monitoring.tasks.sample_direct_links')
+@single_instance("monitoring.direct_links", ttl=3600)
 def sample_direct_links():
     """Daily GET sample of verified direct apply URLs; alert below threshold."""
     if not _enabled():

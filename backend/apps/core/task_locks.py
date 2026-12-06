@@ -1,0 +1,59 @@
+"""One run at a time for scheduled tasks (AUDIT 12.7 "scheduled-task overlap (two instances)").
+
+    @shared_task
+    @single_instance("verification.weekly", ttl=6 * 3600)
+    def weekly_reverification(): ...
+
+The lock is a cache key set with `cache.add` (atomic in Redis and in the test cache). A second run that
+starts while the first still holds it returns `skip_value` at once and does nothing. The lock is dropped
+when the run ends, even on an error, and it expires after `ttl` seconds, so a crashed worker cannot hold
+it for ever. `key` (optional) builds a per-argument lock, for example one per source id.
+"""
+from __future__ import annotations
+
+import functools
+import logging
+import uuid
+
+from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
+PREFIX = "tasklock:v1:"
+
+
+def acquire(name: str, ttl: int) -> str | None:
+    token = uuid.uuid4().hex
+    return token if cache.add(PREFIX + name, token, ttl) else None
+
+
+def release(name: str, token: str) -> None:
+    if cache.get(PREFIX + name) == token:
+        cache.delete(PREFIX + name)
+
+
+def single_instance(name: str, ttl: int = 3600, key=None, skip_value=None):
+    def decorate(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            lock_name = name if key is None else f"{name}:{key(*args, **kwargs)}"
+            token = acquire(lock_name, ttl)
+            if token is None:
+                logger.info("task %s skipped: another run holds the lock", lock_name)
+                return skip_value
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                release(lock_name, token)
+
+        return wrapper
+
+    return decorate
+
+
+def claim_once(name: str, ttl: int) -> bool:
+    """True for the first caller of `name` within `ttl` seconds. For work that must not repeat on a retry."""
+    return bool(cache.add(PREFIX + "once:" + name, "1", ttl))
+
+
+def unclaim(name: str) -> None:
+    cache.delete(PREFIX + "once:" + name)
