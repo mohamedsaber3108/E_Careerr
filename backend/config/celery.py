@@ -24,6 +24,11 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.scrape_all_sources',
         'schedule': crontab(minute=0, hour='*/6'),  # Every 6 hours
     },
+    # Per-source schedules (cron or "every 30m"); no-op unless scraper_control_center is on
+    'dispatch-due-sources': {
+        'task': 'apps.scraper.tasks.dispatch_due_sources',
+        'schedule': crontab(minute='*/5'),
+    },
     'verify-apply-urls': {
         'task': 'apps.scraper.tasks.verify_apply_urls',
         'schedule': crontab(minute=0, hour=2),  # 2 AM daily
@@ -32,6 +37,11 @@ app.conf.beat_schedule = {
     'reverify-visible-jobs': {
         'task': 'apps.verification.tasks.reverify_visible_jobs',
         'schedule': crontab(minute=30),  # Hourly
+    },
+    # No-op unless the job_quality_sweep switch is on
+    'sweep-stale-jobs': {
+        'task': 'apps.scraper.tasks.sweep_stale_jobs',
+        'schedule': crontab(minute=30, hour=3),  # 3:30 AM daily
     },
     'expire-old-jobs': {
         'task': 'apps.scraper.tasks.expire_old_jobs',

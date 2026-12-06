@@ -1,82 +1,146 @@
 # Phase 03 report: scraping expansion and control center
 
-Base: `origin/development` 7c3a59b. Spec 03 PRs #93, #94, #96, #97, #99, #105, #114 are merged in that base. **#125 is not in that base** (it is the branch `ecareer/03-ats-connectors-batch2`, one feature commit c470cb7 plus a merge of development); its merge state and CI were not read. The PR bodies and CI logs were not available to this work, so "tests" below are the number of test functions in the files each PR added (counted from the files), not CI pass counts. CI pass counts per PR: not measured here.
+Branch `ecareer/p03-scraping` on top of `origin/development` b8ff18d (PRs #93, #94, #96, #97, #99, #105, #114 and #125
+are in that base; the Freshteam, JOIN and Manatal connectors from #125 are present in `backend/apps/scraper/ats/`).
+Everything new below is behind a switch that defaults OFF unless it says otherwise. Nothing was switched on in
+production. Test numbers are from runs on this branch (not CI).
 
-## Done
-| Task | What exists | PR | Evidence (files) |
-|---|---|---|---|
-| 1 Source registry, admin API and UI | Registry fields on `Source`; API under `/admin-api/scraping/sources/` (list, create, edit, test, pause, resume, archive, run now), backfill, stop all; audited with `record_strict`; server-side permissions `sources.view` / `sources.manage`; backfill and stop all need a step-up code. UI: Sources module (`SourcesRegistry`, `SourcesOps`, `SourcesAnalytics`). | #114 | `apps/core/admin_api_sources.py`, `apps/core/admin_urls.py`, `frontend/src/pages/admin/modules/Sources*.tsx`, `frontend/src/services/adminSources.ts` |
-| 2 Scheduling, quotas, queue, dead letter, run history | `/admin-api/scraping/quotas/`, `queue/`, `runs/`, `dead-letter/` (+ retry, dismiss). Per-source schedule is used only when the flag is on. | #114 | `apps/scraper/ops.py`, `apps/scraper/tasks.py` |
-| 3 Anomaly and structure-change alerts | `check_anomalies` and `alert_structure_change` raise admin notifications. | #114 | `apps/scraper/ops.py`, `apps/scraper/change_detection.py`, `apps/scraper/tests_ops.py` |
-| 4 Compliance note and robots gate | A source can be activated only with a compliance note and a passing robots.txt check when `SCRAPER_REQUIRE_COMPLIANCE` is on. Already-active sources are never deactivated by the gate. Command `check_source_robots`. | #94 | `apps/scraper/compliance.py`, `apps/scraper/management/commands/check_source_robots.py`, `apps/scraper/tests_source_compliance.py` |
-| 5 JSON-LD extraction | JSON-LD `JobPosting` extractor as first step for careers pages, built with beautifulsoup4 and json. **Decision change:** `extruct` was not added (no new dependency); record in `docs/decisions/0003-jsonld-without-extruct.md`. | #96 | `apps/scraper/pipeline/jsonld.py`, `tests_jsonld.py` |
-| 6 Import company boards | `manage.py import_company_boards <csv>` and, only with `--from-common-crawl`, Common Crawl discovery. Imported sources arrive paused for admin review. #105 fixes Common Crawl handling of paused sources. | #99, #105 | `apps/scraper/management/commands/import_company_boards.py`, `apps/scraper/discovery/common_crawl.py` |
-| 7 ATS connectors (part) | Pinpoint and Rippling connectors with fixtures. Wired into orchestrator, strategy router, tasks and the ATS fingerprint stage. | #93 | `apps/scraper/ats/pinpoint.py`, `rippling.py`, `tests_*.py`, `tests_fixtures_*.json` |
-| 9 Near-duplicate detection (part) | MinHash near-duplicate step in the deduplicator, behind `SCRAPER_NEAR_DUP_ENABLED`. | #97 | `apps/scraper/pipeline/deduplicator.py`, `tests_near_dup.py` |
-| 10 Analytics endpoints and cards | `/admin-api/scraping/analytics/` and the `SourcesAnalytics` card view. | #114 | `admin_api_sources.py`, `SourcesAnalytics.tsx`, `SourcesAnalytics.test.tsx` |
+## Spec 03 task status
 
-## Not done, or only partly done
-- **Task 7, more connectors:** Freshteam, Manatal and JOIN are in #125, not in the base. Until #125 is merged they are not available. **Response shapes of all new connectors (Pinpoint, Rippling, and the three in #125) were built from fixtures; they need a live check against a real company board before a source is switched on.** Not measured.
-- **Task 8, optional tier-4 (ScrapeGraphAI) and tier-5 (Browser Use) runners:** not built. They need a dependency approval from the owner (see decisions).
-- **Task 9, rest:** no review queue screen and no change to the claim flow were found in the diff of #97. Only the MinHash step exists. Not exhaustively searched; treat as not done.
-- **Task 11:** this report.
-- Everything new is OFF by default and has not been switched on in production.
+| Task | Status | What exists |
+|---|---|---|
+| 1 Source registry, admin API, UI | Done | Registry fields on `Source`; `/admin-api/scraping/sources/` (list, create, edit, test, pause, resume, archive, run now), backfill, stop all; audited with `record_strict`; `sources.view` / `sources.manage` / `sources.run` checked on the server; backfill and stop all need step-up. New: **add a source from a careers URL** (`sources/propose/` previews, `sources/from-url/` creates it paused with a compliance note, audited). |
+| 2 Scheduling, quotas, queue, dead letter, run history | Done | Quotas, queue, run history, dead letter exist. New: per-source schedule is a **cron or an interval** (`every 30m`, 15 minutes to 30 days) in `Source.schedule_cron`, read from the database by a 5-minute beat task `dispatch_due_sources`, so a console edit is honored at the next tick. |
+| 3 Anomaly and structure-change alerts | Done | `check_anomalies`, `alert_structure_change`. New: **auto-pause** (below). |
+| 4 Compliance note and robots gate | Done | Activation guard (`SCRAPER_REQUIRE_COMPLIANCE`), `check_source_robots`. New: `compliance.fetch_allowed` for page crawls; see Compliance. |
+| 5 JSON-LD extraction | Done | `pipeline/jsonld.py`. No `extruct` (`docs/decisions/0003-jsonld-without-extruct.md`). |
+| 6 Import company boards | Done | `import_company_boards`; Common Crawl discovery; imports arrive paused. |
+| 7 More ATS connectors | Done, shapes unverified | See connector list. |
+| 8 Tier-4 ScrapeGraphAI, tier-5 Browser Use | **Blocked on owner** | Not built. Needs dependency approval (out-of-process images with their own requirements) and, for tier 4, an AI provider key through `apps/intelligence/gateway`. The strategy router keeps those tiers off. |
+| 9 MinHash dedup, company identity, review queue, claim flow | Done | MinHash near-duplicates (`SCRAPER_NEAR_DUP_ENABLED`); company aliases and conflicts; review queue; audited link and unlink; company merge; claim flow counts linked alias domains. See Company identity. |
+| 10 Analytics endpoints and cards | Done | Analytics, per-source health cards (freshness, yield, verified-link rate), coverage by country and region group. |
+| 11 Phase report | Done | This file. |
+
+## Connectors
+
+Existing and not re-checked in this phase: Greenhouse, Lever, Ashby, BambooHR, Workday, SmartRecruiters, Workable,
+Teamtailor, Eightfold, iCIMS, Recruitee, Jobvite, Oracle and SAP (the last three are discovery stubs).
+
+| Connector | Source of the response shape | Live check |
+|---|---|---|
+| Breezy | public feed, verified live 2026-10-03 (module docstring) | verified |
+| Personio | verified live 2026-10-02 (module docstring); XML now parsed defensively (DTD and entities refused, size capped) | verified |
+| Pinpoint, Rippling, Freshteam, Manatal, JOIN | public documentation and fixtures | **shape unverified until first live run** |
+| Gem, Polymer | public documentation and fixtures | **shape unverified until first live run** |
+| Comeet (slug `company_uid:token`; the token is Comeet's public careers token) | documented Careers API and fixtures; cannot be auto-detected by the wizard because the token is not in the careers URL | **shape unverified until first live run** |
+| JobScore (`careers.jobscore.com/jobs/{slug}/feed.json`) | public feed and fixtures | **shape unverified until first live run** |
+
+Each connector returns the specific vacancy's apply URL (a job without its own URL is skipped), goes through
+`politeness.call` (per-host spacing, honest User-Agent), and refuses a tenant slug that could change the target host.
+Rejected candidates: JazzHR (feed needs an API key), Homerun and HireHive (no public unauthenticated feed found).
+
+## Compliance (full detail: `audit/SCRAPING_COMPLIANCE.md`)
+
+- Every fetch of a third-party page goes through `safe_fetch` (every redirect hop validated; all DNS answers checked;
+  private, loopback, link-local, metadata, shared and IPv4-mapped addresses blocked). The old fallback that
+  re-resolved DNS after the check is removed; HTTPS now pins the connection to the validated IP with TLS SNI.
+- Page crawls check robots.txt and are spaced per host (`compliance.fetch_allowed`).
+- A guard test (`tests_outbound_guard.py`) fails when a new direct outbound HTTP call appears outside an allowlist.
+- Residual risks: SNI pinning is only tested with a faked client (do one live HTTPS fetch per environment); Scrapling
+  follows redirects itself; verification fetches (one URL per job) have no robots check or per-host gap.
+
+## Control center behavior
+
+- Run now, pause, resume, archive, edit schedule: each needs a reason and writes an audit row. The list shows last run
+  result and next run time (cron or interval).
+- Global stop (`scraping` switch): no new run starts anywhere (dispatcher, 6-hourly sweep, run now, retries); runs
+  already in progress finish. A sweep checks the switch before every source. `terminate: true` in the request body
+  additionally asks workers to kill running scraper tasks (emergency only; not offered in the UI).
+- Beat rows: `dispatch-due-sources` (every 5 minutes, no-op unless `scraper_control_center` is on) and
+  `sweep-stale-jobs` are in `config/celery.py` and in `manage.py seed_beat_schedule`. **Because the project uses the
+  database beat scheduler, run `seed_beat_schedule` after deploy.**
+
+## Auto-pause (`scraper_auto_pause`, default OFF)
+
+After every recorded run, an active source is paused when its last 3 runs all failed (errors and nothing created or
+updated), or when more than 20% of a run's fetched jobs (at least 5) were rejected as aggregator or non-direct apply
+links. It writes the audit row `sources.auto_pause` and raises a high admin alert. With the switch on, a failed scrape
+also writes a history row so "3 in a row" can be seen.
+
+## Job quality (`job_quality_sweep`, default OFF)
+
+`sweep_stale_jobs` (daily) marks visible scraped jobs not re-seen for `JOB_STALE_AFTER_DAYS` (30) as `stale`, only if
+their source has run successfully since; a re-sighting restores the prior state. The employer resolver's low-confidence
+hold becomes `pending_review`, with an admin accept or reject list. See `docs/decisions/0002-job-status-mapping.md`.
+
+## Coverage
+
+`GET /admin-api/scraping/coverage/` (cached 10 minutes, counts only) and a console section: per country and per region
+group (Egypt, Gulf, remote and global, other): active jobs, share with a verified direct link, active sources, jobs
+added in 7 days. A job's country is its source's country.
+
+## Company identity
+
+- `CompanyResolutionService` resolves by known tenant, then domain (including admin aliases), then name alias, then
+  slug, and records an identity conflict when two signals point at two companies; it follows `merged_into`.
+- Console: conflict list with link (moves the other company's jobs and tenants, audited, **undo** supported), reassign,
+  dismiss; alias add.
+- Company merge: `manage.py company_merge_candidates` (dry run: same domain, same board slug) and a staff merge
+  (`sources.company_merge`, audited). The duplicate row is kept with `merged_into` set; the merge refuses when the
+  duplicate still has employer data, claims or other related rows.
+- Not done: public company lists do not yet hide merged duplicates (`merged_into__isnull=False`); those views belong to
+  the jobs and employers apps.
 
 ## Migrations (all additive)
-| App | Number | Name | PR | Change |
-|---|---|---|---|---|
-| jobs | 0018 | `source_compliance_gate` | #94 | compliance fields on `Source` |
-| jobs | 0019 | `source_registry_fields` | #114 | registry fields on `Source` |
-| scraper | 0002 | `dead_letter` | #114 | `DeadLetter` model |
-#93, #96, #97, #99, #105: none. #125: none in its file list. `makemigrations --check --dry-run` was not run for this report (docs only).
 
-## Flags and settings (all default OFF unless noted)
-`scraper_control_center` (feature flag, console API), `SCRAPER_REQUIRE_COMPLIANCE`, `SCRAPER_NEAR_DUP_ENABLED`. Related, already in the base: `SCRAPER_USER_AGENT`, `SCRAPER_MIN_INTERVAL_SECONDS` (1.0), `SCRAPER_SLOT_DIR`. The global `scraping` kill switch is what "stop all" flips.
-
-## Tests
-Test functions added, counted from the files (CI pass counts: not measured):
-| PR | File | Test functions |
+| App | Number | Change |
 |---|---|---|
-| #93 | `ats/tests_pinpoint.py`, `ats/tests_rippling.py` | 6 + 6 |
-| #94 | `tests_source_compliance.py` | 7 |
-| #96 | `pipeline/tests_jsonld.py` | 11 |
-| #97 | `pipeline/tests_near_dup.py` | 7 |
-| #99 | `commands/tests_import_company_boards.py` | 7 |
-| #105 | `discovery/tests_common_crawl.py` | 2 |
-| #114 | `core/tests_admin_api_sources.py`, `scraper/tests_ops.py` | 15 + 16 |
-| #114 frontend | `SourcesRegistry`, `SourcesOps`, `SourcesAnalytics`, `moduleRegistry` tests | test functions not counted |
-| #125 | `tests_freshteam.py`, `tests_join.py`, `tests_manatal.py` | not counted; branch not merged |
-Whole-suite number last recorded in `audit/PHASE_02_REPORT.md` (from `audit/PROGRESS.md`): pytest 4086 passed, 0 failed, 6 skipped, 15 deselected at 0136431. Not re-measured at 7c3a59b.
+| jobs | 0018 `source_compliance_gate`, 0019 `source_registry_fields` | earlier (#94, #114) |
+| scraper | 0002 `dead_letter` | earlier (#114) |
+| jobs | 0021 `company_identity` | `CompanyAlias`, `CompanyIdentityConflict` |
+| jobs | 0022 `company_merged_into` | `Company.merged_into` (nullable self reference) |
+
+`makemigrations --check --dry-run`: "No changes detected" on this branch.
+
+## Admin routes added on this branch
+
+Identity conflicts (list, resolve), aliases, source health, propose source, create from URL, pending review (list,
+decide), coverage, merge candidates, merge, plus the read-only integrations registry. Route count in
+`test_route_permissions.py`: 138.
+
+## Flag rows for the Lead to seed (all OFF)
+
+`scraper_control_center`, `scraper_auto_pause`, `job_quality_sweep`. Other switches in play: `scraping` (global stop,
+default on), `SCRAPER_REQUIRE_COMPLIANCE`, `SCRAPER_NEAR_DUP_ENABLED`, `JOB_STALE_AFTER_DAYS`, `SCRAPER_MIN_INTERVAL_SECONDS`.
+
+## Tests on this branch
+
+Last targeted run: `apps/scraper` (without `extraction_runners/tests_scrapling_runner.py`), the sources API tests and
+`test_route_permissions.py`: 4034 passed. The four `tests_scrapling_runner.py` tests fail here because the `scrapling`
+module is not installed; they are unrelated to these changes. Verification and intelligence packages: 4218 passed with
+the same exclusion (run before the dispatcher change). Frontend: Sources vitest files pass; `tsc --noEmit` clean.
+The full suite runs at integration.
 
 ## How to verify
-1. In a staging admin, open `/admin/console` > Sources with the flag `scraper_control_center` on and a role that holds `sources.view`; then a role without it (must get 403).
-2. Add a source with no compliance note while `SCRAPER_REQUIRE_COMPLIANCE` is on: activation is refused with `source_not_compliant`. Add the note and a robots-allowed URL: it activates.
-3. `manage.py check_source_robots` on one source.
-4. Run now on one ATS source: jobs arrive, the run appears in run history, no host is hit faster than `SCRAPER_MIN_INTERVAL_SECONDS`.
-5. `manage.py import_company_boards backend/apps/scraper/discovery/fixtures/sample_boards.csv`: sources appear paused.
-6. Turn on `SCRAPER_NEAR_DUP_ENABLED` and check logs for near-duplicate merges on one run.
-7. Press Stop all (step-up code asked): scrape tasks stop.
+
+1. With `scraper_control_center` on, set a source's schedule to `every 15m`; within 5 minutes of the next tick it is
+   queued once, and the list shows last run result and next run time.
+2. Press Stop all while a run is in progress: that run finishes, no other source starts.
+3. Paste a careers URL in "Add from careers URL": preview shows the first jobs; create makes a paused source.
+4. Turn on `scraper_auto_pause` on a staging source whose connector fails three times: it pauses with an audit row.
+5. `manage.py company_merge_candidates` lists pairs and changes nothing.
 
 ## Roll back
-Switch off `scraper_control_center`, `SCRAPER_REQUIRE_COMPLIANCE`, `SCRAPER_NEAR_DUP_ENABLED` (env change and restart). Migrations only add columns and one table, so the old code runs on the new schema; do not reverse them unless the owner agrees. Revert the PRs if needed. Return to the previous sha as in `deploy/RELEASE_CHECKLIST.md` ("Rollback in one line") and `deploy/DEPLOY_RUNBOOK.md` section 6.
 
-## Owner decisions needed
-1. Approve the dependencies for the optional runners (ScrapeGraphAI for tier 4, Browser Use for tier 5), or say they are out of scope. Task 8 stays unbuilt until then.
-2. Provide or approve a live check of each new connector against one real board per platform (response shapes are from fixtures only).
-3. Confirm the JSON-LD decision (no `extruct`, `docs/decisions/0003-jsonld-without-extruct.md`).
-4. Merge #125 (three more connectors) after its CI is green on a current base.
-5. Whether the review queue and claim-flow polish of task 9 are wanted now.
+Switch off `scraper_control_center`, `scraper_auto_pause`, `job_quality_sweep`. Migrations only add tables and one
+nullable column; do not reverse them. The compliance changes (SSRF guard, slug refusal, robots on page crawls) have no
+switch; revert the commits `197bc74` and `a101f13` if a live fetch fails after deploy.
 
-## Addendum: wave 2 (tasks 7, 8, 9, 10)
+## Owner items
 
-### Done
-- Task 9: `CompanyAlias` (name and domain aliases) and `CompanyIdentityConflict` (review queue) in `jobs` migration 0021. `CompanyResolutionService` now reads domain aliases and name aliases and records a conflict when two signals point at two Company rows; the stronger signal still wins at ingestion. The near-duplicate matcher (`pipeline/deduplicator.py`) treats a Company and its linked aliases as one employer. Claim flow: a domain an admin linked as an alias counts as a known company domain (still never auto-approved).
-- Admin routes (flag `scraper_control_center`): `scraping/identity/conflicts/` (list), `.../<uuid>/resolve/` (link, reassign, dismiss; reason and audit row required, permission `sources.manage`), `scraping/identity/aliases/` (list, add), `scraping/source-health/` (per-source freshness, yield per run, verified-link rate). Four new admin routes.
-- Sources console: new "Company identity" tab and per-source health cards under Analytics.
-- Task 7: two more connectors, `gem` (api.gem.com job board) and `polymer` (api.polymer.co). Fixtures and tests; registered in orchestrator, tasks, strategy router and the ATS fingerprint stage. Response shapes come from public documentation, not a live call: confirm on first live run, like #93 and #125.
-
-### Task 8: BLOCKED on dependency approval
-Tier-4 ScrapeGraphAI and tier-5 Browser Use are not built. They need new third-party dependencies (out-of-process images with their own requirements) and, for tier 4, an AI provider key routed through `apps/intelligence/gateway`. Owner input needed: approve or reject each dependency (a record goes in `docs/decisions/`) and the provider key decision. Until then the strategy router keeps those tiers off.
-
-### Flag rows for the Lead to seed
-No new flag. `scraper_control_center` (default OFF) already gates every new route. Resolution changes in `CompanyResolutionService` apply without a flag because they only act on rows an admin created; an empty alias table changes nothing, and conflict rows are only written when two signals disagree.
+1. Task 8: approve or reject ScrapeGraphAI (tier 4) and Browser Use (tier 5), and decide the AI provider key for tier 4.
+2. A live check of each connector marked "shape unverified" against one real board per platform. Comeet also needs a
+   public careers token per company.
+3. Seed the three flag rows OFF and run `seed_beat_schedule` after deploy.
+4. Keep the AI provider base URL setting (`openai_compat`) to super admins; it is not SSRF-checked.
+5. One live HTTPS fetch per environment after deploying the SSRF change.

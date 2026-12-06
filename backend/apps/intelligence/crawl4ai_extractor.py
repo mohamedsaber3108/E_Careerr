@@ -188,8 +188,11 @@ class Crawl4AIExtractor:
         import json
         from bs4 import BeautifulSoup
         from apps.core.safe_fetch import safe_fetch, SSRFBlockedError
+        from apps.scraper.compliance import fetch_allowed
 
         try:
+            if not fetch_allowed(url):
+                return ExtractionResult(url=url, success=False, error="robots.txt does not allow this url")
             result = safe_fetch(url, method="GET", timeout=30, allow_http=True, read_body=True)
             if result.status_code == 0 or result.status_code >= 400:
                 return ExtractionResult(url=url, success=False, error=f"HTTP {result.status_code}")
@@ -240,8 +243,11 @@ Return ONLY valid JSON."""
         """Fallback: simple HTML to text conversion."""
         from bs4 import BeautifulSoup
         from apps.core.safe_fetch import safe_fetch
+        from apps.scraper.compliance import fetch_allowed
 
         try:
+            if not fetch_allowed(url):
+                return ExtractionResult(url=url, success=False, error="robots.txt does not allow this url")
             result = safe_fetch(url, method="GET", timeout=30, allow_http=True, read_body=True)
             if result.status_code == 0 or result.status_code >= 400:
                 return ExtractionResult(url=url, success=False, error=f"HTTP {result.status_code}")

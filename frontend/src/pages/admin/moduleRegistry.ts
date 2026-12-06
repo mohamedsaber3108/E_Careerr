@@ -93,6 +93,10 @@ export const MODULES: AdminModuleDef[] = [
     load: () => import("./modules/CampaignsModule"),
   },
   {
+    id: "integrations", labelEn: "Integrations", labelAr: "التكاملات", permission: "system.health",
+    healthPath: "/admin-api/integrations/", load: () => import("./modules/IntegrationsModule"),
+  },
+  {
     id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
     healthPath: "/admin-api/feature-flags/", load: () => import("./modules/SwitchesModule"),
   },

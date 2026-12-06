@@ -165,9 +165,11 @@ def test_backfill_and_stop_all_need_step_up(flag_on, admin, src, settings):
 def test_stop_all_switches_off_audits_and_alerts(flag_on, admin, src):
     from apps.core.models import AdminNotification
 
-    with mock.patch("apps.core.admin_api_sources._revoke_running", return_value=2):
+    with mock.patch("apps.core.admin_api_sources._revoke_running", return_value=2) as revoke:
         r = _client(admin).post(BASE + "stop-all/", {"reason": "incident"}, format="json")
-    assert r.status_code == 200 and r.json()["data"]["revoked_tasks"] == 2
+    # Default: no new run starts, runs in progress finish (nothing is terminated).
+    assert r.status_code == 200 and r.json()["data"]["revoked_tasks"] == 0
+    revoke.assert_not_called()
     assert FeatureFlag.objects.get(key="scraping").is_enabled is False
     ev = AuditEvent.objects.get(action="sources.stop_all")
     assert ev.before == {"scraping_enabled": True} and ev.reason == "incident"

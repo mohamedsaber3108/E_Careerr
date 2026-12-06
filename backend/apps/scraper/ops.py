@@ -143,7 +143,61 @@ def check_anomalies(source, run) -> list[str]:
             raised.append("quality_drop")
     except Exception:  # noqa: BLE001 - an alert must not break the scrape
         logger.exception("anomaly_check_failed source=%s", getattr(source, "pk", None))
+    evaluate_auto_pause(source, run)
     return raised
+
+
+# ---------------------------------------------------------------------------
+# Auto-pause (switch `scraper_auto_pause`, default OFF)
+# ---------------------------------------------------------------------------
+AUTO_PAUSE_FAILED_RUNS = 3
+AUTO_PAUSE_NON_DIRECT_RATIO = 0.2
+AUTO_PAUSE_MIN_JOBS = 5  # a run with fewer fetched jobs is too small to judge a ratio
+
+
+def auto_pause_enabled() -> bool:
+    from apps.core.flags import is_enabled
+
+    return is_enabled("scraper_auto_pause", default=False)
+
+
+def _run_failed(run) -> bool:
+    return run.errors > 0 and (run.created + run.updated) == 0
+
+
+def _non_direct_ratio(run) -> float:
+    from .pipeline.run_metrics import BLOCKED_AGGREGATOR, NOT_DIRECT_URL
+
+    bad = sum(int((run.rejected_breakdown or {}).get(k, 0)) for k in (NOT_DIRECT_URL, BLOCKED_AGGREGATOR))
+    return bad / run.fetched if run.fetched >= AUTO_PAUSE_MIN_JOBS else 0.0
+
+
+def evaluate_auto_pause(source, run):
+    """Pause an active source after 3 failed runs in a row, or after a run where more than 20% of the
+    fetched jobs had aggregator or non-direct apply links. Writes the audit row `sources.auto_pause` and
+    raises a high admin alert. Returns the reason, or None. No-op unless the switch is on."""
+    try:
+        if not auto_pause_enabled() or source.archived_at or not source.is_active:
+            return None
+        last = list(ScraperRun.objects.filter(source=source).order_by("-started_at")[:AUTO_PAUSE_FAILED_RUNS])
+        if len(last) == AUTO_PAUSE_FAILED_RUNS and all(_run_failed(r) for r in last):
+            reason, detail = "failed_runs", f"The last {AUTO_PAUSE_FAILED_RUNS} runs failed."
+        elif _non_direct_ratio(run) > AUTO_PAUSE_NON_DIRECT_RATIO:
+            reason = "non_direct_links"
+            detail = f"{_non_direct_ratio(run):.0%} of {run.fetched} fetched jobs had aggregator or non-direct apply links."
+        else:
+            return None
+        source.is_active = False
+        source.save(update_fields=["is_active"])
+        from apps.core.audit import record
+
+        record(action="sources.auto_pause", target=f"source:{source.uuid}", reason=detail,
+               after={"reason": reason, "run": str(run.uuid), "status": "paused"})
+        _alert(source, "auto_pause", "high", f"Source paused automatically: {source.name}", detail)
+        return reason
+    except Exception:  # noqa: BLE001 - must never break a scrape
+        logger.exception("auto_pause_failed source=%s", getattr(source, "pk", None))
+        return None
 
 
 def alert_structure_change(url: str, last_changed=None) -> bool:

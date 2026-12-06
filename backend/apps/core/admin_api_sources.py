@@ -96,8 +96,10 @@ class SourceInput(serializers.Serializer):
         return value
 
     def validate_schedule_cron(self, value):
-        if not croniter.is_valid(value):
-            raise serializers.ValidationError("Not a valid cron expression.")
+        from apps.scraper.schedule import is_valid
+
+        if not is_valid(value):
+            raise serializers.ValidationError("Use a cron expression or an interval such as 'every 30m' (15 minutes to 30 days).")
         return value
 
 
@@ -431,7 +433,9 @@ class BackfillView(APIView):
 
 
 class StopAllView(APIView):
-    """Kill switch: turns the global `scraping` switch off (every scrape task reads it) and revokes running work.
+    """Global stop: turns the `scraping` switch off. No new run starts (the beat dispatcher, the 6-hourly sweep,
+    run-now and retries all read it); runs already in progress finish. Body `terminate: true` also asks the
+    workers to kill running scraper tasks (emergency only).
 
     Not behind the control-center flag: stopping must always work."""
 
@@ -455,10 +459,10 @@ class StopAllView(APIView):
                               reason=reason[:500], before=before, after={"scraping_enabled": False})
         except _AuditWriteFailed:
             return _audit_down()
-        revoked = _revoke_running()
+        revoked = _revoke_running() if _body(request).get("terminate") is True else 0
         raise_notification(category="scraping", severity="critical", title="All scraping was stopped by an admin",
                            body=reason[:500], dedupe_key="scraping:stop_all", entity_ref="scraping")
-        return _ok({"scraping_enabled": False, "revoked_tasks": revoked})
+        return _ok({"scraping_enabled": False, "revoked_tasks": revoked, "terminated": revoked > 0})
 
 
 def _revoke_running() -> int:
@@ -491,12 +495,11 @@ def _page(request) -> int:
 
 
 def _next_run(s):
-    from croniter import croniter as _c
+    from apps.scraper.schedule import next_run
 
-    if not s.is_active or s.archived_at or not _c.is_valid(s.schedule_cron or ""):
+    if not s.is_active or s.archived_at:
         return None
-    base = s.last_run_at or timezone.now()
-    return _c(s.schedule_cron, base).get_next(type(base))
+    return next_run(s.schedule_cron, s.last_run_at)
 
 
 class QuotaView(APIView):
@@ -781,38 +784,64 @@ class IdentityConflictListView(APIView):
 
 
 class IdentityConflictResolveView(APIView):
-    """link: the rival Company's name and domain become aliases of the kept one (future ingestion and dedup
-    treat them as one employer). reassign: the tenant is re-pointed at the rival Company. dismiss: no change.
-    Jobs already stored keep their Company row; nothing is deleted or merged in place."""
+    """link: the rival Company's name and domain become aliases of the kept one, and its stored jobs and ATS
+    tenant identities move to the kept Company (one transaction; the moved ids are kept in the conflict and in
+    the audit row). unlink (on a linked conflict): moves them back, removes the aliases that link created and
+    reopens the conflict. reassign: the tenant is re-pointed at the rival Company. dismiss: no change.
+    No Company row is deleted."""
 
     permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
 
     def post(self, request, conflict_uuid):
         from apps.jobs.company_resolution import normalize_domain, normalize_name_key
-        from apps.jobs.models import CompanyAlias, CompanyIdentityConflict, CompanyResolutionIdentity
+        from apps.jobs.models import CompanyAlias, CompanyIdentityConflict, CompanyResolutionIdentity, Job
 
         reason = _reason(request)
         if not reason:
             return _no_reason()
         action = str(_body(request).get("action") or "")
-        if action not in ("link", "reassign", "dismiss"):
-            return _fail("Choose link, reassign or dismiss.", "bad_action", status.HTTP_400_BAD_REQUEST, "action")
+        if action not in ("link", "reassign", "dismiss", "unlink"):
+            return _fail("Choose link, unlink, reassign or dismiss.", "bad_action", status.HTTP_400_BAD_REQUEST,
+                         "action")
+        audit_after = None
         try:
             with transaction.atomic():
                 c = (CompanyIdentityConflict.objects.select_for_update().select_related("company", "other_company")
                      .filter(uuid=conflict_uuid).first())
                 if c is None:
                     return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
-                if c.status != "open":
-                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                if c.status != ("linked" if action == "unlink" else "open"):
+                    return _fail("Already handled." if action != "unlink" else "Only a linked conflict can be undone.",
+                                 "already_handled", status.HTTP_409_CONFLICT)
                 if action == "link":
+                    alias_ids = []
                     key = normalize_name_key(c.other_company.name)
-                    if key:
-                        CompanyAlias.objects.get_or_create(kind="name", value=key, defaults={"company": c.company})
                     dom = normalize_domain(c.other_company.domain)
-                    if dom and dom != normalize_domain(c.company.domain):
-                        CompanyAlias.objects.get_or_create(kind="domain", value=dom, defaults={"company": c.company})
+                    for kind, value in (("name", key), ("domain", dom if dom != normalize_domain(c.company.domain) else "")):
+                        if value:
+                            a, made = CompanyAlias.objects.get_or_create(kind=kind, value=value,
+                                                                         defaults={"company": c.company})
+                            if made:
+                                alias_ids.append(a.pk)
+                    job_ids = list(Job.objects.filter(company=c.other_company).values_list("pk", flat=True))
+                    Job.objects.filter(pk__in=job_ids).update(company=c.company)
+                    ident_ids = list(CompanyResolutionIdentity.objects.filter(company=c.other_company)
+                                     .values_list("pk", flat=True))
+                    CompanyResolutionIdentity.objects.filter(pk__in=ident_ids).update(company=c.company)
+                    audit_after = {"previous_company": str(c.other_company.uuid), "job_ids": job_ids,
+                                   "identity_ids": ident_ids, "alias_ids": alias_ids}
+                    c.evidence = {**(c.evidence or {}), "link": audit_after}
                     c.status = "linked"
+                elif action == "unlink":
+                    link = (c.evidence or {}).get("link") or {}
+                    Job.objects.filter(pk__in=link.get("job_ids", []), company=c.company) \
+                        .update(company=c.other_company)
+                    CompanyResolutionIdentity.objects.filter(pk__in=link.get("identity_ids", []), company=c.company) \
+                        .update(company=c.other_company)
+                    CompanyAlias.objects.filter(pk__in=link.get("alias_ids", []), company=c.company).delete()
+                    audit_after = {"restored_company": str(c.other_company.uuid), **link}
+                    c.evidence = {k: v for k, v in (c.evidence or {}).items() if k != "link"}
+                    c.status = "open"
                 elif action == "reassign":
                     if not (c.platform and c.tenant_slug):
                         return _fail("This conflict has no tenant to reassign.", "no_tenant",
@@ -822,11 +851,13 @@ class IdentityConflictResolveView(APIView):
                     c.status = "reassigned"
                 else:
                     c.status = "dismissed"
-                c.resolved_at, c.resolved_note = timezone.now(), reason[:300]
-                c.save(update_fields=["status", "resolved_at", "resolved_note", "updated_at"])
+                c.resolved_at = None if action == "unlink" else timezone.now()
+                c.resolved_note = "" if action == "unlink" else reason[:300]
+                c.save(update_fields=["status", "evidence", "resolved_at", "resolved_note", "updated_at"])
                 record_strict(request=request, action=f"sources.identity_{action}", target=f"identity_conflict:{c.uuid}",
                               status_code=200, reason=reason[:500],
-                              after={"company": str(c.company.uuid), "other": str(c.other_company.uuid)})
+                              after={"company": str(c.company.uuid), "other": str(c.other_company.uuid),
+                                     **(audit_after or {})})
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(_conflict_row(c))
@@ -921,3 +952,213 @@ class SourceHealthView(APIView):
                 "verified_link_rate": round((a.get("ver") or 0) / cand, 4) if cand else None,
             })
         return _ok({"days": days, "results": out})
+
+
+# ---------------------------------------------------------------------------
+# Job quality: pending-review list (employer-link candidates held at low confidence)
+# ---------------------------------------------------------------------------
+
+QUALITY = FeatureEnabled("job_quality_sweep", default=False)
+
+
+def _pending_row(j) -> dict:
+    cand = (j.field_provenance or {}).get("employer_resolution") or {}
+    return {"uuid": str(j.uuid), "title": j.title, "company": j.company.name, "location": j.location,
+            "source_url": j.source_url, "candidate_url": cand.get("url", ""),
+            "confidence": cand.get("confidence"), "method": cand.get("method", ""),
+            "evidence": cand.get("evidence", {}), "held_at": j.updated_at}
+
+
+class PendingReviewListView(APIView):
+    permission_classes = [GATE, QUALITY, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.jobs.models import Job
+
+        qs = Job.objects.filter(quality_state="pending_review").select_related("company").order_by("-updated_at")
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE,
+                    "results": [_pending_row(j) for j in rows]})
+
+
+class PendingReviewDecideView(APIView):
+    """accept: the candidate link becomes the job's direct apply URL, still unverified (the verification
+    engine decides later) and the job returns to needs_verification. reject: the candidate is dropped and
+    the job returns to needs_verification without a link. Both need a reason and write an audit row."""
+
+    permission_classes = [GATE, QUALITY, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request, job_uuid):
+        from apps.jobs.models import Job
+        from apps.scraper.pipeline.employer_resolver import HELD_FLAG, is_aggregator_url
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        action = str(_body(request).get("action") or "")
+        if action not in ("accept", "reject"):
+            return _fail("Choose accept or reject.", "bad_action", status.HTTP_400_BAD_REQUEST, "action")
+        try:
+            with transaction.atomic():
+                j = Job.objects.select_for_update().select_related("company").filter(uuid=job_uuid).first()
+                if j is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                if j.quality_state != "pending_review":
+                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                prov = dict(j.field_provenance or {})
+                cand = dict(prov.get("employer_resolution") or {})
+                fields = ["quality_state", "legitimacy_flags", "field_provenance", "updated_at"]
+                if action == "accept":
+                    url = cand.get("url", "")
+                    if not url or is_aggregator_url(url):
+                        return _fail("There is no valid candidate link.", "no_candidate", status.HTTP_400_BAD_REQUEST)
+                    j.direct_apply_url, j.apply_url_verified = url, False
+                    fields += ["direct_apply_url", "apply_url_verified"]
+                cand["decision"] = {"action": action, "at": timezone.now().isoformat(), "reason": reason[:300]}
+                prov["employer_resolution"] = cand
+                j.field_provenance = prov
+                j.legitimacy_flags = [f for f in (j.legitimacy_flags or []) if f != HELD_FLAG]
+                j.quality_state = "needs_verification"
+                j.save(update_fields=fields)
+                record_strict(request=request, action=f"sources.pending_review_{action}", target=f"job:{j.uuid}",
+                              status_code=200, reason=reason[:500], after={"candidate": cand.get("url", "")})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({"uuid": str(j.uuid), "quality_state": j.quality_state, "decision": action})
+
+
+# ---------------------------------------------------------------------------
+# "Add source from a careers URL" wizard: propose (no writes), then create paused
+# ---------------------------------------------------------------------------
+
+class SourceProposeView(APIView):
+    """POST {url}: one robots-checked fetch, ATS and JSON-LD detection, and a preview of the first jobs.
+    Writes nothing."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request):
+        from apps.scraper.source_proposal import ProposalError, propose
+
+        try:
+            data = propose(str(_body(request).get("url") or ""))
+        except ProposalError as exc:
+            return _fail(exc.message, exc.code, status.HTTP_400_BAD_REQUEST, "url")
+        return _ok(data)
+
+
+class SourceFromUrlView(APIView):
+    """POST {url, name, platform, slug, compliance_note, reason}: creates the Source PAUSED. The board URL is
+    rebuilt on the server from platform and slug; the compliance note is required here and the robots check is
+    run and stored so Resume can pass the activation guard."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request):
+        import re
+
+        from apps.jobs.models import Source
+        from apps.scraper import compliance
+        from apps.scraper.source_proposal import SLUG_RULES, _host
+        from apps.verification.models import is_blocked_domain
+
+        body = _body(request)
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        url = str(body.get("url") or "").strip()
+        note = str(body.get("compliance_note") or "").strip()
+        platform, slug = str(body.get("platform") or "").strip(), str(body.get("slug") or "").strip()
+        if not note:
+            return _fail("A compliance note is required.", "compliance_note_required", status.HTTP_400_BAD_REQUEST,
+                         "compliance_note")
+        if urlsplit(url).scheme not in ("http", "https") or is_blocked_domain(_host(url)):
+            return _fail("Use an employer address, not a job aggregator.", "aggregator_host",
+                         status.HTTP_400_BAD_REQUEST, "url")
+        kind, source_url = "careers_page", url
+        if platform:
+            rule = SLUG_RULES.get(platform)
+            if rule is None or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", slug):
+                return _fail("Unknown platform or slug.", "bad_platform", status.HTTP_400_BAD_REQUEST, "platform")
+            kind, source_url = "ats_board", rule[1].format(slug=slug)
+        ser = SourceInput(data={
+            "name": str(body.get("name") or _host(url))[:100], "url": source_url, "source_kind": kind,
+            "ats_platform": platform, "connector_version": "", "permitted_scope": "", "categories": [],
+            "locations": [], "languages": [], "max_jobs_per_run": None, "max_jobs_per_day": None,
+            "max_jobs_per_week": None, "schedule_cron": "0 */6 * * *", "retry_max": 3, "rate_limit_override": None,
+            "crawl_delay_seconds": None, "country": "", "region": "", "notes": f"Added from {url}"[:300],
+            "compliance_note": note, "terms_review_status": "pending", "legal_review_status": "not_required"})
+        if not ser.is_valid():
+            return _fail("Check the fields.", "validation_error", status.HTTP_400_BAD_REQUEST)
+        if Source.objects.filter(url=source_url, archived_at__isnull=True).exists():
+            return _fail("This source already exists.", "duplicate", status.HTTP_409_CONFLICT, "url")
+        try:
+            with transaction.atomic():
+                s = Source.objects.create(slug=_unique_slug(ser.validated_data["name"]), type="scraper",
+                                          is_active=False, **ser.validated_data)
+                compliance.check_robots(s)
+                record_strict(request=request, action="sources.create_from_url", target=f"source:{s.uuid}",
+                              status_code=201, reason=reason[:500],
+                              after={"name": s.name, "url": s.url, "ats_platform": platform, "from": url})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(source_row(s), status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Coverage by country and region group (cached 10 minutes, counts only)
+# ---------------------------------------------------------------------------
+
+class CoverageView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.scraper.coverage import get_coverage
+
+        return _ok(get_coverage(refresh=request.query_params.get("refresh") == "1"))
+
+
+# ---------------------------------------------------------------------------
+# Company merge: candidates (read) and merge (audited; the old row is kept with merged_into set)
+# ---------------------------------------------------------------------------
+
+class MergeCandidatesView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.jobs.company_merge import find_candidates
+
+        rows = find_candidates()[:100]
+        return _ok({"results": [{"keep": _co(r["keep"]), "duplicate": _co(r["duplicate"]), "reasons": r["reasons"],
+                                 "keep_jobs": r["keep_jobs"], "duplicate_jobs": r["duplicate_jobs"]} for r in rows]})
+
+
+class CompanyMergeView(APIView):
+    """POST {duplicate, keep, reason}: moves the duplicate's jobs, tenants and aliases to `keep` and sets
+    `merged_into` on the duplicate. Nothing is deleted. Audit action: sources.company_merge."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request):
+        from apps.jobs.company_merge import MergeRefused, merge
+        from apps.jobs.models import Company
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        body = _body(request)
+        dupe = Company.objects.filter(uuid=str(body.get("duplicate") or "")).first() if body.get("duplicate") else None
+        keep = Company.objects.filter(uuid=str(body.get("keep") or "")).first() if body.get("keep") else None
+        if dupe is None or keep is None:
+            return _fail("Choose two companies.", "not_found", status.HTTP_404_NOT_FOUND)
+        try:
+            with transaction.atomic():
+                moved = merge(dupe, keep)
+                record_strict(request=request, action="sources.company_merge", target=f"company:{moved['duplicate']}",
+                              status_code=200, reason=reason[:500], after=moved)
+        except MergeRefused as exc:
+            return _fail(exc.message, exc.code, status.HTTP_409_CONFLICT)
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({"kept": _co(keep), "merged": _co(dupe), "jobs_moved": len(moved["job_ids"])})

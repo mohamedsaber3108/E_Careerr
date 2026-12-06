@@ -18,6 +18,10 @@ SCHEDULES = [
     ("scrape-all-sources", "apps.scraper.tasks.scrape_all_sources", {"minute": "0", "hour": "*/6"}),
     ("verify-apply-urls", "apps.scraper.tasks.verify_apply_urls", {"minute": "0", "hour": "2"}),
     ("expire-old-jobs", "apps.scraper.tasks.expire_old_jobs", {"minute": "0", "hour": "3"}),
+    # No-op unless the switch scraper_control_center is on: per-source schedules (cron or "every 30m")
+    ("dispatch-due-sources", "apps.scraper.tasks.dispatch_due_sources", {"minute": "*/5", "hour": "*"}),
+    # No-op unless the switch job_quality_sweep is on
+    ("sweep-stale-jobs", "apps.scraper.tasks.sweep_stale_jobs", {"minute": "30", "hour": "3"}),
 ]
 
 

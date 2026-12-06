@@ -101,10 +101,26 @@ class AdaptiveScraperService:
                     pass
             return []
 
+    @staticmethod
+    def _guard(url: str) -> None:
+        """Scrapling follows redirects itself, so the start URL is checked with the shared SSRF guard (private,
+        loopback, link-local and metadata addresses) and the host is spaced by the politeness layer first."""
+        from apps.scraper import politeness
+        from apps.scraper.pipeline.ssrf_guard import validate_url_safe
+
+        from apps.scraper.compliance import fetch_allowed
+
+        if not validate_url_safe(url).safe:
+            raise ValueError("unsafe url")
+        if not fetch_allowed(url):
+            raise ValueError("robots.txt does not allow this url")
+        politeness.wait_for_url_host(url)
+
     def _scrape_with_http(self, url: str, company_name: str) -> list[ScrapedJob]:
         """Fast HTTP-based scraping for static pages."""
         from scrapling import Fetcher
 
+        self._guard(url)
         fetcher = Fetcher(auto_match=True)
         response = fetcher.get(url)
 
@@ -118,6 +134,7 @@ class AdaptiveScraperService:
         """Browser-based scraping for JS-heavy pages."""
         from scrapling import StealthyFetcher
 
+        self._guard(url)
         fetcher = StealthyFetcher(auto_match=True)
         response = fetcher.get(url, network_idle=True)
 
@@ -190,7 +207,10 @@ class AdaptiveScraperService:
         try:
             from bs4 import BeautifulSoup
             from apps.core.safe_fetch import safe_fetch, SSRFBlockedError
+            from apps.scraper.compliance import fetch_allowed
 
+            if not fetch_allowed(url):
+                return []
             result = safe_fetch(url, method="GET", timeout=30, allow_http=True, read_body=True)
             if result.status_code == 0 or result.status_code >= 400:
                 logger.warning("fallback_scrape_failed", url=url, status=result.status_code)

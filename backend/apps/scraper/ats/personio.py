@@ -36,6 +36,29 @@ from typing import List, Dict
 from .base import BaseATSScraper
 
 
+MAX_FEED_BYTES = 5 * 1024 * 1024
+
+
+class UnsafeFeed(ValueError):
+    """The feed was refused before parsing (too large, or it declares a DOCTYPE or entities)."""
+
+
+def parse_feed(body: bytes) -> ET.Element:
+    """Parse a remote XML feed defensively, without a new dependency.
+
+    A genuine Personio feed never needs a DTD, so any body that contains <!DOCTYPE or <!ENTITY is refused
+    before the parser sees it (this blocks entity expansion bombs and external entities). The body size is
+    capped first. Null bytes are dropped for the check so a UTF-16 body cannot hide a declaration."""
+    if len(body) > MAX_FEED_BYTES:
+        raise UnsafeFeed("feed too large")
+    probe = body.replace(b"\x00", b"").lower()
+    if b"<!doctype" in probe or b"<!entity" in probe:
+        raise UnsafeFeed("feed declares a DTD or entities")
+    parser = ET.XMLParser()  # nosec B314 - DTD and entity declarations were refused above
+    parser.feed(body)
+    return parser.close()
+
+
 class PersonioScraper(BaseATSScraper):
     """Scrapes jobs from a company's Personio XML job feed (if enabled)."""
 
@@ -54,8 +77,8 @@ class PersonioScraper(BaseATSScraper):
             url = self.FEED_URL.format(company_subdomain=self.company_slug)
             response = politeness.call(requests.get, url, headers=self.HEADERS, timeout=15)
             response.raise_for_status()
-            root = ET.fromstring(response.content)
-        except (requests.RequestException, ET.ParseError) as e:
+            root = parse_feed(response.content)
+        except (requests.RequestException, ET.ParseError, UnsafeFeed) as e:
             # A 404/empty response here most often means this employer has
             # not enabled the XML feed, NOT that the connector is broken -
             # see module docstring. Logged at this level only; Source

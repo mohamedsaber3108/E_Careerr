@@ -47,6 +47,10 @@ class Company(UUIDModel):
 
     name = models.CharField(max_length=200, db_index=True)
     slug = models.SlugField(max_length=220, unique=True, db_index=True)
+    merged_into = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="merged_duplicates",
+        help_text="Set when staff merged this duplicate into another Company (spec 03); the row is kept, never deleted",
+    )
     org_type = models.CharField(
         max_length=20, choices=ORG_TYPE_CHOICES, default="business", db_index=True,
         help_text="Organization kind — reuses the same hiring/team/billing stack for all audiences",
@@ -1036,6 +1040,37 @@ class Job(UUIDModel):
 
     def __str__(self):
         return f"{self.title} @ {self.company.name}"
+
+    STALE_PRIOR_KEY = "_stale_prior_state"
+
+    def mark_stale(self) -> bool:
+        """Freshness sweep writer: a visible job its source no longer shows becomes `stale`
+        (non-visible). The state it had is kept in field_provenance so a re-sighting restores it.
+        Returns True when the job changed."""
+        if self.quality_state not in self.QUALITY_VISIBLE_STATES:
+            return False
+        prov = dict(self.field_provenance or {})
+        prov[self.STALE_PRIOR_KEY] = self.quality_state
+        self.field_provenance = prov
+        self.quality_state = "stale"
+        self.save(update_fields=["quality_state", "field_provenance", "updated_at"])
+        return True
+
+    def mark_reseen(self) -> None:
+        """A scrape saw this job again: it is open and fresh. A `stale` job goes back to the state
+        it had before the sweep; any other job becomes `probably_active` (the existing behaviour).
+        Always bumps updated_at, which the freshness sweep reads as 'last seen'."""
+        self.is_expired = False
+        fields = ["is_expired", "quality_state", "updated_at"]
+        if self.quality_state == "stale":
+            prov = dict(self.field_provenance or {})
+            prior = prov.pop(self.STALE_PRIOR_KEY, "")
+            self.quality_state = prior if prior in self.QUALITY_VISIBLE_STATES else "probably_active"
+            self.field_provenance = prov
+            fields.append("field_provenance")
+        else:
+            self.quality_state = "probably_active"
+        self.save(update_fields=fields)
 
     @property
     def has_verified_direct_apply(self) -> bool:

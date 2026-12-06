@@ -414,3 +414,18 @@ export interface DirectApplyMetrics {
   by_source: { source: string; visible: number; verified: number; percent: number }[];
 }
 export const getDirectApplyMetrics = () => apiRequest<DirectApplyMetrics>(`${A}/direct-apply/metrics/`);
+// ── integrations registry (read-only) ────────────────────────────────────
+export interface IntegrationRow {
+  key: string;
+  category: string;
+  name: string;
+  configured: boolean;
+  missing_env: string[];
+  optional_env_missing: string[];
+  last_success_at: string | null;
+  last_error_at: string | null;
+  status: "green" | "amber" | "red" | "grey";
+  note: string;
+}
+export const getIntegrations = () =>
+  apiRequest<{ summary: Record<string, number>; results: IntegrationRow[] }>(`${A}/integrations/`);

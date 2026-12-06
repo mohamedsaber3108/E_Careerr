@@ -1,0 +1,12 @@
+[
+  {"uid": "A1.B2", "name": "Data Analyst", "department": "Data", "employment_type": "Full-time",
+   "experience_level": "Mid level", "time_updated": "2026-11-20T09:00:00Z",
+   "location": {"name": "Cairo, Egypt", "city": "Cairo", "country": "EG", "is_remote": false},
+   "url_active_page": "https://www.acme.example/careers/o/A1.B2",
+   "url_comeet_hosted_page": "https://www.comeet.com/jobs/acme/11.222/data-analyst/A1.B2",
+   "details": [{"name": "Description", "value": "<p>Analyse</p>"}]},
+  {"uid": "C3.D4", "name": "Support Lead", "time_updated": "2026-11-25T09:00:00Z",
+   "location": {"city": "Remote", "country": "EG", "is_remote": true},
+   "url_comeet_hosted_page": "https://www.comeet.com/jobs/acme/11.222/support-lead/C3.D4", "details": []},
+  {"uid": "E5.F6", "name": "No link role", "location": {}, "details": []}
+]

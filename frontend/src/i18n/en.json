@@ -429,5 +429,73 @@
     "currency": "Prices are shown in {{currency}}.",
     "loadError": "Could not load the plans.",
     "retry": "Try again"
+  },
+  "adminIntegrations": {
+    "title": "Integrations",
+    "intro": "Every external service the platform uses. Only whether a setting exists is shown, never its value.",
+    "refresh": "Refresh",
+    "configured": "Configured",
+    "notConfigured": "Not configured",
+    "missing": "Missing settings",
+    "lastSuccess": "Last success",
+    "lastError": "Last error",
+    "never": "Not recorded",
+    "empty": "No integrations found.",
+    "status": { "green": "Healthy", "amber": "Latest run failed", "red": "Needs setup", "grey": "No activity yet" },
+    "category": { "ats": "ATS connectors", "ai": "AI providers", "payments": "Payments", "email": "Email", "infra": "Infrastructure", "search": "Search and vectors", "storage": "Storage", "voice": "Voice", "monitoring": "Monitoring" }
+  },
+  "adminSourceWizard": {
+    "open": "Add from careers URL",
+    "title": "Add a source from a careers URL",
+    "urlLabel": "Employer careers page address",
+    "check": "Check address",
+    "checking": "Checking...",
+    "found": "Detected",
+    "platform": "Platform",
+    "board": "Board address",
+    "noPlatform": "No job platform found. The page itself will be used as the source.",
+    "jsonld": "Job postings in the page data",
+    "preview": "First jobs",
+    "previewEmpty": "No jobs could be previewed.",
+    "total": "jobs found",
+    "name": "Source name",
+    "note": "Compliance note (why this source may be collected)",
+    "reason": "Reason for the audit log",
+    "create": "Create paused source",
+    "created": "Source created and paused. Resume it from the list when the checks pass.",
+    "errors": {
+      "aggregator_host": "Job aggregators are not accepted as sources.",
+      "robots_disallowed": "The site's robots.txt does not allow this address.",
+      "blocked_target": "This address cannot be fetched.",
+      "unreachable": "The page did not answer.",
+      "bad_url": "Enter a full http or https address.",
+      "duplicate": "This source already exists.",
+      "compliance_note_required": "A compliance note is required.",
+      "generic": "Something went wrong. Check the fields and try again."
+    }
+  },
+  "adminCoverage": {
+    "title": "Coverage",
+    "groupsTitle": "By region group",
+    "countriesTitle": "By country",
+    "activeJobs": "Active jobs",
+    "verified": "With verified direct link",
+    "sources": "Active sources",
+    "new7d": "Added in 7 days",
+    "unknown": "Unknown country",
+    "empty": "No data yet.",
+    "group": { "egypt": "Egypt", "gulf": "Gulf (SA, AE, QA, KW, BH, OM)", "remote_global": "Remote and global", "other": "Other" }
+  },
+  "adminMerge": {
+    "title": "Possible duplicate companies",
+    "intro": "The same employer found from two sources. Merging moves jobs and source links to the company you keep. The old record stays, marked as merged.",
+    "empty": "No duplicate candidates.",
+    "keep": "Keep",
+    "duplicate": "Duplicate",
+    "jobs": "jobs",
+    "merge": "Merge into kept company",
+    "effect": "Jobs, source links and aliases move to the kept company. Nothing is deleted.",
+    "reasons": { "same_domain": "Same website", "same_board_slug": "Same job board name" },
+    "errors": { "has_related_data": "The duplicate still has employer data or claims, so it cannot be merged here.", "generic": "The merge was refused." }
   }
 }

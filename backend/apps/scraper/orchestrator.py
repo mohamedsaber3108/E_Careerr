@@ -24,7 +24,7 @@ from .ats import (
     greenhouse, lever, ashby, bamboohr, workday,
     smartrecruiters, workable, teamtailor, eightfold, icims,
     oracle, sap, recruitee, personio, jobvite, breezy,
-    pinpoint, rippling, freshteam, manatal, join, gem, polymer,
+    pinpoint, rippling, freshteam, manatal, join, gem, polymer, comeet, jobscore,
 )
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score, assess_job
@@ -94,23 +94,11 @@ class ScraperOrchestrator:
         if not source.is_active:
             return False
         
-        # Check if source has a custom schedule
-        cron_expression = source.schedule_cron or '0 */6 * * *'
-        
+        # Cron or "every 30m" interval, read from the database on each call (no restart needed)
+        from .schedule import is_due
+
         try:
-            # Get last run time
-            last_run = source.last_run_at
-            
-            if not last_run:
-                # Never run before - run now
-                return True
-            
-            # Calculate next run time
-            cron = croniter(cron_expression, last_run)
-            next_run = cron.get_next(datetime)
-            
-            # Check if it's time to run
-            return timezone.now() >= next_run
+            return is_due(source.schedule_cron, source.last_run_at)
             
         except Exception as e:
             logger.error(f"Failed to check schedule for source {source.id}: {e}")
@@ -220,6 +208,8 @@ class ScraperOrchestrator:
             'join': join.fetch_join_jobs,
             'gem': gem.fetch_gem_jobs,
             'polymer': polymer.fetch_polymer_jobs,
+            'comeet': comeet.fetch_comeet_jobs,
+            'jobscore': jobscore.fetch_jobscore_jobs,
         }
         fn = dispatch.get(platform)
         if not fn:
@@ -300,6 +290,10 @@ class ScraperOrchestrator:
                 jobs = gem.fetch_gem_jobs(company_slug)
             elif platform == 'polymer':
                 jobs = polymer.fetch_polymer_jobs(company_slug)
+            elif platform == 'comeet':
+                jobs = comeet.fetch_comeet_jobs(company_slug)
+            elif platform == 'jobscore':
+                jobs = jobscore.fetch_jobscore_jobs(company_slug)
             elif platform == 'join':
                 jobs = join.fetch_join_jobs(company_slug)
             else:
@@ -491,9 +485,7 @@ class ScraperOrchestrator:
                             break
 
                 if existing:
-                    existing.is_expired = False
-                    existing.quality_state = 'probably_active'
-                    existing.save(update_fields=['is_expired', 'quality_state'])
+                    existing.mark_reseen()
                     metrics.updated += 1
                     metrics.duplicates += 1
                     metrics.reject(DUPLICATE, job_data.get('title'))

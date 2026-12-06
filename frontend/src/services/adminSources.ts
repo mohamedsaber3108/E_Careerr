@@ -149,7 +149,7 @@ export interface IdentityConflict {
 }
 export const listIdentityConflicts = (status = "open") =>
   apiRequest<Paged<IdentityConflict>>(`${S}/identity/conflicts/`, { params: { status } });
-export const resolveIdentityConflict = (uuid: string, action: "link" | "reassign" | "dismiss", reason: string) =>
+export const resolveIdentityConflict = (uuid: string, action: "link" | "unlink" | "reassign" | "dismiss", reason: string) =>
   apiRequest<IdentityConflict>(`${S}/identity/conflicts/${uuid}/resolve/`, { method: "POST", body: { action, reason } });
 
 export interface SourceHealthRow {
@@ -166,3 +166,66 @@ export interface SourceHealthRow {
 }
 export const getSourceHealth = (days = 7) =>
   apiRequest<{ days: number; results: SourceHealthRow[] }>(`${S}/source-health/`, { params: { days: String(days) } });
+
+export interface PendingReviewJob {
+  uuid: string;
+  title: string;
+  company: string;
+  location: string;
+  source_url: string;
+  candidate_url: string;
+  confidence: number | null;
+  method: string;
+}
+export const listPendingReview = () => apiRequest<Paged<PendingReviewJob>>(`${S}/pending-review/`);
+export const decidePendingReview = (uuid: string, action: "accept" | "reject", reason: string) =>
+  apiRequest<{ uuid: string; quality_state: string }>(`${S}/pending-review/${uuid}/decide/`, {
+    method: "POST", body: { action, reason },
+  });
+
+export interface SourceProposal {
+  url: string;
+  final_url: string;
+  robots_allowed: boolean | null;
+  platform: string;
+  slug: string;
+  board_url: string;
+  confidence: number;
+  found_in: string;
+  source_kind: string;
+  preview: { title: string; location: string; apply_url: string }[];
+  preview_total: number;
+  jsonld_postings: number;
+  suggested_name: string;
+}
+export const proposeSource = (url: string) =>
+  apiRequest<SourceProposal>(`${S}/sources/propose/`, { method: "POST", body: { url } });
+export const createSourceFromUrl = (body: {
+  url: string; name: string; platform: string; slug: string; compliance_note: string; reason: string;
+}) => apiRequest<{ uuid: string; name: string }>(`${S}/sources/from-url/`, { method: "POST", body });
+
+export interface CoverageRow {
+  active_jobs: number;
+  verified_direct: number;
+  verified_share: number | null;
+  new_7d: number;
+  active_sources: number;
+}
+export interface Coverage {
+  generated_at: string;
+  countries: (CoverageRow & { country: string })[];
+  groups: (CoverageRow & { group: "egypt" | "gulf" | "remote_global" | "other" })[];
+}
+export const getCoverage = (refresh = false) =>
+  apiRequest<Coverage>(`${S}/coverage/`, { params: refresh ? { refresh: "1" } : {} });
+
+export interface MergeCandidate {
+  keep: IdentityCompany;
+  duplicate: IdentityCompany;
+  reasons: { reason: string; value: string }[];
+  keep_jobs: number;
+  duplicate_jobs: number;
+}
+export const listMergeCandidates = () => apiRequest<{ results: MergeCandidate[] }>(`${S}/identity/merge-candidates/`);
+export const mergeCompanies = (duplicate: string, keep: string, reason: string) =>
+  apiRequest<{ jobs_moved: number }>(`${S}/identity/merge/`, { method: "POST", body: { duplicate, keep, reason } });

@@ -30,26 +30,18 @@ Usage:
   python manage.py rediscover_sources --historically-productive  # ran before, now zero, no fetch errors
   python manage.py rediscover_sources --repeated-errors 3    # sources that have failed to fetch 3+ times in a row
 """
-import requests
 from django.db.models import Q
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from apps.jobs.models import Source
 from apps.scraper.compliance import compliance_required
-from apps.scraper.pipeline.source_discovery import discover_ats, compare_for_migration
+from apps.scraper.pipeline.source_discovery import discover_ats, compare_for_migration, safe_json_fetcher
 
 
 def _live_fetcher(url):
-    try:
-        r = requests.get(url, timeout=20, headers={"User-Agent": "usam-source-discovery/1.0"})
-        try:
-            payload = r.json()
-        except ValueError:
-            payload = None
-        return r.status_code, payload
-    except requests.RequestException:
-        return 0, None
+    """SSRF-guarded, rate-limited probe (see source_discovery.safe_json_fetcher)."""
+    return safe_json_fetcher(url)
 
 
 class Command(BaseCommand):

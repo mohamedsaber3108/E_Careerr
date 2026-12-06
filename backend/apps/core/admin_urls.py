@@ -90,6 +90,7 @@ from apps.core.admin_api_candidates import (
     AdminCandidateDetailView, AdminCandidateDropOffsView, AdminCandidateNudgeView,
 )
 from apps.core import admin_api_sources as src_api
+from apps.core.admin_api_integrations import IntegrationsView
 from apps.intelligence import admin_agent_console as agent_console
 from apps.core import admin_api_cms as cms_api
 from apps.core import admin_api_saved_views as saved_api
@@ -181,6 +182,11 @@ urlpatterns = [
     path("scraping/sources/<uuid:source_uuid>/resume/", src_api.SourceResumeView.as_view(), name="scraping-source-resume"),
     path("scraping/sources/<uuid:source_uuid>/archive/", src_api.SourceArchiveView.as_view(), name="scraping-source-archive"),
     path("scraping/sources/<uuid:source_uuid>/run/", src_api.SourceRunNowView.as_view(), name="scraping-source-run"),
+    path("scraping/sources/propose/", src_api.SourceProposeView.as_view(), name="scraping-source-propose"),
+    path("scraping/sources/from-url/", src_api.SourceFromUrlView.as_view(), name="scraping-source-from-url"),
+    path("scraping/coverage/", src_api.CoverageView.as_view(), name="scraping-coverage"),
+    path("scraping/identity/merge-candidates/", src_api.MergeCandidatesView.as_view(), name="scraping-merge-candidates"),
+    path("scraping/identity/merge/", src_api.CompanyMergeView.as_view(), name="scraping-company-merge"),
     path("scraping/quotas/", src_api.QuotaView.as_view(), name="scraping-quotas"),
     path("scraping/queue/", src_api.QueueView.as_view(), name="scraping-queue"),
     path("scraping/runs/", src_api.RunHistoryView.as_view(), name="scraping-runs"),
@@ -192,6 +198,8 @@ urlpatterns = [
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
     path("scraping/identity/conflicts/", src_api.IdentityConflictListView.as_view(), name="scraping-identity-conflicts"),
     path("scraping/identity/conflicts/<uuid:conflict_uuid>/resolve/", src_api.IdentityConflictResolveView.as_view(), name="scraping-identity-resolve"),
+    path("scraping/pending-review/", src_api.PendingReviewListView.as_view(), name="scraping-pending-review"),
+    path("scraping/pending-review/<uuid:job_uuid>/decide/", src_api.PendingReviewDecideView.as_view(), name="scraping-pending-decide"),
     path("scraping/identity/aliases/", src_api.CompanyAliasView.as_view(), name="scraping-identity-aliases"),
     path("scraping/source-health/", src_api.SourceHealthView.as_view(), name="scraping-source-health"),
 
@@ -219,6 +227,7 @@ urlpatterns = [
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),
+    path("integrations/", IntegrationsView.as_view(), name="integrations-registry"),
     # Phase I: per-engine health/observability for enriched engines
     path("engine-health/", EngineHealthView.as_view(), name="engine-health"),
     path("scraper-dashboard/", ScraperDashboardView.as_view(), name="scraper-dashboard-api"),
