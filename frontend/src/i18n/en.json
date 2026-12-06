@@ -192,6 +192,7 @@
     "churnDetail": "{{churned}} of {{base}} subscriptions",
     "funnel": "Payment funnel",
     "conversion": "Conversion",
+    "stage_pricing_viewed": "Pricing page viewed",
     "stage_orders_created": "Orders created",
     "stage_payment_started": "Payment started",
     "stage_paid": "Paid",

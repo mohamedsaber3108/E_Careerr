@@ -64,7 +64,7 @@ export function FinanceMetricsCard({ currency = "EGP" }: { currency?: string }) 
                     <span className="w-40 shrink-0">{t(`adminFinanceP09.stage_${f.stage}`)}</span>
                     <div className="h-2 flex-1 rounded bg-muted">
                       <div className="h-2 rounded bg-primary"
-                        style={{ width: `${Math.min(100, m.funnel[0].count ? (100 * f.count) / m.funnel[0].count : 0)}%` }} />
+                        style={{ width: `${Math.min(100, Math.max(...m.funnel.map((x) => x.count)) ? (100 * f.count) / Math.max(...m.funnel.map((x) => x.count)) : 0)}%` }} />
                     </div>
                     <span className="font-mono-data w-12 text-end">{f.count}</span>
                     <span className="w-32 text-end text-muted-foreground">

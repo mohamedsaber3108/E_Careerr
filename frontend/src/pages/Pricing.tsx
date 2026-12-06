@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { track } from "@/lib/track";
 import { Link } from "react-router-dom";
 import { Check, Sparkles, Briefcase, Users, Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -75,6 +77,11 @@ export default function Pricing() {
     isAr ? "الأسعار والباقات" : "Pricing & Plans",
     isAr ? "باقات التوظيف على منصة USAM" : "USAM hiring plans and packages",
   );
+
+  // First stage of the payment funnel; track() sends nothing unless analytics cookies are allowed.
+  useEffect(() => {
+    track("pricing_viewed");
+  }, []);
 
   const { data: plans, isLoading, isError, refetch } = useQuery({
     queryKey: ["public-plans"],

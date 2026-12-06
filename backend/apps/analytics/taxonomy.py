@@ -56,6 +56,17 @@ EVENTS: dict[str, EventSpec] = {
     "rashid_message_sent": _spec("ai", FUNCTIONAL, [], ["surface"]),
     "interview_started": _spec("ai", FUNCTIONAL, [], ["mode"]),
     "onboarding_step_completed": _spec("user", FUNCTIONAL, ["step"], ["total_steps"], "step"),
+    # P09: first stage of the payment funnel, reported by the public pricing page.
+    "pricing_viewed": _spec("user", ANALYTICS, [], ["audience"]),
+}
+
+# P09: payment funnel events written by the SERVER after it has seen the fact (order created, gateway
+# confirmed, entitlement on). They are NOT in EVENTS: the browser can never report them, so the funnel cannot
+# be faked from the client. The emitter (apps/payments/funnel.py) still honours the analytics consent purpose.
+SERVER_EVENTS: dict[str, EventSpec] = {
+    "checkout_started": _spec("user", ANALYTICS, ["package"], ["amount", "currency", "provider", "kind"], "package"),
+    "payment_verified": _spec("user", ANALYTICS, ["package"], ["amount", "currency", "provider"], "package"),
+    "entitlement_activated": _spec("user", ANALYTICS, ["package"], ["kind"], "package"),
 }
 
 

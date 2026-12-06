@@ -32,7 +32,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Package, Order, Payment, PricingSetting, WebhookEvent
-from . import promotions, services
+from . import funnel, promotions, services
 from .providers import get_provider, ProviderError
 from .providers.base import blocked_reason
 from .serializers import PackageSerializer, OrderSerializer
@@ -99,6 +99,7 @@ class CheckoutView(APIView):
         )
         order.status = Order.Status.PENDING
         order.save(update_fields=["status", "updated_at"])
+        funnel.checkout_started(order, provider=provider_name)
 
         # Free orders (total 0) are fulfilled immediately without a provider.
         if order.total == 0:
@@ -144,6 +145,7 @@ class AddonPurchaseView(APIView):
                              "errors": {"code": e.code}}, status=code)
         order.status = Order.Status.PENDING
         order.save(update_fields=["status", "updated_at"])
+        funnel.checkout_started(order, kind="addon")
         return Response({"success": True, "data": {"order": order.reference, "amount": order.total,
                                                     "currency": order.currency}},
                         status=status.HTTP_201_CREATED)
@@ -247,6 +249,7 @@ class WebhookView(APIView):
                         status=status.HTTP_409_CONFLICT,
                     )
                 services.mark_order_paid(order=payment.order, payment=payment)
+                funnel.on_paid(payment.order)
             obj.status = WebhookEvent.Status.PROCESSED
             obj.processed_at = timezone.now()
             obj.save(update_fields=["status", "processed_at"])

@@ -248,7 +248,8 @@ def finance_metrics(*, currency=None, since=None, until=None) -> dict:
       Subscriptions without a price are counted under `unpriced_subscriptions` and not guessed.
     * churn: subscriptions cancelled or expired whose period ended in the window, divided by those that were
       running when the window opened.
-    * funnel: orders created -> payment started -> paid. A "pricing page viewed" stage is not recorded yet.
+    * funnel: pricing viewed (consented browser events) -> orders created -> payment started -> paid.
+      `conversion_percent` stays paid / orders created.
     """
     from .models import Subscription
 
@@ -287,6 +288,11 @@ def finance_metrics(*, currency=None, since=None, until=None) -> dict:
         return round(100 * a / b, 1) if b else 0.0
 
     coupon_cost = int(paid.aggregate(t=Sum("discount"))["t"] or 0)
+    # Pricing page views are consent-gated browser events: a lower bound, never an exact count of visitors.
+    from apps.events.models import EventLog
+
+    viewed = EventLog.objects.filter(event_type="pricing_viewed", created_at__gte=since,
+                                     created_at__lte=until).count()
     return {
         "window": {"since": since, "until": until, "currency": currency or "mixed"},
         "revenue": {"gross": gross, "refunded": refunded, "net": gross - refunded, "coupon_cost": coupon_cost},
@@ -294,7 +300,8 @@ def finance_metrics(*, currency=None, since=None, until=None) -> dict:
         "arpu": int(gross / payers) if payers else 0,
         "churn": {"base": base, "churned": churned, "rate_percent": pct(churned, base)},
         "funnel": [
-            {"stage": "orders_created", "count": created, "percent_of_previous": 100.0 if created else 0.0},
+            {"stage": "pricing_viewed", "count": viewed, "percent_of_previous": 100.0 if viewed else 0.0},
+            {"stage": "orders_created", "count": created, "percent_of_previous": pct(created, viewed)},
             {"stage": "payment_started", "count": started, "percent_of_previous": pct(started, created)},
             {"stage": "paid", "count": paid_n, "percent_of_previous": pct(paid_n, started)},
         ],

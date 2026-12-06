@@ -65,8 +65,8 @@ def test_metrics_revenue_funnel_mrr_churn(admin_client):
     assert m["revenue"]["gross"] == 20000 and m["revenue"]["net"] == 20000
     assert m["mrr"] == {"amount": 10000, "active_subscriptions": 2, "unpriced_subscriptions": 1}
     assert m["arpu"] == 10000
-    assert [f["stage"] for f in m["funnel"]] == ["orders_created", "payment_started", "paid"]
-    assert m["funnel"][2]["count"] == 2 and m["conversion_percent"] == 100.0
+    assert [f["stage"] for f in m["funnel"]] == ["pricing_viewed", "orders_created", "payment_started", "paid"]
+    assert m["funnel"][3]["count"] == 2 and m["conversion_percent"] == 100.0
 
 
 def test_metrics_empty_is_zero_not_error():

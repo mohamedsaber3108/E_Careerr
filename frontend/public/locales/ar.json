@@ -192,6 +192,7 @@
     "churnDetail": "{{churned}} من {{base}} اشتراكًا",
     "funnel": "مسار الدفع",
     "conversion": "نسبة التحويل",
+    "stage_pricing_viewed": "زيارة صفحة الأسعار",
     "stage_orders_created": "طلبات أُنشئت",
     "stage_payment_started": "بدء الدفع",
     "stage_paid": "مدفوع",
