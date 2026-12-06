@@ -17,13 +17,13 @@ import { Loader2 } from "lucide-react";
 
 // First-paint critical routes stay eager.
 import Index from "./pages/Index";
-import Login from "./pages/Login";
-import Jobs from "./pages/Jobs";
-import JobDetail from "./pages/JobDetail";
-import NotFound from "./pages/NotFound";
 
 // Everything else is code-split so the initial bundle stays small.
 import { lazy, Suspense, useState, useEffect } from "react";
+const Login = lazy(() => import("./pages/Login"));
+const Jobs = lazy(() => import("./pages/Jobs"));
+const JobDetail = lazy(() => import("./pages/JobDetail"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 const CompanyProfile = lazy(() => import("./pages/CompanyProfile"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
@@ -79,10 +79,10 @@ const RasheedGlbCheck = lazy(() =>
   import("@/components/rashid/RasheedGlbCheck").then((m) => ({ default: m.RasheedGlbCheck })),
 );
 
-import { RasheedCompanion } from "./components/rashid/RasheedCompanion";
+const RasheedCompanion = lazy(() => import("./components/rashid/RasheedCompanion").then((m) => ({ default: m.RasheedCompanion })));
 import { CookieConsentBanner } from "./components/legal/CookieConsentBanner";
-import { OnboardingTour } from "./components/OnboardingTour";
-import { OnboardingFlow } from "./components/landing/OnboardingFlow";
+const OnboardingTour = lazy(() => import("./components/OnboardingTour").then((m) => ({ default: m.OnboardingTour })));
+const OnboardingFlow = lazy(() => import("./components/landing/OnboardingFlow").then((m) => ({ default: m.OnboardingFlow })));
 import { useI18nSync } from "@/hooks/use-i18n";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -227,7 +227,11 @@ function OnboardingWrapper() {
   };
 
   if (!showOnboarding) return null;
-  return <OnboardingFlow onComplete={handleOnboardingComplete} />;
+  return (
+    <Suspense fallback={null}>
+      <OnboardingFlow onComplete={handleOnboardingComplete} />
+    </Suspense>
+  );
 }
 
 function AppContent() {
@@ -247,9 +251,9 @@ function AppContent() {
             {/* Global widgets are isolated so a failure in any one of them can
                 never take down the whole app / every route. Each degrades to
                 nothing instead of bubbling to the top-level error screen. */}
-            <ErrorBoundary fallback={null}><RasheedCompanion /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><RasheedCompanion /></Suspense></ErrorBoundary>
             <ErrorBoundary fallback={null}><OnboardingWrapper /></ErrorBoundary>
-            <ErrorBoundary fallback={null}><OnboardingTour /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><OnboardingTour /></Suspense></ErrorBoundary>
             {/* Cookie consent must never block login/auth — isolated so a
                 failure here can't take down the rest of the app either. */}
             <ErrorBoundary fallback={null}><CookieConsentBanner /></ErrorBoundary>

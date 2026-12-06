@@ -45,10 +45,18 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ["react", "react-dom", "react-router-dom"],
-          motion: ["framer-motion"],
-          ui: ["@radix-ui/react-dialog", "@radix-ui/react-select", "@radix-ui/react-tabs"],
+        // Vendor groups. three / R3F / three-stdlib are deliberately NOT grouped: they are only reachable
+        // from lazy imports (Rasheed 3D avatar, GLB check), and a manual group pulls rollup's shared
+        // helpers into it and makes the entry load it on first paint.
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return undefined;
+          const dep = (names: string[]) => names.some((n) => id.includes(`/node_modules/${n}/`));
+          if (dep(["react", "react-dom", "react-router", "react-router-dom", "scheduler", "@remix-run/router"])) return "vendor";
+          if (dep(["@tanstack/react-query", "@tanstack/query-core"])) return "query";
+          if (dep(["framer-motion", "motion-dom", "motion-utils"])) return "motion";
+          if (dep(["recharts", "victory-vendor", "d3-array", "d3-scale", "d3-shape", "d3-path", "d3-interpolate", "d3-color", "d3-format", "d3-time", "d3-time-format", "d3-ease", "d3-timer", "recharts-scale"])) return "charts";
+          if (id.includes("/node_modules/@radix-ui/") || dep(["sonner", "cmdk", "vaul", "class-variance-authority", "tailwind-merge"])) return "ui";
+          return undefined;
         },
       },
     },
