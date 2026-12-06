@@ -45,6 +45,9 @@ from apps.core.admin_api_health import SystemHealthSummaryView
 from apps.notifications.admin_campaign_views import (
     SendDetailView, SendListCreateView, TemplateDetailView, TemplateListCreateView, TemplateTestView,
 )
+from apps.monitoring.security_views import (
+    DrillListCreateView, ScanListView, SecuritySummaryListView, SecuritySummaryRowsView,
+)
 from apps.monitoring.issue_views import IssueDetailView, IssueListCreateView, TestRunHistoryView
 from apps.monitoring.admin_incident_views import IncidentActionView, IncidentDetailView, IncidentListCreateView
 from apps.jobs.metrics_views import DirectApplyMetricsView
@@ -146,6 +149,10 @@ urlpatterns = [
     path("campaigns/templates/<int:template_id>/test/", TemplateTestView.as_view(), name="admin-campaign-template-test"),
     path("campaigns/sends/", SendListCreateView.as_view(), name="admin-campaign-sends"),
     path("campaigns/sends/<int:send_id>/", SendDetailView.as_view(), name="admin-campaign-send"),
+    path("security/summaries/", SecuritySummaryListView.as_view(), name="admin-security-summaries"),
+    path("security/summaries/<int:run_id>/rows/", SecuritySummaryRowsView.as_view(), name="admin-security-summary-rows"),
+    path("scans/", ScanListView.as_view(), name="admin-scans"),
+    path("drills/", DrillListCreateView.as_view(), name="admin-drills"),
     path("issues/", IssueListCreateView.as_view(), name="admin-issues"),
     path("issues/<int:issue_id>/", IssueDetailView.as_view(), name="admin-issue"),
     path("test-runs/", TestRunHistoryView.as_view(), name="admin-test-runs"),

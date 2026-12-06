@@ -28,6 +28,7 @@ audit row today. See docs/runbooks/security-alerts.md, "Known gaps".
 from __future__ import annotations
 
 import logging
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -238,7 +239,7 @@ def run_summary(now: datetime | None = None, hours: int | None = None) -> dict:
     if not findings:
         return {"findings": 0}
     total = sum(f.count for f in findings)
-    raise_notification(
+    note = raise_notification(
         category="security",
         severity=top_severity(findings),
         title=f"Security summary: {len(findings)} rule(s) fired, {total} event(s), last {hours} h",
@@ -246,4 +247,88 @@ def run_summary(now: datetime | None = None, hours: int | None = None) -> dict:
         dedupe_key=f"security-summary:{now:%Y%m%d%H}",
         entity_ref="security-summary",
     )
+    _record_run(now, hours, findings, note)
     return {"findings": len(findings), "events": total, "rules": [f.rule for f in findings]}
+
+
+def _record_run(now, hours, findings, note=None):
+    """Keep the structured result so the console can list it and open the audit rows. Never raises."""
+    from .models import SecuritySummaryRun
+
+    try:
+        nid = getattr(note, "pk", None)
+        if nid is not None and SecuritySummaryRun.objects.filter(notification_id=nid).exists():
+            nid = None  # same-hour repeat: the notification row is shared, keep one run per row id
+        SecuritySummaryRun.objects.create(
+            created_at=now, window_start=now - timedelta(hours=hours), window_end=now,
+            severity=top_severity(findings), notification_id=nid,
+            findings=[{"rule": f.rule, "severity": f.severity, "count": f.count, "lines": f.lines} for f in findings])
+    except Exception:
+        logger.exception("security summary run not recorded")
+
+
+_LINE = re.compile(r"^\[(info|warning|high|critical)\] (\w+) \((\d+)\)$")
+
+
+def backfill_from_notifications(limit: int = 30) -> int:
+    """Create runs for summaries sent before runs were stored, by reading the notification text."""
+    from apps.core.models import AdminNotification
+
+    from .models import SecuritySummaryRun
+
+    hours = int(getattr(settings, "MONITORING_SECURITY_SUMMARY_HOURS", 6))
+    done = set(SecuritySummaryRun.objects.exclude(notification_id=None).values_list("notification_id", flat=True))
+    n = 0
+    for note in AdminNotification.objects.filter(entity_ref="security-summary").order_by("-first_seen")[:limit]:
+        if note.pk in done:
+            continue
+        findings = []
+        for raw in (note.body or "").splitlines():
+            m = _LINE.match(raw)
+            if m:
+                findings.append({"rule": m.group(2), "severity": m.group(1), "count": int(m.group(3)), "lines": []})
+            elif raw.startswith("  - ") and findings:
+                findings[-1]["lines"].append(raw[4:])
+        if not findings:
+            continue
+        SecuritySummaryRun.objects.create(
+            created_at=note.first_seen, window_start=note.first_seen - timedelta(hours=hours),
+            window_end=note.first_seen, severity=note.severity, notification_id=note.pk, findings=findings)
+        n += 1
+    return n
+
+
+def _rule_filters():
+    return {
+        "failed_login_ip": Q(action__startswith="failed login"),
+        "denied_requests": Q(result="denied", action__startswith="denied "),
+        "mfa_lock": Q(action="mfa.locked"),
+        "mass_export": Q(action="exports.request"),
+        "admin_role_change": (Q(action__in=("roles.grant", "roles.revoke", "mfa.reset"))
+                              | Q(action__startswith="roles.custom.")) & Q(result="allowed"),
+        "kill_switch": Q(result="allowed", action__in=("flags.global.set", "flags.override.set",
+                                                       "flags.override.remove")),
+        "coupon_guessing": Q(action=COUPON_ACTION),
+        "flag_config_change": (Q(action__contains="/admin-api/platform-config/")
+                               | Q(action__contains="/admin-api/feature-flags/")) & Q(result="allowed"),
+    }
+
+
+def drill_down(rule: str, since: datetime, until: datetime, limit: int = 100) -> dict | None:
+    """The rows behind one rule in a summary window: audit rows, or scraper runs for scraping_egress.
+    None for an unknown rule. Rows are not threshold-filtered: they are everything the rule looks at."""
+    if rule == "scraping_egress":
+        from apps.scraper.models import ScraperRun
+
+        runs = (ScraperRun.objects.filter(started_at__gte=since, started_at__lt=until)
+                .select_related("source").order_by("-fetched")[:limit])
+        return {"kind": "scraper_runs", "rows": [
+            {"id": str(r.pk), "source": r.source.name, "started_at": r.started_at.isoformat(), "fetched": r.fetched}
+            for r in runs]}
+    flt = _rule_filters().get(rule)
+    if flt is None:
+        return None
+    rows = _window(since, until).filter(flt).order_by("-created_at")[:limit]
+    return {"kind": "audit", "rows": [
+        {"id": r.pk, "created_at": r.created_at.isoformat(), "actor_email": r.actor_email, "action": r.action,
+         "target": r.target, "result": r.result, "ip": r.ip, "status_code": r.status_code} for r in rows]}

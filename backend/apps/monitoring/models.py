@@ -392,3 +392,61 @@ class TestFlake(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['sha', 'test_id'], name='monitoring_flake_once')]
+
+
+class SecuritySummaryRun(models.Model):
+    """One run of the scheduled security summary that found something (spec 09 req 2.3).
+    `findings` = [{"rule", "severity", "count", "lines"}]; the window lets staff open the audit rows."""
+
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    window_start = models.DateTimeField()
+    window_end = models.DateTimeField()
+    severity = models.CharField(max_length=10, default="info")
+    findings = models.JSONField(default=list)
+    notification_id = models.IntegerField(null=True, blank=True, unique=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+
+class ScanReport(models.Model):
+    """A dependency or secret scan result (pip-audit, npm-audit, gitleaks). No secret value is stored."""
+
+    KIND_CHOICES = [("pip-audit", "pip-audit"), ("npm-audit", "npm audit"), ("gitleaks", "gitleaks")]
+
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, db_index=True)
+    label = models.CharField(max_length=100, blank=True, default="")
+    imported_at = models.DateTimeField(default=timezone.now)
+    total = models.PositiveIntegerField(default=0)
+    critical = models.PositiveIntegerField(default=0)
+    high = models.PositiveIntegerField(default=0)
+    moderate = models.PositiveIntegerField(default=0)
+    low = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-imported_at', '-id']
+
+
+class ScanFinding(models.Model):
+    report = models.ForeignKey(ScanReport, on_delete=models.CASCADE, related_name='findings')
+    severity = models.CharField(max_length=10, default="moderate")
+    identifier = models.CharField(max_length=120)  # CVE/GHSA id, advisory title key or gitleaks rule id
+    location = models.CharField(max_length=300, blank=True, default="")  # package@version or file:line
+    detail = models.CharField(max_length=300, blank=True, default="")  # fixed in ... / short title
+
+
+class RestoreDrill(models.Model):
+    """A backup restore drill staff ran (date, how long, result)."""
+
+    RESULT_CHOICES = [("ok", "Worked"), ("partial", "Worked with problems"), ("failed", "Failed")]
+
+    performed_on = models.DateField()
+    duration_minutes = models.PositiveIntegerField()
+    result = models.CharField(max_length=8, choices=RESULT_CHOICES)
+    notes = models.TextField(blank=True, default="")
+    recorded_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-performed_on', '-id']

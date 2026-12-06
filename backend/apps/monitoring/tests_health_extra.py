@@ -3,7 +3,7 @@ import time
 from datetime import timedelta
 from unittest import mock
 
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from apps.monitoring import health_extra as he
@@ -69,7 +69,7 @@ class BackupTests(SimpleTestCase):
             self.assertEqual(he.check_backup()["status"], "error")
 
 
-class DefaultsTests(SimpleTestCase):
+class DefaultsTests(TestCase):
     def test_settings_defaults_are_safe(self):
         from django.conf import settings
         self.assertEqual(settings.MONITORING_BACKUP_MARKER_PATH, "")
