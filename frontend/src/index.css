@@ -35,8 +35,8 @@
     /* Brand green — energetic action/accent (Section 26). The deep-teal
        --primary stays the anchor; this is the lively green for CTAs, hovers and
        icon accents so green reads as ACTION, not just a dark background. */
-    --brand-green: 158 64% 40%;       /* vivid emerald */
-    --brand-green-hover: 158 66% 34%;
+    --brand-green: 158 64% 32%;       /* vivid emerald */
+    --brand-green-hover: 158 66% 27%;
     --brand-green-soft: 158 55% 92%;  /* tint for chips/backgrounds */
     --brand-green-foreground: 0 0% 100%;
 
@@ -65,21 +65,21 @@
     --muted-foreground: 200 8% 38%;
 
     /* Destructive */
-    --destructive: 0 84% 60%;
+    --destructive: 0 84% 43%;
     --destructive-foreground: 0 0% 100%;
 
     /* Success / Warning / Info */
-    --success: 152 60% 40%;
+    --success: 152 60% 29%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
+    --warning: 38 92% 40%;
     --warning-foreground: 0 0% 7%;
-    --info: 210 80% 55%;
+    --info: 210 80% 41%;
     --info-foreground: 0 0% 100%;
 
     /* Borders & Inputs — warm hairlines */
     --border: 40 14% 85%;
     --border-subtle: 40 16% 90%;
-    --input: 40 14% 85%;
+    --input: 40 14% 54%;
     --ring: 178 72% 13%;
 
     /* Radius scale */
@@ -173,19 +173,19 @@
     --muted: 172 18% 16%;
     --muted-foreground: 158 14% 66%;  /* lifted for readability (was 62%) */
 
-    --destructive: 0 66% 50%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 66% 61%;
+    --destructive-foreground: 0 0% 7%;
 
     --success: 145 58% 46%;           /* leaf green — distinct from brand emerald */
-    --success-foreground: 0 0% 100%;
+    --success-foreground: 0 0% 7%;
     --warning: 38 88% 56%;
-    --warning-foreground: 0 0% 7%;
+    --warning-foreground: 38 88% 70%;   /* text on bg-warning/10..15 tints; solid fills use text-signal-foreground */
     --info: 168 45% 52%;              /* was cyan 190 — now on-brand green-teal */
     --info-foreground: 165 45% 6%;
 
     --border: 168 20% 22%;            /* green-tinted hairlines */
     --border-subtle: 172 22% 15%;
-    --input: 168 20% 22%;
+    --input: 168 20% 36%;
     --ring: 160 66% 52%;              /* Brand Bright focus ring */
 
     /* Shadows carry a soft brand-green emission so elevation reads on-brand. */
@@ -248,19 +248,19 @@
     --muted: 174 20% 13%;
     --muted-foreground: 158 14% 60%;   /* lifted for readability (was 55%) */
 
-    --destructive: 0 66% 46%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 66% 59%;
+    --destructive-foreground: 0 0% 7%;
 
     --success: 145 56% 44%;
-    --success-foreground: 0 0% 100%;
+    --success-foreground: 0 0% 7%;
     --warning: 38 84% 54%;
-    --warning-foreground: 0 0% 7%;
+    --warning-foreground: 38 84% 68%;   /* text on bg-warning/10..15 tints; solid fills use text-signal-foreground */
     --info: 166 46% 50%;               /* was cyan 190 — now on-brand green-teal */
     --info-foreground: 168 50% 4%;
 
     --border: 168 22% 17%;
     --border-subtle: 174 22% 12%;
-    --input: 168 22% 17%;
+    --input: 168 22% 34%;
     --ring: 158 68% 52%;
 
     --shadow-xs: 0 1px 2px 0 hsl(176 52% 1% / 0.55);

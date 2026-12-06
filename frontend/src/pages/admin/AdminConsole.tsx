@@ -82,7 +82,7 @@ export default function AdminConsole() {
   if (me.error) return <div className="p-8"><StateBox loading={false} error={me.error}><></></StateBox></div>;
   if (!module && visible[0]) return <Navigate to={`/admin/console/${visible[0].id}`} replace />;
 
-  const envClass = me.data?.environment === "production" ? "bg-destructive text-destructive-foreground" : "bg-warning text-warning-foreground";
+  const envClass = me.data?.environment === "production" ? "bg-destructive text-destructive-foreground" : "bg-warning text-signal-foreground";
 
   return (
     <div className="flex min-h-screen bg-background text-foreground" dir={isAr ? "rtl" : "ltr"}>

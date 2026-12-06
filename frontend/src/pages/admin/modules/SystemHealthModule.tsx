@@ -6,7 +6,7 @@ import { StateBox, useIsAr, when } from "./common";
 
 const STATE_CLASS: Record<string, string> = {
   healthy: "bg-secondary text-secondary-foreground",
-  warning: "bg-warning text-warning-foreground",
+  warning: "bg-warning text-signal-foreground",
   error: "bg-destructive text-destructive-foreground",
 };
 
