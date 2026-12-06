@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Loader2, TrendingUp, AlertTriangle, CheckCircle2, Layers, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/shells/AppShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -39,6 +40,7 @@ function Kpi({ label, value }: { label: string; value: string }) {
 }
 
 export default function AdminFinance() {
+  const { t } = useTranslation();
   const [platform, setPlatform] = useState("");
   const { toast } = useToast();
   const [aiQuestion, setAiQuestion] = useState("");
@@ -52,21 +54,21 @@ export default function AdminFinance() {
     try {
       setAiAnswer(await askFinanceAi(aiQuestion));
     } catch (e: any) {
-      toast({ title: "AI query failed", description: e?.message ?? "", variant: "destructive" });
+      toast({ title: t("adminFinance.aiFailed"), description: e?.message ?? "", variant: "destructive" });
     } finally {
       setAiBusy(false);
     }
   };
 
   const refund = async (reference: string) => {
-    const reason = window.prompt("Refund reason?") ?? "";
+    const reason = window.prompt(t("adminFinance.refundReason")) ?? "";
     if (reason === null) return;
     setRefunding(reference);
     try {
       await issueRefund(reference, reason);
-      toast({ title: "Refund issued", description: reference });
+      toast({ title: t("adminFinance.refundIssued"), description: reference });
     } catch (e: any) {
-      toast({ title: "Refund failed", description: e?.message ?? "", variant: "destructive" });
+      toast({ title: t("adminFinance.refundFailed"), description: e?.message ?? "", variant: "destructive" });
     } finally {
       setRefunding(null);
     }
@@ -76,7 +78,7 @@ export default function AdminFinance() {
   // hardcoded list — new USAM products appear here automatically.
   const registry = useQuery({ queryKey: ["admin-fin-platforms"], queryFn: getPlatformRegistry });
   const platforms: Array<{ code: string; label: string }> = [
-    { code: "", label: "All" },
+    { code: "", label: t("adminFinance.all") },
     ...(registry.data ?? []).map((p: PlatformDef) => ({ code: p.code, label: p.name })),
   ];
   const platformName = (code: string) =>
@@ -103,8 +105,8 @@ export default function AdminFinance() {
   return (
     <AppShell>
       <PageHeader
-        title="Financial Control Center"
-        subtitle="Live revenue, transactions and reconciliation across USAM products."
+        title={t("adminFinance.title")}
+        subtitle={t("adminFinance.subtitle")}
       />
 
       {/* Platform filter — options come from the registry endpoint */}
@@ -121,7 +123,7 @@ export default function AdminFinance() {
           </button>
         ))}
         <Button variant="outline" size="sm" className="ms-auto gap-1.5" onClick={() => { overview.refetch(); recon.refetch(); txns.refetch(); providerHealth.refetch(); }}>
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          <RefreshCw className="h-3.5 w-3.5" /> {t("adminFinance.refresh")}
         </Button>
       </div>
 
@@ -129,7 +131,7 @@ export default function AdminFinance() {
       <Card className="mb-6">
         <CardContent className="p-5">
           <div className="mb-3 flex items-center gap-2 text-body font-medium">
-            <Server className="h-4 w-4 text-primary" /> Payment provider health
+            <Server className="h-4 w-4 text-primary" /> {t("adminFinance.providerHealth")}
           </div>
           {providerHealth.isLoading ? (
             <div className="flex justify-center py-3"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
@@ -140,20 +142,20 @@ export default function AdminFinance() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-body font-medium capitalize">{h.provider}</span>
                     {h.live_enabled ? (
-                      <span className="inline-flex items-center gap-1 text-caption text-success"><ShieldCheck className="h-3.5 w-3.5" /> live</span>
+                      <span className="inline-flex items-center gap-1 text-caption text-success"><ShieldCheck className="h-3.5 w-3.5" /> {t("adminFinance.live")}</span>
                     ) : h.configured ? (
-                      <span className="inline-flex items-center gap-1 text-caption text-warning-foreground"><ShieldAlert className="h-3.5 w-3.5" /> configured</span>
+                      <span className="inline-flex items-center gap-1 text-caption text-warning-foreground"><ShieldAlert className="h-3.5 w-3.5" /> {t("adminFinance.configured")}</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-caption text-muted-foreground"><ShieldAlert className="h-3.5 w-3.5" /> not configured</span>
+                      <span className="inline-flex items-center gap-1 text-caption text-muted-foreground"><ShieldAlert className="h-3.5 w-3.5" /> {t("adminFinance.notConfigured")}</span>
                     )}
                   </div>
                   {h.missing_secrets.length > 0 && (
-                    <p className="mt-1 text-[11px] text-muted-foreground">Missing: {h.missing_secrets.join(", ")}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{t("adminFinance.missing", { list: h.missing_secrets.join(", ") })}</p>
                   )}
                 </div>
               ))}
               {Object.keys(providerHealth.data ?? {}).length === 0 && (
-                <p className="text-caption text-muted-foreground">No provider health data.</p>
+                <p className="text-caption text-muted-foreground">{t("adminFinance.noProviders")}</p>
               )}
             </div>
           )}
@@ -164,26 +166,26 @@ export default function AdminFinance() {
       <Card className="mb-6">
         <CardContent className="p-5">
           <div className="mb-3 flex items-center gap-2 text-body font-medium">
-            <Sparkles className="h-4 w-4 text-primary" /> Ask the financial AI
+            <Sparkles className="h-4 w-4 text-primary" /> {t("adminFinance.askAi")}
           </div>
           <div className="flex flex-wrap gap-2">
             <Input
               value={aiQuestion}
               onChange={(e) => setAiQuestion(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") askAi(); }}
-              placeholder="e.g. Why did Career payments fail this month? / revenue this month"
+              placeholder={t("adminFinance.askPh")}
               className="flex-1 min-w-[240px]"
             />
             <Button onClick={askAi} loading={aiBusy} className="gap-1.5">
-              <Sparkles className="h-4 w-4" /> Ask
+              <Sparkles className="h-4 w-4" /> {t("adminFinance.ask")}
             </Button>
           </div>
           {aiAnswer && (
             <div className="mt-3 rounded-xl border border-border bg-muted/30 p-4">
               <p className="text-body">{aiAnswer.answer}</p>
               <p className="mt-2 text-caption text-muted-foreground">
-                Source: {aiAnswer.source.query} · {aiAnswer.source.platform} · {aiAnswer.source.period}
-                <span className="ms-1">(figures from real data — not generated)</span>
+                {t("adminFinance.source", { query: aiAnswer.source.query, platform: aiAnswer.source.platform, period: aiAnswer.source.period })}
+                <span className="ms-1">{t("adminFinance.realData")}</span>
               </p>
             </div>
           )}
@@ -196,21 +198,21 @@ export default function AdminFinance() {
         <>
           {/* KPIs */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Kpi label="Gross revenue" value={money(o.gross_revenue)} />
-            <Kpi label="Net revenue" value={money(o.net_revenue)} />
-            <Kpi label="Refunds" value={money(o.refunds)} />
-            <Kpi label="Avg transaction" value={money(o.avg_transaction_value)} />
-            <Kpi label="Payments succeeded" value={String(o.payments_succeeded)} />
-            <Kpi label="Payments failed" value={String(o.payments_failed)} />
-            <Kpi label="Success rate" value={`${o.payment_success_rate}%`} />
-            <Kpi label="Paid today / month" value={`${o.transactions_today} / ${o.transactions_month}`} />
+            <Kpi label={t("adminFinance.kpiGross")} value={money(o.gross_revenue)} />
+            <Kpi label={t("adminFinance.kpiNet")} value={money(o.net_revenue)} />
+            <Kpi label={t("adminFinance.kpiRefunds")} value={money(o.refunds)} />
+            <Kpi label={t("adminFinance.kpiAvg")} value={money(o.avg_transaction_value)} />
+            <Kpi label={t("adminFinance.kpiOk")} value={String(o.payments_succeeded)} />
+            <Kpi label={t("adminFinance.kpiFail")} value={String(o.payments_failed)} />
+            <Kpi label={t("adminFinance.kpiRate")} value={`${o.payment_success_rate}%`} />
+            <Kpi label={t("adminFinance.kpiPaid")} value={`${o.transactions_today} / ${o.transactions_month}`} />
           </div>
 
           {/* Breakdowns */}
           <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
             <Card><CardContent className="p-5">
-              <div className="mb-3 flex items-center gap-2 text-body font-medium"><Layers className="h-4 w-4 text-primary" /> By platform</div>
-              {o.revenue_by_platform.length === 0 ? <p className="text-caption text-muted-foreground">No revenue yet.</p> :
+              <div className="mb-3 flex items-center gap-2 text-body font-medium"><Layers className="h-4 w-4 text-primary" /> {t("adminFinance.byPlatform")}</div>
+              {o.revenue_by_platform.length === 0 ? <p className="text-caption text-muted-foreground">{t("adminFinance.noRevenue")}</p> :
                 o.revenue_by_platform.map((r) => (
                   <div key={r.platform_code} className="flex items-center justify-between py-1 text-caption">
                     <span>{platformName(r.platform_code)}</span><span className="font-mono-data">{money(r.total)} ({r.count})</span>
@@ -218,8 +220,8 @@ export default function AdminFinance() {
                 ))}
             </CardContent></Card>
             <Card><CardContent className="p-5">
-              <div className="mb-3 flex items-center gap-2 text-body font-medium"><TrendingUp className="h-4 w-4 text-primary" /> By package</div>
-              {o.revenue_by_package.length === 0 ? <p className="text-caption text-muted-foreground">No revenue yet.</p> :
+              <div className="mb-3 flex items-center gap-2 text-body font-medium"><TrendingUp className="h-4 w-4 text-primary" /> {t("adminFinance.byPackage")}</div>
+              {o.revenue_by_package.length === 0 ? <p className="text-caption text-muted-foreground">{t("adminFinance.noRevenue")}</p> :
                 o.revenue_by_package.map((r) => (
                   <div key={r.package__name} className="flex items-center justify-between py-1 text-caption">
                     <span className="truncate">{r.package__name}</span><span className="font-mono-data">{money(r.total)}</span>
@@ -227,9 +229,9 @@ export default function AdminFinance() {
                 ))}
             </CardContent></Card>
             <Card><CardContent className="p-5">
-              <div className="mb-3 flex items-center gap-2 text-body font-medium">Webhooks</div>
-              <div className="flex items-center justify-between py-1 text-caption"><span>Processed</span><span className="font-mono-data">{o.webhook_health.processed}</span></div>
-              <div className="flex items-center justify-between py-1 text-caption"><span>Failed</span><span className="font-mono-data text-destructive">{o.webhook_health.failed}</span></div>
+              <div className="mb-3 flex items-center gap-2 text-body font-medium">{t("adminFinance.webhooks")}</div>
+              <div className="flex items-center justify-between py-1 text-caption"><span>{t("adminFinance.processed")}</span><span className="font-mono-data">{o.webhook_health.processed}</span></div>
+              <div className="flex items-center justify-between py-1 text-caption"><span>{t("adminFinance.failed")}</span><span className="font-mono-data text-destructive">{o.webhook_health.failed}</span></div>
             </CardContent></Card>
           </div>
 
@@ -240,14 +242,14 @@ export default function AdminFinance() {
                 {recon.data && recon.data.exception_count === 0
                   ? <CheckCircle2 className="h-4 w-4 text-success" />
                   : <AlertTriangle className="h-4 w-4 text-warning-foreground" />}
-                Reconciliation
+                {t("adminFinance.recon")}
               </div>
               {recon.isLoading || !recon.data ? (
                 <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
               ) : (
                 <>
                   <p className="text-caption text-muted-foreground mb-2">
-                    {recon.data.matched} matched · {recon.data.exception_count} exception(s)
+                    {t("adminFinance.reconSummary", { matched: recon.data.matched, count: recon.data.exception_count })}
                   </p>
                   {recon.data.exceptions.map((e, i) => (
                     <div key={i} className="flex items-center gap-2 py-1 text-caption">
@@ -262,50 +264,50 @@ export default function AdminFinance() {
 
           {/* Transactions */}
           <div className="mt-6">
-            <h2 className="text-heading-2 mb-3">Recent transactions</h2>
+            <h2 className="text-heading-2 mb-3">{t("adminFinance.recent")}</h2>
             <Card><CardContent className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-body">
                   <thead className="border-b text-caption text-muted-foreground">
                     <tr>
-                      <th className="p-3 text-start">Reference</th>
-                      <th className="p-3 text-start">Platform</th>
-                      <th className="p-3 text-start">Package</th>
-                      <th className="p-3 text-start">Amount</th>
-                      <th className="p-3 text-start">Status</th>
-                      <th className="p-3 text-start">Provider</th>
-                      <th className="p-3 text-end">Action</th>
+                      <th className="p-3 text-start">{t("adminFinance.thRef")}</th>
+                      <th className="p-3 text-start">{t("adminFinance.thPlatform")}</th>
+                      <th className="p-3 text-start">{t("adminFinance.thPackage")}</th>
+                      <th className="p-3 text-start">{t("adminFinance.thAmount")}</th>
+                      <th className="p-3 text-start">{t("adminFinance.thStatus")}</th>
+                      <th className="p-3 text-start">{t("adminFinance.thProvider")}</th>
+                      <th className="p-3 text-end">{t("adminFinance.thAction")}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(txns.data ?? []).map((t) => (
-                      <tr key={t.reference} className="border-b last:border-0">
+                    {(txns.data ?? []).map((tx) => (
+                      <tr key={tx.reference} className="border-b last:border-0">
                         <td className="p-3 font-mono-data text-caption">
-                          {t.reference}
-                          {refCategory(t.reference) && (
+                          {tx.reference}
+                          {refCategory(tx.reference) && (
                             <span className="ms-2 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                              {refCategory(t.reference)}
+                              {refCategory(tx.reference)}
                             </span>
                           )}
                         </td>
-                        <td className="p-3">{platformName(t.platform)}</td>
-                        <td className="p-3">{t.package}</td>
-                        <td className="p-3 font-mono-data">{formatMoney(t.amount, t.currency)}</td>
-                        <td className="p-3">{t.status}</td>
-                        <td className="p-3 text-caption text-muted-foreground">{t.provider || "—"}</td>
+                        <td className="p-3">{platformName(tx.platform)}</td>
+                        <td className="p-3">{tx.package}</td>
+                        <td className="p-3 font-mono-data">{formatMoney(tx.amount, tx.currency)}</td>
+                        <td className="p-3">{tx.status}</td>
+                        <td className="p-3 text-caption text-muted-foreground">{tx.provider || "—"}</td>
                         <td className="p-3 text-end">
-                          {t.status === "succeeded" && (
+                          {tx.status === "succeeded" && (
                             <Button variant="outline" size="sm" className="gap-1"
-                              loading={refunding === t.reference}
-                              onClick={() => refund(t.reference)}>
-                              <RotateCcw className="h-3 w-3" /> Refund
+                              loading={refunding === tx.reference}
+                              onClick={() => refund(tx.reference)}>
+                              <RotateCcw className="h-3 w-3" /> {t("adminFinance.refund")}
                             </Button>
                           )}
                         </td>
                       </tr>
                     ))}
                     {(txns.data ?? []).length === 0 && (
-                      <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">No transactions yet.</td></tr>
+                      <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{t("adminFinance.noTxns")}</td></tr>
                     )}
                   </tbody>
                 </table>
