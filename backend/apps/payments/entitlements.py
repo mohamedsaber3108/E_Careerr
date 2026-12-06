@@ -292,7 +292,9 @@ def _deny(subject: Subject, r: Resolved, amount: int, used_now: int, reason: str
         "code": "upgrade_required", "reason": reason, "feature": r.key, "limit": r.value, "used": used_now,
         "feature_label_en": feat.label_en if feat else r.key, "feature_label_ar": feat.label_ar if feat else "",
         "period": r.period, "requested": amount,
-        "message": "Your plan does not include this." if reason == "not_included" else "You have reached your plan limit.",
+        "message": {"not_included": "Your plan does not include this.",
+                    "level_too_low": "Your plan does not include this level."}.get(
+                        reason, "You have reached your plan limit."),
         "upgrade_options": upgrade_options(subject, r.key, r.value),
     }
     raise EntitlementDenied(payload, 402)
@@ -329,9 +331,30 @@ def check(subject, key: str, amount: int = 1, current: int | None = None) -> Res
     return r
 
 
+def check_level(subject, key: str, wanted: str) -> Resolved:
+    """For enum features: refuse unless the plan's level is at least `wanted` (order = Feature.enum_values)."""
+    subject = subject_of(subject)
+    r = resolve(subject, key)
+    if not enforced():
+        return r
+    if r.switched_off:
+        _deny(subject, r, 1, 0, "switched_off")
+    values = list(Feature.objects.filter(key=key).values_list("enum_values", flat=True).first() or [])
+    have = values.index(r.value) if r.value in values else -1
+    need = values.index(wanted) if wanted in values else -1
+    if have < need:
+        _deny(subject, r, 1, 0, "not_included" if have < 0 else "level_too_low")
+    return r
+
+
 def pick_subject(user, key: str) -> Subject:
     """A company user is gated by the company when the company's plan says anything about the key, else by the user."""
     subjects = subjects_for_user(user)
+    audience = Feature.objects.filter(key=key).values_list("audience", flat=True).first()
+    if audience == "employer":
+        return subjects[0]  # company when the user has one, else the user (who then has no employer plan)
+    if audience == "individual":
+        return subjects[-1]
     for s in subjects[:-1]:
         if resolve(s, key).value not in (None, False, 0):
             return s
@@ -394,20 +417,119 @@ def ai_credit_cost(action: str, default: int = 1) -> int:
         return default
 
 
-def RequiresFeature(key: str, cost: int = 1):
-    """DRF permission class. cost=0 only checks; cost>0 checks and counts. Refuses with 402 or 403 and a body."""
+def consume_user(user, key: str, cost: int = 1, action: str | None = None) -> Resolved:
+    """Check and count for a signed-in user outside DRF (for example a websocket consumer).
+
+    `action` names an AI weight (PricingSetting `ai_credit_weights`); it replaces `cost`.
+    """
+    amount = ai_credit_cost(action, cost) if action else cost
+    target = pick_subject(user, key)
+    return consume(target, key, amount) if amount > 0 else check(target, key, 1)
+
+
+def _spec(spec):
+    """(key, cost, action) from "key", ("key", cost) or ("key", cost, "action")."""
+    if isinstance(spec, str):
+        return spec, 1, None
+    key, cost, *rest = spec
+    return key, cost, (rest[0] if rest else None)
+
+
+def RequiresFeatures(*specs):
+    """Several features for one request, all checked before any is counted, so a refusal never costs usage.
+
+    Example: RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor")).
+    """
+    parsed = [_spec(s) for s in specs]
+
+    class _RequiresFeatures(BasePermission):
+        def has_permission(self, request, view):
+            user = getattr(request, "user", None)
+            if user is None or not getattr(user, "is_authenticated", False):
+                return True
+            plan = []
+            for key, cost, action in parsed:
+                amount = ai_credit_cost(action, cost) if action else cost
+                target = pick_subject(user, key)
+                check(target, key, max(amount, 1))
+                plan.append((target, key, amount))
+            for target, key, amount in plan:
+                if amount > 0:
+                    consume(target, key, amount)
+            return True
+
+    _RequiresFeatures.__name__ = "RequiresFeatures[" + ",".join(k for k, _, _ in parsed) + "]"
+    return _RequiresFeatures
+
+
+def RequiresFeatureFor(chooser):
+    """Like RequiresFeatures, but the specs depend on the request (for example text or voice mode).
+
+    `chooser(request)` returns a list of specs (see RequiresFeatures) or an empty list to gate nothing.
+    """
+
+    class _RequiresFeatureFor(BasePermission):
+        def has_permission(self, request, view):
+            specs = chooser(request) or []
+            if not specs:
+                return True
+            return RequiresFeatures(*specs)().has_permission(request, view)
+
+    return _RequiresFeatureFor
+
+
+def RequiresFeature(key: str, cost: int = 1, action: str | None = None):
+    """DRF permission class. cost=0 only checks; cost>0 checks and counts. Refuses with 402 or 403 and a body.
+
+    `action` takes the cost from the admin-editable AI credit weights instead of `cost`.
+    Permissions run before validation, so a request that later fails validation has still counted.
+    """
 
     class _RequiresFeature(BasePermission):
         def has_permission(self, request, view):
             user = getattr(request, "user", None)
             if user is None or not getattr(user, "is_authenticated", False):
                 return True  # authentication is another permission class's job
-            target = pick_subject(user, key)
-            if cost > 0:
-                consume(target, key, cost)
-            else:
-                check(target, key, 1)
+            consume_user(user, key, cost, action)
             return True
 
     _RequiresFeature.__name__ = f"RequiresFeature[{key}]"
     return _RequiresFeature
+
+
+def RequiresLevel(key: str, field: str, default_on_create: str | None = None):
+    """DRF permission class for enum features. Reads the wanted level from request.data[field] on writes.
+
+    On POST with no value, `default_on_create` is the level the new row would get. Reads are never gated.
+    """
+
+    class _RequiresLevel(BasePermission):
+        def has_permission(self, request, view):
+            user = getattr(request, "user", None)
+            if user is None or not getattr(user, "is_authenticated", False):
+                return True
+            if request.method in ("GET", "HEAD", "OPTIONS", "DELETE"):
+                return True
+            data = request.data if hasattr(request.data, "get") else {}
+            wanted = data.get(field) or (default_on_create if request.method == "POST" else None)
+            if wanted:
+                check_level(pick_subject(user, key), key, str(wanted))
+            return True
+
+    _RequiresLevel.__name__ = f"RequiresLevel[{key}]"
+    return _RequiresLevel
+
+
+def RequiresMinLevel(key: str, level: str):
+    """DRF permission class: the whole route needs at least `level` of an enum feature."""
+
+    class _RequiresMinLevel(BasePermission):
+        def has_permission(self, request, view):
+            user = getattr(request, "user", None)
+            if user is None or not getattr(user, "is_authenticated", False):
+                return True
+            check_level(pick_subject(user, key), key, level)
+            return True
+
+    _RequiresMinLevel.__name__ = f"RequiresMinLevel[{key}>={level}]"
+    return _RequiresMinLevel

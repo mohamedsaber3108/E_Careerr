@@ -9,6 +9,7 @@ from channels.db import database_sync_to_async
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 
+from apps.payments.entitlements import EntitlementDenied, consume_user
 from .models import RashidConversation, RashidMessage
 from .service import rashid_service, estimate_tokens
 from .tools import execute_tool
@@ -93,6 +94,13 @@ class RashidConsumer(AsyncWebsocketConsumer):
         user_message = data.get('message', '').strip()
 
         if not user_message:
+            return
+
+        # Plan limit (spec 07): same rule as the REST send_message route; off until entitlements are enforced.
+        try:
+            await database_sync_to_async(consume_user)(self.user, "ai_credits", action="rashid_message")
+        except EntitlementDenied as denied:
+            await self.send(text_data=json.dumps({'type': 'upgrade_required', **denied.errors_payload}))
             return
 
         # Send acknowledgment
