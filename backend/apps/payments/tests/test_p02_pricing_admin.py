@@ -259,3 +259,26 @@ def test_public_catalogue_lists_only_active_addons_and_bundles():
     pub = APIClient().get("/api/v1/payments/catalogue/?audience=employer").json()["data"]
     assert [a["slug"] for a in pub["addons"]] == ["addon-urgent-badge"]
     assert pub["addons"][0]["grants"][0]["label_ar"]
+
+
+def test_public_catalogue_reports_purchase_open_only_when_all_three_are_on(settings):
+    from apps.core.models import FeatureFlag
+
+    def reported():
+        cache.clear()
+        return APIClient().get("/api/v1/payments/catalogue/").json()["data"]["purchase"]["addons"]
+
+    def flag(key, on):
+        FeatureFlag.objects.update_or_create(key=key, defaults={"label": key, "is_enabled": on, "category": "payments"})
+
+    settings.PAYMENTS_ENABLED = True
+    flag("checkout", True)
+    flag("addon_checkout", False)
+    assert reported() is False
+    flag("addon_checkout", True)
+    assert reported() is True
+    flag("checkout", False)
+    assert reported() is False
+    flag("checkout", True)
+    settings.PAYMENTS_ENABLED = False
+    assert reported() is False
