@@ -172,6 +172,8 @@ urlpatterns = [
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
     path("scraping/identity/conflicts/", src_api.IdentityConflictListView.as_view(), name="scraping-identity-conflicts"),
     path("scraping/identity/conflicts/<uuid:conflict_uuid>/resolve/", src_api.IdentityConflictResolveView.as_view(), name="scraping-identity-resolve"),
+    path("scraping/pending-review/", src_api.PendingReviewListView.as_view(), name="scraping-pending-review"),
+    path("scraping/pending-review/<uuid:job_uuid>/decide/", src_api.PendingReviewDecideView.as_view(), name="scraping-pending-decide"),
     path("scraping/identity/aliases/", src_api.CompanyAliasView.as_view(), name="scraping-identity-aliases"),
     path("scraping/source-health/", src_api.SourceHealthView.as_view(), name="scraping-source-health"),
 

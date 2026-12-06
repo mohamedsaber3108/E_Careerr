@@ -427,9 +427,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
             ).first()
             
             if existing:
-                existing.is_expired = False
-                existing.quality_state = 'probably_active'
-                existing.save(update_fields=['is_expired', 'quality_state'])
+                existing.mark_reseen()
                 continue
             
             # 7. Create new job
@@ -644,6 +642,32 @@ def expire_old_jobs():
     ).update(is_expired=True, quality_state='expired')
     
     return {'expired': expired_count}
+
+
+JOB_QUALITY_FLAG = "job_quality_sweep"
+
+
+@shared_task
+def sweep_stale_jobs():
+    """Daily: visible jobs their source has not shown for JOB_STALE_AFTER_DAYS (default 30) become
+    `stale` (non-visible). Only jobs whose source ran successfully after the job was last seen are
+    swept, so a broken or paused source never hides its jobs. No-op unless `job_quality_sweep` is on."""
+    from django.conf import settings
+    from django.db.models import F
+
+    from apps.core.flags import is_enabled
+
+    if not is_enabled(JOB_QUALITY_FLAG, default=False):
+        return {"skipped": "feature_disabled"}
+    days = int(getattr(settings, "JOB_STALE_AFTER_DAYS", 30) or 30)
+    cutoff = timezone.now() - timedelta(days=days)
+    qs = Job.objects.filter(
+        quality_state__in=Job.QUALITY_VISIBLE_STATES, is_expired=False, source__isnull=False,
+        updated_at__lt=cutoff, source__last_success_at__gt=F("updated_at"),
+        employer_posting__isnull=True,
+    )
+    swept = sum(1 for job in qs.iterator() if job.mark_stale())
+    return {"stale": swept, "days": days}
 
 
 @shared_task

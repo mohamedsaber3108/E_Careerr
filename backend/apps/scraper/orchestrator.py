@@ -491,9 +491,7 @@ class ScraperOrchestrator:
                             break
 
                 if existing:
-                    existing.is_expired = False
-                    existing.quality_state = 'probably_active'
-                    existing.save(update_fields=['is_expired', 'quality_state'])
+                    existing.mark_reseen()
                     metrics.updated += 1
                     metrics.duplicates += 1
                     metrics.reject(DUPLICATE, job_data.get('title'))

@@ -5,6 +5,7 @@ import { ReasonDialog, useIsAr } from "./common";
 import SourcesAnalytics from "./SourcesAnalytics";
 import SourcesHealth from "./SourcesHealth";
 import SourcesIdentity from "./SourcesIdentity";
+import SourcesPendingReview from "./SourcesPendingReview";
 import SourcesOps from "./SourcesOps";
 import SourcesRegistry from "./SourcesRegistry";
 
@@ -47,7 +48,7 @@ export default function SourcesModule() {
       {tab === "sources" && <SourcesRegistry />}
       {tab === "queue" && <SourcesOps />}
       {tab === "analytics" && <><SourcesAnalytics /><SourcesHealth /></>}
-      {tab === "identity" && <SourcesIdentity />}
+      {tab === "identity" && <><SourcesIdentity /><SourcesPendingReview /></>}
       <ReasonDialog
         open={stopping}
         title={isAr ? "إيقاف كل الجمع" : "Stop all scraping"}

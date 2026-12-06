@@ -33,6 +33,11 @@ app.conf.beat_schedule = {
         'task': 'apps.verification.tasks.reverify_visible_jobs',
         'schedule': crontab(minute=30),  # Hourly
     },
+    # No-op unless the job_quality_sweep switch is on
+    'sweep-stale-jobs': {
+        'task': 'apps.scraper.tasks.sweep_stale_jobs',
+        'schedule': crontab(minute=30, hour=3),  # 3:30 AM daily
+    },
     'expire-old-jobs': {
         'task': 'apps.scraper.tasks.expire_old_jobs',
         'schedule': crontab(minute=0, hour=3),  # 3 AM daily

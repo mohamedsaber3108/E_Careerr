@@ -166,3 +166,19 @@ export interface SourceHealthRow {
 }
 export const getSourceHealth = (days = 7) =>
   apiRequest<{ days: number; results: SourceHealthRow[] }>(`${S}/source-health/`, { params: { days: String(days) } });
+
+export interface PendingReviewJob {
+  uuid: string;
+  title: string;
+  company: string;
+  location: string;
+  source_url: string;
+  candidate_url: string;
+  confidence: number | null;
+  method: string;
+}
+export const listPendingReview = () => apiRequest<Paged<PendingReviewJob>>(`${S}/pending-review/`);
+export const decidePendingReview = (uuid: string, action: "accept" | "reject", reason: string) =>
+  apiRequest<{ uuid: string; quality_state: string }>(`${S}/pending-review/${uuid}/decide/`, {
+    method: "POST", body: { action, reason },
+  });

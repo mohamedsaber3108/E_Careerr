@@ -82,6 +82,12 @@ class ResolverResult:
         return bool(self.url) and self.confidence >= CONFIDENCE_THRESHOLD
 
 
+def quality_sweep_enabled() -> bool:
+    from apps.core.flags import is_enabled as flag_enabled
+
+    return flag_enabled("job_quality_sweep", default=False)
+
+
 def is_enabled() -> bool:
     return bool(getattr(settings, "SCRAPER_EMPLOYER_RESOLVER_ENABLED", False))
 
@@ -262,7 +268,9 @@ def apply_resolution(job, result: ResolverResult) -> str:
         if HELD_FLAG not in flags:
             flags.append(HELD_FLAG)
         job.legitimacy_flags = flags
-        job.quality_state = "needs_verification"
+        # Switch `job_quality_sweep` on: a held job waits in the admin review list as `pending_review`
+        # (non-visible). Off: unchanged, it stays needs_verification.
+        job.quality_state = "pending_review" if quality_sweep_enabled() else "needs_verification"
         fields = ["legitimacy_flags", "quality_state", "field_provenance"]
         outcome = "held"
     job.save(update_fields=fields)

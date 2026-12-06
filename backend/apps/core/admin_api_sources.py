@@ -921,3 +921,77 @@ class SourceHealthView(APIView):
                 "verified_link_rate": round((a.get("ver") or 0) / cand, 4) if cand else None,
             })
         return _ok({"days": days, "results": out})
+
+
+# ---------------------------------------------------------------------------
+# Job quality: pending-review list (employer-link candidates held at low confidence)
+# ---------------------------------------------------------------------------
+
+QUALITY = FeatureEnabled("job_quality_sweep", default=False)
+
+
+def _pending_row(j) -> dict:
+    cand = (j.field_provenance or {}).get("employer_resolution") or {}
+    return {"uuid": str(j.uuid), "title": j.title, "company": j.company.name, "location": j.location,
+            "source_url": j.source_url, "candidate_url": cand.get("url", ""),
+            "confidence": cand.get("confidence"), "method": cand.get("method", ""),
+            "evidence": cand.get("evidence", {}), "held_at": j.updated_at}
+
+
+class PendingReviewListView(APIView):
+    permission_classes = [GATE, QUALITY, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.jobs.models import Job
+
+        qs = Job.objects.filter(quality_state="pending_review").select_related("company").order_by("-updated_at")
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE,
+                    "results": [_pending_row(j) for j in rows]})
+
+
+class PendingReviewDecideView(APIView):
+    """accept: the candidate link becomes the job's direct apply URL, still unverified (the verification
+    engine decides later) and the job returns to needs_verification. reject: the candidate is dropped and
+    the job returns to needs_verification without a link. Both need a reason and write an audit row."""
+
+    permission_classes = [GATE, QUALITY, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request, job_uuid):
+        from apps.jobs.models import Job
+        from apps.scraper.pipeline.employer_resolver import HELD_FLAG, is_aggregator_url
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        action = str(_body(request).get("action") or "")
+        if action not in ("accept", "reject"):
+            return _fail("Choose accept or reject.", "bad_action", status.HTTP_400_BAD_REQUEST, "action")
+        try:
+            with transaction.atomic():
+                j = Job.objects.select_for_update().select_related("company").filter(uuid=job_uuid).first()
+                if j is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                if j.quality_state != "pending_review":
+                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                prov = dict(j.field_provenance or {})
+                cand = dict(prov.get("employer_resolution") or {})
+                fields = ["quality_state", "legitimacy_flags", "field_provenance", "updated_at"]
+                if action == "accept":
+                    url = cand.get("url", "")
+                    if not url or is_aggregator_url(url):
+                        return _fail("There is no valid candidate link.", "no_candidate", status.HTTP_400_BAD_REQUEST)
+                    j.direct_apply_url, j.apply_url_verified = url, False
+                    fields += ["direct_apply_url", "apply_url_verified"]
+                cand["decision"] = {"action": action, "at": timezone.now().isoformat(), "reason": reason[:300]}
+                prov["employer_resolution"] = cand
+                j.field_provenance = prov
+                j.legitimacy_flags = [f for f in (j.legitimacy_flags or []) if f != HELD_FLAG]
+                j.quality_state = "needs_verification"
+                j.save(update_fields=fields)
+                record_strict(request=request, action=f"sources.pending_review_{action}", target=f"job:{j.uuid}",
+                              status_code=200, reason=reason[:500], after={"candidate": cand.get("url", "")})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({"uuid": str(j.uuid), "quality_state": j.quality_state, "decision": action})
