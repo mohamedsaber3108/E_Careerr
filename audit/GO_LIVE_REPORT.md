@@ -138,3 +138,7 @@ Seed each as a `FeatureFlag` row with `is_enabled=True` (core data migration, `g
 - `skills_explorer`
 - `talent_pools`
 - `talent_score`
+
+## Flag row to seed OFF
+
+- `data_retention`: label "Data retention sweep", category `privacy`, `is_enabled=False`. Read with `default=False`, so no row also means off. Turn it on only after the owner confirms the periods in `docs/go-live/RETENTION.md`. (This key is not in the seed-ON list above and is deliberately not covered by the default-ON test.)
