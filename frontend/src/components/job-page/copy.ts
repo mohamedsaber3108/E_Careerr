@@ -1,0 +1,61 @@
+/** Spec 06: every string of the job page v2, English and Arabic side by side. */
+export const jobPageCopy = {
+  en: {
+    fitTitle: "How well you fit",
+    fitSignIn: "Sign in to see how your skills match this job.",
+    fitLoading: "Checking your skills...",
+    fitUnavailable: "We could not work out your fit for this job yet.",
+    matched: "Skills you have",
+    near: "Skills you are close to",
+    missing: "Skills to build",
+    reason: "Why",
+    factsTitle: "At a glance",
+    salary: "Salary",
+    salaryNotPublished: "Not published",
+    salaryEstimate: "Estimate",
+    location: "Location",
+    level: "Level",
+    posted: "Posted",
+    company: "Company",
+    openRoles: "Open roles",
+    viewCompany: "View company",
+    winTitle: "How to win it",
+    winCv: "Tailor your CV for this job",
+    winCover: "Draft a cover letter",
+    winInterview: "Practise the interview with Rashid",
+    winNote: "Everything Rashid writes is a draft. You review it before you use it.",
+    fullDescription: "Original description",
+  },
+  ar: {
+    fitTitle: "مدى ملاءمتك",
+    fitSignIn: "سجّل الدخول لترى مدى تطابق مهاراتك مع هذه الوظيفة.",
+    fitLoading: "نراجع مهاراتك...",
+    fitUnavailable: "تعذّر تحديد مدى ملاءمتك لهذه الوظيفة حاليًا.",
+    matched: "مهارات لديك",
+    near: "مهارات قريبة منك",
+    missing: "مهارات تحتاج إلى تطويرها",
+    reason: "السبب",
+    factsTitle: "نظرة سريعة",
+    salary: "الراتب",
+    salaryNotPublished: "غير معلن",
+    salaryEstimate: "تقدير",
+    location: "الموقع",
+    level: "المستوى",
+    posted: "تاريخ النشر",
+    company: "الشركة",
+    openRoles: "وظائف مفتوحة",
+    viewCompany: "عرض الشركة",
+    winTitle: "كيف تفوز بها",
+    winCv: "خصّص سيرتك الذاتية لهذه الوظيفة",
+    winCover: "اكتب خطاب تغطية",
+    winInterview: "تدرّب على المقابلة مع رشيد",
+    winNote: "كل ما يكتبه رشيد مسودة. تراجعه أنت قبل استخدامه.",
+    fullDescription: "الوصف الأصلي",
+  },
+} as const;
+
+export type JobPageCopy = (typeof jobPageCopy)["en"];
+
+export function copyFor(isAr: boolean): JobPageCopy {
+  return (isAr ? jobPageCopy.ar : jobPageCopy.en) as JobPageCopy;
+}
