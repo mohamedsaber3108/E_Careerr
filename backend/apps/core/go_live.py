@@ -262,6 +262,43 @@ def scan_backend_stubs() -> list[Hit]:
     return hits
 
 
+# The only stubs allowed on a production path. Each is a feature the owner must unblock; the gate fails on any
+# other hit and on a count that differs from this list (so removing the stub means removing the entry).
+# `report_anchor` is text that must appear in audit/GO_LIVE_REPORT.md next to the owner input.
+BLOCKED_STUBS = [
+    {
+        "path": "backend/apps/payments/providers/alexbank_provider.py",
+        "kind": "not-implemented",
+        "count": 4,
+        "what": "AlexBank live calls: create_payment, verify_payment, refund_payment, parse_webhook",
+        "owner_input": "Alex Bank API contract (create, verify, refund, webhook payload and signature) and merchant credentials",
+        "report_anchor": "Alex Bank API contract",
+    },
+    {
+        "path": "backend/apps/payments/providers/alexbank_provider.py",
+        "kind": "mock-class",
+        "count": 1,
+        "what": "AlexBankMockProvider test double (refuses to run when DEBUG is off, see the production-refusal test)",
+        "owner_input": "Same Alex Bank contract: the live provider replaces the mock, which then moves to a tests-only module",
+        "report_anchor": "Alex Bank API contract",
+    },
+]
+
+
+def unblocked_backend_stubs(blocked=None) -> list[Hit]:
+    """Backend stub hits not covered by an entry in BLOCKED_STUBS (a group over its allowed count is reported whole)."""
+    blocked = BLOCKED_STUBS if blocked is None else blocked
+    allowed = {(b["path"], b["kind"]): b["count"] for b in blocked}
+    groups: dict[tuple[str, str], list[Hit]] = {}
+    for h in scan_backend_stubs():
+        groups.setdefault((h.path, h.kind), []).append(h)
+    out: list[Hit] = []
+    for key, hits in groups.items():
+        if len(hits) > allowed.get(key, 0):
+            out.extend(hits)
+    return out
+
+
 def _mock_hits(tree: ast.AST, rel: str, lines: list[str]) -> list[Hit]:
     """Mock classes, and imports of unittest.mock or a mock provider, in production modules."""
     out: list[Hit] = []
