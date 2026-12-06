@@ -214,3 +214,21 @@ def cleanup_expired_exports():
             logger.error(f"Failed to delete expired export {export_request.id}: {e}")
 
     logger.info(f"Cleaned up {deleted_count} expired data exports")
+
+
+@shared_task
+def enforce_data_retention():
+    """Daily retention sweep (Celery Beat). Does nothing unless the `data_retention` switch is ON (default OFF).
+
+    Removes old data exports, ApplyClick rows and EventLog rows (periods in apps/accounts/retention.py and
+    docs/go-live/RETENTION.md). Users under an active legal hold are skipped.
+    """
+    from apps.core.flags import is_enabled
+
+    from . import retention
+
+    if not is_enabled(retention.FLAG, default=False):
+        return {"enabled": False}
+    result = retention.enforce()
+    logger.info("enforce_data_retention: %s", result)
+    return {"enabled": True, **result}

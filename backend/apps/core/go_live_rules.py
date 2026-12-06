@@ -276,6 +276,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.monitoring.tasks.send_security_summary", "admin_operations"),
         ("apps.accounts.tasks_gdpr.execute_due_account_deletions", "identity_account"),
         ("apps.accounts.tasks_gdpr.cleanup_expired_exports", "identity_account"),
+        ("apps.accounts.tasks_gdpr.enforce_data_retention", "identity_account"),
     ],
     "extension": [
         ("content-ashby.js", "assisted_apply"),

@@ -796,7 +796,8 @@
    ],
    "beat": [
     "apps.accounts.tasks_gdpr.execute_due_account_deletions",
-    "apps.accounts.tasks_gdpr.cleanup_expired_exports"
+    "apps.accounts.tasks_gdpr.cleanup_expired_exports",
+    "apps.accounts.tasks_gdpr.enforce_data_retention"
    ]
   },
   {
