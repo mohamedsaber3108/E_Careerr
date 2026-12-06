@@ -408,6 +408,9 @@
       "savePrefs": "حفظ التفضيلات"
   },
   "resumeUi": {
+    "mobileEdit": "تحرير",
+    "mobilePreview": "معاينة",
+    "mobileTemplates": "القوالب",
       "createdTitle": "تم إنشاء السيرة",
       "createdDesc": "ابدأ بإدخال بياناتك.",
       "createFailTitle": "تعذّر إنشاء السيرة",

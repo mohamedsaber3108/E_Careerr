@@ -24,6 +24,7 @@ import ResumePreview from '@/components/resume/ResumePreview';
 import { apiRequest, apiRequestBlob, downloadBlob } from '@/services/client';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface Experience {
   id: string;
@@ -93,6 +94,8 @@ export default function ResumeBuilder() {
   const { toast } = useToast();
   const { t } = useTranslation();
   const previewRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
+  const [mobileTab, setMobileTab] = useState('edit');
 
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
   const [localData, setLocalData] = useState<Resume | null>(null);
@@ -282,76 +285,11 @@ export default function ResumeBuilder() {
     );
   }
 
-  return (
-    <div className="h-[calc(100vh-4rem)] flex flex-col">
-      {/* Top bar */}
-      <div className="flex items-center justify-between px-4 py-2 border-b bg-background">
-        <div className="flex items-center gap-3">
-          <h1 className="text-lg font-semibold">{t("resumeBuilder.title")}</h1>
-          {localData && (
-            <Input
-              value={localData.title}
-              onChange={(e) => updateField('title', e.target.value)}
-              className="w-48 h-8 text-sm"
-            />
-          )}
-          {isSaving && <span className="text-xs text-muted-foreground">{t("resumeBuilder.saving")}</span>}
-          {!isSaving && lastSaved && (
-            <span className="text-xs text-muted-foreground">
-              {t("resumeBuilder.saved", { time: lastSaved.toLocaleTimeString() })}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleImportFromCV} title={t("resumeBuilder.importCvTitle")}>
-            <FileUp className="w-4 h-4 me-1" />
-            {t("resumeBuilder.importCv")}
-          </Button>
-          <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
-            <SelectTrigger className="w-32 h-8">
-              <SelectValue placeholder={t("resumeBuilder.template")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="modern">{t("resumeBuilder.modern")}</SelectItem>
-              <SelectItem value="professional">{t("resumeBuilder.professional")}</SelectItem>
-              <SelectItem value="creative">{t("resumeBuilder.creative")}</SelectItem>
-              <SelectItem value="minimalist">{t("resumeBuilder.minimalist")}</SelectItem>
-            </SelectContent>
-          </Select>
-          {localData && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => exportMutation.mutate({ resumeId: localData.id, format: 'pdf' })}
-                disabled={exportMutation.isPending}
-              >
-                <Download className="w-4 h-4 me-1" />
-                {t("resumeBuilder.pdf")}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setIsSaving(true);
-                  updateMutation.mutate({ id: localData.id, data: localData });
-                }}
-                disabled={isSaving}
-              >
-                <Save className="w-4 h-4 me-1" />
-                {t("resumeBuilder.save")}
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Main content */}
-      <ResizablePanelGroup direction="horizontal" className="flex-1">
-        {/* Left: Resume list + Editor */}
-        <ResizablePanel defaultSize={55} minSize={35}>
-          <div className="h-full flex">
+  const editorPane = (
+    <>
+          <div className="h-full flex flex-col md:flex-row">
             {/* Resume list sidebar */}
-            <div className="w-48 border-r bg-muted/30 flex flex-col">
+            <div className="w-full md:w-48 border-b md:border-b-0 md:border-e bg-muted/30 flex flex-col">
               <div className="p-2 border-b">
                 <Button size="sm" className="w-full" onClick={handleCreate} disabled={createMutation.isPending}>
                   <Plus className="w-3 h-3 me-1" />
@@ -404,7 +342,7 @@ export default function ResumeBuilder() {
                           value={localData.personal_info.full_name}
                           onChange={(e) => updateField('personal_info', { ...localData.personal_info, full_name: e.target.value })}
                         />
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <Input
                             placeholder={t("resumeUi.phEmail")}
                             type="email"
@@ -422,7 +360,7 @@ export default function ResumeBuilder() {
                           value={localData.personal_info.location}
                           onChange={(e) => updateField('personal_info', { ...localData.personal_info, location: e.target.value })}
                         />
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <Input
                             placeholder={t("resumeUi.phLinkedin")}
                             value={localData.personal_info.linkedin || ''}
@@ -804,12 +742,11 @@ export default function ResumeBuilder() {
               )}
             </div>
           </div>
-        </ResizablePanel>
+    </>
+  );
 
-        <ResizableHandle withHandle />
-
-        {/* Right: Live Preview */}
-        <ResizablePanel defaultSize={45} minSize={30}>
+  const previewPane = (
+    <>
           <ScrollArea className="h-full bg-muted/20">
             <div className="p-4">
               {localData ? (
@@ -827,8 +764,116 @@ export default function ResumeBuilder() {
               )}
             </div>
           </ScrollArea>
+    </>
+  );
+
+  const templatePane = (
+    <div className="p-4 space-y-2" role="radiogroup" aria-label={t("resumeBuilder.template")}>
+      {(["modern", "professional", "creative", "minimalist"] as const).map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={selectedTemplate === k}
+          onClick={() => setSelectedTemplate(k)}
+          className={`w-full rounded-lg border px-4 py-3 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            selectedTemplate === k ? "border-primary bg-primary/10 text-primary font-medium" : "border-border hover:bg-accent"
+          }`}
+        >
+          {t(`resumeBuilder.${k}`)}
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="min-h-[calc(100dvh-4rem)] md:h-[calc(100dvh-4rem)] flex flex-col">
+      {/* Top bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b bg-background">
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-semibold">{t("resumeBuilder.title")}</h1>
+          {localData && (
+            <Input
+              value={localData.title}
+              onChange={(e) => updateField('title', e.target.value)}
+              className="w-full sm:w-48 h-8 text-sm"
+            />
+          )}
+          {isSaving && <span className="text-xs text-muted-foreground">{t("resumeBuilder.saving")}</span>}
+          {!isSaving && lastSaved && (
+            <span className="text-xs text-muted-foreground">
+              {t("resumeBuilder.saved", { time: lastSaved.toLocaleTimeString() })}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleImportFromCV} title={t("resumeBuilder.importCvTitle")}>
+            <FileUp className="w-4 h-4 me-1" />
+            {t("resumeBuilder.importCv")}
+          </Button>
+          <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
+            <SelectTrigger className="hidden md:flex w-32 h-8">
+              <SelectValue placeholder={t("resumeBuilder.template")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="modern">{t("resumeBuilder.modern")}</SelectItem>
+              <SelectItem value="professional">{t("resumeBuilder.professional")}</SelectItem>
+              <SelectItem value="creative">{t("resumeBuilder.creative")}</SelectItem>
+              <SelectItem value="minimalist">{t("resumeBuilder.minimalist")}</SelectItem>
+            </SelectContent>
+          </Select>
+          {localData && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportMutation.mutate({ resumeId: localData.id, format: 'pdf' })}
+                disabled={exportMutation.isPending}
+              >
+                <Download className="w-4 h-4 me-1" />
+                {t("resumeBuilder.pdf")}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setIsSaving(true);
+                  updateMutation.mutate({ id: localData.id, data: localData });
+                }}
+                disabled={isSaving}
+              >
+                <Save className="w-4 h-4 me-1" />
+                {t("resumeBuilder.save")}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Main content: tabs below md, resizable panels from md up */}
+      {isMobile ? (
+        <Tabs value={mobileTab} onValueChange={setMobileTab} className="flex-1 min-w-0">
+          <TabsList className="grid w-full grid-cols-3 rounded-none">
+            <TabsTrigger value="edit">{t("resumeUi.mobileEdit")}</TabsTrigger>
+            <TabsTrigger value="preview">{t("resumeUi.mobilePreview")}</TabsTrigger>
+            <TabsTrigger value="templates">{t("resumeUi.mobileTemplates")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="edit" className="mt-0 min-w-0">{editorPane}</TabsContent>
+          <TabsContent value="preview" className="mt-0 min-w-0 overflow-x-auto">{previewPane}</TabsContent>
+          <TabsContent value="templates" className="mt-0 min-w-0">{templatePane}</TabsContent>
+        </Tabs>
+      ) : (
+      <ResizablePanelGroup direction="horizontal" className="flex-1">
+        <ResizablePanel defaultSize={55} minSize={35}>
+          {editorPane}
+        </ResizablePanel>
+
+        <ResizableHandle withHandle />
+
+        <ResizablePanel defaultSize={45} minSize={30}>
+          {previewPane}
         </ResizablePanel>
       </ResizablePanelGroup>
+      )}
     </div>
   );
 }

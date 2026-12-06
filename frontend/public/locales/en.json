@@ -408,6 +408,9 @@
       "savePrefs": "Save Preferences"
   },
   "resumeUi": {
+    "mobileEdit": "Edit",
+    "mobilePreview": "Preview",
+    "mobileTemplates": "Templates",
       "createdTitle": "Resume created",
       "createdDesc": "Start filling in your details.",
       "createFailTitle": "Could not create resume",
