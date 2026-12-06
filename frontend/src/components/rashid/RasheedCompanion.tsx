@@ -272,7 +272,7 @@ export function RasheedCompanion() {
                   {isAr ? "مساعدك المهني" : "AI Career Coach"}
                 </p>
               </div>
-              <button onClick={() => setOpen(false)} aria-label="Close" className="ms-auto rounded-full p-1.5 hover:bg-primary-foreground/15 transition-colors">
+              <button onClick={() => setOpen(false)} aria-label={isAr ? "إغلاق" : "Close"} className="ms-auto rounded-full p-1.5 hover:bg-primary-foreground/15 transition-colors">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -341,7 +341,7 @@ export function RasheedCompanion() {
               <button
                 type="submit"
                 disabled={!input.trim() || busy}
-                aria-label="Send"
+                aria-label={isAr ? "إرسال" : "Send"}
                 className="rounded-full bg-primary p-2.5 text-primary-foreground disabled:opacity-40 press-feedback"
               >
                 <Send className="h-4 w-4" />

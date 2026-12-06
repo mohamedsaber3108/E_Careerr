@@ -168,7 +168,7 @@ export function QuickApplyPanel({ jobId, jobTitle, atsPlatform, applyUrl, isAr }
                   <>
                     This opens the employer's own site to finish applying. See our{" "}
                     <a href="/legal/candidate-privacy" target="_blank" rel="noopener noreferrer" className="link-underline text-primary">
-                      Candidate Privacy Notice
+                      {isAr ? "إشعار خصوصية المرشحين" : "Candidate Privacy Notice"}
                     </a>.
                   </>
                 )}

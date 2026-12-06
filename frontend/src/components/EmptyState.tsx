@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "react-router-dom";
 import { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useRashidChat, RashidTool } from "@/hooks/use-rashid-chat";
 
 interface EmptyStateProps {
@@ -32,9 +33,10 @@ export function EmptyState({
   variant = "default",
   showRashid = true,
   rashidTool = 'career_path',
-  rashidMessage = "مفيش نتايج... عايز أساعدك تحسن البحث بتاعك؟",
+  rashidMessage,
 }: EmptyStateProps) {
   const { openRashidChat } = useRashidChat();
+  const { t } = useTranslation();
 
   const sizeClasses = {
     sm: { container: "py-8", icon: "h-12 w-12", title: "text-base", description: "text-xs" },
@@ -57,11 +59,11 @@ export function EmptyState({
           <div className="flex items-center gap-2 mb-2">
             <span className="text-2xl">👋</span>
             <span className="text-sm font-medium text-primary">
-              Rasheed says:
+              {t("emptyState.rashidSays")}
             </span>
           </div>
           <p className="text-xs text-primary/80 mb-2">
-            {rashidMessage}
+            {rashidMessage ?? t("emptyState.rashidDefault")}
           </p>
           <Button
             variant="outline"
@@ -70,7 +72,7 @@ export function EmptyState({
             onClick={() => openRashidChat(rashidTool)}
           >
             <MessageCircle className="w-3 h-3 me-1" />
-            Help me
+            {t("emptyState.helpMe")}
           </Button>
         </div>
       )}
@@ -95,102 +97,127 @@ export function EmptyState({
   return content;
 }
 
-// Preset empty states for common scenarios
+// Preset empty states for common scenarios. Each preset is a component so it
+// can read the active language.
 export const EmptyStates = {
-  NoJobs: ({ onClearFilters }: { onClearFilters?: () => void }) => (
-    <EmptyState
-      icon={Search}
-      title="No jobs found"
-      description="Try adjusting your search criteria or filters to find more opportunities"
-      action={onClearFilters && <Button onClick={onClearFilters} variant="outline" size="sm">Clear Filters</Button>}
-      showRashid={true}
-      rashidTool="career_path"
-      rashidMessage="مش لاقي وظائف مناسبة؟ خليني أساعدك!"
-    />
-  ),
+  NoJobs: ({ onClearFilters }: { onClearFilters?: () => void }) => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={Search}
+        title={t("emptyState.noJobsTitle")}
+        description={t("emptyState.noJobsDesc")}
+        action={onClearFilters && <Button onClick={onClearFilters} variant="outline" size="sm">{t("emptyState.clearFilters")}</Button>}
+        showRashid={true}
+        rashidTool="career_path"
+        rashidMessage={t("emptyState.noJobsRashid")}
+      />
+    );
+  },
 
-  NoApplications: () => (
-    <EmptyState
-      icon={ClipboardList}
-      title="No applications yet"
-      description="Start applying to jobs and track your application status here"
-      actionLabel="Find Jobs"
-      actionHref="/app/jobs"
-      showRashid={true}
-      rashidTool="career_path"
-      rashidMessage="جاهز تبدأ؟ خليني أساعدك تلاقي وظائف مناسبة!"
-    />
-  ),
+  NoApplications: () => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={ClipboardList}
+        title={t("emptyState.noAppsTitle")}
+        description={t("emptyState.noAppsDesc")}
+        actionLabel={t("emptyState.findJobs")}
+        actionHref="/app/jobs"
+        showRashid={true}
+        rashidTool="career_path"
+        rashidMessage={t("emptyState.noAppsRashid")}
+      />
+    );
+  },
 
-  NoSavedJobs: () => (
-    <EmptyState
-      icon={Bookmark}
-      title="No saved jobs"
-      description="Save jobs you're interested in to review later and get notified of updates"
-      actionLabel="Browse Jobs"
-      actionHref="/app/jobs"
-      showRashid={true}
-      rashidTool="career_path"
-      rashidMessage="احفظ الوظائف اللي بتعجبك علشان ترجعلها بعدين!"
-    />
-  ),
+  NoSavedJobs: () => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={Bookmark}
+        title={t("emptyState.noSavedTitle")}
+        description={t("emptyState.noSavedDesc")}
+        actionLabel={t("emptyState.browseJobs")}
+        actionHref="/app/jobs"
+        showRashid={true}
+        rashidTool="career_path"
+        rashidMessage={t("emptyState.noSavedRashid")}
+      />
+    );
+  },
 
-  NoRecommendations: () => (
-    <EmptyState
-      icon={Lightbulb}
-      title="Complete your profile for recommendations"
-      description="We need to know more about your skills and experience to suggest the best jobs for you"
-      actionLabel="Complete Profile"
-      actionHref="/app/career"
-      showRashid={true}
-      rashidTool="cv_review"
-      rashidMessage="كمّل بروفايلك وانا هرشحلك أحسن الوظائف!"
-    />
-  ),
+  NoRecommendations: () => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={Lightbulb}
+        title={t("emptyState.noRecTitle")}
+        description={t("emptyState.noRecDesc")}
+        actionLabel={t("emptyState.completeProfile")}
+        actionHref="/app/career"
+        showRashid={true}
+        rashidTool="cv_review"
+        rashidMessage={t("emptyState.noRecRashid")}
+      />
+    );
+  },
 
-  NoInterviews: () => (
-    <EmptyState
-      icon={Mic}
-      title="No interview practice sessions"
-      description="Start practicing with AI-powered mock interviews to improve your skills"
-      actionLabel="Start Practice"
-      actionHref="/app/interviews"
-      showRashid={true}
-      rashidTool="interview_prep"
-      rashidMessage="مستعد للمقابلة؟ تعال نتدرب سوا!"
-    />
-  ),
+  NoInterviews: () => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={Mic}
+        title={t("emptyState.noInterviewsTitle")}
+        description={t("emptyState.noInterviewsDesc")}
+        actionLabel={t("emptyState.startPractice")}
+        actionHref="/app/interviews"
+        showRashid={true}
+        rashidTool="interview_prep"
+        rashidMessage={t("emptyState.noInterviewsRashid")}
+      />
+    );
+  },
 
-  NoNotifications: () => (
-    <EmptyState
-      icon={Bell}
-      title="No notifications"
-      description="You're all caught up! We'll notify you of new job matches and application updates"
-      size="sm"
-      showRashid={false}
-    />
-  ),
+  NoNotifications: () => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={Bell}
+        title={t("emptyState.noNotifsTitle")}
+        description={t("emptyState.noNotifsDesc")}
+        size="sm"
+        showRashid={false}
+      />
+    );
+  },
 
-  NoSearchResults: ({ query }: { query?: string }) => (
-    <EmptyState
-      icon={Search}
-      title={query ? `No results for "${query}"` : "No results found"}
-      description="Try different keywords or adjust your search filters"
-      size="sm"
-      showRashid={true}
-      rashidTool="career_path"
-      rashidMessage="مش لاقي اللي انت عايزه؟ جرب كلمات تانية!"
-    />
-  ),
+  NoSearchResults: ({ query }: { query?: string }) => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={Search}
+        title={query ? t("emptyState.noResultsFor", { query }) : t("emptyState.noResults")}
+        description={t("emptyState.noResultsDesc")}
+        size="sm"
+        showRashid={true}
+        rashidTool="career_path"
+        rashidMessage={t("emptyState.noResultsRashid")}
+      />
+    );
+  },
 
-  Error: ({ message, onRetry }: { message?: string; onRetry?: () => void }) => (
-    <EmptyState
-      icon={AlertCircle}
-      title="Something went wrong"
-      description={message || "We encountered an error loading this content"}
-      action={onRetry && <Button onClick={onRetry} size="sm">Try Again</Button>}
-      size="sm"
-      showRashid={false}
-    />
-  ),
+  Error: ({ message, onRetry }: { message?: string; onRetry?: () => void }) => {
+    const { t } = useTranslation();
+    return (
+      <EmptyState
+        icon={AlertCircle}
+        title={t("emptyState.errorTitle")}
+        description={message || t("emptyState.errorDesc")}
+        action={onRetry && <Button onClick={onRetry} size="sm">{t("emptyState.tryAgain")}</Button>}
+        size="sm"
+        showRashid={false}
+      />
+    );
+  },
 };

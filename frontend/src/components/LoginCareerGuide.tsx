@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { Lock } from "lucide-react";
@@ -51,6 +52,7 @@ export function LoginCareerGuide({
   isUnlocking = false,
   className = "",
 }: LoginCareerGuideProps) {
+  const { t } = useTranslation();
   const reduced = useReducedMotion();
   const [phase, setPhase] = useState<Phase>("rest");
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
@@ -77,7 +79,7 @@ export function LoginCareerGuide({
     return (
       <div className={`relative flex items-center justify-center ${className}`}>
         <StaticChips />
-        <svg viewBox="0 0 200 200" width="140" height="140" fill="none" role="img" aria-label="Career Guide">
+        <svg viewBox="0 0 200 200" width="140" height="140" fill="none" role="img" aria-label={t("guideUi.guide")}>
           <StaticDefs />
           <StaticBust />
         </svg>
@@ -149,7 +151,7 @@ export function LoginCareerGuide({
         height="140"
         fill="none"
         role="img"
-        aria-label="Career Guide character"
+        aria-label={t("guideUi.character")}
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0, 0, 0.2, 1] }}

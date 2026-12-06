@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { forwardRef } from 'react';
 
 interface Experience {
@@ -55,6 +56,7 @@ interface ResumePreviewProps {
 
 const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
   ({ data, template = 'modern' }, ref) => {
+  const { t } = useTranslation();
     const { personal_info, summary, experience, education, skills, projects, certifications, languages } = data;
 
     const formatDate = (date: string, current: boolean) => {
@@ -86,7 +88,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
 
         {!hasContent && (
           <div className="text-center text-muted-foreground py-16">
-            <p className="text-lg">Start adding content to see your resume preview</p>
+            <p className="text-lg">{t("resumePreview.empty")}</p>
           </div>
         )}
 
@@ -94,7 +96,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {summary && (
           <div className="mb-4">
             <h2 className={`text-xs font-bold uppercase tracking-wider mb-1 ${template === 'creative' ? 'text-primary' : 'text-primary'}`}>
-              Professional Summary
+              {t("resumePreview.summary")}
             </h2>
             <p className="text-foreground">{summary}</p>
           </div>
@@ -104,7 +106,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {experience.length > 0 && (
           <div className="mb-4">
             <h2 className={`text-xs font-bold uppercase tracking-wider mb-2 ${template === 'creative' ? 'text-primary' : 'text-primary'}`}>
-              Experience
+              {t("resumePreview.experience")}
             </h2>
             <div className="space-y-3">
               {experience.map((exp) => (
@@ -131,7 +133,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {education.length > 0 && (
           <div className="mb-4">
             <h2 className={`text-xs font-bold uppercase tracking-wider mb-2 ${template === 'creative' ? 'text-primary' : 'text-primary'}`}>
-              Education
+              {t("resumePreview.education")}
             </h2>
             <div className="space-y-2">
               {education.map((edu) => (
@@ -156,7 +158,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {skills.length > 0 && (
           <div className="mb-4">
             <h2 className={`text-xs font-bold uppercase tracking-wider mb-1 ${template === 'creative' ? 'text-primary' : 'text-primary'}`}>
-              Skills
+              {t("resumePreview.skills")}
             </h2>
             <div className="flex flex-wrap gap-1.5">
               {skills.map((skill, i) => (
@@ -176,7 +178,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {projects.length > 0 && (
           <div className="mb-4">
             <h2 className={`text-xs font-bold uppercase tracking-wider mb-2 ${template === 'creative' ? 'text-primary' : 'text-primary'}`}>
-              Projects
+              {t("resumePreview.projects")}
             </h2>
             <div className="space-y-2">
               {projects.map((proj) => (
@@ -199,7 +201,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {certifications.length > 0 && (
           <div className="mb-4">
             <h2 className={`text-xs font-bold uppercase tracking-wider mb-1 ${template === 'creative' ? 'text-primary' : 'text-primary'}`}>
-              Certifications
+              {t("resumePreview.certs")}
             </h2>
             <ul className="list-disc list-inside text-foreground">
               {certifications.map((cert, i) => (
@@ -213,7 +215,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {languages.length > 0 && (
           <div className="mb-4">
             <h2 className={`text-xs font-bold uppercase tracking-wider mb-1 ${template === 'creative' ? 'text-primary' : 'text-primary'}`}>
-              Languages
+              {t("resumePreview.languages")}
             </h2>
             <p className="text-foreground">{languages.join(' • ')}</p>
           </div>

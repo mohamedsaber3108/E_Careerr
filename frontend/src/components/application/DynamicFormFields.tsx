@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 /**
  * Dynamic Application Form Fields Renderer
  *
@@ -33,12 +34,13 @@ interface DynamicFormFieldsProps {
 }
 
 export default function DynamicFormFields({ fields, values, onChange, errors }: DynamicFormFieldsProps) {
+  const { t } = useTranslation();
   if (!fields || fields.length === 0) return null;
 
   return (
     <div className="space-y-4">
       <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-        Additional Questions
+        {t("dynForm.title")}
       </h3>
       {fields.map((field) => (
         <div key={field.id} className="space-y-1.5">

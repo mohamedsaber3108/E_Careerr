@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { usePageMeta } from "@/hooks/use-seo";
 import { authFetch } from "@/services/client";
@@ -12,6 +13,7 @@ type State = "loading" | "ready" | "denied" | "error";
  * MFA when DEBUG is off). The old public /openapi.yaml was removed.
  */
 export default function ApiDocs() {
+  const { t } = useTranslation();
   usePageMeta("API Documentation", "USAM Careers API — OpenAPI 3.0 interactive documentation.");
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>("loading");
@@ -77,14 +79,14 @@ export default function ApiDocs() {
   if (state === "denied") {
     return (
       <div role="alert" className="min-h-screen p-8 text-sm">
-        The API documentation is for staff accounts that signed in with two-step verification.
+        {t("apiDocs.denied", { defaultValue: "The API documentation is for staff accounts that signed in with two-step verification." })}
       </div>
     );
   }
   if (state === "error") {
     return (
       <div role="alert" className="min-h-screen p-8 text-sm">
-        The API documentation could not be loaded. Try again later.
+        {t("apiDocs.error", { defaultValue: "The API documentation could not be loaded. Try again later." })}
       </div>
     );
   }
