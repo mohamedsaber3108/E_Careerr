@@ -87,7 +87,7 @@ export function useJobListSeo(jobs: Job[], name: string) {
     const origin = window.location.origin;
     const undo: Restore[] = [
       jsonLd("jobs-itemlist-jsonld", buildJobListJsonLd(jobs, origin, name)),
-      link("canonical", `${origin}/app/jobs`),
+      link("canonical", `${origin}/jobs`),
     ];
     return () => undo.reverse().forEach((fn) => fn());
   }, [jobs.map((j) => j.slug).join("|"), name]);

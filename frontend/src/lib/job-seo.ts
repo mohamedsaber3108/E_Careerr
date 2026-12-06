@@ -37,7 +37,7 @@ type SeoJob = Pick<Job, "title" | "slug" | "company_name" | "location" | "posted
   };
 
 export function jobPageUrl(origin: string, slug: string): string {
-  return `${origin.replace(/\/$/, "")}/app/jobs/${encodeURIComponent(slug)}`;
+  return `${origin.replace(/\/$/, "")}/jobs/${encodeURIComponent(slug)}`;
 }
 
 function isoDate(value: string | undefined | null): string | undefined {

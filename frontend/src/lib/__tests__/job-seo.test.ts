@@ -27,7 +27,7 @@ describe("JobPosting JSON-LD", () => {
     expect(ld.hiringOrganization).toEqual({ "@type": "Organization", name: "Acme", sameAs: "https://acme.example" });
     expect(ld.jobLocation.address.addressLocality).toBe("Cairo");
     expect(ld.employmentType).toBe("FULL_TIME");
-    expect(ld.url).toBe(`${ORIGIN}/app/jobs/backend-engineer`);
+    expect(ld.url).toBe(`${ORIGIN}/jobs/backend-engineer`);
   });
 
   it("never contains an aggregator URL, even when the job fields carry one", () => {
@@ -88,7 +88,7 @@ describe("head tags", () => {
     const { unmount } = renderHook(() => useJobDetailSeo(job(), true));
     const ld = JSON.parse(document.head.querySelector("script#job-jsonld")!.textContent!);
     expect(ld["@type"]).toBe("JobPosting");
-    expect(document.head.querySelector('link[rel="canonical"]')!.getAttribute("href")).toBe(`${window.location.origin}/app/jobs/backend-engineer`);
+    expect(document.head.querySelector('link[rel="canonical"]')!.getAttribute("href")).toBe(`${window.location.origin}/jobs/backend-engineer`);
     expect(document.head.querySelector('link[hreflang="en"]')).not.toBeNull();
     expect(document.head.querySelector('link[hreflang="ar"]')).not.toBeNull();
     expect(document.head.querySelector('meta[property="og:title"]')!.getAttribute("content")).toBe("Backend Engineer at Acme");
