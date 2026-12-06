@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { listIdentityConflicts, resolveIdentityConflict, type IdentityCompany, type IdentityConflict } from "@/services/adminSources";
 import { ReasonDialog, StateBox, useIsAr, when } from "./common";
 
-type Action = "link" | "reassign" | "dismiss";
+type Action = "link" | "unlink" | "reassign" | "dismiss";
 
 function Co({ c }: { c: IdentityCompany }) {
   return (
@@ -21,14 +21,18 @@ export default function SourcesIdentity() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["admin", "scraping", "identity"], queryFn: () => listIdentityConflicts("open") });
   const [acting, setActing] = useState<{ c: IdentityConflict; action: Action } | null>(null);
+  const linkedQ = useQuery({ queryKey: ["admin", "scraping", "identity-linked"], queryFn: () => listIdentityConflicts("linked") });
+  const linked = linkedQ.data?.results ?? [];
   const rows = q.data?.results ?? [];
   const label: Record<Action, string> = {
     link: isAr ? "نفس الجهة (ربط)" : "Same employer (link)",
+    unlink: isAr ? "تراجع عن الربط" : "Undo link",
     reassign: isAr ? "نقل المصدر للشركة الأخرى" : "Move source to the other company",
     dismiss: isAr ? "جهتان مختلفتان" : "Different employers",
   };
   const effect: Record<Action, string> = {
-    link: isAr ? "يصبح اسم ونطاق الشركة الثانية بديلين للأولى في الجمع والكشف عن التكرار. لا يُحذف شيء." : "The other company's name and domain become aliases of the first one for ingestion and duplicate checks. Nothing is deleted.",
+    link: isAr ? "تنتقل وظائف الشركة الثانية وربطها بالمصادر إلى الأولى، ويصبح اسمها ونطاقها بديلين. لا يُحذف شيء ويمكن التراجع." : "The other company's stored jobs and source links move to the first one, and its name and domain become aliases. Nothing is deleted and it can be undone.",
+    unlink: isAr ? "تعود الوظائف وروابط المصادر إلى الشركة الثانية وتُزال البدائل." : "Jobs and source links go back to the other company and the aliases are removed.",
     reassign: isAr ? "يُربط هذا المصدر بالشركة الثانية في الجمع القادم." : "This source tenant points at the other company from the next run.",
     dismiss: isAr ? "لا يتغير شيء ويُغلق التنبيه." : "Nothing changes and the item is closed.",
   };
@@ -63,6 +67,19 @@ export default function SourcesIdentity() {
           ))}
         </ul>
       </StateBox>
+      {linked.length > 0 && (
+        <div className="space-y-2 pt-2">
+          <h4 className="text-sm font-medium">{isAr ? "روابط منفذة" : "Linked"}</h4>
+          <ul className="space-y-1">
+            {linked.map((c) => (
+              <li key={c.uuid} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm" data-testid="linked-row">
+                <span>{c.other_company.name} → {c.company.name}</span>
+                <Button size="sm" variant="outline" onClick={() => setActing({ c, action: "unlink" })}>{label.unlink}</Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ReasonDialog
         open={!!acting}
         title={acting ? `${label[acting.action]}: ${acting.c.company.name} / ${acting.c.other_company.name}` : ""}
@@ -72,7 +89,7 @@ export default function SourcesIdentity() {
         onConfirm={async (reason) => {
           if (!acting) return;
           await resolveIdentityConflict(acting.c.uuid, acting.action, reason);
-          qc.invalidateQueries({ queryKey: ["admin", "scraping", "identity"] });
+          qc.invalidateQueries({ queryKey: ["admin", "scraping"] });
         }}
       />
     </div>

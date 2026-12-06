@@ -781,38 +781,64 @@ class IdentityConflictListView(APIView):
 
 
 class IdentityConflictResolveView(APIView):
-    """link: the rival Company's name and domain become aliases of the kept one (future ingestion and dedup
-    treat them as one employer). reassign: the tenant is re-pointed at the rival Company. dismiss: no change.
-    Jobs already stored keep their Company row; nothing is deleted or merged in place."""
+    """link: the rival Company's name and domain become aliases of the kept one, and its stored jobs and ATS
+    tenant identities move to the kept Company (one transaction; the moved ids are kept in the conflict and in
+    the audit row). unlink (on a linked conflict): moves them back, removes the aliases that link created and
+    reopens the conflict. reassign: the tenant is re-pointed at the rival Company. dismiss: no change.
+    No Company row is deleted."""
 
     permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
 
     def post(self, request, conflict_uuid):
         from apps.jobs.company_resolution import normalize_domain, normalize_name_key
-        from apps.jobs.models import CompanyAlias, CompanyIdentityConflict, CompanyResolutionIdentity
+        from apps.jobs.models import CompanyAlias, CompanyIdentityConflict, CompanyResolutionIdentity, Job
 
         reason = _reason(request)
         if not reason:
             return _no_reason()
         action = str(_body(request).get("action") or "")
-        if action not in ("link", "reassign", "dismiss"):
-            return _fail("Choose link, reassign or dismiss.", "bad_action", status.HTTP_400_BAD_REQUEST, "action")
+        if action not in ("link", "reassign", "dismiss", "unlink"):
+            return _fail("Choose link, unlink, reassign or dismiss.", "bad_action", status.HTTP_400_BAD_REQUEST,
+                         "action")
+        audit_after = None
         try:
             with transaction.atomic():
                 c = (CompanyIdentityConflict.objects.select_for_update().select_related("company", "other_company")
                      .filter(uuid=conflict_uuid).first())
                 if c is None:
                     return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
-                if c.status != "open":
-                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                if c.status != ("linked" if action == "unlink" else "open"):
+                    return _fail("Already handled." if action != "unlink" else "Only a linked conflict can be undone.",
+                                 "already_handled", status.HTTP_409_CONFLICT)
                 if action == "link":
+                    alias_ids = []
                     key = normalize_name_key(c.other_company.name)
-                    if key:
-                        CompanyAlias.objects.get_or_create(kind="name", value=key, defaults={"company": c.company})
                     dom = normalize_domain(c.other_company.domain)
-                    if dom and dom != normalize_domain(c.company.domain):
-                        CompanyAlias.objects.get_or_create(kind="domain", value=dom, defaults={"company": c.company})
+                    for kind, value in (("name", key), ("domain", dom if dom != normalize_domain(c.company.domain) else "")):
+                        if value:
+                            a, made = CompanyAlias.objects.get_or_create(kind=kind, value=value,
+                                                                         defaults={"company": c.company})
+                            if made:
+                                alias_ids.append(a.pk)
+                    job_ids = list(Job.objects.filter(company=c.other_company).values_list("pk", flat=True))
+                    Job.objects.filter(pk__in=job_ids).update(company=c.company)
+                    ident_ids = list(CompanyResolutionIdentity.objects.filter(company=c.other_company)
+                                     .values_list("pk", flat=True))
+                    CompanyResolutionIdentity.objects.filter(pk__in=ident_ids).update(company=c.company)
+                    audit_after = {"previous_company": str(c.other_company.uuid), "job_ids": job_ids,
+                                   "identity_ids": ident_ids, "alias_ids": alias_ids}
+                    c.evidence = {**(c.evidence or {}), "link": audit_after}
                     c.status = "linked"
+                elif action == "unlink":
+                    link = (c.evidence or {}).get("link") or {}
+                    Job.objects.filter(pk__in=link.get("job_ids", []), company=c.company) \
+                        .update(company=c.other_company)
+                    CompanyResolutionIdentity.objects.filter(pk__in=link.get("identity_ids", []), company=c.company) \
+                        .update(company=c.other_company)
+                    CompanyAlias.objects.filter(pk__in=link.get("alias_ids", []), company=c.company).delete()
+                    audit_after = {"restored_company": str(c.other_company.uuid), **link}
+                    c.evidence = {k: v for k, v in (c.evidence or {}).items() if k != "link"}
+                    c.status = "open"
                 elif action == "reassign":
                     if not (c.platform and c.tenant_slug):
                         return _fail("This conflict has no tenant to reassign.", "no_tenant",
@@ -822,11 +848,13 @@ class IdentityConflictResolveView(APIView):
                     c.status = "reassigned"
                 else:
                     c.status = "dismissed"
-                c.resolved_at, c.resolved_note = timezone.now(), reason[:300]
-                c.save(update_fields=["status", "resolved_at", "resolved_note", "updated_at"])
+                c.resolved_at = None if action == "unlink" else timezone.now()
+                c.resolved_note = "" if action == "unlink" else reason[:300]
+                c.save(update_fields=["status", "evidence", "resolved_at", "resolved_note", "updated_at"])
                 record_strict(request=request, action=f"sources.identity_{action}", target=f"identity_conflict:{c.uuid}",
                               status_code=200, reason=reason[:500],
-                              after={"company": str(c.company.uuid), "other": str(c.other_company.uuid)})
+                              after={"company": str(c.company.uuid), "other": str(c.other_company.uuid),
+                                     **(audit_after or {})})
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(_conflict_row(c))

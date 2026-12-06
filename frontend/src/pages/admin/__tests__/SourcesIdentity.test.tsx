@@ -96,3 +96,19 @@ describe("SourcesPendingReview", () => {
     await waitFor(() => expect(container.textContent).toBe(""));
   });
 });
+
+describe("SourcesIdentity undo", () => {
+  it("offers an undo for linked conflicts and sends unlink", async () => {
+    mocks.lang = "en";
+    mocks.listIdentityConflicts.mockImplementation(async (st: string) => ({
+      count: 1, page: 1, page_size: 25, results: st === "linked" ? [{ ...conflict, status: "linked" }] : [],
+    }));
+    mocks.resolveIdentityConflict.mockResolvedValue({ ...conflict, status: "open" });
+    wrap(<SourcesIdentity />);
+    expect(await screen.findByTestId("linked-row")).toHaveTextContent("Acme Egypt → Acme");
+    fireEvent.click(screen.getByRole("button", { name: "Undo link" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "mistake" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo link" }).pop()!);
+    await waitFor(() => expect(mocks.resolveIdentityConflict).toHaveBeenCalledWith("c1", "unlink", "mistake"));
+  });
+});

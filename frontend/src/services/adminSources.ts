@@ -149,7 +149,7 @@ export interface IdentityConflict {
 }
 export const listIdentityConflicts = (status = "open") =>
   apiRequest<Paged<IdentityConflict>>(`${S}/identity/conflicts/`, { params: { status } });
-export const resolveIdentityConflict = (uuid: string, action: "link" | "reassign" | "dismiss", reason: string) =>
+export const resolveIdentityConflict = (uuid: string, action: "link" | "unlink" | "reassign" | "dismiss", reason: string) =>
   apiRequest<IdentityConflict>(`${S}/identity/conflicts/${uuid}/resolve/`, { method: "POST", body: { action, reason } });
 
 export interface SourceHealthRow {
