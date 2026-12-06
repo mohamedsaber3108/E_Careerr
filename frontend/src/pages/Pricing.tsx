@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/hooks/use-theme";
-import { usePageMeta } from "@/hooks/use-seo";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import { getPublicPlans, type Plan } from "@/services/pricing";
 import { getCatalogue } from "@/services/catalogue";
 import { CataloguePlanCard } from "@/components/pricing/CataloguePlanCard";
@@ -71,10 +71,7 @@ function PlanCard({ plan, isAr }: { plan: Plan; isAr: boolean }) {
 export default function Pricing() {
   const { lang } = useTheme();
   const isAr = lang === "ar";
-  usePageMeta(
-    isAr ? "الأسعار والباقات" : "Pricing & Plans",
-    isAr ? "باقات التوظيف على منصة USAM" : "USAM hiring plans and packages",
-  );
+  usePublicPageSeo("/pricing");
 
   const { data: plans, isLoading, isError, refetch } = useQuery({
     queryKey: ["public-plans"],

@@ -24,7 +24,7 @@ import { ScrollReveal, StaggerContainer, StaggerItem, AnimatedCard, TextReveal, 
 import { useLandingData } from "@/hooks/use-landing-data";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
-import { usePageMeta } from "@/hooks/use-seo";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import type { Industry } from "@/data/types";
 
 const categoryMeta: { label: string; labelAr: string; value: Industry; icon: React.ElementType }[] = [
@@ -57,10 +57,7 @@ export default function Index() {
 
   // useOrganizationStructuredData();
   // useWebSiteStructuredData();
-  usePageMeta(
-    "One search. Every opportunity",
-    "Discover thousands of jobs aggregated from multiple leading job sources across MENA."
-  );
+  usePublicPageSeo("/");
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

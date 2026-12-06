@@ -48,7 +48,6 @@ export function HeroSection({ query, setQuery, onSubmit, landing, industryCount 
     { v: jobs?.text ?? UNKNOWN, s: jobs?.suffix ?? "", l: isAr ? "فرصة" : "opportunities" },
     { v: landing ? `${landing.sourcesCount}` : UNKNOWN, s: "", l: isAr ? "مصادر موثقة" : "verified sources" },
     { v: `${industryCount}`, s: "", l: isAr ? "قطاعات" : "industries" },
-    { v: "10", s: "+", l: isAr ? "دول" : "countries" },
   ];
 
   const trust = [

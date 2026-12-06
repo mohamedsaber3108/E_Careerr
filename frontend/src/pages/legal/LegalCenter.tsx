@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { useTheme } from "@/hooks/use-theme";
-import { usePageMeta } from "@/hooks/use-seo";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import { useEffect, useState } from "react";
 import { getLegalEntityPublic, type LegalEntityPublic } from "@/services/legal";
 
@@ -71,12 +71,7 @@ export default function LegalCenter() {
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const [entity, setEntity] = useState<LegalEntityPublic | null>(null);
 
-  usePageMeta(
-    isAr ? "المركز القانوني" : "Legal Center",
-    isAr
-      ? "الشروط والخصوصية وملفات تعريف الارتباط وسياسات الدفع لمنصة USAM."
-      : "Terms, privacy, cookies, and payment policies for the USAM platform.",
-  );
+  usePublicPageSeo("/legal");
 
   useEffect(() => {
     getLegalEntityPublic().then(setEntity).catch(() => setEntity(null));

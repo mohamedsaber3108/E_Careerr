@@ -73,8 +73,8 @@ export function Footer() {
 
           {/* For Individuals */}
           <div className="md:col-span-2">
-            <h4 className="font-medium mb-3">{isAr ? "للأفراد" : "For Individuals"}</h4>
-            <nav className="flex flex-col gap-2">
+            <h2 className="font-medium mb-3">{isAr ? "للأفراد" : "For Individuals"}</h2>
+            <nav className="flex flex-col gap-2" aria-label={isAr ? "للأفراد" : "For individuals"}>
               {individuals.map((l) => (
                 <Link key={l.to} to={g(l.to)} {...gs(l.to)} className={linkCls}>
                   {isAr ? l.ar : l.en}
@@ -85,8 +85,8 @@ export function Footer() {
 
           {/* For Employers */}
           <div className="md:col-span-2">
-            <h4 className="font-medium mb-3">{isAr ? "لأصحاب العمل" : "For Employers"}</h4>
-            <nav className="flex flex-col gap-2">
+            <h2 className="font-medium mb-3">{isAr ? "لأصحاب العمل" : "For Employers"}</h2>
+            <nav className="flex flex-col gap-2" aria-label={isAr ? "لأصحاب العمل" : "For employers"}>
               {employers.map((l) => (
                 <Link key={l.to} to={g(l.to)} {...gs(l.to)} className={linkCls}>
                   {isAr ? l.ar : l.en}
@@ -97,8 +97,8 @@ export function Footer() {
 
           {/* Company */}
           <div className="md:col-span-2">
-            <h4 className="font-medium mb-3">{isAr ? "الشركة" : "Company"}</h4>
-            <nav className="flex flex-col gap-2">
+            <h2 className="font-medium mb-3">{isAr ? "الشركة" : "Company"}</h2>
+            <nav className="flex flex-col gap-2" aria-label={isAr ? "الشركة" : "Company"}>
               {company.map((l) => (
                 <Link key={l.to} to={l.to} className={linkCls}>
                   {isAr ? l.ar : l.en}
@@ -109,8 +109,8 @@ export function Footer() {
 
           {/* Legal — real, working routes only; no `#` placeholders. */}
           <div className="md:col-span-3">
-            <h4 className="font-medium mb-3">{isAr ? "القانونية" : "Legal"}</h4>
-            <nav className="flex flex-col gap-2">
+            <h2 className="font-medium mb-3">{isAr ? "القانونية" : "Legal"}</h2>
+            <nav className="flex flex-col gap-2" aria-label={isAr ? "القانونية" : "Legal"}>
               {legal.map((l) => (
                 <Link key={l.to} to={l.to} className={linkCls}>
                   {isAr ? l.ar : l.en}

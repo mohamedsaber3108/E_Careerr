@@ -129,7 +129,7 @@ export function AuthNavbar() {
     >
       <div className="container flex h-16 items-center gap-4">
         {/* Zone 1 — logo (start) */}
-        <Link to="/" className="flex items-center gap-2 press-feedback shrink-0" aria-label="USAM home">
+        <Link to="/" className="flex items-center gap-2 press-feedback shrink-0" aria-label={isAr ? "USAM الرئيسية" : "USAM home"}>
           <LogoLockup className="hidden sm:inline-flex" />
           <Logo className="h-7 sm:hidden" />
         </Link>
@@ -161,7 +161,7 @@ export function AuthNavbar() {
                   />
                 </form>
               )}
-              <nav className="flex items-center gap-0.5">
+              <nav className="flex items-center gap-0.5" aria-label={isAr ? "التنقل الرئيسي" : "Main"}>
                 {primaryNav.map((item) => {
                   const active = item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to);
                   return (
@@ -290,7 +290,7 @@ export function AuthNavbar() {
           )}
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu" className="h-9 w-9">
+              <Button variant="ghost" size="icon" aria-label={isAr ? "فتح القائمة" : "Open menu"} className="h-9 w-9">
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
@@ -316,7 +316,7 @@ export function AuthNavbar() {
                 </div>
               )}
 
-              <nav className="flex flex-col gap-1">
+              <nav className="flex flex-col gap-1" aria-label={isAr ? "قائمة الجوال" : "Mobile menu"}>
                 {!isAuthenticated ? (
                   <>
                     {MOBILE_PUBLIC_GROUPS.map((group) => (
