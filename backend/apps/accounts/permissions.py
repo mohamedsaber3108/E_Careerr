@@ -16,6 +16,19 @@ class IsJobSeeker(permissions.BasePermission):
         )
 
 
+class IsJobSeekerOrAdmin(IsJobSeeker):
+    """
+    Candidate-only features (CV builder): job seekers, plus admins for support, as before.
+    Employer accounts are refused (audiences never mix).
+    """
+    message = "This feature is for job seeker accounts."
+
+    def has_permission(self, request, view):
+        if super().has_permission(request, view):
+            return True
+        return bool(request.user and request.user.is_authenticated and request.user.role == "admin")
+
+
 class IsEmployer(permissions.BasePermission):
     """
     Permission class that only allows employers to access the view.
