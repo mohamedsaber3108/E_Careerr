@@ -203,3 +203,29 @@ export const proposeSource = (url: string) =>
 export const createSourceFromUrl = (body: {
   url: string; name: string; platform: string; slug: string; compliance_note: string; reason: string;
 }) => apiRequest<{ uuid: string; name: string }>(`${S}/sources/from-url/`, { method: "POST", body });
+
+export interface CoverageRow {
+  active_jobs: number;
+  verified_direct: number;
+  verified_share: number | null;
+  new_7d: number;
+  active_sources: number;
+}
+export interface Coverage {
+  generated_at: string;
+  countries: (CoverageRow & { country: string })[];
+  groups: (CoverageRow & { group: "egypt" | "gulf" | "remote_global" | "other" })[];
+}
+export const getCoverage = (refresh = false) =>
+  apiRequest<Coverage>(`${S}/coverage/`, { params: refresh ? { refresh: "1" } : {} });
+
+export interface MergeCandidate {
+  keep: IdentityCompany;
+  duplicate: IdentityCompany;
+  reasons: { reason: string; value: string }[];
+  keep_jobs: number;
+  duplicate_jobs: number;
+}
+export const listMergeCandidates = () => apiRequest<{ results: MergeCandidate[] }>(`${S}/identity/merge-candidates/`);
+export const mergeCompanies = (duplicate: string, keep: string, reason: string) =>
+  apiRequest<{ jobs_moved: number }>(`${S}/identity/merge/`, { method: "POST", body: { duplicate, keep, reason } });

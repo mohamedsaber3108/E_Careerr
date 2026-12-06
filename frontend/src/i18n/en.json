@@ -220,5 +220,29 @@
       "compliance_note_required": "A compliance note is required.",
       "generic": "Something went wrong. Check the fields and try again."
     }
+  },
+  "adminCoverage": {
+    "title": "Coverage",
+    "groupsTitle": "By region group",
+    "countriesTitle": "By country",
+    "activeJobs": "Active jobs",
+    "verified": "With verified direct link",
+    "sources": "Active sources",
+    "new7d": "Added in 7 days",
+    "unknown": "Unknown country",
+    "empty": "No data yet.",
+    "group": { "egypt": "Egypt", "gulf": "Gulf (SA, AE, QA, KW, BH, OM)", "remote_global": "Remote and global", "other": "Other" }
+  },
+  "adminMerge": {
+    "title": "Possible duplicate companies",
+    "intro": "The same employer found from two sources. Merging moves jobs and source links to the company you keep. The old record stays, marked as merged.",
+    "empty": "No duplicate candidates.",
+    "keep": "Keep",
+    "duplicate": "Duplicate",
+    "jobs": "jobs",
+    "merge": "Merge into kept company",
+    "effect": "Jobs, source links and aliases move to the kept company. Nothing is deleted.",
+    "reasons": { "same_domain": "Same website", "same_board_slug": "Same job board name" },
+    "errors": { "has_related_data": "The duplicate still has employer data or claims, so it cannot be merged here.", "generic": "The merge was refused." }
   }
 }

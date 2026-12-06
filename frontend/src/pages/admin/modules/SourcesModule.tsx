@@ -5,9 +5,11 @@ import en from "@/i18n/en.json";
 import ar from "@/i18n/ar.json";
 import { ReasonDialog, useIsAr } from "./common";
 import SourcesAddFromUrl from "./SourcesAddFromUrl";
+import SourcesCoverage from "./SourcesCoverage";
 import SourcesAnalytics from "./SourcesAnalytics";
 import SourcesHealth from "./SourcesHealth";
 import SourcesIdentity from "./SourcesIdentity";
+import SourcesMerge from "./SourcesMerge";
 import SourcesPendingReview from "./SourcesPendingReview";
 import SourcesOps from "./SourcesOps";
 import SourcesRegistry from "./SourcesRegistry";
@@ -55,8 +57,8 @@ export default function SourcesModule() {
       </div>
       {tab === "sources" && <SourcesRegistry />}
       {tab === "queue" && <SourcesOps />}
-      {tab === "analytics" && <><SourcesAnalytics /><SourcesHealth /></>}
-      {tab === "identity" && <><SourcesIdentity /><SourcesPendingReview /></>}
+      {tab === "analytics" && <><SourcesCoverage /><SourcesAnalytics /><SourcesHealth /></>}
+      {tab === "identity" && <><SourcesIdentity /><SourcesMerge /><SourcesPendingReview /></>}
       <ReasonDialog
         open={stopping}
         title={isAr ? "إيقاف كل الجمع" : "Stop all scraping"}
