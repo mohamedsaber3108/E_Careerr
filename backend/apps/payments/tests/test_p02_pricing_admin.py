@@ -282,3 +282,23 @@ def test_public_catalogue_reports_purchase_open_only_when_all_three_are_on(setti
     flag("checkout", True)
     settings.PAYMENTS_ENABLED = False
     assert reported() is False
+
+
+def test_subject_search_and_snapshot_for_user_and_company():
+    _seed()
+    c, _ = _client("p02-snap@example.test")
+    target = User.objects.create_user(email="needle-person@example.test", password=None, role="jobseeker")
+    co = _company()
+    r = c.get(BASE + "subject-search/?type=user&q=needle")
+    assert [x["id"] for x in r.json()["data"]["results"]] == [str(target.pk)]
+    r = c.get(BASE + "subject-search/?type=company&q=acm")
+    assert r.json()["data"]["results"] == [{"id": str(co.pk), "label": "Acme"}]
+    assert c.get(BASE + "subject-search/?type=user&q=n").status_code == 400
+    assert c.get(BASE + "subject-search/?type=plan&q=needle").status_code == 400
+    snap = c.get(f"{BASE}subject/user/{target.pk}/").json()["data"]
+    assert snap["plan"] == "individual-free"
+    row = {f["key"]: f for f in snap["features"]}["cover_letters"]
+    assert row["value"] == 3 and row["source"] == "individual-free" and row["used"] == 0
+    assert c.get(f"{BASE}subject/company/{co.pk}/").json()["data"]["plan"] == "employer-free"
+    anon = APIClient()
+    assert anon.get(BASE + "subject-search/?type=user&q=needle").status_code in (401, 403)

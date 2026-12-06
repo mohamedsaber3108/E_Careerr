@@ -70,6 +70,7 @@ urlpatterns = [
     path("admin/pricing/custom-packages/<uuid:uuid>/assign/", catalogue_admin.CustomPackageAssignView.as_view(),
          name="pricing-custom-package-assign"),
     path("admin/pricing/settings/", admin_pricing.SettingsView.as_view(), name="pricing-settings"),
+    path("admin/pricing/subject-search/", admin_pricing.SubjectSearchView.as_view(), name="pricing-subject-search"),
     path("admin/pricing/subject/<str:subject_type>/<str:subject_id>/", admin_pricing.SubjectEntitlementsView.as_view(),
          name="pricing-subject"),
 ]

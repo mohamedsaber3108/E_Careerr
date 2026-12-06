@@ -591,3 +591,27 @@ class SubjectEntitlementsView(APIView):
         if ent._object_for(s) is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         return _ok(ent.snapshot(s))
+
+
+class SubjectSearchView(APIView):
+    """GET ?type=user|company&q=...: up to 20 matches (id and a label) to pick a subject for the entitlement view."""
+
+    def get_permissions(self):
+        return _perms(self.request)
+
+    def get(self, request):
+        kind = request.query_params.get("type")
+        q = request.query_params.get("q", "").strip()
+        if kind not in ("user", "company") or len(q) < 2:
+            return _fail("type (user or company) and q of 2+ characters are required.", "bad_search",
+                         status.HTTP_400_BAD_REQUEST, "q")
+        if kind == "user":
+            from django.db.models import Q
+            qs = get_user_model().objects.filter(
+                Q(email__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)).order_by("email")[:20]
+            rows = [{"id": str(u.pk), "label": u.email} for u in qs]
+        else:
+            from apps.jobs.models import Company
+            rows = [{"id": str(c.pk), "label": c.name}
+                    for c in Company.objects.filter(name__icontains=q).order_by("name")[:20]]
+        return _ok({"type": kind, "results": rows})
