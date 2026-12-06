@@ -43,17 +43,17 @@ export function AdminJobsTable() {
   const handleDelete = async (slug: string) => {
     try {
       await adminArchiveJob(slug);
-      toast({ title: "Job archived" });
+      toast({ title: isAr ? "تمت أرشفة الوظيفة" : "Job archived" });
       load();
-    } catch { toast({ title: "Failed", variant: "destructive" }); }
+    } catch { toast({ title: isAr ? "فشلت العملية" : "Failed", variant: "destructive" }); }
   };
 
   const handlePublish = async (slug: string) => {
     try {
       await adminPublishJob(slug);
-      toast({ title: "Job published" });
+      toast({ title: isAr ? "تم نشر الوظيفة" : "Job published" });
       load();
-    } catch { toast({ title: "Failed", variant: "destructive" }); }
+    } catch { toast({ title: isAr ? "فشلت العملية" : "Failed", variant: "destructive" }); }
   };
 
   const columns = useMemo(() => [
@@ -61,11 +61,11 @@ export function AdminJobsTable() {
       id: "select",
       header: ({ table }) => (
         <Checkbox checked={table.getIsAllPageRowsSelected()}
-          onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)} aria-label="Select all" />
+          onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)} aria-label={isAr ? "تحديد الكل" : "Select all"} />
       ),
       cell: ({ row }) => (
         <Checkbox checked={row.getIsSelected()}
-          onCheckedChange={(v) => row.toggleSelected(!!v)} aria-label="Select row" />
+          onCheckedChange={(v) => row.toggleSelected(!!v)} aria-label={isAr ? "تحديد الصف" : "Select row"} />
       ),
       size: 40,
     }),

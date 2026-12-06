@@ -67,7 +67,7 @@ export function AdminSourcesManager() {
       setDialogOpen(false);
       load();
     } catch (e: any) {
-      toast({ title: "Error", description: e?.message, variant: "destructive" });
+      toast({ title: isAr ? "خطأ" : "Error", description: e?.message, variant: "destructive" });
     }
   };
 
@@ -77,7 +77,7 @@ export function AdminSourcesManager() {
       toast({ title: isAr ? "تم الحذف" : "Source removed" });
       load();
     } catch {
-      toast({ title: "Failed", variant: "destructive" });
+      toast({ title: isAr ? "فشلت العملية" : "Failed", variant: "destructive" });
     }
   };
 
@@ -110,7 +110,7 @@ export function AdminSourcesManager() {
       }
       load();
     } catch (e: any) {
-      toast({ title: "Failed", description: e?.message, variant: "destructive" });
+      toast({ title: isAr ? "فشلت العملية" : "Failed", description: e?.message, variant: "destructive" });
     } finally {
       setControlBusy(null);
     }

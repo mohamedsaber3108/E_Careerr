@@ -41,11 +41,11 @@ interface Application {
 }
 
 const STATUS_CONFIG = {
-  pending: { label: "Pending", icon: Clock, color: "text-warning-foreground bg-warning/10 border-warning/30" },
-  reviewing: { label: "Under Review", icon: Mail, color: "text-info bg-info/10 border-info/30" },
-  interview: { label: "Interview", icon: Calendar, color: "text-primary bg-primary/10 border-primary/30" },
-  rejected: { label: "Rejected", icon: XCircle, color: "text-destructive bg-destructive/10 border-destructive/30" },
-  accepted: { label: "Accepted", icon: CheckCircle2, color: "text-success bg-success/10 border-success/30" },
+  pending: { label: "Pending", labelAr: "قيد الانتظار", icon: Clock, color: "text-warning-foreground bg-warning/10 border-warning/30" },
+  reviewing: { label: "Under Review", labelAr: "قيد المراجعة", icon: Mail, color: "text-info bg-info/10 border-info/30" },
+  interview: { label: "Interview", labelAr: "مقابلة", icon: Calendar, color: "text-primary bg-primary/10 border-primary/30" },
+  rejected: { label: "Rejected", labelAr: "مرفوض", icon: XCircle, color: "text-destructive bg-destructive/10 border-destructive/30" },
+  accepted: { label: "Accepted", labelAr: "مقبول", icon: CheckCircle2, color: "text-success bg-success/10 border-success/30" },
 };
 
 export default function Applications() {
@@ -280,7 +280,7 @@ export default function Applications() {
                           <div className="flex flex-wrap items-center gap-3">
                             <Badge className={statusInfo.color}>
                               <StatusIcon className="h-3 w-3 me-1" />
-                              {isAr ? statusInfo.label : statusInfo.label}
+                              {isAr ? statusInfo.labelAr : statusInfo.label}
                             </Badge>
                             <span className="text-caption text-muted-foreground">
                               {isAr ? "تم التقديم" : "Applied"} {formatDistanceToNow(new Date(app.applied_at), { addSuffix: true })}

@@ -114,7 +114,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
     <figure
       ref={figureRef}
       className={`relative mx-auto w-full max-w-[440px] ${className}`}
-      aria-label="Rasheed, your AI career coach, presenting the platform"
+      aria-label={isAr ? "رشيد، مدرّبك المهني بالذكاء الاصطناعي، يقدّم المنصة" : "Rasheed, your AI career coach, presenting the platform"}
     >
       {/* Ambient glow */}
       <div

@@ -149,10 +149,10 @@ export function CookieConsentBanner() {
 
           <div className="space-y-4 py-2">
             {(categories.length ? categories : [
-              { key: "necessary", label: "Strictly necessary", description: "", is_essential: true, is_active: true, uuid: "necessary" },
-              { key: "functional", label: "Functional", description: "", is_essential: false, is_active: true, uuid: "functional" },
-              { key: "analytics", label: "Analytics", description: "", is_essential: false, is_active: true, uuid: "analytics" },
-              { key: "marketing", label: "Marketing", description: "", is_essential: false, is_active: true, uuid: "marketing" },
+              { key: "necessary", label: isAr ? "الضرورية تماماً" : "Strictly necessary", description: "", is_essential: true, is_active: true, uuid: "necessary" },
+              { key: "functional", label: isAr ? "الوظيفية" : "Functional", description: "", is_essential: false, is_active: true, uuid: "functional" },
+              { key: "analytics", label: isAr ? "التحليلية" : "Analytics", description: "", is_essential: false, is_active: true, uuid: "analytics" },
+              { key: "marketing", label: isAr ? "التسويقية" : "Marketing", description: "", is_essential: false, is_active: true, uuid: "marketing" },
             ] as CookieCategoryDef[]).map((cat) => (
               <div key={cat.key} className="flex items-start justify-between gap-4 rounded-xl border border-border p-3">
                 <div>

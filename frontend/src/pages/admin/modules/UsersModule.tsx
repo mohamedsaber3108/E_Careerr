@@ -205,12 +205,12 @@ export default function UsersModule() {
           <option value="-date_joined">{isAr ? "الأحدث" : "Newest"}</option>
           <option value="date_joined">{isAr ? "الأقدم" : "Oldest"}</option>
           <option value="-last_login">{isAr ? "آخر دخول" : "Last sign-in"}</option>
-          <option value="email">Email</option>
+          <option value="email">{isAr ? "البريد الإلكتروني" : "Email"}</option>
         </select>
         <Button type="submit">{isAr ? "بحث" : "Search"}</Button>
         <Button type="button" variant="outline" onClick={saveView}>{isAr ? "حفظ العرض" : "Save view"}</Button>
         {Object.keys(views).length > 0 && (
-          <select aria-label="saved views" className="rounded-md border bg-background px-2 py-2 text-sm" value=""
+          <select aria-label={isAr ? "العروض المحفوظة" : "saved views"} className="rounded-md border bg-background px-2 py-2 text-sm" value=""
             onChange={(e) => { const v = views[e.target.value]; if (v) { setFilters(v); setApplied(v); setPage(1); } }}>
             <option value="">{isAr ? "العروض المحفوظة" : "Saved views"}</option>
             {Object.keys(views).map((n) => <option key={n}>{n}</option>)}

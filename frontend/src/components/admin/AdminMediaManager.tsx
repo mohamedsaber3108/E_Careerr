@@ -43,7 +43,7 @@ export function AdminMediaManager() {
       toast({ title: isAr ? "تم رفع الملف" : "File uploaded" });
       load();
     } catch (err: any) {
-      toast({ title: "Upload failed", description: err?.message, variant: "destructive" });
+      toast({ title: isAr ? "فشل الرفع" : "Upload failed", description: err?.message, variant: "destructive" });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -56,7 +56,7 @@ export function AdminMediaManager() {
       toast({ title: isAr ? "تم الحذف" : "Deleted" });
       load();
     } catch {
-      toast({ title: "Failed", variant: "destructive" });
+      toast({ title: isAr ? "فشلت العملية" : "Failed", variant: "destructive" });
     }
   };
 
