@@ -15,8 +15,14 @@ const themeLabels: Record<Theme, string> = {
   night: "Night",
 };
 
+const themeLabelsAr: Record<Theme, string> = {
+  light: "فاتح",
+  dark: "داكن",
+  night: "ليلي",
+};
+
 export function ThemeToggle() {
-  const { theme, cycleTheme } = useTheme();
+  const { theme, cycleTheme, lang } = useTheme();
   const Icon = themeIcons[theme];
 
   return (
@@ -27,7 +33,7 @@ export function ThemeToggle() {
           size="icon"
           onClick={(e) => cycleTheme(e)}
           className="press-feedback"
-          aria-label={`Switch theme. Current: ${themeLabels[theme]}`}
+          aria-label={lang === "ar" ? `تبديل السمة. الحالية: ${themeLabelsAr[theme]}` : `Switch theme. Current: ${themeLabels[theme]}`}
         >
           <Icon className="h-4 w-4" />
         </Button>
