@@ -123,6 +123,10 @@ export const MODULES: AdminModuleDef[] = [
     flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
   },
   {
+    id: "search-trends", labelEn: "Search trends", labelAr: "اتجاهات البحث", permission: "reports.view",
+    flag: "search_trends", flagOffByDefault: true, healthPath: "/admin-api/search-trends/", load: () => import("./modules/SearchTrendsModule"),
+  },
+  {
     id: "redirects", labelEn: "Redirects", labelAr: "التحويلات", permission: "content.publish",
     flag: "redirects_manager", flagOffByDefault: true, healthPath: "/admin-api/redirects/", load: () => import("./modules/RedirectsModule"),
   },
