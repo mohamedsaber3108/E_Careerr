@@ -4,7 +4,7 @@ Source of truth: `docs/go-live/feature_inventory.json` (machine-readable). Helpe
 Gate test: `backend/apps/core/tests_go_live_registry.py::test_every_surface_maps_to_a_catalogue_feature`
 (`xfail(strict=False)`; the owner removes the mark at the gate).
 
-Built on base `7c3a59b` from: the Django URL resolver (553 patterns), `frontend/src/App.tsx` (63 routes),
+Built on base `7c3a59b` from: the Django URL resolver (560 patterns), `frontend/src/App.tsx` (63 routes),
 `config/celery.py` beat (27 tasks incl. flag-gated), `AI_TASKS` (7 gateway tasks), `UserNotification.TYPE_CHOICES`
 (12 types) and `browser-extension/` (5 scripts plus manifest).
 
