@@ -3,14 +3,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { decideApproval, listApprovals, type Approval } from "@/services/adminPlane";
-import { ReasonDialog, StateBox, useIsAr, when, word } from "./common";
+import { Input } from "@/components/ui/input";
+import { Pager, ReasonDialog, StateBox, useIsAr, when, word } from "./common";
 
 export default function ApprovalsModule() {
   const isAr = useIsAr();
   const qc = useQueryClient();
   const [status, setStatus] = useState("pending");
   const [deciding, setDeciding] = useState<{ a: Approval; approve: boolean } | null>(null);
-  const q = useQuery({ queryKey: ["admin", "approvals", status], queryFn: () => listApprovals(status || undefined) });
+  const [page, setPage] = useState(1);
+  const [searchDraft, setSearchDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const [ordering, setOrdering] = useState("-created_at");
+  const q = useQuery({
+    queryKey: ["admin", "approvals", status, page, search, ordering],
+    queryFn: () => listApprovals(status || undefined, { page, search, ordering }),
+  });
   const rows = q.data?.results ?? [];
 
   const decide = useMutation({
@@ -27,7 +35,7 @@ export default function ApprovalsModule() {
       <div className="flex items-center justify-between gap-3">
         <h2 id="appr-h" className="text-lg font-semibold">{isAr ? "صندوق الموافقات" : "Approvals inbox"}</h2>
         <select
-          aria-label={isAr ? "الحالة" : "Status"} value={status} onChange={(e) => setStatus(e.target.value)}
+          aria-label={isAr ? "الحالة" : "Status"} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}
           className="rounded-md border bg-background px-2 py-1 text-sm"
         >
           <option value="pending">{isAr ? "بانتظار القرار" : "Pending"}</option>
@@ -38,6 +46,18 @@ export default function ApprovalsModule() {
           <option value="">{isAr ? "الكل" : "All"}</option>
         </select>
       </div>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(searchDraft.trim()); }}>
+        <Input className="w-56" aria-label={isAr ? "بحث" : "Search"} placeholder={isAr ? "ملخص أو منفّذ" : "Summary or requester"}
+          value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} />
+        <select aria-label={isAr ? "الترتيب" : "Sort"} className="rounded-md border bg-background px-2 py-2 text-sm" value={ordering}
+          onChange={(e) => { setOrdering(e.target.value); setPage(1); }}>
+          <option value="-created_at">{isAr ? "الأحدث" : "Newest"}</option>
+          <option value="created_at">{isAr ? "الأقدم" : "Oldest"}</option>
+          <option value="expires_at">{isAr ? "ينتهي أولاً" : "Expires first"}</option>
+          <option value="-risk">{isAr ? "الخطورة" : "Risk"}</option>
+        </select>
+        <Button type="submit" variant="outline">{isAr ? "بحث" : "Search"}</Button>
+      </form>
       <StateBox loading={q.isLoading} error={q.error} empty={rows.length === 0}
         emptyText={isAr ? "لا توجد طلبات." : "No requests."}>
         <ul className="space-y-3">
@@ -64,6 +84,7 @@ export default function ApprovalsModule() {
             </li>
           ))}
         </ul>
+        <Pager page={q.data?.page ?? page} totalPages={q.data?.total_pages ?? 1} count={q.data?.count} onPage={setPage} />
       </StateBox>
       <ReasonDialog
         open={!!deciding}

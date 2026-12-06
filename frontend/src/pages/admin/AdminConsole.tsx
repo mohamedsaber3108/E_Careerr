@@ -16,6 +16,8 @@ import { getAdminMe, notificationSummary } from "@/services/adminPlane";
 import { apiRequest } from "@/services/client";
 import { MODULES, visibleModules, type Health } from "./moduleRegistry";
 import { StateBox, word } from "./modules/common";
+import { ConnectionBanner, useConnection, useConsolePreferences } from "./consoleState";
+import type { ThemeChoice } from "@/services/adminPreferences";
 
 const SIDEBAR_KEY = "admin-console-collapsed";
 
@@ -31,11 +33,13 @@ const ICONS: Record<string, LucideIcon> = {
 export default function AdminConsole() {
   const { module } = useParams();
   const navigate = useNavigate();
-  const { lang, toggleLang, cycleTheme } = useTheme();
+  const { lang, toggleLang } = useTheme();
   const isAr = lang === "ar";
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [term, setTerm] = useState("");
+  const { choice, chooseTheme, save } = useConsolePreferences(setCollapsed);
+  const conn = useConnection();
 
   const me = useQuery({ queryKey: ["admin", "me"], queryFn: getAdminMe });
   const summary = useQuery({
@@ -102,7 +106,7 @@ export default function AdminConsole() {
         className={`border-e bg-card transition-[width] duration-sidebar ${collapsed ? "w-14" : "w-60"} shrink-0`}>
         <div className="flex items-center justify-between p-3">
           {!collapsed && <span className="font-semibold">{isAr ? "لوحة الإدارة" : "Admin console"}</span>}
-          <Button size="icon" variant="ghost" aria-label={collapsed ? (isAr ? "توسيع القائمة" : "Expand") : (isAr ? "طي القائمة" : "Collapse")} onClick={() => setCollapsed(!collapsed)}>
+          <Button size="icon" variant="ghost" aria-label={collapsed ? (isAr ? "توسيع القائمة" : "Expand") : (isAr ? "طي القائمة" : "Collapse")} onClick={() => { setCollapsed(!collapsed); save({ sidebar_collapsed: !collapsed }); }}>
             {collapsed ? <ChevronRight className="h-4 w-4 rtl:rotate-180" /> : <ChevronLeft className="h-4 w-4 rtl:rotate-180" />}
           </Button>
         </div>
@@ -145,10 +149,22 @@ export default function AdminConsole() {
                 {!!summary.data?.open && <Badge className="ms-1" variant="destructive">{summary.data.open}</Badge>}
               </Button>
             )}
-            <Button size="icon" variant="ghost" aria-label={isAr ? "السمة" : "Theme"} onClick={(e) => cycleTheme(e)}><Moon className="h-4 w-4" /></Button>
-            <Button size="icon" variant="ghost" aria-label={isAr ? "اللغة" : "Language"} onClick={toggleLang}><Languages className="h-4 w-4" /></Button>
+            <label className="flex items-center gap-1 text-xs">
+              <Moon className="h-4 w-4" aria-hidden="true" />
+              <select aria-label={isAr ? "السمة" : "Theme"} value={choice}
+                className="rounded-md border bg-background px-1 py-1 text-xs"
+                onChange={(e) => chooseTheme(e.target.value as ThemeChoice)}>
+                <option value="light">{isAr ? "فاتح" : "Light"}</option>
+                <option value="dark">{isAr ? "داكن" : "Dark"}</option>
+                <option value="night">{isAr ? "ليلي" : "Night"}</option>
+                <option value="system">{isAr ? "حسب الجهاز" : "System"}</option>
+              </select>
+            </label>
+            <Button size="icon" variant="ghost" aria-label={isAr ? "اللغة" : "Language"}
+              onClick={() => { toggleLang(); save({ language: isAr ? "en" : "ar" }); }}><Languages className="h-4 w-4" /></Button>
           </div>
         </header>
+        {conn.down && <ConnectionBanner isAr={isAr} checking={conn.checking} onRetry={conn.retry} />}
         <main className="p-4 lg:p-6">
           {active && Body ? (
             <Suspense fallback={<StateBox loading error={null}><></></StateBox>}>

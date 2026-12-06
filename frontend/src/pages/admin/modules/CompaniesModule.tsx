@@ -7,7 +7,8 @@ import {
   type CompanyVerification, type VerificationDecision, type VerificationState,
 } from "@/services/adminCompanies";
 import CompanyInsights from "./CompanyInsights";
-import { ReasonDialog, StateBox, useIsAr, when, word } from "./common";
+import { Input } from "@/components/ui/input";
+import { Pager, ReasonDialog, StateBox, useIsAr, when, word } from "./common";
 import { RecordHistoryDialog } from "./RecordHistory";
 import { SavedViewsBar } from "./SavedViewsBar";
 
@@ -29,7 +30,14 @@ export default function CompaniesModule() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [insights, setInsights] = useState<string | null>(null);
   const [history, setHistory] = useState<{ target: string; name: string } | null>(null);
-  const q = useQuery({ queryKey: ["admin", "company-verifications", state], queryFn: () => listCompanyVerifications(state) });
+  const [page, setPage] = useState(1);
+  const [searchDraft, setSearchDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const [ordering, setOrdering] = useState("requested_at");
+  const q = useQuery({
+    queryKey: ["admin", "company-verifications", state, page, search, ordering],
+    queryFn: () => listCompanyVerifications(state, { page, search, ordering }),
+  });
   const rows = q.data?.results ?? [];
 
   const label = (d: VerificationDecision) =>
@@ -56,11 +64,22 @@ export default function CompaniesModule() {
       <div role="tablist" className="flex flex-wrap gap-2">
         {STATES.map((s) => (
           <Button key={s.id} role="tab" aria-selected={state === s.id} size="sm"
-            variant={state === s.id ? "default" : "outline"} onClick={() => setState(s.id)}>
+            variant={state === s.id ? "default" : "outline"} onClick={() => { setState(s.id); setPage(1); }}>
             {isAr ? s.ar : s.en}
           </Button>
         ))}
       </div>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(searchDraft.trim()); }}>
+        <Input className="w-56" aria-label={isAr ? "بحث" : "Search"} placeholder={isAr ? "شركة أو بريد" : "Company or email"}
+          value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} />
+        <select aria-label={isAr ? "الترتيب" : "Sort"} className="rounded-md border bg-background px-2 py-2 text-sm" value={ordering}
+          onChange={(e) => { setOrdering(e.target.value); setPage(1); }}>
+          <option value="requested_at">{isAr ? "الأقدم طلباً" : "Oldest request"}</option>
+          <option value="-requested_at">{isAr ? "الأحدث طلباً" : "Newest request"}</option>
+          <option value="company">{isAr ? "اسم الشركة" : "Company name"}</option>
+        </select>
+        <Button type="submit" variant="outline">{isAr ? "بحث" : "Search"}</Button>
+      </form>
       <StateBox loading={q.isLoading} error={q.error} empty={rows.length === 0}
         emptyText={isAr ? "لا توجد طلبات." : "No requests here."}>
         <ul className="space-y-2">
@@ -104,6 +123,7 @@ export default function CompaniesModule() {
             </li>
           ))}
         </ul>
+        <Pager page={q.data?.page ?? page} totalPages={q.data?.total_pages ?? 1} count={q.data?.count} onPage={setPage} />
       </StateBox>
       <RecordHistoryDialog target={history?.target ?? null} title={history?.name ?? ""} onClose={() => setHistory(null)} />
       <ReasonDialog

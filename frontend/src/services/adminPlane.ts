@@ -61,8 +61,13 @@ export interface Approval {
   created_at: string;
   expires_at: string;
 }
-export const listApprovals = (status?: string) =>
-  apiRequest<{ results: Approval[] }>(`${A}/approvals/`, { params: { status } });
+export const listApprovals = (
+  status?: string, p: { page?: number; search?: string; ordering?: string } = {},
+) =>
+  apiRequest<{ results: Approval[]; count?: number; page?: number; total_pages?: number }>(`${A}/approvals/`, {
+    params: { status, ...(p.page ? { page: p.page } : {}), ...(p.search ? { search: p.search } : {}),
+      ...(p.ordering ? { ordering: p.ordering } : {}) },
+  });
 export const decideApproval = (id: number, approve: boolean, note: string) =>
   apiRequest<Approval>(`${A}/approvals/${id}/decide/`, { method: "POST", body: { approve, note } });
 

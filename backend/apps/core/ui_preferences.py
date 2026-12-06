@@ -11,7 +11,7 @@ from django.db import models
 
 FLAG = "admin_ui_preferences"
 LANGUAGES = ("en", "ar")
-THEMES = ("light", "dark", "system")
+THEMES = ("light", "dark", "night", "system")
 
 
 class StaffUiPreference(models.Model):

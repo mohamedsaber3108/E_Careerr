@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import {
-  useReactTable, getCoreRowModel, getSortedRowModel,
-  getFilteredRowModel, getPaginationRowModel, flexRender,
+  useReactTable, getCoreRowModel,
+  flexRender,
   createColumnHelper, type SortingState, type ColumnFiltersState, type RowSelectionState,
 } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
@@ -30,14 +30,12 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [globalFilter, setGlobalFilter] = useState("");
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const res = await fetchJobs({ page_size: 100 });
-      setJobs(res.results ?? []);
-    } catch { setJobs([]); }
-    finally { setLoading(false); }
-  };
+  // P01: page, sort and search run on the server (GET /jobs/ ?page &page_size &ordering &q), not in the browser.
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const ordering = sorting[0] ? `${sorting[0].desc ? "-" : ""}${sorting[0].id}` : "-posted_at";
 
   const [bulk, setBulk] = useState<"approve" | "reject" | null>(null);
 
@@ -50,8 +48,19 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
     await load();
   };
 
-  useEffect(() => { load(); }, []);
-  useEffect(() => { setGlobalFilter(search); }, [search]);
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await fetchJobs({ page, page_size: PAGE_SIZE, ordering, ...(globalFilter ? { q: globalFilter } : {}) });
+      setJobs(res.results ?? []);
+      setTotal(res.count ?? 0);
+      setTotalPages(res.total_pages ?? 1);
+    } catch { setJobs([]); setTotal(0); setTotalPages(1); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, [page, ordering, globalFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setGlobalFilter(search); setPage(1); }, [search]);
 
   const handleDelete = async (slug: string) => {
     try {
@@ -182,15 +191,16 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
     getRowId: (j) => String(j.id),
     columns,
     state: { sorting, columnFilters, rowSelection, globalFilter },
-    onSortingChange: setSorting,
+    manualPagination: true,
+    manualSorting: true,
+    manualFiltering: true,
+    pageCount: totalPages,
+    onSortingChange: (u) => { setSorting(u); setPage(1); },
     onColumnFiltersChange: setColumnFilters,
     onRowSelectionChange: setRowSelection,
     onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 10 } },
+
   });
 
   const selectedCount = Object.keys(rowSelection).length;
@@ -262,15 +272,14 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
         </div>
         <div className="p-3 border-t flex items-center justify-between">
           <span className="text-caption text-muted-foreground">
-            {num(table.getFilteredRowModel().rows.length === 0 ? 0 : table.getState().pagination.pageIndex * 10 + 1, isAr)}–
-            {num(Math.min((table.getState().pagination.pageIndex + 1) * 10, table.getFilteredRowModel().rows.length), isAr)}{" "}
-            {isAr ? "من" : "of"} {num(table.getFilteredRowModel().rows.length, isAr)}
+            {num(total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1, isAr)}–{num(Math.min(page * PAGE_SIZE, total), isAr)}{" "}
+            {isAr ? "من" : "of"} {num(total, isAr)}
           </span>
           <div className="flex gap-1">
-            <Button variant="outline" size="sm" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
               {isAr ? "السابق" : "Previous"}
             </Button>
-            <Button variant="outline" size="sm" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
               {isAr ? "التالي" : "Next"}
             </Button>
           </div>
