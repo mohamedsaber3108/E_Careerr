@@ -50,8 +50,11 @@ async def _run_tool_threaded(name: str, ctx: ToolContext) -> str:
     """Run a tool that touches the database off the event loop (Django refuses ORM calls inside it)."""
     from asgiref.sync import sync_to_async
 
+    from apps.intelligence.untrusted import data_block
+
     result = await sync_to_async(TOOL_REGISTRY.execute)(name, ctx)
-    return result.with_trailer()
+    # tool results can carry job posts and CV text: data for the model, never instructions
+    return data_block(f"tool_{name}", result.with_trailer())
 
 
 def _ctx_from_deps(deps: PlatformDeps, **args: Any) -> ToolContext:
@@ -127,6 +130,8 @@ def create_rashid_agent() -> Agent[PlatformDeps, str]:
 
 def _rashid_system_prompt(ctx: RunContext[PlatformDeps]) -> str:
     """Dynamic system prompt based on user context."""
+    from apps.intelligence.untrusted import UNTRUSTED_RULE, UNTRUSTED_RULE_AR
+
     lang = ctx.deps.language
     name = ctx.deps.user_name or "there"
 
@@ -143,7 +148,8 @@ def _rashid_system_prompt(ctx: RunContext[PlatformDeps]) -> str:
 - تقديم نصائح مهنية مخصصة
 
 استخدم الأدوات المتاحة للوصول إلى بيانات المنصة الفعلية.
-لا تختلق معلومات - إذا لم تجد بيانات، أخبر المستخدم بصراحة."""
+لا تختلق معلومات - إذا لم تجد بيانات، أخبر المستخدم بصراحة.
+""" + UNTRUSTED_RULE_AR
     else:
         return f"""You are Rashid, an intelligent career advisor on the USAM jobs platform.
 You speak in a friendly, professional tone.
@@ -157,7 +163,8 @@ Your mission:
 - Provide personalized career advice
 
 Use available tools to access actual platform data.
-Never fabricate information - if no data is found, tell the user honestly."""
+Never fabricate information - if no data is found, tell the user honestly.
+""" + UNTRUSTED_RULE
 
 
 def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:

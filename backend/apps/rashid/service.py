@@ -71,6 +71,13 @@ class RashidService:
             config = RashidConfig.objects.create(pk=1)
         return config
 
+    def instructions_text(self) -> str:
+        """The fixed part of Rashid's instructions (what must never be repeated to a user)."""
+        from apps.intelligence.untrusted import UNTRUSTED_RULE, UNTRUSTED_RULE_AR
+
+        return "\n".join([self.config.system_prompt or "", self.config.dialect_config or "", UNTRUSTED_RULE,
+                           UNTRUSTED_RULE_AR])
+
     def get_system_prompt(self, user=None, conversation=None):
         """Build system prompt with context"""
         base_prompt = self.config.system_prompt
@@ -100,8 +107,9 @@ class RashidService:
 سياق المحادثة:
 {conv_context}
 """
-        
-        return system_prompt
+        from apps.intelligence.untrusted import UNTRUSTED_RULE, UNTRUSTED_RULE_AR
+
+        return system_prompt + "\n" + UNTRUSTED_RULE + "\n" + UNTRUSTED_RULE_AR
 
     def _build_user_context(self, user):
         """Build user context summary from their profile and Career Brain"""
@@ -317,7 +325,11 @@ class RashidService:
                 response = self._limit_reply(conversation, user_message, brain_on)
             elif bedrock_service.is_available and not (brain_on and not brain.model_configured()):
                 try:
-                    response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
+                    from apps.intelligence.untrusted import guard_output
+
+                    # the fixed instructions only: the reply may quote the user's own profile and the cited guides
+                    response = guard_output(self._invoke_bedrock(system_prompt, messages, user=conversation.user),
+                                            self.instructions_text(), "ar" if _has_arabic(user_message) else "en")
                     served_by_model = True
                     response = turn.with_sources(response)
                 except Exception as exc:

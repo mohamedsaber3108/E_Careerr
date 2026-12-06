@@ -91,6 +91,12 @@ def chat_with_rashid(request):
         finally:
             loop.close()
         record_run(agent, result, task="chat", feature="rashid_agent", user_id=request.user.id)
+        from types import SimpleNamespace
+
+        from .agent import _rashid_system_prompt
+        from .untrusted import guard_output
+
+        output = guard_output(result.output, _rashid_system_prompt(SimpleNamespace(deps=deps)), deps.language)
 
         try:
             from apps.events.emitter import emit
@@ -124,7 +130,7 @@ def chat_with_rashid(request):
             pass
 
         return Response({
-            "response": result.output,
+            "response": output,
             "model": str(result.usage) if hasattr(result, 'usage') else "unknown",
         })
 

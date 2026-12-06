@@ -22,6 +22,9 @@ from typing import Any, Dict
 from apps.intelligence.tool_registry import TOOL_REGISTRY, ToolContext
 
 
+IDENTITY_KEYS = frozenset({"user", "user_id", "userid", "user_email", "email", "owner", "owner_id", "as_user"})
+
+
 def execute_tool(tool_name: str, context: Dict[str, Any]) -> str:
     """Execute a canonical tool by name using a plain REST-style context dict.
 
@@ -32,7 +35,9 @@ def execute_tool(tool_name: str, context: Dict[str, Any]) -> str:
     user_id = getattr(user, "id", None) if user and getattr(user, "is_authenticated", False) else None
     user_name = getattr(user, "full_name", "") or getattr(user, "email", "") if user else ""
 
-    args = {k: v for k, v in context.items() if k != "user"}
+    # Identity always comes from the signed-in user, never from the request body: a caller (or a prompt-injected
+    # model) cannot point a tool at another person's data by sending user_id / email / owner.
+    args = {k: v for k, v in context.items() if k not in IDENTITY_KEYS}
     tool_ctx = ToolContext(user_id=user_id, user_name=user_name, args=args)
 
     result = TOOL_REGISTRY.execute(tool_name, tool_ctx)

@@ -153,12 +153,13 @@ def analyze_cv_document(file_path: str, user_id: int):
         # P1 (CAR-017): redact before the cut; contacts come from the
         # original text locally, never from the model.
         from apps.intelligence.pii import extract_contacts, redact_pii
+        from apps.intelligence.untrusted import data_block
 
         contacts = extract_contacts(doc_result.text)
         extraction_prompt = f"""Extract structured information from this CV/resume text.
 
 CV TEXT:
-{redact_pii(doc_result.text)[:6000]}
+{data_block("cv", redact_pii(doc_result.text)[:6000])}
 
 Return a JSON object with these fields:
 {{
