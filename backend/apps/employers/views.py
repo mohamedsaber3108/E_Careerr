@@ -44,6 +44,7 @@ from .serializers import (
     EmployerTeamInviteSerializer,
 )
 from .permissions import (
+    acting_employer_profile,
     IsEmployer,
     IsVerifiedEmployer,
     IsOwnerEmployer,
@@ -487,7 +488,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return JobPosting.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         ).select_related('company', 'employer', 'employer__user')
     
     def get_serializer_class(self):
@@ -501,7 +502,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
         from .domain_verification import verify_job_posting_url
         from apps.core.permissions import check_entitlement
 
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         active_count = self.get_queryset().filter(
             status__in=["draft", "active", "pending_review"]
         ).count()
@@ -698,7 +699,7 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated(), IsVerifiedEmployer()]
 
     def get_queryset(self):
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         queryset = JobApplication.objects.filter(
             job__employer_posting__employer=employer
         ).select_related('user', 'job')
@@ -858,7 +859,7 @@ class KnockoutQuestionViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         return KnockoutQuestion.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         )
     
     def get_serializer_class(self):
@@ -867,7 +868,7 @@ class KnockoutQuestionViewSet(viewsets.ModelViewSet):
         return KnockoutQuestionSerializer
     
     def perform_create(self, serializer):
-        serializer.save(employer=self.request.user.employer_profile)
+        serializer.save(employer=acting_employer_profile(self.request.user))
 
 
 class CandidateRankingViewSet(viewsets.ModelViewSet):
@@ -882,7 +883,7 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         return CandidateRanking.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         ).select_related('user', 'job')
     
     def get_serializer_class(self):
@@ -910,7 +911,7 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
         candidate_ids = serializer.validated_data.get('candidate_ids', [])
         rank_all = serializer.validated_data.get('rank_all', False)
         
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         
         # Get job
         from apps.jobs.models import Job
@@ -969,7 +970,7 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
             is_discoverable=True
         ).values_list('user_id', flat=True)
         return TalentDiscovery.objects.filter(
-            employer=self.request.user.employer_profile,
+            employer=acting_employer_profile(self.request.user),
             user_id__in=discoverable_user_ids
         ).select_related('user')
     
@@ -982,7 +983,7 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
         from apps.career.models import CareerProfile
         from apps.core.permissions import check_entitlement
 
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         monthly_count = TalentDiscovery.objects.filter(
             employer=employer, created_at__gte=month_start
@@ -1022,7 +1023,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
         # annotation; TalentPoolSerializer now reads candidate_count via the
         # model property instead (see serializers.py).
         return TalentPool.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         )
 
     def get_serializer_class(self):
@@ -1032,7 +1033,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         from apps.core.permissions import check_entitlement
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         # Admin-configurable gate: plan.feature_flags["talent_pool"] == False blocks.
         # No subscription / flag unset => allowed (keeps platform usable).
         check_entitlement(employer.company, "feature", feature="talent_pool")
@@ -1124,7 +1125,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
             return Response({'rankings': [], 'candidates_ranked': 0})
 
         from apps.employers.ranking_service import ranking_service
-        employer = request.user.employer_profile
+        employer = acting_employer_profile(request.user)
         rankings = ranking_service.rank_candidates(
             job_id=int(job_id),
             candidate_ids=candidate_ids,
@@ -1151,7 +1152,7 @@ def ats_gap_analysis(request, posting_id):
     posting = get_object_or_404(
         JobPosting,
         id=posting_id,
-        employer=request.user.employer_profile
+        employer=acting_employer_profile(request.user)
     )
     analysis = ats_gap_analyzer.analyze(posting)
     return Response({'success': True, 'data': analysis})

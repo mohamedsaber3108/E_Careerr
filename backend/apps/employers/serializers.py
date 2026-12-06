@@ -147,7 +147,9 @@ class JobPostingWriteSerializer(serializers.ModelSerializer):
         """Validate apply URL is on company domain"""
         from urllib.parse import urlparse
         
-        employer = self.context['request'].user.employer_profile
+        from .permissions import acting_employer_profile
+
+        employer = acting_employer_profile(self.context['request'].user)
         company_website = employer.company.website
         
         if not company_website:
@@ -192,10 +194,10 @@ class JobApplicationSerializer(serializers.ModelSerializer):
         model = JobApplication
         fields = [
             'id', 'user_name', 'user_email', 'job_title', 'job_id',
-            'status', 'status_display', 'cv_snapshot', 'cv_url',
+            'status', 'status_display', 'cv_url',
             'custom_form_responses', 'applied_at'
         ]
-        read_only_fields = ['id', 'applied_at', 'cv_snapshot', 'custom_form_responses']
+        read_only_fields = ['id', 'applied_at', 'custom_form_responses']
     
     def get_cv_url(self, obj):
         """Authenticated, authorization-checked download URL (directive
