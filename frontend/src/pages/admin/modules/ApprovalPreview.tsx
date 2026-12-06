@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ApprovalPreviewData } from "@/services/adminPlane";
 import { useIsAr } from "./common";
 
@@ -7,7 +8,10 @@ import { useIsAr } from "./common";
  */
 export function ApprovalPreview({ preview }: { preview: ApprovalPreviewData }) {
   const isAr = useIsAr();
+  const [full, setFull] = useState(false);
   const box = "whitespace-pre-wrap rounded-md border bg-muted/40 p-3 text-sm";
+  // first lines only in the list (the full text is one click away), so many drafts can be reviewed on one page
+  const clamp = full ? "" : "line-clamp-3";
 
   if (preview.kind === "unavailable") {
     return <p className="text-xs text-muted-foreground">{isAr ? "تعذّر عرض المعاينة." : "The preview is not available."}</p>;
@@ -19,15 +23,18 @@ export function ApprovalPreview({ preview }: { preview: ApprovalPreviewData }) {
         <div className="grid gap-3 md:grid-cols-2">
           <div>
             <p className="mb-1 text-xs text-muted-foreground">{isAr ? "النص الأصلي" : "Source text"}</p>
-            <div className={box} dir="auto">{preview.before}</div>
+            <div className={`${box} ${clamp}`} dir="auto">{preview.before}</div>
           </div>
           <div>
             <p className="mb-1 text-xs text-muted-foreground">
               {isAr ? "نص الذكاء الاصطناعي" : "AI text"}{preview.model ? ` · ${preview.model}` : ""}
             </p>
-            <div className={`${box} border-primary/40`} dir="auto">{preview.after}</div>
+            <div className={`${box} ${clamp} border-primary/40`} dir="auto" >{preview.after}</div>
           </div>
         </div>
+        <button type="button" className="text-xs underline" onClick={() => setFull(!full)}>
+          {full ? (isAr ? "إظهار الأسطر الأولى فقط" : "Show first lines only") : (isAr ? "إظهار النص كاملاً" : "Show full text")}
+        </button>
       </div>
     );
   }

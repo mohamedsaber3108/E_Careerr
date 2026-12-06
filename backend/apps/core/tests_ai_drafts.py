@@ -165,3 +165,142 @@ def test_an_approval_never_overwrites_a_name_staff_set_meanwhile():
     approvals.decide(approval_id=req.pk, approver=_boss(), approve=True, note="ok")
     s.refresh_from_db()
     assert s.name_ar == "لغة غو"
+
+
+# ── bulk decisions, backlog command, lazy queueing ──────────────────────────
+
+BULK = "/api/v1/admin-api/approvals/bulk-decide/"
+
+
+def _drafts(n):
+    rows = []
+    for i in range(n):
+        rows.append(_generate(_job(slug=f"bulk-{i}")))
+    return rows
+
+
+def test_bulk_approve_gives_each_item_its_own_audit_row_and_publishes():
+    rows = _drafts(3)
+    ids = list(ApprovalRequest.objects.filter(action="job_summary.publish").values_list("pk", flat=True))
+    r = _client(_boss()).post(BULK, {"action": "job_summary.publish", "approve": True, "note": "batch reviewed",
+                                     "ids": ids}, format="json")
+    assert r.status_code == 200, r.content
+    assert r.json()["data"] == {"action": "job_summary.publish", "requested": 3, "decided": 3, "refused": {}}
+    assert AuditEvent.objects.filter(action="approvals.approve", reason="batch reviewed").count() == 3
+    assert all(_public_summary(f"bulk-{i}") for i in range(3))
+    assert rows[0].job_id
+
+
+def test_bulk_all_pending_rejects_and_hides():
+    _drafts(2)
+    r = _client(_boss()).post(BULK, {"action": "job_summary.publish", "approve": False, "note": "not accurate",
+                                     "all_pending": True}, format="json")
+    assert r.json()["data"]["decided"] == 2
+    assert not ApprovalRequest.objects.filter(action="job_summary.publish", status="pending").exists()
+    assert _public_summary("bulk-0") is None
+
+
+def test_bulk_all_pending_is_capped_at_500():
+    from datetime import timedelta
+    from django.utils import timezone
+
+    ApprovalRequest.objects.bulk_create([
+        ApprovalRequest(action="job_summary.publish", summary="x", payload={"summary_id": i},
+                        expires_at=timezone.now() + timedelta(days=1)) for i in range(503)])
+    with mock.patch("apps.core.approvals.decide") as decide:
+        r = _client(_boss()).post(BULK, {"action": "job_summary.publish", "approve": True, "note": "ok ok",
+                                         "all_pending": True}, format="json")
+    assert r.json()["data"]["requested"] == 500 and decide.call_count == 500
+
+
+@pytest.mark.parametrize("body", [
+    {"action": "export.large", "approve": True, "note": "okay", "all_pending": True},   # not an AI draft
+    {"action": "nope", "approve": True, "note": "okay", "all_pending": True},
+    {"action": "job_summary.publish", "approve": True, "note": "  ", "all_pending": True},
+    {"action": "job_summary.publish", "note": "okay", "all_pending": True},
+    {"action": "job_summary.publish", "approve": True, "note": "okay", "ids": []},
+    {"action": "job_summary.publish", "approve": True, "note": "okay", "ids": ["1"]},
+])
+def test_bulk_bad_input_refused(body):
+    assert _client(_boss()).post(BULK, body, format="json").status_code == 400
+
+
+def test_bulk_mixed_types_refused_and_other_roles_refused():
+    _generate(_job())
+    other = approvals.create_request(user=_boss(), action="export.large", payload={}, summary="x")
+    sid = ApprovalRequest.objects.get(action="job_summary.publish").pk
+    r = _client(_boss()).post(BULK, {"action": "job_summary.publish", "approve": True, "note": "okay",
+                                     "ids": [sid, other.pk]}, format="json")
+    assert r.status_code == 400 and r.json()["errors"]["code"] == "mixed_types"
+    u = User.objects.create_user(email="bulk-fin@example.test", password=None)
+    AdminRoleAssignment.objects.create(user=u, role="content_reviewer")
+    assert _client(u).post(BULK, {"action": "job_summary.publish", "approve": True, "note": "okay",
+                                  "all_pending": True}, format="json").status_code == 403
+
+
+def test_bulk_counts_refusals_without_stopping():
+    _drafts(2)
+    ids = list(ApprovalRequest.objects.filter(action="job_summary.publish").values_list("pk", flat=True))
+    ApprovalRequest.objects.filter(pk=ids[0]).update(status="rejected")  # already decided
+    r = _client(_boss()).post(BULK, {"action": "job_summary.publish", "approve": True, "note": "okay", "ids": ids},
+                              format="json")
+    assert r.json()["data"]["decided"] == 1 and r.json()["data"]["refused"] == {"already_decided": 1}
+
+
+def test_list_filters_by_type():
+    _generate(_job())
+    approvals.create_request(user=_boss(), action="export.large", payload={}, summary="x")
+    rows = _client(_boss()).get("/api/v1/admin-api/approvals/?action=job_summary.publish").json()["data"]["results"]
+    assert {r["action"] for r in rows} == {"job_summary.publish"}
+
+
+def _old_summary(slug="old-1"):
+    return JobAISummary.objects.create(job=_job(slug=slug), language="en", summary="- Old text")
+
+
+def test_an_existing_summary_is_queued_lazily_once_when_a_visitor_asks():
+    old = _old_summary()
+    assert not ApprovalRequest.objects.filter(action="job_summary.publish").exists()  # nothing in a migration
+    assert _public_summary("old-1") is None
+    req = ApprovalRequest.objects.get(action="job_summary.publish")
+    assert req.payload["summary_id"] == old.pk
+    _public_summary("old-1")
+    cache.clear()
+    _public_summary("old-1")
+    assert ApprovalRequest.objects.filter(action="job_summary.publish").count() == 1
+
+
+def test_a_rejected_summary_is_not_queued_again():
+    old = _old_summary("old-2")
+    ApprovalRequest.objects.create(action="job_summary.publish", summary="x", status="rejected",
+                                   payload={"summary_id": old.pk}, expires_at=old.generated_at)
+    _public_summary("old-2")
+    assert ApprovalRequest.objects.filter(action="job_summary.publish").count() == 1
+
+
+def _run(*args):
+    out = StringIO()
+    call_command(*args, stdout=out)
+    return out.getvalue()
+
+
+def test_pending_ai_drafts_prints_counts_and_changes_nothing():
+    _generate(_job())
+    _old_summary("old-3")
+    before = ApprovalRequest.objects.count()
+    text = _run("pending_ai_drafts")
+    assert "job_summary.publish: 1" in text and "skills.translate_ar: 0" in text
+    assert "no approval request yet: 1" in text and "switch ai_content_approval: on" in text
+    assert ApprovalRequest.objects.count() == before
+
+
+def test_backfill_is_a_dry_run_by_default_and_capped():
+    for i in range(3):
+        _old_summary(f"bf-{i}")
+    assert "DRY RUN: 3 of 3" in _run("backfill_summary_approvals")
+    assert ApprovalRequest.objects.count() == 0
+    assert "Queued 2 of 3" in _run("backfill_summary_approvals", "--apply", "--limit", "2")
+    assert ApprovalRequest.objects.filter(action="job_summary.publish").count() == 2
+    assert "Queued 1 of 1" in _run("backfill_summary_approvals", "--apply")
+    with pytest.raises(Exception):
+        _run("backfill_summary_approvals", "--limit", "501")

@@ -70,11 +70,12 @@ export type ApprovalPreviewData =
   | { kind: "fields"; fields: Record<string, string> }
   | { kind: "unavailable" };
 export const listApprovals = (
-  status?: string, p: { page?: number; search?: string; ordering?: string } = {},
+  status?: string, p: { page?: number; search?: string; ordering?: string; action?: string } = {},
 ) =>
   apiRequest<{ results: Approval[]; count?: number; page?: number; total_pages?: number }>(`${A}/approvals/`, {
     params: { status, ...(p.page ? { page: p.page } : {}), ...(p.search ? { search: p.search } : {}),
-      ...(p.ordering ? { ordering: p.ordering } : {}) },
+      ...(p.ordering ? { ordering: p.ordering } : {}),
+      ...(p.action ? { action: p.action } : {}) },
   });
 export const decideApproval = (id: number, approve: boolean, note: string) =>
   apiRequest<Approval>(`${A}/approvals/${id}/decide/`, { method: "POST", body: { approve, note } });

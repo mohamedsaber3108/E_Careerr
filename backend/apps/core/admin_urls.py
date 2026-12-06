@@ -55,7 +55,7 @@ from apps.core.admin_user_views import (
     AdminUserSuspendView,
 )
 from apps.core.admin_ops_views import (
-    AdminMeView, ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
+    AdminMeView, ApprovalBulkDecideView, ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
     NotificationListView, NotificationSummaryView,
 )
 from apps.core.export_views import (
@@ -139,6 +139,7 @@ urlpatterns = [
     path("users/<int:user_id>/feature-grants/", AdminUserFeatureGrantView.as_view(), name="admin-user-grants"),
     path("users/<int:user_id>/feature-grants/<int:override_id>/", AdminUserFeatureGrantEndView.as_view(), name="admin-user-grant-end"),
     path("approvals/", ApprovalListView.as_view(), name="admin-approvals"),
+    path("approvals/bulk-decide/", ApprovalBulkDecideView.as_view(), name="admin-approvals-bulk-decide"),
     path("approvals/mine/", MyApprovalsView.as_view(), name="admin-approvals-mine"),
     path("approvals/<int:approval_id>/decide/", ApprovalDecideView.as_view(), name="admin-approval-decide"),
     path("system-health/summary/", SystemHealthSummaryView.as_view(), name="admin-system-health"),

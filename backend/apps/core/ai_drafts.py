@@ -37,6 +37,24 @@ def request_summary_publish(summary) -> ApprovalRequest:
         summary=f"AI job summary ({summary.language}): {title}", ttl_hours=24 * 14)
 
 
+def has_summary_request(summary_id: int) -> bool:
+    """True when a request of any state exists, so a rejected or expired draft is never queued again."""
+    return ApprovalRequest.objects.filter(action=SUMMARY_ACTION, payload__summary_id=summary_id).exists()
+
+
+def ensure_summary_request(summary) -> bool:
+    """Queue a request for a summary that was written before the approval rule existed. Lazy: called when a visitor
+    asks for the page, at most once an hour per summary by the cache guard, never in bulk. True when one was created."""
+    from django.core.cache import cache
+
+    if not cache.add(f"aidraft:summary:{summary.pk}", 1, 3600):
+        return False
+    if has_summary_request(summary.pk):
+        return False
+    request_summary_publish(summary)
+    return True
+
+
 def is_summary_published(summary_id: int) -> bool:
     return ApprovalRequest.objects.filter(
         action=SUMMARY_ACTION, status="executed", payload__summary_id=summary_id).exists()

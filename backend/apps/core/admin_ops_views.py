@@ -75,6 +75,9 @@ class ApprovalListView(APIView):
         st = request.query_params.get("status")
         if st:
             qs = qs.filter(status=st)
+        kind = request.query_params.get("action")
+        if kind:  # P01: one type of request, for example job_summary.publish
+            qs = qs.filter(action=kind[:80])
         # expired rows are marked on read so the queue never shows a stale "pending"
         ApprovalRequest.objects.filter(status="pending", expires_at__lte=timezone.now()).update(status="expired")
         term = (request.query_params.get("search") or "").strip()[:100]
@@ -87,6 +90,55 @@ class ApprovalListView(APIView):
         except ListParamError as exc:
             return _fail(exc.message, "bad_param", status.HTTP_400_BAD_REQUEST, exc.field)
         return _ok({"results": [_approval_row(a) for a in rows], **meta})
+
+
+BULK_MAX = 500
+
+
+class ApprovalBulkDecideView(APIView):
+    """P01: approve or reject many AI drafts of ONE type with one reason (POST /admin-api/approvals/bulk-decide/).
+
+    Body: {action, approve, note, ids: [..]} or {action, approve, note, all_pending: true}; at most 500 per call.
+    Only AI-draft actions are allowed here. Every item goes through approvals.decide on its own, so each one has its
+    own permission check, its own audit row and its own result; one refusal never stops the others.
+    """
+
+    permission_classes = [rbac.HasAdminPermission("approvals.decide"), RequiresStepUp]
+
+    def post(self, request):
+        body = _body(request)
+        kind = body.get("action")
+        spec = approvals.ACTIONS.get(kind) if isinstance(kind, str) else None
+        if spec is None or not spec.ai_draft:
+            return _fail("Bulk decisions are only for AI drafts of one known type.", "bad_action",
+                         status.HTTP_400_BAD_REQUEST, "action")
+        if not isinstance(body.get("approve"), bool):
+            return _fail("approve must be true or false.", "bad_decision", status.HTTP_400_BAD_REQUEST, "approve")
+        note = str(body.get("note") or "").strip()
+        if len(note) < 3:
+            return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "note")
+        ids = body.get("ids")
+        if body.get("all_pending") is True:
+            ids = list(ApprovalRequest.objects.filter(action=kind, status="pending", expires_at__gt=timezone.now())
+                       .order_by("created_at").values_list("pk", flat=True)[:BULK_MAX])
+        elif (not isinstance(ids, list) or not ids or len(ids) > BULK_MAX
+              or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)):
+            return _fail(f"Send 1 to {BULK_MAX} ids, or all_pending.", "bad_ids", status.HTTP_400_BAD_REQUEST, "ids")
+        else:
+            wrong = ApprovalRequest.objects.filter(pk__in=ids).exclude(action=kind).exists()
+            if wrong:
+                return _fail("All items must be of the same type.", "mixed_types", status.HTTP_400_BAD_REQUEST, "ids")
+        done, refused = 0, {}
+        for pk in ids:
+            try:
+                approvals.decide(approval_id=pk, approver=request.user, approve=body["approve"], note=note,
+                                 request=request)
+                done += 1
+            except AuditWriteFailed:
+                return _audit_down()
+            except approvals.ApprovalError as e:
+                refused[e.code] = refused.get(e.code, 0) + 1
+        return _ok({"action": kind, "requested": len(ids), "decided": done, "refused": refused})
 
 
 class MyApprovalsView(APIView):
