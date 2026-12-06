@@ -224,3 +224,7 @@ def test_an_aws_credential_route_means_the_aws_voice_provider(monkeypatch):
     monkeypatch.setattr(RESOLVE_MODULE, "resolve",
                         lambda task: ResolvedRoute(provider="bedrock", model_id="m", source="db", task=task))
     assert voice.provider_name("voice_stt") == "aws" and voice.get_registered("voice_stt") is None
+
+
+def test_default_upload_cap_matches_the_proxy_limit():
+    assert iv.DEFAULT_AUDIO_MAX_BYTES == 10 * 1024 * 1024 and iv.DEFAULT_AUDIO_MAX_SECONDS == 300

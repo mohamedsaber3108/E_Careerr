@@ -41,6 +41,7 @@ import {
   Tooltip
 } from 'recharts';
 import { apiRequest, apiRequestBlob, ApiError } from '@/services/client';
+import { MAX_RECORDING_SECONDS, recordingLimitNote, recordingLimitReached, type RecordingLimit } from '@/lib/recordingLimits';
 
 type InterviewType = 'technical' | 'behavioral' | 'coding' | 'system_design' | 'case_study';
 type Difficulty = 'easy' | 'medium' | 'hard';
@@ -126,6 +127,9 @@ export default function InterviewPractice() {
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const liveTranscriptRef = useRef('');
+  const recordStartRef = useRef(0);
+  const recordBytesRef = useRef(0);
+  const recordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -272,9 +276,23 @@ export default function InterviewPractice() {
   const hasSpeechRecognition = typeof window !== 'undefined' &&
     (('SpeechRecognition' in window) || ('webkitSpeechRecognition' in window));
 
+  // Recordings stop at 10 MB or 5 minutes (server and proxy limits) and tell the user why.
+  const stopAtLimit = (limit: Exclude<RecordingLimit, null>) => {
+    toast({ title: isAr ? 'انتهى التسجيل' : 'Recording stopped', description: recordingLimitNote(limit, isAr) });
+    stopRecording();
+  };
+
+  const armRecordingTimer = () => {
+    recordStartRef.current = Date.now();
+    recordBytesRef.current = 0;
+    if (recordTimerRef.current) clearTimeout(recordTimerRef.current);
+    recordTimerRef.current = setTimeout(() => stopAtLimit('time'), MAX_RECORDING_SECONDS * 1000);
+  };
+
   const startRecording = async () => {
     setVoiceTranscript('');
     liveTranscriptRef.current = '';
+    armRecordingTimer();
 
     if (hasSpeechRecognition) {
       const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -319,16 +337,21 @@ export default function InterviewPractice() {
         audioChunksRef.current = [];
 
         mediaRecorder.ondataavailable = (event) => {
-          if (event.data.size > 0) audioChunksRef.current.push(event.data);
+          if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+            recordBytesRef.current += event.data.size;
+            const limit = recordingLimitReached(recordBytesRef.current, (Date.now() - recordStartRef.current) / 1000);
+            if (limit && mediaRecorder.state === 'recording') stopAtLimit(limit);
+          }
         };
 
         mediaRecorder.onstop = () => {
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
           stream.getTracks().forEach(track => track.stop());
-          submitVoiceAnswer(audioBlob);
+          submitVoiceAnswer(audioBlob, (Date.now() - recordStartRef.current) / 1000);
         };
 
-        mediaRecorder.start();
+        mediaRecorder.start(1000);  // a chunk every second, so the size limit is checked while recording
         setIsRecording(true);
       } catch (error) {
         toast({ title: isAr ? 'الميكروفون' : 'Microphone', description: isAr ? 'لا يمكن الوصول إلى الميكروفون' : 'Cannot access microphone', variant: 'destructive' });
@@ -338,6 +361,10 @@ export default function InterviewPractice() {
 
   const stopRecording = () => {
     setIsRecording(false);
+    if (recordTimerRef.current) {
+      clearTimeout(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
 
     if (recognitionRef.current) {
       recognitionRef.current.stop();
@@ -402,7 +429,7 @@ export default function InterviewPractice() {
     }
   };
 
-  const submitVoiceAnswer = async (audioBlob: Blob) => {
+  const submitVoiceAnswer = async (audioBlob: Blob, seconds?: number) => {
     if (!session) return;
 
     setIsProcessing(true);
@@ -410,6 +437,7 @@ export default function InterviewPractice() {
       const formData = new FormData();
       formData.append('audio', audioBlob, 'recording.webm');
       formData.append('language', isAr ? 'ar' : 'en');
+      if (seconds !== undefined) formData.append('duration_seconds', String(Math.round(seconds)));
 
       const data = await apiRequest<any>(`/interviews/${session.id}/voice-answer/`, {
         method: 'POST',

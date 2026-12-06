@@ -34,7 +34,7 @@ VOICE_NOTE = {
     "en": "Voice is not available right now, so this interview runs in text mode. Type your answers.",
     "ar": "الصوت غير متاح الآن، لذا تعمل هذه المقابلة بالنص. اكتب إجاباتك.",
 }
-DEFAULT_AUDIO_MAX_BYTES = 25 * 1024 * 1024
+DEFAULT_AUDIO_MAX_BYTES = 10 * 1024 * 1024  # nginx refuses bodies over 10 MB (client_max_body_size 10m)
 DEFAULT_AUDIO_MAX_SECONDS = 300
 
 

@@ -62,3 +62,60 @@ describe('InterviewPractice voice fallback', () => {
     expect(mocks.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Text mode' }));
   });
 });
+
+class FakeRecorder {
+  static last: FakeRecorder | null = null;
+  state = 'inactive';
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  constructor() { FakeRecorder.last = this; }
+  start() { this.state = 'recording'; }
+  stop() { this.state = 'inactive'; this.onstop?.(); }
+}
+
+describe('InterviewPractice recording limits', () => {
+  beforeEach(() => {
+    mocks.apiRequest.mockReset();
+    mocks.toast.mockReset();
+    mocks.lang = 'en';
+    (globalThis as any).MediaRecorder = FakeRecorder;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+    });
+  });
+
+  const openVoiceSession = async () => {
+    mocks.apiRequest.mockImplementation(async (path: string) =>
+      path === '/interviews/start/' ? started({ mode: 'voice', voice_note: null }) : { transcript: 'ok', next_question: null });
+    await start('Start Interview', 'Voice', 'Dev');
+    const mic = await screen.findByText('Press the microphone to record, then press again to stop');
+    return mic.closest('div')!.parentElement!.parentElement!.querySelector('button.rounded-full') as HTMLButtonElement;
+  };
+
+  it('stops at 10 MB with a note and still sends the recording', async () => {
+    const mic = await openVoiceSession();
+    fireEvent.click(mic);
+    await waitFor(() => expect(FakeRecorder.last?.state).toBe('recording'));
+    FakeRecorder.last!.ondataavailable!({ data: new Blob([new Uint8Array(10 * 1024 * 1024)]) });
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Recording stopped', description: expect.stringContaining('10 MB') })));
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith('/interviews/9/voice-answer/', expect.anything()));
+    const form = mocks.apiRequest.mock.calls.find((c) => c[0] === '/interviews/9/voice-answer/')![1].formData as FormData;
+    expect(form.get('duration_seconds')).not.toBeNull();
+  });
+
+  it('stops at 300 seconds with a note', async () => {
+    const mic = await openVoiceSession();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(mic);
+      await waitFor(() => expect(FakeRecorder.last?.state).toBe('recording'));
+      vi.advanceTimersByTime(300 * 1000);
+      await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'Recording stopped', description: expect.stringContaining('5-minute') })));
+      expect(FakeRecorder.last?.state).toBe('inactive');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
