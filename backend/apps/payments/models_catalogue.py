@@ -82,6 +82,8 @@ class PlanFeature(UUIDModel):
     plan = models.ForeignKey(Plan, on_delete=models.CASCADE, related_name="plan_features")
     feature = models.ForeignKey(Feature, on_delete=models.CASCADE, related_name="plan_features")
     value_json = models.JSONField(default=None, null=True, blank=True)
+    source = models.CharField(max_length=40, blank=True, default="",
+                              help_text="suggested_pending_owner_approval until an admin edits the cell, then admin")
 
     class Meta:
         db_table = "payments_planfeature"
@@ -106,6 +108,9 @@ class PlanPrice(UUIDModel):
     valid_from = models.DateTimeField(default=timezone.now)
     valid_to = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=False, help_text="Only an approved, active price can be sold")
+    grandfather_existing = models.BooleanField(
+        default=True, help_text="On activation, current subscribers keep the price they signed up at. "
+                                "Off: they move to this version.")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name="+")
 
@@ -129,3 +134,15 @@ class PricingSetting(models.Model):
 
     class Meta:
         db_table = "payments_pricingsetting"
+
+
+class AddonSpec(UUIDModel):
+    """What an add-on `Package` gives: {feature_key: extra amount}, and for how long. The Package is the SKU."""
+
+    package = models.OneToOneField("payments.Package", on_delete=models.CASCADE, related_name="addon_spec")
+    grants_json = models.JSONField(default=dict, help_text="{feature_key: extra amount}")
+    duration_days = models.PositiveIntegerField(null=True, blank=True, help_text="Blank: does not expire")
+    name_ar = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        db_table = "payments_addonspec"

@@ -19,8 +19,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.core.models import FeatureFlag, SubscriptionPlan
+from apps.payments import catalogue_suggested as suggested
 from apps.payments.catalogue_labels import LABELS_AR, NEW_FEATURES, PLANNED_NOTES
-from apps.payments.models import Feature, Package, Plan, PlanFeature, PlanPrice, PricingSetting, Promotion
+from apps.payments.models import AddonSpec, Bundle, BundleItem, Feature, Package, Plan, PlanFeature, PlanPrice, PricingSetting, Promotion
 
 DEFAULT_FILE = Path(__file__).resolve().parents[5] / "docs" / "kiro-plan" / "pricing" / "pricing_catalog.yaml"
 
@@ -46,13 +47,17 @@ class Command(BaseCommand):
             raise CommandError(f"Catalogue file not found: {path}")
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         force = opts["force"]
-        stats = {"features": 0, "plans": 0, "cells": 0, "prices": 0, "skipped_plans": 0, "promotions": 0}
+        stats = {"features": 0, "plans": 0, "cells": 0, "prices": 0, "skipped_plans": 0, "promotions": 0, "addons": 0}
         with transaction.atomic():
             audiences = self._audiences(data)
             features = self._features(data, audiences, force, stats)
             for slug, spec in (data.get("plans") or {}).items():
                 self._plan(slug, spec, features, force, stats)
+            suggested.ensure_urgent_badge(Feature)
+            stats["cells"] += suggested.apply_suggested(Plan, Feature, PlanFeature)
+            stats["addons"] = suggested.ensure_addons(Package, AddonSpec)
             self._settings(data, force)
+            self._sprint(data)
             self._promotions(data, force, stats)
             FeatureFlag.objects.get_or_create(
                 key="entitlements_enforced",
@@ -152,6 +157,25 @@ class Command(BaseCommand):
             if force and not created:
                 row.value_json = value
                 row.save()
+            elif key == "vat" and not created:
+                merged = {**value, **row.value_json}  # add missing keys (display_mode, audience_override) only
+                if merged != row.value_json:
+                    row.value_json = merged
+                    row.save()
+
+    def _sprint(self, data):
+        """The SPRINT bundle, INACTIVE. Skipped (not faked) when one of its packages does not exist yet."""
+        spec = suggested.SPRINT
+        if Bundle.objects.filter(slug=spec["slug"]).exists():
+            return
+        pkgs = [(Package.objects.filter(slug=slug).first(), qty) for slug, qty in spec["items"]]
+        if any(p is None for p, _ in pkgs):
+            self.stdout.write("SPRINT bundle skipped: a package it includes does not exist yet.")
+            return
+        bundle = Bundle.objects.create(slug=spec["slug"], name_en=spec["name_en"], name_ar=spec["name_ar"],
+                                       price_amount=spec["price_amount"], is_active=False)
+        for pkg, qty in pkgs:
+            BundleItem.objects.create(bundle=bundle, package=pkg, quantity=qty)
 
     def _promotions(self, data, force, stats):
         """Promotions from the catalogue, ALWAYS inactive. An admin switches them on (with a second approver).
