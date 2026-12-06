@@ -66,6 +66,11 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/company-verifications/", load: () => import("./modules/CompaniesModule"),
   },
   {
+    id: "candidates", labelEn: "Candidates", labelAr: "المرشحون", permission: "candidates.view",
+    flag: "candidate_admin", flagOffByDefault: true, healthPath: "/admin-api/candidates/drop-offs/",
+    load: () => import("./modules/CandidatesModule"),
+  },
+  {
     id: "approvals", labelEn: "Approvals", labelAr: "الموافقات", permission: "approvals.decide",
     healthPath: "/admin-api/approvals/?status=pending", load: () => import("./modules/ApprovalsModule"),
   },
