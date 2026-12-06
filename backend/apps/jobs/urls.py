@@ -4,7 +4,7 @@ from apps.jobs.views import (
     SourceListView, SourceDetailView,
     TagListView, TagDetailView,
     JobListView, JobDetailView, JobApplyView, SimilarJobsView,
-    JobSaveView, JobUnsaveView, JobAskRashidView, JobSubmitApplicationView,
+    JobSaveView, JobUnsaveView, JobAskRashidView, JobSubmitApplicationView, JobApplyFollowupView,
     match_explanation,
 )
 
@@ -26,6 +26,7 @@ urlpatterns = [
     path("saved/", JobListView.as_view(), name="job-saved-list"),
     path("<slug:slug>/", JobDetailView.as_view(), name="job-detail"),
     path("<slug:slug>/apply/", JobApplyView.as_view(), name="job-apply"),
+    path("<slug:slug>/apply-followup/", JobApplyFollowupView.as_view(), name="job-apply-followup"),
     path("<slug:slug>/similar/", SimilarJobsView.as_view(), name="job-similar"),
     path("<slug:slug>/save/", JobSaveView.as_view(), name="job-save"),
     path("<slug:slug>/unsave/", JobUnsaveView.as_view(), name="job-unsave"),

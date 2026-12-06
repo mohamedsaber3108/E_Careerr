@@ -680,15 +680,28 @@ class JobApplyView(APIView):
             Job.objects.filter(pk=job.pk).update(click_count=job.click_count + 1)
         except Exception:
             pass
+        # Spec 06 task 6: remember the click of a signed-in user and ask 2 hours later if they finished.
+        click_id = None
+        if job.can_apply_direct:
+            from apps.jobs.apply_tracking import record_click
+
+            try:
+                click = record_click(request.user, job, str(request.data.get("channel", "external")))
+                click_id = click.pk if click else None
+            except Exception:
+                click_id = None
+        payload = {
+            # O19-8.2: the verified employer URL when there is one;
+            # otherwise no apply URL at all (never an unverified link).
+            "source_url": job.public_apply_url,
+            "direct": job.has_verified_direct_apply,
+        }
+        if click_id is not None:
+            payload["click_id"] = click_id  # only for a signed-in, tracked click
         return Response(
             {
                 "success": True,
-                "data": {
-                    # O19-8.2: the verified employer URL when there is one;
-                    # otherwise no apply URL at all (never an unverified link).
-                    "source_url": job.public_apply_url,
-                    "direct": job.has_verified_direct_apply,
-                },
+                "data": payload,
                 "message": "Redirect URL ready.",
                 "errors": None,
             }
@@ -740,6 +753,34 @@ class SimilarJobsView(generics.ListAPIView):
         )
 
 @extend_schema(tags=["Jobs"])
+class JobApplyFollowupView(APIView):
+    """POST /api/v1/jobs/<slug>/apply-followup/ {click_id, finished}: the answer to "Did you finish applying?"."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, slug):
+        from apps.jobs.apply_tracking import answer_followup
+
+        try:
+            click_id = int(request.data.get("click_id"))
+        except (TypeError, ValueError):
+            click_id = None
+        finished = request.data.get("finished")
+        if click_id is None or not isinstance(finished, bool):
+            return Response(
+                {"success": False, "data": None, "message": "click_id and finished are required.", "errors": None},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        owned = Job.objects.filter(slug=slug, apply_clicks__pk=click_id, apply_clicks__user=request.user).exists()
+        result = answer_followup(request.user, click_id, finished) if owned else None
+        if result is None:
+            return Response(
+                {"success": False, "data": None, "message": "Not found.", "errors": None},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response({"success": True, "data": result, "message": "", "errors": None})
+
+
 class JobSubmitApplicationView(APIView):
     """POST /api/v1/jobs/<slug>/submit-application/ — Submit an on-platform application with custom form responses."""
 
@@ -752,6 +793,19 @@ class JobSubmitApplicationView(APIView):
             return Response(
                 {"success": False, "data": None, "message": "Job not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Spec 06 task 4: free kill switch for one-click Quick Apply (default on when no row exists).
+        from apps.core.flags import is_enabled
+
+        if not is_enabled("native_quick_apply", user=request.user, default=True):
+            return Response(
+                {
+                    "success": False, "data": None,
+                    "message": "Quick Apply is switched off right now.",
+                    "errors": {"code": "feature_disabled"},
+                },
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         # O19-8.3: an on-platform application is only for a job an employer

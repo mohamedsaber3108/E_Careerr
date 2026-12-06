@@ -43,6 +43,9 @@ ATS_PATTERNS: list[tuple[str, str, float]] = [
     (r"rippling\.com/careers", "rippling", 0.85),
     (r"ats\.rippling\.com/", "rippling", 0.95),
     (r"pinpointhq\.com/", "pinpoint", 0.90),
+    (r"\.freshteam\.com/", "freshteam", 0.90),
+    (r"careers-page\.com/", "manatal", 0.90),
+    (r"join\.com/companies/", "join", 0.90),
     (r"/careers/?$", "company_careers_page", 0.60),
     (r"/jobs/?$", "company_careers_page", 0.55),
 ]

@@ -18,6 +18,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { filterLabel } from "@/lib/filter-labels";
 import type { Job } from "@/services/jobs";
+import { GroupedJobs } from "@/components/job-page/GroupedJobs";
 
 const ITEMS_PER_PAGE = 8;
 type SortOption = "latest" | "salary-high" | "salary-low";
@@ -254,6 +255,7 @@ export default function Jobs() {
           </aside>
 
           <div className="flex-1">
+            {!hasFilters && <GroupedJobs isAr={isAr} />}
             <div className="flex items-center justify-between mb-4">
               <p className="text-body text-muted-foreground">
                 {loading ? "..." : `${total} ${isAr ? "وظيفة" : `job${total !== 1 ? "s" : ""} found`}`}

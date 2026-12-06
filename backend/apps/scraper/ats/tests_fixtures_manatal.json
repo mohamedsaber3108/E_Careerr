@@ -1,0 +1,26 @@
+{
+  "count": 3,
+  "next": null,
+  "results": [
+    {
+      "id": 5001,
+      "hash": "a1b2c3d4",
+      "position_name": "Product Designer",
+      "location_display": "Cairo, Egypt",
+      "is_remote": false,
+      "created_at": "2026-11-18T10:00:00Z"
+    },
+    {
+      "id": 5002,
+      "hash": "e5f6a7b8",
+      "position_name": "Customer Success Lead",
+      "location_display": "Riyadh, Saudi Arabia",
+      "is_remote": true,
+      "created_at": "2026-11-19T10:00:00Z"
+    },
+    {
+      "id": 5003,
+      "position_name": "No Hash Job"
+    }
+  ]
+}

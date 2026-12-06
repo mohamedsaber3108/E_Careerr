@@ -28,6 +28,7 @@ import { TailorResumePanel } from "@/components/TailorResumePanel";
 import { InsiderConnectionsCard } from "@/components/InsiderConnectionsCard";
 import { QuickApplyPanel } from "@/components/QuickApplyPanel";
 import { JobPageV2 } from "@/components/job-page/JobPageV2";
+import { ApplyFollowUp } from "@/components/job-page/ApplyFollowUp";
 import { applyHref, applyMode, verifiedCheckedLabel } from "@/lib/apply-url";
 import { ApiError } from "@/services/client";
 import { deadlineLabel } from "@/lib/job-dates";
@@ -294,7 +295,7 @@ export default function JobDetail() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    fetchJobBySlug(id)
+    fetchJobBySlug(id, isAr ? "ar" : "en")
       .then((data) => {
         setJob(data);
         track("job_viewed", { job_id: String(data.id) });
@@ -302,7 +303,7 @@ export default function JobDetail() {
       })
       .catch(() => setJob(null))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, isAr]);
 
   useJobStructuredData(job);
   useBreadcrumbStructuredData(
@@ -414,8 +415,9 @@ export default function JobDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-8">
             <JobHeader job={job} isAr={isAr} reduced={reduced} expired={expired} />
+            <ApplyFollowUp slug={job.slug} isAr={isAr} />
             {job.new_job_page ? (
-              <JobPageV2 job={job as any} isAr={isAr} verifiedLabel={verifiedCheckedLabel(job, isAr)} />
+              <JobPageV2 job={job as any} isAr={isAr} verifiedLabel={verifiedCheckedLabel(job, isAr)} onQuickApply={() => setShowApplicationModal(true)} />
             ) : (
               <>
             <SectionReveal><OverviewGrid job={job} isAr={isAr} /></SectionReveal>

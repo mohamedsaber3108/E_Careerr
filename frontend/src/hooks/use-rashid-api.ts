@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { getAccessToken } from '@/services/client';
+import { authFetch } from '@/services/client';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -26,19 +26,13 @@ export function useRashidAPI() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const getAuthHeaders = () => {
-    const token = getAccessToken();
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': token ? `Bearer ${token}` : '',
-    };
-  };
+  const getAuthHeaders = () => ({ 'Content-Type': 'application/json' });
 
   const createConversation = async (mode: string = 'general'): Promise<Conversation> => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/rashid/conversations/`, {
+      const response = await authFetch(`${API_BASE_URL}/rashid/conversations/`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({ mode }),
@@ -66,7 +60,7 @@ export function useRashidAPI() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/rashid/conversations/${conversationId}/send_message/`,
         {
           method: 'POST',
@@ -94,7 +88,7 @@ export function useRashidAPI() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/rashid/conversations/${conversationId}/messages/`,
         {
           method: 'GET',
@@ -121,7 +115,7 @@ export function useRashidAPI() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/rashid/conversations/`, {
+      const response = await authFetch(`${API_BASE_URL}/rashid/conversations/`, {
         method: 'GET',
         headers: getAuthHeaders(),
       });
