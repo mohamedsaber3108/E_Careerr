@@ -253,5 +253,24 @@
     "never": "never",
     "fallback": "You can also paste a key in the extension popup. Keys you made by hand are listed and revoked here too.",
     "hint": "Connecting gives the extension a key that can only read your profile and track applications. You can revoke it here at any time."
+  },
+  "postingApply": {
+    "title": "How candidates apply",
+    "quickTitle": "Quick apply on E-Career",
+    "quickHelp": "Candidates apply here with their CV. No link to check.",
+    "externalTitle": "Your own application page",
+    "externalHelp": "Candidates open your page. We check the link first, and the job shows no Apply button until it passes.",
+    "urlLabel": "Application page URL *",
+    "urlHelp": "Must be on your company's own domain, or your company's page at a known applicant tracking system. Job boards are not accepted.",
+    "status_pending": "Checking the link. The job shows no Apply button until the check passes.",
+    "status_verified": "Link verified.",
+    "status_failed": "The link did not pass the check. Fix it or switch to quick apply.",
+    "errors": {
+      "apply_url_required": "Enter the application page URL, or choose quick apply on E-Career.",
+      "apply_url_invalid": "Enter a full web address that starts with https://",
+      "apply_url_aggregator": "Job boards such as LinkedIn, Indeed, Wuzzuf and Bayt cannot be the application page.",
+      "apply_url_not_company_domain": "The page must be on your company's own domain, or your company's page at a known applicant tracking system.",
+      "company_domain_missing": "Add your company website to your company profile before using your own application page."
+    }
   }
 }

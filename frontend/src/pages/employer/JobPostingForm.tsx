@@ -9,6 +9,9 @@ import { ArrowLeft, Save, Send, AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { createJobPosting, getJobPosting, updateJobPosting, publishJobPosting, CreateJobPostingData, CustomFormField } from '../../services/employer';
 import { AppShell } from '@/components/shells/AppShell';
 import { useBack } from '@/components/BackButton';
+import { useTheme } from '@/hooks/use-theme';
+import { ApplyMethodSection, type ApplyMethod, type ApplyUrlStatus } from '@/components/employer/ApplyMethodSection';
+import { applyUrlErrorCode, type ApplyUrlErrorCode } from '@/lib/apply-method-errors';
 
 interface JobPostingFormProps {
   jobId?: number; // If provided, we're editing an existing job
@@ -16,6 +19,11 @@ interface JobPostingFormProps {
 
 const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
   const navigate = useNavigate();
+  const { lang } = useTheme();
+  const isAr = lang === 'ar';
+  const [applyMethod, setApplyMethod] = useState<ApplyMethod>('quick');
+  const [applyStatus, setApplyStatus] = useState<ApplyUrlStatus | undefined>(undefined);
+  const [applyCode, setApplyCode] = useState<ApplyUrlErrorCode | null>(null);
   const back = useBack('/app/employer/dashboard');
   const [showPreview, setShowPreview] = useState(false);
   
@@ -59,6 +67,8 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
         apply_url: existingJob.apply_url || '',
         custom_form_fields: existingJob.custom_form_fields || [],
       });
+      setApplyMethod(existingJob.apply_url ? 'external' : 'quick');
+      setApplyStatus(existingJob.apply_url_status);
     }
   }, [existingJob]);
 
@@ -68,6 +78,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
     onSuccess: () => {
       navigate('/app/employer/dashboard');
     },
+    onError: (e) => setApplyCode(applyUrlErrorCode(e)),
   });
 
   // Update mutation
@@ -77,6 +88,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
     onSuccess: () => {
       navigate('/app/employer/dashboard');
     },
+    onError: (e) => setApplyCode(applyUrlErrorCode(e)),
   });
 
   // Publish mutation
@@ -85,6 +97,13 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
     onSuccess: () => {
       navigate('/app/employer/dashboard');
     },
+  });
+
+  // The apply method decides whether a URL is sent at all.
+  const payload = (): CreateJobPostingData => ({
+    ...formData,
+    apply_method: applyMethod,
+    apply_url: applyMethod === 'quick' ? '' : formData.apply_url.trim(),
   });
 
   // Handle form validation
@@ -103,13 +122,19 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
     if (!formData.location.trim()) {
       newErrors.location = 'Location is required';
     }
-    if (!formData.apply_url.trim()) {
-      newErrors.apply_url = 'Apply URL is required';
-    } else {
-      try {
-        new URL(formData.apply_url);
-      } catch {
-        newErrors.apply_url = 'Please enter a valid URL';
+    setApplyCode(null);
+    if (applyMethod === 'external') {
+      if (!formData.apply_url.trim()) {
+        setApplyCode('apply_url_required');
+        newErrors.apply_url = 'required';
+      } else {
+        try {
+          const u = new URL(formData.apply_url);
+          if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('scheme');
+        } catch {
+          setApplyCode('apply_url_invalid');
+          newErrors.apply_url = 'invalid';
+        }
       }
     }
     if (formData.salary_min && formData.salary_max && formData.salary_min > formData.salary_max) {
@@ -125,9 +150,9 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
     if (!validateForm()) return;
 
     if (jobId) {
-      updateMutation.mutate({ id: jobId, data: formData });
+      updateMutation.mutate({ id: jobId, data: payload() });
     } else {
-      createMutation.mutate(formData);
+      createMutation.mutate(payload());
     }
   };
 
@@ -137,10 +162,10 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
     // First save, then publish
     if (jobId) {
-      await updateMutation.mutateAsync({ id: jobId, data: formData });
+      await updateMutation.mutateAsync({ id: jobId, data: payload() });
       publishMutation.mutate(jobId);
     } else {
-      const job = await createMutation.mutateAsync(formData);
+      const job = await createMutation.mutateAsync(payload());
       publishMutation.mutate(job.id);
     }
   };
@@ -370,32 +395,16 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
               </div>
             </div>
 
-            {/* Application URL */}
-            <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Application</h2>
-
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-1">
-                  Apply URL *
-                </label>
-                <input
-                  type="url"
-                  value={formData.apply_url}
-                  onChange={(e) => setFormData({ ...formData, apply_url: e.target.value })}
-                  placeholder="https://your-company.com/careers/apply/..."
-                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent ${
-                    errors.apply_url ? 'border-destructive' : 'border-input'
-                  }`}
-                />
-                {errors.apply_url && (
-                  <p className="text-destructive text-sm mt-1">{errors.apply_url}</p>
-                )}
-                <p className="text-sm text-muted-foreground mt-1">
-                  <AlertCircle className="w-4 h-4 inline mr-1" />
-                  URL must be on your company's official domain
-                </p>
-              </div>
-            </div>
+            {/* How candidates apply */}
+            <ApplyMethodSection
+              isAr={isAr}
+              method={applyMethod}
+              url={formData.apply_url}
+              errorCode={applyCode}
+              status={applyStatus}
+              onMethod={(m) => { setApplyMethod(m); setApplyCode(null); }}
+              onUrl={(v) => { setFormData({ ...formData, apply_url: v }); setApplyCode(null); }}
+            />
 
             {/* Screening Questions */}
             <div>
