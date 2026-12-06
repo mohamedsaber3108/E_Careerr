@@ -8,8 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/services/client";
 import {
   createAiCredential, deleteAiBudget, deleteAiCredential, deleteAiRoute, getAiConfig, getAiUsage, saveAiBudget,
-  saveAiRoute, setAiEnabled, testAiCredential, updateAiCredential,
-  type AiConfig, type AiCredential, type AiTestResult,
+  saveAiRoute, setAiEnabled, testAiCredential, testAiRoutes, updateAiCredential,
+  type AiConfig, type AiCredential, type AiRouteTestResult, type AiTestResult,
 } from "@/services/adminPlane";
 import { ReasonDialog, StateBox, errorText, useIsAr, when } from "./common";
 
@@ -173,6 +173,53 @@ function RouteRow({ cfg, task, refresh }: { cfg: AiConfig; task: { key: string; 
   );
 }
 
+/** Live check of every task route: one row per task with the provider, model, latency and result. */
+function RouteTests({ cfg }: { cfg: AiConfig }) {
+  const isAr = useIsAr();
+  const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<AiRouteTestResult[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setRows((await testAiRoutes()).results);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const taskLabel = (k: string) => cfg.tasks.find((t) => t.key === k)?.label ?? k;
+  return (
+    <div className="space-y-2" data-testid="route-tests">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="outline" disabled={busy || !cfg.routes.some((r) => r.is_active)} onClick={() => void run()}>
+          {busy ? (isAr ? "جارٍ الاختبار…" : "Testing…") : (isAr ? "اختبار كل المسارات" : "Test every task route")}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          {isAr ? "يرسل طلبًا صغيرًا حقيقيًا لكل مهمة ويعرض زمن الاستجابة والنتيجة." : "Sends one small real call per task and shows the latency and result."}
+        </span>
+      </div>
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      {rows && (
+        <ul className="space-y-1 text-sm" role="status">
+          {rows.length === 0 && <li className="text-muted-foreground">{isAr ? "لا مسارات فعّالة." : "No active routes."}</li>}
+          {rows.map((r) => (
+            <li key={r.route_id} className={r.ok === false ? "text-destructive" : r.ok ? "text-success" : "text-muted-foreground"}>
+              <strong>{taskLabel(r.task)}</strong> · {r.provider} · {r.model} ·{" "}
+              {r.ok === null ? (isAr ? "لا يمكن اختباره هنا" : "not testable here") : r.ok ? (isAr ? "يعمل" : "works") : (isAr ? "فشل" : "failed")}
+              {r.ok !== null && ` · ${r.latency_ms} ms`}
+              {r.fallback && ` · ${isAr ? "احتياطي" : "fallback"}: ${r.fallback}`}
+              {r.error ? ` · ${r.error}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function AiConfigModule() {
   const isAr = useIsAr();
   const qc = useQueryClient();
@@ -273,10 +320,11 @@ export default function AiConfigModule() {
                     {cfg.tasks.map((t) => <RouteRow key={`${t.key}-${cfg.routes.map((r) => r.id + r.model_id).join()}`} cfg={cfg} task={t} refresh={refresh} />)}
                   </tbody>
                 </table>
+                <RouteTests cfg={cfg} />
                 <p className="text-xs text-muted-foreground">
                   {isAr
-                    ? "يعمل النص (chat, fast, reasoning) عبر البوابة الآن. التضمينات والرؤية والصوت تُحفظ هنا وتُربط في مرحلة لاحقة."
-                    : "Text tasks (chat, fast, reasoning) run through the gateway now. Embeddings, vision and voice are stored here and are wired in a later step."}
+                    ? "يعمل النص (chat, fast, reasoning) والتضمينات والصوت عبر البوابة، ويتبع راشد والمساعد الإداري المسار الذي تحدده هنا دون إعادة نشر. الرؤية تُحفظ هنا وتُربط لاحقًا."
+                    : "Text (chat, fast, reasoning), embeddings and voice run through the gateway. Rashid and the admin agent follow the route you set here with no redeploy. Vision is stored here and wired later."}
                 </p>
               </div>
             )}

@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
-import { UserRound, Building2, Landmark, ArrowRight, ArrowLeft } from "lucide-react";
+import { UserRound, Building2, ArrowRight, ArrowLeft } from "lucide-react";
 import { ScrollReveal } from "@/components/motion";
 import { useTheme } from "@/hooks/use-theme";
-import { usePublicSwitch } from "@/hooks/use-public-switch";
+import { useCmsBlocks, cmsText } from "@/components/landing/use-cms-blocks";
 
 /**
  * AudiencePathways — the Master Landing's routing component.
@@ -12,13 +12,13 @@ import { usePublicSwitch } from "@/hooks/use-public-switch";
  * Individual + Business content on one page:
  *   Explore All Individuals -> /for-individuals
  *   Explore All Business    -> /for-businesses
- *   Government              -> hidden unless the switch government_audience is on
+ * A pathway without a live page is not shown (no Government tile, no "Soon" badge).
  */
 export function AudiencePathways() {
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
-  const showGovernment = usePublicSwitch("government_audience");
+  const cms = useCmsBlocks("home", lang);
 
   return (
     <section className="section-y">
@@ -26,11 +26,11 @@ export function AudiencePathways() {
         <ScrollReveal>
           <div className="mb-8 text-center">
             <span className="eyebrow-mono mb-3">{isAr ? "منصة واحدة، تجربتان" : "ONE PLATFORM, TWO EXPERIENCES"}</span>
-            <h2 className="text-display-serif mt-3">{isAr ? "اختر مسارك" : "Choose your path"}</h2>
+            <h2 className="text-display-serif mt-3">{cmsText(cms, "pathways", "title") ?? (isAr ? "اختر مسارك" : "Choose your path")}</h2>
             <p className="text-body-lg text-muted-foreground mt-2 max-w-xl mx-auto">
-              {isAr
+              {cmsText(cms, "pathways", "subtitle") ?? (isAr
                 ? "منظومة مهنية واحدة متصلة، بتجربتين مختلفتين تماماً للأفراد والشركات."
-                : "One connected career ecosystem, with two distinct experiences for individuals and companies."}
+                : "One connected career ecosystem, with two distinct experiences for individuals and companies.")}
             </p>
           </div>
         </ScrollReveal>
@@ -66,14 +66,6 @@ export function AudiencePathways() {
           </Link>
         </div>
 
-        {/* Government: hidden unless the switch "government_audience" is on. */}
-        {showGovernment && <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface-2/40 px-5 py-3 text-caption text-muted-foreground">
-          <Landmark className="h-4 w-4" />
-          {isAr ? "للحكومات والمؤسسات" : "For Governments & Institutions"}
-          <span className="rounded-full bg-signal/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-signal-foreground">
-            {isAr ? "قريباً" : "Soon"}
-          </span>
-        </div>}
       </div>
     </section>
   );

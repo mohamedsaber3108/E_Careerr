@@ -129,3 +129,40 @@ export interface ScrapingAnalytics {
   funnel: { impression: number; view: number; apply: number };
 }
 export const getAnalytics = (days = 7) => apiRequest<ScrapingAnalytics>(`${S}/analytics/`, { params: { days: String(days) } });
+
+export interface IdentityCompany {
+  uuid: string;
+  name: string;
+  slug: string;
+  domain: string;
+}
+export interface IdentityConflict {
+  uuid: string;
+  company: IdentityCompany;
+  other_company: IdentityCompany;
+  platform: string;
+  tenant_slug: string;
+  reason: string;
+  status: "open" | "linked" | "reassigned" | "dismissed";
+  created_at: string;
+  resolved_note: string;
+}
+export const listIdentityConflicts = (status = "open") =>
+  apiRequest<Paged<IdentityConflict>>(`${S}/identity/conflicts/`, { params: { status } });
+export const resolveIdentityConflict = (uuid: string, action: "link" | "reassign" | "dismiss", reason: string) =>
+  apiRequest<IdentityConflict>(`${S}/identity/conflicts/${uuid}/resolve/`, { method: "POST", body: { action, reason } });
+
+export interface SourceHealthRow {
+  uuid: string;
+  name: string;
+  status: string;
+  freshness_hours: number | null;
+  runs: number;
+  failed_runs: number;
+  fetched: number;
+  new_jobs: number;
+  yield_per_run: number | null;
+  verified_link_rate: number | null;
+}
+export const getSourceHealth = (days = 7) =>
+  apiRequest<{ days: number; results: SourceHealthRow[] }>(`${S}/source-health/`, { params: { days: String(days) } });

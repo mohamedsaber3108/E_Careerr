@@ -110,6 +110,10 @@ def _known_domains_for_company(company: Company) -> set[str]:
         company=company
     ).exclude(domain="").values_list("domain", flat=True):
         domains.add(d.lower().removeprefix("www."))
+    # Admin-confirmed aliases of this employer (spec 03 task 9): a claimant on
+    # acme.eg can claim the Acme row once an admin linked acme.eg to it.
+    for d in company.aliases.filter(kind="domain").values_list("value", flat=True):
+        domains.add(d.lower().removeprefix("www."))
     return domains
 
 

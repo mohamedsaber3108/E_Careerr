@@ -5,11 +5,13 @@ import { copyFor } from "./copy";
 interface Props {
   company?: { name: string; slug: string; industry?: string; snippet?: string } | null;
   openRoles?: number | null;
+  /** Server snapshot: size and median response hours, each present only when known. */
+  snapshot?: { size?: string; median_response_hours?: number } | null;
   isAr: boolean;
 }
 
 /** Company snapshot: only facts the API actually returned; unknown ones are left out. */
-export function CompanySnapshot({ company, openRoles, isAr }: Props) {
+export function CompanySnapshot({ company, openRoles, snapshot, isAr }: Props) {
   const t = copyFor(isAr);
   if (!company) return null;
   return (
@@ -20,6 +22,17 @@ export function CompanySnapshot({ company, openRoles, isAr }: Props) {
         {company.snippet && <p className="text-caption text-muted-foreground leading-relaxed">{company.snippet}</p>}
         {typeof openRoles === "number" && openRoles > 0 && (
           <p className="text-caption"><span className="text-muted-foreground">{t.openRoles}: </span>{openRoles}</p>
+        )}
+        {snapshot?.size && (
+          <p className="text-caption"><span className="text-muted-foreground">{t.companySize}: </span>{snapshot.size}</p>
+        )}
+        {typeof snapshot?.median_response_hours === "number" && (
+          <p className="text-caption">
+            <span className="text-muted-foreground">{t.hiringSpeed}: </span>
+            {snapshot.median_response_hours >= 48
+              ? `${Math.round(snapshot.median_response_hours / 24)} ${t.daysUnit}`
+              : `${Math.round(snapshot.median_response_hours)} ${t.hoursUnit}`}
+          </p>
         )}
         <Link to={`/app/companies/${company.slug}`} className="text-caption text-primary link-underline">
           {t.viewCompany}

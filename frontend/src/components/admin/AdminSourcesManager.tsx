@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
+import { num, word } from "@/pages/admin/modules/common";
 import { useTheme } from "@/hooks/use-theme";
 import { sourceFormSchema, type SourceFormValues } from "@/data/schemas";
 import {
@@ -67,7 +68,7 @@ export function AdminSourcesManager() {
       setDialogOpen(false);
       load();
     } catch (e: any) {
-      toast({ title: "Error", description: e?.message, variant: "destructive" });
+      toast({ title: isAr ? "خطأ" : "Error", description: e?.message, variant: "destructive" });
     }
   };
 
@@ -77,7 +78,7 @@ export function AdminSourcesManager() {
       toast({ title: isAr ? "تم الحذف" : "Source removed" });
       load();
     } catch {
-      toast({ title: "Failed", variant: "destructive" });
+      toast({ title: isAr ? "فشل التنفيذ" : "Failed", variant: "destructive" });
     }
   };
 
@@ -110,7 +111,7 @@ export function AdminSourcesManager() {
       }
       load();
     } catch (e: any) {
-      toast({ title: "Failed", description: e?.message, variant: "destructive" });
+      toast({ title: isAr ? "فشل التنفيذ" : "Failed", description: e?.message, variant: "destructive" });
     } finally {
       setControlBusy(null);
     }
@@ -153,7 +154,7 @@ export function AdminSourcesManager() {
                       <FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="url" render={({ field }) => (
-                    <FormItem><FormLabel>URL</FormLabel>
+                    <FormItem><FormLabel>{isAr ? "الرابط" : "URL"}</FormLabel>
                       <FormControl><Input {...field} placeholder="https://..." /></FormControl>
                       <FormMessage /></FormItem>
                   )} />
@@ -195,7 +196,7 @@ export function AdminSourcesManager() {
                         {source.ats_platform && <span className="me-2">{source.ats_platform}</span>}
                         {isAr ? "آخر تشغيل" : "last run"}: {source.jobs_found_last_run ?? 0} {isAr ? "وظيفة" : "jobs"}
                         {typeof source.historical_average_jobs === "number" && (
-                          <span className="ms-2">({isAr ? "المتوسط" : "avg"} {source.historical_average_jobs.toFixed(0)})</span>
+                          <span className="ms-2">({isAr ? "المتوسط" : "avg"} {num(Math.round(source.historical_average_jobs), isAr)})</span>
                         )}
                         {!!source.consecutive_zero_yield_runs && (
                           <span className="ms-2 text-destructive inline-flex items-center gap-0.5">
@@ -210,7 +211,7 @@ export function AdminSourcesManager() {
                 <div className="flex items-center gap-2">
                   {source.lifecycle_state && source.lifecycle_state !== "active" && (
                     <Badge variant={lifecycleBadgeVariant(source.lifecycle_state)}>
-                      {source.lifecycle_state}
+                      {word(source.lifecycle_state, isAr)}
                     </Badge>
                   )}
                   <Badge variant={source.is_active ? "default" : "secondary"}>

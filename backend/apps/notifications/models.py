@@ -253,3 +253,59 @@ class NotificationBatch(UUIDModel):
     
     def __str__(self):
         return f"{self.batch_type} - {self.status}"
+
+class CampaignTemplate(models.Model):
+    """A staff-written message in English and Arabic (spec 08 task 5, `campaigns` switch).
+
+    kind=marketing: needs the user's marketing consent and always carries an unsubscribe link.
+    kind=transactional: service messages only; never gated by marketing consent."""
+
+    KINDS = [("marketing", "Marketing"), ("transactional", "Transactional")]
+
+    name = models.CharField(max_length=120, unique=True)
+    kind = models.CharField(max_length=14, choices=KINDS, default="marketing")
+    subject_en = models.CharField(max_length=200)
+    body_en = models.TextField()
+    subject_ar = models.CharField(max_length=200)
+    body_ar = models.TextField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class CampaignSend(models.Model):
+    """One send of a template to a saved segment. The audience is frozen into CampaignDelivery rows."""
+
+    STATUSES = [("running", "Running"), ("done", "Done"), ("stopped", "Stopped")]
+
+    template = models.ForeignKey(CampaignTemplate, on_delete=models.PROTECT, related_name="sends")
+    segment_id = models.IntegerField()
+    kind = models.CharField(max_length=14)  # snapshot of template.kind at send time
+    status = models.CharField(max_length=10, choices=STATUSES, default="running")
+    audience_size = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class CampaignDelivery(models.Model):
+    STATUSES = [("pending", "Pending"), ("sent", "Sent"), ("failed", "Failed"), ("skipped", "Skipped")]
+
+    send = models.ForeignKey(CampaignSend, on_delete=models.CASCADE, related_name="deliveries")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    status = models.CharField(max_length=8, choices=STATUSES, default="pending", db_index=True)
+    reason = models.CharField(max_length=30, blank=True, default="")
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["send", "user"], name="notifications_delivery_once")]

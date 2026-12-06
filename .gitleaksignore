@@ -26,3 +26,11 @@ f763aaf5933f42fd9c5eb8323c947aa54f671762:DEPLOYMENT_RUNBOOK.md:curl-auth-header:
 # READY_FOR_PHASE_1A.md: old sample FIELD_ENCRYPTION_KEY, not the prod key; checked by the owner on 2026-12-05 by hash compare
 8449a4468e5f862c3bd911fe798fb8b114e64396:READY_FOR_PHASE_1A.md:generic-api-key:16
 8449a4468e5f862c3bd911fe798fb8b114e64396:READY_FOR_PHASE_1A.md:generic-api-key:207
+
+# backend/apps/core/tests_limits.py:44,59,61 - fake login password "wrong-pass-123" in throttle tests, not a credential.
+26cd517f801b9ca3b0245ab504f7fb2d0d4df19c:backend/apps/core/tests_limits.py:generic-api-key:44
+26cd517f801b9ca3b0245ab504f7fb2d0d4df19c:backend/apps/core/tests_limits.py:generic-api-key:59
+26cd517f801b9ca3b0245ab504f7fb2d0d4df19c:backend/apps/core/tests_limits.py:generic-api-key:61
+
+# backend/apps/intelligence/tests_agent_providers.py:226 - made-up "sk-ROTATED..." test key for a rotation test, not a real key.
+bdb95065b2a7216f53a53d9b296ed564098df23d:backend/apps/intelligence/tests_agent_providers.py:generic-api-key:226

@@ -66,3 +66,17 @@ Switch off `scraper_control_center`, `SCRAPER_REQUIRE_COMPLIANCE`, `SCRAPER_NEAR
 3. Confirm the JSON-LD decision (no `extruct`, `docs/decisions/0003-jsonld-without-extruct.md`).
 4. Merge #125 (three more connectors) after its CI is green on a current base.
 5. Whether the review queue and claim-flow polish of task 9 are wanted now.
+
+## Addendum: wave 2 (tasks 7, 8, 9, 10)
+
+### Done
+- Task 9: `CompanyAlias` (name and domain aliases) and `CompanyIdentityConflict` (review queue) in `jobs` migration 0021. `CompanyResolutionService` now reads domain aliases and name aliases and records a conflict when two signals point at two Company rows; the stronger signal still wins at ingestion. The near-duplicate matcher (`pipeline/deduplicator.py`) treats a Company and its linked aliases as one employer. Claim flow: a domain an admin linked as an alias counts as a known company domain (still never auto-approved).
+- Admin routes (flag `scraper_control_center`): `scraping/identity/conflicts/` (list), `.../<uuid>/resolve/` (link, reassign, dismiss; reason and audit row required, permission `sources.manage`), `scraping/identity/aliases/` (list, add), `scraping/source-health/` (per-source freshness, yield per run, verified-link rate). Four new admin routes.
+- Sources console: new "Company identity" tab and per-source health cards under Analytics.
+- Task 7: two more connectors, `gem` (api.gem.com job board) and `polymer` (api.polymer.co). Fixtures and tests; registered in orchestrator, tasks, strategy router and the ATS fingerprint stage. Response shapes come from public documentation, not a live call: confirm on first live run, like #93 and #125.
+
+### Task 8: BLOCKED on dependency approval
+Tier-4 ScrapeGraphAI and tier-5 Browser Use are not built. They need new third-party dependencies (out-of-process images with their own requirements) and, for tier 4, an AI provider key routed through `apps/intelligence/gateway`. Owner input needed: approve or reject each dependency (a record goes in `docs/decisions/`) and the provider key decision. Until then the strategy router keeps those tiers off.
+
+### Flag rows for the Lead to seed
+No new flag. `scraper_control_center` (default OFF) already gates every new route. Resolution changes in `CompanyResolutionService` apply without a flag because they only act on rows an admin created; an empty alias table changes nothing, and conflict rows are only written when two signals disagree.

@@ -17,6 +17,8 @@ interface V2Job extends FactsJob, Partial<ApplyAssistJob> {
   match_score?: number | null;
   company?: { name: string; slug: string; industry?: string; snippet?: string } | null;
   company_open_roles?: number | null;
+  company_snapshot?: { size?: string; median_response_hours?: number } | null;
+  fit_skills?: { matched: string[]; near: string[]; missing: string[] } | null;
   ai_summary?: { text: string; is_ai: boolean } | null;
 }
 
@@ -38,8 +40,8 @@ export function JobPageV2({ job, isAr, verifiedLabel, onQuickApply }: Props) {
     <div className="space-y-6" data-testid="job-page-v2">
       <JobFactsStrip job={job} isAr={isAr} verifiedLabel={verifiedLabel} />
       <JobSummary summary={job.ai_summary} isAr={isAr} />
-      <JobFitCard jobUuid={job.uuid} isAr={isAr} signedIn={!!isAuthenticated} matchScore={job.match_score} />
-      <CompanySnapshot company={job.company} openRoles={job.company_open_roles} isAr={isAr} />
+      <JobFitCard jobUuid={job.uuid} isAr={isAr} signedIn={!!isAuthenticated} matchScore={job.match_score} fitSkills={job.fit_skills} />
+      <CompanySnapshot company={job.company} openRoles={job.company_open_roles} snapshot={job.company_snapshot} isAr={isAr} />
       {isAuthenticated && <WinThisJobPanel jobUuid={job.uuid} jobSlug={job.slug} jobTitle={job.title} isAr={isAr} />}
       <ApplyAssistPanel job={job as ApplyAssistJob} isAr={isAr} signedIn={!!isAuthenticated} onQuickApply={onQuickApply ?? (() => {})} />
       {job.description && (

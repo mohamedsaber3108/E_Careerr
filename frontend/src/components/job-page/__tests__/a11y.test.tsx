@@ -11,6 +11,7 @@ import { ApplyAssistPanel } from "../ApplyAssistPanel";
 import { ApplyFollowUp } from "../ApplyFollowUp";
 import { CompanySnapshot } from "../CompanySnapshot";
 import { JobFactsStrip } from "../JobFactsStrip";
+import { JobFitView } from "../JobFitCard";
 import { JobSummary } from "../JobSummary";
 
 vi.mock("@/services/client", () => ({ apiRequest: vi.fn() }));
@@ -32,8 +33,9 @@ describe.each([false, true])("job page v2 accessibility (isAr=%s)", (isAr) => {
     const { container } = render(
       <MemoryRouter initialEntries={["/job?followup=5"]}>
         <JobSummary summary={{ text: "- Build APIs\n- Review code", is_ai: true }} isAr={isAr} />
-        <JobFactsStrip job={{ location: "Cairo", experience_level: "mid" }} isAr={isAr} verifiedLabel="Apply link checked" />
-        <CompanySnapshot company={{ name: "Acme", slug: "acme" }} openRoles={3} isAr={isAr} />
+        <JobFactsStrip job={{ location: "Cairo", experience_level: "mid", salary_estimate: { min: 40000, max: 60000, currency: "EGP" } }} isAr={isAr} verifiedLabel="Apply link checked" />
+        <CompanySnapshot company={{ name: "Acme", slug: "acme" }} openRoles={3} snapshot={{ size: "51-200", median_response_hours: 30 }} isAr={isAr} />
+        <JobFitView isAr={isAr} fit={{ overall_score: 70, breakdown: {}, strengths: [], gaps: [], recommendation: "", improvement_tips: [], matched_requirements: ["Python"], near_requirements: ["Django"], missing_requirements: ["Kafka"] }} />
         <ApplyAssistPanel job={ext} isAr={isAr} signedIn onQuickApply={() => {}} />
         <ApplyAssistPanel job={{ uuid: "q", slug: "q", on_platform_apply: true, native_quick_apply: true }} isAr={isAr} signedIn onQuickApply={() => {}} />
         <ApplyFollowUp slug="s" isAr={isAr} />

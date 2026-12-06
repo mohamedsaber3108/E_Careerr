@@ -42,7 +42,12 @@ from apps.core.admin_api_views import (
 )
 from apps.jobs.template_views import JobTemplateDownloadView
 from apps.core.admin_api_health import SystemHealthSummaryView
+from apps.notifications.admin_campaign_views import (
+    SendDetailView, SendListCreateView, TemplateDetailView, TemplateListCreateView, TemplateTestView,
+)
+from apps.monitoring.admin_incident_views import IncidentActionView, IncidentDetailView, IncidentListCreateView
 from apps.jobs.metrics_views import DirectApplyMetricsView
+from apps.verification.admin_views import ApplyLinkPolicyView
 from apps.core.audit import AuditEventListView
 from apps.core.mfa_admin_views import StaffMFAResetView
 from apps.intelligence.config_views import (
@@ -87,6 +92,9 @@ from apps.core.admin_api_candidates import (
 from apps.core import admin_api_sources as src_api
 from apps.intelligence import admin_agent_console as agent_console
 from apps.core import admin_api_cms as cms_api
+from apps.core import admin_api_saved_views as saved_api
+from apps.core import admin_api_redirects as redirects_api
+from apps.jobs.admin_bulk import BulkModerateView
 
 urlpatterns = [
     # Spec 04 company administration
@@ -110,6 +118,7 @@ urlpatterns = [
     path("media/<uuid:uuid>/", MediaDetailView.as_view(), name="media-detail"),
     path("jobs/template/", JobTemplateDownloadView.as_view(), name="job-template-download"),
     path("direct-apply/metrics/", DirectApplyMetricsView.as_view(), name="direct-apply-metrics"),
+    path("apply-link-policy/", ApplyLinkPolicyView.as_view(), name="admin-apply-link-policy"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
     path("ai-config/", AIConfigView.as_view(), name="admin-ai-config"),
@@ -136,6 +145,14 @@ urlpatterns = [
     path("approvals/mine/", MyApprovalsView.as_view(), name="admin-approvals-mine"),
     path("approvals/<int:approval_id>/decide/", ApprovalDecideView.as_view(), name="admin-approval-decide"),
     path("system-health/summary/", SystemHealthSummaryView.as_view(), name="admin-system-health"),
+    path("campaigns/templates/", TemplateListCreateView.as_view(), name="admin-campaign-templates"),
+    path("campaigns/templates/<int:template_id>/", TemplateDetailView.as_view(), name="admin-campaign-template"),
+    path("campaigns/templates/<int:template_id>/test/", TemplateTestView.as_view(), name="admin-campaign-template-test"),
+    path("campaigns/sends/", SendListCreateView.as_view(), name="admin-campaign-sends"),
+    path("campaigns/sends/<int:send_id>/", SendDetailView.as_view(), name="admin-campaign-send"),
+    path("incidents/", IncidentListCreateView.as_view(), name="admin-incidents"),
+    path("incidents/<int:incident_id>/", IncidentDetailView.as_view(), name="admin-incident"),
+    path("incidents/<int:incident_id>/action/", IncidentActionView.as_view(), name="admin-incident-action"),
     path("notifications/", NotificationListView.as_view(), name="admin-notifications"),
     path("notifications/summary/", NotificationSummaryView.as_view(), name="admin-notifications-summary"),
     path("notifications/<int:notification_id>/action/", NotificationActionView.as_view(), name="admin-notification-action"),
@@ -169,6 +186,10 @@ urlpatterns = [
     path("scraping/analytics/", src_api.AnalyticsView.as_view(), name="scraping-analytics"),
     path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
+    path("scraping/identity/conflicts/", src_api.IdentityConflictListView.as_view(), name="scraping-identity-conflicts"),
+    path("scraping/identity/conflicts/<uuid:conflict_uuid>/resolve/", src_api.IdentityConflictResolveView.as_view(), name="scraping-identity-resolve"),
+    path("scraping/identity/aliases/", src_api.CompanyAliasView.as_view(), name="scraping-identity-aliases"),
+    path("scraping/source-health/", src_api.SourceHealthView.as_view(), name="scraping-source-health"),
 
     # 04-candidate-company-admin task 5: CMS
     path("cms/blocks/", cms_api.BlockListCreateView.as_view(), name="cms-blocks"),
@@ -179,6 +200,14 @@ urlpatterns = [
     path("cms/blocks/<uuid:block_uuid>/versions/<int:number>/publish/", cms_api.VersionPublishView.as_view(),
          name="cms-version-publish"),
     path("cms/blocks/<uuid:block_uuid>/rollback/", cms_api.BlockRollbackView.as_view(), name="cms-rollback"),
+
+    # P01: saved views per staff user
+    path("saved-views/", saved_api.SavedViewListCreateView.as_view(), name="admin-saved-views"),
+    path("saved-views/<uuid:view_uuid>/", saved_api.SavedViewDetailView.as_view(), name="admin-saved-view"),
+    path("jobs/bulk-moderate/", BulkModerateView.as_view(), name="admin-jobs-bulk-moderate"),
+    # P01: redirect manager
+    path("redirects/", redirects_api.RedirectListCreateView.as_view(), name="admin-redirects"),
+    path("redirects/<uuid:redirect_uuid>/", redirects_api.RedirectDetailView.as_view(), name="admin-redirect"),
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),

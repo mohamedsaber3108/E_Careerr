@@ -54,8 +54,8 @@ def _row(p) -> dict:
     return {
         "id": p.pk,
         "state": _state(p),
-        "company": {"uuid": str(p.company.uuid), "name": p.company.name, "domain": p.company.domain,
-                    "website": p.company.website, "is_active": p.company.is_active},
+        "company": {"id": p.company_id, "uuid": str(p.company.uuid), "name": p.company.name,
+                    "domain": p.company.domain, "website": p.company.website, "is_active": p.company.is_active},
         "employer": {"user_id": p.user_id, "email": p.user.email, "job_title": p.job_title},
         "domain_email_match": _domain_match(p),
         "requested_at": p.verification_requested_at.isoformat() if p.verification_requested_at else None,

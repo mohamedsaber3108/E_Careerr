@@ -35,6 +35,24 @@
         portfolio: ['input[name="website"]'],
       },
     },
+    workday: {
+      hosts: [".myworkdayjobs.com"],
+      selectors: {
+        first_name: ['input[data-automation-id="legalNameSection_firstName"]', 'input[name="firstName"]', ...common.first_name],
+        last_name: ['input[data-automation-id="legalNameSection_lastName"]', 'input[name="lastName"]', ...common.last_name],
+        email: ['input[data-automation-id="email"]', ...common.email],
+        location: ['input[data-automation-id="addressSection_city"]'],
+      },
+    },
+    icims: {
+      hosts: [".icims.com"],
+      selectors: {
+        first_name: ['input[name="firstName"]', 'input[id*="FirstName"]', ...common.first_name],
+        last_name: ['input[name="lastName"]', 'input[id*="LastName"]', ...common.last_name],
+        email: ['input[name="email"]', 'input[id*="Email"]', ...common.email],
+        location: ['input[name="city"]', 'input[id*="City"]'],
+      },
+    },
     teamtailor: {
       hosts: [".teamtailor.com"],
       selectors: {

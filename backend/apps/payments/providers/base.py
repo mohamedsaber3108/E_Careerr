@@ -51,6 +51,19 @@ class PaymentProvider(ABC):
         Raise ProviderError on an invalid signature."""
 
 
+# Providers whose generic checkout is BLOCKED on an owner input. They are listed in docs/go-live/STUB_SCAN.md
+# as BLOCKED (not as live stubs) and can never be chosen for a generic checkout. The MPGS hosted-checkout path
+# (mpgs_views / mpgs_confirm) is separate and does not go through this list.
+BLOCKED_PROVIDERS = {
+    "alexbank": "BLOCKED: needs the bank's API documents and credentials (spec 07 task 8).",
+}
+
+
+def blocked_reason(name: str) -> str:
+    """Why a provider cannot be selected, or '' when it can."""
+    return BLOCKED_PROVIDERS.get((name or "").lower(), "")
+
+
 def get_provider(name: str) -> PaymentProvider:
     """Factory: resolve a provider adapter by name."""
     name = (name or "").lower()

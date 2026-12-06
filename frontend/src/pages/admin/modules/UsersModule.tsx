@@ -8,11 +8,11 @@ import {
   addUserNote, getUserDetail, grantUserFeature, listUsers, removeUserFeatureGrant, resetUserMfa, userAction,
   type UserPage, type UserRow,
 } from "@/services/adminPlane";
-import { ReasonDialog, StateBox, errorText, useIsAr, when } from "./common";
+import { ReasonDialog, StateBox, errorText, useIsAr, when, word } from "./common";
+import { SavedViewsBar } from "./SavedViewsBar";
 
 interface Filters { search: string; role: string; is_active: string; ordering: string }
 const EMPTY: Filters = { search: "", role: "", is_active: "", ordering: "-date_joined" };
-const VIEWS_KEY = "admin-users-saved-views";
 
 function normalise(d: unknown): UserPage {
   if (Array.isArray(d)) return { count: d.length, next: null, previous: null, results: d as UserRow[] };
@@ -44,12 +44,12 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
         {d && (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline">{d.overview.role}</Badge>
+              <Badge variant="outline">{word(d.overview.role, isAr)}</Badge>
               <Badge variant={d.overview.is_active ? "outline" : "destructive"}>
                 {d.overview.is_active ? (isAr ? "نشط" : "active") : (isAr ? "موقوف" : "suspended")}
               </Badge>
               {d.overview.admin_roles.map((r) => <Badge key={r}>{r}</Badge>)}
-              <Badge variant="outline">MFA: {d.overview.mfa.confirmed ? "on" : "off"}</Badge>
+              <Badge variant="outline">{word("mfa", isAr)}: {d.overview.mfa.confirmed ? (isAr ? "مفعّل" : "on") : (isAr ? "غير مفعّل" : "off")}</Badge>
             </div>
             <p className="text-muted-foreground">
               {isAr ? "انضم" : "Joined"} {when(d.overview.date_joined)} · {isAr ? "آخر دخول" : "last sign-in"} {when(d.overview.last_login)} ·{" "}
@@ -157,16 +157,11 @@ export default function UsersModule() {
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<number | null>(null);
-  const [views, setViews] = useState<Record<string, Filters>>({});
   const [params] = useSearchParams();
   useEffect(() => {
     const id = Number(params.get("user"));
     if (id) setOpenId(id);
   }, [params]);
-
-  useEffect(() => {
-    try { setViews(JSON.parse(localStorage.getItem(VIEWS_KEY) ?? "{}")); } catch { setViews({}); }
-  }, []);
 
   const q = useQuery({
     queryKey: ["admin", "users", applied, page],
@@ -175,12 +170,14 @@ export default function UsersModule() {
   const data = q.data;
   const pages = data ? Math.max(1, Math.ceil(data.count / 20)) : 1;
 
-  const saveView = () => {
-    const name = window.prompt(isAr ? "اسم العرض المحفوظ" : "Name for this saved view");
-    if (!name) return;
-    const next = { ...views, [name]: applied };
-    setViews(next);
-    localStorage.setItem(VIEWS_KEY, JSON.stringify(next));
+  const applyView = (p: Record<string, unknown>) => {
+    const v: Filters = {
+      search: String(p.search ?? ""), role: String(p.role ?? ""),
+      is_active: String(p.is_active ?? ""), ordering: String(p.ordering ?? EMPTY.ordering),
+    };
+    setFilters(v);
+    setApplied(v);
+    setPage(1);
   };
 
   return (
@@ -192,7 +189,7 @@ export default function UsersModule() {
         <select aria-label="role" className="rounded-md border bg-background px-2 py-2 text-sm" value={filters.role}
           onChange={(e) => setFilters({ ...filters, role: e.target.value })}>
           <option value="">{isAr ? "كل الأدوار" : "All roles"}</option>
-          {["jobseeker", "employer", "admin"].map((r) => <option key={r}>{r}</option>)}
+          {["jobseeker", "employer", "admin"].map((r) => <option key={r} value={r}>{word(r, isAr)}</option>)}
         </select>
         <select aria-label="state" className="rounded-md border bg-background px-2 py-2 text-sm" value={filters.is_active}
           onChange={(e) => setFilters({ ...filters, is_active: e.target.value })}>
@@ -205,18 +202,11 @@ export default function UsersModule() {
           <option value="-date_joined">{isAr ? "الأحدث" : "Newest"}</option>
           <option value="date_joined">{isAr ? "الأقدم" : "Oldest"}</option>
           <option value="-last_login">{isAr ? "آخر دخول" : "Last sign-in"}</option>
-          <option value="email">Email</option>
+          <option value="email">{word("email", isAr)}</option>
         </select>
         <Button type="submit">{isAr ? "بحث" : "Search"}</Button>
-        <Button type="button" variant="outline" onClick={saveView}>{isAr ? "حفظ العرض" : "Save view"}</Button>
-        {Object.keys(views).length > 0 && (
-          <select aria-label="saved views" className="rounded-md border bg-background px-2 py-2 text-sm" value=""
-            onChange={(e) => { const v = views[e.target.value]; if (v) { setFilters(v); setApplied(v); setPage(1); } }}>
-            <option value="">{isAr ? "العروض المحفوظة" : "Saved views"}</option>
-            {Object.keys(views).map((n) => <option key={n}>{n}</option>)}
-          </select>
-        )}
       </form>
+      <SavedViewsBar module="users" params={{ ...applied }} onApply={applyView} />
 
       <div className={openId ? "grid gap-4 lg:grid-cols-2" : ""}>
         <div>
@@ -225,7 +215,7 @@ export default function UsersModule() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-start text-muted-foreground">
-                  <th className="p-2 text-start">Email</th><th className="p-2 text-start">{isAr ? "الدور" : "Role"}</th>
+                  <th className="p-2 text-start">{word("email", isAr)}</th><th className="p-2 text-start">{isAr ? "الدور" : "Role"}</th>
                   <th className="p-2 text-start">{isAr ? "الحالة" : "State"}</th><th className="p-2 text-start">{isAr ? "آخر دخول" : "Last sign-in"}</th>
                 </tr>
               </thead>

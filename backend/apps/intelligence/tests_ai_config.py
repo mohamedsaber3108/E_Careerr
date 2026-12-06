@@ -226,3 +226,23 @@ def test_mfa_and_step_up_are_required_for_changes():
         assert r.status_code == 403 and r.json()["errors"]["code"] == "step_up_required"
         assert c.post("/api/v1/auth/mfa/step-up/", {"code": mfa.totp_at(secret, mfa.current_step())}, format="json").status_code == 200
         assert c.put(BASE + "enabled/", {"enabled": True, "reason": "x"}, format="json").status_code == 200
+
+
+@pytest.mark.django_db
+def test_test_every_route_returns_latency_and_result_per_task_and_is_audited(monkeypatch):
+    _ok_http(monkeypatch)
+    c, _ = _root()
+    cid = _create_cred(c).json()["data"]["id"]
+    cred = AIProviderCredential.objects.get(pk=cid)
+    AIModelRoute.objects.create(task="chat", credential=cred, model_id="m-chat", is_active=True)
+    AIModelRoute.objects.create(task="fast", credential=cred, model_id="m-fast", is_active=True)
+    r = c.post(BASE + "credentials/test/", {"routes": True}, format="json")
+    assert r.status_code == 200, r.content
+    rows = {x["task"]: x for x in r.json()["data"]["results"]}
+    assert set(rows) == {"chat", "fast"} and rows["chat"]["ok"] is True and rows["fast"]["model"] == "m-fast"
+    assert all(isinstance(x["latency_ms"], int) for x in rows.values())
+    one = c.post(BASE + "credentials/test/", {"task": "fast"}, format="json").json()["data"]["results"]
+    assert [x["task"] for x in one] == ["fast"]
+    assert c.post(BASE + "credentials/test/", {"task": "nope"}, format="json").status_code == 400
+    assert AuditEvent.objects.filter(action="ai.route.test").count() == 2
+    assert CANARY not in r.content.decode()

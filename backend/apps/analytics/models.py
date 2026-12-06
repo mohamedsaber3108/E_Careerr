@@ -85,6 +85,8 @@ class SavedReport(models.Model):
     schedule = models.CharField(max_length=10, choices=SCHEDULES, default="none")
     recipients = models.JSONField(default=list)  # staff user ids; re-checked for reports.view at send time
     enabled = models.BooleanField(default=True)
+    FORMATS = [("csv", "CSV"), ("xlsx", "Excel (XLSX)"), ("both", "CSV and Excel")]
+    formats = models.CharField(max_length=5, choices=FORMATS, default="csv")
     last_sent_at = models.DateTimeField(null=True, blank=True)
     last_status = models.CharField(max_length=200, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
@@ -97,3 +99,19 @@ class SavedReport(models.Model):
 
     def __str__(self):
         return self.name
+
+
+
+class DailyPick(models.Model):
+    """One recommended job for one user on one day (spec 08 task 3). `reasons` is shown with the job."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="daily_picks")
+    day = models.DateField(db_index=True)
+    job = models.ForeignKey("jobs.Job", on_delete=models.CASCADE, related_name="+")
+    score = models.FloatField(default=0)
+    reasons = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-day", "-score"]
+        constraints = [models.UniqueConstraint(fields=["user", "day", "job"], name="analytics_dailypick_once")]

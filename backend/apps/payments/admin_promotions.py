@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 from apps.core import approvals
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
-from . import promotions
+from . import promotion_margin, promotions
 from .admin_pricing import PERM, _Bad, _bad, _perms, _reason
 from .models import Coupon, Package, Plan, PricingSetting, Promotion, StudentVerification
 
@@ -167,6 +167,10 @@ class CouponDetailView(APIView):
                     setattr(c, k, v)
                 if body.get("active") is False:
                     c.active = False
+                if body.get("active") is True and not c.active and c.discount_type == "percent":
+                    problem = promotion_margin.activation_problem("percent", c.value)
+                    if problem:
+                        raise _Bad(problem, "discount_too_high", "active")
                 c.save()
                 if "packages" in body:
                     c.packages.set(Package.objects.filter(slug__in=body.get("packages") or []))
@@ -268,6 +272,10 @@ class PromotionDetailView(APIView):
                     raise _Bad("A trial needs a plan and a number of days (value).", "bad_promotion", "value")
                 if body.get("is_active") is False:
                     p.is_active = False
+                if body.get("is_active") is True and not p.is_active:
+                    problem = promotion_margin.activation_problem(p.kind, p.value, p)
+                    if problem:
+                        raise _Bad(problem, "discount_too_high", "is_active")
                 p.save()
                 _audited(request=request, action="pricing.promotion.update", target=f"promotion:{p.code}",
                          result="allowed", status_code=200, reason=reason, before=before, after=_promo_row(p))
@@ -284,6 +292,19 @@ class PromotionDetailView(APIView):
         if approval:
             return _ok({**data, "approval_id": approval.pk, "status": "pending_approval"}, status.HTTP_202_ACCEPTED)
         return _ok(data)
+
+
+class PromotionMarginView(APIView):
+    """GET: per plan price, the discounted price, VAT and margin kept, and whether the discount cap is exceeded."""
+
+    def get_permissions(self):
+        return _perms(self.request)
+
+    def get(self, request, uuid):
+        p = Promotion.objects.select_related("plan").filter(uuid=uuid).first()
+        if p is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        return _ok(promotion_margin.preview(p))
 
 
 def _verification_row(v: StudentVerification) -> dict:

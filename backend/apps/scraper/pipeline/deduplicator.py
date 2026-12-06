@@ -4,6 +4,7 @@ Prevents same job from being stored multiple times.
 """
 import hashlib
 from typing import Dict, Optional
+from django.db.models import Q
 from django.utils.text import slugify
 
 
@@ -154,6 +155,17 @@ def canonical_company_name(name: str) -> str:
     return " ".join(kept or tokens)
 
 
+def company_identity_keys(company) -> set:
+    """Every normalized name this employer is known by: its own canonical name
+    plus admin-confirmed name aliases (CompanyAlias, spec 03 task 9), so two
+    Company rows an admin linked as one employer dedup against each other."""
+    from apps.jobs.models import CompanyAlias
+
+    keys = {canonical_company_name(company.name)}
+    keys.update(CompanyAlias.objects.filter(company=company, kind="name").values_list("value", flat=True))
+    return keys
+
+
 def _norm_text(text: str) -> str:
     return " ".join(re.split(r"[\W_]+", (text or "").lower())).strip()
 
@@ -237,12 +249,23 @@ def mark_near_duplicates(job, candidates=None) -> List:
         return []
     from apps.jobs.models import Job
     if candidates is None:
-        key = canonical_company_name(job.company.name)
+        keys = company_identity_keys(job.company)
+        first_tokens = {(k.split() or [""])[0] for k in keys}
+        name_q = Q(company_id=job.company_id)
+        for tok in first_tokens:
+            name_q |= Q(company__name__istartswith=tok)
+        _memo: dict = {}
+
+        def _keys(co):
+            if co.pk not in _memo:
+                _memo[co.pk] = company_identity_keys(co)
+            return _memo[co.pk]
+
         candidates = [
             c for c in Job.objects.select_related("company")
             .exclude(pk=job.pk).exclude(quality_state="duplicate")
-            .filter(company__name__istartswith=(key.split() or [""])[0])[:500]
-            if canonical_company_name(c.company.name) == key
+            .filter(name_q)[:500]
+            if c.company_id == job.company_id or keys & _keys(c.company)
         ]
     pool = {str(c.pk): c for c in candidates}
     pool[str(job.pk)] = job

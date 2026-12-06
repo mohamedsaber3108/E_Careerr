@@ -59,3 +59,11 @@
 - **Custom questions**: ATS-specific custom fields are not detected
 - **Lever full name**: Lever uses a single "Full Name" field; extension concatenates first + last name
 - **Ashby field names vary**: Some Ashby employers customize field names; fallback selectors cover common patterns but may miss custom configurations
+
+### T5 — Workday (*.myworkdayjobs.com) and iCIMS (*.icims.com)
+
+| Step | Action | Expected |
+|------|--------|----------|
+| T5.1 | Open a Workday application step (My Information) with the token connected | First name, last name, email and city pre-filled; resume and every other step untouched |
+| T5.2 | Open an iCIMS application form | First name, last name, email and city pre-filled; a value already typed is kept |
+| T5.3 | Check both pages | The form is never submitted; the user presses Save/Submit. Selectors come from saved fixtures and must be confirmed on a live posting of each ATS (vendors change markup; iCIMS often embeds the form in an iframe) |

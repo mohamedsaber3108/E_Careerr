@@ -8,3 +8,22 @@ def expire_trials() -> int:
     from . import promotions
 
     return promotions.expire_trials()
+
+
+@shared_task(name="apps.payments.tasks.send_renewal_reminders")
+def send_renewal_reminders() -> int:
+    """Mail owners of subscriptions that renew soon. No-op unless PAYMENTS_ENABLED and billing_renewal_reminders."""
+    from . import reconciliation
+
+    return reconciliation.send_renewal_reminders()
+
+
+@shared_task(name="apps.payments.tasks.reconcile_daily")
+def reconcile_daily() -> dict | None:
+    """Daily orders / payments / ledger / gateway check; a mismatch raises one critical admin alert.
+
+    No-op unless PAYMENTS_ENABLED and billing_reconciliation are on.
+    """
+    from . import reconciliation
+
+    return reconciliation.run_daily()

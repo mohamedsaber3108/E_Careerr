@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createExport, downloadExport, listExports, previewExport } from "@/services/adminPlane";
 import { downloadBlob } from "@/services/client";
-import { ReasonDialog, StateBox, errorText, useIsAr, when } from "./common";
+import { ReasonDialog, StateBox, errorText, useIsAr, when, word } from "./common";
 
 const KINDS = ["users", "jobs"];
 
@@ -55,7 +55,7 @@ export default function ExportsModule() {
           {rows.map((j) => (
             <li key={j.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
               <Badge variant="outline">{j.kind}</Badge>
-              <Badge variant={j.status === "failed" ? "destructive" : "outline"}>{j.status}</Badge>
+              <Badge variant={j.status === "failed" ? "destructive" : "outline"}>{word(j.status, isAr)}</Badge>
               <span>{j.row_count} {isAr ? "صف" : "rows"}</span>
               <span className="text-xs text-muted-foreground">{when(j.created_at)}</span>
               {j.status === "awaiting_approval" && (

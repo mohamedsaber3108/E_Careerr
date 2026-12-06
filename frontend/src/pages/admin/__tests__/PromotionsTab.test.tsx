@@ -6,13 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const m = vi.hoisted(() => ({
   listAdminCoupons: vi.fn(), createAdminCoupon: vi.fn(), patchAdminCoupon: vi.fn(), listAdminPromotions: vi.fn(),
   patchAdminPromotion: vi.fn(), listStudentRequests: vi.fn(), decideStudent: vi.fn(), getReferralProgram: vi.fn(),
-  saveReferralProgram: vi.fn(), lang: "en" as "en" | "ar",
+  saveReferralProgram: vi.fn(), getPromotionMargin: vi.fn(), lang: "en" as "en" | "ar",
 }));
 vi.mock("@/services/adminPricing", () => ({
   listAdminCoupons: m.listAdminCoupons, createAdminCoupon: m.createAdminCoupon, patchAdminCoupon: m.patchAdminCoupon,
   listAdminPromotions: m.listAdminPromotions, patchAdminPromotion: m.patchAdminPromotion,
   listStudentRequests: m.listStudentRequests, decideStudent: m.decideStudent, getReferralProgram: m.getReferralProgram,
-  saveReferralProgram: m.saveReferralProgram,
+  saveReferralProgram: m.saveReferralProgram, getPromotionMargin: m.getPromotionMargin,
 }));
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: m.lang, dir: m.lang === "ar" ? "rtl" : "ltr" }) }));
 
@@ -76,5 +76,38 @@ describe("PromotionsTab", () => {
     wrap();
     expect(await screen.findByText("الكوبونات")).toBeInTheDocument();
     expect(screen.getByText("برنامج الإحالة")).toBeInTheDocument();
+  });
+
+  const margin = (exceeds: boolean) => ({
+    code: "PRO7", kind: "percent", value: exceeds ? 80 : 30, months: 3, max_discount_percent: 50,
+    worst_discount_percent: exceeds ? 80 : 30, exceeds_max: exceeds, note: "",
+    rows: [{ plan: "employer-starter", interval: "month", version: 1, price_is_active: false, list_price: 49900,
+      discount_amount: 14970, discount_percent: 30, discounted_price: 34930, vat_amount: 4289, vat_mode: "inclusive",
+      vat_rate_percent: 14, net_list: 43772, net_after_discount: 30641, net_lost: 13131, margin_kept_percent: 70 }],
+  });
+
+  it("shows the discounted price, VAT and revenue kept before a promotion is switched on", async () => {
+    m.getPromotionMargin.mockResolvedValue(margin(false));
+    m.patchAdminPromotion.mockResolvedValue({ status: "pending_approval" });
+    wrap();
+    fireEvent.click(await screen.findByLabelText("promotion PRO7"));
+    const box = await screen.findByTestId("margin-preview");
+    expect(box.textContent).toMatch(/employer-starter month/);
+    expect(box.textContent).toMatch(/499\.00/);
+    expect(box.textContent).toMatch(/349\.30/);
+    expect(box.textContent).toMatch(/42\.89 \(inside\)/);
+    expect(box.textContent).toMatch(/70%/);
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "launch" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(m.patchAdminPromotion).toHaveBeenCalledWith("p1", { is_active: true, reason: "launch" }));
+  });
+
+  it("blocks confirming when the discount is above the allowed maximum", async () => {
+    m.getPromotionMargin.mockResolvedValue(margin(true));
+    wrap();
+    fireEvent.click(await screen.findByLabelText("promotion PRO7"));
+    expect(await screen.findByText(/above the allowed maximum/)).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "launch" } });
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   });
 });

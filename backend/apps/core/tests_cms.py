@@ -130,7 +130,7 @@ def test_rollback_restores_an_older_published_version(flag_on, admin):
     d = _block(admin)
     c = _client(admin)
     c.post(f"{BASE}{d['uuid']}/versions/1/publish/", {}, format="json")
-    c.post(f"{BASE}{d['uuid']}/versions/", {"content_en": {"title": "Second"}}, format="json")
+    c.post(f"{BASE}{d['uuid']}/versions/", {"content_en": {"title": "Second"}, "content_ar": {"title": "الثاني"}}, format="json")
     c.post(f"{BASE}{d['uuid']}/versions/2/publish/", {}, format="json")
     assert APIClient().get(PUBLIC + "?page=home").json()["data"]["blocks"]["hero"]["title"] == "Second"
     r = c.post(f"{BASE}{d['uuid']}/rollback/", {"number": 1, "reason": "bad copy"}, format="json")
@@ -185,3 +185,16 @@ def test_list_and_detail_preview(flag_on, admin):
     assert c.get(BASE + "?page=home").json()["data"]["count"] == 1
     det = c.get(f"{BASE}{d['uuid']}/").json()["data"]
     assert det["versions"][0]["content_ar"]["title"] == "ابحث عن عمل"
+
+
+def test_publish_refuses_a_version_missing_arabic_or_english(flag_on, admin):
+    d = _block(admin)
+    c = _client(admin)
+    only_en = c.post(f"{BASE}{d['uuid']}/versions/", {"content_en": {"title": "Only EN"}}, format="json").json()["data"]
+    r = c.post(f"{BASE}{d['uuid']}/versions/{only_en['number']}/publish/", {}, format="json")
+    assert r.status_code == 400
+    assert "missing_translation" in r.content.decode() and "AR" in r.content.decode()
+    only_ar = c.post(f"{BASE}{d['uuid']}/versions/", {"content_ar": {"title": "عربي فقط"}}, format="json").json()["data"]
+    r = c.post(f"{BASE}{d['uuid']}/versions/{only_ar['number']}/publish/", {}, format="json")
+    assert r.status_code == 400 and "EN" in r.content.decode()
+    assert not CmsVersion.objects.filter(block__uuid=d["uuid"], status=CmsVersion.PUBLISHED).exists()

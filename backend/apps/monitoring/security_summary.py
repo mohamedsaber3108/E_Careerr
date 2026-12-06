@@ -12,6 +12,14 @@ Rules (thresholds are settings, defaults below):
   mass_export         one actor requests many exports
   admin_role_change   role grants, revokes, custom role edits, MFA resets
   kill_switch         global switch or per-scope override changed
+  scraping_egress     one source fetched far more pages than its own recent norm
+  coupon_guessing     many failed coupon attempts by one user or one IP
+  flag_config_change  platform config or flag rows edited outside the flag screens
+
+Config and flag changes and role grants are read from the admin audit rows
+(admin_role_change, kill_switch). Scraping egress counts ScraperRun.fetched per
+source, so no scraper code changes. Failed coupon attempts are audit rows with
+action "coupon.attempt_failed", written by `record_failed_coupon()` below.
 
 Not covered (needs an audit hook in accounts LoginView, owned by the auth
 work): failed sign-ins on the public `/auth/login/` endpoint. They leave no
@@ -25,7 +33,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from apps.core.models import AuditEvent
@@ -39,6 +47,9 @@ DEFAULTS = {
     "MONITORING_SECURITY_FAILED_LOGIN_PER_IP": 5,
     "MONITORING_SECURITY_DENIED_PER_ACTOR": 20,
     "MONITORING_SECURITY_EXPORTS_PER_ACTOR": 5,
+    "MONITORING_SECURITY_COUPON_FAILS": 10,
+    "MONITORING_SECURITY_EGRESS_MIN_FETCHED": 2000,
+    "MONITORING_SECURITY_EGRESS_FACTOR": 5,
 }
 
 
@@ -124,8 +135,65 @@ def rule_kill_switch(qs) -> Finding | None:
     return Finding("kill_switch", severity, sum(hot.values()), _top(hot, "change(s)"))
 
 
+COUPON_ACTION = "coupon.attempt_failed"
+
+
+def record_failed_coupon(*, request=None, user=None, code_hint: str = "") -> None:
+    """Call when a checkout coupon code is refused (unknown or not usable). Stores one audit row with
+    the user and IP and only the first 2 characters of the code, never the whole guess."""
+    from apps.core.audit import record
+
+    record(request=request, actor=user, action=COUPON_ACTION, result="denied",
+           target=("coupon:" + (code_hint or "")[:2]))
+
+
+def rule_coupon_guessing(qs) -> Finding | None:
+    limit = _threshold("MONITORING_SECURITY_COUPON_FAILS")
+    rows = qs.filter(action=COUPON_ACTION).values("actor_email", "ip").annotate(n=Count("id")).filter(n__gte=limit)
+    hot = Counter({f"{r['actor_email'] or 'anonymous'} from {r['ip'] or '?'}": r["n"] for r in rows})
+    if not hot:
+        return None
+    return Finding("coupon_guessing", "warning", sum(hot.values()), _top(hot, "failed coupon attempts"))
+
+
+def rule_flag_config_change(qs) -> Finding | None:
+    """Writes to the platform config or flag rows. Audit middleware names these "<METHOD> <path>"."""
+    match = Q(action__contains="/admin-api/platform-config/") | Q(action__contains="/admin-api/feature-flags/")
+    rows = qs.filter(match, result="allowed").values("action", "actor_email").annotate(n=Count("id"))
+    hot = Counter({f"{r['action']} by {r['actor_email']}": r["n"] for r in rows})
+    if not hot:
+        return None
+    return Finding("flag_config_change", "warning", sum(hot.values()), _top(hot, "change(s)"))
+
+
+def _egress(since: datetime, until: datetime) -> Finding | None:
+    """Sources whose fetched-page total in the window is at least MIN and FACTOR times their usual
+    amount for a window of the same length (average of the previous 7 days)."""
+    from apps.scraper.models import ScraperRun
+
+    min_fetched = _threshold("MONITORING_SECURITY_EGRESS_MIN_FETCHED")
+    factor = _threshold("MONITORING_SECURITY_EGRESS_FACTOR")
+    span = until - since
+    now_rows = (ScraperRun.objects.filter(started_at__gte=since, started_at__lt=until)
+                .values("source_id", "source__name").annotate(total=Sum("fetched")))
+    hot = Counter()
+    for r in now_rows:
+        total = r["total"] or 0
+        if total < min_fetched:
+            continue
+        base_from = since - timedelta(days=7)
+        prior = (ScraperRun.objects.filter(source_id=r["source_id"], started_at__gte=base_from, started_at__lt=since)
+                 .aggregate(t=Sum("fetched"))["t"] or 0)
+        usual = prior * (span / timedelta(days=7))
+        if total >= factor * max(usual, 1):
+            hot[f"{r['source__name'] or r['source_id']}: {total} pages (usual about {int(usual)})"] = total
+    if not hot:
+        return None
+    return Finding("scraping_egress", "high", sum(hot.values()), [f"{k}" for k, _ in hot.most_common(MAX_LINES_PER_RULE)])
+
+
 RULES = (rule_failed_login_ip, rule_denied_requests, rule_mfa_lock, rule_mass_export,
-         rule_admin_role_change, rule_kill_switch)
+         rule_admin_role_change, rule_kill_switch, rule_coupon_guessing, rule_flag_config_change)
 
 
 def detect(since: datetime, until: datetime) -> list:
@@ -139,6 +207,12 @@ def detect(since: datetime, until: datetime) -> list:
             continue
         if found:
             findings.append(found)
+    try:
+        egress = _egress(since, until)
+        if egress:
+            findings.append(egress)
+    except Exception:
+        logger.exception("security rule scraping_egress failed")
     return findings
 
 

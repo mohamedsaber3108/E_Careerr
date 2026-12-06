@@ -259,3 +259,62 @@ class UptimeRecord(models.Model):
     
     def __str__(self):
         return f"{self.status} at {self.recorded_at}"
+
+
+class Incident(models.Model):
+    """One operational incident (spec 09 task 1/5). Opened by a failed synthetic check, a
+    critical admin alert, or by staff. Moves open -> acknowledged -> resolved; after it is
+    resolved staff may add a post-incident review. Behind the `incident_center` switch."""
+
+    SEVERITY_CHOICES = [("info", "Info"), ("warning", "Warning"), ("high", "High"), ("critical", "Critical")]
+    STATUS_CHOICES = [("open", "Open"), ("acknowledged", "Acknowledged"), ("resolved", "Resolved")]
+    SOURCE_CHOICES = [("synthetic", "Synthetic check"), ("alert", "Critical alert"), ("manual", "Opened by staff")]
+
+    title = models.CharField(max_length=200)
+    severity = models.CharField(max_length=10, choices=SEVERITY_CHOICES, db_index=True)
+    status = models.CharField(max_length=14, choices=STATUS_CHOICES, default="open", db_index=True)
+    source = models.CharField(max_length=12, choices=SOURCE_CHOICES, default="manual")
+    dedupe_key = models.CharField(max_length=200, blank=True, default="", db_index=True)
+    opened_at = models.DateTimeField(default=timezone.now)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    acknowledged_by = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # post-incident review (filled after resolve)
+    review_summary = models.TextField(blank=True, default="")
+    review_root_cause = models.TextField(blank=True, default="")
+    review_follow_ups = models.TextField(blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        ordering = ['-opened_at']
+        indexes = [models.Index(fields=['status', 'dedupe_key'])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['dedupe_key'], condition=~models.Q(status='resolved') & ~models.Q(dedupe_key=''),
+                name='monitoring_incident_open_dedupe'),
+        ]
+
+    def __str__(self):
+        return f"#{self.pk} {self.severity} {self.title}"
+
+
+class IncidentEntry(models.Model):
+    """One line of an incident timeline."""
+
+    KIND_CHOICES = [("opened", "Opened"), ("auto", "Automatic update"), ("note", "Note"),
+                    ("status", "Status change"), ("review", "Review")]
+
+    incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name='entries')
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="note")
+    text = models.TextField()
+    author = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['created_at', 'id']

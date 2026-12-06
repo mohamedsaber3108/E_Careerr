@@ -35,10 +35,20 @@ describe("grouped listings (spec 06 task 3)", () => {
     mocks.fetchGroupedJobs.mockResolvedValue({ enabled: false, profile_ready: false, groups: { ready: [], one_skill_away: [], next_step: [] } });
     const { container } = wrap();
     await waitFor(() => expect(mocks.fetchGroupedJobs).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
     mocks.fetchGroupedJobs.mockClear();
     mocks.signedIn = false;
     wrap();
     expect(mocks.fetchGroupedJobs).not.toHaveBeenCalled();
+  });
+
+  it("shows a loading line, then an Arabic error with retry", async () => {
+    mocks.fetchGroupedJobs.mockRejectedValueOnce(new Error("down"));
+    wrap(true);
+    expect(screen.getByRole("status")).toHaveTextContent("نبحث عن وظائف مختارة لك");
+    expect(await screen.findByRole("alert")).toHaveTextContent("تعذّر تحميل الوظائف المختارة لك.");
+    mocks.fetchGroupedJobs.mockResolvedValue({ enabled: true, profile_ready: true, groups: { ready: [job(1, "X")], one_skill_away: [], next_step: [] } });
+    screen.getByText("حاول مرة أخرى").click();
+    expect(await screen.findByText("جاهز للتقديم الآن")).toBeInTheDocument();
   });
 });
