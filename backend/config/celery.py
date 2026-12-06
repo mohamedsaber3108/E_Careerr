@@ -202,6 +202,14 @@ app.conf.beat_schedule.update({
     },
 })
 
+# Campaigns: continue sends that waited for quiet hours (no-op while the campaigns switch is off).
+app.conf.beat_schedule.update({
+    'notifications-resume-campaign-sends': {
+        'task': 'apps.notifications.tasks.resume_campaign_sends',
+        'schedule': crontab(minute=10),
+    },
+})
+
 # Daily picks (spec 08 task 3); no-op while the daily_picks switch is off.
 app.conf.beat_schedule.update({
     'analytics-build-daily-picks': {
