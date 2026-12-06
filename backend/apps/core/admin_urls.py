@@ -87,6 +87,7 @@ from apps.core.admin_api_candidates import (
 from apps.core import admin_api_sources as src_api
 from apps.intelligence import admin_agent_console as agent_console
 from apps.core import admin_api_cms as cms_api
+from apps.core import admin_api_saved_views as saved_api
 
 urlpatterns = [
     # Spec 04 company administration
@@ -179,6 +180,10 @@ urlpatterns = [
     path("cms/blocks/<uuid:block_uuid>/versions/<int:number>/publish/", cms_api.VersionPublishView.as_view(),
          name="cms-version-publish"),
     path("cms/blocks/<uuid:block_uuid>/rollback/", cms_api.BlockRollbackView.as_view(), name="cms-rollback"),
+
+    # P01: saved views per staff user
+    path("saved-views/", saved_api.SavedViewListCreateView.as_view(), name="admin-saved-views"),
+    path("saved-views/<uuid:view_uuid>/", saved_api.SavedViewDetailView.as_view(), name="admin-saved-view"),
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),
