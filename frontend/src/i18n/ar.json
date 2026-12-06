@@ -125,7 +125,22 @@
     "usageOf": "تم استخدام {{used}} من {{limit}}",
     "notEnforced": "حدود الباقات غير مطبّقة بعد. لا يُمنع أحد.",
     "noPlanData": "لا توجد تفاصيل باقة لعرضها بعد.",
-    "comparePlans": "قارن الباقات"
+    "comparePlans": "قارن الباقات",
+    "pageTitle": "الأسعار والباقات",
+    "pageSubtitle": "الباقات والأسعار تأتي من كتالوجنا. الباقة بلا سعر يُحدَّد سعرها لكل شركة.",
+    "loadError": "تعذّر تحميل الباقات",
+    "tryAgain": "إعادة المحاولة",
+    "emptyTitle": "الباقات قيد الإعداد",
+    "emptyBody": "تواصل مع فريقنا لإعداد باقة تناسبك.",
+    "requestQuoteFor": "اطلب عرض سعر لباقة {{name}}",
+    "addons": "الإضافات",
+    "bundles": "الحزم",
+    "vatInclusive": "الأسعار شاملة ضريبة القيمة المضافة {{rate}}٪.",
+    "vatExclusive": "الأسعار غير شاملة ضريبة القيمة المضافة {{rate}}٪، وتُضاف عند الدفع.",
+    "durationDays": "صالحة {{count}} يومًا",
+    "bundleIncludes": "تشمل",
+    "loading": "جاري التحميل",
+    "billingPlanFeatures": "ما تشمله باقتك"
   },
   "onboardingWizard": {
       "title": "جهّز ملفك المهني",

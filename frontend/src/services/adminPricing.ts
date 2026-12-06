@@ -25,6 +25,7 @@ export interface PricingPrice {
   version: number;
   is_active: boolean;
   package: string | null;
+  grandfather_existing?: boolean;
 }
 export interface PricingPlan {
   uuid: string;
@@ -37,6 +38,8 @@ export interface PricingPlan {
   company_id: number | null;
   is_active: boolean;
   features: Record<string, CellValue>;
+  /** key -> "suggested_pending_owner_approval" | "admin"; blank rows are absent. */
+  feature_sources?: Record<string, string>;
   prices: PricingPrice[];
 }
 export interface PricingGrant {
@@ -62,7 +65,7 @@ export const patchPricingPlan = (uuid: string, body: Record<string, unknown>) =>
   apiRequest<Record<string, unknown>>(`${P}/plans/${uuid}/`, { method: "PATCH", body });
 export const saveMatrix = (uuid: string, values: Record<string, CellValue>, reason: string) =>
   apiRequest<{ plan: string }>(`${P}/plans/${uuid}/matrix/`, { method: "PUT", body: { values, reason } });
-export const proposePrice = (uuid: string, body: { interval: string; amount: number; package?: string; reason: string }) =>
+export const proposePrice = (uuid: string, body: { interval: string; amount: number; package?: string; grandfather_existing?: boolean; reason: string }) =>
   apiRequest<{ price: PricingPrice; approval_id: number }>(`${P}/plans/${uuid}/prices/`, { method: "POST", body });
 export const listPricingGrants = () => apiRequest<{ grants: PricingGrant[] }>(`${P}/grants/`, { params: { live: 1 } });
 export const createPricingGrant = (body: Record<string, unknown>) =>
@@ -70,10 +73,10 @@ export const createPricingGrant = (body: Record<string, unknown>) =>
 export const revokePricingGrant = (uuid: string, reason: string) =>
   apiRequest<{ uuid: string }>(`${P}/grants/${uuid}/`, { method: "DELETE", body: { reason } });
 export const getPricingSettings = () =>
-  apiRequest<{ settings: Record<string, Record<string, number>>; enforcement_flag: { key: string; exists: boolean; enabled: boolean } }>(
+  apiRequest<{ settings: Record<string, Record<string, unknown>>; enforcement_flag: { key: string; exists: boolean; enabled: boolean } }>(
     `${P}/settings/`,
   );
-export const savePricingSetting = (key: string, value: Record<string, number>, reason: string) =>
+export const savePricingSetting = (key: string, value: Record<string, unknown>, reason: string) =>
   apiRequest<{ key: string }>(`${P}/settings/`, { method: "PUT", body: { key, value, reason } });
 
 /** Spec 07 task 7: coupons, promotions, student verification and the referral program. */
@@ -110,3 +113,42 @@ export const decideStudent = (uuid: string, approve: boolean, reason: string, no
 export const getReferralProgram = () => apiRequest<{ program: ReferralProgram }>(`${P}/referral-program/`);
 export const saveReferralProgram = (value: ReferralProgram, reason: string) =>
   apiRequest<{ program: ReferralProgram } & ActivationResult>(`${P}/referral-program/`, { method: "PUT", body: { value, reason } });
+
+/** P02: add-ons, the SPRINT bundle and custom company packages. */
+export type VatMode = "inclusive" | "exclusive";
+export interface VatSetting {
+  rate_percent: number;
+  display_mode: VatMode;
+  audience_override: { individual: VatMode; employer: VatMode };
+}
+export interface AdminAddon {
+  uuid: string; slug: string; name_en: string; name_ar: string; audience: string; amount: number; currency: string;
+  is_active: boolean; grants: Record<string, number>; duration_days: number | null;
+}
+export interface AdminBundle {
+  uuid: string; slug: string; name_en: string; name_ar: string; amount: number; currency: string; is_active: boolean;
+  items: { package: string; quantity: number }[];
+}
+export interface CustomPackage {
+  uuid: string; slug: string; name_en: string; name_ar: string; company_id: number; is_active: boolean;
+  features: Record<string, CellValue>; assigned: boolean;
+  prices: { interval: string; amount: number; version: number; is_active: boolean }[];
+}
+
+export const listAdminAddons = () => apiRequest<{ addons: AdminAddon[] }>(`${P}/addons/`);
+export const createAdminAddon = (body: Record<string, unknown>) =>
+  apiRequest<AdminAddon>(`${P}/addons/`, { method: "POST", body });
+export const patchAdminAddon = (uuid: string, body: Record<string, unknown>) =>
+  apiRequest<AdminAddon & ActivationResult>(`${P}/addons/${uuid}/`, { method: "PATCH", body });
+export const listAdminBundles = () => apiRequest<{ bundles: AdminBundle[] }>(`${P}/bundles/`);
+export const createAdminBundle = (body: Record<string, unknown>) =>
+  apiRequest<AdminBundle>(`${P}/bundles/`, { method: "POST", body });
+export const patchAdminBundle = (uuid: string, body: Record<string, unknown>) =>
+  apiRequest<AdminBundle & ActivationResult>(`${P}/bundles/${uuid}/`, { method: "PATCH", body });
+export const listCustomPackages = (companyId?: string) =>
+  apiRequest<{ packages: CustomPackage[]; templates: string[] }>(`${P}/custom-packages/`,
+    { params: companyId ? { company_id: companyId } : undefined });
+export const createCustomPackage = (body: Record<string, unknown>) =>
+  apiRequest<CustomPackage>(`${P}/custom-packages/`, { method: "POST", body });
+export const assignCustomPackage = (uuid: string, assign: boolean, reason: string) =>
+  apiRequest<{ slug: string; assigned: boolean }>(`${P}/custom-packages/${uuid}/assign/`, { method: "POST", body: { assign, reason } });

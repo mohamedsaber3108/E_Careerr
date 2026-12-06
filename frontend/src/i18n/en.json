@@ -125,7 +125,22 @@
     "usageOf": "{{used}} of {{limit}} used",
     "notEnforced": "Plan limits are not applied yet. Nothing is blocked.",
     "noPlanData": "No plan details to show yet.",
-    "comparePlans": "Compare plans"
+    "comparePlans": "Compare plans",
+    "pageTitle": "Pricing & Plans",
+    "pageSubtitle": "Plans and prices come from our catalogue. A plan without a price is quoted per company.",
+    "loadError": "Couldn't load plans",
+    "tryAgain": "Try again",
+    "emptyTitle": "Plans coming into place",
+    "emptyBody": "Talk to our team to set up a plan that fits you.",
+    "requestQuoteFor": "Request a quote for the {{name}} plan",
+    "addons": "Add-ons",
+    "bundles": "Bundles",
+    "vatInclusive": "Prices include {{rate}}% VAT.",
+    "vatExclusive": "Prices exclude {{rate}}% VAT, added at checkout.",
+    "durationDays": "valid {{count}} days",
+    "bundleIncludes": "Includes",
+    "loading": "Loading",
+    "billingPlanFeatures": "What your plan includes"
   },
   "onboardingWizard": {
       "title": "Set up your career profile",

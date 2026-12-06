@@ -11,8 +11,9 @@ import {
 import { ReasonDialog, StateBox, useIsAr, when } from "./common";
 
 import PromotionsTab from "./PromotionsTab";
+import PackagesTab from "./PackagesTab";
 
-type Tab = "plans" | "grants" | "promotions" | "settings";
+type Tab = "plans" | "packages" | "grants" | "promotions" | "settings";
 const selectCls = "rounded-md border bg-background px-2 py-1 text-sm";
 
 function Cell({ f, value, onChange }: { f: PricingFeature; value: CellValue | undefined; onChange: (v: CellValue) => void }) {
@@ -39,6 +40,7 @@ function PricesBox({ plan, onDone }: { plan: PricingPlan; onDone: () => void }) 
   const [egp, setEgp] = useState("");
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState<number | null>(null);
+  const [grandfather, setGrandfather] = useState(true);
   const valid = egp.trim() !== "" && Number(egp) >= 0 && Math.round(Number(egp) * 100) === Number(egp) * 100;
   return (
     <div className="space-y-2">
@@ -52,6 +54,7 @@ function PricesBox({ plan, onDone }: { plan: PricingPlan; onDone: () => void }) 
               <span className="font-mono">{p.interval} v{p.version}</span>
               <span>{(p.amount / 100).toFixed(2)} {p.currency}</span>
               <span className="text-muted-foreground">{p.is_active ? (isAr ? "فعّال" : "live") : (isAr ? "بانتظار الموافقة" : "not live")}</span>
+              {p.grandfather_existing === false && <span className="text-xs">{isAr ? "ينقل المشتركين" : "moves subscribers"}</span>}
             </li>
           ))}
         </ul>
@@ -61,6 +64,10 @@ function PricesBox({ plan, onDone }: { plan: PricingPlan; onDone: () => void }) 
           {["month", "quarter", "year", "one_time"].map((i) => <option key={i}>{i}</option>)}
         </select>
         <Input aria-label="price in EGP" className="h-8 w-32" inputMode="decimal" placeholder="EGP" value={egp} onChange={(e) => setEgp(e.target.value)} />
+        <label className="flex items-center gap-1 text-sm">
+          <input type="checkbox" aria-label="grandfather" checked={grandfather} onChange={(e) => setGrandfather(e.target.checked)} />
+          {isAr ? "المشتركون الحاليون يحتفظون بسعرهم" : "Current subscribers keep their price"}
+        </label>
         <Button size="sm" disabled={!valid} onClick={() => setOpen(true)}>{isAr ? "اقتراح سعر جديد" : "Propose new price"}</Button>
       </div>
       {sent && <p role="status" className="text-sm">{isAr ? `أُرسل للموافقة رقم ${sent}. يحتاج موظفاً ثانياً.` : `Sent for approval #${sent}. A second staff member must approve it.`}</p>}
@@ -68,7 +75,7 @@ function PricesBox({ plan, onDone }: { plan: PricingPlan; onDone: () => void }) 
         effect={isAr ? "ينشئ نسخة سعر جديدة ولا يغيّر السعر الحالي حتى يوافق موظف ثانٍ." : "Creates a new price version. The current price stays until a second person approves."}
         onClose={() => setOpen(false)}
         onConfirm={async (reason) => {
-          const r = await proposePrice(plan.uuid, { interval, amount: Math.round(Number(egp) * 100), reason });
+          const r = await proposePrice(plan.uuid, { interval, amount: Math.round(Number(egp) * 100), grandfather_existing: grandfather, reason });
           setSent(r.approval_id);
           setEgp("");
           onDone();
@@ -96,7 +103,8 @@ function PlanEditor({ plan, features, onDone }: { plan: PricingPlan; features: P
         <tbody>
           {rows.map((f) => (
             <tr key={f.key} className="border-t">
-              <td className="py-1"><span>{isAr && f.label_ar ? f.label_ar : f.label_en}</span> <span className="font-mono text-xs text-muted-foreground">{f.key}{f.type === "limit" ? (isAr ? " (‎-1 بلا حدود)" : " (-1 unlimited)") : ""}</span></td>
+              <td className="py-1"><span>{isAr && f.label_ar ? f.label_ar : f.label_en}</span> <span className="font-mono text-xs text-muted-foreground">{f.key}{f.type === "limit" ? (isAr ? " (‎-1 بلا حدود)" : " (-1 unlimited)") : ""}</span>
+                {plan.feature_sources?.[f.key] === "suggested_pending_owner_approval" && <span className="ms-2 rounded bg-muted px-1 text-xs" title="suggested_pending_owner_approval">{isAr ? "مقترح، بانتظار موافقة المالك" : "suggested, pending owner approval"}</span>}</td>
               <td><Cell f={f} value={f.key in draft ? draft[f.key] : plan.features[f.key]} onChange={(v) => setDraft({ ...draft, [f.key]: v })} /></td>
             </tr>
           ))}
@@ -256,10 +264,13 @@ function SettingsTab() {
   const q = useQuery({ queryKey: ["admin", "pricing", "settings"], queryFn: getPricingSettings });
   const [weights, setWeights] = useState<Record<string, string>>({});
   const [vat, setVat] = useState<string | null>(null);
+  const [vatMode, setVatMode] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<null | "ai_credit_weights" | "vat">(null);
   const s = q.data?.settings ?? {};
-  const w = { ...Object.fromEntries(Object.entries(s.ai_credit_weights ?? {}).map(([k, v]) => [k, String(v)])), ...weights };
+  const w = { ...Object.fromEntries(Object.entries((s.ai_credit_weights ?? {}) as Record<string, number>).map(([k, v]) => [k, String(v)])), ...weights };
   const vatShown = vat ?? String(s.vat?.rate_percent ?? "");
+  const vatCfg = (s.vat ?? {}) as { display_mode?: string; audience_override?: Record<string, string> };
+  const modeOf = (k: string) => vatMode[k] ?? (k === "display_mode" ? vatCfg.display_mode : vatCfg.audience_override?.[k]) ?? "inclusive";
   return (
     <StateBox loading={q.isLoading} error={q.error}>
       <div className="space-y-6">
@@ -277,15 +288,28 @@ function SettingsTab() {
           <h3 className="font-medium">{isAr ? "ضريبة القيمة المضافة (٪)" : "VAT rate (%)"}</h3>
           <p className="text-sm text-muted-foreground">{isAr ? "قرار المالك والمحاسب." : "Owner and accountant decision."}</p>
           <Input aria-label="vat rate" type="number" min={0} max={100} className="h-8 w-24" value={vatShown} onChange={(e) => setVat(e.target.value)} />
-          <Button size="sm" disabled={vat === null || vat === ""} onClick={() => setSaving("vat")}>{isAr ? "حفظ" : "Save"}</Button>
+          {(["display_mode", "individual", "employer"] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <span className="w-56">{k === "display_mode" ? (isAr ? "عرض الأسعار (الكل)" : "Price display (all plans)") : k === "individual" ? (isAr ? "استثناء للأفراد" : "Override: individuals") : (isAr ? "استثناء لأصحاب العمل" : "Override: employers")}</span>
+              <select aria-label={`vat ${k}`} className={selectCls} value={modeOf(k)} onChange={(e) => setVatMode({ ...vatMode, [k]: e.target.value })}>
+                <option value="inclusive">{isAr ? "شاملة الضريبة" : "inclusive"}</option><option value="exclusive">{isAr ? "غير شاملة" : "exclusive"}</option>
+              </select>
+            </label>
+          ))}
+          <Button size="sm" disabled={(vat === null || vat === "") && Object.keys(vatMode).length === 0} onClick={() => setSaving("vat")}>{isAr ? "حفظ" : "Save"}</Button>
         </section>
       </div>
       <ReasonDialog open={saving !== null} title={isAr ? "حفظ الإعداد" : "Save setting"} confirmLabel={isAr ? "حفظ" : "Save"}
         onClose={() => setSaving(null)}
         onConfirm={async (reason) => {
-          if (saving === "vat") await savePricingSetting("vat", { ...(s.vat ?? {}), rate_percent: Number(vat) }, reason);
+          if (saving === "vat") {
+            const mode = modeOf("display_mode");
+            await savePricingSetting("vat", { rate_percent: vat === null || vat === "" ? Number(s.vat?.rate_percent) : Number(vat),
+              display_mode: mode, audience_override: { individual: vatMode.individual ?? vatCfg.audience_override?.individual ?? mode,
+                employer: vatMode.employer ?? vatCfg.audience_override?.employer ?? mode } }, reason);
+          }
           else if (saving) await savePricingSetting("ai_credit_weights", Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Number(v)])), reason);
-          setWeights({}); setVat(null);
+          setWeights({}); setVat(null); setVatMode({});
           qc.invalidateQueries({ queryKey: ["admin", "pricing", "settings"] });
         }} />
     </StateBox>
@@ -295,7 +319,7 @@ function SettingsTab() {
 export default function PricingModule() {
   const isAr = useIsAr();
   const [tab, setTab] = useState<Tab>("plans");
-  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
+  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["packages", isAr ? "الإضافات والحزم والمخصصة" : "Add-ons, bundles, custom"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
   return (
     <section aria-labelledby="pr-h" className="space-y-4">
       <h2 id="pr-h" className="text-lg font-semibold">{isAr ? "الباقات والصلاحيات" : "Packages and entitlements"}</h2>
@@ -305,6 +329,7 @@ export default function PricingModule() {
         ))}
       </div>
       {tab === "plans" && <PlansTab />}
+      {tab === "packages" && <PackagesTab />}
       {tab === "grants" && <GrantsTab />}
       {tab === "promotions" && <PromotionsTab />}
       {tab === "settings" && <SettingsTab />}
