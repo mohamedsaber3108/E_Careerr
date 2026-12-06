@@ -175,3 +175,30 @@ def test_saved_and_recent_picks_are_left_out_and_builds_are_idempotent(user):
     assert [p.pk for p in daily_picks.build_for_user(user)] == [p.pk for p in first]
     tomorrow = timezone.localdate() + datetime.timedelta(days=1)
     assert daily_picks.build_for_user(user, tomorrow) == []  # b was picked within 14 days, a is saved
+
+
+# ── who may call it ─────────────────────────────────────────────────────
+
+def test_candidate_200_employer_403_anonymous_401_admin_allowed(user):
+    _flag()
+    _job("a", ["python"])
+    assert _client(user).get(URL).status_code == 200
+    employer = User.objects.create_user(email="dp-emp@example.test", password=None, role="employer")
+    CareerProfile.objects.create(user=employer, skills=["python"])
+    r = _client(employer).get(URL)
+    assert r.status_code == 403 and DailyPick.objects.filter(user=employer).count() == 0
+    assert APIClient().get(URL).status_code == 401
+    admin = User.objects.create_user(email="dp-adm@example.test", password=None, role="admin")
+    assert _client(admin).get(URL).status_code == 200
+    legacy = User.objects.create_user(email="dp-legacy@example.test", password=None, role="user")
+    assert _client(legacy).get(URL).status_code == 200
+
+
+def test_run_daily_skips_employers_and_staff(user):
+    _flag()
+    _job("a", ["python"])
+    for role in ("employer", "admin"):
+        other = User.objects.create_user(email=f"dp-{role}@example.test", password=None, role=role)
+        CareerProfile.objects.create(user=other, skills=["python"], open_to_remote=True)
+    assert daily_picks.run_daily() == 1
+    assert set(DailyPick.objects.values_list("user__role", flat=True)) == {"jobseeker"}
