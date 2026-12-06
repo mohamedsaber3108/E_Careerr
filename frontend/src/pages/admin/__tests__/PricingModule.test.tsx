@@ -128,4 +128,23 @@ describe("PricingModule", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(m.setFeatureSwitch).toHaveBeenCalledWith("f1", false, "incident 12"));
   });
+
+  it("a price can start on a later date; the dialog says the old price stays until then", async () => {
+    m.listPricingPlans.mockResolvedValue({ plans: [{ uuid: "p1", slug: "individual-pro", name_en: "Pro", name_ar: "برو", audience: "individual",
+      is_public: false, is_custom: false, company_id: null, is_active: true, features: {},
+      prices: [{ uuid: "x1", interval: "month", amount: 9900, currency: "EGP", version: 2, is_active: false, package: null, scheduled: true, valid_from: "2027-02-01T00:00:00Z" }] }] });
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: /Pro individual-pro/ }));
+    expect(await screen.findByText("approved, scheduled")).toBeInTheDocument();
+    expect(screen.getByText(/starts /)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("price in EGP"), { target: { value: "120" } });
+    fireEvent.change(screen.getByLabelText("effective from"), { target: { value: "2027-03-01T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Propose new price" }));
+    expect(await screen.findByText(/stays until a second person approves and then until the date/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "price list 2027" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(m.proposePrice).toHaveBeenCalled());
+    expect(m.proposePrice.mock.calls[0][1]).toMatchObject({ interval: "month", amount: 12000, reason: "price list 2027",
+      effective_at: new Date("2027-03-01T09:00").toISOString() });
+  });
 });

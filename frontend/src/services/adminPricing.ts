@@ -28,6 +28,10 @@ export interface PricingPrice {
   is_active: boolean;
   package: string | null;
   grandfather_existing?: boolean;
+  approved_at?: string | null;
+  /** Approved, switched on later: the old price still applies until valid_from. */
+  scheduled?: boolean;
+  valid_from?: string;
 }
 export interface PricingPlan {
   uuid: string;
@@ -67,7 +71,7 @@ export const patchPricingPlan = (uuid: string, body: Record<string, unknown>) =>
   apiRequest<Record<string, unknown>>(`${P}/plans/${uuid}/`, { method: "PATCH", body });
 export const saveMatrix = (uuid: string, values: Record<string, CellValue>, reason: string) =>
   apiRequest<{ plan: string }>(`${P}/plans/${uuid}/matrix/`, { method: "PUT", body: { values, reason } });
-export const proposePrice = (uuid: string, body: { interval: string; amount: number; package?: string; grandfather_existing?: boolean; reason: string }) =>
+export const proposePrice = (uuid: string, body: { interval: string; amount: number; package?: string; grandfather_existing?: boolean; effective_at?: string; reason: string }) =>
   apiRequest<{ price: PricingPrice; approval_id: number }>(`${P}/plans/${uuid}/prices/`, { method: "POST", body });
 export const listPricingGrants = () => apiRequest<{ grants: PricingGrant[] }>(`${P}/grants/`, { params: { live: 1 } });
 export const createPricingGrant = (body: Record<string, unknown>) =>

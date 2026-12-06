@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
+import { VatNote } from "@/components/pricing/VatNote";
 
 /** Body of a 402 `upgrade_required` answer (apps/payments/entitlements.py). */
 export interface UpgradeInfo {
@@ -16,6 +17,7 @@ export interface UpgradeInfo {
   used: number;
   upgrade_options: {
     plan: string;
+    audience?: "individual" | "employer";
     name_en: string;
     name_ar: string;
     value: number | boolean | string | null;
@@ -80,6 +82,9 @@ export function UpgradePrompt() {
                 </li>
               ))}
             </ul>
+            {info.upgrade_options.some((o) => o.prices.length > 0) && (
+              <div className="mt-2"><VatNote audience={info.upgrade_options[0].audience ?? "individual"} /></div>
+            )}
           </div>
         )}
         <DialogFooter>

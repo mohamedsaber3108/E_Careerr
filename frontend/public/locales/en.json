@@ -258,5 +258,10 @@
       "program_off": "Invitations are not open now.",
       "generic": "Could not use the code. Try again."
     }
+  },
+  "billingPrices": {
+    "currency": "Prices are shown in {{currency}}.",
+    "loadError": "Could not load the plans.",
+    "retry": "Try again"
   }
 }

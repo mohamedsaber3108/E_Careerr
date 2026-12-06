@@ -282,7 +282,7 @@ export default function Index() {
                 <p className="text-body-lg opacity-80 mb-7">
                   {isAuthenticated
                     ? (isAr ? "أنشئ تنبيهاً واحصل على إشعار فوري عند توفر وظيفة مناسبة." : "Create an alert and get notified the moment a matching role appears.")
-                    : (isAr ? "أنشئ حساباً مجانياً واحصل على وصول كامل للوظائف والتوصيات ومساعدك رشيد." : "Create a free account for full access to jobs, matches, and Rasheed — your AI coach.")}
+                    : (isAr ? "أنشئ حسابك وابدأ بالوظائف والتوصيات ومساعدك رشيد. تفاصيل كل باقة في صفحة الأسعار." : "Create your account and start with jobs, matches, and Rasheed — your AI coach. See the pricing page for what each plan includes.")}
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button asChild size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 press-feedback rounded-xl px-8 h-12 font-medium cta-glow">
