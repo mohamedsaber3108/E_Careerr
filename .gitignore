@@ -94,3 +94,6 @@ Thumbs.db
 
 # Controlled export files (kept outside the served media folder)
 backend/private_exports/
+
+# Private uploads (CVs, claim documents, evidence), outside the served media folder
+backend/private_media/

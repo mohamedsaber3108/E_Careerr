@@ -394,6 +394,11 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = config("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 MAX_UPLOAD_SIZE = config("MAX_UPLOAD_SIZE_MB", default=10, cast=int) * 1024 * 1024
 
+# Private uploads (CVs, application CV snapshots, company-claim documents, student evidence) live here, outside
+# MEDIA_ROOT, and nginx never serves this folder. apps/core/storage.py routes by folder prefix.
+PRIVATE_MEDIA_ROOT = config("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media"))
+DEFAULT_FILE_STORAGE = "apps.core.storage.PrivateRoutingStorage"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Admin URL ────────────────────────────────────────────────────────────────
