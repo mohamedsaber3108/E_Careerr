@@ -85,6 +85,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/users/me/notifications", "notification_center"),
         ("api/v1/core/github", "portfolio_analysis"),
         ("api/v1/core/portfolio", "portfolio_analysis"),
+        ("api/v1/core/contact", "marketing_site"),
         ("api/v1/payments/checkout", "billing_checkout"),
         ("api/v1/payments/mpgs", "billing_checkout"),
         ("api/v1/payments/orders", "billing_checkout"),

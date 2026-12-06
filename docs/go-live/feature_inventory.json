@@ -823,7 +823,9 @@
     "/contact",
     "*"
    ],
-   "api": []
+   "api": [
+    "api/v1/core/contact"
+   ]
   },
   {
    "key": "platform_plumbing",
