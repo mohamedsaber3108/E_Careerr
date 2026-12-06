@@ -27,7 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   "system-health": Activity, switches: ToggleLeft, roles: ShieldCheck, ai: KeyRound, "rashid-kb": Bot,
   "rashid-rules": Bot, pricing: CreditCard, exports: Upload, analytics: BarChart3, sources: Database,
   cms: FileText, jobs: Briefcase, media: Image, audit: ShieldCheck, redirects: Link2,
-  "companies-legacy": Building2, "packages-legacy": CreditCard,
+  "rashid-usage": Bot, "notification-center": Bell, "settings-hub": ToggleLeft, "companies-legacy": Building2, "packages-legacy": CreditCard,
 };
 
 /** Admin console shell (spec 01 task 5): sidebar, Ctrl/Cmd+K palette, environment badge, alerts, approvals. */
@@ -97,7 +97,9 @@ export default function AdminConsole() {
 
   if (me.isLoading) return <div className="p-8"><StateBox loading error={null}><></></StateBox></div>;
   if (me.error) return <div className="p-8"><StateBox loading={false} error={me.error}><></></StateBox></div>;
-  if (!module && visible[0]) return <Navigate to={`/admin/console/${visible[0].id}`} replace />;
+  // The home screen (Overview with the live tiles) is the landing page when the staff member may open it.
+  const landing = visible.find((m) => m.id === "overview") ?? visible[0];
+  if (!module && landing) return <Navigate to={`/admin/console/${landing.id}`} replace />;
 
   const envClass = me.data?.environment === "production" ? "bg-destructive text-destructive-foreground" : "bg-warning text-warning-foreground";
 

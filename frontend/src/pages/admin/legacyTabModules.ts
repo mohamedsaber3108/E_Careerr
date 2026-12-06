@@ -46,6 +46,18 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/plans/", load: () => import("./modules/LegacyPackagesModule"),
   },
   {
+    id: "rashid-usage", labelEn: "Rashid usage", labelAr: "استخدام رشيد", permission: "reports.view",
+    healthPath: "/admin-api/rashid/stats/", load: () => import("./modules/LegacyRashidModule"),
+  },
+  {
+    id: "notification-center", labelEn: "User notifications", labelAr: "إشعارات المستخدمين", permission: "reports.view",
+    healthPath: "/admin-api/notifications/stats/", load: () => import("./modules/LegacyNotificationCenterModule"),
+  },
+  {
+    id: "settings-hub", labelEn: "Settings", labelAr: "الإعدادات", permission: "system.flags",
+    healthPath: "/admin-api/me/", load: () => import("./modules/SettingsHubModule"),
+  },
+  {
     id: "verification", labelEn: "Verification", labelAr: "التحقق", permission: "jobs.moderate",
     healthPath: "/admin-api/me/", load: () => import("./modules/VerificationModule"),
   },

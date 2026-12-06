@@ -91,6 +91,7 @@ from apps.core import admin_api_saved_views as saved_api
 from apps.core import admin_api_redirects as redirects_api
 from apps.core import admin_api_denies as denies_api
 from apps.core import admin_api_preferences as prefs_api
+from apps.core import admin_api_home as home_api
 from apps.jobs.admin_bulk import BulkModerateView
 
 urlpatterns = [
@@ -192,6 +193,7 @@ urlpatterns = [
     path("roles/denies/", denies_api.DenyListCreateView.as_view(), name="admin-permission-denies"),
     path("roles/denies/<int:deny_id>/", denies_api.DenyDetailView.as_view(), name="admin-permission-deny"),
     path("me/preferences/", prefs_api.PreferencesView.as_view(), name="admin-me-preferences"),
+    path("home/", home_api.HomeTilesView.as_view(), name="admin-home-tiles"),
     # P01: redirect manager
     path("redirects/", redirects_api.RedirectListCreateView.as_view(), name="admin-redirects"),
     path("redirects/<uuid:redirect_uuid>/", redirects_api.RedirectDetailView.as_view(), name="admin-redirect"),
