@@ -20,6 +20,7 @@ from django.db import transaction
 
 from apps.core.models import FeatureFlag, SubscriptionPlan
 from apps.payments import catalogue_suggested as suggested
+from apps.payments import catalogue_switches
 from apps.payments.catalogue_labels import LABELS_AR, NEW_FEATURES, PLANNED_NOTES
 from apps.payments.models import AddonSpec, Bundle, BundleItem, Feature, Package, Plan, PlanFeature, PlanPrice, PricingSetting, Promotion
 
@@ -54,6 +55,7 @@ class Command(BaseCommand):
             for slug, spec in (data.get("plans") or {}).items():
                 self._plan(slug, spec, features, force, stats)
             suggested.ensure_urgent_badge(Feature)
+            catalogue_switches.ensure_all(Feature)
             stats["cells"] += suggested.apply_suggested(Plan, Feature, PlanFeature)
             stats["addons"] = suggested.ensure_addons(Package, AddonSpec)
             self._settings(data, force)

@@ -23,7 +23,7 @@ from apps.core import approvals, rbac
 from apps.core.models import FeatureFlag
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
-from . import entitlements as ent
+from . import catalogue_switches, entitlements as ent
 from .catalogue_suggested import ADMIN_SOURCE
 from .models import (Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
@@ -114,7 +114,11 @@ class FeatureListCreateView(APIView):
         return _perms(self.request)
 
     def get(self, request):
-        return _ok({"features": [_feature_row(f) for f in Feature.objects.all()],
+        switches = dict(FeatureFlag.objects.filter(key__in=list(Feature.objects.values_list("key", flat=True)))
+                        .values_list("key", "is_enabled"))
+        # a feature with no switch row counts as on
+        return _ok({"features": [_feature_row(f) | {"switch_enabled": switches.get(f.key, True)}
+                                 for f in Feature.objects.all()],
                     "enforced": ent.enforced()})
 
     def post(self, request):
@@ -133,6 +137,7 @@ class FeatureListCreateView(APIView):
                     key=key, type=ftype, period=body.get("period") or "none", audience=body.get("audience") or "both",
                     enum_values=body.get("enum_values") or [], label_en=label_en,
                     label_ar=str(body.get("label_ar") or ""), description=str(body.get("description") or ""))
+                catalogue_switches.ensure_switch(f)
                 _audited(request=request, action="pricing.feature.create", target=f"feature:{key}",
                          result="allowed", status_code=201, reason=reason, before=None, after=_feature_row(f))
         except _Bad as e:
@@ -170,6 +175,37 @@ class FeatureDetailView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(_feature_row(f))
+
+
+class FeatureSwitchView(APIView):
+    """POST {enabled: bool, reason}: the kill switch of one feature. Off blocks it for everyone, grants included."""
+
+    def get_permissions(self):
+        return _perms(self.request)
+
+    def post(self, request, uuid):
+        body = _body(request)
+        try:
+            reason = _reason(body)
+            if not isinstance(body.get("enabled"), bool):
+                raise _Bad("enabled: true or false.", "bad_switch", "enabled")
+            with transaction.atomic():
+                f = Feature.objects.filter(uuid=uuid).first()
+                if f is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                flag = catalogue_switches.ensure_switch(f)
+                flag = FeatureFlag.objects.select_for_update().get(pk=flag.pk)
+                before = {"enabled": flag.is_enabled}
+                flag.is_enabled = body["enabled"]
+                flag.save()
+                _audited(request=request, action="pricing.feature.switch", target=f"feature:{f.key}",
+                         result="allowed", status_code=200, reason=reason, before=before,
+                         after={"enabled": flag.is_enabled})
+        except _Bad as e:
+            return _bad(e)
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({"key": f.key, "enabled": flag.is_enabled})
 
 
 class PlanListCreateView(APIView):

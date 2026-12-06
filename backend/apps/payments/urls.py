@@ -43,6 +43,8 @@ urlpatterns = [
     # Spec 07: pricing catalogue, matrix, prices, grants (pricing.manage)
     path("admin/pricing/features/", admin_pricing.FeatureListCreateView.as_view(), name="pricing-features"),
     path("admin/pricing/features/<uuid:uuid>/", admin_pricing.FeatureDetailView.as_view(), name="pricing-feature"),
+    path("admin/pricing/features/<uuid:uuid>/switch/", admin_pricing.FeatureSwitchView.as_view(),
+         name="pricing-feature-switch"),
     path("admin/pricing/plans/", admin_pricing.PlanListCreateView.as_view(), name="pricing-plans"),
     path("admin/pricing/plans/<uuid:uuid>/", admin_pricing.PlanDetailView.as_view(), name="pricing-plan"),
     path("admin/pricing/plans/<uuid:uuid>/matrix/", admin_pricing.PlanMatrixView.as_view(), name="pricing-matrix"),
