@@ -60,9 +60,9 @@ def test_second_admin_approval_runs_the_change_and_verifies_from_db():
     run_admin_tool(a.pk, "propose_pause_source", {"source": str(src.pk)})
     req = ApprovalRequest.objects.get()
     with pytest.raises(approvals.ApprovalError) as e:
-        approvals.decide(approval_id=req.pk, approver=a, approve=True)
+        approvals.decide(approval_id=req.pk, approver=a, approve=True, note="checked")
     assert e.value.code == "self_approval_blocked"
-    done = approvals.decide(approval_id=req.pk, approver=b, approve=True)
+    done = approvals.decide(approval_id=req.pk, approver=b, approve=True, note="checked")
     src.refresh_from_db()
     assert done.status == "executed" and src.is_active is False
     assert done.result["verified_from_db"] is True

@@ -80,10 +80,27 @@ def generate_summary(job: Job, language: str) -> JobAISummary | None:
     text = (response.content or "").strip()[:MAX_SUMMARY_CHARS]
     if not text:
         return None
-    row, _ = JobAISummary.objects.get_or_create(
+    row, created = JobAISummary.objects.get_or_create(
         job=job, language=language, defaults={"summary": text, "model_id": (response.model or "")[:100]},
     )
+    if created:
+        # P01 "Admin AI operator" rule: the text is a draft until a staff member approves it in the approvals queue.
+        from apps.core import ai_drafts
+
+        ai_drafts.request_summary_publish(row)
     return row
+
+
+def get_published(job: Job, language: str) -> JobAISummary | None:
+    """The summary visitors may see: approved by staff (or approval switched off), else None."""
+    row = get_cached(job, language)
+    if row is None:
+        return None
+    from apps.core import ai_drafts
+
+    if not ai_drafts.approval_required() or ai_drafts.is_summary_published(row.pk):
+        return row
+    return None
 
 
 def queue_summary(job: Job, language: str) -> bool:

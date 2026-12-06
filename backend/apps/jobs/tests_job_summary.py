@@ -83,9 +83,14 @@ def _get(slug, lang="en"):
 
 def test_detail_returns_cached_summary_labelled_as_ai_only_when_flag_is_on():
     job = _job(slug="sum-api")
-    JobAISummary.objects.create(job=job, language="en", summary="- Build APIs")
+    row = JobAISummary.objects.create(job=job, language="en", summary="- Build APIs")
     assert _get("sum-api")["ai_summary"] is None  # flag off
     FeatureFlag.objects.update_or_create(key="new_job_page", defaults={"label": "New job page", "is_enabled": True})
+    assert _get("sum-api")["ai_summary"] is None  # P01: a draft stays hidden until staff approve it
+    from django.utils import timezone
+    from apps.core.models import ApprovalRequest
+    ApprovalRequest.objects.create(action="job_summary.publish", summary="x", status="executed",
+                                   payload={"summary_id": row.pk}, expires_at=timezone.now())
     body = _get("sum-api")
     assert body["ai_summary"]["text"] == "- Build APIs"
     assert body["ai_summary"]["is_ai"] is True

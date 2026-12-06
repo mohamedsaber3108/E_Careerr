@@ -28,6 +28,7 @@ FLAGS = [
     ("billing_renewal_grace", "Billing renewal grace", "Grace period handling for failed renewals", "payments", False),
     ("scraper_auto_pause", "Scraper auto-pause", "Pause unhealthy sources automatically", "ingestion", False),
     ("admin_home_tiles", "Admin home tiles", "Live count tiles on the console home screen", "admin", True),
+    ("ai_content_approval", "AI content approval", "Job summaries written by AI show to visitors only after staff approve them", "ai", True),
     ("data_retention", "Data retention", "Daily job that enforces the data retention rules", "privacy", False),
     ("daily_picks", "Daily picks", "Daily job picks for candidates", "growth", False),
     ("issue_center", "Issue center", "Issue list and tracking in the admin", "admin", False),

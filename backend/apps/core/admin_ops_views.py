@@ -41,8 +41,22 @@ class IsStaff(BasePermission):
         return bool(rbac.user_roles(request.user))
 
 
+def _preview(a: ApprovalRequest, spec) -> dict | None:
+    """What the approver is about to publish. Only AI drafts carry one; a missing source never breaks the list."""
+    if spec is None or not spec.ai_draft:
+        return None
+    if spec.preview is not None:
+        try:
+            return spec.preview(a)
+        except Exception:
+            return {"kind": "unavailable"}
+    return {"kind": "fields", "fields": {k: str(v)[:500] for k, v in (a.payload or {}).items()}}
+
+
 def _approval_row(a: ApprovalRequest) -> dict:
+    spec = approvals.ACTIONS.get(a.action)
     return {
+        "ai_draft": bool(spec and spec.ai_draft), "preview": _preview(a, spec),
         "id": a.pk, "action": a.action, "summary": a.summary, "risk": a.risk, "status": a.status,
         "requested_by": a.requested_by.email if a.requested_by_id else "",
         "decided_by": a.decided_by.email if a.decided_by_id else "",
@@ -96,7 +110,8 @@ class ApprovalDecideView(APIView):
         except AuditWriteFailed:
             return _audit_down()
         except approvals.ApprovalError as e:
-            http = {"not_found": 404, "self_approval_blocked": 403, "not_allowed": 403}.get(e.code, 409)
+            http = {"not_found": 404, "self_approval_blocked": 403, "not_allowed": 403,
+                    "reason_required": 400}.get(e.code, 409)
             return _fail(str(e), e.code, http)
         return _ok(_approval_row(req))
 
