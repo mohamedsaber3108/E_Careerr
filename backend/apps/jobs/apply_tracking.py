@@ -128,9 +128,34 @@ def confirm_click(user, host: str, click_id: int | None = None) -> dict | None:
         created = bool(rec["created"])
         app = JobApplication.objects.get(pk=rec["application_id"])
         responses = dict(app.custom_form_responses or {})
-        responses.update({"confirmed_by": CONFIRMED_BY, "confirmed_at": timezone.now().isoformat()})
+        responses.update({"confirmed_by": CONFIRMED_BY, "source": CONFIRMED_BY, "confirmed_at": timezone.now().isoformat()})
         app.custom_form_responses = responses
         app.save(update_fields=["custom_form_responses"])
         ApplyClick.objects.filter(pk=click.pk).update(outcome="finished")
     return {"click_id": click.pk, "job_slug": click.job.slug, "confirmed": True, "already": already,
             "application_recorded": created}
+
+
+PENDING_DAYS = 30
+
+
+def pending_clicks(user, limit: int = 20) -> list[ApplyClick]:
+    """Apply clicks the user has not answered and that have no application yet ("Did you apply?").
+
+    One row per job (the newest click). Clicks the user answered, and jobs that already have an application
+    (including one the extension confirmed), are left out.
+    """
+    since = timezone.now() - timedelta(days=PENDING_DAYS)
+    rows = (ApplyClick.objects.select_related("job", "job__company")
+            .filter(user=user, outcome="", clicked_at__gte=since)
+            .exclude(job__applications__user=user)
+            .order_by("-clicked_at"))
+    seen, out = set(), []
+    for click in rows:
+        if click.job_id in seen:
+            continue
+        seen.add(click.job_id)
+        out.append(click)
+        if len(out) >= limit:
+            break
+    return out

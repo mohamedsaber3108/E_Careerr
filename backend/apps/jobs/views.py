@@ -802,6 +802,25 @@ class JobApplyFollowupView(APIView):
         return Response({"success": True, "data": result, "message": "", "errors": None})
 
 
+class ApplyClickPendingView(APIView):
+    """GET /api/v1/jobs/apply-clicks/pending/: jobs the user opened Apply on but never answered ("Did you apply?").
+
+    The answer goes to POST /jobs/<slug>/apply-followup/ {click_id, finished}.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.jobs.apply_tracking import pending_clicks
+
+        rows = [
+            {"click_id": c.pk, "clicked_at": c.clicked_at.isoformat(), "channel": c.channel,
+             "job": {"slug": c.job.slug, "title": c.job.title, "company_name": c.job.company.name}}
+            for c in pending_clicks(request.user)
+        ]
+        return Response({"success": True, "data": rows, "message": "", "errors": None})
+
+
 class ExtensionConfirmThrottle(UserRateThrottle):
     """30 confirmations an hour per user: a real person finishes only a few applications."""
 

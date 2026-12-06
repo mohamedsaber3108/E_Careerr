@@ -104,3 +104,71 @@ def test_rate_limited():
     _, _, _, c = _setup("rate@example.com")
     codes = [c.post(URL, {"host": "x.example"}, format="json").status_code for _ in range(32)]
     assert codes[:30] == [404] * 30 and codes[30] == 429
+
+
+# ── tracked automatically, and "Did you apply?" for clicks nobody confirmed ──────────────────────
+
+PENDING = "/api/v1/jobs/apply-clicks/pending/"
+
+
+def _seeker(email):
+    user = User.objects.create_user(email=email, password="pw-12345-Ok")
+    c = APIClient()
+    c.force_authenticate(user)
+    return user, c
+
+
+def test_confirm_creates_one_applied_application_with_source_extension_and_lists_it():
+    user, job, click, c = _setup("track@example.com")
+    c.post(URL, {"host": HOST}, format="json")
+    c.post(URL, {"host": HOST}, format="json")
+    app = JobApplication.objects.get(user=user, job=job)
+    assert app.status == "applied" and app.custom_form_responses["source"] == "extension"
+    seeker = APIClient()
+    seeker.force_authenticate(user)
+    body = seeker.get("/api/v1/users/me/applications/").json()
+    rows = body["data"]["results"] if "data" in body else body["results"]
+    assert len(rows) == 1 and rows[0]["status"] == "applied"
+    assert rows[0]["custom_form_responses"]["confirmed_by"] == "extension"
+
+
+def test_click_without_confirm_is_pending_and_yes_creates_one_application():
+    user, job, click, _ = _setup("pend@example.com")
+    c = APIClient()
+    c.force_authenticate(user)
+    rows = c.get(PENDING).json()["data"]
+    assert [r["click_id"] for r in rows] == [click.pk] and rows[0]["job"]["slug"] == job.slug
+    url = f"/api/v1/jobs/{job.slug}/apply-followup/"
+    assert c.post(url, {"click_id": click.pk, "finished": True}, format="json").status_code == 200
+    c.post(url, {"click_id": click.pk, "finished": True}, format="json")
+    assert JobApplication.objects.filter(user=user, job=job, status="applied").count() == 1
+    assert c.get(PENDING).json()["data"] == []
+
+
+def test_no_answer_removes_it_from_pending_without_an_application():
+    user, job, click, _ = _setup("pendno@example.com")
+    c = APIClient()
+    c.force_authenticate(user)
+    c.post(f"/api/v1/jobs/{job.slug}/apply-followup/", {"click_id": click.pk, "finished": False}, format="json")
+    assert c.get(PENDING).json()["data"] == []
+    assert not JobApplication.objects.filter(user=user, job=job).exists()
+
+
+def test_confirmed_click_is_not_pending_and_other_users_clicks_are_hidden():
+    user, job, click, ext = _setup("pendconf@example.com")
+    ext.post(URL, {"host": HOST}, format="json")
+    c = APIClient()
+    c.force_authenticate(user)
+    assert c.get(PENDING).json()["data"] == []
+    other, oc = _seeker("nobody@example.com")
+    assert oc.get(PENDING).json()["data"] == []
+    assert APIClient().get(PENDING).status_code in (401, 403)
+
+
+def test_two_clicks_on_one_job_show_one_pending_row():
+    user, job, click, _ = _setup("pend2@example.com")
+    ApplyClick.objects.filter(pk=click.pk).update(clicked_at=click.clicked_at - datetime.timedelta(hours=5))
+    ApplyClick.objects.create(user=user, job=job, channel="external")
+    c = APIClient()
+    c.force_authenticate(user)
+    assert len(c.get(PENDING).json()["data"]) == 1
