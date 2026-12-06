@@ -19,7 +19,7 @@ from .serializers_onboarding import (
 
 
 @api_view(['GET', 'PATCH'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("career_report")])
 def onboarding_progress(request):
     """
     GET: Retrieve user's onboarding progress
@@ -62,7 +62,7 @@ WizardEnabled = FeatureEnabled(onboarding_service.WIZARD_FLAG, default=False)
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, WizardEnabled])
+@permission_classes([IsAuthenticated, WizardEnabled, FeatureEnabled("career_report")])
 def onboarding_wizard_state(request):
     """GET /api/v1/career/onboarding/wizard/ - CV status, parsed skills, saved goals, steps done."""
     progress, _ = OnboardingProgress.objects.get_or_create(user=request.user)
@@ -70,7 +70,7 @@ def onboarding_wizard_state(request):
 
 
 @api_view(['PUT'])
-@permission_classes([IsAuthenticated, WizardEnabled])
+@permission_classes([IsAuthenticated, WizardEnabled, FeatureEnabled("career_report")])
 def onboarding_wizard_goals(request):
     """PUT /api/v1/career/onboarding/goals/ - save goals and optional portfolio link."""
     serializer = OnboardingGoalsSerializer(data=request.data)
@@ -84,7 +84,7 @@ def onboarding_wizard_goals(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, WizardEnabled, RequiresMinLevel("career_report", "basic")])
+@permission_classes([IsAuthenticated, WizardEnabled, RequiresMinLevel("career_report", "basic"), FeatureEnabled("career_report")])
 def onboarding_report(request):
     """GET /api/v1/career/onboarding/report/ - strengths, gaps and up to 10 direct-apply jobs."""
     return Response({'success': True, 'data': onboarding_service.build_report(request.user)})

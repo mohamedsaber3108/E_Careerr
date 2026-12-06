@@ -6,6 +6,7 @@ Semantic search, similar jobs, and hybrid search endpoints.
 
 import logging
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -27,7 +28,7 @@ class SemanticSearchView(APIView):
     Powered by Cohere Embed v3 + pgvector.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     @extend_schema(
         parameters=[
@@ -137,7 +138,7 @@ class SimilarJobsView(APIView):
     Find jobs similar to a specific job using vector similarity.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     @extend_schema(
         parameters=[
@@ -217,7 +218,7 @@ class HybridSearchView(APIView):
     Uses Reciprocal Rank Fusion (RRF) to merge results.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     @extend_schema(
         parameters=[
@@ -351,7 +352,7 @@ class VectorHealthView(APIView):
     Check health of vector search components.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     def get(self, request, *args, **kwargs):
         """Check health of vector and embedding services."""

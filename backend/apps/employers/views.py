@@ -70,7 +70,7 @@ class EmployerRegistrationView(generics.CreateAPIView):
     POST /api/v1/employer/register/
     """
     serializer_class = EmployerRegistrationSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("employer_branding")]
     
     def perform_create(self, serializer):
         from apps.jobs.models import Company
@@ -146,8 +146,8 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
         # (create/update/request_verification etc.), which do need a real
         # employer role/profile already in place.
         if self.action == "list":
-            return [IsAuthenticated()]
-        perms = [IsAuthenticated(), IsEmployer()]
+            return [IsAuthenticated(), FeatureEnabled("employer_branding")()]
+        perms = [IsAuthenticated(), IsEmployer(), FeatureEnabled("employer_branding")()]
         if self.action in _PROFILE_ACTION_LEVELS:
             perms.append(RequiresMinLevel(*_PROFILE_ACTION_LEVELS[self.action])())
         return perms
@@ -492,8 +492,8 @@ class JobPostingViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if getattr(self, 'action', None) in self._WRITE_ACTIONS:
-            return [IsAuthenticated(), IsVerifiedEmployer(), CanPostJobs()]
-        return [IsAuthenticated(), IsVerifiedEmployer()]
+            return [IsAuthenticated(), IsVerifiedEmployer(), CanPostJobs(), FeatureEnabled("job_posts_active")()]
+        return [IsAuthenticated(), IsVerifiedEmployer(), FeatureEnabled("job_posts_active")()]
 
     def get_queryset(self):
         return JobPosting.objects.filter(
@@ -706,8 +706,8 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if getattr(self, 'action', None) in self._WRITE_ACTIONS:
-            return [IsAuthenticated(), IsVerifiedEmployer(), CanViewApplicants()]
-        return [IsAuthenticated(), IsVerifiedEmployer()]
+            return [IsAuthenticated(), IsVerifiedEmployer(), CanViewApplicants(), FeatureEnabled("job_posts_active")()]
+        return [IsAuthenticated(), IsVerifiedEmployer(), FeatureEnabled("job_posts_active")()]
 
     def get_queryset(self):
         employer = self.request.user.employer_profile
@@ -829,7 +829,7 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([AllowAny, FeatureEnabled("employer_branding")])
 def company_search(request):
     """
     Search for companies.
@@ -890,7 +890,7 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
     POST /api/v1/employer/rankings/rank/ - Rank candidates for a job
     PUT /api/v1/employer/rankings/{id}/ - Update ranking status
     """
-    permission_classes = [IsAuthenticated, IsVerifiedEmployer]
+    permission_classes = [IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("ai_ranking")]
     
     def get_queryset(self):
         return CandidateRanking.objects.filter(
@@ -973,7 +973,7 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
     GET /api/v1/employer/talent-discoveries/ - List discoveries
     POST /api/v1/employer/talent-discoveries/ - Create discovery
     """
-    permission_classes = [IsAuthenticated, IsVerifiedEmployer]
+    permission_classes = [IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("candidate_search")]
     
     def get_queryset(self):
         from apps.career.models import CareerProfile
@@ -1020,7 +1020,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
     update: PUT /api/v1/employer/talent-pools/{id}/
     destroy: DELETE /api/v1/employer/talent-pools/{id}/
     """
-    permission_classes = [IsAuthenticated, IsVerifiedEmployer]
+    permission_classes = [IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("talent_pools")]
 
     def get_queryset(self):
         # NOTE: previously this annotated candidate_count=Count('candidates'),
@@ -1151,7 +1151,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, IsVerifiedEmployer])
+@permission_classes([IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("ai_ranking")])
 def ats_gap_analysis(request, posting_id):
     """
     Analyze a job posting for ATS quality gaps.
@@ -1179,8 +1179,8 @@ class EmployerTeamViewSet(viewsets.ViewSet):
         # (their only membership is pending, so IsEmployer would wrongly block
         # them). The action itself verifies a real pending invite exists.
         if getattr(self, 'action', None) == 'accept':
-            return [IsAuthenticated()]
-        return [IsAuthenticated(), IsEmployer()]
+            return [IsAuthenticated(), FeatureEnabled("seats")()]
+        return [IsAuthenticated(), IsEmployer(), FeatureEnabled("seats")()]
 
     def _get_company(self, user):
         if hasattr(user, 'employer_profile'):
@@ -1343,7 +1343,7 @@ class EmployerTeamViewSet(viewsets.ViewSet):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("employer_branding")])
 def create_company(request):
     """Create a NEW company and make the caller its owner (Sections 15-16).
 
@@ -1413,7 +1413,7 @@ def create_company(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, IsEmployer])
+@permission_classes([IsAuthenticated, IsEmployer, FeatureEnabled("job_posts_active")])
 def insider_connections(request, company_id):
     """GET /api/v1/employer/connections/{company_id}/ — find people at a company.
     Employer-gated: this is a hiring/sourcing capability, not a job-seeker one."""

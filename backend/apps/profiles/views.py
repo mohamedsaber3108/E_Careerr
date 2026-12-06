@@ -351,7 +351,7 @@ def get_job_recommendations(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("match_score")])
 def get_job_match_breakdown(request, job_id):
     """GET /api/jobs/{job_id}/match-breakdown/"""
     try:
@@ -367,7 +367,7 @@ def get_job_match_breakdown(request, job_id):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("semantic_search")])
 def get_similar_jobs(request, job_id):
     """GET /api/jobs/{job_id}/similar/"""
     try:

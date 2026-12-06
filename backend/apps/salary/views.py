@@ -6,6 +6,7 @@ This module contains Django REST Framework views for salary data, market rates, 
 
 import logging
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -27,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("salary_insights")])
 def get_salary_benchmark(request):
     """
     Get salary benchmark for the authenticated user.
@@ -147,7 +148,7 @@ def get_salary_benchmark(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full")])
+@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full"), FeatureEnabled("salary_insights")])
 def get_market_rates(request):
     """
     Get market rates for a specific role/location/experience combination.
@@ -191,7 +192,7 @@ def get_market_rates(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full")])
+@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full"), FeatureEnabled("salary_insights")])
 def get_salary_insights(request):
     """
     Get salary insights for the authenticated user.
@@ -213,7 +214,7 @@ def get_salary_insights(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full")])
+@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full"), FeatureEnabled("salary_insights")])
 def get_salary_alerts(request):
     """
     Get salary alerts for the authenticated user.
@@ -235,7 +236,7 @@ def get_salary_alerts(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("salary_insights")])
 def mark_alert_as_read(request, alert_id):
     """
     Mark a salary alert as read.

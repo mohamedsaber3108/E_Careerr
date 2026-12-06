@@ -7,6 +7,12 @@ import dj_database_url
 
 DEBUG = False
 
+# ── Required environment (names only in the error), and no test doubles, before anything else loads ──
+from apps.core import startup_checks as _startup_checks  # noqa: E402
+
+_startup_checks.assert_required_env_in_production()
+_startup_checks.assert_no_mock_providers_in_production_env()
+
 # Staff sign in with TOTP in production (spec 01 task 2). Break-glass: set
 # ADMIN_MFA_REQUIRED=false in the server env, then restart.
 ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=True, cast=bool)

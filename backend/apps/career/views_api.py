@@ -64,7 +64,7 @@ def _err(message="An error occurred.", errors=None, status_code=status.HTTP_400_
 class CareerProfileDetailView(APIView):
     """GET / POST / PATCH the authenticated user's career profile."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_report")]
 
     def get(self, request):
         profile, _ = CareerProfile.objects.get_or_create(user=request.user)
@@ -100,7 +100,7 @@ class CareerProfileDetailView(APIView):
 class ProfileCompletenessView(APIView):
     """GET / POST profile completeness (get-or-creates profile first)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_report")]
 
     def _compute(self, request):
         profile, _ = CareerProfile.objects.get_or_create(user=request.user)
@@ -127,7 +127,7 @@ class ProfileCompletenessView(APIView):
 class UserSkillListView(APIView):
     """GET / POST / PATCH / DELETE user skills (identified by skill_name)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("skills_explorer")]
 
     def get(self, request):
         skills = CareerUserSkill.objects.filter(user=request.user)
@@ -261,7 +261,7 @@ _TALENT_DEFAULTS = {
 class TalentScoreDetailView(APIView):
     """GET talent score for the current user."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("talent_score")]
 
     def get(self, request):
         ts, created = TalentScore.objects.get_or_create(
@@ -282,7 +282,7 @@ class TalentScoreDetailView(APIView):
 class TalentScoreBreakdownView(APIView):
     """GET dimension breakdown for the current user."""
 
-    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full")]
+    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full"), FeatureEnabled("talent_score")]
 
     def get(self, request):
         ts, _ = TalentScore.objects.get_or_create(
@@ -455,7 +455,7 @@ class GoalCompleteMilestoneView(APIView):
 class CareerBrainDetailView(APIView):
     """GET / PATCH career brain with envelope."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_brain")]
 
     def get(self, request):
         brain, _ = CareerBrain.objects.get_or_create(user=request.user)

@@ -120,6 +120,10 @@ app.conf.beat_schedule = {
         'task': 'apps.accounts.tasks_gdpr.cleanup_expired_exports',
         'schedule': crontab(hour=4, minute=15),  # 4:15 AM daily
     },
+    'enforce-data-retention': {
+        'task': 'apps.accounts.tasks_gdpr.enforce_data_retention',
+        'schedule': crontab(hour=4, minute=45),  # daily; does nothing while the data_retention switch is OFF
+    },
     # Intelligence Layer tasks
     'detect-skill-trends': {
         'task': 'intelligence.detect_skill_trends',

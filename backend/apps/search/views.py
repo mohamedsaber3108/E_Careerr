@@ -37,7 +37,7 @@ class JobSearchView(APIView):
     - Autocomplete support
     """
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("job_search")]
     
     def get(self, request, *args, **kwargs):
         """
@@ -203,7 +203,7 @@ class SimilarJobsView(APIView):
     Get jobs similar to a specific job.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("semantic_search")]
     
     def get(self, request, job_uuid, *args, **kwargs):
         """
@@ -281,7 +281,7 @@ class JobAutocompleteView(APIView):
     Get autocomplete suggestions for job titles and company names.
     """
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("job_search")]
     
     def get(self, request, *args, **kwargs):
         """
@@ -349,7 +349,7 @@ class JobFacetsView(APIView):
     Get facet values for filtering.
     """
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("job_search")]
     
     def get(self, request, *args, **kwargs):
         """

@@ -66,6 +66,8 @@ class InterviewViewSet(viewsets.ModelViewSet):
         action_name = getattr(self, "action", None)
         if action_name in self.VOICE_ACTIONS:
             perms.append(FeatureEnabled("voice")())
+        else:
+            perms.append(FeatureEnabled("interview_practice_text")())
         if action_name == "start":
             perms.append(RequiresFeatureFor(self._start_specs)())
         elif action_name == "voice_answer":
@@ -505,7 +507,7 @@ class InterviewViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("interview_practice_text")])
 def get_interview_stats(request):
     """
     Get interview statistics for the user.
@@ -544,7 +546,7 @@ def get_interview_stats(request):
 # ── Coding Interview endpoints ──
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, RequiresFeature("coding_practice", cost=1)])
+@permission_classes([IsAuthenticated, RequiresFeature("coding_practice", cost=1), FeatureEnabled("coding_practice")])
 def generate_coding_problem(request):
     """Generate a coding interview problem."""
     from .coding_service import CodingInterviewService
@@ -564,7 +566,7 @@ def generate_coding_problem(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("coding_practice")])
 def execute_coding_solution(request):
     """Execute user code and return results."""
     from .coding_service import CodingInterviewService
@@ -598,7 +600,7 @@ def execute_coding_solution(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("coding_practice")])
 def evaluate_coding_solution(request):
     """Evaluate a coding solution with AI feedback."""
     from .coding_service import CodingInterviewService

@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from apps.core import go_live_rules
+
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_DIR.parent
 INVENTORY_PATH = REPO_ROOT / "docs" / "go-live" / "feature_inventory.json"
@@ -124,29 +126,46 @@ def owner_of_list(inv: dict, kind: str, value: str) -> str | None:
     return None
 
 
-def unmapped_api_routes(inv: dict) -> list[str]:
-    return [r for r in live_api_routes() if map_value(inv, "api", r) is None]
+# The mapping itself lives in go_live_rules.py (one file). The inventory argument is kept for callers but the
+# rules decide: the registry test and the go_live_inventory command therefore always agree.
 
 
-def unmapped_frontend_routes(inv: dict) -> list[str]:
-    return [r for r in frontend_routes() if map_value(inv, "frontend", r) is None]
+def unmapped_api_routes(inv: dict | None = None) -> list[str]:
+    return [r for r in live_api_routes() if go_live_rules.map_surface("api", r) is None]
 
 
-def unmapped_beat_tasks(inv: dict) -> list[str]:
-    return [t for t in beat_tasks() if owner_of_list(inv, "beat", t) is None]
+def unmapped_frontend_routes(inv: dict | None = None) -> list[str]:
+    return [r for r in frontend_routes() if go_live_rules.map_surface("frontend", r) is None]
 
 
-def unmapped_notification_types(inv: dict) -> list[str]:
-    return [t for t in notification_types() if owner_of_list(inv, "notifications", t) is None]
+def unmapped_beat_tasks(inv: dict | None = None) -> list[str]:
+    return [t for t in beat_tasks() if go_live_rules.map_surface("beat", t) is None]
 
 
-def unmapped_ai_tasks(inv: dict) -> list[str]:
-    infra = set(inv.get("ai_tasks_infra", []))
-    return [t for t in ai_task_names() if t not in infra and owner_of_list(inv, "ai_tasks", t) is None]
+def unmapped_notification_types(inv: dict | None = None) -> list[str]:
+    return [t for t in notification_types() if go_live_rules.map_surface("notifications", t) is None]
 
 
-def unmapped_extension_files(inv: dict) -> list[str]:
-    return [f for f in extension_files() if owner_of_list(inv, "extension", f) is None]
+def unmapped_ai_tasks(inv: dict | None = None) -> list[str]:
+    infra = set(go_live_rules.INFRA_AI_TASKS)
+    return [t for t in ai_task_names() if t not in infra and go_live_rules.map_surface("ai_tasks", t) is None]
+
+
+def unmapped_extension_files(inv: dict | None = None) -> list[str]:
+    return [f for f in extension_files() if go_live_rules.map_surface("extension", f) is None]
+
+
+def unmapped_all() -> dict[str, list[str]]:
+    """Every live surface no rule covers, by kind. Empty dict when the gate is green."""
+    gaps = {
+        "api": unmapped_api_routes(),
+        "frontend": unmapped_frontend_routes(),
+        "beat": unmapped_beat_tasks(),
+        "notifications": unmapped_notification_types(),
+        "ai_tasks": unmapped_ai_tasks(),
+        "extension": unmapped_extension_files(),
+    }
+    return {k: v for k, v in gaps.items() if v}
 
 
 # ---------------------------------------------------------------- catalogue
@@ -260,6 +279,43 @@ def scan_backend_stubs() -> list[Hit]:
                 hits.append(Hit("marker", rel, i, line))
         hits.extend(_mock_hits(tree, rel, lines))
     return hits
+
+
+# The only stubs allowed on a production path. Each is a feature the owner must unblock; the gate fails on any
+# other hit and on a count that differs from this list (so removing the stub means removing the entry).
+# `report_anchor` is text that must appear in audit/GO_LIVE_REPORT.md next to the owner input.
+BLOCKED_STUBS = [
+    {
+        "path": "backend/apps/payments/providers/alexbank_provider.py",
+        "kind": "not-implemented",
+        "count": 4,
+        "what": "AlexBank live calls: create_payment, verify_payment, refund_payment, parse_webhook",
+        "owner_input": "Alex Bank API contract (create, verify, refund, webhook payload and signature) and merchant credentials",
+        "report_anchor": "Alex Bank API contract",
+    },
+    {
+        "path": "backend/apps/payments/providers/alexbank_provider.py",
+        "kind": "mock-class",
+        "count": 1,
+        "what": "AlexBankMockProvider test double (refuses to run when DEBUG is off, see the production-refusal test)",
+        "owner_input": "Same Alex Bank contract: the live provider replaces the mock, which then moves to a tests-only module",
+        "report_anchor": "Alex Bank API contract",
+    },
+]
+
+
+def unblocked_backend_stubs(blocked=None) -> list[Hit]:
+    """Backend stub hits not covered by an entry in BLOCKED_STUBS (a group over its allowed count is reported whole)."""
+    blocked = BLOCKED_STUBS if blocked is None else blocked
+    allowed = {(b["path"], b["kind"]): b["count"] for b in blocked}
+    groups: dict[tuple[str, str], list[Hit]] = {}
+    for h in scan_backend_stubs():
+        groups.setdefault((h.path, h.kind), []).append(h)
+    out: list[Hit] = []
+    for key, hits in groups.items():
+        if len(hits) > allowed.get(key, 0):
+            out.extend(hits)
+    return out
 
 
 def _mock_hits(tree: ast.AST, rel: str, lines: list[str]) -> list[Hit]:

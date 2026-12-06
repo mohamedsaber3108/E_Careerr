@@ -9,6 +9,7 @@ place regardless of caller (this API or the admin actions in
 apps/jobs/admin.py).
 """
 from rest_framework import serializers, viewsets, status
+from apps.core.flags import FeatureEnabled
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -99,7 +100,7 @@ class CompanyClaimViewSet(viewsets.ModelViewSet):
     POST /api/v1/employer/company-claims/          - create a claim
     POST /api/v1/employer/company-claims/{id}/verify-dns/ - re-check a dns_txt claim
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("employer_branding")]
     serializer_class = CompanyClaimSerializer
     http_method_names = ["get", "post", "head", "options"]  # no PATCH/DELETE - claims are append-only + admin-reviewed
 

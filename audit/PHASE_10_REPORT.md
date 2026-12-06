@@ -7,8 +7,10 @@ Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
 - "Soon" / "Coming soon" badges removed. The Government tile and segment are gone (no live page), and the `government_audience` switch is no longer read by the landing.
 - CMS publish refuses a version missing Arabic or English content (`missing_translation`, HTTP 400).
 - Kill switches (default ON, no row needed): `companies_directory`, `cover_letters`, `resume_builder`, `ats_score`, `career_goals`; Rashid uses the existing `rashid` switch (added to the job ask-rashid view).
+- Round 2: every other live user feature got a default-ON switch (see the seed list at the end of `audit/GO_LIVE_REPORT.md`).
 - `audit/GO_LIVE_REPORT.md` (feature sweep, blocked items), `docs/go-live/PRODUCTION_CHECKLIST.md`.
-- Frontend no-stubs gate now passes and is strict. Backend no-stubs and registry gates stay xfail (AlexBank provider stubs; catalogue mapping).
+- All three gates are strict: frontend no-stubs, backend no-stubs (only the explicit `BLOCKED_STUBS` list in `backend/apps/core/go_live.py`: AlexBank live calls and its mock, with owner input) and the registry gate (inventory gaps closed: admin analytics, CMS and candidate routes, 5 beat tasks, 3 extension ATS scripts).
+- `_Transition` and `_VersionAction` are abstract base classes (`abc.ABC`, `@abstractmethod`).
 
 ## Tests run
 - Backend: `tests_cms.py`, `tests_go_live_kill_switches.py`, `tests_flags_enforced.py`: 77 passed. Then kill switches, no_stubs, registry, `test_route_permissions.py`, `career/tests/test_api.py`: 3429 passed, 2 xfailed (backend stubs, registry), 1 xpassed (frontend stubs, now strict). `makemigrations --check`: no changes.
@@ -17,3 +19,15 @@ Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
 
 ## Seed for the Lead (ON)
 `companies_directory`, `cover_letters`, `resume_builder`, `ats_score`, `career_goals`.
+
+## Keeping the registry gate green
+`python manage.py go_live_inventory --check` (and `--write`) regenerate and verify `docs/go-live/feature_inventory.json` from the live URL resolver, beat schedule, extension scripts, AI tasks and notification types. The mapping lives in one file, `backend/apps/core/go_live_rules.py`; the strict registry test calls the same mapping. Unmapped surfaces are listed and fail the check. See "How to keep the gate green" in `docs/go-live/STUB_SCAN.md`.
+
+## Privacy and lifecycle (AUDIT 12.14)
+- `backend/apps/accounts/gdpr_data.py` is one registry that drives both the data export and the account erasure across about 60 data categories in every app. Before, the erasure only masked the user row, one profile field and Rashid messages; cover letters, CV files, notifications, saved items, analytics links and more were left behind, and the export covered 8 areas (some silently skipped by wrong relation names).
+- `tests_gdpr_lifecycle.py`: creates personal data in each place for two users, deletes one through the real endpoint and the beat task, and checks that no text, JSON or IP column anywhere contains the user's markers, that files are gone from storage, that finance rows stay with an anonymised user link, that the other user is untouched, that a failed category leaves the account re-runnable, that a legal hold blocks deletion, and that the export holds the same categories and only the requester's data. A test fails when a new model with a user link is not in the registry.
+- `docs/go-live/RETENTION.md`: retention table (what, how long, where enforced) and the erasure table. Daily task `enforce_data_retention` behind the switch `data_retention` (default OFF, seed row OFF): old exports, old apply clicks, old event log rows. `tests_gdpr_retention.py`.
+- Owner/counsel items are listed at the end of RETENTION.md (periods, statutory finance period, backups after restore).
+
+## Deploy safety: required environment (AUDIT 13)
+The startup check fails only on a missing or empty required name (`SECRET_KEY`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEY`, `ALLOWED_HOSTS`) or a known development placeholder `SECRET_KEY`. A `SECRET_KEY` under 32 characters is WEAK: a logged warning and a Django system check warning (`core.W001`), never an error. Mock providers are still refused. `python manage.py preflight_env` (read-only, names only) prints OK, MISSING or WEAK per name and exits 1 on MISSING or a mock provider; run it in the deploy block before restarting gunicorn.

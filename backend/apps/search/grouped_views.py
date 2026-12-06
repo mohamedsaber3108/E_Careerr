@@ -1,6 +1,7 @@
 """GET /api/v1/search/grouped/ (spec 06 task 3). Signed-in users only; off unless new_job_page is on."""
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -11,7 +12,7 @@ from apps.search.grouped import GROUP_ORDER, build_groups
 
 @extend_schema(tags=["Search"])
 class GroupedJobsView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("job_search")]
 
     def get(self, request, *args, **kwargs):
         empty = {key: [] for key in GROUP_ORDER}

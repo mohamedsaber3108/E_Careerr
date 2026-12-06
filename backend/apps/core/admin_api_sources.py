@@ -12,6 +12,7 @@ reused here, not copied. Stop all flips the global `scraping` switch that every 
 from __future__ import annotations
 
 import logging
+from abc import ABC, abstractmethod
 from urllib.parse import urlsplit
 
 from croniter import croniter
@@ -274,12 +275,13 @@ class SourceTestView(APIView):
         return _ok({"robots_allowed": robots, "jobs_found": len(jobs), "sample": sample, "error": error})
 
 
-class _Transition(APIView):
+class _Transition(ABC, APIView):
     permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
     action = ""
 
+    @abstractmethod
     def apply(self, s):  # returns an error Response or None
-        raise NotImplementedError
+        """Change the source in place. Return an error Response to refuse, or None to accept."""
 
     def post(self, request, source_uuid):
         reason = _reason(request)

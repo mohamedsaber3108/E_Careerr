@@ -5,6 +5,7 @@ Core app views for Rule Engine, Feature Flags, and GitHub Integration.
 import structlog
 from django.db import connection
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
@@ -202,7 +203,7 @@ def check_feature_flag(request, key: str):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("portfolio_analysis")])
 def github_connections(request):
     """Get or create GitHub connections for authenticated user."""
     if request.method == 'GET':
@@ -294,7 +295,7 @@ def github_connections(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("portfolio_analysis")])
 def portfolio_analyses(request):
     """Get or create portfolio analyses for authenticated user."""
     if request.method == 'GET':
