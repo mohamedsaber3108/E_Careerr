@@ -9,6 +9,10 @@ Safe by design:
   touched, only linked by slug when they already exist. Final prices and VAT are the owner's decision;
   the admin pricing module is where they are approved and switched on.
 - The `entitlements_enforced` switch is created OFF.
+- One kill-switch row per catalogue feature (`catalogue_switches`), in the state the code has with no row: ON, except
+  featured_jobs, priority_support and urgent_badge. A row that already exists is never touched. For example
+  `daily_picks` was seeded OFF by core 0019 because the daily picks view read it with default=False; this command
+  leaves that row as it is, so no existing switch changes.
 """
 from __future__ import annotations
 

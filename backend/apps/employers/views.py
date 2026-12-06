@@ -502,16 +502,18 @@ class JobPostingViewSet(viewsets.ModelViewSet):
         from apps.core.permissions import check_entitlement
 
         employer = self.request.user.employer_profile
-        active_count = self.get_queryset().filter(
-            status__in=["draft", "active", "pending_review"]
-        ).count()
-        check_entitlement(employer.company, "job_posting", active_count)
-        entitlements.check(employer.company, "job_posts_active", current=active_count)
+        # Count, check and create under one lock, so parallel requests cannot all take the last unit.
+        with entitlements.hold(employer.company):
+            active_count = self.get_queryset().filter(
+                status__in=["draft", "active", "pending_review"]
+            ).count()
+            check_entitlement(employer.company, "job_posting", active_count)
+            entitlements.check(employer.company, "job_posts_active", current=active_count)
 
-        job_post = serializer.save(
-            employer=employer,
-            company=employer.company
-        )
+            job_post = serializer.save(
+                employer=employer,
+                company=employer.company
+            )
 
         # Run domain verification
         verification_result = verify_job_posting_url(job_post)
@@ -983,7 +985,7 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
         from apps.core.permissions import check_entitlement
 
         employer = self.request.user.employer_profile
-        month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        month_start = entitlements.billing_month_start()  # the month turns at midnight in Cairo
         monthly_count = TalentDiscovery.objects.filter(
             employer=employer, created_at__gte=month_start
         ).count()
@@ -1226,40 +1228,42 @@ class EmployerTeamViewSet(viewsets.ViewSet):
         # Seat entitlement: an active member (accepted or pending) consumes a
         # seat. Enforce the plan's seat_limit server-side (raises PermissionDenied
         # -> 403) before creating another one. No active plan => unlimited.
-        from apps.core.permissions import check_entitlement
-        active_seats = EmployerTeamMember.objects.filter(
-            company=company, is_active=True,
-        ).count()
-        check_entitlement(company, "seats", current_count=active_seats)
-        entitlements.check(company, "seats", current=active_seats)
+        # Count, check and create under one lock, so parallel invites cannot all take the last seat.
+        with entitlements.hold(company):
+            from apps.core.permissions import check_entitlement
+            active_seats = EmployerTeamMember.objects.filter(
+                company=company, is_active=True,
+            ).count()
+            check_entitlement(company, "seats", current_count=active_seats)
+            entitlements.check(company, "seats", current=active_seats)
 
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-        email = serializer.validated_data['email']
-        role = serializer.validated_data['role']
-        target_user = User.objects.filter(email=email).first()
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            email = serializer.validated_data['email']
+            role = serializer.validated_data['role']
+            target_user = User.objects.filter(email=email).first()
 
-        # Already a member (registered) or already an outstanding email invite?
-        if target_user:
-            existing = EmployerTeamMember.objects.filter(user=target_user, company=company).first()
-        else:
-            existing = EmployerTeamMember.objects.filter(
-                invite_email__iexact=email, company=company, user__isnull=True
-            ).first()
-        if existing:
-            return Response({
-                'success': False,
-                'error': 'This person is already invited or on the team.',
-                'data': EmployerTeamMemberSerializer(existing).data,
-            }, status=status.HTTP_409_CONFLICT)
+            # Already a member (registered) or already an outstanding email invite?
+            if target_user:
+                existing = EmployerTeamMember.objects.filter(user=target_user, company=company).first()
+            else:
+                existing = EmployerTeamMember.objects.filter(
+                    invite_email__iexact=email, company=company, user__isnull=True
+                ).first()
+            if existing:
+                return Response({
+                    'success': False,
+                    'error': 'This person is already invited or on the team.',
+                    'data': EmployerTeamMemberSerializer(existing).data,
+                }, status=status.HTTP_409_CONFLICT)
 
-        member = EmployerTeamMember.objects.create(
-            user=target_user,                       # None => pending email invite
-            invite_email='' if target_user else email,
-            company=company,
-            role=role,
-            invited_by=request.user,
-        )
+            member = EmployerTeamMember.objects.create(
+                user=target_user,                       # None => pending email invite
+                invite_email='' if target_user else email,
+                company=company,
+                role=role,
+                invited_by=request.user,
+            )
         emit(
             event_type=EMPLOYER_TEAM_INVITED,
             category='employer',

@@ -80,12 +80,13 @@ def test_on_ai_ranking_needs_a_plan_with_ranking(world):
     assert errors["feature"] == "ai_ranking" and errors["reason"] == "not_included"
 
 
-def test_on_ai_ranking_counts_per_company_when_included(world):
+def test_on_ai_ranking_is_per_company_and_a_failed_rank_costs_nothing(world):
     switch(True)
     Subscription.objects.create(subject_type="company", subject_id=str(world["company"].pk),
                                 plan=Plan.objects.get(slug="employer-growth"), status="active")
-    _rank(world)
-    assert used(world["company"], "ai_ranking") == 1
+    r = _rank(world)  # job 1 does not exist, so the request fails and the unit is given back
+    assert r.status_code >= 400 and not refused(r)
+    assert used(world["company"], "ai_ranking") == 0
     exhaust(world["company"], "ai_ranking")
     assert _rank(world).status_code == 402
 
