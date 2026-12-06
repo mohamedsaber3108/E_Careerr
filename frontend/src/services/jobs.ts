@@ -261,3 +261,14 @@ export async function submitApplication(slug: string, data: {
     auth: true,
   });
 }
+
+/** Spec 06 task 3: jobs grouped by how ready the signed-in user is. `enabled` is false while new_job_page is off. */
+export interface GroupedJobs {
+  enabled: boolean;
+  profile_ready: boolean;
+  groups: Record<"ready" | "one_skill_away" | "next_step", Array<Job & { missing_skills?: string[] }>>;
+}
+
+export async function fetchGroupedJobs(): Promise<GroupedJobs> {
+  return apiRequest<GroupedJobs>("/search/grouped/");
+}
