@@ -291,3 +291,16 @@ export interface GroupedJobs {
 export async function fetchGroupedJobs(): Promise<GroupedJobs> {
   return apiRequest<GroupedJobs>("/search/grouped/");
 }
+
+/** An Apply click the user never answered ("Did you apply?"). */
+export interface PendingApplyClick {
+  click_id: number;
+  clicked_at: string;
+  channel: string;
+  job: { slug: string; title: string; company_name: string };
+}
+
+export async function fetchPendingApplyClicks(): Promise<PendingApplyClick[]> {
+  const res = await apiRequest<PendingApplyClick[] | { data?: PendingApplyClick[] }>("/jobs/apply-clicks/pending/");
+  return Array.isArray(res) ? res : res?.data ?? [];
+}

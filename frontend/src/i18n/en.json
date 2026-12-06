@@ -228,5 +228,13 @@
     "youSubmit": "E-Career never submits for you. After you submit, we track the application.",
     "cancel": "Cancel",
     "open": "Open the employer page"
+  },
+  "pendingApply": {
+    "title": "Did you apply?",
+    "hint": "You opened these applications on the employer site. Tell us if you sent them, so we can track them.",
+    "yes": "Yes, I applied",
+    "no": "No",
+    "error": "We could not save your answer. Try again.",
+    "saved": "Saved."
   }
 }
