@@ -199,8 +199,8 @@ class ConversationViewSet(viewsets.ModelViewSet):
         except Exception:
             pass
 
-        # Generate response
-        response = rashid_service.generate_response(conversation, message)
+        # Generate response (never a 500: no model or a failure answers from the knowledge base)
+        response = rashid_service.reply_safely(conversation, message)
 
         return Response(success_response(data={
             'user_message': message,

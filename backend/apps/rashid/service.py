@@ -363,6 +363,30 @@ class RashidService:
         
         return response
 
+    def reply_safely(self, conversation, user_message):
+        """generate_response that never raises: the chat WebSocket and REST always get a useful answer.
+
+        With no model, or any failure, the answer comes from the knowledge base and rules with an EN/AR note
+        that the AI model is off (Rashid brain on), or the labelled fixed reply (brain off). Never a 500.
+        """
+        try:
+            return self.generate_response(conversation, user_message)
+        except Exception:
+            logger.exception("Rashid reply failed; answering without the model")
+        try:
+            if brain.brain_enabled(conversation.user):
+                text = self._kb_reply(conversation, user_message)
+            else:
+                text = fallback_label(user_message) + self._get_fallback_response(user_message)
+        except Exception:
+            logger.exception("Rashid knowledge reply failed too")
+            text = (KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN).strip()
+        try:
+            RashidMessage.objects.create(conversation=conversation, role="assistant", content=text, tokens_used=0)
+        except Exception:
+            logger.warning("Could not store the fallback reply", exc_info=True)
+        return text
+
     def _kb_reply(self, conversation, user_message):
         label = KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN
         return label + brain.offline_answer(conversation.user, user_message, conversation.mode)

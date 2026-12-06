@@ -15,6 +15,25 @@ from rest_framework.response import Response
 from apps.core.flags import FeatureEnabled
 
 
+def _knowledge_reply(request, message: str):
+    """No model, or the model failed: answer from Rashid's knowledge base and rules (spec 05 task 5), with an
+    EN/AR note that the AI model is off. None when the Rashid brain switch is off (old replies stay)."""
+    try:
+        from apps.rashid.brain import composer
+        from apps.rashid.service import KB_LABEL_AR, KB_LABEL_EN, _has_arabic
+
+        if not composer.brain_enabled(request.user):
+            return None
+        label = KB_LABEL_AR if _has_arabic(message) else KB_LABEL_EN
+        return Response({"response": label + composer.offline_answer(request.user, message), "model": "knowledge_base",
+                         "fallback": True, "ai_status": "no_model"})
+    except Exception:
+        import structlog
+
+        structlog.get_logger().warning("rashid_knowledge_reply_failed", exc_info=True)
+        return None
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
 def chat_with_rashid(request):
@@ -22,6 +41,15 @@ def chat_with_rashid(request):
     message = request.data.get("message", "").strip()
     if not message:
         return Response({"error": "Message is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        from apps.rashid.brain import composer
+
+        no_model = not composer.model_configured()
+    except Exception:
+        no_model = False
+    if no_model and (kb := _knowledge_reply(request, message)) is not None:
+        return kb
 
     try:
         from .agent import get_rashid_agent, PlatformDeps
@@ -100,6 +128,8 @@ def chat_with_rashid(request):
             user_id=getattr(request.user, "id", None),
             exc_info=True,
         )
+        if (kb := _knowledge_reply(request, message)) is not None:
+            return kb
 
         # If the failure is provider-level (e.g. invalid AWS credentials / bad
         # region), the haiku fallback uses the SAME provider and will also fail.
