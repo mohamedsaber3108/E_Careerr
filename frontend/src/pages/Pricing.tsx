@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { track } from "@/lib/track";
 import { Link } from "react-router-dom";
 import { Briefcase, Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -25,6 +27,11 @@ export default function Pricing() {
   const { t } = useTranslation();
   const { lang } = useTheme();
   usePageMeta(t("pricingCatalogue.pageTitle"), t("pricingCatalogue.pageSubtitle"));
+
+  // First stage of the payment funnel; track() sends nothing unless analytics cookies are allowed.
+  useEffect(() => {
+    track("pricing_viewed");
+  }, []);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["public-catalogue-data"],

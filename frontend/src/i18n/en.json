@@ -447,7 +447,15 @@
     "timelineTitle": "Timeline for {{reference}}",
     "timelineEmpty": "No events found.",
     "timelineFailed": "Could not load the timeline.",
-    "close": "Close"
+    "close": "Close",
+    "stage_pricing_viewed": "Pricing page viewed",
+    "sellerTitle": "Seller details on invoices",
+    "seller_name": "Seller name",
+    "seller_tax_id": "Tax ID",
+    "seller_address": "Address",
+    "notSet": "Not set",
+    "sellerHint": "Set BILLING_SELLER_NAME, BILLING_SELLER_TAX_ID and BILLING_SELLER_ADDRESS in the server environment.",
+    "refundNeedsApproval": "Refund request created. A second staff member must approve it."
   },
   "studentVerification": {
     "title": "Student discount",
@@ -1023,5 +1031,10 @@
     "goBack": "Go Back",
     "componentError": "Component Error",
     "componentBody": "This component failed to load"
+  },
+  "paymentsDisabled": {
+    "title": "Payments are not open yet",
+    "reason": "Online payment is not switched on right now. Nothing was charged. Please try again later.",
+    "button": "Payments unavailable"
   }
 }

@@ -20,7 +20,7 @@ def _client():
 def test_checkout_is_refused_when_payments_are_off(settings):
     settings.PAYMENTS_ENABLED = False
     r = _client().post(URL, {"package": "x"}, format="json")
-    assert r.status_code == 403
+    assert r.status_code == 503  # P09: a clear "unavailable", never a success and never a plain 403
     assert r.json()["errors"]["code"] == "payments_disabled"
 
 

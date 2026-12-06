@@ -447,7 +447,15 @@
     "timelineTitle": "الجدول الزمني للمعاملة {{reference}}",
     "timelineEmpty": "لا توجد أحداث.",
     "timelineFailed": "تعذّر تحميل الجدول الزمني.",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "stage_pricing_viewed": "زيارة صفحة الأسعار",
+    "sellerTitle": "بيانات البائع في الفواتير",
+    "seller_name": "اسم البائع",
+    "seller_tax_id": "الرقم الضريبي",
+    "seller_address": "العنوان",
+    "notSet": "غير محدد",
+    "sellerHint": "اضبط BILLING_SELLER_NAME و BILLING_SELLER_TAX_ID و BILLING_SELLER_ADDRESS في بيئة الخادم.",
+    "refundNeedsApproval": "تم إنشاء طلب الاسترداد. يجب أن يوافق عليه موظف آخر."
   },
   "studentVerification": {
     "title": "خصم الطلاب",
@@ -1023,5 +1031,10 @@
     "goBack": "رجوع",
     "componentError": "خطأ في المكوّن",
     "componentBody": "تعذّر تحميل هذا المكوّن"
+  },
+  "paymentsDisabled": {
+    "title": "الدفع غير متاح بعد",
+    "reason": "الدفع الإلكتروني غير مفعّل حالياً. لم يتم أي خصم. يرجى المحاولة لاحقاً.",
+    "button": "الدفع غير متاح"
   }
 }

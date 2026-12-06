@@ -523,6 +523,11 @@ SCRAPER_EMPLOYER_RESOLVER_ENABLED = config('SCRAPER_EMPLOYER_RESOLVER_ENABLED', 
 
 # ── AWS Billing Alerts Configuration ───────────────────────────────────────────
 # CloudWatch billing alarm thresholds (in USD)
+# Seller details printed on invoices and receipts. Empty means "not set" (shown as such, never invented).
+BILLING_SELLER_NAME = config('BILLING_SELLER_NAME', default='')
+BILLING_SELLER_TAX_ID = config('BILLING_SELLER_TAX_ID', default='')
+BILLING_SELLER_ADDRESS = config('BILLING_SELLER_ADDRESS', default='')
+
 AWS_BILLING_ALERT_THRESHOLD = config('AWS_BILLING_ALERT_THRESHOLD', default=100, cast=float)
 AWS_BILLING_ALERT_EMAIL = config('AWS_BILLING_ALERT_EMAIL', default='')
 AWS_BILLING_MONITOR_ENABLED = config('AWS_BILLING_MONITOR_ENABLED', default=False, cast=bool)

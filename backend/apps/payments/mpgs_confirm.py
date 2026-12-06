@@ -16,7 +16,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
-from . import addons, invoices
+from . import addons, funnel, invoices
 from .models import FinancialAuditLog, Order, Payment
 from .providers.mpgs_operations import retrieve_order
 from .references import is_own_order_id
@@ -122,4 +122,5 @@ def confirm_order(order_reference, result_indicator=None) -> str:
         # VAT line and receipt email after the payment is committed; never undo a verified payment.
         transaction.on_commit(lambda: addons.fulfil_safely(order))
         transaction.on_commit(lambda: invoices.finalize_paid_order(order))
+        transaction.on_commit(lambda: funnel.on_paid(order))
         return PAID

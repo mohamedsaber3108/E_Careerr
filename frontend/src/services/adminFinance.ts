@@ -81,8 +81,13 @@ export async function getAdminTransactions(params: { platform?: string; currency
   return Array.isArray(res) ? res : [];
 }
 
-export async function issueRefund(paymentReference: string, reason: string, amount?: number) {
-  return apiRequest(`/payments/admin/refund/`, {
+export interface RefundAnswer {
+  refund?: string; status?: string; amount?: number; approval_required?: boolean; request?: string;
+}
+
+/** Above the refund approval threshold the server opens a request a second staff member must approve. */
+export async function issueRefund(paymentReference: string, reason: string, amount?: number): Promise<RefundAnswer> {
+  return apiRequest<RefundAnswer>(`/payments/admin/refund/`, {
     method: "POST",
     body: { payment_reference: paymentReference, reason, ...(amount ? { amount } : {}) },
   });
@@ -111,8 +116,9 @@ export interface PlatformDef {
 }
 
 export async function getPlatformRegistry(): Promise<PlatformDef[]> {
-  const res = await apiRequest<{ success: boolean; data: PlatformDef[] }>(`/payments/admin/platforms/`);
-  return res?.data ?? [];
+  // apiRequest unwraps the envelope, so the answer is the list itself.
+  const res = await apiRequest<PlatformDef[] | { data?: PlatformDef[] }>(`/payments/admin/platforms/`);
+  return Array.isArray(res) ? res : res?.data ?? [];
 }
 
 // ── Provider health (no outbound provider calls) ─────────────────────────────
@@ -124,9 +130,19 @@ export interface ProviderHealth {
   note?: string;
 }
 
+export interface SellerStatus { name: string | null; tax_id: string | null; address: string | null; missing: string[] }
+
+/** Seller details printed on invoices (from server settings). Null fields are not set. */
+export async function getSellerStatus(): Promise<SellerStatus | null> {
+  // apiRequest already unwraps the {success, data} envelope.
+  const res = await apiRequest<Record<string, unknown>>(`/payments/admin/provider-health/`);
+  return (res?.seller as SellerStatus | undefined) ?? null;
+}
+
 export async function getProviderHealth(): Promise<Record<string, ProviderHealth>> {
-  const res = await apiRequest<{ success: boolean; data: Record<string, ProviderHealth> }>(
-    `/payments/admin/provider-health/`,
-  );
-  return res?.data ?? {};
+  // apiRequest already unwraps the {success, data} envelope; `seller` is not a provider.
+  const res = await apiRequest<Record<string, unknown>>(`/payments/admin/provider-health/`);
+  const out: Record<string, ProviderHealth> = {};
+  for (const [k, v] of Object.entries(res ?? {})) if (k !== "seller") out[k] = v as ProviderHealth;
+  return out;
 }

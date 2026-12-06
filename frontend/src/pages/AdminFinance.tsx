@@ -16,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatMoney } from "@/services/billing";
 import {
   getOverview, getReconciliation, getAdminTransactions, issueRefund, askFinanceAi,
-  getPlatformRegistry, getProviderHealth, type AiAnswer, type PlatformDef,
+  getPlatformRegistry, getProviderHealth, getSellerStatus, type AiAnswer, type PlatformDef,
 } from "@/services/adminFinance";
 import { Sparkles, RotateCcw, ShieldCheck, ShieldAlert, Server } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -68,8 +68,12 @@ export default function AdminFinance() {
     if (reason === null) return;
     setRefunding(reference);
     try {
-      await issueRefund(reference, reason);
-      toast({ title: "Refund issued", description: reference });
+      const res = await issueRefund(reference, reason);
+      if (res?.approval_required) {
+        toast({ title: tr("adminFinanceP09.refundNeedsApproval"), description: res.request ?? reference });
+      } else {
+        toast({ title: "Refund issued", description: reference });
+      }
     } catch (e: any) {
       toast({ title: "Refund failed", description: e?.message ?? "", variant: "destructive" });
     } finally {
@@ -88,6 +92,7 @@ export default function AdminFinance() {
     (registry.data ?? []).find((p) => p.code === code)?.name ?? code;
 
   const providerHealth = useQuery({ queryKey: ["admin-fin-provider-health"], queryFn: getProviderHealth });
+  const seller = useQuery({ queryKey: ["admin-fin-seller"], queryFn: getSellerStatus });
 
   const overview = useQuery({
     queryKey: ["admin-fin-overview", platform],
@@ -163,6 +168,28 @@ export default function AdminFinance() {
                 <p className="text-caption text-muted-foreground">No provider health data.</p>
               )}
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Seller details on invoices: from server settings, never invented */}
+      <Card className="mb-6" data-testid="seller-status">
+        <CardContent className="p-5">
+          <div className="mb-3 text-body font-medium">{tr("adminFinanceP09.sellerTitle")}</div>
+          <div className="grid grid-cols-1 gap-2 text-caption sm:grid-cols-3">
+            {(["name", "tax_id", "address"] as const).map((k) => (
+              <div key={k}>
+                <span className="text-muted-foreground">{tr(`adminFinanceP09.seller_${k}`)}: </span>
+                {seller.data?.[k] ? (
+                  <span className="font-medium">{seller.data[k]}</span>
+                ) : (
+                  <span className="font-medium text-destructive">{tr("adminFinanceP09.notSet")}</span>
+                )}
+              </div>
+            ))}
+          </div>
+          {(seller.data?.missing?.length ?? 0) > 0 && (
+            <p className="mt-2 text-[11px] text-muted-foreground">{tr("adminFinanceP09.sellerHint")}</p>
           )}
         </CardContent>
       </Card>

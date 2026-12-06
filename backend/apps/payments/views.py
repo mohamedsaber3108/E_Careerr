@@ -16,26 +16,53 @@ from rest_framework import generics, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
+from rest_framework.exceptions import APIException
 from rest_framework.permissions import BasePermission
 
 
-class PaymentsEnabled(BasePermission):
-    """Payments stay off until PAYMENTS_ENABLED is true in the server environment (go-live rule)."""
+class PaymentsDisabled(APIException):
+    """503 with a stable code, so a client can show why paying is unavailable instead of a generic error."""
 
-    message = {"code": "payments_disabled", "detail": "Payments are not switched on."}
+    status_code = 503
+    default_code = "payments_disabled"
+    default_detail = "Payments are not switched on."
+    # The API error handler (apps/core/exceptions.py) puts this in `errors`.
+    errors_payload = {"code": "payments_disabled"}
+
+
+class PaymentsEnabled(BasePermission):
+    """Payments stay off until PAYMENTS_ENABLED is true in the server environment (go-live rule).
+
+    Answers 503 `payments_disabled` (never a success body) and runs before the per-feature switch.
+    """
 
     def has_permission(self, request, view):
         from django.conf import settings
 
-        return bool(getattr(settings, "PAYMENTS_ENABLED", False))
+        if not getattr(settings, "PAYMENTS_ENABLED", False):
+            raise PaymentsDisabled()
+        return True
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Package, Order, Payment, PricingSetting, WebhookEvent
-from . import promotions, services
+from . import funnel, promotions, services, webhook_events
 from .providers import get_provider, ProviderError
 from .providers.base import blocked_reason
 from .serializers import PackageSerializer, OrderSerializer
+
+
+def _report_failed_coupon(request, code: str) -> None:
+    """Feed the security summary with a refused coupon. Only a hint is passed on (first 2 characters and the
+    length), never the code. The monitoring module comes with PR 143; before that this does nothing."""
+    try:
+        from apps.monitoring.security_summary import record_failed_coupon
+    except ImportError:
+        return
+    try:
+        record_failed_coupon(request=request, user=request.user, code_hint=f"{code[:2]}…({len(code)})")
+    except Exception:  # noqa: BLE001 - monitoring must never change the checkout answer
+        pass
 
 
 class PackageListView(generics.ListAPIView):
@@ -60,7 +87,7 @@ class PackageListView(generics.ListAPIView):
 
 class CheckoutView(APIView):
     """Create an order for a package and start a provider checkout session."""
-    permission_classes = [IsAuthenticated, FeatureEnabled("checkout", default=False), PaymentsEnabled]
+    permission_classes = [IsAuthenticated, PaymentsEnabled, FeatureEnabled("checkout", default=False)]
 
     def post(self, request):
         package_slug = request.data.get("package")
@@ -83,10 +110,13 @@ class CheckoutView(APIView):
                 order = promotions.create_order(user=request.user, package=pkg, company=company,
                                                 coupon_code=coupon_code)
             except promotions.PromotionError as e:
+                if coupon_code:
+                    _report_failed_coupon(request, coupon_code)
                 return Response({"success": False, "message": "Coupon not accepted.",
                                  "errors": {"code": "coupon_refused", "reason": e.reason}},
                                 status=status.HTTP_400_BAD_REQUEST)
         elif coupon_code:  # never charge full price silently when a code was typed
+            _report_failed_coupon(request, coupon_code)
             return Response({"success": False, "message": "Coupons are not switched on.",
                              "errors": {"code": "coupon_refused", "reason": "promotions_disabled"}},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -99,6 +129,7 @@ class CheckoutView(APIView):
         )
         order.status = Order.Status.PENDING
         order.save(update_fields=["status", "updated_at"])
+        funnel.checkout_started(order, provider=provider_name)
 
         # Free orders (total 0) are fulfilled immediately without a provider.
         if order.total == 0:
@@ -131,7 +162,7 @@ class CheckoutView(APIView):
 class AddonPurchaseView(APIView):
     """Create the order for an add-on. The buyer then pays it through POST /payments/mpgs/session/;
     the entitlement is added only after the gateway confirms the payment (mpgs_confirm)."""
-    permission_classes = [IsAuthenticated, FeatureEnabled("addon_checkout", default=False), PaymentsEnabled]
+    permission_classes = [IsAuthenticated, PaymentsEnabled, FeatureEnabled("addon_checkout", default=False)]
 
     def post(self, request):
         from . import addons
@@ -144,6 +175,7 @@ class AddonPurchaseView(APIView):
                              "errors": {"code": e.code}}, status=code)
         order.status = Order.Status.PENDING
         order.save(update_fields=["status", "updated_at"])
+        funnel.checkout_started(order, kind="addon")
         return Response({"success": True, "data": {"order": order.reference, "amount": order.total,
                                                     "currency": order.currency}},
                         status=status.HTTP_201_CREATED)
@@ -157,6 +189,50 @@ class OrderStatusView(generics.RetrieveAPIView):
     def get_queryset(self):
         # Owner-scoped: a user can only read their own orders.
         return Order.objects.filter(user=self.request.user)
+
+
+def _invoice_data(inv) -> dict:
+    return {
+        "reference": inv.reference, "order": inv.order.reference, "status": inv.status, "total": inv.total,
+        "currency": inv.currency, "issued_at": inv.issued_at, "created_at": inv.created_at,
+        "items": [{"description": i.description, "quantity": i.quantity, "unit_amount": i.unit_amount,
+                   "amount": i.amount} for i in inv.items.order_by("created_at")],
+    }
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def invoice_list(request):
+    """The signed-in user's own invoices (receipt data). Nobody else's, ever."""
+    from .models import Invoice
+
+    rows = (Invoice.objects.filter(order__user=request.user).select_related("order")
+            .prefetch_related("items").order_by("-created_at")[:200])
+    return Response({"success": True, "data": [_invoice_data(i) for i in rows]})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def invoice_detail(request, reference):
+    """One invoice of the signed-in user. Another user's reference answers 404, the same as an unknown one."""
+    from .models import Invoice
+
+    inv = (Invoice.objects.filter(reference=reference, order__user=request.user).select_related("order")
+           .prefetch_related("items").first())
+    if inv is None:
+        return Response({"success": False, "message": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+    from . import invoices
+
+    doc = invoices.invoice_document(inv)
+    if request.query_params.get("view") == "html":
+        from django.http import HttpResponse
+
+        lang = "ar" if request.query_params.get("lang") == "ar" else "en"
+        _subject, _text, html = invoices.render(doc, lang)
+        return HttpResponse(f"<!doctype html><html lang=\"{lang}\" dir=\"{'rtl' if lang == 'ar' else 'ltr'}\">"
+                            f"<head><meta charset=\"utf-8\"></head><body>{html}</body></html>",
+                            content_type="text/html; charset=utf-8")
+    return Response({"success": True, "data": {**_invoice_data(inv), "document": doc}})
 
 
 @api_view(["GET"])
@@ -236,20 +312,21 @@ class WebhookView(APIView):
         try:
             ref = event.get("provider_reference", "")
             payment = Payment.objects.filter(provider_reference=ref).select_related("order").first()
-            if payment and event.get("status") in ("paid", "succeeded"):
-                mismatch = _webhook_amount_mismatch(event, payment)
-                if mismatch:
-                    obj.status = WebhookEvent.Status.FAILED
-                    obj.error = mismatch
-                    obj.save(update_fields=["status", "error"])
-                    return Response(
-                        {"success": False, "message": "amount/currency mismatch — not processed"},
-                        status=status.HTTP_409_CONFLICT,
-                    )
-                services.mark_order_paid(order=payment.order, payment=payment)
-            obj.status = WebhookEvent.Status.PROCESSED
+            outcome, detail = ("ignored", "")
+            if payment:
+                outcome, detail = webhook_events.apply(event, payment)
+            if outcome == "mismatch":
+                obj.status = WebhookEvent.Status.FAILED
+                obj.error = detail
+                obj.save(update_fields=["status", "error"])
+                return Response(
+                    {"success": False, "message": "amount/currency mismatch — not processed"},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            obj.status = WebhookEvent.Status.PROCESSED if outcome != "closed" else WebhookEvent.Status.IGNORED
+            obj.error = detail if outcome == "closed" else ""
             obj.processed_at = timezone.now()
-            obj.save(update_fields=["status", "processed_at"])
+            obj.save(update_fields=["status", "error", "processed_at"])
         except Exception as e:  # pragma: no cover - defensive
             obj.status = WebhookEvent.Status.FAILED
             obj.error = str(e)

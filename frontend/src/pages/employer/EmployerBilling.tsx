@@ -6,13 +6,16 @@
  * usage a count of active postings (from /employer/profile/billing/). Packages
  * and checkout reuse the existing /payments flow (no second billing system).
  */
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
 import {
   Loader2, AlertCircle, RotateCcw, CheckCircle2, CreditCard,
 } from "lucide-react";
 import { getEmployerBilling } from "@/services/employer";
-import { listPackages, checkout, formatMoney, type Package } from "@/services/billing";
+import { listPackages, checkout, formatMoney, isPaymentsDisabled, type Package } from "@/services/billing";
+import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
+import { useTranslation } from "react-i18next";
 import { AppShell } from "@/components/shells/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -66,6 +69,8 @@ export default function EmployerBilling() {
     queryFn: () => listPackages("employer"),
   });
 
+  const { t: tr } = useTranslation();
+  const [payOff, setPayOff] = useState(false);
   const checkoutMut = useMutation({
     mutationFn: (slug: string) => checkout(slug, "stripe"),
     onSuccess: (res) => {
@@ -75,7 +80,15 @@ export default function EmployerBilling() {
         toast({ title: isAr ? "تم إنشاء الطلب" : "Order created" });
       }
     },
-    onError: () => toast({ title: isAr ? "تعذّر بدء الدفع" : "Could not start checkout", variant: "destructive" }),
+    onError: (e) => {
+      const off = isPaymentsDisabled(e);
+      if (off) setPayOff(true);
+      toast({
+        title: off ? tr("paymentsDisabled.title") : (isAr ? "تعذّر بدء الدفع" : "Could not start checkout"),
+        description: off ? tr("paymentsDisabled.reason") : undefined,
+        variant: "destructive",
+      });
+    },
   });
 
   if (billingQ.isError && (billingQ.error as { status?: number } | null)?.status === 404) {
@@ -181,6 +194,7 @@ export default function EmployerBilling() {
             )}
           </div>
           <div className="p-6">
+            {payOff && <PaymentsDisabledNotice />}
             {packagesQ.isLoading ? (
               <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
             ) : packagesQ.isError ? (
@@ -208,7 +222,8 @@ export default function EmployerBilling() {
                     </div>
                     <Button
                       className="mt-4 gap-2"
-                      disabled={checkoutMut.isPending}
+                      disabled={checkoutMut.isPending || payOff}
+                      title={payOff ? tr("paymentsDisabled.reason") : undefined}
                       onClick={() => checkoutMut.mutate(p.slug)}
                     >
                       {checkoutMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}

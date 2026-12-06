@@ -22,8 +22,9 @@ import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
 import { StudentVerificationForm } from "@/components/pricing/StudentVerificationForm";
 import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
+import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
 import {
-  listPackages, checkout, listTransactions, formatMoney,
+  listPackages, checkout, listTransactions, formatMoney, isPaymentsDisabled,
   type Package, type TransactionRow,
 } from "@/services/billing";
 
@@ -48,6 +49,8 @@ export default function Billing() {
   const isAr = lang === "ar";
   const { user } = useAuth();
   const { toast } = useToast();
+  const { t: tr } = useTranslation();
+  const [payOff, setPayOff] = useState(false);
   const [params] = useSearchParams();
   const bannerKey = params.get("status") || "";
   const [buying, setBuying] = useState<string | null>(null);
@@ -74,11 +77,15 @@ export default function Billing() {
         txQuery.refetch();
       }
     },
-    onError: (e: any) => toast({
-      title: isAr ? "تعذّر بدء الدفع" : "Checkout failed",
-      description: e?.message ?? (isAr ? "حاول مرة أخرى." : "Please try again."),
-      variant: "destructive",
-    }),
+    onError: (e: any) => {
+      const off = isPaymentsDisabled(e);
+      if (off) setPayOff(true);
+      toast({
+        title: off ? tr("paymentsDisabled.title") : (isAr ? "تعذّر بدء الدفع" : "Checkout failed"),
+        description: off ? tr("paymentsDisabled.reason") : (e?.message ?? (isAr ? "حاول مرة أخرى." : "Please try again.")),
+        variant: "destructive",
+      });
+    },
     onSettled: () => setBuying(null),
   });
 
@@ -100,6 +107,8 @@ export default function Billing() {
           {isAr ? banner.ar : banner.en}
         </div>
       )}
+
+      {payOff && <PaymentsDisabledNotice />}
 
       <PlanUsagePanel subject="user" />
 
@@ -161,6 +170,8 @@ export default function Billing() {
                 <Button
                   className="w-full gap-2 rounded-xl"
                   loading={buying === p.slug}
+                  disabled={payOff}
+                  title={payOff ? tr("paymentsDisabled.reason") : undefined}
                   onClick={() => buy.mutate(p.slug)}
                 >
                   <CreditCard className="h-4 w-4" />

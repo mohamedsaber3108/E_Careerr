@@ -187,6 +187,10 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.reconcile_daily',
         'schedule': crontab(hour=3, minute=15),  # 3:15 AM daily
     },
+    'payments-renewal-grace': {
+        'task': 'apps.payments.tasks.process_renewal_grace',
+        'schedule': crontab(hour=4, minute=0),  # 4:00 AM daily
+    },
     'payments-renewal-reminders': {
         'task': 'apps.payments.tasks.send_renewal_reminders',
         'schedule': crontab(hour=9, minute=0),  # 9:00 AM daily

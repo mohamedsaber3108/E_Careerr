@@ -10,3 +10,4 @@ class PaymentsConfig(AppConfig):
         from . import admin_pricing  # noqa: F401  (registers the price and mass-grant approval actions)
         from . import student_evidence  # noqa: F401  (registers the daily evidence purge task)
         from . import price_schedule  # noqa: F401  (registers the task that switches on scheduled prices)
+        from . import invoices  # noqa: F401  (fixes the VAT terms of each new order)

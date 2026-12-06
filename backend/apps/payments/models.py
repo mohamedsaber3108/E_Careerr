@@ -33,6 +33,19 @@ from .models_promotions import (  # noqa: F401
 )
 
 
+class ReferenceImmutable(ValueError):
+    """A stored financial reference was about to change. References are never modified (spec 07 req 5.6)."""
+
+
+def _keep_reference(obj) -> None:
+    """Refuse a save that would change the stored reference of an existing row."""
+    if obj.pk is None:
+        return
+    stored = type(obj).objects.filter(pk=obj.pk).values_list("reference", flat=True).first()
+    if stored and stored != obj.reference:
+        raise ReferenceImmutable(f"{type(obj).__name__} reference {stored} cannot change")
+
+
 class Currency(models.TextChoices):
     EGP = "EGP", "Egyptian Pound"
     USD = "USD", "US Dollar"
@@ -153,6 +166,7 @@ class Order(UUIDModel):
         return f"{self.reference} — {self.get_status_display()}"
 
     def save(self, *args, **kwargs):
+        _keep_reference(self)
         if not self.reference:
             self.reference = generate_reference(self.platform_code, Category.ORDER)
         super().save(*args, **kwargs)
@@ -206,6 +220,7 @@ class Payment(UUIDModel):
         return f"{self.reference} — {self.get_status_display()}"
 
     def save(self, *args, **kwargs):
+        _keep_reference(self)
         if not self.reference:
             self.reference = generate_reference(self.platform_code, Category.PAYMENT)
         super().save(*args, **kwargs)
@@ -253,6 +268,7 @@ class Invoice(UUIDModel):
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
+        _keep_reference(self)
         if not self.reference:
             self.reference = generate_reference(self.order.platform_code, Category.INVOICE)
         super().save(*args, **kwargs)
@@ -295,6 +311,7 @@ class Refund(UUIDModel):
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
+        _keep_reference(self)
         if not self.reference:
             self.reference = generate_reference(self.payment.platform_code, Category.REFUND)
         super().save(*args, **kwargs)
@@ -339,6 +356,7 @@ class RefundRequest(UUIDModel):
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
+        _keep_reference(self)
         if not self.reference:
             self.reference = generate_reference(self.payment.platform_code, Category.REFUND)
         super().save(*args, **kwargs)
@@ -424,6 +442,7 @@ class AdjustmentRequest(UUIDModel):
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
+        _keep_reference(self)
         if not self.reference:
             self.reference = generate_reference(self.platform_code, Category.ADJUSTMENT)
         super().save(*args, **kwargs)

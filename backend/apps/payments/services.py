@@ -56,6 +56,10 @@ def create_order(*, user, package: Package, company=None, coupon: Coupon | None 
     return order
 
 
+class OrderClosed(ValueError):
+    """The order was cancelled or refunded, so a payment cannot complete it."""
+
+
 @db_transaction.atomic
 def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
     """Finalize a paid order: ledger, invoice, entitlement, audit — idempotent.
@@ -66,6 +70,9 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
     """
     if order.status == Order.Status.PAID:
         return order
+    if order.status in (Order.Status.CANCELLED, Order.Status.REFUNDED):
+        # A late payment must never complete a closed order. The caller records it for a refund review.
+        raise OrderClosed(f"Order {order.reference} is {order.status}")
 
     currency = order.currency
     _ensure_core_accounts(order.platform_code, currency)
@@ -94,9 +101,13 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
         invoice=invoice, description=order.package.name, quantity=1,
         unit_amount=order.subtotal, amount=order.total,
     )
+    from . import invoices
+
+    invoices.add_vat_line(invoice)  # VAT split by the terms fixed at order time; net + VAT == total
 
     # Grant entitlement (employer packages map to CompanySubscription).
     _grant_entitlement(order)
+    _grant_catalogue_subscription(order)  # in addition to the legacy rows above, never instead of them
 
     # Flip statuses.
     order.status = Order.Status.PAID
@@ -124,24 +135,39 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
     return order
 
 
+def refundable_amount(payment: Payment) -> int:
+    """What is still refundable: the paid amount minus every refund that succeeded or is being processed."""
+    from django.db.models import Sum
+
+    from .models import Refund
+
+    done = (Refund.objects.filter(payment=payment, status__in=[Refund.Status.SUCCEEDED, Refund.Status.PROCESSING])
+            .aggregate(t=Sum("amount"))["t"] or 0)
+    return max(0, int(payment.amount) - int(done))
+
+
 @db_transaction.atomic
-def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None):
+def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None,
+                   provider_already_refunded: bool = False):
     """Issue a refund: provider refund → ledger REVERSAL → status → audit.
 
     - `amount` in minor units; defaults to the full payment amount.
     - Idempotent per (payment, reason-scoped key): the reversal ledger posting is
       keyed so a retry won't double-reverse.
     - Never mutates a balance directly — it posts a reversing double entry.
+    - `provider_already_refunded`: the gateway itself reported the refund (webhook), so it is not called again.
     Returns the Refund row.
     """
     from .models import Refund
     from .providers import get_provider, ProviderError
 
+    payment = Payment.objects.select_for_update().get(pk=payment.pk)  # serialise refunds of one payment
     if payment.status != Payment.Status.SUCCEEDED:
         raise ValueError("Only a succeeded payment can be refunded")
 
-    refund_amount = int(amount) if amount is not None else int(payment.amount)
-    if refund_amount <= 0 or refund_amount > payment.amount:
+    left = refundable_amount(payment)
+    refund_amount = int(amount) if amount is not None else left
+    if refund_amount <= 0 or refund_amount > left:
         raise ValueError("Invalid refund amount")
 
     currency = payment.currency
@@ -153,7 +179,7 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     )
 
     # Attempt the provider refund (skip for zero-provider/free flows).
-    if payment.provider and payment.provider_reference:
+    if payment.provider and payment.provider_reference and not provider_already_refunded:
         try:
             provider = get_provider(payment.provider)
             result = provider.refund_payment(
@@ -171,6 +197,14 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
             raise
     else:
         refund.status = Refund.Status.SUCCEEDED  # internal/free order reversal
+
+    if refund.status == Refund.Status.FAILED:
+        # The provider declined: no money moved, so nothing is reversed in the ledger and nothing is revoked.
+        refund.save(update_fields=["provider_reference", "status"])
+        FinancialAuditLog.objects.create(
+            actor=actor, action="refund.failed", entity_type="Refund", entity_ref=refund.reference,
+            context={"payment": payment.reference, "reason": "provider declined"})
+        return refund
 
     # Ledger reversal: debit revenue, credit provider-cash (mirror of the sale).
     _ensure_core_accounts(order.platform_code, currency)
@@ -190,7 +224,7 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     refund.save(update_fields=["provider_reference", "status", "ledger_transaction"])
 
     # Status transitions: full refund flips payment+order to refunded.
-    is_full_refund = refund_amount == payment.amount
+    is_full_refund = refund_amount == left and refundable_amount(payment) == 0
     if is_full_refund and payment.can_transition_to(Payment.Status.REFUNDED):
         payment.status = Payment.Status.REFUNDED
         payment.save(update_fields=["status", "updated_at"])
@@ -226,6 +260,25 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     return refund
 
 
+DEFAULT_REFUND_APPROVAL_THRESHOLD = 0  # minor units; 0 means every refund needs a second staff member
+
+
+def refund_approval_threshold() -> int:
+    """PricingSetting `refund_approval` {"threshold_minor": n}. Refunds ABOVE n need requester + different approver."""
+    from .models import PricingSetting
+
+    row = PricingSetting.objects.filter(key="refund_approval").first()
+    try:
+        value = int((row.value_json or {}).get("threshold_minor")) if row else DEFAULT_REFUND_APPROVAL_THRESHOLD
+    except (TypeError, ValueError):
+        value = DEFAULT_REFUND_APPROVAL_THRESHOLD
+    return max(0, value)
+
+
+def refund_needs_second_approver(amount: int) -> bool:
+    return int(amount) > refund_approval_threshold()
+
+
 def request_refund(*, requester, payment: Payment, amount: int | None = None, reason: str = ""):
     """Create a PENDING RefundRequest — the maker step (directive item 13).
 
@@ -238,8 +291,9 @@ def request_refund(*, requester, payment: Payment, amount: int | None = None, re
         raise ValueError("A reason is required for a refund request")
     if payment.status != Payment.Status.SUCCEEDED:
         raise ValueError("Only a succeeded payment can be refunded")
-    refund_amount = int(amount) if amount is not None else int(payment.amount)
-    if refund_amount <= 0 or refund_amount > payment.amount:
+    left = refundable_amount(payment)
+    refund_amount = int(amount) if amount is not None else left
+    if refund_amount <= 0 or refund_amount > left:
         raise ValueError("Invalid refund amount")
 
     req = RefundRequest.objects.create(
@@ -392,6 +446,13 @@ def _revoke_entitlement(order: Order):
     Never touches the ledger — only PROTECT/CASCADE-safe status columns on
     CompanySubscription/UserSubscription.
     """
+    from .models import Subscription
+
+    Subscription.objects.filter(order=order).exclude(status=Subscription.Status.CANCELLED).update(
+        status=Subscription.Status.CANCELLED)
+    from .models import AddonPurchase
+
+    AddonPurchase.objects.filter(order=order, revoked_at__isnull=True).update(revoked_at=timezone.now())
     plan: SubscriptionPlan | None = order.package.entitlement_plan
     if not plan:
         return
@@ -403,6 +464,50 @@ def _revoke_entitlement(order: Order):
         UserSubscription.objects.filter(
             user=order.user, plan=plan,
         ).exclude(status="cancelled").update(status="cancelled")
+
+
+GRACE_GRANT_REASON = "renewal grace"
+_PRICE_MONTHS = {"month": 1, "quarter": 3, "year": 12}
+
+
+def _grant_catalogue_subscription(order: Order):
+    """Create or extend the catalogue `Subscription` for a paid plan order (MRR and churn read these rows).
+
+    The plan comes from the PlanPrice linked to the order's package (newest version). A package with no such
+    price (an add-on, a legacy package) gets no row. Renewing the same plan extends the current period from
+    its end; a new or different plan starts now. Idempotent per order. The legacy tables are untouched.
+    """
+    from dateutil.relativedelta import relativedelta
+
+    from .models import PlanPrice, Subscription
+
+    if Subscription.objects.filter(order=order).exists():
+        return None
+    price = PlanPrice.objects.filter(package=order.package).select_related("plan").order_by("-version").first()
+    if price is None:
+        return None
+    subject_type, subject_id = ("company", str(order.company_id)) if order.company_id else ("user", str(order.user_id))
+    now = timezone.now()
+    months = _PRICE_MONTHS.get(price.interval)
+    from .models import Grant
+
+    # A paid renewal ends any renewal-grace access given while payment was missing.
+    Grant.objects.filter(target_type=subject_type, target_id=subject_id, reason=GRACE_GRANT_REASON,
+                         revoked_at__isnull=True).update(revoked_at=now)
+    live = (Subscription.objects.filter(subject_type=subject_type, subject_id=subject_id, plan=price.plan,
+                                        status__in=[Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE])
+            .order_by("-current_period_start").first())
+    if live is not None and months:
+        base = live.current_period_end if live.current_period_end and live.current_period_end > now else now
+        live.current_period_end = base + relativedelta(months=months)
+        live.price, live.price_version, live.order = price, price.version, order
+        live.status, live.cancel_at_period_end = Subscription.Status.ACTIVE, False
+        live.save()
+        return live
+    return Subscription.objects.create(
+        subject_type=subject_type, subject_id=subject_id, plan=price.plan, price=price,
+        price_version=price.version, status=Subscription.Status.ACTIVE, current_period_start=now,
+        current_period_end=(now + relativedelta(months=months)) if months else None, order=order)
 
 
 def _grant_entitlement(order: Order):
