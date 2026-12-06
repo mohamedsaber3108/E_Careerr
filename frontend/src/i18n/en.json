@@ -425,5 +425,26 @@
     "startBody": "We read your CV to find your skills, match you to jobs and tailor your applications.",
     "startCta": "Upload CV",
     "startWizard": "Set up in 4 steps"
+  },
+  "roleGuard": {
+    "employerOnly": "That page is for employer accounts. We took you to your dashboard.",
+    "candidateOnly": "That page is for job seekers. We took you to your employer dashboard.",
+    "notForYou": "That page is not available for your account. We took you to your dashboard."
+  },
+  "employerDashboard": {
+    "new7": "New in 7 days",
+    "seats": "Team seats",
+    "seatsValue": "{{used}} of {{limit}}",
+    "seatsUnlimited": "{{used}} used, no limit",
+    "manageTeam": "Manage team",
+    "jobsTitle": "Open jobs and applicants",
+    "stageApplied": "New",
+    "stageViewed": "Viewed",
+    "stageShortlisted": "Shortlisted",
+    "stageRejected": "Rejected",
+    "stagesLabel": "Applicants by stage",
+    "noJobsTitle": "Post your first job",
+    "noJobsBody": "Published jobs get a verified apply link and appear to matching candidates.",
+    "postFirst": "Post your first job"
   }
 }
