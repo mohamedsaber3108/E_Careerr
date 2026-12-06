@@ -1,5 +1,4 @@
 """Spec 05 task 7: admin AI agent. Writes are proposals; permissions, kill switch and audit are server side."""
-import asyncio
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -112,13 +111,17 @@ def test_read_tool_returns_data_and_unknown_source_is_refused():
     assert ApprovalRequest.objects.count() == 0
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_agent_tools_run_with_real_orm_inside_the_event_loop(monkeypatch):
+    # async_to_sync keeps thread-sensitive ORM calls on this test's thread, so no
+    # worker-thread connection leaks into later async tests (websocket consumers).
+    from asgiref.sync import async_to_sync
+
     admin = _super("a@x.com")
     _source("a")  # TestModel passes the string "a" for every text argument
     monkeypatch.setattr("apps.intelligence.agent.get_bedrock_model", lambda *_a, **_k: TestModel())
     agent = admin_agent.create_admin_agent()
-    asyncio.run(agent.run("go", deps=admin_agent.AdminDeps(admin_id=admin.pk, admin_email=admin.email)))
+    async_to_sync(agent.run)("go", deps=admin_agent.AdminDeps(admin_id=admin.pk, admin_email=admin.email))
     # TestModel calls every tool, including the propose_* ones: each became a pending request only.
     assert ApprovalRequest.objects.filter(status="pending").exists()
     assert Source.objects.get().is_active is True
