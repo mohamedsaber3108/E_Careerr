@@ -30,6 +30,35 @@ export interface AdminTxn {
   reference: string; platform: string; order: string; package: string;
   amount: number; currency: string; status: string; provider: string;
   provider_reference: string; created_at: string;
+  source_code?: string; billing_kind?: string; coupon_code?: string;
+}
+
+export interface FinanceMetrics {
+  window: { since: string; until: string; currency: string };
+  revenue: { gross: number; refunded: number; net: number; coupon_cost: number };
+  mrr: { amount: number; active_subscriptions: number; unpriced_subscriptions: number };
+  arpu: number;
+  churn: { base: number; churned: number; rate_percent: number };
+  funnel: { stage: string; count: number; percent_of_previous: number }[];
+  conversion_percent: number;
+}
+
+export interface TimelineEvent {
+  at: string; kind: string; title: string; reference?: string; status?: string;
+  amount?: number; currency?: string; provider?: string; http_status?: number | null; error?: string;
+}
+
+export interface TransactionTimeline { order: string; payments: string[]; events: TimelineEvent[] }
+
+export async function getFinanceMetrics(params: { currency?: string; days?: number } = {}): Promise<FinanceMetrics> {
+  const q = new URLSearchParams();
+  if (params.currency) q.set("currency", params.currency);
+  q.set("days", String(params.days ?? 30));
+  return apiRequest<FinanceMetrics>(`/payments/admin/finance-metrics/?${q.toString()}`);
+}
+
+export async function getTransactionTimeline(reference: string): Promise<TransactionTimeline> {
+  return apiRequest<TransactionTimeline>(`/payments/admin/transactions/${encodeURIComponent(reference)}/timeline/`);
 }
 
 export async function getOverview(params: { platform?: string; currency?: string; days?: number } = {}): Promise<FinancialOverview> {

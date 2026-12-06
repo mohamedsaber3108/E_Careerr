@@ -176,5 +176,33 @@
       "apply": "Apply on employer site",
       "reasons": "Why: {{value}}",
       "flagOff": "The setup wizard is not available right now."
+  },
+  "adminFinanceP09": {
+    "title": "Revenue, MRR and funnel",
+    "windowDays": "Last {{days}} days",
+    "netRevenue": "Net revenue",
+    "grossRevenue": "Gross revenue",
+    "refunded": "Refunded",
+    "couponCost": "Coupon cost",
+    "mrr": "MRR",
+    "activeSubs": "Active subscriptions",
+    "unpriced": "Without a price: {{count}}",
+    "arpu": "Revenue per paying user",
+    "churn": "Churn",
+    "churnDetail": "{{churned}} of {{base}} subscriptions",
+    "funnel": "Payment funnel",
+    "conversion": "Conversion",
+    "stage_orders_created": "Orders created",
+    "stage_payment_started": "Payment started",
+    "stage_paid": "Paid",
+    "percentPrevious": "{{value}}% of previous step",
+    "loadFailed": "Could not load the finance figures.",
+    "source": "Source",
+    "coupon": "Coupon",
+    "timeline": "Timeline",
+    "timelineTitle": "Timeline for {{reference}}",
+    "timelineEmpty": "No events found.",
+    "timelineFailed": "Could not load the timeline.",
+    "close": "Close"
   }
 }

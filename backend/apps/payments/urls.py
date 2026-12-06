@@ -7,6 +7,7 @@ app_name = "payments"
 urlpatterns = [
     path("packages/", views.PackageListView.as_view(), name="packages"),
     path("checkout/", views.CheckoutView.as_view(), name="checkout"),
+    path("addons/", views.AddonPurchaseView.as_view(), name="addon-purchase"),
     path("mpgs/session/", mpgs_views.MpgsSessionView.as_view(), name="mpgs-session"),
     path("orders/<str:reference>/", views.OrderStatusView.as_view(), name="order-status"),
     path("transactions/", views.transaction_history, name="transactions"),
@@ -25,6 +26,9 @@ urlpatterns = [
     path("admin/ledger/", admin_views.ledger_balances, name="admin-ledger"),
     path("admin/reconciliation/", admin_views.reconciliation, name="admin-reconciliation"),
     path("admin/transactions/", admin_views.transactions, name="admin-transactions"),
+    path("admin/transactions/<str:reference>/timeline/", admin_views.transaction_timeline,
+         name="admin-transaction-timeline"),
+    path("admin/finance-metrics/", admin_views.finance_metrics, name="admin-finance-metrics"),
     path("admin/transactions/export/", admin_views.export_transactions_csv, name="admin-transactions-export"),
     path("admin/refund/", admin_views.issue_refund, name="admin-refund"),
     path("admin/refund-requests/", admin_views.refund_requests, name="admin-refund-requests"),

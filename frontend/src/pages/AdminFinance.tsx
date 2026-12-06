@@ -19,6 +19,9 @@ import {
   getPlatformRegistry, getProviderHealth, type AiAnswer, type PlatformDef,
 } from "@/services/adminFinance";
 import { Sparkles, RotateCcw, ShieldCheck, ShieldAlert, Server } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { FinanceMetricsCard } from "@/components/admin/FinanceMetricsCard";
+import { TransactionTimeline } from "@/components/admin/TransactionTimeline";
 
 // A reference is {PLATFORM}-{CATEGORY}-{YYYYMMDD}-{RANDOM} for new refs, or the
 // legacy 3-segment {PLATFORM}-{YYYYMMDD}-{RANDOM}. Surface the category segment
@@ -41,6 +44,8 @@ function Kpi({ label, value }: { label: string; value: string }) {
 export default function AdminFinance() {
   const [platform, setPlatform] = useState("");
   const { toast } = useToast();
+  const { t: tr } = useTranslation();
+  const [timelineFor, setTimelineFor] = useState<string | null>(null);
   const [aiQuestion, setAiQuestion] = useState("");
   const [aiAnswer, setAiAnswer] = useState<AiAnswer | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -124,6 +129,8 @@ export default function AdminFinance() {
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
       </div>
+
+      <FinanceMetricsCard currency={cur} />
 
       {/* Provider health — adapter readiness (no outbound provider calls) */}
       <Card className="mb-6">
@@ -263,6 +270,9 @@ export default function AdminFinance() {
           {/* Transactions */}
           <div className="mt-6">
             <h2 className="text-heading-2 mb-3">Recent transactions</h2>
+            {timelineFor && (
+              <div className="mb-3"><TransactionTimeline reference={timelineFor} onClose={() => setTimelineFor(null)} /></div>
+            )}
             <Card><CardContent className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-body">
@@ -270,6 +280,7 @@ export default function AdminFinance() {
                     <tr>
                       <th className="p-3 text-start">Reference</th>
                       <th className="p-3 text-start">Platform</th>
+                      <th className="p-3 text-start">{tr("adminFinanceP09.source")}</th>
                       <th className="p-3 text-start">Package</th>
                       <th className="p-3 text-start">Amount</th>
                       <th className="p-3 text-start">Status</th>
@@ -289,11 +300,18 @@ export default function AdminFinance() {
                           )}
                         </td>
                         <td className="p-3">{platformName(t.platform)}</td>
+                        <td className="p-3 text-caption text-muted-foreground">
+                          <span className="font-mono-data">{t.source_code || "—"}</span>
+                          {t.billing_kind ? ` · ${t.billing_kind}` : ""}
+                          {t.coupon_code ? ` · ${tr("adminFinanceP09.coupon")}: ${t.coupon_code}` : ""}
+                        </td>
                         <td className="p-3">{t.package}</td>
                         <td className="p-3 font-mono-data">{formatMoney(t.amount, t.currency)}</td>
                         <td className="p-3">{t.status}</td>
                         <td className="p-3 text-caption text-muted-foreground">{t.provider || "—"}</td>
                         <td className="p-3 text-end">
+                          <Button variant="outline" size="sm" className="me-2"
+                            onClick={() => setTimelineFor(t.reference)}>{tr("adminFinanceP09.timeline")}</Button>
                           {t.status === "succeeded" && (
                             <Button variant="outline" size="sm" className="gap-1"
                               loading={refunding === t.reference}
@@ -305,7 +323,7 @@ export default function AdminFinance() {
                       </tr>
                     ))}
                     {(txns.data ?? []).length === 0 && (
-                      <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">No transactions yet.</td></tr>
+                      <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">No transactions yet.</td></tr>
                     )}
                   </tbody>
                 </table>

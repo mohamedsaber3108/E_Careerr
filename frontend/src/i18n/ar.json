@@ -329,5 +329,33 @@
     "groupsLoading": "نبحث عن وظائف مختارة لك...",
     "groupsError": "تعذّر تحميل الوظائف المختارة لك.",
     "groupsRetry": "حاول مرة أخرى"
+  },
+  "adminFinanceP09": {
+    "title": "الإيرادات والإيراد الشهري المتكرر ومسار الدفع",
+    "windowDays": "آخر {{days}} يومًا",
+    "netRevenue": "صافي الإيرادات",
+    "grossRevenue": "إجمالي الإيرادات",
+    "refunded": "المبالغ المستردة",
+    "couponCost": "تكلفة القسائم",
+    "mrr": "الإيراد الشهري المتكرر",
+    "activeSubs": "الاشتراكات النشطة",
+    "unpriced": "بدون سعر: {{count}}",
+    "arpu": "الإيراد لكل مستخدم دافع",
+    "churn": "معدل الإلغاء",
+    "churnDetail": "{{churned}} من {{base}} اشتراكًا",
+    "funnel": "مسار الدفع",
+    "conversion": "نسبة التحويل",
+    "stage_orders_created": "طلبات أُنشئت",
+    "stage_payment_started": "بدء الدفع",
+    "stage_paid": "مدفوع",
+    "percentPrevious": "{{value}}٪ من الخطوة السابقة",
+    "loadFailed": "تعذّر تحميل الأرقام المالية.",
+    "source": "المصدر",
+    "coupon": "القسيمة",
+    "timeline": "الجدول الزمني",
+    "timelineTitle": "الجدول الزمني للمعاملة {{reference}}",
+    "timelineEmpty": "لا توجد أحداث.",
+    "timelineFailed": "تعذّر تحميل الجدول الزمني.",
+    "close": "إغلاق"
   }
 }

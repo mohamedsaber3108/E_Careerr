@@ -60,7 +60,7 @@ def reconciliation(request):
 def transactions(request):
     """Recent payments across the platform, newest first (admin view)."""
     platform, currency, since = _parse_common(request)
-    qs = Payment.objects.select_related("order", "order__package").order_by("-created_at")
+    qs = Payment.objects.select_related("order", "order__package", "order__coupon").order_by("-created_at")
     if platform:
         qs = qs.filter(platform_code=platform)
     if currency:
@@ -70,6 +70,11 @@ def transactions(request):
     rows = [{
         "reference": p.reference,
         "platform": p.platform_code,
+        # Source code: the platform namespace the reference was issued under, the billing kind of the
+        # package (one_time, month, year) and the coupon used. All three come from the order row.
+        "source_code": p.platform_code,
+        "billing_kind": p.order.package.interval,
+        "coupon_code": p.order.coupon.code if p.order.coupon_id else "",
         "order": p.order.reference,
         "package": p.order.package.name,
         "amount": p.amount,
@@ -80,6 +85,24 @@ def transactions(request):
         "created_at": p.created_at,
     } for p in qs[:200]]
     return Response({"success": True, "data": rows})
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminRole])
+def transaction_timeline(request, reference):
+    """One transaction's timeline (order, payment, attempts, ledger, invoice, refunds, audit)."""
+    data = analytics.transaction_timeline(reference)
+    if data is None:
+        return Response({"success": False, "message": "Unknown reference"}, status=404)
+    return Response({"success": True, "data": data})
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminRole])
+def finance_metrics(request):
+    """Revenue, MRR, churn, ARPU and the checkout funnel. Filters: currency, days (default 30)."""
+    _platform, currency, since = _parse_common(request)
+    return Response({"success": True, "data": analytics.finance_metrics(currency=currency, since=since)})
 
 
 @api_view(["GET"])
@@ -460,6 +483,8 @@ def provider_health(request):
     (they stay disabled until the bank contract is wired).
     """
     from .providers import AlexBankProvider
+    from .providers.base import blocked_reason
     return Response({"success": True, "data": {
-        "alexbank": AlexBankProvider().health(),
+        "alexbank": {**AlexBankProvider().health(), "status": "blocked" if blocked_reason("alexbank") else "ready",
+                     "blocked_reason": blocked_reason("alexbank")},
     }})
