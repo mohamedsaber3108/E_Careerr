@@ -13,7 +13,8 @@
     "https://*.teamtailor.com/*",
     "https://*.recruitee.com/*",
     "https://*.myworkdayjobs.com/*",
-    "https://*.icims.com/*"
+    "https://*.icims.com/*",
+    "https://job-boards.greenhouse.io/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -67,6 +68,16 @@
     {
       "matches": ["https://*.recruitee.com/o/*"],
       "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://boards.greenhouse.io/*", "https://job-boards.greenhouse.io/*", "https://jobs.lever.co/*",
+        "https://jobs.ashbyhq.com/*", "https://apply.workable.com/*", "https://jobs.smartrecruiters.com/*",
+        "https://*.teamtailor.com/*", "https://*.recruitee.com/*", "https://*.myworkdayjobs.com/*",
+        "https://*.icims.com/*"
+      ],
+      "js": ["ats-confirm.js", "content-confirm.js"],
       "run_at": "document_idle"
     }
   ],

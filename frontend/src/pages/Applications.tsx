@@ -23,6 +23,7 @@ import { apiRequest } from "@/services/client";
 import { formatDistanceToNow } from "date-fns";
 import { ApplicationCardSkeleton, StatCardSkeleton } from "@/components/Skeletons";
 import { EmptyStates } from "@/components/EmptyState";
+import { ApplicationProofBadge } from "@/components/ApplicationProofBadge";
 
 interface Application {
   id: string;
@@ -38,6 +39,7 @@ interface Application {
   status: "pending" | "reviewing" | "interview" | "rejected" | "accepted";
   applied_at: string;
   last_updated: string;
+  custom_form_responses?: Record<string, unknown> | null;
 }
 
 const STATUS_CONFIG = {
@@ -282,6 +284,7 @@ export default function Applications() {
                               <StatusIcon className="h-3 w-3 mr-1" />
                               {isAr ? statusInfo.label : statusInfo.label}
                             </Badge>
+                            <ApplicationProofBadge responses={app.custom_form_responses} isAr={isAr} />
                             <span className="text-caption text-muted-foreground">
                               {isAr ? "تم التقديم" : "Applied"} {formatDistanceToNow(new Date(app.applied_at), { addSuffix: true })}
                             </span>

@@ -206,5 +206,9 @@
     "source": "Source",
     "visible": "Visible",
     "verified": "Verified"
+  },
+  "applicationProof": {
+    "confirmed": "Confirmed on the employer site",
+    "reported": "Clicked, not confirmed"
   }
 }

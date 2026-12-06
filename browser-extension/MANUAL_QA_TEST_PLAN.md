@@ -67,3 +67,12 @@
 | T5.1 | Open a Workday application step (My Information) with the token connected | First name, last name, email and city pre-filled; resume and every other step untouched |
 | T5.2 | Open an iCIMS application form | First name, last name, email and city pre-filled; a value already typed is kept |
 | T5.3 | Check both pages | The form is never submitted; the user presses Save/Submit. Selectors come from saved fixtures and must be confirmed on a live posting of each ATS (vendors change markup; iCIMS often embeds the form in an iframe) |
+
+### T6 - Confirmation tracking (all nine ATS)
+
+| Step | Action | Expected |
+|------|--------|----------|
+| T6.1 | Click Apply on E-Career, fill and submit the ATS form yourself | On the "application submitted" page a green banner says the application is tracked |
+| T6.2 | Open My Applications | The job shows "Confirmed on the employer site" |
+| T6.3 | Reload the confirmation page | No second application, no second banner |
+| T6.4 | Check the network tab | Only the page host is sent, never form content. Markers come from fixtures and must be confirmed on a live submission per ATS |

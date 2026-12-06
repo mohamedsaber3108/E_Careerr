@@ -206,5 +206,9 @@
     "source": "المصدر",
     "visible": "الظاهرة",
     "verified": "الموثقة"
+  },
+  "applicationProof": {
+    "confirmed": "تأكد التقديم على موقع صاحب العمل",
+    "reported": "تم الضغط فقط، غير مؤكد"
   }
 }
