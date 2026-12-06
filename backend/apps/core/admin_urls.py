@@ -69,6 +69,7 @@ from apps.core.custom_role_views import (
 from apps.core.admin_api_analytics import (
     DashboardView, DictionaryView, ReportDetailView, ReportListCreateView, ReportRunView,
     SegmentDetailView, SegmentListCreateView, SegmentPreviewView,
+    WinbackDraftCreateView, WinbackDraftDetailView, WinbackDraftSubmitView, WinbackOverviewView,
 )
 from apps.core.role_views import (
     AdminRolesView,
@@ -208,4 +209,9 @@ urlpatterns = [
     path("analytics/reports/", ReportListCreateView.as_view(), name="admin-analytics-reports"),
     path("analytics/reports/<int:report_id>/", ReportDetailView.as_view(), name="admin-analytics-report"),
     path("analytics/reports/<int:report_id>/run/", ReportRunView.as_view(), name="admin-analytics-report-run"),
+    # Spec 08 task 5: win-back (behind the winback switch)
+    path("analytics/winback/", WinbackOverviewView.as_view(), name="admin-analytics-winback"),
+    path("analytics/winback/drafts/", WinbackDraftCreateView.as_view(), name="admin-analytics-winback-draft-create"),
+    path("analytics/winback/drafts/<int:draft_id>/", WinbackDraftDetailView.as_view(), name="admin-analytics-winback-draft"),
+    path("analytics/winback/drafts/<int:draft_id>/submit/", WinbackDraftSubmitView.as_view(), name="admin-analytics-winback-submit"),
 ]

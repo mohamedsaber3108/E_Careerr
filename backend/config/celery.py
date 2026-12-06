@@ -175,3 +175,11 @@ app.conf.beat_schedule.update({
         'schedule': crontab(minute=15, hour='*/1'),
     },
 })
+
+# Win-back: continue approved drafts that stopped early (spec 08 task 5); no-op while the winback switch is off.
+app.conf.beat_schedule.update({
+    'analytics-resume-winback-sends': {
+        'task': 'apps.analytics.tasks.resume_winback_sends',
+        'schedule': crontab(minute=40),
+    },
+})

@@ -305,6 +305,15 @@ MONITORING_SECURITY_EXPORTS_PER_ACTOR = config("MONITORING_SECURITY_EXPORTS_PER_
 # Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
 EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
 
+# Win-back (spec 08 task 5). The owner set no limits, so these are defaults. Change them with env values.
+# At most WINBACK_MAX_MESSAGES_PER_USER win-back messages to one user in any WINBACK_CAP_DAYS days.
+WINBACK_MAX_MESSAGES_PER_USER = config("WINBACK_MAX_MESSAGES_PER_USER", default=1, cast=int)
+WINBACK_CAP_DAYS = config("WINBACK_CAP_DAYS", default=30, cast=int)
+# Share of each audience that is never messaged and is used as the comparison group (0 to 0.5).
+WINBACK_HOLDOUT_SHARE = config("WINBACK_HOLDOUT_SHARE", default=0.10, cast=float)
+# Days after approval in which a return counts as a result of the campaign.
+WINBACK_MEASURE_DAYS = config("WINBACK_MEASURE_DAYS", default=14, cast=int)
+
 # ── Payments: Mastercard Gateway (MPGS) Hosted Checkout, ALEXBANK ────────────
 # This site's own merchant id only. Nothing is shared with other USAM sites.
 # Everything stays off until PAYMENTS_ENABLED=true. Values come from env only.

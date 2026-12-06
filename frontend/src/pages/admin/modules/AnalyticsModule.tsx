@@ -5,6 +5,7 @@ import { getDashboard, getDictionary, type DashboardName, type MetricDef } from 
 import { StateBox, useIsAr, when } from "./common";
 import SegmentsPanel from "./SegmentsPanel";
 import ReportsPanel from "./ReportsPanel";
+import WinbackPanel from "./WinbackPanel";
 
 const DASHBOARDS: { id: DashboardName; en: string; ar: string }[] = [
   { id: "candidate", en: "Candidates", ar: "المرشحون" },
@@ -16,6 +17,7 @@ const TABS = [
   { id: "dash", en: "Dashboards", ar: "لوحات المتابعة" },
   { id: "segments", en: "Segments", ar: "الشرائح" },
   { id: "reports", en: "Reports", ar: "التقارير" },
+  { id: "winback", en: "Win-back", ar: "استعادة المستخدمين" },
   { id: "dict", en: "Data dictionary", ar: "قاموس البيانات" },
 ] as const;
 const DAYS = [7, 30, 90];
@@ -117,6 +119,7 @@ export default function AnalyticsModule() {
       {tab === "dash" && <Dashboards />}
       {tab === "segments" && <SegmentsPanel />}
       {tab === "reports" && <ReportsPanel />}
+      {tab === "winback" && <WinbackPanel />}
       {tab === "dict" && <Dictionary />}
     </section>
   );
