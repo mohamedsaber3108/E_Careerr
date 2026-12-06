@@ -16,7 +16,7 @@ const EXPECTED: Record<string, string> = {
   "matching": "reports.view",
   "interviews": "reports.view",
   "ai-center": "reports.view",
-  "system-health": "system.health",
+  "system-health-legacy": "system.health",
   "scraping": "sources.manage",
   "automations": "sources.manage",
   "security": "users.view",

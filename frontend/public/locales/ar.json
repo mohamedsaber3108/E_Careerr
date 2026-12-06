@@ -93,6 +93,20 @@
     "warning": "تحذير",
     "info": "معلومات"
   },
+  "upgrade": {
+    "title": "رقّي باقتك للمتابعة",
+    "notIncluded": "{{feature}} غير مضمّنة في باقتك الحالية.",
+    "limitReached": "استخدمت {{used}} من {{limit}} من {{feature}} في هذه الفترة.",
+    "options": "باقات تتيح المزيد",
+    "unlimited": "بلا حدود",
+    "viewPlans": "عرض الباقات والأسعار",
+    "close": "ليس الآن",
+    "perMonth": "شهرياً",
+    "perYear": "سنوياً",
+    "perQuarter": "كل ثلاثة أشهر",
+    "oneTime": "مرة واحدة",
+    "noOptions": "الباقات التي تتضمن هذه الميزة غير متاحة بعد."
+  },
   "onboardingWizard": {
       "title": "جهّز ملفك المهني",
       "subtitle": "أربع خطوات قصيرة ثم تقريرك الأول.",

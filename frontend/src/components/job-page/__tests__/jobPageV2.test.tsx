@@ -5,6 +5,7 @@ import { JobFactsStrip, publishedSalary } from "../JobFactsStrip";
 import { JobFitView } from "../JobFitCard";
 import { CompanySnapshot } from "../CompanySnapshot";
 import { jobPageCopy } from "../copy";
+import { JobSummary } from "../JobSummary";
 
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: "en", dir: "ltr" }) }));
 
@@ -42,5 +43,13 @@ describe("job page v2 (spec 06 task 1)", () => {
 
   it("has the same keys in English and Arabic", () => {
     expect(Object.keys(jobPageCopy.ar).sort()).toEqual(Object.keys(jobPageCopy.en).sort());
+  });
+
+  it("shows the AI summary with an AI label, and nothing when there is none (task 2)", () => {
+    const { rerender, container } = render(<JobSummary summary={{ text: "- Build APIs\n- Review code", is_ai: true }} isAr={false} />);
+    expect(screen.getByText("Build APIs")).toBeInTheDocument();
+    expect(screen.getByText(/AI summary of the job description/)).toBeInTheDocument();
+    rerender(<JobSummary summary={null} isAr={false} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

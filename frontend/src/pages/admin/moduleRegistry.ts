@@ -74,6 +74,10 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/notifications/summary/", load: () => import("./modules/NotificationsModule"),
   },
   {
+    id: "system-health", labelEn: "System health", labelAr: "صحة النظام", permission: "system.health",
+    healthPath: "/admin-api/system-health/summary/", load: () => import("./modules/SystemHealthModule"),
+  },
+  {
     id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
     healthPath: "/admin-api/feature-flags/", load: () => import("./modules/SwitchesModule"),
   },
@@ -92,6 +96,10 @@ export const MODULES: AdminModuleDef[] = [
   {
     id: "rashid-rules", labelEn: "Rashid rules", labelAr: "قواعد رشيد", permission: "ai.manage",
     healthPath: "/rashid/admin/rules/", load: () => import("./modules/RashidRulesModule"),
+  },
+  {
+    id: "pricing", labelEn: "Packages & entitlements", labelAr: "الباقات والصلاحيات", permission: "pricing.manage",
+    healthPath: "/payments/admin/pricing/features/", load: () => import("./modules/PricingModule"),
   },
   {
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",

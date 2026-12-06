@@ -168,6 +168,14 @@ app.conf.beat_schedule = {
 # Synthetic monitoring (spec 09 req 1.1); tasks also no-op when the flag is off.
 from django.conf import settings as _dj_settings  # noqa: E402
 
+if getattr(_dj_settings, 'MONITORING_SECURITY_SUMMARY_ENABLED', False):
+    app.conf.beat_schedule.update({
+        'monitoring-security-summary': {
+            'task': 'apps.monitoring.tasks.send_security_summary',
+            'schedule': crontab(minute=5, hour='*/6'),
+        },
+    })
+
 if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
     app.conf.beat_schedule.update({
         'monitoring-synthetic-checks': {
