@@ -1,4 +1,6 @@
 """Spec 07 task 7: what a signed-in customer can do with promotions (all behind the `promotions` switch, OFF)."""
+import logging
+
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -9,6 +11,7 @@ from apps.core.flags import FeatureEnabled
 from . import promotions, student_evidence
 from .models import Package, StudentVerification
 
+log = logging.getLogger(__name__)
 PERMS = [IsAuthenticated, FeatureEnabled(promotions.FLAG, default=False)]
 
 
@@ -21,6 +24,23 @@ def _refused(e: promotions.PromotionError, code=status.HTTP_400_BAD_REQUEST):
                      "errors": {"code": "refused", "reason": e.reason}}, status=code)
 
 
+def code_hint(code: str) -> str:
+    """Never the whole code: the first 2 characters (none for a code of 3 or fewer) and the length."""
+    return f"{code[:2] if len(code) > 3 else ''}*len={len(code)}"
+
+
+def _report_failed_coupon(request, code: str) -> None:
+    """Feed the security summary (P10). Missing module or any error there must not break the preview."""
+    try:
+        from apps.monitoring.security_summary import record_failed_coupon
+    except ImportError:
+        return
+    try:
+        record_failed_coupon(request=request, user=request.user, code_hint=code_hint(code))
+    except Exception:  # noqa: BLE001
+        log.warning("record_failed_coupon failed", exc_info=True)
+
+
 class PreviewView(APIView):
     """POST {package, coupon?}: the final price with every rule applied. Writes nothing."""
 
@@ -31,7 +51,10 @@ class PreviewView(APIView):
         if pkg is None:
             return Response({"success": False, "data": None, "message": "Unknown package.", "errors": None},
                             status=status.HTTP_404_NOT_FOUND)
-        q = promotions.quote(request.user, pkg, str(request.data.get("coupon") or ""))
+        code = str(request.data.get("coupon") or "")
+        q = promotions.quote(request.user, pkg, code)
+        if code.strip() and not q.ok:
+            _report_failed_coupon(request, code.strip())
         return _ok(q.as_dict(pkg.currency))
 
 
