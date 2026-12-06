@@ -60,3 +60,17 @@ Switch the flags off (env change and restart). Migration monitoring 0003 adds on
 3. Cookie mode: confirm the production domain and CORS origins, then approve switching `AUTH_COOKIE_MODE` on.
 4. CI chain (task 4): ask chat-3 to add the jobs from `docs/ci/PROPOSED_CI_CHECKS.md`; confirm scanners start report-only.
 5. Triage of the 24 npm audit findings (row in `docs/closeout/REMAINING.md`) before scanners turn blocking.
+
+## Update 2026-12-06: incidents, detection rules, TLS and backup health (package P10)
+Branch `ecareer/p10-tracking-security`. Migration: monitoring 0004 (incidents and timeline entries).
+
+What changed
+- Incident center: open, acknowledge, resolve, notes and a post-incident review, all audited. Opens by itself on a failed synthetic check (and closes when it passes) and from open critical alerts (10-minute sweep). Switch `incident_center`, OFF. 3 admin routes, console module "Incidents".
+- Detection rules added to the one scheduled security summary: `scraping_egress` (a source fetching 5 times its own 7-day norm and at least 2000 pages), `coupon_guessing` (10 or more failed attempts per user and IP), `flag_config_change` (writes to platform config or flags). Config changes and role grants were already covered by `kill_switch` and `admin_role_change`. Thresholds are settings.
+- System health: TLS certificate expiry (warn under 21 days, error under 7) and backup freshness (marker file age, warn over 30 h, error over 60 h). Defaults: `MONITORING_BACKUP_MARKER_PATH` unset shows "not configured" (not red); `MONITORING_TLS_HOSTS` empty checks the FRONTEND_URL host when it is https. Only the site's own hosts are probed; only the marker's modification time is read.
+
+Switch row to seed (OFF): `incident_center`.
+
+How to roll back: turn `incident_center` off; the rules and checks are read-only. Migration 0004 only adds tables.
+
+Owner input: the backup marker path (the file the backup job touches) to turn the backup check on.

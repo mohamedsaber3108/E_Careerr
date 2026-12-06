@@ -68,3 +68,18 @@ Turn the `winback` switch off: routes close, pending approvals fail on approval,
 
 ## Decisions needed from the owner
 See BLOCKED items 1 to 4.
+
+## Update 2026-12-06: tracking, daily picks, campaigns (package P10)
+Branch `ecareer/p10-tracking-security`. Migrations: analytics 0005 (report formats, daily picks), notifications 0002 (campaign templates, sends, deliveries).
+
+What changed
+- Events (R2.2): `apps/analytics/event_coverage.py` lists where each of the 12 events is emitted, and a test checks every marker. New client event `upgrade_viewed` (UpgradePrompt), new call sites for `cv_tailored` (TailorResumePanel) and `interview_started` (InterviewPractice). `checkout_started` and `payment_succeeded` are emitted from Order signals in `apps/analytics/signals.py` with no amount or payment reference. `skip`: a Dismiss button on recommendation cards posts `/analytics/recommendation-dismiss/`, which saves the existing `dismiss` feedback and emits `job_dismissed`. No gap remains.
+- Daily picks: `GET /analytics/daily-picks/`, built daily at 04:15 for users whose plan has `daily_picks`, each pick with its reasons. Switch `daily_picks`, OFF. The same key is the plan feature, so OFF also marks the entitlement as switched off.
+- Reports: scheduled reports can send CSV, XLSX or both (openpyxl, already a dependency). Cells that start with = + - @ are kept as text.
+- Campaigns: AR/EN templates, test send to self, quiet hours (21:00 to 08:00 and each user's own), marketing (consent, unsubscribe link, cap 2 per 7 days) versus transactional. 5 admin routes. Switch `campaigns`, OFF.
+
+Switch rows to seed (OFF): `daily_picks`, `campaigns`. `recommendation_dismiss` needs no row (code default ON; an OFF row closes the action).
+
+How to roll back: turn the switches off. Migrations only add tables and one column.
+
+Open: coupon-guessing detection needs payments to call `security_summary.record_failed_coupon(...)` where a coupon is refused (owner of `apps/payments`).
