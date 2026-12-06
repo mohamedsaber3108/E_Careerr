@@ -34,6 +34,17 @@ def _knowledge_reply(request, message: str):
         return None
 
 
+def _limit_reply(request, message: str):
+    from apps.rashid.service import _has_arabic
+
+    from .gateway.budget import LIMIT_NOTE
+
+    note = LIMIT_NOTE["ar" if _has_arabic(message) else "en"]
+    kb = _knowledge_reply(request, message)
+    body = kb.data["response"].split("\n", 1)[1] if kb is not None else ""
+    return Response({"response": note + body, "model": "knowledge_base", "fallback": True, "ai_status": "budget_reached"})
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
 def chat_with_rashid(request):
@@ -42,6 +53,10 @@ def chat_with_rashid(request):
     if not message:
         return Response({"error": "Message is required."}, status=status.HTTP_400_BAD_REQUEST)
 
+    from .gateway import budget
+
+    if budget.reached("rashid_agent"):  # spec 01b: used-up budget, no-model answer with an "AI limit" note
+        return _limit_reply(request, message)
     try:
         from apps.rashid.brain import composer
 

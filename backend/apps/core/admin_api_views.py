@@ -1528,6 +1528,11 @@ class AdminCopilotChatView(APIView):
                 status=status.HTTP_501_NOT_IMPLEMENTED,
             )
         except Exception as e:
+            from apps.intelligence.gateway import AIBudgetExceeded
+
+            if isinstance(e, AIBudgetExceeded):  # a budget stop is a decision, not a server error
+                return Response({"detail": "AI limit reached: the AI budget is used up. Raise it in AI Model & API Key.",
+                                 "code": "ai_budget_reached"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
             return Response(
                 {"detail": f"Copilot error: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

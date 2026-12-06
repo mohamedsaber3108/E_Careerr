@@ -193,7 +193,7 @@ def test_hard_budget_stops_calls_and_raises_an_alert(monkeypatch):
     with pytest.raises(gateway.AIBudgetExceeded):
         gateway.generate(_req())
     assert http.calls == []
-    assert AdminNotification.objects.filter(category="ai", dedupe_key="ai:budget:global").exists()
+    assert AdminNotification.objects.filter(category="ai", dedupe_key__startswith="ai:budget:global:month:100:").exists()
 
 
 @pytest.mark.django_db

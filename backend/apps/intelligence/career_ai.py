@@ -96,6 +96,10 @@ class CareerAIService:
         )
         response = self._ai.generate(request)
 
+        if response.metadata and response.metadata.get("budget_exceeded"):
+            from apps.intelligence.gateway import AIBudgetExceeded
+
+            raise AIBudgetExceeded(operation or "global", "")  # callers show their no-AI fallback
         if response.metadata and response.metadata.get("is_fallback"):
             raise RuntimeError("AI service temporarily unavailable")
 
