@@ -124,3 +124,29 @@ Gaps
 - `docs/RUNBOOK_TOP_FAILURES.md`: gunicorn, daphne, Celery worker and beat, Redis, Postgres, scraper. Each has symptom, what monitoring shows, read-only check commands, fix, rollback, confirm. Linked from `docs/runbooks/README.md`.
 - Alerts: a synthetic check now raises its alert and opens its incident after `MONITORING_FAILURES_BEFORE_ALERT` (3) failed runs in a row (before: after the first failure). One open alert and one open incident per check (repeats raise the alert's count only); a passing run resolves both. New "Error rate" alert when `MONITORING_ERROR_RATE_THRESHOLD` (default 0.5, 0 = off) or more of the synthetic runs in `MONITORING_ERROR_WINDOW_MINUTES` (15) failed, with at least 4 runs; resolved when the rate falls. The incident sweep now also closes an incident when its critical alert is resolved. Limit: this is the share of failed synthetic checks, not the 5xx rate of real traffic (no request counter exists).
 - Beat heartbeat: `monitoring.beat_heartbeat` runs every minute and stores the time in the cache; `apps/monitoring/heartbeat.py` `beat_status()` answers ok, stale (older than `MONITORING_BEAT_STALE_SECONDS`, 300) or unknown. System health shows a "Celery beat" row and `/admin-api/system-health/summary/` returns `beat`. `/health/ready/` is on P06's branch (apps/core/readiness.py), so wiring it there is the Lead's merge step.
+
+## Spec 09 task status, 2026-12-06 (from `.kiro/specs/09-monitoring-security-voice/tasks.md`)
+Legend: DONE = built, tested and in the branch. BLOCKED = needs an owner input named in the last column. NOT DONE = no owner input would unblock it; someone must do the work.
+
+| # | Task | Status | Evidence | Owner item |
+|---|---|---|---|---|
+| 1 | Synthetic monitoring, direct-link sampling, notifications | DONE | PR 98, `apps/monitoring/tests_synthetic.py`; alert after 3 failures and error rate, one alert per check: dd1f481, `tests_alerts_heartbeat.py`; incidents: 6b7ac8e, `tests_incidents.py` | Switch on `MONITORING_SYNTHETIC_ENABLED` in production (server) |
+| 2 | GlitchTip and system health panel | BLOCKED | Panel done: PR 117 `tests_admin_system_health.py`; added TLS, backup, restore drill, beat rows (33ea574, 52c4fd2, dd1f481: `tests_health_extra.py`, `tests_security_console.py`, `tests_alerts_heartbeat.py`) | **GlitchTip host and the DSN** (nothing else can be built for error tracking until a Sentry-compatible host exists); also **`MONITORING_BACKUP_MARKER_PATH`**, the file the backup job touches, or the backup row stays "not configured" |
+| 3 | JWT to httpOnly cookies behind a flag | DONE (switch-on blocked) | PR 109 and 120, `apps/accounts/tests/test_auth_cookies.py`; browser storage hygiene 744fe83 (`audit/FRONTEND_EXPOSURE.md`) | **Cookie-mode domain and CORS origins** (`AUTH_COOKIE_DOMAIN`, `CORS_ALLOWED_ORIGINS`), then approval to set `AUTH_COOKIE_MODE=true` and `VITE_AUTH_COOKIE_MODE=true` together |
+| 4 | CI security chain | NOT DONE | Only `gitleaks` (blocking) and a top-level `permissions: contents: read` exist in `.github/workflows/ci.yml`; actions are pinned by tag, not SHA; no bandit, semgrep, trivy or osv-scanner. Report import is ready: `import_scan_report` (52c4fd2, `tests_security_console.py`) | chat-3 must edit the workflows (`docs/ci/PROPOSED_CI_CHECKS.md`); agents may not touch `.github/workflows/`. Also **staging and test accounts for DAST and load tests** (no staging exists to scan) |
+| 5 | Detection rules, scheduled security summary, runbooks | DONE | PR 117 `tests_security_summary.py`; new rules (egress, coupon guessing, config change) efd4e07 `tests_security_rules_extra.py`; history and drill-down 52c4fd2; runbooks: six existing plus `docs/RUNBOOK_TOP_FAILURES.md` (dd1f481) | Payments owner must call `record_failed_coupon` where a coupon is refused; switch on `MONITORING_SECURITY_SUMMARY_ENABLED` (server) |
+| 6 | Voice provider interface, Pipecat pipeline, Arabic evaluation | BLOCKED | Interface, AWS provider and harness done: PR 116, `apps/interviews/tests/test_voice_provider.py`; `docs/decisions/0004-voice-pipeline.md`. Pipecat not added; Arabic quality measured on a mock only | **Pipecat decision** (approve the `pipecat-ai` dependency, any hosted voice vendor, a voice budget cap, consented Arabic sample recordings) |
+| 7 | Release checklist and final report | DONE | `deploy/RELEASE_CHECKLIST.md`, this file | none |
+
+**Spec 09: 4 of 7 tasks done** (task 3 is built and waits for its switch-on), **2 blocked** (tasks 2 and 6), **1 not done** (task 4).
+
+Package P10 additions beyond the task list (all tested, behind switches that are OFF): issue center and CI test history (80c787e, c288ee0, 7412675), campaigns (c961553), scans and drills (52c4fd2, 4608e18), realtime and job locks (254edba), mail policy (06a2151), search and pagination (4cd2a76), frontend exposure (744fe83), ops runbook and beat heartbeat (dd1f481).
+
+### Owner steps that need the server
+1. Seed and switch on, one at a time: `incident_center`, `issue_center`, `security_console` (rows come with the integration migration; all OFF). Then set `MONITORING_SYNTHETIC_ENABLED`, `MONITORING_SECURITY_SUMMARY_ENABLED`, `MONITORING_BACKUP_MARKER_PATH` and optionally `MONITORING_TLS_HOSTS` in the service settings, and restart `usam`, `celery-usam`, `celery-beat-usam`.
+2. Wire the beat heartbeat into `/health/ready/` as a non-critical check (integrator).
+3. After deploy, run `import_test_report` and `import_scan_report` from CI (needs the workflow edit in task 4).
+4. Record the first restore drill (Console, Issues, Restore drills) so the health row leaves "not configured".
+5. `scrub_event_pii`: see the spec 08 owner steps (backup first).
+6. Staging with test accounts for DAST and load tests: create it, then the scans can run.
+7. Content-Security-Policy for the static site (`audit/FRONTEND_EXPOSURE.md`).
