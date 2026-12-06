@@ -63,6 +63,7 @@ STAFF_WORD_ALLOWED = {
     "accounts/admin.py": "form field list of the Django admin user page",
     "core/rbac.py": "admin_site_has_permission calls the MFA gate",
     "core/middleware/rate_limiting.py": "rate-limit exemption, not an access check",
+    "payments/ai_credits.py": "staff and system calls are not charged AI credits, not an access check",
     "emails/views.py": "EmailPreviewView calls the MFA gate right after the is_staff check",
     "rashid/views.py": "comment, and the PATCH calls the MFA gate",
     "core/apps.py": "comment",
