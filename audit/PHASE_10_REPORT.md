@@ -46,3 +46,6 @@ Pages: `/`, `/features`, `/for-individuals`, `/for-businesses`, `/pricing`, `/ab
 4. `Contact` promised "we usually reply within one business day". Removed (no SLA exists).
 5. Old Index page description said "thousands of jobs". Replaced by the new description with no numbers.
 No testimonials, user counts or "coming soon" text were found on these pages. The home page job, source and industry counts come from the landing API and show a dash when unknown.
+
+## Contact messages and privacy text (AUDIT 12.14)
+Contact form messages are kept 365 days (`CONTACT_RETENTION_DAYS`) and removed by `enforce_data_retention` (behind `data_retention`, OFF). An erasure (account deletion or privacy request) also deletes the messages sent from the account's email address (sender hash match), and the data export includes them. The privacy texts were checked against the erasure registry and the code: see `audit/PRIVACY_TEXT_REVIEW.md` for the mismatches fixed and the owner items.
