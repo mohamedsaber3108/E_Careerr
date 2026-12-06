@@ -28,7 +28,8 @@ from .models_subscriptions import (  # noqa: F401
     Subscription, AddonPurchase, Grant, UsageCounter,
 )
 from .models_promotions import (  # noqa: F401
-    Promotion, Bundle, BundleItem, CouponRedemption, Referral, StudentVerification,
+    Promotion, PromotionRedemption, Bundle, BundleItem, CouponRedemption, Referral, ReferralCode,
+    StudentVerification,
 )
 
 

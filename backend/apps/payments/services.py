@@ -12,6 +12,8 @@ confirms payment (verify or a signature-valid webhook).
 """
 from __future__ import annotations
 
+import logging
+
 from django.db import transaction as db_transaction
 from django.utils import timezone
 
@@ -109,6 +111,16 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
         after={"status": "paid", "total": order.total, "currency": currency},
         context={"payment": payment.reference},
     )
+
+    # Spec 07 task 7: report counters and the referral reward. Its own savepoint, so a problem here
+    # can never undo a payment that has already been verified.
+    try:
+        with db_transaction.atomic():
+            from . import promotions
+
+            promotions.on_order_paid(order)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("promotion bookkeeping failed for %s", order.reference)
     return order
 
 

@@ -1,0 +1,101 @@
+"""Spec 07 task 7: what a signed-in customer can do with promotions (all behind the `promotions` switch, OFF)."""
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.flags import FeatureEnabled
+
+from . import promotions
+from .models import Package, StudentVerification
+
+PERMS = [IsAuthenticated, FeatureEnabled(promotions.FLAG, default=False)]
+
+
+def _ok(data, code=status.HTTP_200_OK):
+    return Response({"success": True, "data": data, "message": "", "errors": None}, status=code)
+
+
+def _refused(e: promotions.PromotionError, code=status.HTTP_400_BAD_REQUEST):
+    return Response({"success": False, "data": None, "message": str(e),
+                     "errors": {"code": "refused", "reason": e.reason}}, status=code)
+
+
+class PreviewView(APIView):
+    """POST {package, coupon?}: the final price with every rule applied. Writes nothing."""
+
+    permission_classes = PERMS
+
+    def post(self, request):
+        pkg = Package.objects.filter(slug=request.data.get("package"), is_active=True).first()
+        if pkg is None:
+            return Response({"success": False, "data": None, "message": "Unknown package.", "errors": None},
+                            status=status.HTTP_404_NOT_FOUND)
+        q = promotions.quote(request.user, pkg, str(request.data.get("coupon") or ""))
+        return _ok(q.as_dict(pkg.currency))
+
+
+class TrialStartView(APIView):
+    """POST {code}: start a no-card trial. The plan reverts by itself when the days are up."""
+
+    permission_classes = PERMS
+
+    def post(self, request):
+        try:
+            sub = promotions.start_trial(request.user, str(request.data.get("code") or ""))
+        except promotions.PromotionError as e:
+            return _refused(e)
+        return _ok({"plan": sub.plan.slug, "ends_at": sub.current_period_end.isoformat()}, status.HTTP_201_CREATED)
+
+
+def _verification_row(v: StudentVerification) -> dict:
+    return {"status": v.status, "institution": v.institution,
+            "expires_at": v.expires_at.isoformat() if v.expires_at else None, "note": v.decision_note,
+            "created_at": v.created_at.isoformat()}
+
+
+class StudentVerificationView(APIView):
+    permission_classes = PERMS
+
+    def get(self, request):
+        latest = StudentVerification.objects.filter(user=request.user).order_by("-created_at").first()
+        return _ok({"verification": _verification_row(latest) if latest else None,
+                    "verified": promotions.student_ok(request.user)})
+
+    def post(self, request):
+        try:
+            v = promotions.submit_student_verification(request.user, request.data.get("institution", ""),
+                                                       request.data.get("evidence_ref", ""))
+        except promotions.PromotionError as e:
+            return _refused(e)
+        return _ok(_verification_row(v), status.HTTP_201_CREATED)
+
+
+class MyReferralView(APIView):
+    permission_classes = PERMS
+
+    def get(self, request):
+        from .models import Referral
+
+        cfg = promotions.referral_settings()
+        if not cfg["enabled"]:
+            return _ok({"enabled": False})
+        mine = Referral.objects.filter(referrer=request.user)
+        return _ok({"enabled": True, "code": promotions.code_for(request.user).code,
+                    "reward_months": cfg["reward_months"], "both_sides": cfg["both_sides"],
+                    "invited": mine.count(), "rewarded": mine.filter(status="rewarded").count(),
+                    "months_earned_this_year": promotions._months_rewarded_to(request.user, cfg),
+                    "yearly_cap_months": cfg["yearly_cap_months"]})
+
+
+class ReferralClaimView(APIView):
+    """POST {code}: a new account says who referred it. The reward comes with its first paid order."""
+
+    permission_classes = PERMS
+
+    def post(self, request):
+        try:
+            promotions.claim_referral(request.user, str(request.data.get("code") or ""))
+        except promotions.PromotionError as e:
+            return _refused(e)
+        return _ok({"claimed": True}, status.HTTP_201_CREATED)
