@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
 from apps.payments import entitlements
-from apps.payments.entitlements import RequiresFeature
+from apps.payments.entitlements import RequiresFeature, RequiresMinLevel
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, Sum, Q
@@ -111,6 +111,13 @@ class EmployerRegistrationView(generics.CreateAPIView):
         )
 
 
+# Profile actions gated by a plan level (inert while entitlements_enforced is OFF).
+_PROFILE_ACTION_LEVELS = {
+    "analytics": ("analytics", "basic"),
+    "company": ("employer_branding", "basic"),
+}
+
+
 class EmployerProfileViewSet(viewsets.ModelViewSet):
     """
     Employer profile management.
@@ -140,7 +147,10 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
         # employer role/profile already in place.
         if self.action == "list":
             return [IsAuthenticated()]
-        return [IsAuthenticated(), IsEmployer()]
+        perms = [IsAuthenticated(), IsEmployer()]
+        if self.action in _PROFILE_ACTION_LEVELS:
+            perms.append(RequiresMinLevel(*_PROFILE_ACTION_LEVELS[self.action])())
+        return perms
 
     def get_queryset(self):
         return EmployerProfile.objects.filter(user=self.request.user)

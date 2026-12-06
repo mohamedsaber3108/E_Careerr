@@ -143,7 +143,7 @@ class SegmentDetailView(APIView):
 
 def _report_row(r: SavedReport) -> dict:
     return {"id": r.pk, "name": r.name, "dashboards": r.dashboards, "days": r.days, "segment_id": r.segment_id,
-            "schedule": r.schedule, "recipients": r.recipients, "enabled": r.enabled,
+            "schedule": r.schedule, "formats": r.formats, "recipients": r.recipients, "enabled": r.enabled,
             "last_sent_at": r.last_sent_at.isoformat() if r.last_sent_at else None, "last_status": r.last_status}
 
 
@@ -166,6 +166,10 @@ def _clean_report(body, partial=False):
         if body["schedule"] not in ("none", "weekly", "monthly"):
             return None, _fail("Unknown schedule.", "bad_schedule", status.HTTP_400_BAD_REQUEST, "schedule")
         out["schedule"] = body["schedule"]
+    if "formats" in body:
+        if body["formats"] not in ("csv", "xlsx", "both"):
+            return None, _fail("Unknown format.", "bad_formats", status.HTTP_400_BAD_REQUEST, "formats")
+        out["formats"] = body["formats"]
     if "enabled" in body:
         out["enabled"] = bool(body["enabled"])
     if "segment_id" in body:

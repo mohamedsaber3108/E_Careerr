@@ -31,9 +31,24 @@ def _strike_limit() -> int:
 
 
 def notify_admins_reverify_summary(summary: dict) -> None:
-    """Hook: one aggregated message per run. No admin notification model exists
-    on this branch, so it logs; replace the body to deliver elsewhere."""
-    logger.warning("reverify_summary %s", summary)
+    """One aggregated admin notification per run (category apply_links), only when something
+    failed. The dedupe key is per day, so repeat runs the same day raise its count."""
+    logger.info("reverify_summary %s", summary)
+    problems = summary.get("failed_once", 0) + summary.get("demoted", 0) + summary.get("errors", 0)
+    if not problems:
+        return
+    from apps.core.admin_notifications import raise_notification
+
+    body = ", ".join(f"{k}={v}" for k, v in summary.items())
+    raise_notification(
+        category="apply_links",
+        severity="high" if summary.get("demoted") else "warning",
+        title=f"Apply link re-verification: {summary.get('demoted', 0)} demoted, "
+              f"{summary.get('failed_once', 0)} failed once",
+        body=body,
+        dedupe_key=f"reverify:summary:{timezone.localdate().isoformat()}",
+        entity_ref="reverify",
+    )
 
 
 def select_stale_jobs(stale_hours: int, batch_size: int):
@@ -114,5 +129,8 @@ def run_reverification(engine=None) -> dict:
             "apply_url_verified", "apply_url_checked_at",
         ])
 
+    from apps.verification.policy import save_reverify_summary
+
+    save_reverify_summary(summary)
     notify_admins_reverify_summary(summary)
     return summary

@@ -108,7 +108,7 @@ def test_voice_calls_are_counted_without_audio_or_text():
 
 
 @pytest.mark.django_db
-def test_agents_follow_a_bedrock_route_and_warn_for_other_providers(monkeypatch):
+def test_agents_follow_a_bedrock_route_and_other_providers_use_the_http_model(monkeypatch):
     from apps.core.models import AdminNotification
     from apps.intelligence.gateway import agent_model
 
@@ -134,10 +134,12 @@ def test_agents_follow_a_bedrock_route_and_warn_for_other_providers(monkeypatch)
     o = AIProviderCredential.objects.create(provider="openai_compat", label="O", base_url="https://o.test/v1",
                                             api_key=KEY, key_last4=KEY[-4:], is_active=True)
     AIModelRoute.objects.create(task="chat", credential=o, model_id="gpt-x", is_active=True)
-    agent_model.build_agent_model("chat", "sonnet")
-    assert captured["id"].startswith("us.anthropic")  # stayed on Bedrock
-    assert AdminNotification.objects.filter(category="ai", dedupe_key="ai:agent:chat:openai_compat").exists()
-    assert KEY not in json.dumps(list(AdminNotification.objects.values("title", "body")))
+    from pydantic_ai.models.function import FunctionModel
+
+    model = agent_model.build_agent_model("chat", "sonnet")
+    assert isinstance(model, FunctionModel) and model.model_name == "openai_compat:gpt-x"  # no Bedrock fallback
+    assert captured["id"] == "us.anthropic.custom-model-v1:0"  # unchanged since the Bedrock build above
+    assert not AdminNotification.objects.filter(dedupe_key="ai:agent:chat:openai_compat").exists()
 
 
 @pytest.mark.django_db

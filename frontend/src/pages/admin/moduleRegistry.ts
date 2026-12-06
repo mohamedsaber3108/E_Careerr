@@ -87,6 +87,16 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/integrations/", load: () => import("./modules/IntegrationsModule"),
   },
   {
+    id: "incidents", labelEn: "Incidents", labelAr: "الحوادث", permission: "system.health",
+    flag: "incident_center", flagOffByDefault: true, healthPath: "/admin-api/incidents/",
+    load: () => import("./modules/IncidentsModule"),
+  },
+  {
+    id: "campaigns", labelEn: "Campaigns", labelAr: "الحملات", permission: "notifications.manage",
+    flag: "campaigns", flagOffByDefault: true, healthPath: "/admin-api/campaigns/templates/",
+    load: () => import("./modules/CampaignsModule"),
+  },
+  {
     id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
     healthPath: "/admin-api/feature-flags/", load: () => import("./modules/SwitchesModule"),
   },
@@ -125,6 +135,14 @@ export const MODULES: AdminModuleDef[] = [
   {
     id: "cms", labelEn: "Content (CMS)", labelAr: "إدارة المحتوى", permission: "content.review",
     flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
+  },
+  {
+    id: "redirects", labelEn: "Redirects", labelAr: "التحويلات", permission: "content.publish",
+    flag: "redirects_manager", flagOffByDefault: true, healthPath: "/admin-api/redirects/", load: () => import("./modules/RedirectsModule"),
+  },
+  {
+    id: "direct-apply", labelEn: "Direct apply", labelAr: "التقديم المباشر", permission: "jobs.moderate",
+    healthPath: "/admin-api/apply-link-policy/", load: () => import("./modules/DirectApplyModule"),
   },
   ...LEGACY_TAB_MODULES,
 ];

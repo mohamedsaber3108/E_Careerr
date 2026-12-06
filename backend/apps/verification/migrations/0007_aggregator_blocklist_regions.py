@@ -77,7 +77,7 @@ def backwards(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("verification", "0004_populate_additional_blocked_domains"),
+        ("verification", "0006_apply_link_fresh_and_summary"),
     ]
 
     operations = [

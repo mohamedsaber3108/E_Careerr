@@ -41,6 +41,25 @@ describe("job page v2 (spec 06 task 1)", () => {
     expect(screen.getByText(/Open roles/)).toBeInTheDocument();
   });
 
+  it("labels a salary estimate and never shows it next to a published salary (P05)", () => {
+    const estimate = { min: 40000, max: 60000, currency: "EGP" };
+    const { rerender } = render(<JobFactsStrip job={{ salary_estimate: estimate }} isAr={false} />);
+    expect(screen.getByText(/Estimate: 40,000–60,000 EGP/)).toBeInTheDocument();
+    expect(screen.getByText(/not published by the employer/)).toBeInTheDocument();
+    rerender(<JobFactsStrip job={{ salary_display: "EGP 1 - 2", salary_estimate: estimate }} isAr={false} />);
+    expect(screen.queryByText(/Estimate:/)).toBeNull();
+  });
+
+  it("company snapshot shows size and reply time only when the server sent them (P05)", () => {
+    const company = { name: "Acme", slug: "acme" };
+    const { rerender } = render(<MemoryRouter><CompanySnapshot company={company} snapshot={null} isAr={false} /></MemoryRouter>);
+    expect(screen.queryByText(/Company size/)).toBeNull();
+    expect(screen.queryByText(/Usually replies in/)).toBeNull();
+    rerender(<MemoryRouter><CompanySnapshot company={company} snapshot={{ size: "51-200", median_response_hours: 72 }} isAr={false} /></MemoryRouter>);
+    expect(screen.getByText("51-200")).toBeInTheDocument();
+    expect(screen.getByText(/3 days/)).toBeInTheDocument();
+  });
+
   it("has the same keys in English and Arabic", () => {
     expect(Object.keys(jobPageCopy.ar).sort()).toEqual(Object.keys(jobPageCopy.en).sort());
   });

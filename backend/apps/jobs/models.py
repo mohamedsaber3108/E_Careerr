@@ -1092,7 +1092,16 @@ class Job(UUIDModel):
             from django.utils import timezone
             if self.deadline < timezone.localdate():
                 return False
+        from apps.verification import policy
         from apps.verification.models import is_blocked_domain
+
+        hours = policy.require_fresh_check_hours()
+        if hours > 0:  # admin setting, off by default (spec 02 req 1.1: verified within 24 h)
+            from datetime import timedelta
+            from django.utils import timezone
+            checked = self.apply_url_checked_at
+            if checked is None or checked < timezone.now() - timedelta(hours=hours):
+                return False
         return not is_blocked_domain(self.direct_apply_url)
 
     @property
@@ -1115,8 +1124,8 @@ class Job(UUIDModel):
 
     @property
     def public_apply_url(self) -> str | None:
-        """Where Apply goes: the verified employer URL, else None (no apply link)."""
-        return self.direct_apply_url if self.has_verified_direct_apply else None
+        """Where Apply goes: the verified employer URL while the gate is open (can_apply_direct), else None."""
+        return self.direct_apply_url if self.can_apply_direct else None
 
 
 class JobTag(models.Model):

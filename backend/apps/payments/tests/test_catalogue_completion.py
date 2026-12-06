@@ -41,13 +41,15 @@ def test_migration_rows_have_labels_and_planned_notes():
     assert Feature.objects.get(key="featured_jobs").description == "Admin text"
 
 
-def test_new_features_are_disabled_for_paid_plans_and_absent_from_free():
+def test_new_features_carry_the_suggested_values_marked_pending_owner_approval():
     call_command("seed_pricing_catalog", verbosity=0)
-    for slug in ("individual-pro", "individual-plus"):
-        cells = {c.feature.key: c.value_json for c in PlanFeature.objects.filter(plan__slug=slug, feature__key__in=NEW_FEATURES)}
-        assert cells["cover_letters"] == 0 and cells["rashid_assistant"] is False
-        assert "career_brain" not in cells and "billing_checkout" not in cells
-    assert not PlanFeature.objects.filter(plan__slug="individual-free", feature__key__in=NEW_FEATURES).exists()
+    pro = {c.feature.key: c for c in PlanFeature.objects.filter(plan__slug="individual-pro", feature__key__in=NEW_FEATURES)}
+    assert pro["cover_letters"].value_json == 40 and pro["rashid_assistant"].value_json is True
+    assert pro["career_brain"].value_json == "full"
+    assert {c.source for c in pro.values()} == {"suggested_pending_owner_approval"}
+    free = {c.feature.key: c.value_json for c in PlanFeature.objects.filter(plan__slug="individual-free",
+                                                                       feature__key__in=NEW_FEATURES)}
+    assert free["cover_letters"] == 3 and free["career_brain"] == "basic"
 
 
 def test_seed_is_idempotent_and_changes_no_price():

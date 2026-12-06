@@ -21,6 +21,8 @@ export interface AuditFilters {
   result?: string;
   from?: string;
   to?: string;
+  /** exact target token such as company:5 or job:12 */
+  target?: string;
   page?: number;
 }
 

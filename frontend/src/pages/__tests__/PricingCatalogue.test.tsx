@@ -8,9 +8,8 @@ import i18n from "i18next";
 import en from "@/i18n/en.json";
 import ar from "@/i18n/ar.json";
 
-const m = vi.hoisted(() => ({ getCatalogue: vi.fn(), getMyEntitlements: vi.fn(), getPublicPlans: vi.fn(), lang: "en" }));
-vi.mock("@/services/catalogue", () => ({ getCatalogue: m.getCatalogue, getMyEntitlements: m.getMyEntitlements }));
-vi.mock("@/services/pricing", () => ({ getPublicPlans: m.getPublicPlans }));
+const m = vi.hoisted(() => ({ getCatalogueData: vi.fn(), getMyEntitlements: vi.fn(), lang: "en" }));
+vi.mock("@/services/catalogue", () => ({ getCatalogueData: m.getCatalogueData, getMyEntitlements: m.getMyEntitlements }));
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: m.lang, dir: m.lang === "ar" ? "rtl" : "ltr" }) }));
 vi.mock("@/hooks/use-seo", () => ({ usePageMeta: vi.fn() }));
 vi.mock("@/components/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -39,18 +38,18 @@ const pro = {
   ],
   prices: [{ interval: "month", amount: 9900, currency: "EGP" }],
 };
+const data = (plans: unknown[]) => ({ plans, vat: null, addons: [], bundles: [] });
 const growth = { slug: "employer-growth", name_en: "Growth", name_ar: "جروث", audience: "employer", features: [], prices: [] };
 
 beforeEach(() => {
   Object.values(m).forEach((f) => typeof f === "function" && (f as any).mockReset());
   m.lang = "en";
   inst.changeLanguage("en");
-  m.getPublicPlans.mockResolvedValue([]);
 });
 
 describe("Pricing from the catalogue", () => {
   it("shows catalogue plans, an approved price, and a quote link where there is none", async () => {
-    m.getCatalogue.mockResolvedValue([pro, growth]);
+    m.getCatalogueData.mockResolvedValue(data([pro, growth]));
     wrap(<Pricing />);
     const card = await screen.findByTestId("plan-individual-pro");
     expect(card.textContent).toMatch(/Cv tailor/);
@@ -59,13 +58,13 @@ describe("Pricing from the catalogue", () => {
     expect(card.textContent).toMatch(/Unlimited/);
     expect(card.textContent).toMatch(/99/);
     expect(screen.getByTestId("plan-employer-growth").textContent).not.toMatch(/EGP|E£/);
-    expect(screen.getByRole("link", { name: "Request a quote" }).getAttribute("href")).toBe("/contact?topic=quote");
+    expect(screen.getByRole("link", { name: "Request a quote for the Growth plan" }).getAttribute("href")).toBe("/contact?topic=quote");
   });
 
   it("renders Arabic labels and names", async () => {
     m.lang = "ar";
     inst.changeLanguage("ar");
-    m.getCatalogue.mockResolvedValue([pro]);
+    m.getCatalogueData.mockResolvedValue(data([pro]));
     wrap(<Pricing />);
     const card = await screen.findByTestId("plan-individual-pro");
     expect(card.textContent).toMatch(/برو/);
@@ -73,11 +72,27 @@ describe("Pricing from the catalogue", () => {
     expect(card.textContent).toMatch(/غير محدود/);
   });
 
-  it("keeps the current page while no catalogue plan is public", async () => {
-    m.getCatalogue.mockResolvedValue([]);
-    m.getPublicPlans.mockResolvedValue([{ uuid: "p", name: "Starter", description: "", job_posting_limit: 3, candidate_search_limit: 0, ai_features_enabled: false }]);
+  it("shows the VAT line from the setting, per audience, and the active add-ons and bundles", async () => {
+    m.getCatalogueData.mockResolvedValue({
+      ...data([pro, growth]),
+      vat: { rate_percent: 14, display_mode: "inclusive", audience_override: { individual: "inclusive", employer: "exclusive" } },
+      addons: [{ slug: "addon-featured-boost", name_en: "Featured boost", name_ar: "ترويج وظيفة", audience: "employer", amount: 14900,
+        currency: "EGP", duration_days: 7, grants: [{ key: "featured_jobs", amount: 1, label_en: "Featured jobs", label_ar: "وظائف مميزة" }] }],
+      bundles: [{ slug: "sprint", name_en: "Hiring sprint", name_ar: "", amount: 179900, currency: "EGP",
+        items: [{ package: "employer-growth", name_en: "Growth", quantity: 1 }] }],
+    });
     wrap(<Pricing />);
-    expect(await screen.findByRole("link", { name: "Request a quote for the Starter plan" })).toBeTruthy();
+    const notes = await screen.findAllByTestId("vat-note");
+    expect(notes.map((n) => n.textContent)).toEqual(["Prices include 14% VAT.", "Prices exclude 14% VAT, added at checkout."]);
+    expect(screen.getByTestId("addon-addon-featured-boost").textContent).toMatch(/Featured jobs \+1/);
+    expect(screen.getByTestId("bundle-sprint").textContent).toMatch(/Growth ×1/);
+  });
+
+  it("with no plans in the catalogue it asks for a quote and lists no hard-coded features", async () => {
+    m.getCatalogueData.mockResolvedValue(data([]));
+    const { container } = wrap(<Pricing />);
+    expect(await screen.findByRole("link", { name: "Request a quote" })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/job postings|candidate searches|AI features/);
   });
 });
 

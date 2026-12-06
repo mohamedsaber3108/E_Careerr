@@ -1,7 +1,7 @@
 """Admin control of the aggregator blocklist (`verification.BlockedDomain`).
 
-List, add and remove a blocked domain from the console, each change with a reason and an audit row
-(`blocklist.add`, `blocklist.remove`). A brand wildcard such as `indeed.*` blocks every country domain of that brand.
+List, add, deactivate and reactivate a blocked domain from the console, each change with a reason and an audit row
+(`blocklist.add`, `blocklist.deactivate`, `blocklist.activate`). Rows are never deleted. A brand wildcard such as `indeed.*` blocks every country domain of that brand.
 The matching code is `verification.models.is_blocked_domain`. Permission: `sources.view` to read, `sources.manage` to
 change. Not behind the control-center switch: the blocklist must always be manageable.
 
@@ -86,8 +86,11 @@ class BlockedDomainListCreateView(APIView):
                          status.HTTP_400_BAD_REQUEST, "domain")
         if entry.count(".") < 1 or entry in ("co.uk", "com.eg", "com.sa", "co.ae", "gov.eg"):
             return _fail("That is a public suffix, not a company domain.", "bad_domain", status.HTTP_400_BAD_REQUEST, "domain")
-        if BlockedDomain.objects.filter(domain=entry).exists():
-            return _fail("This domain is already listed.", "duplicate", status.HTTP_409_CONFLICT, "domain")
+        existing = BlockedDomain.objects.filter(domain=entry).first()
+        if existing is not None:
+            msg = "This domain is already listed." if existing.is_active else \
+                "This domain is listed but switched off. Activate it instead."
+            return _fail(msg, "duplicate" if existing.is_active else "inactive_exists", status.HTTP_409_CONFLICT, "domain")
         hit = _ats_conflict(entry)
         if hit:
             return _fail(f"This would block an approved employer ATS host ({hit}).", "ats_conflict",
@@ -104,15 +107,17 @@ class BlockedDomainListCreateView(APIView):
         return _ok(_row(b), status.HTTP_201_CREATED)
 
 
-class BlockedDomainDetailView(APIView):
-    """DELETE {reason}: removes an entry (the audit row keeps what it was)."""
+class _SetActive(APIView):
+    """POST {reason}: switches an entry off or on. Rows are never deleted; the audit row keeps who and why."""
 
     permission_classes = [rbac.HasAdminPermission("sources.manage")]
+    active = False
+    action = ""
 
-    def delete(self, request, entry_uuid):
+    def post(self, request, entry_uuid):
         from apps.verification.models import BlockedDomain, clear_blocked_cache
 
-        reason = str(_body(request).get("reason") or request.query_params.get("reason") or "").strip()
+        reason = str(_body(request).get("reason") or "").strip()
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
         try:
@@ -120,11 +125,31 @@ class BlockedDomainDetailView(APIView):
                 b = BlockedDomain.objects.select_for_update().filter(uuid=entry_uuid).first()
                 if b is None:
                     return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
-                before = {"domain": b.domain, "reason": b.reason, "is_active": b.is_active}
-                b.delete()
-                record_strict(request=request, action="blocklist.remove", target=f"blocked_domain:{before['domain']}",
-                              status_code=200, reason=reason[:500], before=before)
+                if b.is_active is self.active:
+                    return _fail("Already " + ("active." if self.active else "inactive."), "no_change",
+                                 status.HTTP_409_CONFLICT)
+                if self.active:
+                    hit = _ats_conflict(b.domain)
+                    if hit:
+                        return _fail(f"This would block an approved employer ATS host ({hit}).", "ats_conflict",
+                                     status.HTTP_409_CONFLICT)
+                b.is_active = self.active
+                b.save(update_fields=["is_active", "updated_at"])
+                record_strict(request=request, action=self.action, target=f"blocked_domain:{b.domain}",
+                              status_code=200, reason=reason[:500],
+                              before={"domain": b.domain, "is_active": not self.active},
+                              after={"domain": b.domain, "is_active": self.active})
         except _AuditWriteFailed:
             return _audit_down()
         clear_blocked_cache()
-        return _ok({"removed": before["domain"]})
+        return _ok(_row(b))
+
+
+class BlockedDomainDeactivateView(_SetActive):
+    """Stops blocking a domain (is_active False). The row stays."""
+
+    active, action = False, "blocklist.deactivate"
+
+
+class BlockedDomainActivateView(_SetActive):
+    active, action = True, "blocklist.activate"

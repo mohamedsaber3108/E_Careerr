@@ -11,7 +11,7 @@ from apps.verification.models import ApprovedATS, BlockedDomain, is_blocked_doma
 
 User = get_user_model()
 pytestmark = pytest.mark.django_db
-mig = importlib.import_module("apps.verification.migrations.0005_aggregator_blocklist_regions")
+mig = importlib.import_module("apps.verification.migrations.0007_aggregator_blocklist_regions")
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +38,7 @@ def _fresh_cache():
     "https://www.jobisjob.com/x", "https://bebee.com/job/1", "https://mitula.com/job/1",
 ])
 def test_known_aggregators_are_blocked_after_the_migrations(url):
-    # 0003, 0004 and 0005 data is present in the test database (migrations run)
+    # 0003, 0004 and 0007 data is present in the test database (migrations run)
     assert is_blocked_domain(url), url
 
 
@@ -161,16 +161,49 @@ def test_an_entry_that_would_block_an_ats_host_is_refused(admin):
     assert not BlockedDomain.objects.filter(domain__in=["greenhouse.io", "lever.co", "example.com"]).exists()
 
 
-def test_remove_needs_a_reason_is_audited_and_unblocks(admin):
+def test_deactivate_keeps_the_row_needs_a_reason_audits_and_unblocks(admin):
     c = _client(admin)
     entry = BlockedDomain.objects.create(domain="oldboard.example.eg", reason="Job aggregator: test")
     vm.clear_blocked_cache()
     assert is_blocked_domain("oldboard.example.eg")
-    url = BASE + f"{entry.uuid}/"
-    assert c.delete(url, {}, format="json").status_code == 400
-    r = c.delete(url, {"reason": "not an aggregator after all"}, format="json")
-    assert r.status_code == 200 and r.json()["data"]["removed"] == "oldboard.example.eg"
-    assert not is_blocked_domain("oldboard.example.eg")
-    ev = AuditEvent.objects.get(action="blocklist.remove")
-    assert ev.before["domain"] == "oldboard.example.eg" and ev.reason == "not an aggregator after all"
-    assert c.delete(url, {"reason": "x"}, format="json").status_code == 404
+    url = BASE + f"{entry.uuid}/deactivate/"
+    assert c.post(url, {}, format="json").status_code == 400
+    r = c.post(url, {"reason": "not an aggregator after all"}, format="json")
+    assert r.status_code == 200 and r.json()["data"]["is_active"] is False
+    assert BlockedDomain.objects.filter(pk=entry.pk).exists()  # never deleted
+    assert not is_blocked_domain("oldboard.example.eg")  # inactive rows are ignored at once
+    ev = AuditEvent.objects.get(action="blocklist.deactivate")
+    assert ev.before["is_active"] is True and ev.after["is_active"] is False and ev.reason == "not an aggregator after all"
+    assert c.post(url, {"reason": "x"}, format="json").status_code == 409
+
+
+def test_reactivate_blocks_again_and_adding_a_switched_off_domain_points_to_it(admin):
+    c = _client(admin)
+    entry = BlockedDomain.objects.create(domain="paused.example.eg", reason="Job aggregator: test", is_active=False)
+    assert not is_blocked_domain("paused.example.eg")
+    dup = c.post(BASE, {"domain": "paused.example.eg", "reason": "again"}, format="json")
+    assert dup.status_code == 409 and dup.json()["errors"]["code"] == "inactive_exists"
+    r = c.post(BASE + f"{entry.uuid}/activate/", {"reason": "it reposts jobs"}, format="json")
+    assert r.status_code == 200 and r.json()["data"]["is_active"] is True
+    assert is_blocked_domain("paused.example.eg")
+    assert AuditEvent.objects.filter(action="blocklist.activate").exists()
+    assert c.post(BASE + f"{entry.uuid}/activate/", {"reason": "x"}, format="json").status_code == 409
+
+
+def test_activating_an_entry_that_would_block_an_ats_host_is_refused_and_unknown_ids_404(admin):
+    import uuid
+
+    c = _client(admin)
+    bad = BlockedDomain.objects.create(domain="lever.co", reason="typo", is_active=False)
+    r = c.post(BASE + f"{bad.uuid}/activate/", {"reason": "x"}, format="json")
+    assert r.status_code == 409 and r.json()["errors"]["code"] == "ats_conflict"
+    bad.refresh_from_db()
+    assert bad.is_active is False
+    assert c.post(BASE + f"{uuid.uuid4()}/deactivate/", {"reason": "x"}, format="json").status_code == 404
+
+
+def test_no_delete_route_exists_and_the_endpoints_need_manage(admin, viewer):
+    entry = BlockedDomain.objects.create(domain="keepme.example.eg", reason="Job aggregator: test")
+    assert _client(admin).delete(BASE + f"{entry.uuid}/", {"reason": "x"}, format="json").status_code in (404, 405)
+    assert BlockedDomain.objects.filter(pk=entry.pk).exists()
+    assert _client(viewer).post(BASE + f"{entry.uuid}/deactivate/", {"reason": "x"}, format="json").status_code == 403

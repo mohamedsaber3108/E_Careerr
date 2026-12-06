@@ -17,7 +17,7 @@ minutes; the admin API clears the cache). Matching: an entry blocks the domain a
 - Gap: a plain `indeed.com` entry did not cover `indeed.com.eg`, `indeed.ae` or `indeed.co.uk`, and the same for the
   other global brands.
 
-## Added by migration 0005 (`0005_aggregator_blocklist_regions`, additive, reversible)
+## Added by migration 0007 (`0007_aggregator_blocklist_regions`, additive, reversible)
 
 Brand wildcards: indeed.\*, glassdoor.\*, monster.\*, ziprecruiter.\*, careerjet.\*, jooble.\*, adzuna.\*,
 simplyhired.\*, jobrapido.\*, linkedin.\*.
@@ -27,7 +27,7 @@ tanqeeb.\*, dubizzle.\*.
 Global reposting boards: jora.com, neuvoo.com, jobted.com, jobisjob.com, jobijoba.com, jobtome.com, jobsora.com,
 joblift.com, whatjobs.com, recruit.net, lensa.com, juju.com, jobs2careers.com, learn4good.com, bebee.com, mitula.com.
 Each row's reason reads "<category>: <note>" (the table has no category column). Reverse deletes only rows whose domain
-and reason still match what 0005 wrote. Wuzzuf, Forasna, Bayt, Akhtaboot, NaukriGulf, GulfTalent, Tanqeeb, Jooble,
+and reason still match what 0007 wrote. Wuzzuf, Forasna, Bayt, Akhtaboot, NaukriGulf, GulfTalent, Tanqeeb, Jooble,
 Talent.com, Adzuna, Careerjet, SimplyHired, Monster, Glassdoor, ZipRecruiter and LinkedIn from the request were already
 listed or are now covered by a wildcard.
 

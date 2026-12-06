@@ -66,7 +66,7 @@ describe("PricingModule", () => {
     fireEvent.click(screen.getByRole("button", { name: "Propose new price" }));
     fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "launch" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(m.proposePrice).toHaveBeenCalledWith("p1", { interval: "month", amount: 9900, reason: "launch" }));
+    await waitFor(() => expect(m.proposePrice).toHaveBeenCalledWith("p1", { interval: "month", amount: 9900, grandfather_existing: true, reason: "launch" }));
     expect(await screen.findByText(/second staff member must approve/)).toBeInTheDocument();
   });
 

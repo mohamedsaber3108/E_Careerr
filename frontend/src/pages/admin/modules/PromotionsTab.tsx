@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   createAdminCoupon, decideStudent, getReferralProgram, listAdminCoupons, listAdminPromotions, listStudentRequests,
-  patchAdminCoupon, patchAdminPromotion, saveReferralProgram, type ReferralProgram,
+  getPromotionMargin, patchAdminCoupon, patchAdminPromotion, saveReferralProgram, type ReferralProgram,
 } from "@/services/adminPricing";
 import { ReasonDialog, StateBox, useIsAr } from "./common";
 
@@ -15,6 +15,39 @@ type Pending =
   | { kind: "student"; uuid: string; approve: boolean }
   | { kind: "referral"; value: ReferralProgram }
   | { kind: "newCoupon" };
+
+const egp = (minor: number) => (minor / 100).toFixed(2);
+
+/** Before switching a promotion on: per plan price, the new price, the VAT in it and the revenue kept. */
+function MarginPreview({ uuid }: { uuid: string }) {
+  const isAr = useIsAr();
+  const q = useQuery({ queryKey: ["admin", "pricing", "margin", uuid], queryFn: () => getPromotionMargin(uuid) });
+  if (q.isLoading) return <p role="status" className="text-sm">{isAr ? "جارٍ حساب الهامش…" : "Calculating margin…"}</p>;
+  if (q.error || !q.data) return <p role="alert" className="text-sm text-destructive">{isAr ? "تعذّر حساب الهامش." : "Could not calculate the margin."}</p>;
+  const d = q.data;
+  return (
+    <div className="space-y-1 text-sm" data-testid="margin-preview">
+      <p>{isAr ? `أعلى خصم مسموح: ${d.max_discount_percent}٪. أعلى خصم هنا: ${d.worst_discount_percent}٪.` : `Allowed maximum discount: ${d.max_discount_percent}%. Highest discount here: ${d.worst_discount_percent}%.`}</p>
+      {d.rows.length === 0 ? <p className="text-muted-foreground">{d.note}</p> : (
+        <table className="w-full">
+          <thead><tr className="text-start text-muted-foreground">
+            <th className="text-start">{isAr ? "الباقة" : "Plan price"}</th><th className="text-start">{isAr ? "القائمة" : "List"}</th>
+            <th className="text-start">{isAr ? "بعد الخصم" : "Discounted"}</th><th className="text-start">{isAr ? "الضريبة" : "VAT"}</th>
+            <th className="text-start">{isAr ? "المتبقي من الإيراد" : "Revenue kept"}</th></tr></thead>
+          <tbody>
+            {d.rows.map((r) => (
+              <tr key={`${r.plan}-${r.interval}`} className="border-t">
+                <td>{r.plan} {r.interval}</td><td>{egp(r.list_price)}</td><td>{egp(r.discounted_price)}</td>
+                <td>{egp(r.vat_amount)} ({r.vat_mode === "inclusive" ? (isAr ? "داخل السعر" : "inside") : (isAr ? "فوق السعر" : "on top")})</td>
+                <td>{r.margin_kept_percent}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
 
 const note = (isAr: boolean) =>
   isAr ? "التفعيل يحتاج موافقة موظف ثانٍ. الإيقاف فوري." : "Switching on needs a second approver. Switching off is immediate.";
@@ -27,6 +60,11 @@ export default function PromotionsTab() {
   const students = useQuery({ queryKey: ["admin", "pricing", "students"], queryFn: listStudentRequests });
   const referral = useQuery({ queryKey: ["admin", "pricing", "referral"], queryFn: getReferralProgram });
   const [pending, setPending] = useState<Pending>(null);
+  const margin = useQuery({
+    queryKey: ["admin", "pricing", "margin", pending && pending.kind === "promotion" ? pending.uuid : ""],
+    queryFn: () => getPromotionMargin((pending as { uuid: string }).uuid),
+    enabled: pending?.kind === "promotion" && pending.on,
+  });
   const [message, setMessage] = useState<string | null>(null);
   const [draft, setDraft] = useState({ code: "", discount_type: "percent", value: "", per_user_limit: "1", max_redemptions: "" });
   const [program, setProgram] = useState<Partial<ReferralProgram>>({});
@@ -151,7 +189,12 @@ export default function PromotionsTab() {
       </section>
 
       <ReasonDialog open={pending !== null} title={isAr ? "تأكيد التغيير" : "Confirm change"} confirmLabel={isAr ? "تأكيد" : "Confirm"}
-        effect={note(isAr)} onClose={() => setPending(null)} onConfirm={confirm} />
+        effect={note(isAr)} onClose={() => setPending(null)} onConfirm={confirm}
+        blocked={pending?.kind === "promotion" && pending.on && margin.data?.exceeds_max
+          ? (isAr ? "الخصم أعلى من الحد المسموح. عدّل الخصم أو الحد من الإعدادات." : "The discount is above the allowed maximum. Lower it or change the maximum in Settings.")
+          : null}>
+        {pending?.kind === "promotion" && pending.on && <MarginPreview uuid={pending.uuid} />}
+      </ReasonDialog>
     </div>
   );
 }

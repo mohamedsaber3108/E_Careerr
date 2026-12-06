@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchGroupedJobs } from "@/services/jobs";
 import type { GroupedJobs as GroupedJobsData } from "@/services/jobs";
-import { copyFor } from "./copy";
+import { copyFor, listCopyFor } from "./copy";
 
 /**
  * Spec 06 task 3: three short groups above the classic list. Renders nothing for visitors, while
@@ -12,15 +12,34 @@ import { copyFor } from "./copy";
 export function GroupedJobs({ isAr }: { isAr: boolean }) {
   const { isAuthenticated } = useAuth();
   const [data, setData] = useState<GroupedJobsData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const t = copyFor(isAr);
+  const l = listCopyFor(isAr);
 
   useEffect(() => {
     if (!isAuthenticated) return;
     let active = true;
-    fetchGroupedJobs().then((d) => active && setData(d)).catch(() => {});
+    setLoading(true);
+    setError(false);
+    fetchGroupedJobs()
+      .then((d) => { if (active) { setData(d); setLoading(false); } })
+      .catch(() => { if (active) { setError(true); setLoading(false); } });
     return () => { active = false; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, reloadKey]);
 
+  if (isAuthenticated && loading) {
+    return <p className="mb-6 text-caption text-muted-foreground" role="status">{l.groupsLoading}</p>;
+  }
+  if (isAuthenticated && error) {
+    return (
+      <div className="mb-6 flex flex-wrap items-center gap-3 text-caption text-muted-foreground" role="alert">
+        <span>{l.groupsError}</span>
+        <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="text-primary link-underline">{l.groupsRetry}</button>
+      </div>
+    );
+  }
   if (!data?.enabled || !data.profile_ready) return null;
   const sections = [
     { key: "ready", label: t.groupReady },
@@ -37,8 +56,8 @@ export function GroupedJobs({ isAr }: { isAr: boolean }) {
           <h2 className="text-heading-3 mb-2">{s.label}</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {data.groups[s.key].map((job) => (
-              <li key={job.id} className="rounded-xl border p-3">
-                <Link to={`/app/jobs/${job.slug}`} className="font-medium text-primary link-underline">{job.title}</Link>
+              <li key={job.id} className="min-w-0 rounded-xl border p-3">
+                <Link to={`/app/jobs/${job.slug}`} className="font-medium text-primary link-underline break-words">{job.title}</Link>
                 <p className="text-caption text-muted-foreground">{job.company_name}</p>
                 {typeof job.match_score === "number" && (
                   <p className="text-caption">{job.match_score}%</p>

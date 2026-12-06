@@ -74,7 +74,8 @@ type LoadError = "forbidden" | "badDates" | "failed" | null;
 
 const EMPTY: AuditFilters = { actor: "", action: "", result: "", from: "", to: "" };
 
-export function AdminAuditLog() {
+/** `target` narrows the log to one record (for example company:5); the filters still apply on top. */
+export function AdminAuditLog({ target }: { target?: string } = {}) {
   const { lang } = useTheme();
   const isAr = lang === "ar";
   const t = isAr ? T.ar : T.en;
@@ -89,7 +90,7 @@ export function AdminAuditLog() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchAuditEvents({ ...filters, page })
+    fetchAuditEvents({ ...filters, ...(target ? { target } : {}), page })
       .then(setData)
       .catch((err: unknown) => {
         setData(null);
@@ -97,7 +98,7 @@ export function AdminAuditLog() {
         setError(code === 403 || code === 401 ? "forbidden" : code === 400 ? "badDates" : "failed");
       })
       .finally(() => setLoading(false));
-  }, [filters, page]);
+  }, [filters, page, target]);
 
   useEffect(() => {
     load();

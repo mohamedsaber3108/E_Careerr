@@ -13,6 +13,7 @@ import structlog
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from apps.core.flags import FeatureEnabled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -511,7 +512,7 @@ def recalculate_profile_completeness(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresMinLevel("skills_explorer", "basic")])
 def get_skill_gap_analysis(request):
     """
     Get skill gap analysis for the authenticated user.
@@ -541,7 +542,7 @@ def get_skill_gap_analysis(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("ats_score")])
 def ats_score(request):
     """Score CV text for ATS compatibility."""
     cv_text = request.data.get('cv_text', '')

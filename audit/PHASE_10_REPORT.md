@@ -1,0 +1,19 @@
+# Phase 10 report: go-live gate (spec 10 tasks 4 to 9, package P06)
+
+Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
+
+## Done
+- Landing reads published CMS blocks (`home/hero`: eyebrow, headline, subtitle; `home/pathways`: title, subtitle) from `GET /api/v1/core/cms/blocks/`; flag `cms_console` off or no block keeps the built-in text (en and ar).
+- "Soon" / "Coming soon" badges removed. The Government tile and segment are gone (no live page), and the `government_audience` switch is no longer read by the landing.
+- CMS publish refuses a version missing Arabic or English content (`missing_translation`, HTTP 400).
+- Kill switches (default ON, no row needed): `companies_directory`, `cover_letters`, `resume_builder`, `ats_score`, `career_goals`; Rashid uses the existing `rashid` switch (added to the job ask-rashid view).
+- `audit/GO_LIVE_REPORT.md` (feature sweep, blocked items), `docs/go-live/PRODUCTION_CHECKLIST.md`.
+- Frontend no-stubs gate now passes and is strict. Backend no-stubs and registry gates stay xfail (AlexBank provider stubs; catalogue mapping).
+
+## Tests run
+- Backend: `tests_cms.py`, `tests_go_live_kill_switches.py`, `tests_flags_enforced.py`: 77 passed. Then kill switches, no_stubs, registry, `test_route_permissions.py`, `career/tests/test_api.py`: 3429 passed, 2 xfailed (backend stubs, registry), 1 xpassed (frontend stubs, now strict). `makemigrations --check`: no changes.
+- Frontend: `vitest run src/components/landing`: 14 passed. `tsc --noEmit -p tsconfig.app.json`: no errors.
+- Full suite not run (integration).
+
+## Seed for the Lead (ON)
+`companies_directory`, `cover_letters`, `resume_builder`, `ats_score`, `career_goals`.

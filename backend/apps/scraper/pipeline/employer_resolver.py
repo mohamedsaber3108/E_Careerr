@@ -32,7 +32,17 @@ from .url_resolver import extract_domain, is_direct_company_url
 
 logger = logging.getLogger(__name__)
 
-CONFIDENCE_THRESHOLD = 0.8
+CONFIDENCE_THRESHOLD = 0.85  # spec 02 req 2.2 default; the admin value is read by confidence_threshold()
+
+
+def confidence_threshold() -> float:
+    """The admin-set threshold (apps.verification.policy), 0.85 when unset or unreadable."""
+    try:
+        from apps.verification.policy import resolver_threshold
+
+        return resolver_threshold()
+    except Exception:
+        return CONFIDENCE_THRESHOLD
 HELD_FLAG = "employer_link_low_confidence"
 
 # Defense in depth beside the BlockedDomain table (which is DB-driven).
@@ -79,7 +89,7 @@ class ResolverResult:
 
     @property
     def accepted(self) -> bool:
-        return bool(self.url) and self.confidence >= CONFIDENCE_THRESHOLD
+        return bool(self.url) and self.confidence >= confidence_threshold()
 
 
 def quality_sweep_enabled() -> bool:
@@ -210,8 +220,9 @@ def _match_board(query: ResolverQuery, connector_factory: Callable) -> Optional[
             loc = location_score(query.location, job.get("location", ""))
             ats = is_ats_url(url)
             score = 0.5 * sim + 0.2 + 0.15 * loc + 0.15 * ats  # 0.2: board belongs to the company
-            if sim < CONFIDENCE_THRESHOLD:
-                score = min(score, CONFIDENCE_THRESHOLD - 0.01)  # weak title never auto-accepts
+            threshold = confidence_threshold()
+            if sim < threshold:
+                score = min(score, threshold - 0.01)  # weak title never auto-accepts
             score = round(score, 3)
             if best is None or score > best.confidence:
                 best = ResolverResult(

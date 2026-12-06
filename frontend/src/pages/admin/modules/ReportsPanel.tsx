@@ -19,6 +19,7 @@ export default function ReportsPanel() {
   const [picked, setPicked] = useState<DashboardName[]>(["candidate"]);
   const [days, setDays] = useState(30);
   const [schedule, setSchedule] = useState<SavedReport["schedule"]>("none");
+  const [formats, setFormats] = useState<NonNullable<SavedReport["formats"]>>("csv");
   const [segmentId, setSegmentId] = useState<number | null>(null);
   const [recipients, setRecipients] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -84,6 +85,13 @@ export default function ReportsPanel() {
             <option value="weekly">{isAr ? "أسبوعياً" : "Weekly"}</option>
             <option value="monthly">{isAr ? "شهرياً" : "Monthly"}</option>
           </select>
+          <select aria-label={isAr ? "صيغة الملف" : "File format"} value={formats}
+            onChange={(e) => setFormats(e.target.value as NonNullable<SavedReport["formats"]>)}
+            className="rounded-md border bg-background px-2 py-1">
+            <option value="csv">CSV</option>
+            <option value="xlsx">Excel (XLSX)</option>
+            <option value="both">{isAr ? "CSV وExcel" : "CSV and Excel"}</option>
+          </select>
           <select aria-label={isAr ? "الشريحة" : "Segment"} value={segmentId ?? ""}
             onChange={(e) => setSegmentId(e.target.value ? Number(e.target.value) : null)}
             className="rounded-md border bg-background px-2 py-1">
@@ -97,7 +105,7 @@ export default function ReportsPanel() {
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <Button disabled={!name.trim() || picked.length === 0}
           onClick={() => run(async () => {
-            await saveReport({ name: name.trim(), dashboards: picked, days, schedule, segment_id: segmentId, recipients: ids });
+            await saveReport({ name: name.trim(), dashboards: picked, days, schedule, formats, segment_id: segmentId, recipients: ids });
             setName("");
             await refresh();
           })}>

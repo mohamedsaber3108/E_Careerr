@@ -69,6 +69,13 @@ export async function adminPublishJob(slug: string) {
   return apiRequest<Job>(`/jobs/${slug}/`, { method: "PATCH", body: { status: "active" } });
 }
 
+export async function adminBulkModerateJobs(action: "approve" | "reject", jobIds: number[], reason: string) {
+  return apiRequest<{ action: string; updated: number }>("/admin-api/jobs/bulk-moderate/", {
+    method: "POST",
+    body: { action, job_ids: jobIds, reason },
+  });
+}
+
 export async function adminArchiveJob(slug: string) {
   return apiRequest<Job>(`/jobs/${slug}/`, { method: "PATCH", body: { status: "archived" } });
 }
