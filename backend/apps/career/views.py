@@ -511,7 +511,7 @@ def recalculate_profile_completeness(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresMinLevel("skills_explorer", "basic")])
 def get_skill_gap_analysis(request):
     """
     Get skill gap analysis for the authenticated user.
