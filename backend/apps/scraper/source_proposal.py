@@ -39,6 +39,7 @@ SLUG_RULES: dict[str, tuple[str, str]] = {
     "personio": (r"([a-z0-9-]+)\.jobs\.personio\.(?:de|com)", "https://{slug}.jobs.personio.de"),
     "pinpoint": (r"([a-z0-9-]+)\.pinpointhq\.com", "https://{slug}.pinpointhq.com"),
     "freshteam": (r"([a-z0-9-]+)\.freshteam\.com", "https://{slug}.freshteam.com/jobs"),
+    "jobscore": (r"careers\.jobscore\.com/(?:careers|jobs)/([a-z0-9._-]+)", "https://careers.jobscore.com/careers/{slug}"),
     "gem": (r"jobs\.gem\.com/([a-z0-9._-]+)", "https://jobs.gem.com/{slug}"),
     "polymer": (r"jobs\.polymer\.co/([a-z0-9._-]+)", "https://jobs.polymer.co/{slug}"),
     "join": (r"join\.com/companies/([a-z0-9._-]+)", "https://join.com/companies/{slug}"),

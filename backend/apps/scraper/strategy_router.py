@@ -71,6 +71,8 @@ STRUCTURED_ATS = {
     "manatal",    # api.manatal.com/open/v3/career-page/{slug}/jobs/ (shape unconfirmed live)
     "join",       # join.com/api/public/companies/{slug}/jobs (shape unconfirmed live)
     "gem",        # api.gem.com/job_board/v0/{slug}/job_posts/ (shape unconfirmed live)
+    "comeet",     # www.comeet.co/careers-api/2.0 (slug "uid:token", shape unconfirmed live)
+    "jobscore",   # careers.jobscore.com/jobs/{slug}/feed.json (shape unconfirmed live)
     "polymer",    # api.polymer.co/v1/hire/organizations/{slug}/jobs (shape unconfirmed live)
 }
 

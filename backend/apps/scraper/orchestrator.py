@@ -24,7 +24,7 @@ from .ats import (
     greenhouse, lever, ashby, bamboohr, workday,
     smartrecruiters, workable, teamtailor, eightfold, icims,
     oracle, sap, recruitee, personio, jobvite, breezy,
-    pinpoint, rippling, freshteam, manatal, join, gem, polymer,
+    pinpoint, rippling, freshteam, manatal, join, gem, polymer, comeet, jobscore,
 )
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score, assess_job
@@ -220,6 +220,8 @@ class ScraperOrchestrator:
             'join': join.fetch_join_jobs,
             'gem': gem.fetch_gem_jobs,
             'polymer': polymer.fetch_polymer_jobs,
+            'comeet': comeet.fetch_comeet_jobs,
+            'jobscore': jobscore.fetch_jobscore_jobs,
         }
         fn = dispatch.get(platform)
         if not fn:
@@ -300,6 +302,10 @@ class ScraperOrchestrator:
                 jobs = gem.fetch_gem_jobs(company_slug)
             elif platform == 'polymer':
                 jobs = polymer.fetch_polymer_jobs(company_slug)
+            elif platform == 'comeet':
+                jobs = comeet.fetch_comeet_jobs(company_slug)
+            elif platform == 'jobscore':
+                jobs = jobscore.fetch_jobscore_jobs(company_slug)
             elif platform == 'join':
                 jobs = join.fetch_join_jobs(company_slug)
             else:

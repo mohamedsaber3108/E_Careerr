@@ -13,7 +13,7 @@ from apps.core.models import PipelineHealth, PlatformConfig
 from .ats import (
     greenhouse, lever, ashby, bamboohr, smartrecruiters, workable, teamtailor,
     workday, icims, oracle, sap, eightfold, recruitee, personio, jobvite,
-    breezy, pinpoint, rippling, freshteam, manatal, join, gem, polymer,
+    breezy, pinpoint, rippling, freshteam, manatal, join, gem, polymer, comeet, jobscore,
 )
 from .orchestrator import orchestrator, scrape_all_sources_orchestrated
 from .strategy_router import StrategyRouter
@@ -109,6 +109,9 @@ def scrape_all_sources(self):
                 source.last_failure_at = timezone.now()
                 source.save()
                 ops.record_failure(source, e)
+                if is_enabled("scraper_auto_pause", default=False):
+                    # A failed run needs a history row so "3 failed runs in a row" can be seen.
+                    ops.record_run(source, found=0, added=0, started_at=start_time, error=str(e))
                 from apps.core.admin_notifications import raise_notification
 
                 raise_notification(
@@ -217,6 +220,10 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
         return gem.fetch_gem_jobs(company_slug)
     elif platform == 'polymer':
         return polymer.fetch_polymer_jobs(company_slug)
+    elif platform == 'comeet':
+        return comeet.fetch_comeet_jobs(company_slug)
+    elif platform == 'jobscore':
+        return jobscore.fetch_jobscore_jobs(company_slug)
     elif platform == 'join':
         return join.fetch_join_jobs(company_slug)
     else:
