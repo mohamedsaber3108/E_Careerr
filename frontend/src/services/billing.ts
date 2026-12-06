@@ -58,6 +58,12 @@ export async function checkout(packageSlug: string, provider = "stripe"): Promis
   });
 }
 
+/** True when the API refused a pay request because payments are switched off (503 payments_disabled). */
+export function isPaymentsDisabled(err: unknown): boolean {
+  const e = err as { status?: number; data?: { errors?: { code?: string } } } | null;
+  return !!e && e.status === 503 && e.data?.errors?.code === "payments_disabled";
+}
+
 export async function getOrder(reference: string): Promise<OrderStatus> {
   return apiRequest(`/payments/orders/${reference}/`);
 }

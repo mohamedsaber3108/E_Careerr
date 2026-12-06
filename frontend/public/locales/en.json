@@ -205,5 +205,10 @@
     "timelineEmpty": "No events found.",
     "timelineFailed": "Could not load the timeline.",
     "close": "Close"
+  },
+  "paymentsDisabled": {
+    "title": "Payments are not open yet",
+    "reason": "Online payment is not switched on right now. Nothing was charged. Please try again later.",
+    "button": "Payments unavailable"
   }
 }
