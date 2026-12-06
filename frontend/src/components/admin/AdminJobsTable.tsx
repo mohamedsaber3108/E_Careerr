@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 import { ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, XCircle, Eye, History, Trash2, MoreHorizontal, Loader2 } from "lucide-react";
-import { num, whenDate } from "@/pages/admin/modules/common";
+import { ReasonDialog, num, whenDate } from "@/pages/admin/modules/common";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { BulkActionsBar, AnimatedStatusBadge } from "@/components/admin/AdminMotion";
 import { useTheme } from "@/hooks/use-theme";
 import { fetchJobs, type Job } from "@/services/jobs";
-import { adminDeleteJob, adminPublishJob, adminArchiveJob } from "@/services/admin";
+import { adminDeleteJob, adminPublishJob, adminArchiveJob, adminBulkModerateJobs } from "@/services/admin";
 import { useToast } from "@/hooks/use-toast";
 
 const columnHelper = createColumnHelper<Job>();
@@ -37,6 +37,17 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
       setJobs(res.results ?? []);
     } catch { setJobs([]); }
     finally { setLoading(false); }
+  };
+
+  const [bulk, setBulk] = useState<"approve" | "reject" | null>(null);
+
+  const confirmBulk = async (reason: string) => {
+    if (!bulk) return;
+    const ids = Object.keys(rowSelection).map(Number);
+    const res = await adminBulkModerateJobs(bulk, ids, reason);
+    toast({ title: isAr ? `تم تحديث ${num(res.updated, isAr)} وظيفة` : `${res.updated} job(s) updated` });
+    setRowSelection({});
+    await load();
   };
 
   useEffect(() => { load(); }, []);
@@ -168,6 +179,7 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
 
   const table = useReactTable({
     data: jobs,
+    getRowId: (j) => String(j.id),
     columns,
     state: { sorting, columnFilters, rowSelection, globalFilter },
     onSortingChange: setSorting,
@@ -195,10 +207,10 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
         <Card className="border-primary/20">
           <div className="p-3 flex items-center gap-3">
             <span className="text-caption font-medium">{selectedCount} {isAr ? "محدد" : "selected"}</span>
-            <Button size="sm" variant="outline" className="rounded-lg text-caption gap-1">
+            <Button size="sm" variant="outline" className="rounded-lg text-caption gap-1" onClick={() => setBulk("approve")}>
               <CheckCircle className="h-3 w-3" /> {isAr ? "موافقة" : "Approve"}
             </Button>
-            <Button size="sm" variant="outline" className="rounded-lg text-caption gap-1 text-destructive">
+            <Button size="sm" variant="outline" className="rounded-lg text-caption gap-1 text-destructive" onClick={() => setBulk("reject")}>
               <XCircle className="h-3 w-3" /> {isAr ? "رفض" : "Reject"}
             </Button>
             <Button size="sm" variant="ghost" className="text-caption ms-auto" onClick={() => setRowSelection({})}>
@@ -207,6 +219,18 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
           </div>
         </Card>
       </BulkActionsBar>
+      <ReasonDialog
+        open={bulk !== null}
+        title={bulk === "approve"
+          ? (isAr ? `الموافقة على ${num(selectedCount, isAr)} وظيفة` : `Approve ${selectedCount} job(s)`)
+          : (isAr ? `رفض ${num(selectedCount, isAr)} وظيفة` : `Reject ${selectedCount} job(s)`)}
+        effect={bulk === "approve"
+          ? (isAr ? "ستصبح الوظائف المحددة نشطة ومرئية." : "The selected jobs become active and visible.")
+          : (isAr ? "ستُؤرشف الوظائف المحددة وتُخفى." : "The selected jobs are archived and hidden.")}
+        confirmLabel={isAr ? "تأكيد" : "Confirm"}
+        onClose={() => setBulk(null)}
+        onConfirm={confirmBulk}
+      />
 
       <Card>
         <div className="overflow-x-auto">
