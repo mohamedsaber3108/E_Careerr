@@ -164,3 +164,17 @@ export interface PromotionMargin {
   worst_discount_percent: number; exceeds_max: boolean; rows: MarginRow[]; note: string;
 }
 export const getPromotionMargin = (uuid: string) => apiRequest<PromotionMargin>(`${P}/promotions/${uuid}/margin/`);
+
+/** Per-subject entitlement view: search a user or company, then read the snapshot the engine computes. */
+export interface SubjectHit { id: string; label: string }
+export interface SnapshotRow {
+  key: string; type: string; period: string; label_en: string; label_ar: string;
+  value: CellValue; source: string; used: number | null; switched_off: boolean;
+}
+export interface SubjectSnapshot {
+  subject: { type: "user" | "company"; id: string }; plan: string | null; enforced: boolean; features: SnapshotRow[];
+}
+export const searchPricingSubjects = (type: "user" | "company", q: string) =>
+  apiRequest<{ type: string; results: SubjectHit[] }>(`${P}/subject-search/`, { params: { type, q } });
+export const getSubjectSnapshot = (type: "user" | "company", id: string) =>
+  apiRequest<SubjectSnapshot>(`${P}/subject/${type}/${id}/`);

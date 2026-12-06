@@ -12,8 +12,9 @@ import { ReasonDialog, StateBox, useIsAr, when } from "./common";
 
 import PromotionsTab from "./PromotionsTab";
 import PackagesTab from "./PackagesTab";
+import SubjectTab from "./SubjectTab";
 
-type Tab = "plans" | "packages" | "grants" | "promotions" | "settings";
+type Tab = "plans" | "packages" | "subject" | "grants" | "promotions" | "settings";
 const selectCls = "rounded-md border bg-background px-2 py-1 text-sm";
 
 function Cell({ f, value, onChange }: { f: PricingFeature; value: CellValue | undefined; onChange: (v: CellValue) => void }) {
@@ -319,7 +320,7 @@ function SettingsTab() {
 export default function PricingModule() {
   const isAr = useIsAr();
   const [tab, setTab] = useState<Tab>("plans");
-  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["packages", isAr ? "الإضافات والحزم والمخصصة" : "Add-ons, bundles, custom"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
+  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["packages", isAr ? "الإضافات والحزم والمخصصة" : "Add-ons, bundles, custom"], ["subject", isAr ? "صلاحيات مستخدم أو شركة" : "Subject entitlements"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
   return (
     <section aria-labelledby="pr-h" className="space-y-4">
       <h2 id="pr-h" className="text-lg font-semibold">{isAr ? "الباقات والصلاحيات" : "Packages and entitlements"}</h2>
@@ -330,6 +331,7 @@ export default function PricingModule() {
       </div>
       {tab === "plans" && <PlansTab />}
       {tab === "packages" && <PackagesTab />}
+      {tab === "subject" && <SubjectTab />}
       {tab === "grants" && <GrantsTab />}
       {tab === "promotions" && <PromotionsTab />}
       {tab === "settings" && <SettingsTab />}
