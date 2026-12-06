@@ -27,6 +27,7 @@ FLAGS = [
     ("rashid_kb_builder", "Rashid knowledge builder", "Build Rashid knowledge entries from approved sources", "ai", False),
     ("billing_renewal_grace", "Billing renewal grace", "Grace period handling for failed renewals", "payments", False),
     ("scraper_auto_pause", "Scraper auto-pause", "Pause unhealthy sources automatically", "ingestion", False),
+    ("data_retention", "Data retention", "Daily job that enforces the data retention rules", "privacy", False),
     ("daily_picks", "Daily picks", "Daily job picks for candidates", "growth", False),
     ("issue_center", "Issue center", "Issue list and tracking in the admin", "admin", False),
     ("job_quality_sweep", "Job quality sweep", "Scheduled sweep that re-checks job quality states", "jobs", False),
