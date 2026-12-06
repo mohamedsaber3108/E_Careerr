@@ -114,7 +114,7 @@ export default function SkillsExplorer() {
                 <>
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <h3 className="text-heading-3 font-semibold">{isAr && selected.name_ar ? selected.name_ar : selected.name}</h3>
-                    <button onClick={() => setSelected(null)} aria-label="Close" className="rounded-full p-1 text-muted-foreground hover:bg-accent">
+                    <button onClick={() => setSelected(null)} aria-label={isAr ? "إغلاق" : "Close"} className="rounded-full p-1 text-muted-foreground hover:bg-accent">
                       <X className="h-4 w-4" />
                     </button>
                   </div>

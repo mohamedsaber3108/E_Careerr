@@ -35,6 +35,7 @@ function RecommendationCard({
 }: { 
   recommendation: RecommendedJob;
 }) {
+  const isAr = useTheme().lang === "ar";
   const {
     job_id, job_title, company_name, location, score,
     employment_type, work_arrangement, salary_min, salary_max,
@@ -86,7 +87,7 @@ function RecommendationCard({
         {/* Explainable match reasons (evidence-grounded, no opaque scores) */}
         {reasons.length > 0 && (
           <div className="bg-primary-muted/30 border border-primary/20 rounded-lg p-3 mb-3">
-            <p className="text-sm font-medium text-primary mb-1">Why this matches</p>
+            <p className="text-sm font-medium text-primary mb-1">{isAr ? "لماذا تتطابق" : "Why this matches"}</p>
             <ul className="text-sm text-foreground space-y-1">
               {reasons.map((r, i) => (
                 <li key={i} className="flex gap-2">
@@ -101,7 +102,7 @@ function RecommendationCard({
         {/* Expandable factor breakdown */}
         {expanded && factorEntries.length > 0 && (
           <div className="mb-3 rounded-lg border border-border bg-muted/40 p-3">
-            <p className="text-sm font-medium text-foreground mb-2">Match breakdown</p>
+            <p className="text-sm font-medium text-foreground mb-2">{isAr ? "تفاصيل المطابقة" : "Match breakdown"}</p>
             <div className="space-y-1.5">
               {factorEntries.map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between text-sm">

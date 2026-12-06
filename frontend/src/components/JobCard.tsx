@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { MapPin, Clock, Bookmark, BookmarkCheck, DollarSign, Star, AlertTriangle, Briefcase } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -28,6 +29,7 @@ function formatPostedAgo(postedAt?: string): string {
 }
 
 export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
+  const { t } = useTranslation();
   const expired = isExpired(job);
   const reduced = useReducedMotion();
   const locationClass = `location-${job.location_type}`;
@@ -73,7 +75,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
                   </motion.span>
                 </Link>
                 {expired && (
-                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Expired</Badge>
+                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">{t("jobCardUi.expired")}</Badge>
                 )}
               </div>
               <Link
@@ -109,7 +111,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20">
                 <Star className="h-3.5 w-3.5 text-primary" />
                 <span className="text-caption font-semibold text-primary">
-                  {job.match_score}% <span className="font-normal">Match</span>
+                  {job.match_score}% <span className="font-normal">{t("jobCardUi.match")}</span>
                 </span>
               </div>
             )}
@@ -145,7 +147,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
           <div className="mt-3 p-2 bg-warning/10 border border-warning/30 rounded-lg">
             <p className="text-caption text-warning-foreground flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5" />
-              This job has been flagged for potential issues. Please verify before applying.
+              {t("jobCardUi.flagged")}
             </p>
           </div>
         )}

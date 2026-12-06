@@ -463,5 +463,50 @@
   },
   "profileUi": {
       "remove": "Remove"
+  },
+  "matchModal": {
+      "errTitle": "Error Loading Breakdown",
+      "errBody": "Could not load match breakdown.",
+      "close": "Close",
+      "title": "Match Breakdown",
+      "detailed": "Detailed Breakdown",
+      "strengths": "Your Strengths",
+      "gaps": "Areas to Improve",
+      "tips": "How to Improve Your Match",
+      "apply": "Apply Now"
+  },
+  "bellUi": {
+      "title": "Notifications",
+      "markAll": "Mark all read",
+      "empty": "No notifications yet"
+  },
+  "notFound": {
+      "title": "Oops! Page not found",
+      "home": "Return to Home"
+  },
+  "jobCardUi": {
+      "expired": "Expired",
+      "match": "Match",
+      "flagged": "This job has been flagged for potential issues. Please verify before applying."
+  },
+  "resumeUi2": {
+      "skillHint": "Type a skill and press Enter to add it."
+  },
+  "errorBoundary": {
+      "title": "Something went wrong",
+      "body": "We encountered an unexpected error. Don't worry, your data is safe. Try refreshing the page or go back to the home page.",
+      "details": "Technical Details (Development Only)",
+      "errorLabel": "Error:",
+      "stack": "Stack Trace:",
+      "componentStack": "Component Stack:",
+      "retry": "Try Again",
+      "home": "Go Home",
+      "support": "If this problem persists, please contact support with the error details above.",
+      "pageError": "Page Error",
+      "pageBody": "This page encountered an error. Try refreshing or go back.",
+      "refresh": "Refresh",
+      "goBack": "Go Back",
+      "componentError": "Component Error",
+      "componentBody": "This component failed to load"
   }
 }

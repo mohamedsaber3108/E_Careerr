@@ -2,6 +2,11 @@ import React, { Component, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
+import i18n from "@/i18n/i18n";
+
+// Error UI must render even before the locale bundle has loaded, so every
+// string carries its English default.
+const tr = (key: string, def: string): string => i18n.t(key, { defaultValue: def });
 
 interface Props {
   children: ReactNode;
@@ -73,29 +78,28 @@ export class ErrorBoundary extends Component<Props, State> {
                 <AlertTriangle className="h-12 w-12 text-destructive" />
               </div>
 
-              <h1 className="text-2xl font-bold mb-2">Something went wrong</h1>
+              <h1 className="text-2xl font-bold mb-2">{tr("errorBoundary.title", "Something went wrong")}</h1>
               <p className="text-muted-foreground mb-6 max-w-md">
-                We encountered an unexpected error. Don't worry, your data is safe.
-                Try refreshing the page or go back to the home page.
+                {tr("errorBoundary.body", "We encountered an unexpected error. Don't worry, your data is safe. Try refreshing the page or go back to the home page.")}
               </p>
 
               {/* Error details in development */}
               {process.env.NODE_ENV === 'development' && this.state.error && (
-                <details className="w-full mb-6 text-left">
+                <details className="w-full mb-6 text-start">
                   <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground mb-2">
-                    Technical Details (Development Only)
+                    {tr("errorBoundary.details", "Technical Details (Development Only)")}
                   </summary>
                   <Card className="p-4 bg-muted/50">
                     <div className="text-xs space-y-2">
                       <div>
-                        <strong className="text-destructive">Error:</strong>
+                        <strong className="text-destructive">{tr("errorBoundary.errorLabel", "Error:")}</strong>
                         <pre className="mt-1 overflow-auto whitespace-pre-wrap break-words">
                           {this.state.error.message}
                         </pre>
                       </div>
                       {this.state.error.stack && (
                         <div>
-                          <strong className="text-destructive">Stack Trace:</strong>
+                          <strong className="text-destructive">{tr("errorBoundary.stack", "Stack Trace:")}</strong>
                           <pre className="mt-1 overflow-auto whitespace-pre-wrap break-words text-[10px]">
                             {this.state.error.stack}
                           </pre>
@@ -103,7 +107,7 @@ export class ErrorBoundary extends Component<Props, State> {
                       )}
                       {this.state.errorInfo && (
                         <div>
-                          <strong className="text-destructive">Component Stack:</strong>
+                          <strong className="text-destructive">{tr("errorBoundary.componentStack", "Component Stack:")}</strong>
                           <pre className="mt-1 overflow-auto whitespace-pre-wrap break-words text-[10px]">
                             {this.state.errorInfo.componentStack}
                           </pre>
@@ -117,18 +121,18 @@ export class ErrorBoundary extends Component<Props, State> {
               {/* Action buttons */}
               <div className="flex flex-col sm:flex-row gap-3">
                 <Button onClick={this.handleReset} variant="default">
-                  <RefreshCw className="mr-2 h-4 w-4" />
-                  Try Again
+                  <RefreshCw className="me-2 h-4 w-4" />
+                  {tr("errorBoundary.retry", "Try Again")}
                 </Button>
                 <Button onClick={() => window.location.href = '/'} variant="outline">
-                  <Home className="mr-2 h-4 w-4" />
-                  Go Home
+                  <Home className="me-2 h-4 w-4" />
+                  {tr("errorBoundary.home", "Go Home")}
                 </Button>
               </div>
 
               {/* Support info */}
               <p className="mt-8 text-xs text-muted-foreground">
-                If this problem persists, please contact support with the error details above.
+                {tr("errorBoundary.support", "If this problem persists, please contact support with the error details above.")}
               </p>
             </div>
           </Card>
@@ -149,17 +153,17 @@ export function PageErrorBoundary({ children }: { children: ReactNode }) {
           <div className="mb-4 p-3 bg-destructive/10 rounded-full">
             <AlertTriangle className="h-10 w-10 text-destructive" />
           </div>
-          <h3 className="text-lg font-medium mb-1">Page Error</h3>
+          <h3 className="text-lg font-medium mb-1">{tr("errorBoundary.pageError", "Page Error")}</h3>
           <p className="text-sm text-muted-foreground max-w-sm mb-4">
-            This page encountered an error. Try refreshing or go back.
+            {tr("errorBoundary.pageBody", "This page encountered an error. Try refreshing or go back.")}
           </p>
           <div className="flex gap-3">
             <Button onClick={() => window.location.reload()} size="sm">
-              <RefreshCw className="mr-2 h-3 w-3" />
-              Refresh
+              <RefreshCw className="me-2 h-3 w-3" />
+              {tr("errorBoundary.refresh", "Refresh")}
             </Button>
             <Button onClick={() => window.history.back()} variant="outline" size="sm">
-              Go Back
+              {tr("errorBoundary.goBack", "Go Back")}
             </Button>
           </div>
         </div>
@@ -179,9 +183,9 @@ export function ComponentErrorBoundary({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
             <div>
-              <p className="text-sm font-medium">Component Error</p>
+              <p className="text-sm font-medium">{tr("errorBoundary.componentError", "Component Error")}</p>
               <p className="text-xs text-muted-foreground">
-                This component failed to load
+                {tr("errorBoundary.componentBody", "This component failed to load")}
               </p>
             </div>
           </div>

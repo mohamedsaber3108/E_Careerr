@@ -591,7 +591,7 @@ export default function ResumeBuilder() {
                       {/* Skills */}
                       <TabsContent value="skills" className="space-y-3">
                         <h3 className="font-medium text-sm">{t("resumeUi.hSkills")}</h3>
-                        <p className="text-xs text-muted-foreground">Type a skill and press Enter to add it.</p>
+                        <p className="text-xs text-muted-foreground">{t("resumeUi2.skillHint")}</p>
                         <SkillsInput
                           skills={localData.skills}
                           onChange={(skills) => updateField('skills', skills)}

@@ -80,7 +80,7 @@ test.describe("Mobile viewport — representative pages", () => {
 async function switchLocale(page: import("@playwright/test").Page, toName: RegExp) {
   let toggle = page.getByRole("button", { name: toName }).first();
   if (!(await toggle.isVisible().catch(() => false))) {
-    await page.getByRole("button", { name: /open menu/i }).click();
+    await page.getByRole("button", { name: /open menu|فتح القائمة/i }).click();
     toggle = page.getByRole("button", { name: toName }).first();
     // The mobile Sheet's slide side flips with the language (left for RTL,
     // right for LTR). The app itself closes the Sheet as part of the
