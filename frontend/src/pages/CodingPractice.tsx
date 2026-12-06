@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import {
   Code2,
   Play,
@@ -61,7 +61,6 @@ export default function CodingPractice() {
   const { isAuthenticated } = useAuth();
   const { lang } = useTheme();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const isAr = lang === 'ar';
 
   // Form state
@@ -159,8 +158,7 @@ export default function CodingPractice() {
   // ── Redirect if not authenticated ──────────────────────────────────────────
 
   if (!isAuthenticated) {
-    navigate('/login', { state: { from: '/app/coding-practice' } });
-    return null;
+    return <Navigate to="/login" replace state={{ from: '/app/coding-practice' }} />;
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
