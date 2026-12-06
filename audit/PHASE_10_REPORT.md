@@ -7,6 +7,7 @@ Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
 - "Soon" / "Coming soon" badges removed. The Government tile and segment are gone (no live page), and the `government_audience` switch is no longer read by the landing.
 - CMS publish refuses a version missing Arabic or English content (`missing_translation`, HTTP 400).
 - Kill switches (default ON, no row needed): `companies_directory`, `cover_letters`, `resume_builder`, `ats_score`, `career_goals`; Rashid uses the existing `rashid` switch (added to the job ask-rashid view).
+- Round 2: every other live user feature got a default-ON switch (see the seed list at the end of `audit/GO_LIVE_REPORT.md`).
 - `audit/GO_LIVE_REPORT.md` (feature sweep, blocked items), `docs/go-live/PRODUCTION_CHECKLIST.md`.
 - Frontend no-stubs gate now passes and is strict. Backend no-stubs and registry gates stay xfail (AlexBank provider stubs; catalogue mapping).
 
