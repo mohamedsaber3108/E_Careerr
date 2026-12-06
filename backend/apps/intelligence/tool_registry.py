@@ -587,7 +587,7 @@ def _cv_review(ctx: ToolContext) -> ToolResult:
     prompt = f"Review this CV:\n\n{cv_text}\n\nProvide a thorough analysis and practical suggestions."
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.5)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.5, operation="cv_review")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_cv_review_failed", error=str(exc))
         return ToolResult(text="Could not review the CV right now. Please try again shortly.")
@@ -647,7 +647,7 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
     prompt = f"Write a cover letter for:\nRole: {job_title}\nCompany: {company_name}{job_description}\n\nApplicant background:\n{cv_text[:1500]}"
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.7)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.7, operation="cover_letter")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_cover_letter_failed", error=str(exc))
         return ToolResult(text="Could not write the cover letter right now. Please try again shortly.")
@@ -677,7 +677,7 @@ def _linkedin_optimizer(ctx: ToolContext) -> ToolResult:
     )
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.7)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.7, operation="linkedin_optimizer")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_linkedin_optimizer_failed", error=str(exc))
         return ToolResult(text="Could not generate LinkedIn suggestions right now. Please try again shortly.")
@@ -757,7 +757,7 @@ def _course_advisor(ctx: ToolContext) -> ToolResult:
     )
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.5)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.5, operation="course_advisor")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_course_advisor_failed", error=str(exc))
         return ToolResult(text="Could not generate course recommendations right now. Please try again shortly.")

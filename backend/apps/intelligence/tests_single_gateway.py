@@ -29,6 +29,9 @@ CREATE_CLIENT = [
     r"\b(OpenAIChatModel|OpenAIModel|AnthropicModel|GoogleModel|GeminiModel)\(",
     # a Bedrock runtime client from any boto3 session, not only boto3.client(...)
     r"\.client\(\s*(service_name\s*=\s*)?['\"]bedrock(-agent)?-runtime['\"]",
+    # third-party LLM wrappers (litellm/crawl4ai style "bedrock/<model>") call the provider themselves
+    r"provider\s*=\s*f?['\"](bedrock|anthropic|openai|gemini|groq)/",
+    r"\bLLMExtractionStrategy\(",
 ]
 READ_KEY = [
     r"settings\.(ANTHROPIC|OPENAI|GOOGLE_API|GEMINI|COHERE|OPENROUTER|TOGETHER)[A-Z_]*",

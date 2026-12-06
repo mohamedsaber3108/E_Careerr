@@ -45,9 +45,22 @@ def _tokens(result) -> tuple[int, int]:
     return int(getattr(u, "input_tokens", 0) or 0), int(getattr(u, "output_tokens", 0) or 0)
 
 
+def _charge(user_id, feature: str) -> None:
+    """ai_credits for a finished agent run (spec 01b task 7). Staff and system runs are exempt in ai_credits."""
+    if not user_id:
+        return
+    try:
+        from apps.payments import ai_credits
+
+        ai_credits.charge(user_id, feature)
+    except Exception:
+        pass
+
+
 def record_run(agent, result, *, task: str, feature: str, user_id: int | None = None,
                staff_id: int | None = None, latency_ms: int = 0) -> None:
-    """One AIUsage row for a Bedrock agent run. No-op for the HTTP model (it records per request)."""
+    """Charge the run's ai_credits once, and write one AIUsage row for a Bedrock run (the HTTP model already
+    wrote one row per request)."""
     from pydantic_ai.models.function import FunctionModel
 
     from apps.intelligence.llm_plugin import LLMResponse
@@ -55,6 +68,7 @@ def record_run(agent, result, *, task: str, feature: str, user_id: int | None = 
     from . import usage
     from .providers import ResolvedRoute
 
+    _charge(user_id, feature)  # one successful agent run costs the user's credits once, in the gateway
     model = getattr(agent, "model", None)
     if isinstance(model, FunctionModel):
         return

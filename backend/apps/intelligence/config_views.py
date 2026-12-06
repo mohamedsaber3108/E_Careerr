@@ -464,8 +464,9 @@ from apps.payments import ai_credits  # noqa: E402
 
 # Product areas for the usage dashboard: AIUsage.feature -> area. Anything not listed shows as "other".
 PRODUCT_AREAS = {
-    "rashid": {"rashid_agent", "rashid_chat", "rashid_kb", "rashid", "chat"},
-    "cv_tailor": {"cv_tailor", "cv_review", "cv_parsing", "job_matching", "tailor_resume"},
+    "rashid": {"rashid_agent", "rashid_chat", "rashid_kb", "rashid", "chat", "rashid_proactive"},
+    "cv_tailor": {"cv_tailor", "cv_review", "cv_parsing", "job_matching", "tailor_resume", "career_brain",
+                  "linkedin_optimizer"},
     "cover_letters": {"cover_letter"},
     "interviews": {"interview_prep", "interview_eval", "assessment_feedback", "voice"},
     "job_summary": {"job_summary"},

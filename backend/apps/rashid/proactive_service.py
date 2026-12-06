@@ -289,7 +289,8 @@ class ProactiveRashidService:
                 response = self.bedrock.invoke_model(
                     prompt=prompt,
                     max_tokens=300,
-                    temperature=0.7
+                    temperature=0.7,
+                    operation="rashid_proactive",
                 )
                 return response.strip()
             

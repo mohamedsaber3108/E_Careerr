@@ -84,7 +84,8 @@ class CodingInterviewService:
                 response = self.bedrock.invoke_model(
                     prompt=prompt,
                     max_tokens=1000,
-                    temperature=0.7
+                    temperature=0.7,
+                    operation="interview_prep",
                 )
                 
                 # Parse JSON from response
@@ -290,7 +291,8 @@ class CodingInterviewService:
             response = self.bedrock.invoke_model(
                 prompt=prompt,
                 max_tokens=300,
-                temperature=0.7
+                temperature=0.7,
+                operation="interview_eval",
             )
             
             # Parse suggestions
