@@ -35,7 +35,11 @@ def _client(role, staff=False):
 def test_all_eight_routes_listed():
     from apps.monitoring import urls
 
-    assert len(urls.urlpatterns) == len(ROUTES) == 8
+    # 8 admin-only routes plus `report-problem/`, which any signed-in user may call (switch issue_center,
+    # tests in tests_issues.py).
+    names = {str(p.pattern) for p in urls.urlpatterns}
+    assert "report-problem/" in names
+    assert len(urls.urlpatterns) - 1 == len(ROUTES) == 8
 
 
 @pytest.mark.django_db

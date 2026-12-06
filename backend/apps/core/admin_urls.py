@@ -45,6 +45,7 @@ from apps.core.admin_api_health import SystemHealthSummaryView
 from apps.notifications.admin_campaign_views import (
     SendDetailView, SendListCreateView, TemplateDetailView, TemplateListCreateView, TemplateTestView,
 )
+from apps.monitoring.issue_views import IssueDetailView, IssueListCreateView, TestRunHistoryView
 from apps.monitoring.admin_incident_views import IncidentActionView, IncidentDetailView, IncidentListCreateView
 from apps.jobs.metrics_views import DirectApplyMetricsView
 from apps.core.audit import AuditEventListView
@@ -145,6 +146,9 @@ urlpatterns = [
     path("campaigns/templates/<int:template_id>/test/", TemplateTestView.as_view(), name="admin-campaign-template-test"),
     path("campaigns/sends/", SendListCreateView.as_view(), name="admin-campaign-sends"),
     path("campaigns/sends/<int:send_id>/", SendDetailView.as_view(), name="admin-campaign-send"),
+    path("issues/", IssueListCreateView.as_view(), name="admin-issues"),
+    path("issues/<int:issue_id>/", IssueDetailView.as_view(), name="admin-issue"),
+    path("test-runs/", TestRunHistoryView.as_view(), name="admin-test-runs"),
     path("incidents/", IncidentListCreateView.as_view(), name="admin-incidents"),
     path("incidents/<int:incident_id>/", IncidentDetailView.as_view(), name="admin-incident"),
     path("incidents/<int:incident_id>/action/", IncidentActionView.as_view(), name="admin-incident-action"),
