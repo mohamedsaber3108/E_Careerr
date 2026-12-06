@@ -6,6 +6,7 @@
  * no separate audit UI needed, mirroring the Financial Control Center.
  */
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Loader2, FileText, Clock, Globe2, Cookie, Inbox, Building2, RefreshCw, Server } from "lucide-react";
 import { AppShell } from "@/components/shells/AppShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -37,6 +38,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function VersionsPanel() {
+  const { t } = useTranslation();
   const [versions, setVersions] = useState<PolicyVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -50,10 +52,10 @@ function VersionsPanel() {
   const transition = async (uuid: string, status: string) => {
     try {
       await adminTransitionPolicyVersion(uuid, status);
-      toast({ title: "Updated" });
+      toast({ title: t("adminLegal.updated") });
       load();
     } catch (e: any) {
-      toast({ title: "Error", description: e?.message, variant: "destructive" });
+      toast({ title: t("adminLegal.error"), description: e?.message, variant: "destructive" });
     }
   };
 
@@ -68,25 +70,26 @@ function VersionsPanel() {
               <p className="font-medium">{v.document_slug} v{v.version_label} <span className="text-caption text-muted-foreground">({v.locale}/{v.jurisdiction})</span></p>
               <div className="mt-1 flex items-center gap-2">
                 <StatusBadge status={v.status} />
-                {v.material_change && <Badge variant="warning">material change</Badge>}
+                {v.material_change && <Badge variant="warning">{t("adminLegal.materialChange")}</Badge>}
               </div>
             </div>
             <div className="flex gap-2">
-              {v.status === "draft" && <Button size="sm" onClick={() => transition(v.uuid, "in_review")}>Send to review</Button>}
-              {v.status === "in_review" && <Button size="sm" onClick={() => transition(v.uuid, "approved")}>Approve</Button>}
+              {v.status === "draft" && <Button size="sm" onClick={() => transition(v.uuid, "in_review")}>{t("adminLegal.sendReview")}</Button>}
+              {v.status === "in_review" && <Button size="sm" onClick={() => transition(v.uuid, "approved")}>{t("adminLegal.approve")}</Button>}
               {(v.status === "approved" || v.status === "scheduled") && (
-                <Button size="sm" onClick={() => transition(v.uuid, "active")}>Activate</Button>
+                <Button size="sm" onClick={() => transition(v.uuid, "active")}>{t("adminLegal.activate")}</Button>
               )}
             </div>
           </CardContent>
         </Card>
       ))}
-      {versions.length === 0 && <p className="text-body text-muted-foreground">No policy versions yet. Run the seed_legal command.</p>}
+      {versions.length === 0 && <p className="text-body text-muted-foreground">{t("adminLegal.noVersions")}</p>}
     </div>
   );
 }
 
 function RetentionPanel() {
+  const { t } = useTranslation();
   const [rows, setRows] = useState<RetentionPolicyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Record<string, string>>({});
@@ -103,10 +106,10 @@ function RetentionPanel() {
     const days = raw === undefined || raw === "" ? null : Number(raw);
     try {
       await adminUpdateRetention(row.uuid, { retention_period_days: days });
-      toast({ title: "Saved" });
+      toast({ title: t("adminLegal.saved") });
       load();
     } catch (e: any) {
-      toast({ title: "Error", description: e?.message, variant: "destructive" });
+      toast({ title: t("adminLegal.error"), description: e?.message, variant: "destructive" });
     }
   };
 
@@ -121,16 +124,16 @@ function RetentionPanel() {
               <p className="font-medium">{r.data_category}</p>
               <p className="text-caption text-muted-foreground">{r.description}</p>
               {r.requires_legal_review && !r.retention_period_days && (
-                <Badge variant="warning" className="mt-1">REQUIRES LEGAL REVIEW</Badge>
+                <Badge variant="warning" className="mt-1">{t("adminLegal.needsReview")}</Badge>
               )}
             </div>
             <div className="flex items-center gap-2">
               <Input
-                type="number" placeholder="days" className="w-24"
+                type="number" placeholder={t("adminLegal.daysPh")} className="w-24"
                 defaultValue={r.retention_period_days ?? ""}
                 onChange={(e) => setEditing((p) => ({ ...p, [r.uuid]: e.target.value }))}
               />
-              <Button size="sm" onClick={() => save(r)}>Save</Button>
+              <Button size="sm" onClick={() => save(r)}>{t("adminLegal.save")}</Button>
             </div>
           </CardContent>
         </Card>
@@ -140,6 +143,7 @@ function RetentionPanel() {
 }
 
 function JurisdictionsPanel() {
+  const { t } = useTranslation();
   const [rows, setRows] = useState<JurisdictionProfile[]>([]);
   useEffect(() => { adminListJurisdictions().then(setRows).catch(() => {}); }, []);
   return (
@@ -149,13 +153,13 @@ function JurisdictionsPanel() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <p className="font-medium">{j.jurisdiction} — {j.regulator_name}</p>
-              {j.requires_legal_review && <Badge variant="warning">REQUIRES LEGAL REVIEW</Badge>}
+              {j.requires_legal_review && <Badge variant="warning">{t("adminLegal.needsReview")}</Badge>}
             </div>
             <p className="text-caption text-muted-foreground mt-1">{j.law_name}</p>
             <div className="mt-2 flex gap-4 text-caption text-muted-foreground">
-              <span>DSR SLA: {j.dsr_sla_days ?? "—"} days</span>
-              <span>Breach notice: {j.breach_notification_hours ?? "—"}h</span>
-              <span>Minor age: {j.minor_age_threshold ?? "unconfirmed"}</span>
+              <span>{t("adminLegal.dsrSla", { days: j.dsr_sla_days ?? "—" })}</span>
+              <span>{t("adminLegal.breach", { hours: j.breach_notification_hours ?? "—" })}</span>
+              <span>{t("adminLegal.minorAge", { age: j.minor_age_threshold ?? t("adminLegal.unconfirmed") })}</span>
             </div>
           </CardContent>
         </Card>
@@ -165,6 +169,7 @@ function JurisdictionsPanel() {
 }
 
 function CookieCategoriesPanel() {
+  const { t } = useTranslation();
   const [rows, setRows] = useState<CookieCategoryDef[]>([]);
   useEffect(() => { adminListCookieCategories().then(setRows).catch(() => {}); }, []);
   return (
@@ -176,7 +181,7 @@ function CookieCategoriesPanel() {
               <p className="font-medium">{c.label}</p>
               <p className="text-caption text-muted-foreground">{c.description}</p>
             </div>
-            {c.is_essential && <Badge variant="soft">always on</Badge>}
+            {c.is_essential && <Badge variant="soft">{t("adminLegal.alwaysOn")}</Badge>}
           </CardContent>
         </Card>
       ))}
@@ -185,6 +190,7 @@ function CookieCategoriesPanel() {
 }
 
 function DsrQueuePanel() {
+  const { t } = useTranslation();
   const [rows, setRows] = useState<PrivacyRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -198,10 +204,10 @@ function DsrQueuePanel() {
   const transition = async (uuid: string, status: string) => {
     try {
       await adminTransitionDsr(uuid, status);
-      toast({ title: "Updated" });
+      toast({ title: t("adminLegal.updated") });
       load();
     } catch (e: any) {
-      toast({ title: "Error", description: e?.message, variant: "destructive" });
+      toast({ title: t("adminLegal.error"), description: e?.message, variant: "destructive" });
     }
   };
 
@@ -216,25 +222,26 @@ function DsrQueuePanel() {
               <p className="font-medium">{r.request_type} <span className="text-caption text-muted-foreground">({r.jurisdiction})</span></p>
               <div className="mt-1 flex items-center gap-2">
                 <StatusBadge status={r.status} />
-                {r.due_at && <span className="text-caption text-muted-foreground">due {new Date(r.due_at).toLocaleDateString()}</span>}
+                {r.due_at && <span className="text-caption text-muted-foreground">{t("adminLegal.due", { date: new Date(r.due_at).toLocaleDateString() })}</span>}
               </div>
               {r.details && <p className="text-caption text-muted-foreground mt-1 max-w-md">{r.details}</p>}
             </div>
             <div className="flex gap-2">
-              {r.status === "open" && <Button size="sm" onClick={() => transition(r.uuid, "in_review")}>Start review</Button>}
+              {r.status === "open" && <Button size="sm" onClick={() => transition(r.uuid, "in_review")}>{t("adminLegal.startReview")}</Button>}
               {r.status !== "completed" && r.status !== "rejected" && (
-                <Button size="sm" onClick={() => transition(r.uuid, "completed")}>Mark completed</Button>
+                <Button size="sm" onClick={() => transition(r.uuid, "completed")}>{t("adminLegal.markCompleted")}</Button>
               )}
             </div>
           </CardContent>
         </Card>
       ))}
-      {rows.length === 0 && <p className="text-body text-muted-foreground">No open privacy requests.</p>}
+      {rows.length === 0 && <p className="text-body text-muted-foreground">{t("adminLegal.noDsr")}</p>}
     </div>
   );
 }
 
 function ProcessorsPanel() {
+  const { t } = useTranslation();
   const [rows, setRows] = useState<ProcessorRecordRow[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -246,8 +253,7 @@ function ProcessorsPanel() {
   return (
     <div className="space-y-3">
       <p className="text-caption text-muted-foreground">
-        Sub-processors confirmed by actual code/infrastructure only — never added on assumption.
-        DPA status shows "unconfirmed" until legal verifies it; it is never defaulted to signed or unsigned.
+        {t("adminLegal.processorsNote")}
       </p>
       {rows.map((p) => (
         <Card key={p.uuid}>
@@ -255,21 +261,22 @@ function ProcessorsPanel() {
             <div className="flex items-center justify-between">
               <p className="font-medium">{p.name}</p>
               <Badge variant={p.dpa_signed === true ? "success" : p.dpa_signed === false ? "destructive" : "warning"}>
-                DPA: {p.dpa_signed === true ? "signed" : p.dpa_signed === false ? "not signed" : "unconfirmed"}
+                {t("adminLegal.dpa", { status: p.dpa_signed === true ? t("adminLegal.signed") : p.dpa_signed === false ? t("adminLegal.notSigned") : t("adminLegal.unconfirmed") })}
               </Badge>
             </div>
             <p className="text-caption text-muted-foreground mt-1">{p.purpose}</p>
-            <p className="text-caption text-muted-foreground mt-1">Data: {p.data_categories}</p>
-            {p.country && <p className="text-caption text-muted-foreground">Location: {p.country}</p>}
+            <p className="text-caption text-muted-foreground mt-1">{t("adminLegal.dataLabel", { value: p.data_categories })}</p>
+            {p.country && <p className="text-caption text-muted-foreground">{t("adminLegal.location", { value: p.country })}</p>}
           </CardContent>
         </Card>
       ))}
-      {rows.length === 0 && <p className="text-body text-muted-foreground">No processors seeded yet. Run the seed_legal command.</p>}
+      {rows.length === 0 && <p className="text-body text-muted-foreground">{t("adminLegal.noProcessors")}</p>}
     </div>
   );
 }
 
 function LegalEntityPanel() {
+  const { t } = useTranslation();
   const [entity, setEntity] = useState<LegalEntityPublic | null>(null);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
@@ -282,9 +289,9 @@ function LegalEntityPanel() {
     try {
       const updated = await adminUpdateLegalEntity(entity);
       setEntity(updated);
-      toast({ title: "Saved" });
+      toast({ title: t("adminLegal.saved") });
     } catch (e: any) {
-      toast({ title: "Error", description: e?.message, variant: "destructive" });
+      toast({ title: t("adminLegal.error"), description: e?.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -307,47 +314,48 @@ function LegalEntityPanel() {
     <Card>
       <CardContent className="space-y-4 p-6">
         {!entity.is_configured && (
-          <Badge variant="warning">REQUIRES LEGAL REVIEW / CONFIGURATION — not yet set</Badge>
+          <Badge variant="warning">{t("adminLegal.notConfigured")}</Badge>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          {field("legal_entity_name", "Legal entity name")}
-          {field("tax_or_registration_id", "Tax / registration ID")}
-          {field("dpo_name", "DPO name")}
-          {field("dpo_email", "DPO email")}
-          {field("privacy_contact_email", "Privacy contact email")}
-          {field("support_contact_email", "Support contact email")}
+          {field("legal_entity_name", t("adminLegal.fLegalName"))}
+          {field("tax_or_registration_id", t("adminLegal.fTaxId"))}
+          {field("dpo_name", t("adminLegal.fDpoName"))}
+          {field("dpo_email", t("adminLegal.fDpoEmail"))}
+          {field("privacy_contact_email", t("adminLegal.fPrivacyEmail"))}
+          {field("support_contact_email", t("adminLegal.fSupportEmail"))}
         </div>
         <div>
-          <Label>Registered address</Label>
+          <Label>{t("adminLegal.address")}</Label>
           <Input className="mt-1" value={entity.registered_address} onChange={(e) => setEntity({ ...entity, registered_address: e.target.value })} />
         </div>
         <div className="max-w-xs">
-          <Label>Default refund window (days)</Label>
+          <Label>{t("adminLegal.refundWindow")}</Label>
           <Input
             type="number" className="mt-1"
             value={entity.default_refund_window_days ?? ""}
             onChange={(e) => setEntity({ ...entity, default_refund_window_days: e.target.value ? Number(e.target.value) : null })}
           />
         </div>
-        <Button onClick={save} disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save</Button>
+        <Button onClick={save} disabled={saving}>{saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{t("adminLegal.save")}</Button>
       </CardContent>
     </Card>
   );
 }
 
 export default function AdminLegal() {
+  const { t } = useTranslation();
   return (
     <AppShell>
-      <PageHeader title="Legal Control Plane" subtitle="Policy versions, consent config, retention matrix, DSR queue, and legal entity settings." />
+      <PageHeader title={t("adminLegal.title")} subtitle={t("adminLegal.subtitle")} />
       <Tabs defaultValue="versions" className="mt-6">
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="versions" className="gap-1.5"><FileText className="h-3.5 w-3.5" />Policy versions</TabsTrigger>
-          <TabsTrigger value="retention" className="gap-1.5"><Clock className="h-3.5 w-3.5" />Retention matrix</TabsTrigger>
-          <TabsTrigger value="jurisdictions" className="gap-1.5"><Globe2 className="h-3.5 w-3.5" />Jurisdictions</TabsTrigger>
-          <TabsTrigger value="cookies" className="gap-1.5"><Cookie className="h-3.5 w-3.5" />Cookie categories</TabsTrigger>
-          <TabsTrigger value="dsr" className="gap-1.5"><Inbox className="h-3.5 w-3.5" />DSR queue</TabsTrigger>
-          <TabsTrigger value="processors" className="gap-1.5"><Server className="h-3.5 w-3.5" />Processors</TabsTrigger>
-          <TabsTrigger value="entity" className="gap-1.5"><Building2 className="h-3.5 w-3.5" />Legal entity</TabsTrigger>
+          <TabsTrigger value="versions" className="gap-1.5"><FileText className="h-3.5 w-3.5" />{t("adminLegal.tabVersions")}</TabsTrigger>
+          <TabsTrigger value="retention" className="gap-1.5"><Clock className="h-3.5 w-3.5" />{t("adminLegal.tabRetention")}</TabsTrigger>
+          <TabsTrigger value="jurisdictions" className="gap-1.5"><Globe2 className="h-3.5 w-3.5" />{t("adminLegal.tabJurisdictions")}</TabsTrigger>
+          <TabsTrigger value="cookies" className="gap-1.5"><Cookie className="h-3.5 w-3.5" />{t("adminLegal.tabCookies")}</TabsTrigger>
+          <TabsTrigger value="dsr" className="gap-1.5"><Inbox className="h-3.5 w-3.5" />{t("adminLegal.tabDsr")}</TabsTrigger>
+          <TabsTrigger value="processors" className="gap-1.5"><Server className="h-3.5 w-3.5" />{t("adminLegal.tabProcessors")}</TabsTrigger>
+          <TabsTrigger value="entity" className="gap-1.5"><Building2 className="h-3.5 w-3.5" />{t("adminLegal.tabEntity")}</TabsTrigger>
         </TabsList>
         <TabsContent value="versions"><VersionsPanel /></TabsContent>
         <TabsContent value="retention"><RetentionPanel /></TabsContent>
