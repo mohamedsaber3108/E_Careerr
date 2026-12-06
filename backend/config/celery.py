@@ -168,6 +168,11 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.expire_trials',
         'schedule': crontab(hour=1, minute=30),  # 1:30 AM daily
     },
+    # Spec 07 R4: delete student evidence files 90 days after a rejection or expiry (no-op while promotions are off).
+    'purge-student-evidence': {
+        'task': 'apps.payments.student_evidence.purge_student_evidence',
+        'schedule': crontab(hour=2, minute=15),
+    },
 }
 
 # Synthetic monitoring (spec 09 req 1.1); tasks also no-op when the flag is off.

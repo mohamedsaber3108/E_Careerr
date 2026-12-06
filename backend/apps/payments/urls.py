@@ -57,6 +57,8 @@ urlpatterns = [
          name="pricing-promotion-margin"),
     path("admin/pricing/student-verifications/", admin_promotions.StudentVerificationListView.as_view(),
          name="pricing-students"),
+    path("admin/pricing/student-verifications/<uuid:uuid>/evidence/",
+         admin_promotions.StudentEvidenceDownloadView.as_view(), name="pricing-student-evidence"),
     path("admin/pricing/student-verifications/<uuid:uuid>/decide/",
          admin_promotions.StudentVerificationDecideView.as_view(), name="pricing-student-decide"),
     path("admin/pricing/referral-program/", admin_promotions.ReferralProgramView.as_view(),

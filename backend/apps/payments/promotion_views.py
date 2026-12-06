@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from apps.core.flags import FeatureEnabled
 
-from . import promotions
+from . import promotions, student_evidence
 from .models import Package, StudentVerification
 
 PERMS = [IsAuthenticated, FeatureEnabled(promotions.FLAG, default=False)]
@@ -49,7 +49,7 @@ class TrialStartView(APIView):
 
 
 def _verification_row(v: StudentVerification) -> dict:
-    return {"status": v.status, "institution": v.institution,
+    return {"status": v.status, "institution": v.institution, "has_evidence": v.evidence_ref.startswith("upload:"),
             "expires_at": v.expires_at.isoformat() if v.expires_at else None, "note": v.decision_note,
             "created_at": v.created_at.isoformat()}
 
@@ -63,10 +63,30 @@ class StudentVerificationView(APIView):
                     "verified": promotions.student_ok(request.user)})
 
     def post(self, request):
+        """multipart: `institution` and `evidence` (PDF, JPG or PNG, 5 MB at most); JSON with a text ref still works."""
         try:
-            v = promotions.submit_student_verification(request.user, request.data.get("institution", ""),
-                                                       request.data.get("evidence_ref", ""))
+            student_evidence.check_declared_size(request.META)
+        except student_evidence.EvidenceError as e:
+            return Response({"success": False, "data": None, "message": str(e),
+                             "errors": {"code": "refused", "reason": e.code}}, status=e.status)
+        ref = str(request.data.get("evidence_ref", "") or "")
+        if ref.startswith(student_evidence.PREFIX) or ref == "deleted":
+            return _refused(promotions.PromotionError("bad_evidence_ref"))
+        saved = None
+        try:
+            upload = request.FILES.get("evidence")
+            if upload is not None:
+                saved = student_evidence.save(upload)
+                ref = saved
+            v = promotions.submit_student_verification(request.user, request.data.get("institution", ""), ref)
+        except student_evidence.EvidenceError as e:
+            return Response({"success": False, "data": None, "message": str(e),
+                             "errors": {"code": "refused", "reason": e.code}}, status=e.status)
         except promotions.PromotionError as e:
+            if saved:
+                path = student_evidence.path_for(saved)
+                if path:
+                    student_evidence._remove(path)
             return _refused(e)
         return _ok(_verification_row(v), status.HTTP_201_CREATED)
 

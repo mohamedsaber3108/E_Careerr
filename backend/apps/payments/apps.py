@@ -8,3 +8,4 @@ class PaymentsConfig(AppConfig):
 
     def ready(self):
         from . import admin_pricing  # noqa: F401  (registers the price and mass-grant approval actions)
+        from . import student_evidence  # noqa: F401  (registers the daily evidence purge task)
