@@ -19,7 +19,7 @@ def buyer():
     u = User.objects.create_user(email="addon@example.com", password="x")
     c = APIClient()
     c.force_authenticate(user=u)
-    Package.objects.create(name="Interview pack", slug="addon-interview-pack", price_amount=4900, audience="individual")
+    Package.objects.update_or_create(slug="addon-interview-pack", defaults={"name": "Interview pack", "price_amount": 4900, "audience": "individual", "is_active": True})
     Package.objects.create(name="Plain", slug="not-addon", price_amount=100, audience="individual")
     PricingSetting.objects.update_or_create(key="addons", defaults={"value_json": {
         "addon-interview-pack": {"grants": {"voice_interviews": 5}, "duration_days": 30}}})
@@ -70,7 +70,10 @@ def test_entitlement_only_after_paid_and_only_once(buyer, settings):
                                  status="pending")
     services.mark_order_paid(order=order, payment=pay)
     first = addons.fulfil(order)
-    assert first.grants_json == {"voice_interviews": 5} and first.expires_at is not None
+    assert first.grants_json == {"voice_interviews": 5}
+    days = addons.definition(order.package).get("duration_days") if hasattr(order, "package") else None
+    # AddonSpec (payments 0010) defines the interview pack as permanent; the setting fallback gives 30 days.
+    assert (first.expires_at is not None) == bool(days)
     assert addons.fulfil(order).pk == first.pk
     assert AddonPurchase.objects.count() == 1
     assert ent.resolve(u, "voice_interviews").value == 5

@@ -48,6 +48,7 @@ def test_vat_line_written_from_the_setting_and_sums_to_the_total():
 
 def test_no_vat_line_without_rate_when_switched_off_or_exclusive():
     _order, inv = _paid(5000)
+    PricingSetting.objects.filter(key="vat").delete()  # payments 0009 seeds one; test the no-setting case
     assert invoices.add_vat_line(inv) is None  # no setting
     _vat(rate_percent=14, active=False)
     assert invoices.add_vat_line(inv) is None
