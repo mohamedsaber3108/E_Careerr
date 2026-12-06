@@ -226,6 +226,12 @@ def _row_dict(row, cat: Category) -> dict:
     return out
 
 
+def _contact_rows(email: str):
+    from apps.core.contact import contact_messages_for
+
+    return contact_messages_for(email)
+
+
 def collect_user_data(user) -> dict:
     """Everything stored about ``user``, only theirs, for the data export. JSON-safe."""
     data: dict[str, Any] = {
@@ -241,6 +247,10 @@ def collect_user_data(user) -> dict:
         if model is None:
             continue
         data["categories"][cat.key] = [_row_dict(r, cat) for r in _rows(cat, model, user)]
+    # Contact form messages sent from the account's e-mail address (matched by sender hash).
+    data["categories"]["contact_messages"] = [
+        {"received_at": n.first_seen, "text": n.body} for n in _contact_rows(user.email)
+    ]
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder, default=str))
 
 
@@ -287,6 +297,14 @@ def _erase_export_files(user) -> int:
     return n
 
 
+def _erase_contact_messages(email: str) -> int:
+    """Delete the contact form messages sent from this address. An address already anonymised matches nothing."""
+    if not email or email.endswith("@anonymized.local"):
+        return 0
+    n, _ = _contact_rows(email).delete()
+    return n
+
+
 def _anonymise_user(user) -> None:
     if getattr(user, "avatar", None):
         try:
@@ -315,6 +333,13 @@ def erase_user_data(user, *, anonymise_user: bool = True) -> dict[str, int]:
     """
     results: dict[str, int] = {}
     errors: list[str] = []
+    account_email = user.email  # read before the account row is anonymised
+    try:
+        with transaction.atomic():
+            results["contact_messages"] = _erase_contact_messages(account_email)
+    except Exception as exc:
+        logger.error("gdpr: erasing contact messages failed: %s", exc, exc_info=True)
+        errors.append(f"contact_messages: {exc}")
     try:
         with transaction.atomic():
             results["data_export_files"] = _erase_export_files(user)

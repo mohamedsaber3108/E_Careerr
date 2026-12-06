@@ -2,7 +2,8 @@
 
 Runs daily from Celery beat (`apps.accounts.tasks_gdpr.enforce_data_retention`) behind the switch `data_retention`
 (default OFF). The periods are technical defaults, meant to be confirmed by the owner and counsel; each can be
-overridden in Django settings (RETENTION_EXPORT_DAYS, RETENTION_APPLY_CLICK_DAYS, RETENTION_EVENT_LOG_DAYS).
+overridden in Django settings (RETENTION_EXPORT_DAYS, RETENTION_APPLY_CLICK_DAYS, RETENTION_EVENT_LOG_DAYS,
+CONTACT_RETENTION_DAYS).
 
 Rules
 - Rows of a user under an active LegalHold are never touched.
@@ -24,6 +25,7 @@ FLAG = "data_retention"
 DEFAULT_EXPORT_DAYS = 90        # export request rows and any leftover file (the file itself goes after 30 days)
 DEFAULT_APPLY_CLICK_DAYS = 365
 DEFAULT_EVENT_LOG_DAYS = 365
+DEFAULT_CONTACT_DAYS = 365      # contact form messages kept as staff notifications
 BATCH = 2000
 
 
@@ -87,13 +89,32 @@ def purge_event_log(now, held) -> int:
     return _delete_in_batches(qs)
 
 
+def purge_contact_messages(now, held) -> int:
+    """Contact form messages (staff notifications with entity_ref ``contact:<sender hash>``) older than the period.
+
+    A sender whose address belongs to a user under legal hold is skipped. The copy that was e-mailed to the support
+    mailbox is outside the platform and is not touched here.
+    """
+    from apps.core.contact import CONTACT_REF_PREFIX, sender_hash
+    from apps.core.models import AdminNotification
+
+    cutoff = now - timedelta(days=_days("CONTACT_RETENTION_DAYS", DEFAULT_CONTACT_DAYS))
+    qs = AdminNotification.objects.filter(entity_ref__startswith=CONTACT_REF_PREFIX, first_seen__lt=cutoff)
+    if held:
+        from django.contrib.auth import get_user_model
+
+        held_hashes = {sender_hash(e) for e in get_user_model().objects.filter(pk__in=held).values_list("email", flat=True)}
+        qs = qs.exclude(entity_ref__in=[f"{CONTACT_REF_PREFIX}{h}" for h in held_hashes])
+    return _delete_in_batches(qs)
+
+
 def enforce(now=None) -> dict:
     """Run every code-enforceable retention rule once. Returns {rule: rows removed}."""
     now = now or timezone.now()
     held = _held_user_ids()
     result: dict[str, int] = {}
     for name, fn in (("data_exports", purge_exports), ("apply_clicks", purge_apply_clicks),
-                     ("event_log", purge_event_log)):
+                     ("event_log", purge_event_log), ("contact_messages", purge_contact_messages)):
         try:
             result[name] = fn(now, held)
         except Exception:

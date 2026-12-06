@@ -1,7 +1,7 @@
 """Readiness probe (AUDIT 13): GET /health/ready/.
 
 `/health/` stays a cheap liveness check. This one reports whether the dependencies answer: database, cache and the
-Celery broker. The public body has only a status word per dependency. Staff (role admin or is_staff) also get the
+Celery broker. The public body has only a status word per dependency. Staff with the `system.health` admin permission also get the
 check latency and the exception CLASS name of a failure, never a message, host name, URL or secret.
 
 HTTP 503 when the database is down (the app cannot serve). A down cache or broker gives 200 with status "degraded",
@@ -45,8 +45,14 @@ def check_broker() -> None:
 CHECKS = (("database", check_database), ("cache", check_cache), ("celery_broker", check_broker))
 
 
-def _is_staff(user) -> bool:
-    return bool(user and user.is_authenticated and (getattr(user, "is_staff", False) or getattr(user, "role", "") == "admin"))
+def _is_staff(request, view) -> bool:
+    """Staff with the system-health permission (MFA gate included) see latency and error class names."""
+    try:
+        from apps.core import rbac
+
+        return bool(rbac.HasAdminPermission("system.health")().has_permission(request, view))
+    except Exception:
+        return False
 
 
 def run_checks() -> dict[str, dict]:
@@ -69,7 +75,7 @@ class ReadinessView(APIView):
 
     def get(self, request):
         results = run_checks()
-        staff = _is_staff(getattr(request, "user", None))
+        staff = _is_staff(request, self)
         checks = {}
         for name, r in results.items():
             item = {"status": r["status"]}
