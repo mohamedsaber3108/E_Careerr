@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
 import { Building2, Search, ArrowRight, CheckCircle } from 'lucide-react';
 import { createEmployerProfile, searchCompanies, createCompany, Company } from '../../services/employer';
@@ -12,6 +13,7 @@ import { PlusCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 
 const EmployerRegister: React.FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
 
@@ -101,7 +103,7 @@ const EmployerRegister: React.FC = () => {
       <div className="container max-w-2xl py-12">
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="text-heading-1 text-foreground">Register as an Employer</h1>
+          <h1 className="text-heading-1 text-foreground">{t("employerRegister.title")}</h1>
           <p className="text-muted-foreground mt-2">
             Create your employer account to start posting jobs
           </p>
@@ -113,14 +115,14 @@ const EmployerRegister: React.FC = () => {
             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step >= 1 ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
               {step > 1 ? <CheckCircle className="w-5 h-5" /> : '1'}
             </div>
-            <span className="ml-2 font-medium">Find Company</span>
+            <span className="ms-2 font-medium">Find Company</span>
           </div>
           <div className={`w-24 h-1 mx-4 ${step >= 2 ? 'bg-primary' : 'bg-muted'}`} />
           <div className={`flex items-center ${step >= 2 ? 'text-primary' : 'text-muted-foreground'}`}>
             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step >= 2 ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
               2
             </div>
-            <span className="ml-2 font-medium">Your Details</span>
+            <span className="ms-2 font-medium">Your Details</span>
           </div>
         </div>
 
@@ -137,13 +139,13 @@ const EmployerRegister: React.FC = () => {
             <div className="relative">
               <div className="flex items-center gap-2 mb-4">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-5 h-5" />
+                  <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-5 h-5" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => handleSearch(e.target.value)}
                     placeholder="Search for your company..."
-                    className="w-full pl-10 pr-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
+                    className="w-full ps-10 pe-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
                   />
                 </div>
               </div>
@@ -161,7 +163,7 @@ const EmployerRegister: React.FC = () => {
                     <button
                       key={company.id}
                       onClick={() => handleSelectCompany(company)}
-                      className="w-full flex items-center gap-4 p-4 hover:bg-accent transition text-left"
+                      className="w-full flex items-center gap-4 p-4 hover:bg-accent transition text-start"
                     >
                       <Building2 className="w-10 h-10 text-muted-foreground" />
                       <div className="flex-1">
@@ -170,7 +172,7 @@ const EmployerRegister: React.FC = () => {
                           {company.website} • {company.industry}
                         </p>
                       </div>
-                      <ArrowRight className="w-5 h-5 text-muted-foreground" />
+                      <ArrowRight className="rtl:rotate-180 w-5 h-5 text-muted-foreground" />
                     </button>
                   ))}
                 </div>
@@ -334,7 +336,7 @@ const EmployerRegister: React.FC = () => {
                 ) : (
                   <>
                     Create Employer Account
-                    <ArrowRight className="w-5 h-5" />
+                    <ArrowRight className="rtl:rotate-180 w-5 h-5" />
                   </>
                 )}
               </button>

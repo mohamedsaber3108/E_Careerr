@@ -23,6 +23,7 @@ import ResumePreview from '@/components/resume/ResumePreview';
 
 import { apiRequest, apiRequestBlob, downloadBlob } from '@/services/client';
 import { useToast } from '@/hooks/use-toast';
+import { useTranslation } from 'react-i18next';
 
 interface Experience {
   id: string;
@@ -90,6 +91,7 @@ function generateId() {
 export default function ResumeBuilder() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const previewRef = useRef<HTMLDivElement>(null);
 
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
@@ -285,7 +287,7 @@ export default function ResumeBuilder() {
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-2 border-b bg-background">
         <div className="flex items-center gap-3">
-          <h1 className="text-lg font-semibold">Resume Builder</h1>
+          <h1 className="text-lg font-semibold">{t("resumeBuilder.title")}</h1>
           {localData && (
             <Input
               value={localData.title}
@@ -293,27 +295,27 @@ export default function ResumeBuilder() {
               className="w-48 h-8 text-sm"
             />
           )}
-          {isSaving && <span className="text-xs text-muted-foreground">Saving...</span>}
+          {isSaving && <span className="text-xs text-muted-foreground">{t("resumeBuilder.saving")}</span>}
           {!isSaving && lastSaved && (
             <span className="text-xs text-muted-foreground">
-              Saved {lastSaved.toLocaleTimeString()}
+              {t("resumeBuilder.saved", { time: lastSaved.toLocaleTimeString() })}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleImportFromCV} title="Import from uploaded CV">
-            <FileUp className="w-4 h-4 mr-1" />
-            Import CV
+          <Button variant="outline" size="sm" onClick={handleImportFromCV} title={t("resumeBuilder.importCvTitle")}>
+            <FileUp className="w-4 h-4 me-1" />
+            {t("resumeBuilder.importCv")}
           </Button>
           <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
             <SelectTrigger className="w-32 h-8">
-              <SelectValue placeholder="Template" />
+              <SelectValue placeholder={t("resumeBuilder.template")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="modern">Modern</SelectItem>
-              <SelectItem value="professional">Professional</SelectItem>
-              <SelectItem value="creative">Creative</SelectItem>
-              <SelectItem value="minimalist">Minimalist</SelectItem>
+              <SelectItem value="modern">{t("resumeBuilder.modern")}</SelectItem>
+              <SelectItem value="professional">{t("resumeBuilder.professional")}</SelectItem>
+              <SelectItem value="creative">{t("resumeBuilder.creative")}</SelectItem>
+              <SelectItem value="minimalist">{t("resumeBuilder.minimalist")}</SelectItem>
             </SelectContent>
           </Select>
           {localData && (
@@ -324,8 +326,8 @@ export default function ResumeBuilder() {
                 onClick={() => exportMutation.mutate({ resumeId: localData.id, format: 'pdf' })}
                 disabled={exportMutation.isPending}
               >
-                <Download className="w-4 h-4 mr-1" />
-                PDF
+                <Download className="w-4 h-4 me-1" />
+                {t("resumeBuilder.pdf")}
               </Button>
               <Button
                 size="sm"
@@ -335,8 +337,8 @@ export default function ResumeBuilder() {
                 }}
                 disabled={isSaving}
               >
-                <Save className="w-4 h-4 mr-1" />
-                Save
+                <Save className="w-4 h-4 me-1" />
+                {t("resumeBuilder.save")}
               </Button>
             </>
           )}
@@ -352,8 +354,8 @@ export default function ResumeBuilder() {
             <div className="w-48 border-r bg-muted/30 flex flex-col">
               <div className="p-2 border-b">
                 <Button size="sm" className="w-full" onClick={handleCreate} disabled={createMutation.isPending}>
-                  <Plus className="w-3 h-3 mr-1" />
-                  New
+                  <Plus className="w-3 h-3 me-1" />
+                  {t("resumeBuilder.new")}
                 </Button>
               </div>
               <ScrollArea className="flex-1">
@@ -368,7 +370,7 @@ export default function ResumeBuilder() {
                           : 'hover:bg-muted'
                       }`}
                     >
-                      <p className="truncate">{r.title || 'Untitled'}</p>
+                      <p className="truncate">{r.title || t("resumeBuilder.untitled")}</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">
                         {new Date(r.updated_at).toLocaleDateString()}
                       </p>
@@ -385,18 +387,18 @@ export default function ResumeBuilder() {
                   <div className="p-4">
                     <Tabs value={activeTab} onValueChange={setActiveTab}>
                       <TabsList className="grid grid-cols-7 mb-4">
-                        <TabsTrigger value="personal" className="text-xs"><User className="w-3 h-3" /></TabsTrigger>
-                        <TabsTrigger value="experience" className="text-xs"><Briefcase className="w-3 h-3" /></TabsTrigger>
-                        <TabsTrigger value="education" className="text-xs"><GraduationCap className="w-3 h-3" /></TabsTrigger>
-                        <TabsTrigger value="skills" className="text-xs"><Wrench className="w-3 h-3" /></TabsTrigger>
-                        <TabsTrigger value="projects" className="text-xs"><FolderOpen className="w-3 h-3" /></TabsTrigger>
-                        <TabsTrigger value="certs" className="text-xs"><Award className="w-3 h-3" /></TabsTrigger>
-                        <TabsTrigger value="languages" className="text-xs"><Globe className="w-3 h-3" /></TabsTrigger>
+                        <TabsTrigger value="personal" className="text-xs" aria-label={t("resumeBuilder.tabPersonal")} title={t("resumeBuilder.tabPersonal")}><User className="w-3 h-3" /></TabsTrigger>
+                        <TabsTrigger value="experience" className="text-xs" aria-label={t("resumeBuilder.tabExperience")} title={t("resumeBuilder.tabExperience")}><Briefcase className="w-3 h-3" /></TabsTrigger>
+                        <TabsTrigger value="education" className="text-xs" aria-label={t("resumeBuilder.tabEducation")} title={t("resumeBuilder.tabEducation")}><GraduationCap className="w-3 h-3" /></TabsTrigger>
+                        <TabsTrigger value="skills" className="text-xs" aria-label={t("resumeBuilder.tabSkills")} title={t("resumeBuilder.tabSkills")}><Wrench className="w-3 h-3" /></TabsTrigger>
+                        <TabsTrigger value="projects" className="text-xs" aria-label={t("resumeBuilder.tabProjects")} title={t("resumeBuilder.tabProjects")}><FolderOpen className="w-3 h-3" /></TabsTrigger>
+                        <TabsTrigger value="certs" className="text-xs" aria-label={t("resumeBuilder.tabCerts")} title={t("resumeBuilder.tabCerts")}><Award className="w-3 h-3" /></TabsTrigger>
+                        <TabsTrigger value="languages" className="text-xs" aria-label={t("resumeBuilder.tabLanguages")} title={t("resumeBuilder.tabLanguages")}><Globe className="w-3 h-3" /></TabsTrigger>
                       </TabsList>
 
                       {/* Personal Info */}
                       <TabsContent value="personal" className="space-y-3">
-                        <h3 className="font-medium text-sm">Personal Information</h3>
+                        <h3 className="font-medium text-sm">{t("resumeBuilder.personalInfo")}</h3>
                         <Input
                           placeholder="Full Name"
                           value={localData.personal_info.full_name}
@@ -458,7 +460,7 @@ export default function ResumeBuilder() {
                             };
                             updateField('experience', [...localData.experience, newExp]);
                           }}>
-                            <Plus className="w-3 h-3 mr-1" /> Add
+                            <Plus className="w-3 h-3 me-1" /> {t("resumeBuilder.add")}
                           </Button>
                         </div>
                         {localData.experience.map((exp, idx) => (
@@ -532,7 +534,7 @@ export default function ResumeBuilder() {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 text-destructive"
+                                className="h-8 w-8 text-destructive" aria-label={t("resumeBuilder.remove")}
                                 onClick={() => {
                                   updateField('experience', localData.experience.filter((_, i) => i !== idx));
                                 }}
@@ -560,7 +562,7 @@ export default function ResumeBuilder() {
                             };
                             updateField('education', [...localData.education, newEdu]);
                           }}>
-                            <Plus className="w-3 h-3 mr-1" /> Add
+                            <Plus className="w-3 h-3 me-1" /> {t("resumeBuilder.add")}
                           </Button>
                         </div>
                         {localData.education.map((edu, idx) => (
@@ -631,7 +633,7 @@ export default function ResumeBuilder() {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 text-destructive"
+                                className="h-8 w-8 text-destructive" aria-label={t("resumeBuilder.remove")}
                                 onClick={() => {
                                   updateField('education', localData.education.filter((_, i) => i !== idx));
                                 }}
@@ -666,7 +668,7 @@ export default function ResumeBuilder() {
                             const newProj: Project = { id: generateId(), name: '', description: '', url: '', technologies: [] };
                             updateField('projects', [...localData.projects, newProj]);
                           }}>
-                            <Plus className="w-3 h-3 mr-1" /> Add
+                            <Plus className="w-3 h-3 me-1" /> {t("resumeBuilder.add")}
                           </Button>
                         </div>
                         {localData.projects.map((proj, idx) => (
@@ -716,7 +718,7 @@ export default function ResumeBuilder() {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 text-destructive"
+                                className="h-8 w-8 text-destructive" aria-label={t("resumeBuilder.remove")}
                                 onClick={() => {
                                   updateField('projects', localData.projects.filter((_, i) => i !== idx));
                                 }}
@@ -768,9 +770,9 @@ export default function ResumeBuilder() {
                       <Button
                         variant="destructive"
                         size="sm"
-                        onClick={() => { if (confirm('Delete this resume?')) deleteMutation.mutate(localData.id); }}
+                        onClick={() => { if (confirm(t("resumeBuilder.deleteConfirm"))) deleteMutation.mutate(localData.id); }}
                       >
-                        <Trash2 className="w-3 h-3 mr-1" /> Delete Resume
+                        <Trash2 className="w-3 h-3 me-1" /> {t("resumeBuilder.deleteResume")}
                       </Button>
                     </div>
                   </div>
@@ -832,6 +834,7 @@ export default function ResumeBuilder() {
 }
 
 function SkillsInput({ skills, onChange }: { skills: string[]; onChange: (s: string[]) => void }) {
+  const { t } = useTranslation();
   const [input, setInput] = useState('');
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -850,7 +853,7 @@ function SkillsInput({ skills, onChange }: { skills: string[]; onChange: (s: str
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Type skill and press Enter..."
+        placeholder={t("resumeBuilder.skillPlaceholder")}
       />
       <div className="flex flex-wrap gap-1.5">
         {skills.map((skill, i) => (
@@ -858,7 +861,8 @@ function SkillsInput({ skills, onChange }: { skills: string[]; onChange: (s: str
             {skill}
             <button
               onClick={() => onChange(skills.filter((_, idx) => idx !== i))}
-              className="ml-1 hover:text-destructive"
+              className="ms-1 rounded-sm hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`${t("resumeBuilder.remove")} ${skill}`}
             >
               &times;
             </button>
@@ -870,6 +874,7 @@ function SkillsInput({ skills, onChange }: { skills: string[]; onChange: (s: str
 }
 
 function TagInput({ items, onChange, placeholder }: { items: string[]; onChange: (s: string[]) => void; placeholder: string }) {
+  const { t } = useTranslation();
   const [input, setInput] = useState('');
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -897,7 +902,7 @@ function TagInput({ items, onChange, placeholder }: { items: string[]; onChange:
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6 text-destructive"
+              className="h-6 w-6 text-destructive" aria-label={t("resumeBuilder.remove")}
               onClick={() => onChange(items.filter((_, idx) => idx !== i))}
             >
               <Trash2 className="w-3 h-3" />

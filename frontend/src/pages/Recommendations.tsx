@@ -125,7 +125,7 @@ function RecommendationCard({
           </Button>
           <Button asChild size="sm">
             <Link to={`/app/jobs/${job_id}`}>
-              View Job <ChevronRight className="h-4 w-4 ml-1" />
+              View Job <ChevronRight className="rtl:rotate-180 h-4 w-4 ms-1" />
             </Link>
           </Button>
         </div>

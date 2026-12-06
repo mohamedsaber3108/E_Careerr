@@ -91,7 +91,7 @@ export default function SkillsExplorer() {
                             <span className="block text-caption text-muted-foreground truncate">{s.category || s.type}</span>
                           )}
                         </span>
-                        <ChevronRight className="ms-auto mt-1 h-4 w-4 text-muted-foreground shrink-0 group-hover:text-primary" />
+                        <ChevronRight className="rtl:rotate-180 ms-auto mt-1 h-4 w-4 text-muted-foreground shrink-0 group-hover:text-primary" />
                       </button>
                     </AnimatedCard>
                   </StaggerItem>

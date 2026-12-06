@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Save, Send, AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { createJobPosting, getJobPosting, updateJobPosting, publishJobPosting, CreateJobPostingData, CustomFormField } from '../../services/employer';
@@ -16,6 +17,7 @@ interface JobPostingFormProps {
 
 const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const back = useBack('/app/employer/dashboard');
   const [showPreview, setShowPreview] = useState(false);
   
@@ -154,17 +156,17 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
         <div className="flex items-center gap-3 mb-8">
           <button
             onClick={back}
-            className="p-2 hover:bg-accent rounded-lg transition"
-            aria-label="Back"
+            className="p-2 hover:bg-accent rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t("jobPosting.back")}
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="rtl:rotate-180 w-5 h-5" />
           </button>
           <div>
             <h1 className="text-heading-1">
-              {jobId ? 'Edit Job Posting' : 'Create Job Posting'}
+              {jobId ? t("jobPosting.edit") : t("jobPosting.create")}
             </h1>
             <p className="text-body text-muted-foreground mt-1">
-              {jobId ? 'Update your job posting details' : 'Fill in the details for your new job posting'}
+              {jobId ? t("jobPosting.editSub") : t("jobPosting.createSub")}
             </p>
           </div>
         </div>
@@ -391,7 +393,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                   <p className="text-destructive text-sm mt-1">{errors.apply_url}</p>
                 )}
                 <p className="text-sm text-muted-foreground mt-1">
-                  <AlertCircle className="w-4 h-4 inline mr-1" />
+                  <AlertCircle className="w-4 h-4 inline me-1" />
                   URL must be on your company's official domain
                 </p>
               </div>
@@ -416,7 +418,8 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                           updated.splice(index, 1);
                           setFormData({ ...formData, custom_form_fields: updated });
                         }}
-                        className="text-destructive hover:text-destructive/80 p-1"
+                        className="text-destructive hover:text-destructive/80 p-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={t("jobPosting.removeField")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Users, Plus, Search, Trophy, AlertCircle, ArrowLeft, Briefcase } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -133,6 +134,7 @@ function RankingCard({ ranking }: { ranking: CandidateRanking }) {
 }
 
 const TalentSearch: React.FC = () => {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [newPoolName, setNewPoolName] = useState('');
@@ -191,12 +193,12 @@ const TalentSearch: React.FC = () => {
     <AppShell>
       <div className="page-shell">
         <PageHeader
-          title="Talent Pool"
-          subtitle="Manage candidate pools and rank talent against your jobs"
+          title={t("talentSearch.title")}
+          subtitle={t("talentSearch.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link to="/app/employer/dashboard">
-                <ArrowLeft className="w-4 h-4" /> Dashboard
+                <ArrowLeft className="rtl:rotate-180 w-4 h-4" /> Dashboard
               </Link>
             </Button>
           }
@@ -220,7 +222,7 @@ const TalentSearch: React.FC = () => {
                   size="sm"
                   onClick={() => setShowCreatePool(!showCreatePool)}
                 >
-                  <Plus className="w-4 h-4 mr-2" />
+                  <Plus className="w-4 h-4 me-2" />
                   New Pool
                 </Button>
               </div>
@@ -325,12 +327,12 @@ const TalentSearch: React.FC = () => {
                 >
                   {rankMutation.isPending ? (
                     <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white me-2"></div>
                       Ranking...
                     </>
                   ) : (
                     <>
-                      <Search className="w-4 h-4 mr-2" />
+                      <Search className="w-4 h-4 me-2" />
                       Rank All
                     </>
                   )}

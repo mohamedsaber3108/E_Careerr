@@ -176,5 +176,52 @@
       "apply": "Apply on employer site",
       "reasons": "Why: {{value}}",
       "flagOff": "The setup wizard is not available right now."
+  },
+  "resumeBuilder": {
+      "title": "Resume Builder",
+      "saving": "Saving...",
+      "saved": "Saved {{time}}",
+      "importCv": "Import CV",
+      "importCvTitle": "Import from uploaded CV",
+      "template": "Template",
+      "modern": "Modern",
+      "professional": "Professional",
+      "creative": "Creative",
+      "minimalist": "Minimalist",
+      "pdf": "PDF",
+      "save": "Save",
+      "new": "New",
+      "untitled": "Untitled",
+      "add": "Add",
+      "deleteResume": "Delete Resume",
+      "deleteConfirm": "Delete this resume?",
+      "skillPlaceholder": "Type skill and press Enter...",
+      "remove": "Remove",
+      "personalInfo": "Personal Information",
+      "tabPersonal": "Personal",
+      "tabExperience": "Experience",
+      "tabEducation": "Education",
+      "tabSkills": "Skills",
+      "tabProjects": "Projects",
+      "tabCerts": "Certifications",
+      "tabLanguages": "Languages"
+  },
+  "notifPrefs": {
+      "title": "Notification Preferences"
+  },
+  "employerRegister": {
+      "title": "Register as an Employer"
+  },
+  "jobPosting": {
+      "back": "Back",
+      "create": "Create Job Posting",
+      "edit": "Edit Job Posting",
+      "createSub": "Fill in the details for your new job posting",
+      "editSub": "Update your job posting details",
+      "removeField": "Remove field"
+  },
+  "talentSearch": {
+      "title": "Talent Pool",
+      "subtitle": "Manage candidate pools and rank talent against your jobs"
   }
 }
