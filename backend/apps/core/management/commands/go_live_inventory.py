@@ -19,13 +19,34 @@ from apps.core import go_live, go_live_rules
 SURFACE_KEYS = ("api", "frontend", "beat", "extension", "ai_tasks", "notifications")
 
 
+def _live_surfaces() -> dict[str, set[str]]:
+    return {
+        "api": set(go_live.live_api_routes()),
+        "frontend": set(go_live.frontend_routes()) | {"*"},
+        "beat": set(go_live.beat_tasks()),
+        "extension": set(go_live.extension_files()),
+        "ai_tasks": set(go_live.ai_task_names()),
+        "notifications": set(go_live.notification_types()),
+    }
+
+
+def _is_live(kind: str, value: str, live: dict[str, set[str]]) -> bool:
+    if kind == "api":
+        return any(go_live_rules._matches(value, r) for r in live["api"])
+    return value in live.get(kind, set())
+
+
 def build_inventory(current: dict) -> tuple[dict, list[str]]:
     """The inventory dict regenerated from the rules, and a list of rule keys that no inventory entry owns."""
     entries = {e["key"]: e for e in go_live.all_entries(current)}
     unknown = sorted(go_live_rules.rule_keys() - set(entries))
     per_key: dict[str, dict[str, list[str]]] = {}
+    live = _live_surfaces()
     for kind in SURFACE_KEYS:
-        for value, key in go_live_rules.RULES.get(kind, []):
+        pairs = list(go_live_rules.RULES.get(kind, []))
+        # pending rules (unmerged branches) are promoted into the file only once the surface exists in the code
+        pairs += [(v, k) for v, k in go_live_rules.PENDING_RULES.get(kind, []) if _is_live(kind, v, live)]
+        for value, key in pairs:
             lst = per_key.setdefault(key, {}).setdefault(kind, [])
             if value not in lst:
                 lst.append(value)

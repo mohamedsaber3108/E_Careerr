@@ -314,6 +314,49 @@ RULES: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
+# Surfaces added by branches that are not merged yet (batch 5). They already map to a key, so the registry gate
+# stays green the moment a branch merges. They are NOT written to the inventory file until the surface exists in the
+# code (`go_live_inventory --write` promotes each one automatically), and they do not trigger stale-rule warnings.
+# After the merge, move the line into RULES (or leave it: both work).
+PENDING_RULES: dict[str, list[tuple[str, str]]] = {
+    "api": [
+        ("api/v1/core/redirects", "marketing_site"),                       # p01 public redirect lookup
+        ("api/v1/admin-api/redirects", "admin_content_data"),              # p01
+        ("api/v1/admin-api/saved-views", "admin_users_security"),          # p01 staff saved views
+        ("api/v1/admin-api/home", "admin_users_security"),                 # p01 admin home
+        ("api/v1/admin-api/integrations", "admin_operations"),             # p03
+        ("api/v1/admin-api/apply-link-policy", "admin_content_data"),      # p04
+        ("api/v1/payments/addons", "billing_checkout"),                    # p09
+        ("api/v1/payments/invoices", "billing_checkout"),                  # p09
+        ("api/v1/admin-api/campaigns", "admin_operations"),                # p10
+        ("api/v1/admin-api/drills", "admin_operations"),                   # p10
+        ("api/v1/admin-api/incidents", "admin_operations"),                # p10
+        ("api/v1/admin-api/issues", "admin_operations"),                   # p10
+        ("api/v1/admin-api/scans", "admin_operations"),                    # p10
+        ("api/v1/admin-api/security", "admin_operations"),                 # p10
+        ("api/v1/admin-api/test-runs", "admin_operations"),                # p10
+    ],
+    "frontend": [
+        ("/app/referrals", "billing_checkout"),                            # p02
+    ],
+    "beat": [
+        ("apps.payments.student_evidence.purge_student_evidence", "billing_checkout"),   # p02
+        ("apps.scraper.tasks.sweep_stale_jobs", "admin_content_data"),                   # p03
+        ("apps.payments.tasks.process_renewal_grace", "billing_checkout"),               # p09
+        ("apps.payments.tasks.reconcile_daily", "billing_checkout"),                     # p09
+        ("apps.payments.tasks.send_renewal_reminders", "billing_checkout"),              # p09
+        ("apps.analytics.tasks.build_daily_picks", "daily_picks"),                       # p10
+        ("apps.monitoring.tasks.sweep_incidents", "admin_operations"),                   # p10
+        ("apps.notifications.tasks.resume_campaign_sends", "admin_operations"),          # p10
+    ],
+    "extension": [
+        ("ats-confirm.js", "assisted_apply"),                              # p04
+        ("content-confirm.js", "assisted_apply"),                          # p04
+        ("content-site.js", "assisted_apply"),                             # p04
+    ],
+}
+
+
 # AI tasks that are shared plumbing and need no catalogue feature.
 INFRA_AI_TASKS: list[str] = ["vision"]
 
@@ -325,7 +368,7 @@ def _matches(pattern: str, value: str) -> bool:
 def map_surface(kind: str, value: str) -> str | None:
     """Key that owns ``value`` for the surface ``kind``, or None when no rule covers it."""
     best: tuple[int, str] | None = None
-    for pattern, key in RULES.get(kind, []):
+    for pattern, key in RULES.get(kind, []) + PENDING_RULES.get(kind, []):
         if kind == "api":
             ok = _matches(pattern, value)
         else:
@@ -338,4 +381,4 @@ def map_surface(kind: str, value: str) -> str | None:
 
 
 def rule_keys() -> set[str]:
-    return {key for rules in RULES.values() for _, key in rules}
+    return {key for table in (RULES, PENDING_RULES) for rules in table.values() for _, key in rules}

@@ -94,3 +94,26 @@ def test_catalogue_comparison_is_reported_when_catalogue_exists(inv):
     unused = sorted(catalogue - known)
     # Not a failure: catalogue keys without a surface are listed in docs/go-live/FEATURE_INVENTORY.md.
     assert isinstance(unused, list)
+
+
+def test_pending_rules_map_surfaces_of_unmerged_branches():
+    from apps.core import go_live_rules
+
+    assert go_live_rules.map_surface("api", "api/v1/payments/invoices/<str:reference>/") == "billing_checkout"
+    assert go_live_rules.map_surface("beat", "apps.payments.tasks.reconcile_daily") == "billing_checkout"
+    assert go_live_rules.map_surface("extension", "ats-confirm.js") == "assisted_apply"
+    assert go_live_rules.map_surface("frontend", "/app/referrals") == "billing_checkout"
+
+
+def test_pending_rule_is_written_to_the_inventory_only_once_the_surface_is_live(inv, monkeypatch):
+    from apps.core.management.commands import go_live_inventory as cmd
+
+    def listed(new):
+        return {e["key"]: e for e in go_live.all_entries(new)}["billing_checkout"]["beat"]
+
+    new, _ = cmd.build_inventory(inv)
+    assert "apps.payments.tasks.reconcile_daily" not in listed(new)  # not in this branch's code yet
+    real = go_live.beat_tasks()
+    monkeypatch.setattr(go_live, "beat_tasks", lambda: real + ["apps.payments.tasks.reconcile_daily"])
+    new, _ = cmd.build_inventory(inv)
+    assert "apps.payments.tasks.reconcile_daily" in listed(new)
