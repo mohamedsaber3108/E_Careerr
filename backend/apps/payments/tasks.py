@@ -32,6 +32,7 @@ def reconcile_daily() -> dict | None:
 
 
 @shared_task(name="apps.payments.tasks.process_renewal_grace")
+@single_instance("payments.process_renewal_grace", ttl=1800)
 def process_renewal_grace() -> dict | None:
     """Daily: unrenewed subscriptions get the grace period, then fall back to the free plan.
 

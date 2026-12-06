@@ -18,6 +18,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.task_locks import single_instance
 
 from .models import Package, PlanPrice, Subscription
 
@@ -83,5 +84,6 @@ def renewal_price(subscription: Subscription) -> PlanPrice | None:
 
 
 @shared_task(name="apps.payments.price_schedule.activate_due_prices")
+@single_instance("payments.activate_due_prices", ttl=300)
 def activate_due_prices() -> int:
     return activate_due()
