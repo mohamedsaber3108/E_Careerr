@@ -1,10 +1,13 @@
 import { apiRequest, apiRequestBlob } from "@/services/client";
 
-/** Money is minor units (piastres/cents). Format for display. */
-export function formatMoney(minor: number, currency: string): string {
+/**
+ * Money is minor units (piastres/cents). Same locale rule as the pricing cards and the upgrade dialog:
+ * Arabic uses ar-EG (Arabic digits, Egyptian pound label), everything else en-EG.
+ */
+export function formatMoney(minor: number, currency: string, lang?: string): string {
   const major = (minor || 0) / 100;
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(major);
+    return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency }).format(major);
   } catch {
     return `${major.toFixed(2)} ${currency}`;
   }
@@ -86,6 +89,13 @@ export async function openInvoiceDocument(reference: string, lang: "en" | "ar"):
   const url = URL.createObjectURL(blob);
   window.open(url, "_blank", "noopener");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Dates on billing screens follow the page language (ar-EG or en-GB). */
+export function formatBillingDate(iso: string | null | undefined, lang?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB");
 }
 
 export async function getOrder(reference: string): Promise<OrderStatus> {

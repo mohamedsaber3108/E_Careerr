@@ -21,7 +21,7 @@ import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
 import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
 import { useTranslation } from "react-i18next";
 import {
-  listPackages, checkout, listTransactions, formatMoney, isPaymentsDisabled,
+  listPackages, checkout, listTransactions, formatMoney, formatBillingDate, isPaymentsDisabled,
   type Package, type TransactionRow,
 } from "@/services/billing";
 
@@ -145,12 +145,12 @@ export default function Billing() {
             <Card key={p.id} className="flex flex-col">
               <CardContent className="flex flex-1 flex-col p-6">
                 <div className="mb-1 flex items-center justify-between">
-                  <h3 className="text-heading-3 font-semibold">{p.name}</h3>
+                  <h2 className="text-heading-3 font-semibold">{p.name}</h2>
                   <Badge variant="outline" className="text-[10px] uppercase">{p.interval === "one_time" ? (isAr ? "مرة واحدة" : "one-time") : p.interval}</Badge>
                 </div>
                 <p className="mb-4 text-body text-muted-foreground">{p.description}</p>
                 <div className="mb-6 mt-auto">
-                  <span className="font-mono-data text-3xl font-semibold text-foreground">{formatMoney(p.price_amount, p.currency)}</span>
+                  <span className="font-mono-data text-3xl font-semibold text-foreground">{formatMoney(p.price_amount, p.currency, lang)}</span>
                   {p.interval !== "one_time" && <span className="text-caption text-muted-foreground">/{p.interval === "month" ? (isAr ? "شهر" : "mo") : (isAr ? "سنة" : "yr")}</span>}
                 </div>
                 <Button
@@ -195,15 +195,15 @@ export default function Billing() {
                 <tbody>
                   {transactions.map((t: TransactionRow) => (
                     <tr key={t.reference} className="border-b last:border-0">
-                      <td className="p-3 font-mono-data text-caption">{t.reference}</td>
+                      <td className="p-3 font-mono-data text-caption" dir="ltr">{t.reference}</td>
                       <td className="p-3">{t.description}</td>
-                      <td className="p-3 font-mono-data">{formatMoney(t.amount, t.currency)}</td>
+                      <td className="p-3 font-mono-data">{formatMoney(t.amount, t.currency, lang)}</td>
                       <td className="p-3">
                         <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[t.status] || "bg-muted text-muted-foreground"}`}>
-                          {t.status}
+                          {tr(`billingStatus.${t.status}`, { defaultValue: t.status })}
                         </span>
                       </td>
-                      <td className="p-3 text-caption text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</td>
+                      <td className="p-3 text-caption text-muted-foreground">{formatBillingDate(t.created_at, lang)}</td>
                     </tr>
                   ))}
                 </tbody>

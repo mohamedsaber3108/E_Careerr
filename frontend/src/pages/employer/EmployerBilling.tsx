@@ -13,7 +13,7 @@ import {
   Loader2, AlertCircle, RotateCcw, Users, Briefcase, Sparkles, CheckCircle2, CreditCard,
 } from "lucide-react";
 import { getEmployerBilling } from "@/services/employer";
-import { listPackages, listCompanyInvoices, openInvoiceDocument, checkout, formatMoney, isPaymentsDisabled, type Package } from "@/services/billing";
+import { listPackages, listCompanyInvoices, openInvoiceDocument, checkout, formatMoney, formatBillingDate, isPaymentsDisabled, type Package } from "@/services/billing";
 import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/components/shells/AppShell";
@@ -227,9 +227,9 @@ export default function EmployerBilling() {
                     {(invoicesQ.data?.invoices ?? []).map((inv) => (
                       <tr key={inv.reference} className="border-b last:border-0">
                         <td className="p-2 font-mono-data text-caption" dir="ltr">{inv.reference}</td>
-                        <td className="p-2 text-caption">{(inv.issued_at || inv.created_at || "").slice(0, 10)}</td>
-                        <td className="p-2 text-caption">{inv.status}</td>
-                        <td className="p-2 text-end font-mono-data">{formatMoney(inv.total, inv.currency)}</td>
+                        <td className="p-2 text-caption">{formatBillingDate(inv.issued_at || inv.created_at, lang)}</td>
+                        <td className="p-2 text-caption">{tr(`billingStatus.${inv.status}`, { defaultValue: inv.status })}</td>
+                        <td className="p-2 text-end font-mono-data">{formatMoney(inv.total, inv.currency, lang)}</td>
                         <td className="p-2 text-end">
                           <Button variant="outline" size="sm"
                             onClick={() => void openInvoiceDocument(inv.reference, isAr ? "ar" : "en").catch(() =>
@@ -284,7 +284,7 @@ export default function EmployerBilling() {
                     <h3 className="text-body-lg font-medium text-foreground">{p.name}</h3>
                     <p className="text-caption text-muted-foreground mt-1 flex-1">{p.description}</p>
                     <div className="mt-4">
-                      <span className="text-heading-3">{formatMoney(p.price_amount, p.currency)}</span>
+                      <span className="text-heading-3">{formatMoney(p.price_amount, p.currency, lang)}</span>
                       {p.interval !== "one_time" && (
                         <span className="text-caption text-muted-foreground">
                           {" / "}{p.interval === "month" ? (isAr ? "شهر" : "mo") : (isAr ? "سنة" : "yr")}

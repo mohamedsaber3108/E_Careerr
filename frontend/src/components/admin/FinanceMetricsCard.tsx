@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoney } from "@/services/billing";
 import { getFinanceMetrics } from "@/services/adminFinance";
+import { useTheme } from "@/hooks/use-theme";
 
 const DAYS = 30;
 
@@ -28,7 +29,8 @@ export function FinanceMetricsCard({ currency = "EGP" }: { currency?: string }) 
     queryFn: () => getFinanceMetrics({ currency, days: DAYS }),
   });
   const m = q.data;
-  const money = (v: number) => formatMoney(v, currency);
+  const { lang } = useTheme();
+  const money = (v: number) => formatMoney(v, currency, lang);
 
   return (
     <Card className="mb-6" data-testid="finance-metrics-card">
