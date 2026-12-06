@@ -24,11 +24,15 @@ function load(name: string): Document {
 const val = (sel: string) => (document.querySelector(sel) as HTMLInputElement).value;
 
 describe("browser extension ATS fixtures (spec 06 task 5)", () => {
-  it("detects the four ATS hosts and ignores others", () => {
+  it("detects the six ATS hosts and ignores others", () => {
     expect(detectAts("apply.workable.com")).toBe("workable");
     expect(detectAts("jobs.smartrecruiters.com")).toBe("smartrecruiters");
     expect(detectAts("acme.teamtailor.com")).toBe("teamtailor");
     expect(detectAts("acme.recruitee.com")).toBe("recruitee");
+    expect(detectAts("acme.wd5.myworkdayjobs.com")).toBe("workday");
+    expect(detectAts("careers-acme.icims.com")).toBe("icims");
+    expect(detectAts("myworkdayjobs.com.evil.io")).toBeNull();
+    expect(detectAts("evilicims.org")).toBeNull();
     expect(detectAts("evilworkable.com")).toBeNull();
     expect(detectAts("teamtailor.com.evil.io")).toBeNull();
   });
@@ -52,6 +56,33 @@ describe("browser extension ATS fixtures (spec 06 task 5)", () => {
     expect(val('input[name="firstName"]')).toBe("Mona");
     expect(val('input[name="email"]')).toBe("mona@example.com");
     expect(val('input[name="city"]')).toBe("Cairo");
+  });
+
+  it("fills Workday by automation id and never submits or touches the file input", () => {
+    const doc = load("workday");
+    let submitted = false;
+    doc.getElementById("application")!.addEventListener("submit", () => { submitted = true; });
+    const filled = common.fillForm(doc, SELECTORS.workday.selectors, profile);
+    expect(filled).toEqual(expect.arrayContaining(["first_name", "last_name", "email", "location"]));
+    expect(val('input[data-automation-id="legalNameSection_firstName"]')).toBe("Mona");
+    expect(val('input[data-automation-id="legalNameSection_lastName"]')).toBe("Ali Hassan");
+    expect(val('input[data-automation-id="email"]')).toBe("mona@example.com");
+    expect(val('input[data-automation-id="addressSection_city"]')).toBe("Cairo");
+    expect(val('input[name="resume"]')).toBe("");
+    expect(submitted).toBe(false);
+  });
+
+  it("fills iCIMS but keeps a first name the user already typed", () => {
+    const doc = load("icims");
+    let submitted = false;
+    doc.getElementById("application")!.addEventListener("submit", () => { submitted = true; });
+    const filled = common.fillForm(doc, SELECTORS.icims.selectors, profile);
+    expect(filled).not.toContain("first_name");
+    expect(val('input[name="firstName"]')).toBe("Already Typed");
+    expect(val('input[name="lastName"]')).toBe("Ali Hassan");
+    expect(val('input[name="email"]')).toBe("mona@example.com");
+    expect(val('input[name="city"]')).toBe("Cairo");
+    expect(submitted).toBe(false);
   });
 
   it("fills Teamtailor, and leaves fields the profile has no value for empty", () => {
@@ -81,11 +112,11 @@ describe("browser extension ATS fixtures (spec 06 task 5)", () => {
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.permissions).toEqual(["storage", "activeTab"]);
     const hosts: string[] = manifest.host_permissions;
-    for (const h of ["apply.workable.com", "jobs.smartrecruiters.com", "teamtailor.com", "recruitee.com"]) {
+    for (const h of ["apply.workable.com", "jobs.smartrecruiters.com", "teamtailor.com", "recruitee.com", "myworkdayjobs.com", "icims.com"]) {
       expect(hosts.some((x) => x.includes(h))).toBe(true);
     }
     const withCommon = manifest.content_scripts.filter((c: { js: string[] }) => c.js.includes("ats-common.js"));
-    expect(withCommon.length).toBe(4);
+    expect(withCommon.length).toBe(6);
     for (const c of withCommon) expect(c.js).toEqual(["ats-common.js", "ats-selectors.js", "content-ats.js"]);
   });
 });

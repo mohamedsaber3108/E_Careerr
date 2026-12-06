@@ -361,3 +361,29 @@ export const saveWinbackDraft = (id: number, body: Pick<WinbackDraft, "subject_e
   apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/`, { method: "PUT", body });
 export const submitWinbackDraft = (id: number) =>
   apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/submit/`, { method: "POST" });
+
+// ── direct apply (spec 02) ───────────────────────────────────────────────
+export interface ApplyLinkPolicy {
+  unverified_policy: "label" | "hide";
+  resolver_threshold: number;
+  require_fresh_check_hours: number;
+  last_reverify: { summary: Record<string, number>; at: string } | null;
+}
+export const getApplyLinkPolicy = () => apiRequest<ApplyLinkPolicy>(`${A}/apply-link-policy/`);
+export const updateApplyLinkPolicy = (
+  body: Partial<Pick<ApplyLinkPolicy, "unverified_policy" | "resolver_threshold" | "require_fresh_check_hours">> & {
+    reason: string;
+  },
+) => apiRequest<ApplyLinkPolicy>(`${A}/apply-link-policy/`, { method: "PUT", body });
+
+export interface DirectApplyMetrics {
+  total_visible: number;
+  verified_direct: number;
+  verified_percent: number;
+  missing_direct_url: number;
+  unverified_direct_url: number;
+  blocked_aggregator_host: number;
+  checked_last_7_days: number;
+  by_source: { source: string; visible: number; verified: number; percent: number }[];
+}
+export const getDirectApplyMetrics = () => apiRequest<DirectApplyMetrics>(`${A}/direct-apply/metrics/`);

@@ -126,5 +126,9 @@ export const MODULES: AdminModuleDef[] = [
     id: "redirects", labelEn: "Redirects", labelAr: "التحويلات", permission: "content.publish",
     flag: "redirects_manager", flagOffByDefault: true, healthPath: "/admin-api/redirects/", load: () => import("./modules/RedirectsModule"),
   },
+  {
+    id: "direct-apply", labelEn: "Direct apply", labelAr: "التقديم المباشر", permission: "jobs.moderate",
+    healthPath: "/admin-api/apply-link-policy/", load: () => import("./modules/DirectApplyModule"),
+  },
   ...LEGACY_TAB_MODULES,
 ];
