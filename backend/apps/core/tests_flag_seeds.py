@@ -75,6 +75,41 @@ def test_0019_code_defaults_in_this_branch_agree_with_the_seed():
                 assert ("default=False" not in m.group(1)) is default, (key, p)
 
 
+GO_LIVE_ON_KEYS = [
+    "ai_ranking", "applications_tracker", "assessments", "ats_score", "candidate_search", "career_brain",
+    "career_goals", "career_graph", "career_report", "coding_practice", "companies_directory", "cover_letters",
+    "cv_tailor", "direct_apply_link", "employer_branding", "interview_practice_text", "job_alerts",
+    "job_posts_active", "job_search", "match_explanation", "match_score", "notification_center",
+    "portfolio_analysis", "profile_visibility_boost", "resume_builder", "salary_insights", "saved_jobs", "seats",
+    "semantic_search", "skills_explorer", "talent_pools", "talent_score",
+]
+
+
+def test_0019_go_live_keys_are_all_seeded_on():
+    """Every 'Flag keys to seed ON' key of the go-live report has an ON row, so no row means nothing changes."""
+    from apps.core import flags
+
+    rows = dict(FeatureFlag.objects.filter(key__in=GO_LIVE_ON_KEYS).values_list("key", "is_enabled"))
+    assert sorted(rows) == sorted(GO_LIVE_ON_KEYS)
+    assert all(rows.values()), [k for k, on in rows.items() if not on]
+    for key in GO_LIVE_ON_KEYS:
+        flags.clear_cache(key)
+        assert flags.is_enabled(key) is True, key
+
+
+def test_0019_go_live_keys_do_not_overlap_earlier_seeds():
+    import importlib as _il
+
+    earlier = set()
+    for name in ("0012_seed_core_feature_flags", "0016_seed_missing_feature_flags"):
+        mod = _il.import_module(f"apps.core.migrations.{name}")
+        earlier |= {row[0] for row in getattr(mod, "FLAGS", [])}
+    earlier.add("government_audience")
+    new = {r[0] for r in _il.import_module("apps.core.migrations.0019_permission_denies_and_flag_seeds").FLAGS}
+    assert not (set(GO_LIVE_ON_KEYS) & earlier)
+    assert set(GO_LIVE_ON_KEYS) <= new
+
+
 def test_0019_seed_never_changes_an_existing_row():
     mig = importlib.import_module("apps.core.migrations.0019_permission_denies_and_flag_seeds")
     FeatureFlag.objects.filter(key="incident_center").update(is_enabled=True, label="Mine")

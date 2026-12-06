@@ -32,6 +32,22 @@ FLAGS = [
 ]
 
 
+# Go-live report, "Flag keys to seed ON": every key is read with default=True, so an ON row changes nothing.
+# The five already listed above (ats_score, career_goals, companies_directory, cover_letters, resume_builder)
+# are not repeated. None of these keys is seeded by core 0012, 0015 or 0016.
+LIVE_ON_KEYS = [
+    "ai_ranking", "applications_tracker", "assessments", "candidate_search", "career_brain", "career_graph",
+    "career_report", "coding_practice", "cv_tailor", "direct_apply_link", "employer_branding",
+    "interview_practice_text", "job_alerts", "job_posts_active", "job_search", "match_explanation",
+    "match_score", "notification_center", "portfolio_analysis", "profile_visibility_boost", "salary_insights",
+    "saved_jobs", "seats", "semantic_search", "skills_explorer", "talent_pools", "talent_score",
+]
+FLAGS += [
+    (key, key.replace("_", " ").capitalize(), "Live feature switch, on today (no row means on)", "features", True)
+    for key in LIVE_ON_KEYS
+]
+
+
 def seed(apps, schema_editor):
     FeatureFlag = apps.get_model("core", "FeatureFlag")
     for key, label, description, category, enabled in FLAGS:
