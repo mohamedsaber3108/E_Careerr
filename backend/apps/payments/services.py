@@ -132,6 +132,17 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
     return order
 
 
+def refundable_amount(payment: Payment) -> int:
+    """What is still refundable: the paid amount minus every refund that succeeded or is being processed."""
+    from django.db.models import Sum
+
+    from .models import Refund
+
+    done = (Refund.objects.filter(payment=payment, status__in=[Refund.Status.SUCCEEDED, Refund.Status.PROCESSING])
+            .aggregate(t=Sum("amount"))["t"] or 0)
+    return max(0, int(payment.amount) - int(done))
+
+
 @db_transaction.atomic
 def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None,
                    provider_already_refunded: bool = False):
@@ -147,11 +158,13 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     from .models import Refund
     from .providers import get_provider, ProviderError
 
+    payment = Payment.objects.select_for_update().get(pk=payment.pk)  # serialise refunds of one payment
     if payment.status != Payment.Status.SUCCEEDED:
         raise ValueError("Only a succeeded payment can be refunded")
 
-    refund_amount = int(amount) if amount is not None else int(payment.amount)
-    if refund_amount <= 0 or refund_amount > payment.amount:
+    left = refundable_amount(payment)
+    refund_amount = int(amount) if amount is not None else left
+    if refund_amount <= 0 or refund_amount > left:
         raise ValueError("Invalid refund amount")
 
     currency = payment.currency
@@ -182,6 +195,14 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     else:
         refund.status = Refund.Status.SUCCEEDED  # internal/free order reversal
 
+    if refund.status == Refund.Status.FAILED:
+        # The provider declined: no money moved, so nothing is reversed in the ledger and nothing is revoked.
+        refund.save(update_fields=["provider_reference", "status"])
+        FinancialAuditLog.objects.create(
+            actor=actor, action="refund.failed", entity_type="Refund", entity_ref=refund.reference,
+            context={"payment": payment.reference, "reason": "provider declined"})
+        return refund
+
     # Ledger reversal: debit revenue, credit provider-cash (mirror of the sale).
     _ensure_core_accounts(order.platform_code, currency)
     if refund_amount > 0:
@@ -200,7 +221,7 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     refund.save(update_fields=["provider_reference", "status", "ledger_transaction"])
 
     # Status transitions: full refund flips payment+order to refunded.
-    is_full_refund = refund_amount == payment.amount
+    is_full_refund = refund_amount == left and refundable_amount(payment) == 0
     if is_full_refund and payment.can_transition_to(Payment.Status.REFUNDED):
         payment.status = Payment.Status.REFUNDED
         payment.save(update_fields=["status", "updated_at"])
@@ -248,8 +269,9 @@ def request_refund(*, requester, payment: Payment, amount: int | None = None, re
         raise ValueError("A reason is required for a refund request")
     if payment.status != Payment.Status.SUCCEEDED:
         raise ValueError("Only a succeeded payment can be refunded")
-    refund_amount = int(amount) if amount is not None else int(payment.amount)
-    if refund_amount <= 0 or refund_amount > payment.amount:
+    left = refundable_amount(payment)
+    refund_amount = int(amount) if amount is not None else left
+    if refund_amount <= 0 or refund_amount > left:
         raise ValueError("Invalid refund amount")
 
     req = RefundRequest.objects.create(
