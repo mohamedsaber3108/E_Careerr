@@ -2,7 +2,6 @@
 Root URL configuration for USAM Career Compass backend.
 """
 from django.contrib import admin
-from django.contrib.sitemaps.views import sitemap
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
@@ -10,7 +9,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from apps.core.permissions import StaffDocsAccess
 from apps.core.views import HealthCheckView, DetailedHealthCheckView
 from apps.core.readiness import ReadinessView
-from apps.jobs.sitemaps import sitemaps as job_sitemaps
+from apps.core import seo
 
 urlpatterns = [
     # Admin (path from ENV for security)
@@ -75,10 +74,15 @@ urlpatterns = [
     # django-allauth (for social auth callbacks)
     path("accounts/", include("allauth.urls")),
 
-    # Sitemap for SEO
-    path('sitemap.xml', sitemap, {'sitemaps': job_sitemaps},
-         name='django.contrib.sitemaps.views.sitemap'),
+    # SEO: robots and a cached sitemap of public pages plus visible jobs (apps/core/seo.py).
+    # The old django.contrib.sitemaps route raised on reverse('home'), so it is replaced.
+    path("robots.txt", seo.robots_txt, name="robots-txt"),
+    path("sitemap.xml", seo.sitemap_xml, name="sitemap-xml"),
 ]
+
+# JSON for /api/, a plain page elsewhere; neither shows a stack trace.
+handler404 = "apps.core.seo.not_found"
+handler500 = "apps.core.seo.server_error"
 
 # Serve media files in development
 if settings.DEBUG:

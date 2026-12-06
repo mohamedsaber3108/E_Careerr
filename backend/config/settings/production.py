@@ -60,6 +60,15 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 X_FRAME_OPTIONS = "DENY"
 
+# ── Rate limits and uploads (AUDIT.md section 9) ─────────────────────────────
+# nginx is the one trusted proxy: DRF takes the client address nginx appended to X-Forwarded-For, so a
+# forged header cannot reset an anonymous throttle (without this DRF keys on the whole header string).
+REST_FRAMEWORK["NUM_PROXIES"] = 1  # noqa: F405
+# Body size caps. File parts above 2.5 MB spool to a temp file instead of memory; per-view checks
+# (MAX_UPLOAD_SIZE, upload_validator) then enforce the file size, and nginx client_max_body_size must match.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2_621_440
+
 # ── Logging (add file handler in prod) ───────────────────────────────────────
 import os
 LOG_DIR = BASE_DIR / "logs"  # noqa: F405

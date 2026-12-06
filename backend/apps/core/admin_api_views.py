@@ -2313,6 +2313,14 @@ class AdminCsvImportView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        from django.conf import settings as django_settings
+
+        if csv_file.size > getattr(django_settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024):
+            return Response(
+                {"detail": "File is too large."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         try:
             from apps.jobs.models import Job, Company, Tag
 

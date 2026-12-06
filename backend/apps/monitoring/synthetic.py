@@ -27,7 +27,7 @@ def notify_ops(summary: str) -> None:
         category="health", severity="high" if "FAILED" in summary or "only" in summary else "info",
         title=summary[:200], body=summary,
         dedupe_key=("synthetic:direct_link_sample" if summary.startswith("Direct-link sample")
-                    else "synthetic:" + hashlib.sha1(summary.split(" got ")[0].encode()).hexdigest()[:24]),
+                    else "synthetic:" + hashlib.sha1(summary.split(" got ")[0].encode(), usedforsecurity=False).hexdigest()[:24]),
         entity_ref="synthetic",
     )
 

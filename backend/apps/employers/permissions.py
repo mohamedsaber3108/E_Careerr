@@ -17,6 +17,28 @@ def _get_team_membership(user):
     )
 
 
+def acting_employer_profile(user):
+    """
+    The EmployerProfile whose company data `user` works on. The company always comes from the user's own profile or
+    their active, accepted team membership, never from the request. A team member without a profile of their own
+    works on the company's verified profile (the earliest one).
+    """
+    from rest_framework.exceptions import PermissionDenied
+    from .models import EmployerProfile
+
+    own = getattr(user, 'employer_profile', None)
+    if own is not None:
+        return own
+    membership = _get_team_membership(user)
+    if membership is not None:
+        profile = (
+            EmployerProfile.objects.filter(company=membership.company, is_verified=True).order_by('id').first()
+        )
+        if profile is not None:
+            return profile
+    raise PermissionDenied("You must have an employer profile to access this resource.")
+
+
 class IsEmployer(permissions.BasePermission):
     """
     Check if user has employer role/profile OR is an active team member.

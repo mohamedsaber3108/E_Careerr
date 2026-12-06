@@ -34,10 +34,15 @@ from apps.events.types import (
     USER_REGISTERED, USER_LOGGED_IN, USER_LOGGED_OUT, USER_PROFILE_UPDATED
 )
 
+from apps.accounts.session_revocation import revoke_refresh_tokens  # noqa: E402
+from apps.core.throttles import FailClosedAnonRateThrottle  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 
-class AuthRateThrottle(AnonRateThrottle):
+class AuthRateThrottle(FailClosedAnonRateThrottle):
+    """Auth endpoints: 429 with Retry-After when the cache is unreachable (apps/core/throttles.py)."""
+
     scope = "auth"
 
 
@@ -380,6 +385,7 @@ class PasswordResetConfirmView(APIView):
     """POST /api/v1/auth/password/reset/confirm/ — Confirm password reset with token."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRateThrottle]
 
     @extend_schema(
         request=PasswordResetConfirmSerializer,
@@ -403,6 +409,7 @@ class PasswordResetConfirmView(APIView):
             )
         user.set_password(serializer.validated_data["new_password"])
         user.save()
+        revoke_refresh_tokens(user)  # whoever held a session before the reset is signed out
         return Response(
             {"success": True, "data": None, "message": "Password reset successfully.", "errors": None}
         )
@@ -490,6 +497,8 @@ class ChangePasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save()
+        # Other sessions end. Send the current refresh token as "refresh" to keep this one.
+        revoke_refresh_tokens(request.user, keep_refresh=request.data.get("refresh"))
         return Response(
             {"success": True, "data": None, "message": "Password changed successfully.", "errors": None}
         )
@@ -500,6 +509,7 @@ class EmailVerifyView(APIView):
     """GET /api/v1/auth/verify-email/<key>/ — Confirm email via allauth key."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRateThrottle]
 
     @extend_schema(summary="Verify email address")
     def get(self, request, key):

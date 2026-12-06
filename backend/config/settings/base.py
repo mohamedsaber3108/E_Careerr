@@ -114,6 +114,8 @@ MIDDLEWARE = [
     "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
     # Spec 07: a request that fails (4xx, 5xx, exception) gives back the plan units it took.
     "apps.payments.entitlement_refund.RefundOnFailureMiddleware",
+    # Private API answers are never stored by a browser or a shared cache (AUDIT.md 12.10).
+    "apps.core.middleware.cache_headers.PrivateApiCacheControlMiddleware",
 ]
 
 # Monthly and yearly plan allowances reset at midnight in this zone (not UTC).
@@ -404,6 +406,11 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = config("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 MAX_UPLOAD_SIZE = config("MAX_UPLOAD_SIZE_MB", default=10, cast=int) * 1024 * 1024
 
+# Private uploads (CVs, application CV snapshots, company-claim documents, student evidence) live here, outside
+# MEDIA_ROOT, and nginx never serves this folder. apps/core/storage.py routes by folder prefix.
+PRIVATE_MEDIA_ROOT = config("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media"))
+DEFAULT_FILE_STORAGE = "apps.core.storage.PrivateRoutingStorage"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Admin URL ────────────────────────────────────────────────────────────────
@@ -606,6 +613,9 @@ CACHES = {
         'TIMEOUT': 300,  # 5 minutes default
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            # A Redis outage must not turn normal pages into 500s: reads miss, writes are skipped.
+            # Auth throttles fail closed on their own (apps/core/throttles.py).
+            'IGNORE_EXCEPTIONS': True,
         }
     }
 }

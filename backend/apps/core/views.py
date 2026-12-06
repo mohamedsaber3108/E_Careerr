@@ -94,15 +94,17 @@ class DetailedHealthCheckView(APIView):
         # Overall status
         overall = 'healthy' if all(c.get('status') == 'ok' for c in checks.values()) else 'degraded'
 
+        # A failed dependency must not look healthy to a load balancer or monitor.
+        ok = overall == 'healthy'
         return Response({
-            "success": True,
+            "success": ok,
             "data": {
                 "status": overall,
                 "checks": checks
             },
             "message": f"Service is {overall}",
-            "errors": None
-        })
+            "errors": None if ok else ["dependency_unavailable"]
+        }, status=status.HTTP_200_OK if ok else status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
 @api_view(['GET'])

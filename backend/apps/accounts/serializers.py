@@ -140,12 +140,17 @@ class AvatarUploadSerializer(serializers.ModelSerializer):
 
     def validate_avatar(self, value):
         from django.conf import settings
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.core.upload_security import random_upload_name, sanitize_image
+
         max_size = getattr(settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024)
         if value.size > max_size:
             raise serializers.ValidationError(
                 f"Image too large. Maximum size is {max_size // (1024 * 1024)} MB."
             )
-        allowed_types = ["image/jpeg", "image/png", "image/gif", "image/webp"]
-        if hasattr(value, "content_type") and value.content_type not in allowed_types:
-            raise serializers.ValidationError("Unsupported image type. Use JPEG, PNG, GIF, or WebP.")
-        return value
+        # The real format decides, not the client's content type. SVG is refused, huge images are refused,
+        # EXIF is dropped, and the stored name is random.
+        data, ext, error = sanitize_image(value)
+        if error:
+            raise serializers.ValidationError(error)
+        return SimpleUploadedFile(random_upload_name(f"avatar{ext}"), data)
