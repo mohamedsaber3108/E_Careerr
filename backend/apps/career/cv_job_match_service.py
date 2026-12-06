@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from apps.jobs.apply_gate import safe_apply_url
 from apps.matching.engine import unified_matching_engine
 from apps.career.ats_readiness_service import ats_readiness_service
 
@@ -49,9 +50,7 @@ class CVJobMatchService:
                 "company": getattr(getattr(job, "company", None), "name", ""),
                 "ats_platform": getattr(job, "ats_platform", ""),
                 # O19-8.2: only a verified employer URL, never an unverified one.
-                "direct_apply_url": (
-                    getattr(job, "direct_apply_url", "") if getattr(job, "apply_url_verified", False) else ""
-                ),
+                "direct_apply_url": safe_apply_url(job) or "",
             },
             # The fit score IS the matching engine's — single source of truth.
             "fit": {

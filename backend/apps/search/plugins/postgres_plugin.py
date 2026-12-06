@@ -16,6 +16,9 @@ from .base import (
 logger = structlog.get_logger()
 
 
+from apps.jobs.apply_gate import safe_apply_url  # noqa: E402
+
+
 class PostgresSearchPlugin(SearchPlugin):
     """PostgreSQL LIKE/icontains fallback when Typesense is unavailable."""
 
@@ -182,8 +185,7 @@ class PostgresSearchPlugin(SearchPlugin):
             "salary_max": job.salary_max,
             "salary_currency": job.salary_currency,
             # O19-8.2: only a verified employer URL, never an unverified one.
-            "direct_apply_url": job.direct_apply_url if getattr(job, "apply_url_verified", False) else "",
-            "source_url": job.source_url,
+            "direct_apply_url": safe_apply_url(job) or "",
             "posted_at": str(job.posted_at) if job.posted_at else "",
             "trust_score": job.legitimacy_score,
         }

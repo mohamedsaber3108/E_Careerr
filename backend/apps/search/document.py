@@ -52,8 +52,11 @@ def job_to_search_document(job) -> dict[str, Any]:
     if job.salary_currency:
         doc["salary_currency"] = job.salary_currency
     # O19-8.2: only a verified employer URL goes into the index.
-    if getattr(job, "apply_url_verified", False) and job.direct_apply_url:
-        doc["direct_apply_url"] = job.direct_apply_url
+    from apps.jobs.apply_gate import safe_apply_url
+
+    apply_url = safe_apply_url(job)
+    if apply_url:
+        doc["direct_apply_url"] = apply_url
     if job.legitimacy_score is not None:
         doc["trust_score"] = job.legitimacy_score
     if tags:
