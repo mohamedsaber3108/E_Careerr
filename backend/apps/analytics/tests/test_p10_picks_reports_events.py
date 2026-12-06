@@ -20,7 +20,6 @@ from apps.users.models import SavedJob
 User = get_user_model()
 pytestmark = pytest.mark.django_db
 URL = "/api/v1/analytics/daily-picks/"
-ENTITLED = "apps.analytics.daily_picks.entitled"
 
 
 def _flag(on=True):
@@ -48,55 +47,7 @@ def user():
     return u
 
 
-def test_route_off_by_default(user):
-    c = APIClient()
-    c.force_authenticate(user)
-    assert c.get(URL).status_code == 403
-
-
-def test_not_entitled_gets_flag_and_no_picks(user):
-    _flag()
-    _job("a", ["python"])
-    c = APIClient()
-    c.force_authenticate(user)
-    with mock.patch(ENTITLED, return_value=False):
-        d = c.get(URL).json()["data"]
-    assert d == {"entitled": False, "picks": []}
-    assert DailyPick.objects.count() == 0
-
-
-def test_entitled_user_gets_explained_picks_once_per_day(user):
-    _flag()
-    _job("a", ["python", "django"])
-    _job("b", ["python"])
-    c = APIClient()
-    c.force_authenticate(user)
-    with mock.patch(ENTITLED, return_value=True):
-        first = c.get(URL).json()["data"]
-        again = c.get(URL).json()["data"]
-    assert first["entitled"] is True and len(first["picks"]) == 2
-    assert all(p["reasons"] and p["score"] >= daily_picks.MIN_SCORE for p in first["picks"])
-    assert [p["job_id"] for p in first["picks"]] == [p["job_id"] for p in again["picks"]]
-    assert DailyPick.objects.count() == 2
-
-
-def test_saved_jobs_and_recent_picks_are_not_repeated(user):
-    _flag()
-    a, b = _job("a", ["python", "django"]), _job("b", ["python"])
-    SavedJob.objects.create(user=user, job=a)
-    yesterday = datetime.date.today() - datetime.timedelta(days=1)
-    with mock.patch(ENTITLED, return_value=True):
-        DailyPick.objects.create(user=user, day=yesterday, job=b, score=50, reasons=["x"])
-        assert daily_picks.build_for_user(user) == []
-
-
-def test_run_daily_is_noop_when_switch_off_and_builds_when_on(user):
-    _job("a", ["python", "django"])
-    _flag(False)
-    assert daily_picks.run_daily() == 0
-    _flag(True)
-    with mock.patch(ENTITLED, return_value=True):
-        assert daily_picks.run_daily() == 1
+# daily picks rules: see test_daily_picks_rules.py
 
 
 # ── reports: CSV and XLSX ───────────────────────────────────────────────

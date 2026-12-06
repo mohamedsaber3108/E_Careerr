@@ -83,3 +83,6 @@ Switch rows to seed (OFF): `daily_picks`, `campaigns`. `recommendation_dismiss` 
 How to roll back: turn the switches off. Migrations only add tables and one column.
 
 Open: coupon-guessing detection needs payments to call `security_summary.record_failed_coupon(...)` where a coupon is refused (owner of `apps/payments`).
+
+## Update 2026-12-06 (2): daily picks rules (package P10, from the P05 review)
+`GET /api/v1/analytics/daily-picks/` now picks only jobs with `can_apply_direct` (verified open employer link, not expired, not an aggregator host) and at least one matched skill, and checks both again on every read. Each pick carries `matched_skills`, `missing_skills`, `reasons`, `score` and `can_apply_direct`. Entitlement uses `entitlements.check_user` (everyone entitled while `entitlements_enforced` is OFF; when ON, a plan without `daily_picks` gets the 402 upgrade body in `upgrade`). The daily build and every build pass the user to the switch check, so per-user and per-company overrides apply. `profile_ready` is false without a career profile that has skills. No migration. Response shape is documented at the top of `backend/apps/analytics/views_picks.py`.
