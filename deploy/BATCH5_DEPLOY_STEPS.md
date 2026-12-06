@@ -2,12 +2,12 @@
 
 These are only the steps that are NEW in batch 5. The base sequence stays the one in `deploy/DEPLOY_RUNBOOK.md`: backup, checkout, `migrate --plan`, migrate, collectstatic, `check --deploy`, frontend build, restart, smoke, rollback. Each step below says where it slots in that sequence.
 
-Prepared, not run. Sources: the agent branches `ecareer/p01` to `p11` (read with `git show`), `audit/NGINX_LIMITS.md` and `audit/PRIVATE_MEDIA.md` from P11, and the P06 worktree. Replace `<host>` with the site host. Paths follow the runbook (`/var/www/usam`, venv `/var/www/usam/venv`, services `usam`, `daphne-usam`, `celery-usam`, `celery-beat-usam`). No step deletes data. Every command with an output that must be read says what to expect.
+Prepared, not run. Sources: the agent branches `ecareer/p01` to `p11` (read with `git show`), `audit/NGINX_LIMITS.md` and `audit/PRIVATE_MEDIA.md` from P11, and the P06 worktree. Replace `<host>` with the site host. Server facts used below (given by the owner's operator): live nginx site file `/etc/nginx/sites-enabled/usam` (it already has `location = /openapi.yaml` returning 404 and `/ws/` proxied to `127.0.0.1:8001`); services `usam` (gunicorn on :8000), `daphne-usam` (:8001), `celery-usam`, `celery-beat-usam`; `gunicorn-usam` exists but is disabled and must stay disabled; app user `ubuntu`; venv `/var/www/usam/venv` (Python 3.10); env file `/var/www/usam/backend/.env` (names only are ever printed). No step deletes data. Every command with an output that must be read says what to expect.
 
 Two things to know first:
 
 - The new management commands exist only after the batch branches are merged. `python manage.py help <name>` printing usage confirms a command is present. "Unknown command" means the wrong sha is checked out: stop and check `git rev-parse HEAD`.
-- Migration numbers are not final until integration (P01 and P03 both add a `core` 0018, P02 and P03 both add `payments` 0009 and 0010). The Lead renumbers. Do not read the numbers in this file as the final plan; read `migrate --plan` (step 4).
+- Migration numbers are not final until integration (on the agent branches P01 and P03 both add a `core` 0018, P02 and P03 both add `payments` 0009 and 0010). The integrator checks the numbering. Do not read the numbers in this file (for example "core 0019") as the final plan; the real list is what `migrate --plan` prints (step 5).
 
 ## Order at a glance
 
@@ -31,9 +31,11 @@ Two things to know first:
 
 Why: from batch 5, CVs, application CV snapshots, company claim documents and student evidence are written to `PRIVATE_MEDIA_ROOT`, outside `media/`. A backup that only has `media/` loses new CVs.
 
-Run after the `pg_dump` in runbook section 1:
+Run after the `pg_dump` in runbook section 1. The first command also saves the live nginx site file outside the nginx folders (a copy left inside `sites-enabled` would be loaded by nginx as a second site); step 3 and the rollback need it.
 
 ```
+sudo cp /etc/nginx/sites-enabled/usam /var/backups/usam-nginx-site-$(date +%Y%m%d-%H%M).bak
+ls -l /var/backups/usam-nginx-site-*.bak | tail -1
 sudo tar -czf /var/backups/usam-files-$(date +%Y%m%d-%H%M).tar.gz -C /var/www/usam media backend/private_media
 ls -l /var/backups/usam-files-*.tar.gz | tail -1
 ```
@@ -63,7 +65,7 @@ Add to the service env file (names and defaults only; never paste values into ch
 | `INTERVIEW_AUDIO_MAX_SECONDS` | 300 | Longest interview audio clip. See the note below. |
 | `INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION` | true | Delete the raw audio after it is transcribed. Leave on. See the note below. |
 
-Note for the last four rows: the code reads them from Django settings with a built-in default, but no line in `backend/config/settings/base.py` on any batch branch reads them from the environment. Setting them in the env file changes nothing today; the defaults apply. Raising or lowering them needs a one-line settings change first (a Lead decision). Do not rely on them in the deploy.
+Note for the last four rows: on the agent branches the code reads them with `getattr(settings, ...)` and a built-in default, and `backend/config/settings/base.py` had no line that reads them from the environment. The integrator is adding those reads. Before relying on a value, confirm it on the deployed sha: `grep -n "CONTACT_RETENTION_DAYS\|INTERVIEW_AUDIO" /var/www/usam/backend/config/settings/base.py`. With no match, the env value is ignored and the default applies. The defaults in the table are safe to leave.
 
 Still unset on purpose: `PAYMENTS_ENABLED`, the `MPGS_*` names, `ALEXBANK_*`, `SENTRY_DSN`, and every mock switch.
 
@@ -77,30 +79,46 @@ Expected: `set` or `unset (default applies)` for each. Neither is a failure. The
 
 ## 3. nginx
 
-Edit the live nginx site file (the one `deploy/nginx.conf` is installed as; find it with `sudo nginx -T | grep -n "location /media/"`). Take a copy first (`sudo cp <file> <file>.bak-batch5`).
+All batch 5 nginx changes live in one new file, `/etc/nginx/snippets/usam-batch5.conf`. The only edit to the site file `/etc/nginx/sites-enabled/usam` is one `include` line. The site file backup from step 1 is the restore point.
 
-In the `server` block (or `location /api/`), add:
+**3a. Look before writing.** Both commands only read:
 
 ```
+sudo grep -n "client_max_body_size\|X-Forwarded-For\|include" /etc/nginx/sites-enabled/usam /etc/nginx/nginx.conf
+ls -l /etc/nginx/snippets/
+```
+
+Expected: you see whether `client_max_body_size` is already set and whether the API `location` already sends `X-Forwarded-For $proxy_add_x_forwarded_for`. If `client_max_body_size` is already set at server level in `sites-enabled/usam`, remove that first line from the snippet below (a second one at the same level makes `nginx -t` fail with "is duplicate"), and check that the existing value is `10m`. If `usam-batch5.conf` already exists, stop and read it instead of overwriting.
+
+**3b. Create the include file** (a new file; nothing existing is changed):
+
+```
+sudo tee /etc/nginx/snippets/usam-batch5.conf > /dev/null <<'EOF'
+# Batch 5. Remove the include line for this file in sites-enabled/usam to undo everything here.
+# Upload cap: matches MAX_UPLOAD_SIZE_MB (10). Raise both together.
 client_max_body_size 10m;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $scheme;
-```
-
-If those two `proxy_set_header` lines already exist, do not duplicate them. `10m` matches `MAX_UPLOAD_SIZE_MB` (10); raise both together.
-
-Before the existing `location /media/` block, add (the old public CV, claim and evidence folders answer 404; nginx picks the longest prefix, so these win):
-
-```
+# Old public copies of private uploads answer 404. These prefix locations win over /media/.
 location ^~ /media/cvs/ { return 404; }
 location ^~ /media/application_cvs/ { return 404; }
 location ^~ /media/company_claim_documents/ { return 404; }
 location ^~ /media/student_evidence/ { return 404; }
+EOF
+sudo cat /etc/nginx/snippets/usam-batch5.conf
 ```
 
 The private folder must never appear in an `alias` or `root`.
 
-Test, then reload only if the test passes:
+**3c. Include it** inside the HTTPS `server` block that serves the site (the one that has `location /ws/`). Open the site file as root in your editor (`sudo nano /etc/nginx/sites-enabled/usam`) and add one line anywhere in that server block, outside any `location`:
+
+```
+include /etc/nginx/snippets/usam-batch5.conf;
+```
+
+Order does not matter: `^~` prefix locations are chosen before the plain `/media/` prefix whatever their position. Do not add it to a port 80 redirect-only block.
+
+**3d. Forwarded address.** DRF takes the last `X-Forwarded-For` address (`NUM_PROXIES` = 1), so the API proxy location must send `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and `proxy_set_header X-Forwarded-Proto $scheme;`. If 3a showed both lines in the `/api/` location (or in the location that proxies to :8000), nothing to do. If a line is missing, it cannot go in the server-level snippet: `proxy_set_header` is only inherited into a location that sets none of its own. Report it to the Lead before the deploy; the fix is one more include inside that location, a separate approved edit.
+
+**3e. Test, then reload only if the test passes:**
 
 ```
 sudo nginx -t
@@ -109,7 +127,7 @@ sudo systemctl reload nginx
 
 Expected from the first command: `syntax is ok` and `test is successful`.
 
-If `nginx -t` fails: do not reload. Restore the copy (`sudo cp <file>.bak-batch5 <file>`), run `sudo nginx -t` again, and fix the lines. Nothing is changed for visitors until the reload.
+If `nginx -t` fails: do not reload (the running nginx keeps the old config, so visitors see no change). Remove the `include` line you added in 3c, or restore the site file (`sudo cp /var/backups/usam-nginx-site-<timestamp>.bak /etc/nginx/sites-enabled/usam`, using the file name step 1 printed), run `sudo nginx -t` again, and report the error text. The snippet file can stay; nothing loads it without the include line.
 
 ## 4. Create the private media folder
 
@@ -118,7 +136,7 @@ sudo install -d -o ubuntu -g ubuntu -m 700 /var/www/usam/backend/private_media
 ls -ld /var/www/usam/backend/private_media
 ```
 
-Expected: `drwx------ ... ubuntu ubuntu ... private_media`. The owner is the user the services run as (`ubuntu` in `deploy/daphne.service`; confirm with `systemctl show usam -p User`, and use that user if it differs). The Celery worker must run as the same user.
+Expected: `drwx------ ... ubuntu ubuntu ... private_media`. The owner is the app user `ubuntu`, which runs `usam`, `daphne-usam` and the Celery services (confirm with `systemctl show usam celery-usam -p User`; if one differs, give that user access).
 
 If it fails: `sudo` is missing rights or the parent folder does not exist. Create `/var/www/usam/backend` first, or stop and ask the owner.
 
@@ -180,7 +198,7 @@ Expected: the build ends with `built in` and a `dist` folder. If it fails with a
 
 ## 8. Restart, including beat
 
-New scheduled tasks exist in batch 5, so the worker and the scheduler must both be restarted, not only gunicorn:
+New scheduled tasks exist in batch 5, so the worker and the scheduler must both be restarted, not only gunicorn (`usam`). Do not start `gunicorn-usam`: it is disabled on this server and two gunicorn units would fight for the port.
 
 ```
 sudo systemctl restart usam
@@ -312,6 +330,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://<host>/media/cvs/test.pdf
 head -c 11000000 /dev/zero | curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/octet-stream" --data-binary @- https://<host>/api/v1/core/contact/
 ```
 
+The contact path is confirmed in code: `config/urls.py` mounts `apps.core.urls` at `api/v1/core/`, and `apps/core/urls.py` has `path('contact/', ContactView...)`, so `POST /api/v1/core/contact/`. nginx answers before Django reads the body, so no message is created.
+
 Expected, in order: `200`, `200`, `404`, `413`. The `404` proves the old public CV folder is closed; the `413` proves nginx stops bodies over 10 MB before they reach Django (nothing is stored; the pipe sends zero bytes from memory, not a file).
 
 Forged forwarded address must not reset the login limit:
@@ -320,7 +340,7 @@ Forged forwarded address must not reset the login limit:
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do curl -s -o /dev/null -w "%{http_code} " -X POST -H "X-Forwarded-For: 1.2.3.$i" -H "Content-Type: application/json" -d '{"email":"nobody@example.com","password":"wrong"}' https://<host>/api/v1/auth/login/; done; echo
 ```
 
-Expected: `400` or `401` for the first attempts, then `429` by the 11th. If every answer stays 400 or 401, nginx is not appending the real client address (step 3 lines missing) or `NUM_PROXIES` does not match the proxy count. Fix the nginx lines, `sudo nginx -t`, reload, and repeat. The test uses a non-existent account and does not lock a real user.
+Expected: `400` or `401` for the first attempts, then `429` by the 11th. If every answer stays 400 or 401, nginx is not appending the real client address (the `X-Forwarded-For` line from step 3d is missing) or `NUM_PROXIES` does not match the proxy count. Fix the nginx line as in step 3d, `sudo nginx -t`, reload, and repeat. The test uses a non-existent account and does not lock a real user.
 
 Also check in a browser, English and Arabic, as runbook section 5 does: a signed-in candidate uploads a CV and can open it from the profile (the file lands under `private_media`, check with `sudo ls /var/www/usam/backend/private_media/cvs` showing a new dated folder); the Apply review dialog shows the install link only when `VITE_EXTENSION_INSTALL_URL` was set at build; the admin console opens with MFA; system health shows the heartbeat age and, once the marker path is set, backup freshness.
 
@@ -330,7 +350,7 @@ If a check fails and cannot be fixed fast: step 13.
 
 Use runbook section 6 as the base. Batch 5 adds:
 
-- nginx: restore the `.bak-batch5` copy, `sudo nginx -t`, reload. The four `return 404` lines can stay; they only close old public folders.
+- nginx: remove the one line `include /etc/nginx/snippets/usam-batch5.conf;` from `/etc/nginx/sites-enabled/usam` (that undoes the body cap and the four 404 locations). If the site file itself is damaged, restore the backup from step 1: `sudo cp /var/backups/usam-nginx-site-<timestamp>.bak /etc/nginx/sites-enabled/usam`. Then `sudo nginx -t` and `sudo systemctl reload nginx`. The snippet file can stay on disk. Rolling back the include reopens the old public `/media/cvs/` style paths, so do it only together with the code rollback, or after the old files have been moved.
 - Files: do not delete `private_media`. Old code does not read it; CVs uploaded since the deploy would not open until the new code is back. Keep the folder and the archive from step 1.
 - Database: batch 5 migrations are additive, so old code runs on the new schema. Restore the dump only if data was damaged, and only after the owner decides (it overwrites data written since the backup).
 - Beat: after the code rollback restart `celery-usam` and `celery-beat-usam` so the old schedule is loaded. Rows the database scheduler copied for removed tasks stay in the `django_celery_beat` tables; the old worker logs an unregistered-task error for them. Disable those rows in the admin Celery beat page instead of deleting them.
