@@ -692,5 +692,21 @@
       "remote": "Remote",
       "junior": "Junior",
       "fullTime": "Full-time"
+  },
+  "resumeUi3": {
+      "buildFirst": "Build your first resume",
+      "selectOne": "Select a resume"
+  },
+  "jobCardAria": {
+      "save": "Save job",
+      "unsave": "Unsave job"
+  },
+  "resumePreview2": {
+      "yourName": "Your Name",
+      "position": "Position",
+      "at": "at",
+      "degree": "Degree",
+      "in": "in",
+      "gpa": "GPA"
   }
 }

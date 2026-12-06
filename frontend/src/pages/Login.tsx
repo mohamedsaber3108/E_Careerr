@@ -158,8 +158,8 @@ export default function Login() {
         return;
       }
       toast({
-        title: mode === "login" ? "Login failed" : "Registration failed",
-        description: err?.message ?? "Please check your details and try again.",
+        title: mode === "login" ? (isAr ? "فشل تسجيل الدخول" : "Login failed") : (isAr ? "فشل إنشاء الحساب" : "Registration failed"),
+        description: err?.message ?? (isAr ? "يرجى التحقق من بياناتك والمحاولة مرة أخرى." : "Please check your details and try again."),
         variant: "destructive",
       });
     } finally {

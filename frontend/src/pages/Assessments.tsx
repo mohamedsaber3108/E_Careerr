@@ -334,7 +334,7 @@ export default function AssessmentsPage() {
                     <CardContent className="py-4">
                       <div className="flex items-center justify-between">
                         <div>
-                          <h4 className="font-medium">{a.assessment?.title || `Assessment #${a.id}`}</h4>
+                          <h4 className="font-medium">{a.assessment?.title || (isAr ? `التقييم رقم ${a.id}` : `Assessment #${a.id}`)}</h4>
                           <p className="text-sm text-muted-foreground">
                             {new Date(a.started_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
                               year: 'numeric', month: 'short', day: 'numeric',

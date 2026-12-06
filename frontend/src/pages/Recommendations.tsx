@@ -122,7 +122,7 @@ function RecommendationCard({
         {/* Actions */}
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
-            {expanded ? "Hide breakdown" : "View breakdown"}
+            {expanded ? (isAr ? "إخفاء التفاصيل" : "Hide breakdown") : (isAr ? "عرض التفاصيل" : "View breakdown")}
           </Button>
           <Button asChild size="sm">
             <Link to={`/app/jobs/${job_id}`}>

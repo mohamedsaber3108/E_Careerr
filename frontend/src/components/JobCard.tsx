@@ -124,7 +124,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
                 e.preventDefault();
                 onToggleSave(job.id);
               }}
-              aria-label={isSaved ? "Unsave job" : "Save job"}
+              aria-label={isSaved ? t("jobCardAria.unsave") : t("jobCardAria.save")}
             >
               {isSaved
                 ? <BookmarkCheck className="h-4 w-4 text-primary" />

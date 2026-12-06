@@ -722,7 +722,7 @@ export default function ResumeBuilder() {
                       <FileText className="h-8 w-8 text-primary" />
                     </div>
                     <h3 className="text-heading-3 mb-1.5">
-                      {resumes.length === 0 ? 'Build your first resume' : 'Select a resume'}
+                      {resumes.length === 0 ? t("resumeUi3.buildFirst") : t("resumeUi3.selectOne")}
                     </h3>
                     <p className="text-body text-muted-foreground mb-5">
                       {resumes.length === 0

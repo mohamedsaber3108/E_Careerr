@@ -114,7 +114,7 @@ export default function SwitchesModule() {
                     {isAr ? "الاستثناءات" : "Overrides"}
                   </Button>
                   <Switch
-                    aria-label={`${f.key} main switch`}
+                    aria-label={isAr ? `المفتاح الرئيسي: ${f.key}` : `${f.key} main switch`}
                     checked={f.is_enabled}
                     disabled={toggle.isPending}
                     onCheckedChange={(on) => setConfirm({ flag: f, on })}

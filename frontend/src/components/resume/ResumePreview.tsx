@@ -74,7 +74,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
         {/* Header */}
         <div className={`mb-4 pb-3 border-b-2 ${template === 'creative' ? 'border-primary-hover' : template === 'minimalist' ? 'border-input' : 'border-primary'}`}>
           <h1 className={`text-2xl font-bold ${template === 'creative' ? 'text-primary-hover' : 'text-foreground'}`}>
-            {personal_info.full_name || 'Your Name'}
+            {personal_info.full_name || t("resumePreview2.yourName")}
           </h1>
           <div className="flex flex-wrap gap-3 mt-1.5 text-muted-foreground text-[10px]">
             {personal_info.email && <span>{personal_info.email}</span>}
@@ -113,8 +113,8 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 <div key={exp.id}>
                   <div className="flex justify-between items-baseline">
                     <div>
-                      <span className="font-semibold">{exp.title || 'Position'}</span>
-                      {exp.company && <span className="text-muted-foreground"> at {exp.company}</span>}
+                      <span className="font-semibold">{exp.title || t("resumePreview2.position")}</span>
+                      {exp.company && <span className="text-muted-foreground"> {t("resumePreview2.at")} {exp.company}</span>}
                     </div>
                     <span className="text-muted-foreground text-[10px] whitespace-nowrap ml-2">
                       {formatDate(exp.start_date, false)} — {formatDate(exp.end_date, exp.current)}
@@ -140,14 +140,14 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 <div key={edu.id}>
                   <div className="flex justify-between items-baseline">
                     <div>
-                      <span className="font-semibold">{edu.degree || 'Degree'}</span>
-                      {edu.field && <span className="text-muted-foreground"> in {edu.field}</span>}
+                      <span className="font-semibold">{edu.degree || t("resumePreview2.degree")}</span>
+                      {edu.field && <span className="text-muted-foreground"> {t("resumePreview2.in")} {edu.field}</span>}
                     </div>
                     <span className="text-muted-foreground text-[10px] whitespace-nowrap ml-2">
                       {formatDate(edu.start_date, false)} — {formatDate(edu.end_date, edu.current)}
                     </span>
                   </div>
-                  <p className="text-muted-foreground">{edu.school}{edu.gpa ? ` — GPA: ${edu.gpa}` : ''}</p>
+                  <p className="text-muted-foreground">{edu.school}{edu.gpa ? ` — ${t("resumePreview2.gpa")}: ${edu.gpa}` : ''}</p>
                 </div>
               ))}
             </div>

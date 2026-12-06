@@ -65,13 +65,13 @@ export function LangToggle({ onToggled }: LangToggleProps = {}) {
           size="sm"
           onClick={handleClick}
           className="press-feedback gap-1 text-xs font-medium"
-          aria-label={`Switch language to ${lang === "en" ? "Arabic" : "English"}`}
+          aria-label={lang === "en" ? "Switch language to Arabic" : "التبديل إلى الإنجليزية"}
         >
           <Languages className="h-3.5 w-3.5" />
           {lang === "en" ? "عربي" : "EN"}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{lang === "en" ? "Switch to Arabic" : "Switch to English"}</TooltipContent>
+      <TooltipContent>{lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}</TooltipContent>
     </Tooltip>
   );
 }
