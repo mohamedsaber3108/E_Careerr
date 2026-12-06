@@ -46,6 +46,14 @@ class AgentResponse(BaseModel):
     confidence: float = 1.0
 
 
+async def _run_tool_threaded(name: str, ctx: ToolContext) -> str:
+    """Run a tool that touches the database off the event loop (Django refuses ORM calls inside it)."""
+    from asgiref.sync import sync_to_async
+
+    result = await sync_to_async(TOOL_REGISTRY.execute)(name, ctx)
+    return result.with_trailer()
+
+
 def _ctx_from_deps(deps: PlatformDeps, **args: Any) -> ToolContext:
     return ToolContext(
         user_id=deps.user_id,
@@ -178,7 +186,7 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Search for jobs matching the query. Returns job titles, companies, and links."""
         tool_ctx = _ctx_from_deps(ctx.deps, query=query, location=location, remote=remote, limit=limit)
-        return TOOL_REGISTRY.execute("search_jobs", tool_ctx).with_trailer()
+        return await _run_tool_threaded("search_jobs", tool_ctx)
 
     @agent.tool
     async def analyze_skill_gap(
@@ -188,19 +196,19 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Analyze the user's skill gap against their target roles."""
         tool_ctx = _ctx_from_deps(ctx.deps, job_id=job_id, target_role=target_role)
-        return TOOL_REGISTRY.execute("analyze_skill_gap", tool_ctx).with_trailer()
+        return await _run_tool_threaded("analyze_skill_gap", tool_ctx)
 
     @agent.tool
     async def get_career_profile(ctx: RunContext[PlatformDeps]) -> str:
         """Get the user's career profile summary including skills, experience, and talent score."""
         tool_ctx = _ctx_from_deps(ctx.deps)
-        return TOOL_REGISTRY.execute("get_career_profile", tool_ctx).with_trailer()
+        return await _run_tool_threaded("get_career_profile", tool_ctx)
 
     @agent.tool
     async def get_recommendations(ctx: RunContext[PlatformDeps], limit: int = 5) -> str:
         """Get personalized job recommendations for the user."""
         tool_ctx = _ctx_from_deps(ctx.deps, limit=limit)
-        return TOOL_REGISTRY.execute("get_recommendations", tool_ctx).with_trailer()
+        return await _run_tool_threaded("get_recommendations", tool_ctx)
 
     @agent.tool
     async def prepare_interview(
@@ -211,7 +219,7 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Generate interview preparation material for a specific role."""
         tool_ctx = _ctx_from_deps(ctx.deps, job_title=job_title, company=company, focus=focus)
-        return TOOL_REGISTRY.execute("prepare_interview", tool_ctx).with_trailer()
+        return await _run_tool_threaded("prepare_interview", tool_ctx)
 
     @agent.tool
     async def get_salary_insights(
@@ -221,7 +229,7 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Get salary insights for a specific role and location."""
         tool_ctx = _ctx_from_deps(ctx.deps, job_title=job_title, location=location)
-        return TOOL_REGISTRY.execute("get_salary_insights", tool_ctx).with_trailer()
+        return await _run_tool_threaded("get_salary_insights", tool_ctx)
 
     @agent.tool
     async def get_match_score(
@@ -230,7 +238,7 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Get a detailed match score breakdown between the user's profile and a specific job."""
         tool_ctx = _ctx_from_deps(ctx.deps, job_id=job_id)
-        return TOOL_REGISTRY.execute("get_match_score", tool_ctx).with_trailer()
+        return await _run_tool_threaded("get_match_score", tool_ctx)
 
     @agent.tool
     async def tailor_resume(
@@ -239,7 +247,7 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Tailor the user's resume for a specific job, returning before/after ATS scores and suggestions."""
         tool_ctx = _ctx_from_deps(ctx.deps, job_id=job_id)
-        return TOOL_REGISTRY.execute("tailor_resume", tool_ctx).with_trailer()
+        return await _run_tool_threaded("tailor_resume", tool_ctx)
 
     @agent.tool
     async def find_referral_contacts(
@@ -248,13 +256,13 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Find insider connections at a company — E-Career users and public GitHub contributors."""
         tool_ctx = _ctx_from_deps(ctx.deps, company_id=company_id)
-        return TOOL_REGISTRY.execute("find_referral_contacts", tool_ctx).with_trailer()
+        return await _run_tool_threaded("find_referral_contacts", tool_ctx)
 
     @agent.tool
     async def cv_review(ctx: RunContext[PlatformDeps]) -> str:
         """Review the user's CV and provide improvement suggestions."""
         tool_ctx = _ctx_from_deps(ctx.deps)
-        return TOOL_REGISTRY.execute("cv_review", tool_ctx).with_trailer()
+        return await _run_tool_threaded("cv_review", tool_ctx)
 
     @agent.tool
     async def cover_letter(
@@ -265,13 +273,13 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Generate a cover letter tailored to a specific job."""
         tool_ctx = _ctx_from_deps(ctx.deps, job_id=job_id, job_title=job_title, company_name=company_name)
-        return TOOL_REGISTRY.execute("cover_letter", tool_ctx).with_trailer()
+        return await _run_tool_threaded("cover_letter", tool_ctx)
 
     @agent.tool
     async def linkedin_optimizer(ctx: RunContext[PlatformDeps]) -> str:
         """Give tips to improve the user's LinkedIn profile."""
         tool_ctx = _ctx_from_deps(ctx.deps)
-        return TOOL_REGISTRY.execute("linkedin_optimizer", tool_ctx).with_trailer()
+        return await _run_tool_threaded("linkedin_optimizer", tool_ctx)
 
     @agent.tool
     async def course_advisor(
@@ -280,7 +288,35 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
     ) -> str:
         """Recommend courses to close the user's skill gaps."""
         tool_ctx = _ctx_from_deps(ctx.deps, target_role=target_role)
-        return TOOL_REGISTRY.execute("course_advisor", tool_ctx).with_trailer()
+        return await _run_tool_threaded("course_advisor", tool_ctx)
+
+    @agent.tool
+    async def schedule_interview_practice(
+        ctx: RunContext[PlatformDeps],
+        target_role: str,
+        interview_type: str = "behavioral",
+        difficulty: str = "medium",
+    ) -> str:
+        """Create a mock interview practice session (technical, behavioral, coding, system_design, case_study)."""
+        tool_ctx = _ctx_from_deps(ctx.deps, target_role=target_role, interview_type=interview_type, difficulty=difficulty)
+        return await _run_tool_threaded("schedule_interview_practice", tool_ctx)
+
+    @agent.tool
+    async def set_job_alert(
+        ctx: RunContext[PlatformDeps],
+        keyword: str,
+        work_mode: str = "",
+        frequency: str = "daily",
+    ) -> str:
+        """Create a job alert for a keyword. Frequency: instant, daily or weekly."""
+        tool_ctx = _ctx_from_deps(ctx.deps, keyword=keyword, work_mode=work_mode, frequency=frequency)
+        return await _run_tool_threaded("set_job_alert", tool_ctx)
+
+    @agent.tool
+    async def remember_about_user(ctx: RunContext[PlatformDeps], kind: str, text: str) -> str:
+        """Save a short note the user asked you to remember. kind: goal, advice or progress."""
+        tool_ctx = _ctx_from_deps(ctx.deps, kind=kind, text=text)
+        return await _run_tool_threaded("remember_about_user", tool_ctx)
 
 
 _rashid_agent: Agent[PlatformDeps, str] | None = None

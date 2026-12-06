@@ -15,6 +15,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.payments.entitlements import RequiresMinLevel
+
 from apps.career.models import (
     CareerProfile,
     CareerUserSkill,
@@ -279,7 +281,7 @@ class TalentScoreDetailView(APIView):
 class TalentScoreBreakdownView(APIView):
     """GET dimension breakdown for the current user."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full")]
 
     def get(self, request):
         ts, _ = TalentScore.objects.get_or_create(

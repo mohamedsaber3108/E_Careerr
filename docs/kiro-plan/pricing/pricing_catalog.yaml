@@ -49,6 +49,20 @@ features:
   - {key: employer_branding, type: enum, values: [basic, full]}
   - {key: analytics, type: enum, values: [basic, full, full_export]}
   - {key: api_access, type: bool}
+  # Added by spec 07 catalogue completion: exist in code, were missing here. Labels live in catalogue_labels.NEW_FEATURES.
+  - {key: semantic_search, type: bool}
+  - {key: companies_directory, type: bool}
+  - {key: cover_letters, type: limit, period: month}
+  - {key: resume_builder, type: limit}
+  - {key: ats_score, type: limit, period: month}
+  - {key: career_brain, type: enum, values: [basic, full]}
+  - {key: career_goals, type: bool}
+  - {key: rashid_assistant, type: bool}
+  - {key: notification_center, type: bool}
+  - {key: portfolio_analysis, type: limit, period: month}
+  - {key: billing_checkout, type: bool}
+# Planned (no code surface of their own yet; kept, not unwired): ai_credits (charged by the AI gateway),
+# cv_profiles, featured_jobs, priority_support. See catalogue_labels.PLANNED_NOTES.
 
 # limit: -1 = unlimited, 0 = not included
 plans:
@@ -63,14 +77,14 @@ plans:
     prices:
       - {slug: individual-pro-monthly, interval: month, amount: 9900}
       - {slug: individual-pro-yearly, interval: year, amount: 99000}
-    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: 15, coding_practice: 20, interview_practice_text: 20, profile_visibility_boost: 2, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 60, cv_profiles: 5, cv_tailor: 40, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 800, voice_interviews: 4, job_alerts: daily, salary_insights: full, priority_support: false}
+    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: 15, coding_practice: 20, interview_practice_text: 20, profile_visibility_boost: 2, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 60, cv_profiles: 5, cv_tailor: 40, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 800, voice_interviews: 4, job_alerts: daily, salary_insights: full, priority_support: false, semantic_search: false, companies_directory: false, cover_letters: 0, resume_builder: 0, ats_score: 0, career_goals: false, rashid_assistant: false, notification_center: false, portfolio_analysis: 0}
   individual-plus:
     name: {en: Plus, ar: بلس}
     audience: individual
     prices:
       - {slug: individual-plus-monthly, interval: month, amount: 19900}
       - {slug: individual-plus-yearly, interval: year, amount: 199000}
-    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: -1, coding_practice: -1, interview_practice_text: -1, profile_visibility_boost: 8, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 200, cv_profiles: 20, cv_tailor: 150, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 2500, voice_interviews: 12, job_alerts: instant, salary_insights: full, priority_support: true}
+    features: {saved_jobs: true, applications_tracker: true, browser_extension: true, skills_explorer: full, career_graph: full, talent_score: full, assessments: -1, coding_practice: -1, interview_practice_text: -1, profile_visibility_boost: 8, job_search: true, direct_apply_link: true, native_quick_apply: true, assisted_apply: 200, cv_profiles: 20, cv_tailor: 150, match_score: true, match_explanation: true, daily_picks: true, career_report: full, ai_credits: 2500, voice_interviews: 12, job_alerts: instant, salary_insights: full, priority_support: true, semantic_search: false, companies_directory: false, cover_letters: 0, resume_builder: 0, ats_score: 0, career_goals: false, rashid_assistant: false, notification_center: false, portfolio_analysis: 0}
   employer-free:
     name: {en: Free, ar: مجاني}
     audience: employer

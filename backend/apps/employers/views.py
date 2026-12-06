@@ -2,14 +2,21 @@
 Employer Portal Views
 Phase 3A: Employer self-service portal
 """
+import logging
+
 from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
+from apps.payments import entitlements
+from apps.payments.entitlements import RequiresFeature
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, Sum, Q
+
+_log = logging.getLogger(__name__)
+_INTERNAL_ERROR = "Something went wrong. Please try again."
 
 from .models import EmployerProfile, EmployerTeamMember, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking, TalentDiscovery, TalentPool, TalentPoolCandidate
 from .serializers import (
@@ -499,6 +506,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
             status__in=["draft", "active", "pending_review"]
         ).count()
         check_entitlement(employer.company, "job_posting", active_count)
+        entitlements.check(employer.company, "job_posts_active", current=active_count)
 
         job_post = serializer.save(
             employer=employer,
@@ -882,7 +890,8 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
             return CandidateRankingUpdateSerializer
         return CandidateRankingSerializer
     
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'],
+            permission_classes=[IsAuthenticated, IsVerifiedEmployer, RequiresFeature("ai_ranking", cost=1)])
     def rank(self, request):
         """
         Rank candidates for a job.
@@ -906,7 +915,7 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
         # Get job
         from apps.jobs.models import Job
         try:
-            job = Job.objects.get(id=job_id)
+            job = Job.objects.get(uuid=job_id)
         except Job.DoesNotExist:
             return Response(
                 {'error': 'Job not found'},
@@ -979,6 +988,7 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
             employer=employer, created_at__gte=month_start
         ).count()
         check_entitlement(employer.company, "candidate_search", monthly_count)
+        entitlements.check(employer.company, "candidate_search", current=monthly_count)
 
         user = serializer.validated_data.get('user')
         discoverable = CareerProfile.objects.filter(user=user, is_discoverable=True).exists() if user else False
@@ -1026,6 +1036,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
         # Admin-configurable gate: plan.feature_flags["talent_pool"] == False blocks.
         # No subscription / flag unset => allowed (keeps platform usable).
         check_entitlement(employer.company, "feature", feature="talent_pool")
+        entitlements.check(employer.company, "talent_pools")
         serializer.save(employer=employer)
 
     @action(detail=True, methods=['post'])
@@ -1220,6 +1231,7 @@ class EmployerTeamViewSet(viewsets.ViewSet):
             company=company, is_active=True,
         ).count()
         check_entitlement(company, "seats", current_count=active_seats)
+        entitlements.check(company, "seats", current=active_seats)
 
         from django.contrib.auth import get_user_model
         User = get_user_model()
@@ -1401,9 +1413,10 @@ def insider_connections(request, company_id):
             {'success': False, 'data': None, 'message': 'Company not found', 'errors': None},
             status=status.HTTP_404_NOT_FOUND,
         )
-    except Exception as e:
+    except Exception:
+        _log.exception('%s failed', __name__)
         return Response(
-            {'success': False, 'data': None, 'message': str(e), 'errors': None},
+            {'success': False, 'data': None, 'message': _INTERNAL_ERROR, 'errors': None},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
@@ -1428,7 +1441,7 @@ def quick_apply_prepare(request, job_id):
     from .quick_apply_service import quick_apply_service
 
     try:
-        job = Job.objects.select_related('company').get(id=job_id)
+        job = Job.objects.select_related('company').get(uuid=job_id)
     except Job.DoesNotExist:
         return Response(
             {'success': False, 'data': None, 'message': 'Job not found', 'errors': None},
@@ -1443,9 +1456,10 @@ def quick_apply_prepare(request, job_id):
             'message': 'Application data prepared for review.',
             'errors': None,
         })
-    except Exception as e:
+    except Exception:
+        _log.exception('%s failed', __name__)
         return Response(
-            {'success': False, 'data': None, 'message': str(e), 'errors': None},
+            {'success': False, 'data': None, 'message': _INTERNAL_ERROR, 'errors': None},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
@@ -1462,7 +1476,7 @@ def quick_apply_record(request, job_id):
     from .quick_apply_service import quick_apply_service
 
     try:
-        job = Job.objects.get(id=job_id)
+        job = Job.objects.get(uuid=job_id)
     except Job.DoesNotExist:
         return Response(
             {'success': False, 'data': None, 'message': 'Job not found', 'errors': None},
@@ -1486,8 +1500,9 @@ def quick_apply_record(request, job_id):
             'message': message,
             'errors': None,
         })
-    except Exception as e:
+    except Exception:
+        _log.exception('%s failed', __name__)
         return Response(
-            {'success': False, 'data': None, 'message': str(e), 'errors': None},
+            {'success': False, 'data': None, 'message': _INTERNAL_ERROR, 'errors': None},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )

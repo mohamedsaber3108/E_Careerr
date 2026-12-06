@@ -8,12 +8,13 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 
 from apps.jobs.models import Job
+from apps.payments.entitlements import RequiresFeatures
 from .models import CoverLetter
 from .cover_letter_service import cover_letter_service
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor"))])
 def generate_cover_letter(request, job_id):
     """
     Generate a cover letter for a specific job.

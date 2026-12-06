@@ -1456,6 +1456,10 @@ class AdminCopilotChatView(APIView):
             deps = AdminDeps(
                 admin_id=request.user.id,
                 admin_email=request.user.email,
+                module=str((request.data.get("context") or {}).get("module", ""))[:80]
+                if isinstance(request.data.get("context"), dict) else "",
+                record=str((request.data.get("context") or {}).get("record", ""))[:120]
+                if isinstance(request.data.get("context"), dict) else "",
             )
 
             loop = asyncio.new_event_loop()

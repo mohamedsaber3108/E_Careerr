@@ -37,6 +37,27 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.expire_old_jobs',
         'schedule': crontab(minute=0, hour=3),  # 3 AM daily
     },
+    # Admin AI agent duties (reports only; gated by the admin_agent switch)
+    'admin-agent-daily-scraping-health': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('scraping_health',),
+        'schedule': crontab(minute=15, hour=6),
+    },
+    'admin-agent-daily-broken-links': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('broken_links',),
+        'schedule': crontab(minute=30, hour=6),
+    },
+    'admin-agent-weekly-supply-demand': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('supply_demand',),
+        'schedule': crontab(minute=0, hour=7, day_of_week=1),
+    },
+    'admin-agent-weekly-conversion': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('conversion',),
+        'schedule': crontab(minute=10, hour=7, day_of_week=1),
+    },
+    'admin-agent-weekly-churn-risk': {
+        'task': 'intelligence.admin_agent_duty', 'args': ('churn_risk',),
+        'schedule': crontab(minute=20, hour=7, day_of_week=1),
+    },
     # Email tasks
     'send-job-alerts': {
         'task': 'apps.emails.tasks.send_job_alerts',
@@ -142,10 +163,23 @@ app.conf.beat_schedule = {
         'task': 'apps.interviews.tasks.cleanup_orphaned_voice_interview_audio',
         'schedule': crontab(minute=0, hour='*/1'),  # hourly
     },
+    # Spec 07: mark trials past their end date as expired (no-op while promotions are off).
+    'expire-trials': {
+        'task': 'apps.payments.tasks.expire_trials',
+        'schedule': crontab(hour=1, minute=30),  # 1:30 AM daily
+    },
 }
 
 # Synthetic monitoring (spec 09 req 1.1); tasks also no-op when the flag is off.
 from django.conf import settings as _dj_settings  # noqa: E402
+
+if getattr(_dj_settings, 'MONITORING_SECURITY_SUMMARY_ENABLED', False):
+    app.conf.beat_schedule.update({
+        'monitoring-security-summary': {
+            'task': 'apps.monitoring.tasks.send_security_summary',
+            'schedule': crontab(minute=5, hour='*/6'),
+        },
+    })
 
 if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
     app.conf.beat_schedule.update({
@@ -158,3 +192,20 @@ if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
             'schedule': crontab(hour=6, minute=30),
         },
     })
+
+
+# Scheduled analytics reports (spec 08 task 4); the task also no-ops while the analytics_console switch is off.
+app.conf.beat_schedule.update({
+    'analytics-send-due-reports': {
+        'task': 'apps.analytics.tasks.send_due_reports',
+        'schedule': crontab(minute=15, hour='*/1'),
+    },
+})
+
+# Win-back: continue approved drafts that stopped early (spec 08 task 5); no-op while the winback switch is off.
+app.conf.beat_schedule.update({
+    'analytics-resume-winback-sends': {
+        'task': 'apps.analytics.tasks.resume_winback_sends',
+        'schedule': crontab(minute=40),
+    },
+})

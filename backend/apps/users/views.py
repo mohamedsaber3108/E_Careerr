@@ -10,6 +10,7 @@ from apps.notifications.models import UserNotification
 from apps.users.serializers import SavedJobSerializer, AlertSerializer, NotificationSerializer, ApplicationSerializer
 from apps.employers.models import JobApplication
 from apps.core.pagination import StandardPagination
+from apps.payments.entitlements import RequiresLevel
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,7 @@ class SavedJobDetailView(generics.DestroyAPIView):
 class AlertListView(generics.ListCreateAPIView):
     """GET/POST /api/v1/users/me/alerts/ — List or create job alerts."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RequiresLevel("job_alerts", "frequency", default_on_create="daily")]
     serializer_class = AlertSerializer
     pagination_class = StandardPagination
 
@@ -101,7 +102,7 @@ class AlertListView(generics.ListCreateAPIView):
 class AlertDetailView(generics.RetrieveUpdateDestroyAPIView):
     """GET/PATCH/DELETE /api/v1/users/me/alerts/<uuid>/ — Manage a specific alert."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RequiresLevel("job_alerts", "frequency", default_on_create="daily")]
     serializer_class = AlertSerializer
     lookup_field = "uuid"
 

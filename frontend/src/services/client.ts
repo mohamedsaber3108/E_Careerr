@@ -8,6 +8,43 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000") + "/a
 const TOKEN_KEY = "usam_access";
 const REFRESH_KEY = "usam_refresh";
 
+// Cookie mode (VITE_AUTH_COOKIE_MODE=true, matches the backend AUTH_COOKIE_MODE flag): the tokens live in
+// httpOnly cookies that scripts cannot read. The client only keeps a "signed in" marker and the CSRF
+// token (memory only), and sends credentials with every request. Off by default: localStorage + Bearer.
+const SESSION_KEY = "usam_session";
+let csrfToken: string | null = null;
+
+export function isCookieMode(): boolean {
+  return import.meta.env.VITE_AUTH_COOKIE_MODE === "true";
+}
+
+/** True when the browser probably has a session: a stored token, or the marker in cookie mode. */
+export function hasSession(): boolean {
+  return isCookieMode() ? localStorage.getItem(SESSION_KEY) === "1" : !!getAccessToken();
+}
+
+/** Store the result of a sign-in call (login, register, MFA verify/confirm, refresh). */
+export function storeAuth(data: { access?: string; refresh?: string; csrf?: string }) {
+  if (isCookieMode()) {
+    localStorage.setItem(SESSION_KEY, "1");
+    if (data.csrf) csrfToken = data.csrf;
+  } else if (data.access) {
+    setTokens(data.access, data.refresh ?? "");
+  }
+}
+
+async function ensureCsrf(): Promise<string | null> {
+  if (csrfToken) return csrfToken;
+  try {
+    const res = await fetch(`${API_BASE}/auth/csrf/`, { credentials: "include" });
+    const body = await res.json();
+    csrfToken = body?.data?.csrf ?? null;
+  } catch {
+    csrfToken = null;
+  }
+  return csrfToken;
+}
+
 export function getAccessToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -21,6 +58,8 @@ export function setTokens(access: string, refresh: string) {
 export function clearTokens() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
+  localStorage.removeItem(SESSION_KEY);
+  csrfToken = null;
 }
 
 // ── Fetch wrapper ────────────────────────────────────────────────────────────
@@ -33,6 +72,12 @@ interface RequestOptions {
   formData?: FormData;
   auth?: boolean; // default true
   params?: Record<string, string | number | boolean | undefined>;
+  /** authFetch only: use `path` exactly as given (full URL or site-relative), no API base. */
+  absoluteUrl?: boolean;
+  /** authFetch only: extra request headers and a raw body (string/FormData) sent untouched. */
+  headers?: Record<string, string>;
+  rawBody?: BodyInit;
+  signal?: AbortSignal;
 }
 
 let isRefreshing = false;
@@ -48,7 +93,30 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
   return qs ? `${url}?${qs}` : url;
 }
 
+async function doRefreshCookie(): Promise<string | null> {
+  try {
+    const csrf = await ensureCsrf();
+    const res = await fetch(`${API_BASE}/auth/token/refresh/`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(csrf ? { "X-CSRFToken": csrf } : {}) },
+      body: "{}",
+    });
+    if (!res.ok) {
+      clearTokens();
+      return null;
+    }
+    const data = await res.json();
+    storeAuth({ csrf: data?.data?.csrf });
+    return "cookie";
+  } catch {
+    clearTokens();
+    return null;
+  }
+}
+
 async function doRefresh(): Promise<string | null> {
+  if (isCookieMode()) return doRefreshCookie();
   const refresh = getRefreshToken();
   if (!refresh) return null;
   try {
@@ -85,17 +153,25 @@ async function fetchWithAuth(
   path: string,
   options: RequestOptions
 ): Promise<Response> {
-  const { method = "GET", body, formData, auth = true, params } = options;
+  const { method = "GET", body, formData, auth = true, params, absoluteUrl, headers: extra, rawBody, signal } = options;
 
   const makeRequest = async (token: string | null): Promise<Response> => {
-    const headers: Record<string, string> = {};
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const headers: Record<string, string> = { ...(extra ?? {}) };
+    const cookies = isCookieMode();
+    if (token && !cookies) headers["Authorization"] = `Bearer ${token}`;
     if (body && !formData) headers["Content-Type"] = "application/json";
+    // Cookie mode: unsafe methods carry the CSRF token the server gave at sign-in.
+    if (cookies && method !== "GET") {
+      const csrf = await ensureCsrf();
+      if (csrf) headers["X-CSRFToken"] = csrf;
+    }
 
-    return fetch(buildUrl(path, params), {
+    return fetch(absoluteUrl ? path : buildUrl(path, params), {
       method,
       headers,
-      body: formData ?? (body ? JSON.stringify(body) : undefined),
+      signal,
+      body: rawBody ?? formData ?? (body ? JSON.stringify(body) : undefined),
+      ...(cookies ? { credentials: "include" as const } : {}),
     });
   };
 
@@ -103,7 +179,7 @@ async function fetchWithAuth(
   let res = await makeRequest(token);
 
   // Auto-refresh on 401
-  if (res.status === 401 && auth && getRefreshToken()) {
+  if (res.status === 401 && auth && (isCookieMode() ? hasSession() : getRefreshToken())) {
     if (isRefreshing) {
       // Wait for existing refresh
       const freshToken = await new Promise<string | null>((resolve) => {
@@ -141,6 +217,26 @@ async function fetchWithAuth(
   }
 
   return res;
+}
+
+/**
+ * Raw `fetch` with the shared auth rules (Bearer in header mode; cookies + CSRF header on unsafe methods in
+ * cookie mode; single-flight 401 refresh). Returns the untouched Response, so callers that parse their own
+ * body or read a stream (`res.body.getReader()`) keep working. `url` is used as given.
+ */
+export function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const method = ((init.method ?? "GET").toUpperCase() as Method);
+  const headers: Record<string, string> = {};
+  new Headers(init.headers).forEach((v, k) => {
+    headers[k] = v;
+  });
+  return fetchWithAuth(url, {
+    method,
+    headers,
+    rawBody: (init.body ?? undefined) as BodyInit | undefined,
+    signal: init.signal ?? undefined,
+    absoluteUrl: true,
+  });
 }
 
 async function readErrorCode(res: Response): Promise<string | null> {
@@ -192,6 +288,10 @@ export async function apiRequest<T = unknown>(
   }
 
   if (!res.ok) {
+    // Spec 07: a plan limit or a missing plan feature. The global UpgradePrompt listens for this event.
+    if (res.status === 402 && (data as any)?.errors?.code === "upgrade_required") {
+      window.dispatchEvent(new CustomEvent("entitlement:upgrade", { detail: (data as any).errors }));
+    }
     const message =
       (data as any)?.message ||
       (data as any)?.detail ||

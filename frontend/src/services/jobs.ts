@@ -98,6 +98,13 @@ export interface Job {
   source_url: string | null;
   direct_apply_url?: string;
   can_apply_direct?: boolean;
+  /** Spec 06: the job page v2 switch (server decides; default off). */
+  new_job_page?: boolean;
+  company_open_roles?: number | null;
+  native_quick_apply?: boolean;
+  assisted_apply?: boolean;
+  /** Spec 06 task 2: cached AI summary in the page language; null when none exists yet. */
+  ai_summary?: { text: string; language: string; generated_at: string; is_ai: boolean } | null;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;
   /** O19-8.3: true only when E-Career itself takes the application. */
@@ -158,19 +165,36 @@ export async function fetchJobs(params: FetchJobsParams = {}): Promise<Paginated
   });
 }
 
-export async function fetchJobBySlug(slug: string): Promise<Job> {
-  return apiRequest<Job>(`/jobs/${slug}/`, { auth: false });
+export async function fetchJobBySlug(slug: string, lang?: "en" | "ar"): Promise<Job> {
+  // `lang` picks the language of the cached AI summary (spec 06); the rest of the job is language neutral.
+  return apiRequest<Job>(`/jobs/${slug}/${lang ? `?lang=${lang}` : ""}`, { auth: false });
 }
 
 export async function fetchSimilarJobs(slug: string): Promise<Job[]> {
   return apiRequest<Job[]>(`/jobs/${slug}/similar/`, { auth: false });
 }
 
-export async function logApplyClick(slug: string): Promise<{ source_url: string | null }> {
+export async function logApplyClick(
+  slug: string,
+  channel: "external" | "assisted" = "external",
+): Promise<{ source_url: string | null; click_id?: number | null }> {
   // source_url is the verified employer URL, or null when there is none (O19-8.2).
-  return apiRequest<{ source_url: string | null }>(`/jobs/${slug}/apply/`, {
+  // Sent with the sign-in when there is one, so the server can ask later "Did you finish applying?" (spec 06).
+  return apiRequest<{ source_url: string | null; click_id?: number | null }>(`/jobs/${slug}/apply/`, {
     method: "POST",
-    auth: false,
+    body: { channel },
+  });
+}
+
+/** Spec 06 task 6: the answer to "Did you finish applying?". "Yes" adds the job to the user's applications. */
+export async function answerApplyFollowup(
+  slug: string,
+  clickId: number,
+  finished: boolean,
+): Promise<{ outcome: string; application_recorded: boolean }> {
+  return apiRequest<{ outcome: string; application_recorded: boolean }>(`/jobs/${slug}/apply-followup/`, {
+    method: "POST",
+    body: { click_id: clickId, finished },
   });
 }
 
@@ -254,4 +278,15 @@ export async function submitApplication(slug: string, data: {
     body: { custom_form_responses: data.custom_form_responses },
     auth: true,
   });
+}
+
+/** Spec 06 task 3: jobs grouped by how ready the signed-in user is. `enabled` is false while new_job_page is off. */
+export interface GroupedJobs {
+  enabled: boolean;
+  profile_ready: boolean;
+  groups: Record<"ready" | "one_skill_away" | "next_step", Array<Job & { missing_skills?: string[] }>>;
+}
+
+export async function fetchGroupedJobs(): Promise<GroupedJobs> {
+  return apiRequest<GroupedJobs>("/search/grouped/");
 }

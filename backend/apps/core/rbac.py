@@ -39,6 +39,14 @@ PERMISSIONS: dict[str, str] = {
     "approvals.decide": "Approve or reject requests from other staff",
     "exports.run": "Request controlled data exports",
     "ai.config": "Set the AI provider, models, API key, budgets and the gateway switch",
+    "sources.view": "See the scraper source registry, queue, run history and analytics",
+    "sources.run": "Run one scraper source now",
+    "sources.backfill": "Start a controlled backfill run (step-up)",
+    "sources.stop_all": "Stop all scraping at once (step-up)",
+    "content.publish": "Publish or roll back CMS content (step-up)",
+    "candidates.view": "See candidate profiles, CV status, activity and drop-off flags",
+    "candidates.manage": "Send a support nudge to a candidate",
+    "employers.view": "See company teams, jobs, applicants, usage and quality metrics",
 }
 
 # Arabic labels for the admin UI (spec 01 requirement 2.1).
@@ -68,6 +76,14 @@ PERMISSION_LABELS_AR: dict[str, str] = {
     "approvals.decide": "الموافقة على طلبات الموظفين الآخرين أو رفضها",
     "exports.run": "طلب تصدير بيانات خاضع للرقابة",
     "ai.config": "ضبط مزوّد الذكاء الاصطناعي والنماذج ومفتاح الـAPI والميزانيات ومفتاح البوابة",
+    "sources.view": "عرض سجل مصادر الجمع والطابور وسجل التشغيل والتحليلات",
+    "sources.run": "تشغيل مصدر جمع واحد الآن",
+    "sources.backfill": "بدء تشغيل استدراكي مضبوط (يتطلب تأكيد الهوية)",
+    "sources.stop_all": "إيقاف كل عمليات الجمع فورًا (يتطلب تأكيد الهوية)",
+    "content.publish": "نشر محتوى الموقع أو التراجع عنه (يتطلب تأكيد الهوية)",
+    "candidates.view": "عرض ملفات المرشحين وحالة السيرة الذاتية ونشاطهم ومؤشرات التسرّب",
+    "candidates.manage": "إرسال تذكير دعم إلى مرشح",
+    "employers.view": "عرض فرق الشركات ووظائفها والمتقدمين والاستخدام ومؤشرات الجودة",
 }
 
 _LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage", "ai.config")]
@@ -77,16 +93,16 @@ ROLE_BUNDLES: dict[str, tuple[int, str, list[str]]] = {
     "super_admin": (1, "Super Admin", list(PERMISSIONS)),
     "admin": (2, "Admin", _LEVEL2),
     "job_moderator": (3, "Job Moderator", ["jobs.moderate", "jobs.import", "reports.view"]),
-    "employer_verifier": (3, "Employer Verifier", ["employers.verify", "users.view"]),
+    "employer_verifier": (3, "Employer Verifier", ["employers.verify", "employers.view", "users.view"]),
     "content_reviewer": (3, "Content / Legal Reviewer", ["content.review"]),
-    "source_manager": (4, "Source Manager", ["sources.manage", "system.health"]),
+    "source_manager": (4, "Source Manager", ["sources.manage", "sources.view", "sources.run", "system.health"]),
     "finance_operator": (4, "Finance Operator", ["finance.view", "finance.manage", "finance.refund"]),
-    "support_agent": (4, "Support Agent", ["users.view", "support.tickets"]),
+    "support_agent": (4, "Support Agent", ["users.view", "support.tickets", "candidates.view", "candidates.manage"]),
     "analyst": (4, "Analyst", ["reports.view"]),
     "tech_operator": (4, "Technical Operator", ["system.health", "system.flags", "django_admin.access"]),
     "career_ops_manager": (3, "Career Operations Manager", [
-        "jobs.moderate", "jobs.import", "employers.verify", "sources.manage", "reports.view",
-        "users.view", "system.health", "notifications.manage",
+        "jobs.moderate", "jobs.import", "employers.verify", "sources.manage", "sources.view", "sources.run",
+        "reports.view", "users.view", "system.health", "notifications.manage",
     ]),
     "pricing_manager": (4, "Pricing Manager", ["pricing.manage", "finance.view", "reports.view"]),
     "qa_operator": (4, "QA Operator", ["system.health", "reports.view", "jobs.moderate"]),
@@ -227,6 +243,7 @@ MODULE_PERMISSIONS: dict[str, str] = {
     "apps.core.admin_views": "system.health",
     "apps.core.admin_api_views": "reports.view",
     "apps.jobs.views": "jobs.moderate",
+    "apps.jobs.metrics_views": "reports.view",  # spec 02 task 7: direct-apply metrics
     "apps.skills.views": "jobs.moderate",
 }
 

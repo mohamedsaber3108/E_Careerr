@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { AdminMe } from "@/services/adminPlane";
+import { LEGACY_TAB_MODULES } from "./legacyTabModules";
 
 /**
  * Admin console module registry (spec 01 task 5, rule 12-admin-frontend).
@@ -19,6 +20,8 @@ export interface AdminModuleDef {
   permission: string;
   /** optional global switch key (FeatureFlag.key) */
   flag?: string;
+  /** when true the module stays hidden until the flag row exists AND is on (feature defaults OFF) */
+  flagOffByDefault?: boolean;
   /** a cheap GET that proves the module's backend answers */
   healthPath?: string;
   /** lazy component for the module body */
@@ -42,7 +45,7 @@ export function visibleModules(
   for (const m of defs) {
     if (!me || !me.permissions.includes(m.permission)) {
       hidden.push({ id: m.id, reason: "no_permission" });
-    } else if (m.flag && me.flags[m.flag] === false) {
+    } else if (m.flag && (m.flagOffByDefault ? me.flags[m.flag] !== true : me.flags[m.flag] === false)) {
       hidden.push({ id: m.id, reason: "flag_off" });
     } else if (health[m.id] === "down") {
       hidden.push({ id: m.id, reason: "unhealthy" });
@@ -59,12 +62,25 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/users/?page_size=1", load: () => import("./modules/UsersModule"),
   },
   {
+    id: "companies", labelEn: "Companies", labelAr: "الشركات", permission: "employers.verify",
+    healthPath: "/admin-api/company-verifications/", load: () => import("./modules/CompaniesModule"),
+  },
+  {
+    id: "candidates", labelEn: "Candidates", labelAr: "المرشحون", permission: "candidates.view",
+    flag: "candidate_admin", flagOffByDefault: true, healthPath: "/admin-api/candidates/drop-offs/",
+    load: () => import("./modules/CandidatesModule"),
+  },
+  {
     id: "approvals", labelEn: "Approvals", labelAr: "الموافقات", permission: "approvals.decide",
     healthPath: "/admin-api/approvals/?status=pending", load: () => import("./modules/ApprovalsModule"),
   },
   {
     id: "notifications", labelEn: "Alerts", labelAr: "التنبيهات", permission: "system.health",
     healthPath: "/admin-api/notifications/summary/", load: () => import("./modules/NotificationsModule"),
+  },
+  {
+    id: "system-health", labelEn: "System health", labelAr: "صحة النظام", permission: "system.health",
+    healthPath: "/admin-api/system-health/summary/", load: () => import("./modules/SystemHealthModule"),
   },
   {
     id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
@@ -79,7 +95,32 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/ai-config/", load: () => import("./modules/AiConfigModule"),
   },
   {
+    id: "rashid-kb", labelEn: "Rashid knowledge", labelAr: "معرفة رشيد", permission: "content.review",
+    healthPath: "/rashid/admin/knowledge/", load: () => import("./modules/KnowledgeModule"),
+  },
+  {
+    id: "rashid-rules", labelEn: "Rashid rules", labelAr: "قواعد رشيد", permission: "ai.manage",
+    healthPath: "/rashid/admin/rules/", load: () => import("./modules/RashidRulesModule"),
+  },
+  {
+    id: "pricing", labelEn: "Packages & entitlements", labelAr: "الباقات والصلاحيات", permission: "pricing.manage",
+    healthPath: "/payments/admin/pricing/features/", load: () => import("./modules/PricingModule"),
+  },
+  {
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
   },
+  {
+    id: "analytics", labelEn: "Analytics", labelAr: "التحليلات", permission: "reports.view", flag: "analytics_console",
+    healthPath: "/admin-api/analytics/dictionary/", load: () => import("./modules/AnalyticsModule"),
+  },
+  {
+    id: "sources", labelEn: "Scraping sources", labelAr: "مصادر الجمع", permission: "sources.view",
+    flag: "scraper_control_center", flagOffByDefault: true, healthPath: "/admin-api/scraping/queue/", load: () => import("./modules/SourcesModule"),
+  },
+  {
+    id: "cms", labelEn: "Content (CMS)", labelAr: "إدارة المحتوى", permission: "content.review",
+    flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
+  },
+  ...LEGACY_TAB_MODULES,
 ];

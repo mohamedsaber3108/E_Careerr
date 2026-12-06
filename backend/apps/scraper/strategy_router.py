@@ -67,6 +67,9 @@ STRUCTURED_ATS = {
                 # verified live 2026-10-03 (see ats/breezy.py).
     "pinpoint",   # {slug}.pinpointhq.com/postings.json (shape unconfirmed live)
     "rippling",   # api.rippling.com ATS board jobs (shape unconfirmed live)
+    "freshteam",  # {slug}.freshteam.com/hire/widgets/jobs.json (shape unconfirmed live)
+    "manatal",    # api.manatal.com/open/v3/career-page/{slug}/jobs/ (shape unconfirmed live)
+    "join",       # join.com/api/public/companies/{slug}/jobs (shape unconfirmed live)
 }
 
 

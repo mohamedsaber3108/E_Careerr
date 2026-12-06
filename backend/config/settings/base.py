@@ -152,7 +152,7 @@ SITE_ID = 1
 # ── DRF ─────────────────────────────────────────────────────────────────────
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.cookie_auth.CookieJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -211,6 +211,23 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "AUTH_TOKEN_CLASSES": ("rest_framework_simplejwt.tokens.AccessToken",),
 }
+
+# ── Auth cookies (spec 09 task 3) ────────────────────────────────────────────
+# Off by default: the browser keeps tokens in localStorage and sends a Bearer header, as before.
+# On: login, register and MFA sign-in set the access and refresh tokens as httpOnly cookies and
+# leave them out of the JSON body. Cookie-authenticated unsafe requests also need the Django CSRF
+# token in the X-CSRFToken header. A request with an Authorization header is always accepted.
+AUTH_COOKIE_MODE = config("AUTH_COOKIE_MODE", default=False, cast=bool)
+AUTH_COOKIE_ACCESS = "ecareer_access"
+AUTH_COOKIE_REFRESH = "ecareer_refresh"
+AUTH_COOKIE_SECURE = config("AUTH_COOKIE_SECURE", default=True, cast=bool)
+AUTH_COOKIE_SAMESITE = "Lax"
+AUTH_COOKIE_DOMAIN = config("AUTH_COOKIE_DOMAIN", default="") or None
+# The refresh cookie is only sent to the auth endpoints.
+AUTH_COOKIE_REFRESH_PATH = "/api/v1/auth/"
+if AUTH_COOKIE_MODE:
+    # Lets the Origin check pass for the web app's origin (API on another host or port).
+    CSRF_TRUSTED_ORIGINS = [o for o in config("CORS_ALLOWED_ORIGINS", default="", cast=Csv()) if o.startswith("http")]
 
 # ── django-allauth ────────────────────────────────────────────────────────────
 ACCOUNT_EMAIL_REQUIRED = True
@@ -278,8 +295,24 @@ MONITORING_SYNTHETIC_TIMEOUT = config("MONITORING_SYNTHETIC_TIMEOUT", default=10
 MONITORING_DIRECT_LINK_SAMPLE_SIZE = config("MONITORING_DIRECT_LINK_SAMPLE_SIZE", default=20, cast=int)
 MONITORING_DIRECT_LINK_MIN_ALIVE = config("MONITORING_DIRECT_LINK_MIN_ALIVE", default=0.9, cast=float)
 MONITORING_DIRECT_LINK_HOST_DELAY = config("MONITORING_DIRECT_LINK_HOST_DELAY", default=1.0, cast=float)
+# ── Security summary (spec 09 task 5). One digest, off by default ────────────
+MONITORING_SECURITY_SUMMARY_ENABLED = config("MONITORING_SECURITY_SUMMARY_ENABLED", default=False, cast=bool)
+# Window per run, in hours. The beat runs every 6 hours: keep both equal.
+MONITORING_SECURITY_SUMMARY_HOURS = config("MONITORING_SECURITY_SUMMARY_HOURS", default=6, cast=int)
+MONITORING_SECURITY_FAILED_LOGIN_PER_IP = config("MONITORING_SECURITY_FAILED_LOGIN_PER_IP", default=5, cast=int)
+MONITORING_SECURITY_DENIED_PER_ACTOR = config("MONITORING_SECURITY_DENIED_PER_ACTOR", default=20, cast=int)
+MONITORING_SECURITY_EXPORTS_PER_ACTOR = config("MONITORING_SECURITY_EXPORTS_PER_ACTOR", default=5, cast=int)
 # Host used in tracked email links (open pixel, click redirect). Empty = FRONTEND_URL.
 EMAIL_TRACKING_DOMAIN = config("EMAIL_TRACKING_DOMAIN", default="")
+
+# Win-back (spec 08 task 5). The owner set no limits, so these are defaults. Change them with env values.
+# At most WINBACK_MAX_MESSAGES_PER_USER win-back messages to one user in any WINBACK_CAP_DAYS days.
+WINBACK_MAX_MESSAGES_PER_USER = config("WINBACK_MAX_MESSAGES_PER_USER", default=1, cast=int)
+WINBACK_CAP_DAYS = config("WINBACK_CAP_DAYS", default=30, cast=int)
+# Share of each audience that is never messaged and is used as the comparison group (0 to 0.5).
+WINBACK_HOLDOUT_SHARE = config("WINBACK_HOLDOUT_SHARE", default=0.10, cast=float)
+# Days after approval in which a return counts as a result of the campaign.
+WINBACK_MEASURE_DAYS = config("WINBACK_MEASURE_DAYS", default=14, cast=int)
 
 # ── Payments: Mastercard Gateway (MPGS) Hosted Checkout, ALEXBANK ────────────
 # This site's own merchant id only. Nothing is shared with other USAM sites.

@@ -1,0 +1,62 @@
+# Phase 09 report (final): monitoring, security, voice and release
+
+Base: `origin/development` 7c3a59b. Spec 09 PRs #92, #98, #109, #116, #117, #120 are merged in that base. The PR bodies and CI logs were not available to this work, so "tests" below are the number of test functions in the files each PR added (counted from the files), not CI pass counts. CI pass counts per PR: not measured here.
+
+## Done
+| Task | What exists | PR | Evidence (files) |
+|---|---|---|---|
+| 1 Synthetic monitoring and direct-link sampling | Beat task `run_synthetic_checks` checks the site's own URLs and samples direct apply links (sample size 20, minimum alive share 0.9, per-host delay 1 s); results stored; failures raise one alert. Default OFF. | #98 | `apps/monitoring/synthetic.py`, `tasks.py`, `models.py`, `config/celery.py` |
+| 2 System health panel (GlitchTip part not done) | `/admin-api` system health view and the console **System health** panel. It shows whether the Sentry-compatible DSN is configured; nothing more until a host is chosen. | #117 | `apps/core/admin_api_health.py`, `SystemHealthModule.tsx` |
+| 3 JWT to httpOnly cookies behind a flag | `AUTH_COOKIE_MODE` (default OFF). On: login, register and MFA sign-in set httpOnly access and refresh cookies and leave tokens out of the body; unsafe cookie requests need the CSRF header; websocket auth reads the cookie; a request with an Authorization header is always accepted (dual support). Frontend client supports both modes. #120 moves remaining raw `fetch` calls (Rashid chat, API docs, intelligence dashboard) to the shared client and adds a failed-login audit row. | #109, #120 | `apps/accounts/cookie_auth.py`, `ws_auth.py`, `views.py`, `frontend/src/services/client.ts` |
+| 5 Detection rules, scheduled security summary, runbooks | `send_security_summary` beat task (every 6 h): failed logins per IP, denied actions per actor, exports per actor; one digest alert. Default OFF. Six runbooks. | #117 | `apps/monitoring/security_summary.py`, `docs/runbooks/` (`ai-provider-outage`, `credential-leak`, `gateway-outage`, `scraper-overload`, `security-alerts`, `source-outage`, plus `README.md`) |
+| 6 Voice provider interface and Arabic evaluation (Pipecat not done) | `SpeechToTextProvider` and `TextToSpeechProvider` interfaces; AWS Transcribe and Polly moved behind them with unchanged behaviour as the default; a route naming an unregistered provider fails closed (no fallback to another vendor); WER/CER harness with Arabic normalisation and a five-case set. | #116 | `apps/intelligence/gateway/voice.py`, `voice_eval.py`, `docs/decisions/0004-voice-pipeline.md` |
+| 7 Release checklist and final report | `deploy/RELEASE_CHECKLIST.md` (backup, migrations, build, smoke, 24 h monitoring, report, per-phase table); this report. | #117 | `deploy/RELEASE_CHECKLIST.md` |
+| Related | Torch pinned to the CPU index so the build does not pull the GPU wheels. | #92 | `backend/requirements.txt`, `docs/decisions/0001-torch-cpu-index.md` |
+
+## Not done
+- **Task 4 CI security chain:** not built. The agent cannot edit `.github/workflows/`; chat-3 must edit the workflows. The proposal (bandit, top-level `permissions`, SHA pinning, trivy, osv-scanner, semgrep as report-only, gitleaks blocking) is in `docs/ci/PROPOSED_CI_CHECKS.md`.
+- **Task 2, GlitchTip:** the host and the DSN are not chosen. Owner input.
+- **Task 6, Pipecat and hosted voice:** not added (no `pipecat-ai` dependency, no hosted STT/TTS vendor). The plan and the blocked decisions are in `docs/decisions/0004-voice-pipeline.md`. The Arabic evaluation ran only on a mock provider and five fixture cases; no real recordings and no real STT were measured (WER/CER: not measured).
+- **Task 3, switch-on:** `AUTH_COOKIE_MODE` is OFF. It needs the owner's domain and CORS confirmation first (`AUTH_COOKIE_DOMAIN`, `AUTH_COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS`).
+- Nothing in this phase has been switched on in production.
+
+## Migrations (all additive)
+| App | Number | Name | PR |
+|---|---|---|---|
+| monitoring | 0003 | `synthetic_check_result` | #98 |
+#92, #109, #116, #117, #120: none. `makemigrations --check --dry-run` was not run for this report (docs only).
+
+## Flags and settings (all default OFF unless noted)
+`MONITORING_SYNTHETIC_ENABLED`, `MONITORING_SYNTHETIC_TIMEOUT` (10), `MONITORING_DIRECT_LINK_SAMPLE_SIZE` (20), `MONITORING_DIRECT_LINK_MIN_ALIVE` (0.9), `MONITORING_DIRECT_LINK_HOST_DELAY` (1.0), `MONITORING_SECURITY_SUMMARY_ENABLED`, `MONITORING_SECURITY_SUMMARY_HOURS` (6, keep equal to the beat interval), `MONITORING_SECURITY_FAILED_LOGIN_PER_IP` (5), `MONITORING_SECURITY_DENIED_PER_ACTOR` (20), `MONITORING_SECURITY_EXPORTS_PER_ACTOR` (5), `AUTH_COOKIE_MODE`, `AUTH_COOKIE_SECURE` (default True), `AUTH_COOKIE_DOMAIN`, `SENTRY_DSN` (empty).
+
+## Tests
+Test functions added, counted from the files (CI pass counts: not measured):
+| PR | File | Test functions |
+|---|---|---|
+| #98 | `apps/monitoring/tests_synthetic.py` | 7 |
+| #109 | `apps/accounts/tests/test_auth_cookies.py` | 17 |
+| #109 frontend | `client-cookie-mode.test.ts`, `use-auth.test.tsx` | not counted |
+| #116 | `apps/interviews/tests/test_voice_provider.py` | 7 |
+| #117 | `apps/monitoring/tests_security_summary.py`, `apps/core/tests_admin_system_health.py` | 11 + 4 |
+| #117 frontend | `SystemHealthModule.test.tsx` | not counted |
+| #120 | `apps/accounts/tests/test_login_failed_audit.py` | 3 |
+| #120 frontend | `auth-fetch-moved-calls.test.tsx`, `ApiDocs.test.tsx` | not counted |
+Whole-suite number last recorded in `audit/PHASE_02_REPORT.md` (from `audit/PROGRESS.md`): pytest 4086 passed, 0 failed, 6 skipped, 15 deselected at 0136431. Not re-measured at 7c3a59b.
+
+## How to verify
+1. Open `/admin/console` > System health with a staff account: the panel loads and is not red; the error-tracking line says the DSN is configured or not.
+2. Turn on `MONITORING_SYNTHETIC_ENABLED` in staging; after one run read the recorded result. Force one failing check: ONE alert appears, not many.
+3. Turn on `MONITORING_SECURITY_SUMMARY_ENABLED`; after the first 6-hour run read the summary alert text.
+4. In staging only, set `AUTH_COOKIE_MODE=true` with the real domain and CORS origins: log in, check the two `HttpOnly` cookies in the browser and that no token is in the response body or `localStorage`; a write request without the CSRF header is refused; a request with a Bearer header still works; the Rashid websocket connects.
+5. Voice: run the Arabic evaluation tests (`apps/interviews/tests/test_voice_provider.py`); an interview with the default route still uses AWS.
+6. Use `deploy/RELEASE_CHECKLIST.md` for each release; the phase 09 row lists its smoke checks.
+
+## Roll back
+Switch the flags off (env change and restart). Migration monitoring 0003 adds one table; the old code runs on the new schema. `AUTH_COOKIE_MODE=false` returns to Bearer-token mode immediately; users already holding cookies simply log in again. Voice: the default route is AWS, so removing a route in the admin returns to the old behaviour. Full rollback: `deploy/RELEASE_CHECKLIST.md` ("Rollback in one line") and `deploy/DEPLOY_RUNBOOK.md` section 6.
+
+## Owner decisions needed
+1. Error tracking: choose the GlitchTip host (or another Sentry-compatible one) and provide the DSN.
+2. Voice: approve or refuse the `pipecat-ai` dependency, any hosted voice vendor, a voice budget cap, and consented Arabic sample recordings (see `docs/decisions/0004-voice-pipeline.md`).
+3. Cookie mode: confirm the production domain and CORS origins, then approve switching `AUTH_COOKIE_MODE` on.
+4. CI chain (task 4): ask chat-3 to add the jobs from `docs/ci/PROPOSED_CI_CHECKS.md`; confirm scanners start report-only.
+5. Triage of the 24 npm audit findings (row in `docs/closeout/REMAINING.md`) before scanners turn blocking.

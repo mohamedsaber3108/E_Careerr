@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { usePageMeta } from "@/hooks/use-seo";
-import { getAccessToken } from "@/services/client";
+import { authFetch } from "@/services/client";
 
 const API_ORIGIN = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -24,8 +24,8 @@ export default function ApiDocs() {
     (async () => {
       let spec: unknown;
       try {
-        const res = await fetch(`${API_ORIGIN}/api/schema/?format=json`, {
-          headers: { Authorization: `Bearer ${getAccessToken() ?? ""}`, Accept: "application/json" },
+        const res = await authFetch(`${API_ORIGIN}/api/schema/?format=json`, {
+          headers: { Accept: "application/json" },
         });
         if (res.status === 401 || res.status === 403) {
           if (!cancelled) setState("denied");

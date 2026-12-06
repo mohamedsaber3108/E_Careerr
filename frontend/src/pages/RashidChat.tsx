@@ -10,10 +10,11 @@ import { Layout } from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { getAccessToken } from '@/services/client';
+import { authFetch } from '@/services/client';
 import { cn } from '@/lib/utils';
 import ToolSelector from '@/components/rashid/ToolSelector';
 import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
+import { MemoryPanel } from '@/components/rashid/MemoryPanel';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -217,9 +218,8 @@ export default function RashidChat() {
      if (!useWebSocket && conversationId && connectionStatus === 'rest') {
        const fetchMessages = async () => {
          try {
-           const response = await fetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/messages/`, {
+           const response = await authFetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/messages/`, {
              headers: {
-               Authorization: `Bearer ${getAccessToken()}`,
              },
            });
            if (response.ok) {
@@ -249,11 +249,10 @@ export default function RashidChat() {
 
    const fetchConversations = async () => {
      try {
-       const response = await fetch(
+       const response = await authFetch(
          `${API_BASE_URL}/rashid/conversations/`,
          {
            headers: {
-             Authorization: `Bearer ${getAccessToken()}`,
            },
          }
        );
@@ -277,13 +276,12 @@ export default function RashidChat() {
 
    const startNewConversation = async (mode: string = 'general') => {
      try {
-       const response = await fetch(
+       const response = await authFetch(
          `${API_BASE_URL}/rashid/conversations/`,
          {
            method: 'POST',
            headers: {
              'Content-Type': 'application/json',
-             Authorization: `Bearer ${getAccessToken()}`,
            },
            body: JSON.stringify({ mode }),
          }
@@ -337,11 +335,10 @@ export default function RashidChat() {
        ]);
        setRestProcessing(true);
 
-       fetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/send_message/`, {
+       authFetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/send_message/`, {
          method: 'POST',
          headers: {
            'Content-Type': 'application/json',
-           Authorization: `Bearer ${getAccessToken()}`,
          },
          body: JSON.stringify({ message }),
        })
@@ -375,12 +372,11 @@ export default function RashidChat() {
 
   const deleteConversation = async (id: string) => {
     try {
-      await fetch(
+      await authFetch(
         `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/rashid/conversations/${id}/`,
         {
           method: 'DELETE',
           headers: {
-            Authorization: `Bearer ${getAccessToken()}`,
           },
         }
       );
@@ -428,11 +424,10 @@ export default function RashidChat() {
        ]);
        setRestProcessing(true);
 
-       fetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/send_message/`, {
+       authFetch(`${API_BASE_URL}/rashid/conversations/${conversationId}/send_message/`, {
          method: 'POST',
          headers: {
            'Content-Type': 'application/json',
-           Authorization: `Bearer ${getAccessToken()}`,
          },
          body: JSON.stringify({ message: `Use tool: ${toolName}` }),
        })
@@ -514,6 +509,8 @@ export default function RashidChat() {
               )}
             </div>
           </div>
+
+          <MemoryPanel />
 
           {/* Conversations List */}
           <div className="flex-1 overflow-y-auto p-2">

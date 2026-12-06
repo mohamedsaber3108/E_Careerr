@@ -161,3 +161,22 @@ def test_list_and_similar_hide_raw_source_url(company):
     c.force_authenticate(user=mgr)
     rows = c.get("/api/v1/jobs/?page_size=10").json()["data"]["results"]
     assert all(r["source_url"] for r in rows)
+
+
+def test_native_quick_apply_kill_switch_refuses_with_no_row(candidate_client, company, employer):
+    """Spec 06 task 4: the free Quick Apply can be switched off in the admin; it is on when no flag row exists."""
+    from apps.core.flags import clear_cache
+    from apps.core.models import FeatureFlag
+
+    job = make_job(company, "killswitch-op")
+    make_posting(employer, company, job, "published")
+    FeatureFlag.objects.update_or_create(key="native_quick_apply", defaults={"label": "Quick Apply", "is_enabled": False})
+    clear_cache("native_quick_apply")
+    resp = submit(candidate_client, job)
+    assert resp.status_code == 403
+    assert JobApplication.objects.filter(job=job).count() == 0
+    body = candidate_client.get(f"/api/v1/jobs/{job.slug}/").json()
+    assert (body.get("data", body))["native_quick_apply"] is False
+    FeatureFlag.objects.filter(key="native_quick_apply").update(is_enabled=True)
+    clear_cache("native_quick_apply")
+    assert submit(candidate_client, job).status_code == 201

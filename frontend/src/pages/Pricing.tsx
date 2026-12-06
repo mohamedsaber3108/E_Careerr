@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { getPublicPlans, type Plan } from "@/services/pricing";
+import { getCatalogue } from "@/services/catalogue";
+import { CataloguePlanCard } from "@/components/pricing/CataloguePlanCard";
 
 // C-50 (CAR-011): the quote request opens the contact form on that topic.
 export const QUOTE_LINK = "/contact?topic=quote";
@@ -78,6 +80,36 @@ export default function Pricing() {
     queryKey: ["public-plans"],
     queryFn: getPublicPlans,
   });
+
+  // Spec 07 task 12: once the owner makes catalogue plans public, they are the only thing shown.
+  // Until then the page keeps its current content, so plan visibility does not change by itself.
+  const catalogue = useQuery({ queryKey: ["public-catalogue"], queryFn: () => getCatalogue(), retry: false });
+  if (catalogue.data && catalogue.data.length > 0) {
+    return (
+      <Layout>
+        <div className="container py-12">
+          <PageHeader title={isAr ? "الأسعار والباقات" : "Pricing & Plans"} subtitle="" />
+          {(["individual", "employer"] as const).map((aud) => {
+            const list = catalogue.data.filter((p) => p.audience === aud);
+            if (list.length === 0) return null;
+            return (
+              <section key={aud} aria-labelledby={`aud-${aud}`} className="mt-8">
+                <h2 id={`aud-${aud}`} className="text-heading-2 mb-4">
+                  {aud === "individual" ? (isAr ? "للباحثين عن عمل" : "For job seekers") : (isAr ? "لأصحاب العمل" : "For employers")}
+                </h2>
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {list.map((p) => (
+                    <CataloguePlanCard key={p.slug} plan={p} quoteTo={QUOTE_LINK}
+                      buyTo={aud === "employer" ? "/app/employer/billing" : "/app/billing"} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
