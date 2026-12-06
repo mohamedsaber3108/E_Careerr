@@ -28,6 +28,14 @@ from .models import Package, PlanPrice, Subscription
 log = logging.getLogger(__name__)
 
 
+def live_prices(prices, now=None):
+    """Only approved and currently effective versions: switched on, started, not ended. A scheduled price is not."""
+    from django.db.models import Q
+
+    now = now or timezone.now()
+    return prices.filter(is_active=True, valid_from__lte=now).filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+
+
 def activate_price(price_id: int, now=None) -> dict:
     """Switch one approved price version on and the previous one off. Caller holds the transaction."""
     now = now or timezone.now()
@@ -38,6 +46,9 @@ def activate_price(price_id: int, now=None) -> dict:
     price.save()
     if price.package_id:  # the SKU checkout sells
         Package.objects.filter(pk=price.package_id).update(price_amount=price.amount)
+    from . import catalogue_cache
+
+    catalogue_cache.invalidate()  # the queryset updates above send no signal
     return {"price": price.pk, "plan": price.plan.slug, "interval": price.interval, "amount": price.amount}
 
 
@@ -48,6 +59,9 @@ def approve_price(price_id: int, now=None) -> dict:
     if price.valid_from > now:
         price.approved_at = now
         price.save(update_fields=["approved_at", "updated_at"])
+        from . import catalogue_cache
+
+        catalogue_cache.invalidate()
         return {"price": price.pk, "scheduled_for": price.valid_from.isoformat()}
     price.approved_at = now
     price.save(update_fields=["approved_at", "updated_at"])

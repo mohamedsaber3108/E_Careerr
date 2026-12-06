@@ -276,12 +276,16 @@ def upgrade_options(subject: Subject, key: str, current) -> list[dict]:
         return []
     audience = "employer" if subject.type == "company" else "individual"
     out = []
+    from .catalogue_suggested import SUGGESTED_SOURCE
+    from .price_schedule import live_prices
+
     for pf in (PlanFeature.objects.filter(plan__audience=audience, plan__is_public=True, plan__is_active=True,
-                                          feature=feature).select_related("plan").order_by("plan__sort")):
+                                          feature=feature).exclude(source=SUGGESTED_SOURCE)
+               .select_related("plan").order_by("plan__sort")):
         better = _is_better(feature, pf.value_json, current)
         if better:
             prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
-                      for p in pf.plan.prices.filter(is_active=True)]
+                      for p in live_prices(pf.plan.prices.all())]
             out.append({"plan": pf.plan.slug, "audience": audience, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
                         "value": pf.value_json, "prices": prices})
     return out
@@ -459,13 +463,23 @@ def hold(subject):
         yield
 
 
-def snapshot(subject) -> dict:
-    """Every active feature as the subject sees it: value, usage, and where the value came from."""
+def snapshot(subject, hide_unapproved: bool = False) -> dict:
+    """Every active feature as the subject sees it: value, usage, and where the value came from.
+
+    `hide_unapproved` (for a customer's own view) leaves out features whose plan value is still a suggestion
+    nobody has approved. Staff see everything.
+    """
     subject = subject_of(subject)
     plan = plan_for(subject)
     rows = []
+    hidden = set()
+    if hide_unapproved and isinstance(plan, Plan):
+        from .catalogue_suggested import SUGGESTED_SOURCE
+        hidden = set(PlanFeature.objects.filter(plan=plan, source=SUGGESTED_SOURCE).values_list("feature__key", flat=True))
     for f in Feature.objects.filter(is_active=True).order_by("key"):
         r = resolve(subject, f.key)
+        if f.key in hidden and r.source == plan.slug:
+            continue
         rows.append({"key": f.key, "type": f.type, "period": f.period, "label_en": f.label_en,
                      "label_ar": f.label_ar, "value": r.value, "source": r.source,
                      "used": used(subject, f.key) if f.period != "none" else None,

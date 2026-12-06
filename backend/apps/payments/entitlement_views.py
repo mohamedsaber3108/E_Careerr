@@ -10,5 +10,5 @@ class MyEntitlementsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        snapshots = [ent.snapshot(s) for s in ent.subjects_for_user(request.user)]
+        snapshots = [ent.snapshot(s, hide_unapproved=True) for s in ent.subjects_for_user(request.user)]
         return Response({"success": True, "data": {"subjects": snapshots}, "message": "", "errors": None})

@@ -73,8 +73,9 @@ def test_a_dated_price_waits_for_the_date_and_the_old_price_applies_until_then(w
     assert price_schedule.activate_due(now=when - timedelta(minutes=1)) == 0
     assert PlanPrice.objects.get(pk=price.pk).is_active is False
     # on the date it goes live, once
-    assert price_schedule.activate_due(now=when + timedelta(minutes=1)) == 1
-    assert price_schedule.activate_due(now=when + timedelta(minutes=2)) == 0
+    PlanPrice.objects.filter(pk=price.pk).update(valid_from=timezone.now() - timedelta(minutes=1))  # the date arrives
+    assert price_schedule.activate_due() == 1
+    assert price_schedule.activate_due() == 0
     price.refresh_from_db()
     world["old"].refresh_from_db()
     assert price.is_active and not world["old"].is_active and world["old"].valid_to is not None

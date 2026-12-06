@@ -1,8 +1,12 @@
 """Spec 07 task 12: the public pricing page reads this, and nothing else, for plans, features and prices."""
+import hashlib
+import json
+
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import catalogue_cache
 from .catalogue_suggested import VAT_DEFAULT
 from .models import Bundle, Feature, Package, Plan, PricingSetting
 
@@ -35,50 +39,96 @@ def _included(value) -> bool:
     return value not in (None, False, 0, "")
 
 
-class PublicCatalogueView(APIView):
-    """GET ?audience=individual|employer. Only public, active, non-custom plans and only approved (active) prices.
+PUBLIC_CACHE = "public, max-age=60"
+SIGNED_IN_CACHE = "private, no-store"
 
-    A plan the owner has not made public does not appear, and a plan with no approved price is listed
-    without one (the page then asks for a quote). Nothing here sets or changes a price or who can see a plan.
+
+def _signed_in(request) -> bool:
+    """A request that carries credentials. The body is the same for everyone, but it is not stored by shared caches."""
+    from django.conf import settings
+
+    if request.META.get("HTTP_AUTHORIZATION"):
+        return True
+    names = (getattr(settings, "AUTH_COOKIE_ACCESS", "ecareer_access"), getattr(settings, "AUTH_COOKIE_REFRESH", "ecareer_refresh"),
+             getattr(settings, "SESSION_COOKIE_NAME", "sessionid"))
+    return any(n in request.COOKIES for n in names)
+
+
+def build(audience: str | None) -> dict:
+    """The public catalogue for one audience filter. Reads only what an owner has approved and made live:
+    public plans, their approved values, and prices that are switched on and have started."""
+    from .catalogue_suggested import SUGGESTED_SOURCE
+    from .price_schedule import live_prices
+
+    plans = Plan.objects.filter(is_public=True, is_active=True, is_custom=False, company__isnull=True)
+    if audience in ("individual", "employer"):
+        plans = plans.filter(audience=audience)
+    out = []
+    for plan in plans.prefetch_related("plan_features__feature").order_by("audience", "sort", "slug"):
+        features = [
+            {"key": pf.feature.key, "type": pf.feature.type, "period": pf.feature.period,
+             "label_en": pf.feature.label_en, "label_ar": pf.feature.label_ar, "value": pf.value_json}
+            for pf in plan.plan_features.all()
+            if pf.feature.is_active and _included(pf.value_json) and pf.source != SUGGESTED_SOURCE
+        ]
+        features.sort(key=lambda f: f["key"])
+        prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
+                  for p in live_prices(plan.prices.all())]
+        out.append({"slug": plan.slug, "name_en": plan.name_en, "name_ar": plan.name_ar,
+                    "audience": plan.audience, "features": features, "prices": prices})
+    addons = []
+    qs = Package.objects.filter(is_active=True, addon_spec__isnull=False).select_related("addon_spec")
+    if audience in ("individual", "employer"):
+        qs = qs.filter(audience=audience)
+    feats = _labels({k for p in qs for k in p.addon_spec.grants_json})
+    for p in qs.order_by("audience", "slug"):
+        addons.append({"slug": p.slug, "name_en": p.name, "name_ar": p.addon_spec.name_ar,
+                       "audience": p.audience, "amount": p.price_amount, "currency": p.currency,
+                       "duration_days": p.addon_spec.duration_days,
+                       "grants": [{"key": k, "amount": v, "label_en": feats[k].label_en if k in feats else k,
+                                   "label_ar": feats[k].label_ar if k in feats else ""}
+                                  for k, v in p.addon_spec.grants_json.items()]})
+    bundles = [{"slug": b.slug, "name_en": b.name_en, "name_ar": b.name_ar, "amount": b.price_amount,
+                "currency": b.currency,
+                "items": [{"package": i.package.slug, "name_en": i.package.name, "quantity": i.quantity}
+                          for i in b.items.select_related("package")]}
+               for b in Bundle.objects.filter(is_active=True).order_by("slug")]
+    return {"plans": out, "vat": _vat(), "addons": addons, "bundles": bundles}
+
+
+class PublicCatalogueView(APIView):
+    """GET ?audience=individual|employer. Only public, active, non-custom plans, their approved values, and prices
+    that are approved, switched on and already in effect.
+
+    A plan the owner has not made public does not appear, a plan with no live price is listed without one (the page
+    then asks for a quote), a scheduled future price is invisible until its date, and a suggested value nobody has
+    approved is left out. The body holds no user data, so it is cached for 60 seconds (cleared when a price or plan
+    changes). An anonymous request gets an ETag and `Cache-Control: public, max-age=60`; one that carries
+    credentials gets `private, no-store` and no ETag.
     """
 
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def get(self, request):
-        plans = Plan.objects.filter(is_public=True, is_active=True, is_custom=False, company__isnull=True)
         audience = request.query_params.get("audience")
-        if audience in ("individual", "employer"):
-            plans = plans.filter(audience=audience)
-        out = []
-        for plan in plans.prefetch_related("plan_features__feature", "prices").order_by("audience", "sort", "slug"):
-            features = [
-                {"key": pf.feature.key, "type": pf.feature.type, "period": pf.feature.period,
-                 "label_en": pf.feature.label_en, "label_ar": pf.feature.label_ar, "value": pf.value_json}
-                for pf in plan.plan_features.all() if pf.feature.is_active and _included(pf.value_json)
-            ]
-            features.sort(key=lambda f: f["key"])
-            prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
-                      for p in plan.prices.all() if p.is_active]
-            out.append({"slug": plan.slug, "name_en": plan.name_en, "name_ar": plan.name_ar,
-                        "audience": plan.audience, "features": features, "prices": prices})
-        addons = []
-        qs = Package.objects.filter(is_active=True, addon_spec__isnull=False).select_related("addon_spec")
-        if audience in ("individual", "employer"):
-            qs = qs.filter(audience=audience)
-        feats = _labels({k for p in qs for k in p.addon_spec.grants_json})
-        for p in qs.order_by("audience", "slug"):
-            addons.append({"slug": p.slug, "name_en": p.name, "name_ar": p.addon_spec.name_ar,
-                           "audience": p.audience, "amount": p.price_amount, "currency": p.currency,
-                           "duration_days": p.addon_spec.duration_days,
-                           "grants": [{"key": k, "amount": v, "label_en": feats[k].label_en if k in feats else k,
-                                       "label_ar": feats[k].label_ar if k in feats else ""}
-                                      for k, v in p.addon_spec.grants_json.items()]})
-        bundles = [{"slug": b.slug, "name_en": b.name_en, "name_ar": b.name_ar, "amount": b.price_amount,
-                    "currency": b.currency,
-                    "items": [{"package": i.package.slug, "name_en": i.package.name, "quantity": i.quantity}
-                              for i in b.items.select_related("package")]}
-                   for b in Bundle.objects.filter(is_active=True).order_by("slug")]
-        return Response({"success": True, "data": {"plans": out, "vat": _vat(), "addons": addons,
-                                                   "bundles": bundles,
-                                                   "purchase": {"addons": purchase_open()}}, "message": "", "errors": None})
+        audience = audience if audience in ("individual", "employer") else None
+        data = catalogue_cache.get(audience)
+        if data is None:
+            data = build(audience)
+            catalogue_cache.put(audience, data)
+        body = {"success": True, "data": {**data, "purchase": {"addons": purchase_open()}}, "message": "", "errors": None}
+        signed_in = _signed_in(request)
+        etag = None
+        if not signed_in:
+            etag = '"' + hashlib.md5(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest() + '"'
+            if request.META.get("HTTP_IF_NONE_MATCH") == etag:
+                resp = Response(status=304)
+                resp["ETag"], resp["Cache-Control"], resp["Vary"] = etag, PUBLIC_CACHE, "Authorization, Cookie"
+                return resp
+        resp = Response(body)
+        resp["Cache-Control"] = SIGNED_IN_CACHE if signed_in else PUBLIC_CACHE
+        resp["Vary"] = "Authorization, Cookie"
+        if etag:
+            resp["ETag"] = etag
+        return resp

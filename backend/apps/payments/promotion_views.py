@@ -84,7 +84,7 @@ class TrialStartView(APIView):
 
 def _verification_row(v: StudentVerification) -> dict:
     return {"status": v.status, "institution": v.institution, "has_evidence": v.evidence_ref.startswith("upload:"),
-            "expires_at": v.expires_at.isoformat() if v.expires_at else None, "note": v.decision_note,
+            "expires_at": v.expires_at.isoformat() if v.expires_at else None,
             "created_at": v.created_at.isoformat()}
 
 

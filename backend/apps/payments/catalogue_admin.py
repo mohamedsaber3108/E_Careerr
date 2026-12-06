@@ -60,8 +60,13 @@ def _execute_activate(req) -> dict:
     model, uuid = req.payload["model"], req.payload["uuid"]
     if model == "addon":
         Package.objects.filter(uuid=uuid, addon_spec__isnull=False).update(is_active=True)
+        # an older seed wrote an internal note here; it must not reach the public list
+        Package.objects.filter(uuid=uuid, description__startswith="Add-on. Suggested price").update(description="")
     else:
         Bundle.objects.filter(uuid=uuid).update(is_active=True)
+    from . import catalogue_cache
+
+    catalogue_cache.invalidate()  # queryset updates send no signal
     return {"model": model, "uuid": uuid}
 
 

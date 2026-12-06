@@ -25,7 +25,7 @@ from apps.core import approvals, rbac
 from apps.core.models import FeatureFlag
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
-from . import catalogue_switches, entitlements as ent, price_schedule
+from . import catalogue_cache, catalogue_switches, entitlements as ent, price_schedule
 from .catalogue_suggested import ADMIN_SOURCE, SUGGESTED_SOURCE
 from .models import (Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
@@ -331,6 +331,7 @@ class PlanApproveSuggestedView(APIView):
                     return _fail("There are no suggested values on this plan.", "nothing_to_approve",
                                  status.HTTP_409_CONFLICT)
                 cells.update(source=ADMIN_SOURCE)
+                catalogue_cache.invalidate()  # a queryset update sends no signal
                 plan.admin_edited = True
                 plan.save(update_fields=["admin_edited", "updated_at"])
                 _audited(request=request, action="pricing.matrix.approve_suggested", target=f"plan:{plan.slug}",
