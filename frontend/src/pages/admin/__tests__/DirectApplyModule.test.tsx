@@ -29,6 +29,10 @@ describe("DirectApplyModule", () => {
     mocks.getApplyLinkPolicy.mockResolvedValue({
       unverified_policy: "label", resolver_threshold: 0.85, require_fresh_check_hours: 0,
       last_reverify: { at: "2026-12-06T10:00:00Z", summary: { checked: 9, ok: 7, failed_once: 1, demoted: 1, errors: 0 } },
+      reverify_runs: [
+        { started_at: "2026-12-06T10:00:00Z", checked: 9, ok: 7, failed_once: 1, demoted: 1, errors: 2, duration_seconds: 41.5, stopped_by: "time_budget" },
+        { started_at: "2026-12-06T09:00:00Z", checked: 3, ok: 3, failed_once: 0, demoted: 0, errors: 0, duration_seconds: 5, stopped_by: "done" },
+      ],
     });
     mocks.getDirectApplyMetrics.mockResolvedValue({
       total_visible: 40, verified_direct: 30, verified_percent: 75, missing_direct_url: 5, unverified_direct_url: 5,
@@ -47,6 +51,24 @@ describe("DirectApplyModule", () => {
     expect(screen.getByText(/Checked 9, ok 7, failed once 1, demoted 1/)).toBeTruthy();
     expect(await screen.findByText("75%")).toBeTruthy();
     expect(screen.getByText("Greenhouse")).toBeTruthy();
+  });
+
+  it("shows one metric row per re-verification run, with why each ended", async () => {
+    wrap();
+    const table = await screen.findByTestId("reverify-runs");
+    expect(table.textContent).toMatch(/Recent re-verification runs/);
+    expect(table.textContent).toMatch(/41\.5 s/);
+    expect(table.textContent).toMatch(/Time budget used up/);
+    expect(table.textContent).toMatch(/Nothing left due/);
+    expect(table.querySelectorAll("tbody tr").length).toBe(2);
+  });
+
+  it("shows the run rows in Arabic", async () => {
+    mocks.lang = "ar";
+    wrap();
+    const table = await screen.findByTestId("reverify-runs");
+    expect(table.textContent).toMatch(/آخر عمليات إعادة التحقق/);
+    expect(table.textContent).toMatch(/انتهت ميزانية الوقت/);
   });
 
   it("saves only after a reason is given", async () => {

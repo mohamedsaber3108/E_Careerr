@@ -41,6 +41,7 @@ export default function DirectApplyModule() {
   const valid = th >= 0.5 && th <= 1 && Number.isInteger(hrs) && hrs >= 0 && hrs <= 720;
   const m = metrics.data;
   const last = policy.data?.last_reverify;
+  const runs = policy.data?.reverify_runs ?? [];
 
   return (
     <section aria-labelledby="da-h" className="space-y-6">
@@ -81,6 +82,30 @@ export default function DirectApplyModule() {
             {last ? `${when(last.at)}: ${t("runStats", last.summary)}` : t("never")}
           </p>
         </div>
+        {runs.length > 0 && (
+          <div className="rounded-lg border p-4" data-testid="reverify-runs">
+            <table className="w-full text-sm">
+              <caption className="text-start font-medium">{t("runsTitle")}</caption>
+              <thead>
+                <tr className="text-start text-muted-foreground">
+                  <th className="text-start">{t("runWhen")}</th><th className="text-start">{t("runChecked")}</th>
+                  <th className="text-start">{t("runOk")}</th><th className="text-start">{t("runDemoted")}</th>
+                  <th className="text-start">{t("runErrors")}</th><th className="text-start">{t("runDuration")}</th>
+                  <th className="text-start">{t("runStopped")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((r, i) => (
+                  <tr key={r.started_at ?? i}>
+                    <td>{when(r.started_at)}</td><td>{r.checked}</td><td>{r.ok}</td><td>{r.demoted}</td>
+                    <td>{r.errors}</td><td>{r.duration_seconds ?? "—"} s</td>
+                    <td>{t(`stopped_${r.stopped_by ?? "done"}`)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </StateBox>
 
       <StateBox loading={metrics.isLoading} error={metrics.error}>
