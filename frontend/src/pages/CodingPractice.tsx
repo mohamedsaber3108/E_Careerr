@@ -388,7 +388,7 @@ export default function CodingPractice() {
                             isAr ? 'text-left' : '' // Code is always LTR
                           )}
                           dir="ltr"
-                          placeholder="// Write your solution here..."
+                          placeholder={isAr ? '// اكتب حلّك هنا...' : '// Write your solution here...'}
                         />
                       </CardContent>
                     </Card>

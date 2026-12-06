@@ -687,5 +687,10 @@
       "tabDsr": "طابور طلبات الخصوصية",
       "tabProcessors": "الجهات المعالِجة",
       "tabEntity": "الكيان القانوني"
+  },
+  "guideChips": {
+      "remote": "عن بُعد",
+      "junior": "مبتدئ",
+      "fullTime": "دوام كامل"
   }
 }

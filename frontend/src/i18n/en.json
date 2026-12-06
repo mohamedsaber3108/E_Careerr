@@ -687,5 +687,10 @@
       "tabDsr": "DSR queue",
       "tabProcessors": "Processors",
       "tabEntity": "Legal entity"
+  },
+  "guideChips": {
+      "remote": "Remote",
+      "junior": "Junior",
+      "fullTime": "Full-time"
   }
 }

@@ -29,9 +29,9 @@ const P = {
 
 /* ── Chips ── */
 const CHIPS = [
-  { label: "Remote", dotColor: "#4ADE80", x: -72, y: -28 },
-  { label: "Junior", dotColor: "#2DD4BF", x: 72, y: -8 },
-  { label: "Full-time", dotColor: "#FBBF24", x: -58, y: 32 },
+  { label: "Remote", key: "remote", dotColor: "#4ADE80", x: -72, y: -28 },
+  { label: "Junior", key: "junior", dotColor: "#2DD4BF", x: 72, y: -8 },
+  { label: "Full-time", key: "fullTime", dotColor: "#FBBF24", x: -58, y: 32 },
 ];
 
 /* ── Idle phase machine (≈10s) ── */
@@ -124,7 +124,7 @@ export function LoginCareerGuide({
             }}
           >
             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: chip.dotColor, opacity: 0.7 }} />
-            <span>{chip.label}</span>
+            <span>{t(`guideChips.${chip.key}`)}</span>
 
             {/* Lock icon — dissolves on unlock */}
             <AnimatePresence>
@@ -320,6 +320,7 @@ export function LoginCareerGuide({
 
 /* ── Static helpers for reduced motion ── */
 function StaticChips() {
+  const { t } = useTranslation();
   return (
     <>
       {CHIPS.map((chip) => (
@@ -336,7 +337,7 @@ function StaticChips() {
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wide"
             style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.7)" }}>
             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: chip.dotColor, opacity: 0.7 }} />
-            {chip.label}
+            {t(`guideChips.${chip.key}`)}
           </div>
         </div>
       ))}
