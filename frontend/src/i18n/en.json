@@ -332,5 +332,20 @@
     "groupsLoading": "Finding jobs picked for you...",
     "groupsError": "We could not load your picked jobs.",
     "groupsRetry": "Try again"
+  },
+  "dailyPicks": {
+    "title": "Today's picks",
+    "subtitle": "Jobs you can apply to directly, chosen for your skills.",
+    "error": "We could not load today's picks.",
+    "retry": "Try again",
+    "empty": "No picks today. Check back tomorrow, or add skills to your profile.",
+    "profileNeeded": "Add your CV or skills to get daily picks.",
+    "completeProfile": "Complete profile",
+    "matched": "Matches your skills",
+    "match": "{{score}}% match",
+    "apply": "View job",
+    "upgrade": "Daily picks are part of a paid plan.",
+    "upgradeWith": "Available on: {{plans}}",
+    "seePlans": "See plans"
   }
 }

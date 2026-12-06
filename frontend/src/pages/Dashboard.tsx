@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { MOTION } from "@/lib/motion-tokens";
+import { DailyPicks } from "@/components/dashboard/DailyPicks";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/services/client";
@@ -128,6 +129,8 @@ export default function Dashboard() {
             accent="text-success"
           />
         </div>
+
+        <DailyPicks isAr={isAr} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: recommendations */}

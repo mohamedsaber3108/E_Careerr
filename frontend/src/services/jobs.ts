@@ -296,3 +296,17 @@ export interface GroupedJobs {
 export async function fetchGroupedJobs(): Promise<GroupedJobs> {
   return apiRequest<GroupedJobs>("/search/grouped/");
 }
+
+/** Product rule 4: today's curated direct-apply picks. `enabled` is false while the daily_picks switch is off. */
+export interface DailyPicks {
+  enabled: boolean;
+  entitled: boolean;
+  profile_ready: boolean;
+  date: string;
+  picks: Array<Job & { matched_skills: string[]; missing_skills: string[]; pick_reason: string }>;
+  upgrade: { message: string; options: Array<{ plan: string; name_en: string; name_ar: string }> } | null;
+}
+
+export async function fetchDailyPicks(): Promise<DailyPicks> {
+  return apiRequest<DailyPicks>("/search/daily-picks/");
+}
