@@ -16,6 +16,7 @@ from apps.jobs.serializers import (
 )
 from apps.jobs.filters import JobFilter
 from apps.payments.entitlements import RequiresFeatureFor
+from rest_framework.throttling import UserRateThrottle
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.pagination import StandardPagination
@@ -786,6 +787,57 @@ class JobApplyFollowupView(APIView):
                 {"success": False, "data": None, "message": "Not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        return Response({"success": True, "data": result, "message": "", "errors": None})
+
+
+class ExtensionConfirmThrottle(UserRateThrottle):
+    """30 confirmations an hour per user: a real person finishes only a few applications."""
+
+    scope = "extension_confirm"
+
+    def get_rate(self):
+        return "30/hour"
+
+
+class ApplyClickConfirmView(APIView):
+    """POST /api/v1/jobs/apply-clicks/confirm/ {host, click_id?}: the extension saw the ATS confirmation page.
+
+    Extension token auth (scope autofill_log). Sends the page host only, never form contents. Idempotent.
+    """
+
+    throttle_classes = [ExtensionConfirmThrottle]
+
+    def get_authenticators(self):
+        from apps.accounts.extension_tokens import ExtensionTokenAuthentication
+
+        return [ExtensionTokenAuthentication()]
+
+    def get_permissions(self):
+        return [IsAuthenticated()]
+
+    def post(self, request):
+        from apps.core.audit import record
+        from apps.jobs.apply_tracking import confirm_click
+
+        token = request.auth
+        if token is None or not token.has_scope("autofill_log"):
+            return Response({"success": False, "data": None, "message": "Token scope missing.",
+                             "errors": {"code": "scope_required"}}, status=status.HTTP_403_FORBIDDEN)
+        host = str(request.data.get("host") or "")[:255]
+        raw_id = request.data.get("click_id")
+        try:
+            click_id = int(raw_id) if raw_id not in (None, "") else None
+        except (TypeError, ValueError):
+            return Response({"success": False, "data": None, "message": "click_id must be a number.",
+                             "errors": None}, status=status.HTTP_400_BAD_REQUEST)
+        result = confirm_click(request.user, host, click_id)
+        if result is None:
+            return Response({"success": False, "data": None, "message": "No recent Apply click matches this page.",
+                             "errors": {"code": "no_matching_click"}}, status=status.HTTP_404_NOT_FOUND)
+        if not result["already"]:
+            record(request=request, actor=request.user, action="jobs.apply_click.confirm",
+                   target=f"apply_click:{result['click_id']}", result="allowed", status_code=200,
+                   reason="extension saw the ATS confirmation page", after={"host": host})
         return Response({"success": True, "data": result, "message": "", "errors": None})
 
 
