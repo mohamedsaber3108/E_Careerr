@@ -2,6 +2,24 @@
 
 Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
 
+## Spec 10 task status: 8 of 9 done
+
+Source: `.kiro/specs/10-go-live-completeness/tasks.md` (its checkboxes are not ticked; this table is the status).
+
+| # | Task | Status | Evidence | Owner item |
+|---|---|---|---|---|
+| 1 | Feature list and catalogue entries | done | `af2fa30` inventory and helper; `fb1e839` catalogue completion (11 keys added, planned keys marked); `docs/go-live/feature_inventory.json`; `tests_go_live_registry.py` | none |
+| 2 | Registry completeness test | done | `b7c98ab` (first as xfail), `124e506` strict gate, `b882e7a` `go_live_inventory --check`; `tests_go_live_registry.py` passes | none |
+| 3 | No-stubs scan and production startup checks | done | `daf0747`, `a290ffd` strict backend gate with the `BLOCKED_STUBS` list, `d7c9c4a` abstract bases, `4c30257` frontend gate; startup checks in `apps/core/startup_checks.py` (`tests_startup_checks.py`); `tests_go_live_no_stubs.py` passes | none (the two allowed stubs are the AlexBank items under task 6) |
+| 4 | Feature-by-feature sweep and fixes | done | `c4c84c5`, `74e4729`, `c8c8026`, `c208cc5`; `tests_go_live_kill_switches.py`, `tests_go_live_kill_switches_all.py`; sweep table in `audit/GO_LIVE_REPORT.md`. `api_access` is accepted without a switch (noted there). Entitlement limits stay unenforced while `entitlements_enforced` is OFF. | Pricing approval (row 9 below) before `entitlements_enforced` goes ON |
+| 5 | Pricing and billing pages from the catalogue | done | `20de652` public catalogue endpoint, `e12e7ad` pricing and usage pages rendered from it, en and ar; `frontend/src/pages/__tests__/PricingCatalogue.test.tsx` | Final prices and VAT (row 9); the page shows catalogue values that are not final |
+| 6 | Owner-input features switched off and listed BLOCKED | done (the list is the deliverable; the features stay blocked) | `audit/GO_LIVE_REPORT.md` section "BLOCKED: owner items", 9 rows; `c026f47` | 1 AlexBank API contract and credentials; 2 AI provider key; 3 GlitchTip DSN; 4 extension store URL; 5 `MONITORING_BACKUP_MARKER_PATH`; 6 public job pages decision; 7 sign-up email existence decision; 8 verified-email rule decision; 9 final prices, VAT and pricing table approval |
+| 7 | Production checklist, backups, error tracking, beat check | done for what code and docs can do | `6fd4f1d`, `docs/go-live/PRODUCTION_CHECKLIST.md` (17 rows), `preflight_env`, `docs/SETUP_FRESH.md`, `tests_go_live_fresh_environment.py` (beat schedule matches `config/celery.py`) | Daily backup job and off-server copy, backup restore test on staging, GlitchTip host and DSN (row 3), logrotate, nginx `X-Forwarded-Proto` |
+| 8 | Full suite, Playwright per role, AUDIT.md release gate | **not done** | Only targeted runs in this package (see "Tests run"). The full backend suite, Playwright per role and the `deploy/RELEASE_CHECKLIST.md` run are integration work. | Run at integration by the Lead / CI; no owner input needed |
+| 9 | `audit/GO_LIVE_REPORT.md` and hand-over | done | `4c30257`, `e96b199`, `c026f47`; the report lists every feature as LIVE, OFF-pending-owner or BLOCKED with packages, controls and tests | Read the nine BLOCKED rows and decide |
+
+Count: 8 done, 1 not done (task 8), 0 blocked outright. Tasks 5, 6 and 7 carry owner items that do not stop the code from being done.
+
 ## Done
 - Landing reads published CMS blocks (`home/hero`: eyebrow, headline, subtitle; `home/pathways`: title, subtitle) from `GET /api/v1/core/cms/blocks/`; flag `cms_console` off or no block keeps the built-in text (en and ar).
 - "Soon" / "Coming soon" badges removed. The Government tile and segment are gone (no live page), and the `government_audience` switch is no longer read by the landing.
