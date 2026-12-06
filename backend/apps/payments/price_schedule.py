@@ -13,13 +13,19 @@ An existing subscription keeps its own price until it renews. Activation never r
 """
 from __future__ import annotations
 
+import logging
+import uuid
+
 from celery import shared_task
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
 
 from .models import Package, PlanPrice, Subscription
+
+log = logging.getLogger(__name__)
 
 
 def activate_price(price_id: int, now=None) -> dict:
@@ -82,6 +88,24 @@ def renewal_price(subscription: Subscription) -> PlanPrice | None:
     return own if latest.grandfather_existing else latest
 
 
+LOCK_KEY = "lock:payments:activate_due_prices"
+LOCK_TTL = 300  # seconds: longer than a run, short enough that a dead worker does not block the next beat
+
+
 @shared_task(name="apps.payments.price_schedule.activate_due_prices")
 def activate_due_prices() -> int:
-    return activate_due()
+    """Beat runs this every 5 minutes. A second run that starts while the first is still going does nothing.
+
+    Lock: `cache.add` with a TTL (atomic on Redis and locmem). `apps.core.task_locks.single_instance` does not exist
+    on this branch; swap this block for it at integration. The work itself is idempotent, so a lock that expired
+    early costs nothing but a repeat pass.
+    """
+    token = uuid.uuid4().hex
+    if not cache.add(LOCK_KEY, token, LOCK_TTL):
+        log.info("activate_due_prices skipped: another run holds the lock")
+        return 0
+    try:
+        return activate_due()
+    finally:
+        if cache.get(LOCK_KEY) == token:  # never release a lock that expired and was taken by someone else
+            cache.delete(LOCK_KEY)
