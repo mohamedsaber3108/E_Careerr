@@ -67,3 +67,22 @@ class BackupTests(SimpleTestCase):
     def test_missing_marker_is_error(self):
         with override_settings(MONITORING_BACKUP_MARKER_PATH="/nonexistent/marker"):
             self.assertEqual(he.check_backup()["status"], "error")
+
+
+class DefaultsTests(SimpleTestCase):
+    def test_settings_defaults_are_safe(self):
+        from django.conf import settings
+        self.assertEqual(settings.MONITORING_BACKUP_MARKER_PATH, "")
+        self.assertEqual(settings.MONITORING_TLS_HOSTS, [])
+
+    @override_settings(MONITORING_TLS_HOSTS=[], FRONTEND_URL="https://app.example.test",
+                       ALLOWED_HOSTS=["other.example.test"])
+    def test_empty_tls_hosts_defaults_to_frontend_host(self):
+        self.assertEqual(he.tls_hosts(), ["app.example.test"])
+
+    @override_settings(MONITORING_BACKUP_MARKER_PATH="", FRONTEND_URL="http://localhost:5173", MONITORING_TLS_HOSTS=[])
+    def test_unconfigured_checks_do_not_turn_health_red(self):
+        from apps.core.admin_api_health import RANK
+        rows = he.all_checks()
+        self.assertTrue(all(r["status"] == "not_configured" for r in rows))
+        self.assertEqual(max(RANK[r["status"]] for r in rows), 0)
