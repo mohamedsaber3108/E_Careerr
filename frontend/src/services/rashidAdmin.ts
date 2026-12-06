@@ -15,6 +15,11 @@ export interface KbDocRow {
   is_active: boolean;
   passages: number;
   updated_at: string;
+  /** set when the document was built from platform data, e.g. "company:<uuid>" */
+  source_key?: string;
+  built?: boolean;
+  /** the builder switched it off because its source no longer qualifies */
+  retired?: boolean;
   content?: string;
   versions?: { version: number; title: string; created_at: string; changed_by: string }[];
 }
@@ -88,4 +93,12 @@ export const testRashidRules = (body: { message: string; role?: string; language
 export const setKnowledgeCollectionActive = (kind: string, is_active: boolean, reason: string) =>
   apiRequest<{ kind: string; is_active: boolean }>(`${R}/knowledge/collections/${kind}/`, {
     method: "PATCH", body: { is_active, reason },
+  });
+
+export type KbBuildKind = "skills_taxonomy" | "salary_data" | "company_facts" | "platform_help";
+export type KbBuildCounts = { created: number; updated: number; unchanged: number; retired: number };
+/** Build collections from platform data (needs the rashid_kb_builder switch). Safe to repeat. */
+export const buildKnowledge = (kinds: KbBuildKind[] | null, reason: string) =>
+  apiRequest<{ result: Record<string, KbBuildCounts> }>(`${R}/knowledge/build/`, {
+    method: "POST", body: kinds ? { kinds, reason } : { reason },
   });

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   updateKnowledgeDoc: vi.fn(),
   restoreKnowledgeVersion: vi.fn(),
   setKnowledgeCollectionActive: vi.fn(),
+  buildKnowledge: vi.fn(),
   lang: "en" as "en" | "ar",
 }));
 
@@ -65,6 +66,26 @@ describe("KnowledgeModule", () => {
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "outdated advice" } });
     fireEvent.click(confirm);
     await waitFor(() => expect(mocks.updateKnowledgeDoc).toHaveBeenCalledWith(7, { is_active: false }, "outdated advice"));
+  });
+
+  it("builds collections from platform data after a reason and shows the counts and built badges", async () => {
+    mocks.getKnowledge.mockResolvedValue({ collections: [
+      { kind: "company_facts", title_en: "Company facts", title_ar: "معلومات الشركات", is_active: true, documents: [
+        doc({ id: 9, collection: "company_facts", title: "Company: Acme", built: true, retired: false,
+          source_key: "company:1", source_label: "Company 1 (verified)" }),
+        doc({ id: 10, collection: "company_facts", title: "Company: Gone", built: true, retired: true, is_active: false,
+          source_key: "company:2" }),
+      ] },
+    ] });
+    mocks.buildKnowledge.mockResolvedValue({ result: { company_facts: { created: 1, updated: 0, unchanged: 3, retired: 1 } } });
+    wrap();
+    expect(await screen.findByText("from platform data")).toBeInTheDocument();
+    expect(screen.getByText("source no longer qualifies")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Build from platform data" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "monthly refresh" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(mocks.buildKnowledge).toHaveBeenCalledWith(null, "monthly refresh"));
+    expect(await screen.findByTestId("kb-build-result")).toHaveTextContent("Company facts: 1 new · 0 updated · 3 unchanged · 1 retired");
   });
 
   it("restores an older version with a reason", async () => {
