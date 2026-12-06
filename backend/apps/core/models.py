@@ -957,3 +957,4 @@ from apps.core.models_cms import CmsBlock, CmsVersion  # noqa: E402,F401  (spec 
 from apps.core.saved_views import SavedView  # noqa: E402,F401  (P01 saved views)
 from apps.core.redirects import Redirect  # noqa: E402,F401  (P01 redirects)
 from apps.core.permission_denies import StaffPermissionDeny  # noqa: E402,F401  (P01 deny rules)
+from apps.core.ui_preferences import StaffUiPreference  # noqa: E402,F401  (P01 console preferences)

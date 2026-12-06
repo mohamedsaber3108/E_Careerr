@@ -44,7 +44,7 @@ CODE_DEFAULTS_0019 = {
     "admin_saved_views": False, "redirects_manager": False, "staff_permission_denies": False,
     "billing_receipt_email": False, "billing_renewal_reminders": False, "billing_reconciliation": False,
     "addon_checkout": False, "incident_center": False,
-    "daily_picks": False, "issue_center": False, "job_quality_sweep": False,
+    "admin_ui_preferences": False, "daily_picks": False, "issue_center": False, "job_quality_sweep": False,
     "bulk_job_moderation": True, "companies_directory": True, "cover_letters": True, "resume_builder": True,
     "ats_score": True, "career_goals": True,
 }

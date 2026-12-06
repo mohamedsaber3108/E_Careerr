@@ -23,6 +23,7 @@ FLAGS = [
     ("billing_reconciliation", "Billing reconciliation", "Daily payment reconciliation job", "payments", False),
     ("addon_checkout", "Add-on checkout", "Buy add-on packs at checkout", "payments", False),
     ("incident_center", "Incident center", "Incident list and timeline in the admin", "admin", False),
+    ("admin_ui_preferences", "Admin UI preferences", "Console language, theme and sidebar saved per staff user", "admin", False),
     ("daily_picks", "Daily picks", "Daily job picks for candidates", "growth", False),
     ("issue_center", "Issue center", "Issue list and tracking in the admin", "admin", False),
     ("job_quality_sweep", "Job quality sweep", "Scheduled sweep that re-checks job quality states", "jobs", False),
@@ -87,6 +88,20 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='staffpermissiondeny',
             constraint=models.UniqueConstraint(fields=('user', 'permission'), name='uniq_staff_permission_deny'),
+        ),
+        migrations.CreateModel(
+            name='StaffUiPreference',
+            fields=[
+                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('language', models.CharField(default='en', max_length=2)),
+                ('theme', models.CharField(default='system', max_length=6)),
+                ('sidebar_collapsed', models.BooleanField(default=False)),
+                ('updated_at', models.DateTimeField(auto_now=True)),
+                ('user', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='ui_preference', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'db_table': 'core_staff_ui_preference',
+            },
         ),
         migrations.RunPython(seed, migrations.RunPython.noop),
     ]

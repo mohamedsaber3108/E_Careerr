@@ -15,7 +15,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import BasePermission
@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 from apps.accounts import mfa
 from apps.accounts.mfa import RequiresStepUp
 from apps.core import approvals, rbac
+from apps.core.list_params import ListParamError, apply_list_params
 from apps.core.audit import AuditWriteFailed, record, record_strict
 from apps.core.models import AdminNotification, ApprovalRequest
 from apps.core.role_views import _audit_down, _body, _fail, _ok
@@ -62,7 +63,16 @@ class ApprovalListView(APIView):
             qs = qs.filter(status=st)
         # expired rows are marked on read so the queue never shows a stale "pending"
         ApprovalRequest.objects.filter(status="pending", expires_at__lte=timezone.now()).update(status="expired")
-        return _ok({"results": [_approval_row(a) for a in qs[:200]]})
+        term = (request.query_params.get("search") or "").strip()[:100]
+        if term:  # P01: search and paging on the server
+            qs = qs.filter(Q(summary__icontains=term) | Q(action__icontains=term)
+                           | Q(requested_by__email__icontains=term))
+        try:
+            rows, meta = apply_list_params(request, qs, default="-created_at", orderings={
+                "created_at": "created_at", "expires_at": "expires_at", "risk": "risk", "status": "status"})
+        except ListParamError as exc:
+            return _fail(exc.message, "bad_param", status.HTTP_400_BAD_REQUEST, exc.field)
+        return _ok({"results": [_approval_row(a) for a in rows], **meta})
 
 
 class MyApprovalsView(APIView):
