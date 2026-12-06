@@ -5,14 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const m = vi.hoisted(() => ({
   listPricingFeatures: vi.fn(), listPricingPlans: vi.fn(), saveMatrix: vi.fn(), proposePrice: vi.fn(),
-  listPricingGrants: vi.fn(), createPricingGrant: vi.fn(), getPricingSettings: vi.fn(), setFeatureSwitch: vi.fn(),
+  listPricingGrants: vi.fn(), createPricingGrant: vi.fn(), getPricingSettings: vi.fn(), setFeatureSwitch: vi.fn(), approveSuggestedValues: vi.fn(),
   lang: "en" as "en" | "ar",
 }));
 vi.mock("@/services/adminPricing", () => ({
   listPricingFeatures: m.listPricingFeatures, listPricingPlans: m.listPricingPlans, saveMatrix: m.saveMatrix,
   proposePrice: m.proposePrice, listPricingGrants: m.listPricingGrants, createPricingGrant: m.createPricingGrant,
   getPricingSettings: m.getPricingSettings, createPricingPlan: vi.fn(), patchPricingPlan: vi.fn(),
-  revokePricingGrant: vi.fn(), savePricingSetting: vi.fn(), setFeatureSwitch: m.setFeatureSwitch,
+  revokePricingGrant: vi.fn(), savePricingSetting: vi.fn(), setFeatureSwitch: m.setFeatureSwitch, approveSuggestedValues: m.approveSuggestedValues,
 }));
 vi.mock("@/hooks/use-theme", () => ({
   useTheme: () => ({ lang: m.lang, dir: m.lang === "ar" ? "rtl" : "ltr" }),
@@ -146,5 +146,27 @@ describe("PricingModule", () => {
     await waitFor(() => expect(m.proposePrice).toHaveBeenCalled());
     expect(m.proposePrice.mock.calls[0][1]).toMatchObject({ interval: "month", amount: 12000, reason: "price list 2027",
       effective_at: new Date("2027-03-01T09:00").toISOString() });
+  });
+
+  it("the owner can approve a plan's suggested values with a reason; the badge and button show only while some are pending", async () => {
+    m.listPricingPlans.mockResolvedValue({ plans: [{ uuid: "p1", slug: "individual-pro", name_en: "Pro", name_ar: "برو", audience: "individual",
+      is_public: false, is_custom: false, company_id: null, is_active: true, features: { cv_tailor: 40 },
+      feature_sources: { cv_tailor: "suggested_pending_owner_approval", daily_picks: "admin" }, prices: [] }] });
+    m.approveSuggestedValues.mockResolvedValue({ plan: "individual-pro", approved: 1, features: ["cv_tailor"] });
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: /Pro individual-pro/ }));
+    expect(await screen.findByText("1 suggested value(s) waiting for owner approval.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve suggested values" }));
+    expect(await screen.findByText(/accepted as they are/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "owner ok" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(m.approveSuggestedValues).toHaveBeenCalledWith("p1", "owner ok"));
+  });
+
+  it("shows no approve button when nothing is pending", async () => {
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: /Pro individual-pro/ }));
+    await screen.findByText("Prices");
+    expect(screen.queryByRole("button", { name: "Approve suggested values" })).toBeNull();
   });
 });

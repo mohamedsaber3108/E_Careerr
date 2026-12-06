@@ -195,3 +195,7 @@ export async function downloadStudentEvidence(uuid: string): Promise<{ blob: Blo
 /** Kill switch of one catalogue feature. Off blocks it for everyone, grants included. */
 export const setFeatureSwitch = (uuid: string, enabled: boolean, reason: string) =>
   apiRequest<{ key: string; enabled: boolean }>(`${P}/features/${uuid}/switch/`, { method: "POST", body: { enabled, reason } });
+
+/** The owner accepts every suggested value on a plan as it stands (changes no value). */
+export const approveSuggestedValues = (uuid: string, reason: string) =>
+  apiRequest<{ plan: string; approved: number; features: string[] }>(`${P}/plans/${uuid}/approve-suggested/`, { method: "POST", body: { reason } });
