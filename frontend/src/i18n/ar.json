@@ -176,5 +176,52 @@
       "apply": "قدّم على موقع صاحب العمل",
       "reasons": "السبب: {{value}}",
       "flagOff": "معالج الإعداد غير متاح حالياً."
+  },
+  "resumeBuilder": {
+      "title": "منشئ السيرة الذاتية",
+      "saving": "جارٍ الحفظ...",
+      "saved": "تم الحفظ {{time}}",
+      "importCv": "استيراد السيرة",
+      "importCvTitle": "الاستيراد من السيرة المرفوعة",
+      "template": "القالب",
+      "modern": "عصري",
+      "professional": "احترافي",
+      "creative": "إبداعي",
+      "minimalist": "بسيط",
+      "pdf": "PDF",
+      "save": "حفظ",
+      "new": "جديد",
+      "untitled": "بدون عنوان",
+      "add": "إضافة",
+      "deleteResume": "حذف السيرة",
+      "deleteConfirm": "هل تريد حذف هذه السيرة؟",
+      "skillPlaceholder": "اكتب المهارة واضغط Enter...",
+      "remove": "إزالة",
+      "personalInfo": "المعلومات الشخصية",
+      "tabPersonal": "شخصي",
+      "tabExperience": "الخبرات",
+      "tabEducation": "التعليم",
+      "tabSkills": "المهارات",
+      "tabProjects": "المشاريع",
+      "tabCerts": "الشهادات",
+      "tabLanguages": "اللغات"
+  },
+  "notifPrefs": {
+      "title": "تفضيلات الإشعارات"
+  },
+  "employerRegister": {
+      "title": "التسجيل كصاحب عمل"
+  },
+  "jobPosting": {
+      "back": "رجوع",
+      "create": "إنشاء إعلان وظيفة",
+      "edit": "تعديل إعلان الوظيفة",
+      "createSub": "أدخل تفاصيل إعلان الوظيفة الجديد",
+      "editSub": "حدّث تفاصيل إعلان الوظيفة",
+      "removeField": "إزالة الحقل"
+  },
+  "talentSearch": {
+      "title": "مجموعة المواهب",
+      "subtitle": "أدر مجموعات المرشحين ورتّب المواهب حسب وظائفك"
   }
 }

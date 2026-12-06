@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/services/client';
 import { AppShell } from '@/components/shells/AppShell';
@@ -38,6 +39,7 @@ interface NotificationPreference {
 }
 
 export default function NotificationPreferences() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   
   const [preference, setPreference] = useState<NotificationPreference | null>(null);
@@ -111,7 +113,7 @@ export default function NotificationPreferences() {
     <AppShell>
     <div className="container mx-auto py-8">
       <div className="mb-6">
-        <h1 className="text-heading-1">Notification Preferences</h1>
+        <h1 className="text-heading-1">{t("notifPrefs.title")}</h1>
         <p className="text-muted-foreground mt-1">Manage how and when you receive notifications</p>
       </div>
 
@@ -128,7 +130,7 @@ export default function NotificationPreferences() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center">
-              <Bell className="w-5 h-5 mr-2" />
+              <Bell className="w-5 h-5 me-2" />
               Frequency
             </CardTitle>
           </CardHeader>
@@ -175,7 +177,7 @@ export default function NotificationPreferences() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center">
-              <Mail className="w-5 h-5 mr-2" />
+              <Mail className="w-5 h-5 me-2" />
               Channels
             </CardTitle>
           </CardHeader>
@@ -219,7 +221,7 @@ export default function NotificationPreferences() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center">
-              <Smartphone className="w-5 h-5 mr-2" />
+              <Smartphone className="w-5 h-5 me-2" />
               Quiet Hours
             </CardTitle>
           </CardHeader>
@@ -332,9 +334,9 @@ export default function NotificationPreferences() {
       <div className="mt-6 flex justify-end">
         <Button onClick={handleSaveAll} disabled={saving || updatePreferenceMutation.isPending}>
           {saving || updatePreferenceMutation.isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin mr-2" />
+            <Loader2 className="w-4 h-4 animate-spin me-2" />
           ) : (
-            <Save className="w-4 h-4 mr-2" />
+            <Save className="w-4 h-4 me-2" />
           )}
           Save Preferences
         </Button>
