@@ -35,7 +35,7 @@ export const notificationSummary = () =>
   );
 export interface SystemHealth {
   overall: "healthy" | "warning" | "error";
-  checks: { name: string; status: "healthy" | "warning" | "error"; message: string }[];
+  checks: { name: string; status: "healthy" | "warning" | "error" | "not_configured"; message: string }[];
   synthetic: {
     enabled: boolean;
     checks: { name: string; passed: boolean; status_code: number; latency_ms: number | null; checked_at: string }[];
@@ -316,7 +316,7 @@ export interface Segment {
 export interface SegmentField { field: string; ops: string[]; label: string }
 export interface SavedReport {
   id: number; name: string; dashboards: DashboardName[]; days: number; segment_id: number | null;
-  schedule: "none" | "weekly" | "monthly"; recipients: number[]; enabled: boolean;
+  schedule: "none" | "weekly" | "monthly"; formats?: "csv" | "xlsx" | "both"; recipients: number[]; enabled: boolean;
   last_sent_at: string | null; last_status: string;
 }
 export const getDashboard = (name: DashboardName, days: number) =>
