@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from apps.core.flags import FeatureEnabled
 
 from . import promotions, student_evidence
-from .models import Package, StudentVerification
+from .models import Package, Referral, StudentVerification
 
 log = logging.getLogger(__name__)
 PERMS = [IsAuthenticated, FeatureEnabled(promotions.FLAG, default=False)]
@@ -56,6 +56,17 @@ class PreviewView(APIView):
         if code.strip() and not q.ok:
             _report_failed_coupon(request, code.strip())
         return _ok(q.as_dict(pkg.currency))
+
+
+class TrialOffersView(APIView):
+    """GET: the no-card trials this user can start right now (empty when none, so the page shows no button)."""
+
+    permission_classes = PERMS
+
+    def get(self, request):
+        return _ok({"offers": [{"code": p.code, "plan": p.plan.slug, "plan_name_en": p.plan.name_en,
+                                "plan_name_ar": p.plan.name_ar, "days": int(p.value)}
+                               for p in promotions.trial_offers(request.user)]})
 
 
 class TrialStartView(APIView):
@@ -118,8 +129,6 @@ class MyReferralView(APIView):
     permission_classes = PERMS
 
     def get(self, request):
-        from .models import Referral
-
         cfg = promotions.referral_settings()
         if not cfg["enabled"]:
             return _ok({"enabled": False})
@@ -128,6 +137,8 @@ class MyReferralView(APIView):
                     "reward_months": cfg["reward_months"], "both_sides": cfg["both_sides"],
                     "invited": mine.count(), "rewarded": mine.filter(status="rewarded").count(),
                     "months_earned_this_year": promotions._months_rewarded_to(request.user, cfg),
+                    "my_claim": ({"status": claim.status} if (claim := Referral.objects.filter(
+                        referee=request.user).first()) else None),
                     "yearly_cap_months": cfg["yearly_cap_months"]})
 
 

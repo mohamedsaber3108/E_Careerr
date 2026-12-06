@@ -13,6 +13,7 @@ urlpatterns = [
     path("wallet/", views.wallet_view, name="wallet"),
     path("catalogue/", catalogue_views.PublicCatalogueView.as_view(), name="catalogue"),
     path("promotions/preview/", promotion_views.PreviewView.as_view(), name="promotion-preview"),
+    path("trials/available/", promotion_views.TrialOffersView.as_view(), name="trial-offers"),
     path("trials/start/", promotion_views.TrialStartView.as_view(), name="trial-start"),
     path("student-verification/", promotion_views.StudentVerificationView.as_view(), name="student-verification"),
     path("referrals/me/", promotion_views.MyReferralView.as_view(), name="referral-me"),
