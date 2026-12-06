@@ -7,6 +7,7 @@ This module contains Django REST Framework views for assessments, questions, and
 import logging
 from django.utils import timezone
 from rest_framework import status
+from apps.payments.entitlements import RequiresFeature
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -79,7 +80,7 @@ def get_assessment_attempts(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresFeature("assessments", cost=1)])
 def start_assessment(request):
     """
     Start a new assessment attempt.
