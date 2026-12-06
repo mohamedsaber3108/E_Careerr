@@ -38,6 +38,19 @@ from .providers.base import blocked_reason
 from .serializers import PackageSerializer, OrderSerializer
 
 
+def _report_failed_coupon(request, code: str) -> None:
+    """Feed the security summary with a refused coupon. Only a hint is passed on (first 2 characters and the
+    length), never the code. The monitoring module comes with PR 143; before that this does nothing."""
+    try:
+        from apps.monitoring.security_summary import record_failed_coupon
+    except ImportError:
+        return
+    try:
+        record_failed_coupon(request=request, user=request.user, code_hint=f"{code[:2]}…({len(code)})")
+    except Exception:  # noqa: BLE001 - monitoring must never change the checkout answer
+        pass
+
+
 class PackageListView(generics.ListAPIView):
     serializer_class = PackageSerializer
     permission_classes = [AllowAny]
@@ -83,10 +96,13 @@ class CheckoutView(APIView):
                 order = promotions.create_order(user=request.user, package=pkg, company=company,
                                                 coupon_code=coupon_code)
             except promotions.PromotionError as e:
+                if coupon_code:
+                    _report_failed_coupon(request, coupon_code)
                 return Response({"success": False, "message": "Coupon not accepted.",
                                  "errors": {"code": "coupon_refused", "reason": e.reason}},
                                 status=status.HTTP_400_BAD_REQUEST)
         elif coupon_code:  # never charge full price silently when a code was typed
+            _report_failed_coupon(request, coupon_code)
             return Response({"success": False, "message": "Coupons are not switched on.",
                              "errors": {"code": "coupon_refused", "reason": "promotions_disabled"}},
                             status=status.HTTP_400_BAD_REQUEST)
