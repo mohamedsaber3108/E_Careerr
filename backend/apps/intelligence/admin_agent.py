@@ -38,6 +38,7 @@ SENSITIVE_WRITE = "sensitive_write"
 WRITE_CLASSES = (REVERSIBLE_WRITE, SENSITIVE_WRITE)
 FLAG_KEY = "admin_agent"
 APPROVAL_PREFIX = "admin_agent."
+USAGE_FEATURE = "admin_agent"  # AIUsage.feature of every admin-agent model call
 # The agent may never change its own kill switch.
 PROTECTED_FLAGS = {FLAG_KEY}
 
@@ -442,7 +443,7 @@ def tools_for(user) -> list[dict]:
 def create_admin_agent() -> Agent[AdminDeps, str]:
     from .agent import get_bedrock_model
 
-    agent = Agent(get_bedrock_model("haiku"), deps_type=AdminDeps, instructions=_admin_system_prompt, retries=2)
+    agent = Agent(get_bedrock_model("haiku", feature=USAGE_FEATURE), deps_type=AdminDeps, instructions=_admin_system_prompt, retries=2)
     _register_admin_tools(agent)
     return agent
 
@@ -532,7 +533,7 @@ def get_admin_agent() -> Agent[AdminDeps, str]:
     global _admin_agent, _admin_fingerprint
     from .gateway import agent_model, budget
 
-    budget.check("agent")
+    budget.check(USAGE_FEATURE)
     fp = agent_model.fingerprint("fast")
     if _admin_agent is None or fp != _admin_fingerprint:
         _admin_agent = create_admin_agent()

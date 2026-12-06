@@ -423,19 +423,26 @@ class RashidService:
 
         last_msg = messages[-1]["content"] if messages else ""
 
+        from apps.intelligence.gateway.agent_usage import acting_for, record_run
+
+        user_id = user.id if user else None
+        started = time.time()
         loop = asyncio.new_event_loop()
         try:
-            result = loop.run_until_complete(
-                agent.run(
-                    last_msg,
-                    deps=deps,
-                    message_history=history if history else None,
-                    instructions=system_prompt,
+            with acting_for(user_id=user_id):  # the agent's usage rows carry this user
+                result = loop.run_until_complete(
+                    agent.run(
+                        last_msg,
+                        deps=deps,
+                        message_history=history if history else None,
+                        instructions=system_prompt,
+                    )
                 )
-            )
         finally:
             loop.close()
 
+        record_run(agent, result, task="chat", feature="rashid_agent", user_id=user_id,
+                   latency_ms=int((time.time() - started) * 1000))
         self._track_agent_usage(result, user)
         return result.output.strip()
 

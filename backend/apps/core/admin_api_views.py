@@ -1465,11 +1465,17 @@ class AdminCopilotChatView(APIView):
             from apps.core.models import ApprovalRequest
 
             last_approval = ApprovalRequest.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+            from apps.intelligence.admin_agent import USAGE_FEATURE
+            from apps.intelligence.gateway.agent_usage import acting_for, record_run
+
             loop = asyncio.new_event_loop()
             try:
-                result = loop.run_until_complete(agent.run(message, deps=deps))
+                # staff work: the rows carry the staff id, never a customer's user id or credits
+                with acting_for(staff_id=request.user.id):
+                    result = loop.run_until_complete(agent.run(message, deps=deps))
             finally:
                 loop.close()
+            record_run(agent, result, task="fast", feature=USAGE_FEATURE, staff_id=request.user.id)
             # The approval requests this run filed, so the panel can link them (spec 05 R7.1).
             approvals = [
                 {"id": a.pk, "summary": a.summary, "status": a.status, "risk": a.risk}

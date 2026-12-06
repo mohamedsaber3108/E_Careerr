@@ -290,6 +290,11 @@ class AIUsage(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # The staff member a call was made for (admin agent). Kept apart from `user` so staff work never
+    # counts against a customer's AI credits or per-user cost.
+    staff = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     provider = models.CharField(max_length=20)
     source = models.CharField(max_length=10, default="env")  # "db" route or "env" legacy Bedrock
     model_id = models.CharField(max_length=200, blank=True)

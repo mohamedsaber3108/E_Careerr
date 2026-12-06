@@ -36,14 +36,18 @@ def chat_with_rashid(request):
             session_id=request.data.get("session_id", ""),
         )
 
+        from .gateway.agent_usage import acting_for, record_run
+
         loop = asyncio.new_event_loop()
         try:
             # A pasted CV must not reach the model with contact data or ID numbers (CAR-017).
             from .pii import redact_pii
 
-            result = loop.run_until_complete(agent.run(redact_pii(message), deps=deps))
+            with acting_for(user_id=request.user.id):  # the agent's usage rows carry this user
+                result = loop.run_until_complete(agent.run(redact_pii(message), deps=deps))
         finally:
             loop.close()
+        record_run(agent, result, task="chat", feature="rashid_agent", user_id=request.user.id)
 
         try:
             from apps.events.emitter import emit

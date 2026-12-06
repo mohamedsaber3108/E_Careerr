@@ -37,6 +37,9 @@ def test_rashid_rest_chat_redacts_a_pasted_cv(monkeypatch):
     r = c.post("/api/v1/intelligence/rashid/chat/", {"message": "Review my CV:\n" + CV}, format="json")
     assert r.status_code == 200, r.content
     _clean(sent["m"])
+    from apps.intelligence.models import AIUsage
+
+    assert AIUsage.objects.filter(feature="rashid_agent", user_id=user.pk).count() == 1  # per-user cost view
 
 
 @pytest.mark.django_db

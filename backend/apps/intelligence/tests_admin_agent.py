@@ -210,5 +210,9 @@ def test_chat_passes_page_context_and_returns_the_approvals_the_run_filed(monkey
     body = r.json().get("data", r.json())
     assert seen["deps"].module == "sources" and seen["deps"].record == "source:7"
     assert len(body["approvals"]) == 1 and ApprovalRequest.objects.count() == other + 1
+    from apps.intelligence.models import AIUsage
+
+    row = AIUsage.objects.get(feature="admin_agent")
+    assert row.staff_id == admin.pk and row.user_id is None and row.task == "fast"
     a = body["approvals"][0]
     assert a["id"] == ApprovalRequest.objects.latest("pk").pk and a["status"] == "pending" and "Wuzzuf" in a["summary"]
