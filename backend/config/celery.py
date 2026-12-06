@@ -168,6 +168,15 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.expire_trials',
         'schedule': crontab(hour=1, minute=30),  # 1:30 AM daily
     },
+    # P09: MPGS money checks. Both no-op while PAYMENTS_ENABLED or their own switch is off.
+    'payments-reconcile-daily': {
+        'task': 'apps.payments.tasks.reconcile_daily',
+        'schedule': crontab(hour=3, minute=15),  # 3:15 AM daily
+    },
+    'payments-renewal-reminders': {
+        'task': 'apps.payments.tasks.send_renewal_reminders',
+        'schedule': crontab(hour=9, minute=0),  # 9:00 AM daily
+    },
 }
 
 # Synthetic monitoring (spec 09 req 1.1); tasks also no-op when the flag is off.
