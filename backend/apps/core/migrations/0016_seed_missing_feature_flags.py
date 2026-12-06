@@ -20,6 +20,8 @@ FLAGS = [
     ("winback", "Win-back campaigns", "Win-back messages to lapsed users", "growth", False),
     ("entitlements_enforced", "Entitlements enforced", "Enforce plan entitlements on gated features", "payments", False),
     ("cms_console", "CMS console", "Admin content blocks and the public content endpoint", "marketing", False),
+    ("candidate_admin", "Candidate admin", "Candidate views, drop-off flags and support nudges in the admin", "admin", False),
+    ("company_admin_insights", "Company admin insights", "Company team, jobs, applicants, usage and quality overview", "admin", False),
 ]
 
 

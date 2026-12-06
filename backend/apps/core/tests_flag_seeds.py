@@ -8,7 +8,8 @@ from apps.core.models import FeatureFlag
 
 pytestmark = pytest.mark.django_db
 WANTED = ["new_job_page", "native_quick_apply", "onboarding_wizard", "scraper_control_center",
-          "analytics_console", "promotions", "winback", "entitlements_enforced", "cms_console"]
+          "analytics_console", "promotions", "winback", "entitlements_enforced", "cms_console",
+          "candidate_admin", "company_admin_insights"]
 
 
 def test_seed_flags_exist_and_are_off():
