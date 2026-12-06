@@ -73,3 +73,19 @@ None. Intelligence 0003 and Rashid 0006 were not needed. `makemigrations --check
 - `apps/career/cv_tailor_service.py` calls the model with no operation label, so those rows land in "other" on the dashboard. The career app is outside this package.
 - The model's own free text in Rashid replies is not labelled as an estimate automatically. Only tool output is.
 - Provider keys and model ids per task are the owner's decision.
+
+## 2026-12-06: knowledge collections from platform data (R2.1, same branch)
+
+`apps/rashid/brain/kb_builder.py` builds four collections from records already in the database. Every line is a field of a real record, and every document cites it (`source_key`, `source_label`, `source_url`, `as_of`).
+| Collection | Source | Languages |
+|---|---|---|
+| skills_taxonomy | `skills.Skill` (type, category, description, broader/narrower/related skills, ESCO URI) | EN; AR when the skill has an Arabic name |
+| salary_data | `salary.MarketRate` (median, 25th to 75th, 90th percentile, sample size), each card starts with an estimate label | EN and AR |
+| company_facts | `jobs.Company` with `is_verified` and `is_active` only (industry, size, headquarters, hiring locations of active jobs, careers URL, website) | EN |
+| platform_help | live CMS block versions (only while `cms_console` is on) and excerpts of active legal policy versions with a link to the full text | per source language |
+
+Rebuild: the text is hashed. Same hash changes nothing; a new hash makes a new document version. A document an admin switched off stays off. A source that stops qualifying (unverified company, unpublished block, deleted record) retires its document, which comes back when the source qualifies again. Hand-written documents are never touched. A `--limit` sample run retires nothing.
+
+Entry points: `python manage.py build_rashid_kb [--kind ...] [--limit N]` and `POST /api/v1/rashid/admin/knowledge/build/` (`content.review`, reason, audited as `rashid.kb.build`), with a "Build from platform data" button in the knowledge manager. Both need the `rashid_kb_builder` switch (default off). Lead: seed the flag row OFF.
+
+Migration: rashid 0006 (`KnowledgeDocument.source_key`, `source_hash`, unique per source and language). Tests: `apps/rashid/tests/test_kb_builder.py` (unverified companies excluded, disabled documents never retrieved, idempotent rebuild, versioning, CMS flag, policy drafts excluded, switch and audit).
