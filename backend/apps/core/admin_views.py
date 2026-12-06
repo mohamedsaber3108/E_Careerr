@@ -1,4 +1,5 @@
 from django.db import transaction
+from apps.core.filters import SafeOrderingFilter
 from rest_framework import generics, filters, status
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -19,7 +20,7 @@ class FeatureFlagListView(generics.ListAPIView):
     permission_classes = [IsAdminRole]
     serializer_class = FeatureFlagSerializer
     queryset = FeatureFlag.objects.all()
-    filter_backends = [filters.OrderingFilter]
+    filter_backends = [SafeOrderingFilter]
     ordering = ["key"]
     pagination_class = None  # Return all flags (small dataset)
 
@@ -69,7 +70,7 @@ class ActivityLogListView(generics.ListAPIView):
     serializer_class = ActivityLogSerializer
     queryset = ActivityLog.objects.select_related("user").all()
     pagination_class = StandardPagination
-    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SafeOrderingFilter]
     filterset_fields = ["action", "target_type"]
     ordering = ["-created_at"]
 

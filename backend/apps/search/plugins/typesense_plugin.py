@@ -167,6 +167,15 @@ class TypesenseSearchPlugin(SearchPlugin):
 
         return params
 
+    @staticmethod
+    def _q(value: Any) -> str:
+        """A filter value as one literal. Text goes inside backticks with any backtick removed, so a visitor's
+        text can never add `&&` or `||` terms (it could otherwise switch the mandatory trust filter off).
+        Numbers and booleans stay bare."""
+        if isinstance(value, bool) or isinstance(value, (int, float)):
+            return str(value)
+        return "`" + str(value).replace("`", "") + "`"
+
     def _build_filter_string(self, filters: dict[str, Any]) -> list[str]:
         parts = []
         for key, value in filters.items():
@@ -175,7 +184,7 @@ class TypesenseSearchPlugin(SearchPlugin):
             if value is None:
                 continue
             if isinstance(value, list):
-                parts.append(f"{key}:[{','.join(str(v) for v in value)}]")
+                parts.append(f"{key}:[{','.join(self._q(v) for v in value)}]")
             elif isinstance(value, tuple) and len(value) == 2:
                 low, high = value
                 if low is not None and high is not None:
@@ -187,7 +196,7 @@ class TypesenseSearchPlugin(SearchPlugin):
             elif isinstance(value, bool):
                 parts.append(f"{key}:={'true' if value else 'false'}")
             else:
-                parts.append(f"{key}:={value}")
+                parts.append(f"{key}:={self._q(value)}")
         return parts
 
     def _parse_response(self, result: dict, query: SearchQuery) -> SearchResponse:

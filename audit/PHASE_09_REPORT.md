@@ -107,3 +107,15 @@ New `apps/emails/policy.py`, applied inside `EmailService.send_email`, so every 
 - Provider failure: `deliver_notification` retries at most `EMAIL_PROVIDER_MAX_ATTEMPTS` (3) times with 2 and 4 minute delays, then gives up; the failure stays in `EmailLog`.
 - Links: the unsubscribe link is signed and expires after 90 days; tracking and click links carry no sign-in. No mail contains a sign-in or action link without a signed token.
 Gaps: no SMS sender exists, so there is no SMS cap to enforce; bounce and complaint handling is not implemented (needs provider webhooks); a mail blocked by the policy shows as "send failed" in win-back and campaign counts instead of "skipped"; one-click unsubscribe is a GET request (a mail scanner that opens links could unsubscribe a user).
+
+## Update 2026-12-06 (6): AUDIT 12.8 search and pagination (package P10)
+Fixed
+- Paging: `StandardPagination` (the default for list views) already capped `page_size` at 100; it now also refuses a deep page (page times page size above `PAGINATION_MAX_OFFSET`, default 10,000) with 404 before the database is asked. Hand-made pagers (skills and occupation search, search, autocomplete, semantic, similar, hybrid, recommendations, profile matches, admin search) crashed with a 500 on text input and accepted any size; they now use `clamp_int`, `clamp_float` and `page_args` in `apps/core/pagination.py` (maximum 100, autocomplete 20).
+- Ordering: the global ordering filter allowed every serializer field on any list view without an `ordering_fields` list. The new `SafeOrderingFilter` (`apps/core/filters.py`) allows client ordering only on listed fields and never on names that look private (email, phone, token, hash...). The search `sort_by` went to Typesense unchecked; it is now limited to posted date and salaries.
+- Security: Typesense filter values were inserted raw, so a visitor could end the clause with `||` and switch off the mandatory trust filter. Values are now quoted as literals.
+- Visibility: keyword search, the Postgres fallback, autocomplete, semantic, similar and hybrid search now return only jobs the public job list shows (`public_visible_jobs`, via `visible_ids`). The Postgres fallback used the stale `status` field (hid real jobs); the vector store and the Typesense index had no database check, and similar jobs did not exclude expired jobs. Counts are lowered by the rows removed, so `total` matches the rows on the page.
+Gaps
+- Totals beyond the current page remain the engine's estimate (hidden rows on other pages are not known); facet counts come from the engine unfiltered.
+- `GET /jobs/<slug>/` (job detail) still returns a job in any state to anyone who knows the slug. Closing it changes the dead-job page and saved-job behaviour; needs a product decision.
+- Two older unused files `apps/search/postgres_plugin.py` and `apps/search/typesense_plugin.py` still use `status="active"`; nothing imports them.
+- Semantic search keeps the trust filter at 0.0 (all jobs) as before; only visibility was added.

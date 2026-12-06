@@ -5,6 +5,7 @@ This module contains the Django REST Framework views for the skill taxonomy.
 """
 
 import logging
+from apps.core.pagination import clamp_int, page_args
 from typing import Any, Dict, List, Optional
 from rest_framework import status, generics
 from rest_framework.views import APIView
@@ -87,8 +88,7 @@ class SkillSearchView(APIView):
     def get(self, request, *args, **kwargs):
         """Search skills by name."""
         query = request.query_params.get("q", "")
-        page = int(request.query_params.get("page", 1))
-        page_size = int(request.query_params.get("page_size", 20))
+        page, page_size = page_args(request)
         
         if not query:
             return Response({
@@ -234,8 +234,7 @@ class OccupationSearchView(APIView):
     def get(self, request, *args, **kwargs):
         """Search occupations by name."""
         query = request.query_params.get("q", "")
-        page = int(request.query_params.get("page", 1))
-        page_size = int(request.query_params.get("page_size", 20))
+        page, page_size = page_args(request)
         
         if not query:
             return Response({

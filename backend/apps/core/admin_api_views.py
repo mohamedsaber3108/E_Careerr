@@ -7,6 +7,7 @@ All views require IsAdminRole permission.
 
 import logging
 
+from apps.core.pagination import clamp_int, page_args
 from rest_framework import generics, serializers, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -1219,7 +1220,7 @@ class AdminSearchView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        limit = min(int(request.query_params.get("limit", 20)), 50)
+        limit = clamp_int(request.query_params.get("limit"), 20, 1, 50)
         results = []
 
         from django.contrib.auth import get_user_model
