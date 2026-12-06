@@ -174,3 +174,44 @@ def test_release_gate_every_apply_button_job_can_apply_direct():
         assert button == (job.slug == "gate-ok"), job.slug
         if d.get("direct_apply_url"):
             assert d["can_apply_direct"] is True, job.slug  # no apply URL is sent for a closed gate
+
+
+def test_fresh_check_rule_is_off_by_default():
+    old = _job("fresh-off", apply_url_checked_at=None)
+    assert policy.require_fresh_check_hours() == 0
+    assert old.can_apply_direct is True
+
+
+def test_fresh_check_rule_when_on_needs_a_recent_check():
+    from django.utils import timezone
+
+    ApplyLinkSetting.objects.create(pk=1, require_fresh_check_hours=24)
+    fresh = _job("fresh-ok", apply_url_checked_at=timezone.now() - datetime.timedelta(hours=2))
+    stale = _job("fresh-stale", apply_url_checked_at=timezone.now() - datetime.timedelta(hours=30))
+    never = _job("fresh-never", apply_url_checked_at=None)
+    assert fresh.can_apply_direct is True
+    assert stale.can_apply_direct is False
+    assert never.can_apply_direct is False
+    assert stale.public_apply_url is None
+
+
+def test_admin_sets_fresh_hours_and_sees_last_reverify():
+    from apps.verification.reverify import run_reverification
+
+    c = _admin()
+    r = c.put(URL, {"require_fresh_check_hours": 24, "reason": "release gate"}, format="json")
+    assert r.status_code == 200, r.content
+    assert policy.require_fresh_check_hours() == 24
+    for bad in (-1, 1000, 1.5, True):
+        assert c.put(URL, {"require_fresh_check_hours": bad, "reason": "x"}, format="json").status_code == 400
+    assert c.get(URL).json()["data"]["last_reverify"] is None
+    run_reverification(engine=type("E", (), {"verify_job": lambda self, j: None})())
+    last = c.get(URL).json()["data"]["last_reverify"]
+    assert last["summary"]["checked"] == 0 and last["at"]
+
+
+def test_policy_needs_jobs_moderate_not_just_any_staff_role():
+    u = User.objects.create_user(email="p04-cand@example.test", password=None, role="employer")
+    c = APIClient()
+    c.force_authenticate(u)
+    assert c.get(URL).status_code == 403

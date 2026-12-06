@@ -121,5 +121,8 @@ def run_reverification(engine=None) -> dict:
             "apply_url_verified", "apply_url_checked_at",
         ])
 
+    from apps.verification.policy import save_reverify_summary
+
+    save_reverify_summary(summary)
     notify_admins_reverify_summary(summary)
     return summary

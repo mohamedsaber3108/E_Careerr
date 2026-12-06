@@ -1001,7 +1001,16 @@ class Job(UUIDModel):
             from django.utils import timezone
             if self.deadline < timezone.localdate():
                 return False
+        from apps.verification import policy
         from apps.verification.models import is_blocked_domain
+
+        hours = policy.require_fresh_check_hours()
+        if hours > 0:  # admin setting, off by default (spec 02 req 1.1: verified within 24 h)
+            from datetime import timedelta
+            from django.utils import timezone
+            checked = self.apply_url_checked_at
+            if checked is None or checked < timezone.now() - timedelta(hours=hours):
+                return False
         return not is_blocked_domain(self.direct_apply_url)
 
     @property

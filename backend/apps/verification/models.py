@@ -259,6 +259,10 @@ class ApplyLinkSetting(models.Model):
 
     unverified_policy = models.CharField(max_length=10, choices=POLICY_CHOICES, default="label")
     resolver_threshold = models.FloatField(default=0.85)
+    # 0 = off. When > 0, can_apply_direct also needs apply_url_checked_at within this many hours (spec 02 req 1.1).
+    require_fresh_check_hours = models.PositiveIntegerField(default=0)
+    last_reverify_summary = models.JSONField(default=dict, blank=True)
+    last_reverify_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name="+")
