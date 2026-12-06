@@ -8,6 +8,7 @@ const STATE_CLASS: Record<string, string> = {
   healthy: "bg-secondary text-secondary-foreground",
   warning: "bg-warning text-warning-foreground",
   error: "bg-destructive text-destructive-foreground",
+  not_configured: "bg-muted text-muted-foreground",
 };
 
 export default function SystemHealthModule() {
@@ -15,7 +16,7 @@ export default function SystemHealthModule() {
   const q = useQuery({ queryKey: ["admin", "system-health"], queryFn: getSystemHealth, refetchInterval: 60_000 });
   const d = q.data;
   const stateLabel = (s: string) =>
-    isAr ? ({ healthy: "سليم", warning: "تحذير", error: "خطأ" } as Record<string, string>)[s] ?? s : s;
+    isAr ? ({ healthy: "سليم", warning: "تحذير", error: "خطأ", not_configured: "غير مهيأ" } as Record<string, string>)[s] ?? s : s === "not_configured" ? "Not configured" : s;
 
   return (
     <section aria-labelledby="health-h" className="space-y-4">

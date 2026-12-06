@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { tailorResume } from "@/services/phase5";
 import type { TailorResult } from "@/services/phase5";
+import { track } from "@/lib/track";
 
 interface TailorResumePanelProps {
   jobId: string;
@@ -60,7 +61,10 @@ export function TailorResumePanel({ jobId, jobTitle, isAr }: TailorResumePanelPr
 
   const mutation = useMutation({
     mutationFn: () => tailorResume(jobId),
-    onSuccess: (data) => setResult(data),
+    onSuccess: (data) => {
+      setResult(data);
+      track("cv_tailored", { job_id: String(jobId) });
+    },
   });
 
   if (!result) {

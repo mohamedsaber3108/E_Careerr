@@ -33,3 +33,11 @@ def resume_winback_sends() -> int:
     for pk in ids:
         send_winback.delay(pk)
     return len(ids)
+
+
+@shared_task
+def build_daily_picks() -> int:
+    """Build today's picks for entitled users (spec 08 task 3). No-op while the daily_picks switch is off."""
+    from apps.analytics import daily_picks
+
+    return daily_picks.run_daily()

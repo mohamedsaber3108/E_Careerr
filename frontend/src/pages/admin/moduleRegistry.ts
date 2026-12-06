@@ -83,6 +83,16 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/system-health/summary/", load: () => import("./modules/SystemHealthModule"),
   },
   {
+    id: "incidents", labelEn: "Incidents", labelAr: "الحوادث", permission: "system.health",
+    flag: "incident_center", flagOffByDefault: true, healthPath: "/admin-api/incidents/",
+    load: () => import("./modules/IncidentsModule"),
+  },
+  {
+    id: "campaigns", labelEn: "Campaigns", labelAr: "الحملات", permission: "notifications.manage",
+    flag: "campaigns", flagOffByDefault: true, healthPath: "/admin-api/campaigns/templates/",
+    load: () => import("./modules/CampaignsModule"),
+  },
+  {
     id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
     healthPath: "/admin-api/feature-flags/", load: () => import("./modules/SwitchesModule"),
   },

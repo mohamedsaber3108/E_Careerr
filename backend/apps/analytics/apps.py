@@ -11,3 +11,6 @@ class AnalyticsConfig(AppConfig):
         from apps.analytics import winback
 
         winback.register()
+        from apps.analytics import signals
+
+        signals.connect()

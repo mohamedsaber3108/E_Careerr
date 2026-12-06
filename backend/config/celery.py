@@ -203,6 +203,30 @@ if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
     })
 
 
+# Incident center: critical alerts open incidents (no-op while the incident_center switch is off).
+app.conf.beat_schedule.update({
+    'monitoring-sweep-incidents': {
+        'task': 'apps.monitoring.tasks.sweep_incidents',
+        'schedule': crontab(minute='*/10'),
+    },
+})
+
+# Campaigns: continue sends that waited for quiet hours (no-op while the campaigns switch is off).
+app.conf.beat_schedule.update({
+    'notifications-resume-campaign-sends': {
+        'task': 'apps.notifications.tasks.resume_campaign_sends',
+        'schedule': crontab(minute=10),
+    },
+})
+
+# Daily picks (spec 08 task 3); no-op while the daily_picks switch is off.
+app.conf.beat_schedule.update({
+    'analytics-build-daily-picks': {
+        'task': 'apps.analytics.tasks.build_daily_picks',
+        'schedule': crontab(hour=4, minute=15),
+    },
+})
+
 # Scheduled analytics reports (spec 08 task 4); the task also no-ops while the analytics_console switch is off.
 app.conf.beat_schedule.update({
     'analytics-send-due-reports': {
