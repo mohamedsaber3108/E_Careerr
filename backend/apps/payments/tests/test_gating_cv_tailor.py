@@ -38,11 +38,11 @@ def test_on_refuses_when_tailor_allowance_is_used_up(auth_client, world, name, _
     assert used(world, "ai_credits") == 0  # a refusal costs nothing
 
 
-def test_on_counts_one_tailor_and_the_ai_weight(auth_client, world):
+def test_on_counts_one_tailor_and_leaves_ai_credits_to_the_gateway(auth_client, world):
     switch(True)
     _call(auth_client, "career:cv-tailor")
     assert used(world, "cv_tailor") == 1
-    assert used(world, "ai_credits") == 5  # seeded weight cv_tailor: 5
+    assert used(world, "ai_credits") == 0  # checked at weight 5 here; charged by the AI gateway
 
 
 def test_out_of_ai_credits_refuses_without_counting_the_tailor(auth_client, world):

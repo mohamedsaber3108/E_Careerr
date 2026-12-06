@@ -36,11 +36,24 @@ def test_on_refuses_with_upgrade_body_when_out_of_credits(auth_client, world):
     assert errors["reason"] == "limit_reached"
 
 
-def test_on_counts_the_admin_weight(auth_client, world):
+def test_on_the_route_checks_but_never_charges(auth_client, world):
+    # The AI gateway charges after a successful provider call (spec 01b task 7);
+    # the request gate only checks, so one message is never charged twice.
     switch(True)
     PricingSetting.objects.filter(key="ai_credit_weights").update(value_json={"rashid_message": 7})
     _post(auth_client)
-    assert used(world, "ai_credits") == 7
+    assert used(world, "ai_credits") == 0
+
+
+def test_on_the_route_refuses_when_the_balance_is_below_the_admin_weight(auth_client, world):
+    from apps.payments.models import Feature
+
+    switch(True)
+    limit = ent.resolve(ent.pick_subject(world, "ai_credits"), "ai_credits").value
+    PricingSetting.objects.filter(key="ai_credit_weights").update(value_json={"rashid_message": int(limit) + 1})
+    assert Feature.objects.filter(key="ai_credits").exists()
+    r = _post(auth_client)
+    assert r.status_code == 402
 
 
 def test_conversation_message_route_is_gated(auth_client, world):
@@ -56,4 +69,11 @@ def test_conversation_message_route_is_gated(auth_client, world):
 def test_consume_user_helper_matches_the_route(world):
     switch(True)
     ent.consume_user(world, "ai_credits", action="rashid_message")
-    assert used(world, "ai_credits") == 1
+    assert used(world, "ai_credits") == 0  # gateway-charged: checked here, counted by the gateway
+
+
+def test_other_features_are_still_counted_by_consume_user(world):
+    switch(True)
+    before = used(world, "cv_tailor")
+    ent.consume_user(world, "cv_tailor", cost=1)
+    assert used(world, "cv_tailor") == before + 1

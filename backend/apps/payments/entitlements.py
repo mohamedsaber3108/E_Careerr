@@ -417,13 +417,22 @@ def ai_credit_cost(action: str, default: int = 1) -> int:
         return default
 
 
+# Features charged in exactly one place elsewhere. `ai_credits` is charged by the AI gateway
+# after a successful provider call (apps/payments/ai_credits.py, spec 01b task 7), so request-level
+# gates only check that the balance covers the weight. Counting here as well would charge twice.
+GATEWAY_CHARGED = frozenset({"ai_credits"})
+
+
 def consume_user(user, key: str, cost: int = 1, action: str | None = None) -> Resolved:
     """Check and count for a signed-in user outside DRF (for example a websocket consumer).
 
     `action` names an AI weight (PricingSetting `ai_credit_weights`); it replaces `cost`.
+    Features in GATEWAY_CHARGED are only checked here, never counted.
     """
     amount = ai_credit_cost(action, cost) if action else cost
     target = pick_subject(user, key)
+    if key in GATEWAY_CHARGED:
+        return check(target, key, max(amount, 1))
     return consume(target, key, amount) if amount > 0 else check(target, key, 1)
 
 
@@ -454,7 +463,7 @@ def RequiresFeatures(*specs):
                 check(target, key, max(amount, 1))
                 plan.append((target, key, amount))
             for target, key, amount in plan:
-                if amount > 0:
+                if amount > 0 and key not in GATEWAY_CHARGED:
                     consume(target, key, amount)
             return True
 
