@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from apps.payments.entitlements import RequiresMinLevel
 
 from .models import SalaryData, MarketRate, SalaryBenchmark, SalaryInsight, SalaryAlert
 from .serializers import (
@@ -146,7 +147,7 @@ def get_salary_benchmark(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full")])
 def get_market_rates(request):
     """
     Get market rates for a specific role/location/experience combination.
@@ -190,7 +191,7 @@ def get_market_rates(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full")])
 def get_salary_insights(request):
     """
     Get salary insights for the authenticated user.
@@ -212,7 +213,7 @@ def get_salary_insights(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresMinLevel("salary_insights", "full")])
 def get_salary_alerts(request):
     """
     Get salary alerts for the authenticated user.
