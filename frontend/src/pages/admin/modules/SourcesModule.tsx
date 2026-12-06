@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { stopAll } from "@/services/adminSources";
+import en from "@/i18n/en.json";
+import ar from "@/i18n/ar.json";
 import { ReasonDialog, useIsAr } from "./common";
+import SourcesAddFromUrl from "./SourcesAddFromUrl";
 import SourcesAnalytics from "./SourcesAnalytics";
 import SourcesHealth from "./SourcesHealth";
 import SourcesIdentity from "./SourcesIdentity";
@@ -16,6 +19,7 @@ export default function SourcesModule() {
   const [tab, setTab] = useState<Tab>("sources");
   const [stopping, setStopping] = useState(false);
   const [stopped, setStopped] = useState(false);
+  const [wizard, setWizard] = useState(false);
   const tabs: { id: Tab; en: string; ar: string }[] = [
     { id: "sources", en: "Sources", ar: "المصادر" },
     { id: "queue", en: "Queue and history", ar: "الطابور والسجل" },
@@ -27,8 +31,12 @@ export default function SourcesModule() {
     <section aria-labelledby="src-h" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="src-h" className="text-lg font-semibold">{isAr ? "مصادر الجمع" : "Scraping sources"}</h2>
-        <Button variant="destructive" onClick={() => setStopping(true)}>{isAr ? "إيقاف كل الجمع" : "Stop all scraping"}</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setWizard(true)}>{(isAr ? ar : en).adminSourceWizard.open}</Button>
+          <Button variant="destructive" onClick={() => setStopping(true)}>{isAr ? "إيقاف كل الجمع" : "Stop all scraping"}</Button>
+        </div>
       </div>
+      {wizard && <SourcesAddFromUrl onClose={() => setWizard(false)} />}
       {stopped && (
         <p role="status" className="rounded-md border border-destructive/40 p-3 text-sm">
           {isAr ? "تم إيقاف كل الجمع. أعد تشغيل مفتاح «scraping» من صفحة مفاتيح الميزات."

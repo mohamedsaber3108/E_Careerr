@@ -182,3 +182,24 @@ export const decidePendingReview = (uuid: string, action: "accept" | "reject", r
   apiRequest<{ uuid: string; quality_state: string }>(`${S}/pending-review/${uuid}/decide/`, {
     method: "POST", body: { action, reason },
   });
+
+export interface SourceProposal {
+  url: string;
+  final_url: string;
+  robots_allowed: boolean | null;
+  platform: string;
+  slug: string;
+  board_url: string;
+  confidence: number;
+  found_in: string;
+  source_kind: string;
+  preview: { title: string; location: string; apply_url: string }[];
+  preview_total: number;
+  jsonld_postings: number;
+  suggested_name: string;
+}
+export const proposeSource = (url: string) =>
+  apiRequest<SourceProposal>(`${S}/sources/propose/`, { method: "POST", body: { url } });
+export const createSourceFromUrl = (body: {
+  url: string; name: string; platform: string; slug: string; compliance_note: string; reason: string;
+}) => apiRequest<{ uuid: string; name: string }>(`${S}/sources/from-url/`, { method: "POST", body });

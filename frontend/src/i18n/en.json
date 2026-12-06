@@ -190,5 +190,35 @@
     "empty": "No integrations found.",
     "status": { "green": "Healthy", "amber": "Latest run failed", "red": "Needs setup", "grey": "No activity yet" },
     "category": { "ats": "ATS connectors", "ai": "AI providers", "payments": "Payments", "email": "Email", "infra": "Infrastructure", "search": "Search and vectors", "storage": "Storage", "voice": "Voice", "monitoring": "Monitoring" }
+  },
+  "adminSourceWizard": {
+    "open": "Add from careers URL",
+    "title": "Add a source from a careers URL",
+    "urlLabel": "Employer careers page address",
+    "check": "Check address",
+    "checking": "Checking...",
+    "found": "Detected",
+    "platform": "Platform",
+    "board": "Board address",
+    "noPlatform": "No job platform found. The page itself will be used as the source.",
+    "jsonld": "Job postings in the page data",
+    "preview": "First jobs",
+    "previewEmpty": "No jobs could be previewed.",
+    "total": "jobs found",
+    "name": "Source name",
+    "note": "Compliance note (why this source may be collected)",
+    "reason": "Reason for the audit log",
+    "create": "Create paused source",
+    "created": "Source created and paused. Resume it from the list when the checks pass.",
+    "errors": {
+      "aggregator_host": "Job aggregators are not accepted as sources.",
+      "robots_disallowed": "The site's robots.txt does not allow this address.",
+      "blocked_target": "This address cannot be fetched.",
+      "unreachable": "The page did not answer.",
+      "bad_url": "Enter a full http or https address.",
+      "duplicate": "This source already exists.",
+      "compliance_note_required": "A compliance note is required.",
+      "generic": "Something went wrong. Check the fields and try again."
+    }
   }
 }
