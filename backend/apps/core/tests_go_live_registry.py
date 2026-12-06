@@ -1,7 +1,7 @@
 """Spec 10 task 2: every route, endpoint and background feature maps to a catalogue feature.
 
-The strict gate test is xfail(strict=False) until the owner flips it at go-live: CI stays green
-while the gap list stays visible (``pytest -rxX``). The inventory self-checks are real tests.
+The gate test is strict: a new route, beat task, notification type, AI task or extension file that no inventory
+entry maps to fails the build. The inventory self-checks are real tests.
 """
 import pytest
 
@@ -34,7 +34,6 @@ def test_inventory_has_no_dead_references(inv):
     assert not dead, dead
 
 
-@pytest.mark.xfail(strict=False, reason="Go-live gate: owner switches to strict at the gate (spec 10 task 2)")
 def test_every_surface_maps_to_a_catalogue_feature(inv):
     gaps = {
         "api_routes": go_live.unmapped_api_routes(inv),
