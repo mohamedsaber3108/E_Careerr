@@ -64,6 +64,16 @@ describe("AiConfigModule", () => {
     expect(document.body.innerHTML).not.toMatch(/sk-/);
   });
 
+  it("shows the AI credits panel with the charging state", async () => {
+    mocks.getAiUsage.mockResolvedValue({ days: 30, month_spend_usd: "0", by_feature: [], by_day: [], by_user: [], status: [],
+      credits: { enforced: false, configured: true, total_used: 7, top: [{ subject_type: "user", subject_id: "5", used: 7 }] } });
+    wrap();
+    const panel = await screen.findByTestId("ai-credits-panel");
+    expect(panel).toHaveTextContent("Charging is off");
+    expect(panel).toHaveTextContent("Used this period: 7");
+    expect(panel).toHaveTextContent("user #5");
+  });
+
   it("the replace-key field is a password input and starts empty", async () => {
     wrap();
     await screen.findByText("…wxyz");

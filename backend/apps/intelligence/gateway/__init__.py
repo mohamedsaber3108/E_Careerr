@@ -92,6 +92,10 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
             pass
         raise
 
+    from apps.payments import ai_credits
+
+    ai_credits.precheck(request.user_id, feature)  # 402 upgrade_required when enforced and out of credits
+
     primary = resolve(task) if enabled() else None
     chain: list[ResolvedRoute] = []
     r = primary
@@ -112,6 +116,7 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
             _alert(route, e)
             continue
         usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp)
+        ai_credits.charge(request.user_id, feature)  # only a successful call costs credits
         return resp
     assert last_exc is not None
     raise last_exc
