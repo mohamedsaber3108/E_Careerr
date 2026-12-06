@@ -67,6 +67,7 @@ const ForIndividuals = lazy(() => import("./pages/AudiencePage"));
 const ForBusinesses = lazy(() => import("./pages/AudiencePage").then((m) => ({ default: m.ForBusinessesPage })));
 const Contact = lazy(() => import("./pages/Contact"));
 const Billing = lazy(() => import("./pages/Billing"));
+const Referrals = lazy(() => import("./pages/Referrals"));
 const ForYou = lazy(() => import("./pages/ForYou"));
 const OnboardingWizard = lazy(() => import("./pages/OnboardingWizard"));
 const AdminFinance = lazy(() => import("./pages/AdminFinance"));
@@ -149,6 +150,7 @@ function AnimatedRoutes() {
         <Route path="/app/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
         <Route path="/app/settings" element={<RequireAuth><Settings /></RequireAuth>} />
         <Route path="/app/billing" element={<RequireAuth><Billing /></RequireAuth>} />
+        <Route path="/app/referrals" element={<RequireAuth><Referrals /></RequireAuth>} />
         <Route path="/app/applications" element={<RequireAuth><Applications /></RequireAuth>} />
         <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
         {/* Staff console (spec 01). Any signed-in user may open it: the backend answers 403 unless they hold a staff role. */}

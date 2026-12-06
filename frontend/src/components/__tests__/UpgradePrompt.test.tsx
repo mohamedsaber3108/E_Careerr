@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import i18next from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import en from "@/i18n/en.json";
@@ -8,6 +9,10 @@ import ar from "@/i18n/ar.json";
 import { UpgradePrompt, type UpgradeInfo } from "@/components/UpgradePrompt";
 
 const cur = vi.hoisted(() => ({ lang: "en" as "en" | "ar" }));
+vi.mock("@/services/catalogue", () => ({
+  getCatalogueData: async () => ({ plans: [], addons: [], bundles: [], purchase: { addons: false },
+    vat: { rate_percent: 14, display_mode: "inclusive", audience_override: { individual: "inclusive", employer: "exclusive" } } }),
+}));
 vi.mock("@/hooks/use-theme", () => ({
   useTheme: () => ({ lang: cur.lang, dir: cur.lang === "ar" ? "rtl" : "ltr" }),
 }));
@@ -21,7 +26,9 @@ async function setup(lang: "en" | "ar") {
   });
   render(
     <I18nextProvider i18n={inst}>
-      <MemoryRouter><UpgradePrompt /></MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><UpgradePrompt /></MemoryRouter>
+      </QueryClientProvider>
     </I18nextProvider>,
   );
 }
@@ -49,6 +56,13 @@ describe("UpgradePrompt", () => {
     expect(screen.getByText("Pro")).toBeInTheDocument();
     expect(screen.getByText(/per month/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See plans and prices" })).toHaveAttribute("href", "/pricing");
+    expect(await screen.findByTestId("vat-note")).toHaveTextContent("Prices include 14% VAT.");  // from the catalogue
+  });
+
+  it("uses the employer VAT mode for an employer plan", async () => {
+    await setup("en");
+    fire({ ...info, upgrade_options: [{ ...info.upgrade_options[0], plan: "employer-growth", audience: "employer" }] });
+    expect(await screen.findByTestId("vat-note")).toHaveTextContent("Prices exclude 14% VAT");
   });
 
   it("is Arabic and right to left in Arabic", async () => {

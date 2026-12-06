@@ -110,7 +110,12 @@ MIDDLEWARE = [
     # never blocks anything; see apps/core/csp_middleware.py for the full
     # origin inventory and rollout rationale.
     "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
+    # Spec 07: a request that fails (4xx, 5xx, exception) gives back the plan units it took.
+    "apps.payments.entitlement_refund.RefundOnFailureMiddleware",
 ]
+
+# Monthly and yearly plan allowances reset at midnight in this zone (not UTC).
+BILLING_TIME_ZONE = config("BILLING_TIME_ZONE", default="Africa/Cairo")
 
 ROOT_URLCONF = "config.urls"
 

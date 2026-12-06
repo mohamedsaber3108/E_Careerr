@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
-  createAdminCoupon, decideStudent, getReferralProgram, listAdminCoupons, listAdminPromotions, listStudentRequests,
+  createAdminCoupon, decideStudent, downloadStudentEvidence, getReferralProgram, listAdminCoupons, listAdminPromotions, listStudentRequests,
   getPromotionMargin, patchAdminCoupon, patchAdminPromotion, saveReferralProgram, type ReferralProgram,
 } from "@/services/adminPricing";
+import { downloadBlob } from "@/services/client";
 import { ReasonDialog, StateBox, useIsAr } from "./common";
 
 type Pending =
@@ -158,7 +159,14 @@ export default function PromotionsTab() {
             {(students.data?.verifications ?? []).map((v) => (
               <li key={v.uuid} className="flex flex-wrap items-center gap-3 rounded border p-2">
                 <span>{v.user}</span><span>{v.institution}</span>
-                <span className="font-mono text-xs text-muted-foreground">{v.evidence_ref}</span>
+                {v.has_evidence ? (
+                  <Button size="sm" variant="outline" onClick={async () => {
+                    try { const f = await downloadStudentEvidence(v.uuid); downloadBlob(f.blob, f.filename); }
+                    catch { setMessage(isAr ? "تعذّر تنزيل الملف." : "Could not download the file."); }
+                  }}>{isAr ? "تنزيل الإثبات" : "Download proof"}</Button>
+                ) : (
+                  <span className="font-mono text-xs text-muted-foreground">{v.evidence_ref}</span>
+                )}
                 <Button size="sm" onClick={() => setPending({ kind: "student", uuid: v.uuid, approve: true })}>{isAr ? "قبول" : "Approve"}</Button>
                 <Button size="sm" variant="outline" onClick={() => setPending({ kind: "student", uuid: v.uuid, approve: false })}>{isAr ? "رفض" : "Reject"}</Button>
               </li>

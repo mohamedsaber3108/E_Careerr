@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 from apps.core import approvals
 from apps.core.models import AuditEvent
 from apps.payments import catalogue_suggested as s
+from apps.payments import price_schedule
 from apps.payments import entitlements as ent
 from apps.payments.models import (AddonSpec, Bundle, Feature, Grant, Package, Plan, PlanFeature, PlanPrice,
                                   PricingSetting, Subscription)
@@ -241,9 +242,11 @@ def test_grandfathering_switch_on_price_versions():
     v2 = go(True)
     sub.refresh_from_db()
     assert sub.price_id == old.pk and sub.price_version == 1  # kept their price
+    assert price_schedule.renewal_price(sub).pk == old.pk  # and keeps it at renewal
     v3 = go(False)
     sub.refresh_from_db()
-    assert sub.price.version == v3 == v2 + 1 and sub.price_version == v3
+    assert sub.price_id == old.pk and sub.price_version == 1  # nobody is moved at activation: they keep it until renewal
+    assert price_schedule.renewal_price(sub).version == v3 == v2 + 1  # grandfathering off: the renewal charges the new one
     r = c.post(f"{BASE}plans/{plan.uuid}/prices/", {"interval": "month", "amount": 1, "reason": "p",
                                                      "grandfather_existing": "yes"}, format="json")
     assert r.status_code == 400
@@ -259,3 +262,46 @@ def test_public_catalogue_lists_only_active_addons_and_bundles():
     pub = APIClient().get("/api/v1/payments/catalogue/?audience=employer").json()["data"]
     assert [a["slug"] for a in pub["addons"]] == ["addon-urgent-badge"]
     assert pub["addons"][0]["grants"][0]["label_ar"]
+
+
+def test_public_catalogue_reports_purchase_open_only_when_all_three_are_on(settings):
+    from apps.core.models import FeatureFlag
+
+    def reported():
+        cache.clear()
+        return APIClient().get("/api/v1/payments/catalogue/").json()["data"]["purchase"]["addons"]
+
+    def flag(key, on):
+        FeatureFlag.objects.update_or_create(key=key, defaults={"label": key, "is_enabled": on, "category": "payments"})
+
+    settings.PAYMENTS_ENABLED = True
+    flag("checkout", True)
+    flag("addon_checkout", False)
+    assert reported() is False
+    flag("addon_checkout", True)
+    assert reported() is True
+    flag("checkout", False)
+    assert reported() is False
+    flag("checkout", True)
+    settings.PAYMENTS_ENABLED = False
+    assert reported() is False
+
+
+def test_subject_search_and_snapshot_for_user_and_company():
+    _seed()
+    c, _ = _client("p02-snap@example.test")
+    target = User.objects.create_user(email="needle-person@example.test", password=None, role="jobseeker")
+    co = _company()
+    r = c.get(BASE + "subject-search/?type=user&q=needle")
+    assert [x["id"] for x in r.json()["data"]["results"]] == [str(target.pk)]
+    r = c.get(BASE + "subject-search/?type=company&q=acm")
+    assert r.json()["data"]["results"] == [{"id": str(co.pk), "label": "Acme"}]
+    assert c.get(BASE + "subject-search/?type=user&q=n").status_code == 400
+    assert c.get(BASE + "subject-search/?type=plan&q=needle").status_code == 400
+    snap = c.get(f"{BASE}subject/user/{target.pk}/").json()["data"]
+    assert snap["plan"] == "individual-free"
+    row = {f["key"]: f for f in snap["features"]}["cover_letters"]
+    assert row["value"] == 3 and row["source"] == "individual-free" and row["used"] == 0
+    assert c.get(f"{BASE}subject/company/{co.pk}/").json()["data"]["plan"] == "employer-free"
+    anon = APIClient()
+    assert anon.get(BASE + "subject-search/?type=user&q=needle").status_code in (401, 403)

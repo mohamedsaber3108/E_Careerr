@@ -18,8 +18,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { useTheme } from "@/hooks/use-theme";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
 
 function UsageBar({ used, limit, label, isAr }: { used: number; limit: number; label: string; isAr: boolean }) {
@@ -48,6 +50,7 @@ function UsageBar({ used, limit, label, isAr }: { used: number; limit: number; l
 }
 
 export default function EmployerBilling() {
+  const { t } = useTranslation();
   const { lang } = useTheme();
   const isAr = lang === "ar";
   const { toast } = useToast();
@@ -109,6 +112,7 @@ export default function EmployerBilling() {
 
   const b = billingQ.data!;
   const packages = packagesQ.data ?? [];
+  const currencyNote = packages.length ? t("billingPrices.currency", { currency: [...new Set(packages.map((p: Package) => p.currency))].join(", ") }) : "";
 
   return (
     <AppShell>
@@ -150,6 +154,8 @@ export default function EmployerBilling() {
 
         </div>
 
+        <AddonShelf audience="employer" />
+
         {/* Available employer packages */}
         <div className="surface-card">
           <div className="p-6 border-b">
@@ -159,14 +165,14 @@ export default function EmployerBilling() {
           <div className="px-6 pt-4 text-caption text-muted-foreground">
             {isAr ? (
               <>
-                الأسعار بالجنيه المصري (EGP) ما لم يُذكر غيره. كل عملية شراء هي دفعة واحدة — لا يوجد تجديد تلقائي
+                {currencyNote} كل عملية شراء هي دفعة واحدة — لا يوجد تجديد تلقائي
                 أو خصم متكرر حالياً؛ لتمديد باقتك تحتاج لعملية شراء جديدة. راجع{" "}
                 <a href="/legal/refunds" target="_blank" className="text-primary link-underline">سياسة الاسترداد والإلغاء</a>
                 {" "}قبل الشراء.
               </>
             ) : (
               <>
-                Prices are in Egyptian Pound (EGP) unless stated otherwise. Each purchase is a single, one-time
+                {currencyNote} Each purchase is a single, one-time
                 charge — there is no automatic renewal or recurring charge today; extending a plan requires a
                 new purchase. Review the{" "}
                 <a href="/legal/refunds" target="_blank" className="text-primary link-underline">Refund &amp; Cancellation Policy</a>
@@ -177,6 +183,11 @@ export default function EmployerBilling() {
           <div className="p-6">
             {packagesQ.isLoading ? (
               <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+            ) : packagesQ.isError ? (
+              <div className="flex flex-col items-center gap-3 py-6 text-center" role="alert">
+                <span className="text-body">{t("billingPrices.loadError")}</span>
+                <Button variant="outline" onClick={() => packagesQ.refetch()}>{t("billingPrices.retry")}</Button>
+              </div>
             ) : packages.length === 0 ? (
               <p className="text-body text-muted-foreground text-center py-6">
                 {isAr ? "لا توجد باقات متاحة حالياً." : "No plans are available right now."}

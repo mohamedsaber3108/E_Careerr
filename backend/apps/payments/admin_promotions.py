@@ -9,6 +9,8 @@ Switching one OFF, and every other edit, is immediate. A new coupon or promotion
 """
 from __future__ import annotations
 
+import os
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -18,7 +20,7 @@ from rest_framework.views import APIView
 from apps.core import approvals
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
-from . import promotion_margin, promotions
+from . import promotion_margin, promotions, student_evidence
 from .admin_pricing import PERM, _Bad, _bad, _perms, _reason
 from .models import Coupon, Package, Plan, PricingSetting, Promotion, StudentVerification
 
@@ -309,7 +311,8 @@ class PromotionMarginView(APIView):
 
 def _verification_row(v: StudentVerification) -> dict:
     return {"uuid": str(v.uuid), "user": v.user.email, "institution": v.institution,
-            "evidence_ref": v.evidence_ref, "status": v.status, "decision_note": v.decision_note,
+            "evidence_ref": v.evidence_ref, "has_evidence": student_evidence.path_for(v.evidence_ref) is not None,
+            "status": v.status, "decision_note": v.decision_note,
             "decided_by": v.decided_by.email if v.decided_by_id else "",
             "decided_at": v.decided_at.isoformat() if v.decided_at else None,
             "expires_at": v.expires_at.isoformat() if v.expires_at else None,
@@ -355,6 +358,33 @@ class StudentVerificationDecideView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(_verification_row(row))
+
+
+class StudentEvidenceDownloadView(APIView):
+    """GET: stream the evidence file to staff with pricing.manage. Every download is audited; the owner has no route."""
+
+    def get_permissions(self):
+        return _perms(self.request)
+
+    def get(self, request, uuid):
+        from django.http import FileResponse
+
+        v = StudentVerification.objects.filter(uuid=uuid).first()
+        path = student_evidence.path_for(v.evidence_ref) if v else None
+        if path is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        try:
+            with transaction.atomic():
+                _audited(request=request, action="pricing.student.evidence_download", target=f"student:{v.user_id}",
+                         result="allowed", status_code=200, reason="", before=None, after={"verification": str(v.uuid)})
+        except _AuditWriteFailed:
+            return _audit_down()
+        name = os.path.basename(path)
+        resp = FileResponse(open(path, "rb"), content_type=student_evidence.content_type(name))
+        resp["Content-Disposition"] = f'attachment; filename="evidence-{v.uuid}.{name.rsplit(".", 1)[-1]}"'
+        resp["X-Content-Type-Options"] = "nosniff"
+        resp["Cache-Control"] = "private, no-store"
+        return resp
 
 
 def clean_referral(value) -> dict:

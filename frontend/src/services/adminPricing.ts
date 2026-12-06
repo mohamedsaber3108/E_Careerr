@@ -16,6 +16,8 @@ export interface PricingFeature {
   label_en: string;
   label_ar: string;
   is_active: boolean;
+  /** The feature's kill switch. A feature with no switch row counts as on. */
+  switch_enabled?: boolean;
 }
 export interface PricingPrice {
   uuid: string;
@@ -26,6 +28,10 @@ export interface PricingPrice {
   is_active: boolean;
   package: string | null;
   grandfather_existing?: boolean;
+  approved_at?: string | null;
+  /** Approved, switched on later: the old price still applies until valid_from. */
+  scheduled?: boolean;
+  valid_from?: string;
 }
 export interface PricingPlan {
   uuid: string;
@@ -65,7 +71,7 @@ export const patchPricingPlan = (uuid: string, body: Record<string, unknown>) =>
   apiRequest<Record<string, unknown>>(`${P}/plans/${uuid}/`, { method: "PATCH", body });
 export const saveMatrix = (uuid: string, values: Record<string, CellValue>, reason: string) =>
   apiRequest<{ plan: string }>(`${P}/plans/${uuid}/matrix/`, { method: "PUT", body: { values, reason } });
-export const proposePrice = (uuid: string, body: { interval: string; amount: number; package?: string; grandfather_existing?: boolean; reason: string }) =>
+export const proposePrice = (uuid: string, body: { interval: string; amount: number; package?: string; grandfather_existing?: boolean; effective_at?: string; reason: string }) =>
   apiRequest<{ price: PricingPrice; approval_id: number }>(`${P}/plans/${uuid}/prices/`, { method: "POST", body });
 export const listPricingGrants = () => apiRequest<{ grants: PricingGrant[] }>(`${P}/grants/`, { params: { live: 1 } });
 export const createPricingGrant = (body: Record<string, unknown>) =>
@@ -91,7 +97,7 @@ export interface AdminPromotion {
   requires: string; audience: string;
 }
 export interface StudentRow {
-  uuid: string; user: string; institution: string; evidence_ref: string; status: string; created_at: string;
+  uuid: string; user: string; institution: string; evidence_ref: string; has_evidence?: boolean; status: string; created_at: string;
 }
 export interface ReferralProgram {
   enabled: boolean; reward_plan: string; reward_months: number; both_sides: boolean; yearly_cap_months: number;
@@ -164,3 +170,28 @@ export interface PromotionMargin {
   worst_discount_percent: number; exceeds_max: boolean; rows: MarginRow[]; note: string;
 }
 export const getPromotionMargin = (uuid: string) => apiRequest<PromotionMargin>(`${P}/promotions/${uuid}/margin/`);
+
+/** Per-subject entitlement view: search a user or company, then read the snapshot the engine computes. */
+export interface SubjectHit { id: string; label: string }
+export interface SnapshotRow {
+  key: string; type: string; period: string; label_en: string; label_ar: string;
+  value: CellValue; source: string; used: number | null; switched_off: boolean;
+}
+export interface SubjectSnapshot {
+  subject: { type: "user" | "company"; id: string }; plan: string | null; enforced: boolean; features: SnapshotRow[];
+}
+export const searchPricingSubjects = (type: "user" | "company", q: string) =>
+  apiRequest<{ type: string; results: SubjectHit[] }>(`${P}/subject-search/`, { params: { type, q } });
+export const getSubjectSnapshot = (type: "user" | "company", id: string) =>
+  apiRequest<SubjectSnapshot>(`${P}/subject/${type}/${id}/`);
+
+/** Streams the private evidence file; the server audits every download and allows only pricing.manage. */
+export async function downloadStudentEvidence(uuid: string): Promise<{ blob: Blob; filename: string }> {
+  const { apiRequestBlob } = await import("./client");
+  const r = await apiRequestBlob(`${P}/student-verifications/${uuid}/evidence/`);
+  return { blob: r.blob, filename: r.filename ?? `evidence-${uuid}` };
+}
+
+/** Kill switch of one catalogue feature. Off blocks it for everyone, grants included. */
+export const setFeatureSwitch = (uuid: string, enabled: boolean, reason: string) =>
+  apiRequest<{ key: string; enabled: boolean }>(`${P}/features/${uuid}/switch/`, { method: "POST", body: { enabled, reason } });

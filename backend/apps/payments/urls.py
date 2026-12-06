@@ -14,6 +14,7 @@ urlpatterns = [
     path("wallet/", views.wallet_view, name="wallet"),
     path("catalogue/", catalogue_views.PublicCatalogueView.as_view(), name="catalogue"),
     path("promotions/preview/", promotion_views.PreviewView.as_view(), name="promotion-preview"),
+    path("trials/available/", promotion_views.TrialOffersView.as_view(), name="trial-offers"),
     path("trials/start/", promotion_views.TrialStartView.as_view(), name="trial-start"),
     path("student-verification/", promotion_views.StudentVerificationView.as_view(), name="student-verification"),
     path("referrals/me/", promotion_views.MyReferralView.as_view(), name="referral-me"),
@@ -46,6 +47,8 @@ urlpatterns = [
     # Spec 07: pricing catalogue, matrix, prices, grants (pricing.manage)
     path("admin/pricing/features/", admin_pricing.FeatureListCreateView.as_view(), name="pricing-features"),
     path("admin/pricing/features/<uuid:uuid>/", admin_pricing.FeatureDetailView.as_view(), name="pricing-feature"),
+    path("admin/pricing/features/<uuid:uuid>/switch/", admin_pricing.FeatureSwitchView.as_view(),
+         name="pricing-feature-switch"),
     path("admin/pricing/plans/", admin_pricing.PlanListCreateView.as_view(), name="pricing-plans"),
     path("admin/pricing/plans/<uuid:uuid>/", admin_pricing.PlanDetailView.as_view(), name="pricing-plan"),
     path("admin/pricing/plans/<uuid:uuid>/matrix/", admin_pricing.PlanMatrixView.as_view(), name="pricing-matrix"),
@@ -61,6 +64,8 @@ urlpatterns = [
          name="pricing-promotion-margin"),
     path("admin/pricing/student-verifications/", admin_promotions.StudentVerificationListView.as_view(),
          name="pricing-students"),
+    path("admin/pricing/student-verifications/<uuid:uuid>/evidence/",
+         admin_promotions.StudentEvidenceDownloadView.as_view(), name="pricing-student-evidence"),
     path("admin/pricing/student-verifications/<uuid:uuid>/decide/",
          admin_promotions.StudentVerificationDecideView.as_view(), name="pricing-student-decide"),
     path("admin/pricing/referral-program/", admin_promotions.ReferralProgramView.as_view(),
@@ -74,6 +79,7 @@ urlpatterns = [
     path("admin/pricing/custom-packages/<uuid:uuid>/assign/", catalogue_admin.CustomPackageAssignView.as_view(),
          name="pricing-custom-package-assign"),
     path("admin/pricing/settings/", admin_pricing.SettingsView.as_view(), name="pricing-settings"),
+    path("admin/pricing/subject-search/", admin_pricing.SubjectSearchView.as_view(), name="pricing-subject-search"),
     path("admin/pricing/subject/<str:subject_type>/<str:subject_id>/", admin_pricing.SubjectEntitlementsView.as_view(),
          name="pricing-subject"),
 ]

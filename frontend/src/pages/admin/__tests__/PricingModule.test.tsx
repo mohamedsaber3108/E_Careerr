@@ -5,14 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const m = vi.hoisted(() => ({
   listPricingFeatures: vi.fn(), listPricingPlans: vi.fn(), saveMatrix: vi.fn(), proposePrice: vi.fn(),
-  listPricingGrants: vi.fn(), createPricingGrant: vi.fn(), getPricingSettings: vi.fn(),
+  listPricingGrants: vi.fn(), createPricingGrant: vi.fn(), getPricingSettings: vi.fn(), setFeatureSwitch: vi.fn(),
   lang: "en" as "en" | "ar",
 }));
 vi.mock("@/services/adminPricing", () => ({
   listPricingFeatures: m.listPricingFeatures, listPricingPlans: m.listPricingPlans, saveMatrix: m.saveMatrix,
   proposePrice: m.proposePrice, listPricingGrants: m.listPricingGrants, createPricingGrant: m.createPricingGrant,
   getPricingSettings: m.getPricingSettings, createPricingPlan: vi.fn(), patchPricingPlan: vi.fn(),
-  revokePricingGrant: vi.fn(), savePricingSetting: vi.fn(),
+  revokePricingGrant: vi.fn(), savePricingSetting: vi.fn(), setFeatureSwitch: m.setFeatureSwitch,
 }));
 vi.mock("@/hooks/use-theme", () => ({
   useTheme: () => ({ lang: m.lang, dir: m.lang === "ar" ? "rtl" : "ltr" }),
@@ -90,5 +90,61 @@ describe("PricingModule", () => {
     wrap();
     expect(await screen.findByText("الباقات والصلاحيات")).toBeInTheDocument();
     expect(await screen.findByText(/غير مُفعَّلة بعد/)).toBeInTheDocument();
+  });
+
+  it("a grant to a segment picks the segment from a list and goes to approval", async () => {
+    m.createPricingGrant.mockResolvedValue({ status: "pending_approval", approval_id: 3 });
+    wrap();
+    fireEvent.click(await screen.findByRole("tab", { name: "Grants" }));
+    fireEvent.change(await screen.findByLabelText("target type"), { target: { value: "segment" } });
+    expect(screen.queryByLabelText("target id")).toBeNull();
+    const seg = screen.getByLabelText("segment") as HTMLSelectElement;
+    expect([...seg.options].map((o) => o.value)).toEqual(["", "audience:candidate", "audience:employer", "plan:individual-pro"]);
+    fireEvent.change(seg, { target: { value: "audience:employer" } });
+    fireEvent.change(screen.getByLabelText("feature"), { target: { value: "cv_tailor" } });
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "promo week" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Grant" }).at(-1)!);
+    await waitFor(() => expect(m.createPricingGrant.mock.calls[0][0]).toMatchObject({ target_type: "segment", target_id: "audience:employer" }));
+  });
+
+  it("each feature has a kill switch that asks for a reason", async () => {
+    m.listPricingFeatures.mockResolvedValue({
+      enforced: false,
+      features: [
+        { uuid: "f1", key: "cv_tailor", type: "limit", period: "month", audience: "individual", enum_values: [], label_en: "CV tailor", label_ar: "", is_active: true, switch_enabled: true },
+        { uuid: "f2", key: "daily_picks", type: "bool", period: "none", audience: "individual", enum_values: [], label_en: "Daily picks", label_ar: "", is_active: true, switch_enabled: false },
+      ],
+    });
+    m.setFeatureSwitch.mockResolvedValue({ key: "cv_tailor", enabled: false });
+    wrap();
+    fireEvent.click(await screen.findByRole("tab", { name: "Feature switches" }));
+    expect(await screen.findByLabelText("switch cv_tailor")).toBeChecked();
+    expect(screen.getByLabelText("switch daily_picks")).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("switch cv_tailor"));
+    expect(await screen.findByText(/stops working for everyone/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "incident 12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(m.setFeatureSwitch).toHaveBeenCalledWith("f1", false, "incident 12"));
+  });
+
+  it("a price can start on a later date; the dialog says the old price stays until then", async () => {
+    m.listPricingPlans.mockResolvedValue({ plans: [{ uuid: "p1", slug: "individual-pro", name_en: "Pro", name_ar: "برو", audience: "individual",
+      is_public: false, is_custom: false, company_id: null, is_active: true, features: {},
+      prices: [{ uuid: "x1", interval: "month", amount: 9900, currency: "EGP", version: 2, is_active: false, package: null, scheduled: true, valid_from: "2027-02-01T00:00:00Z" }] }] });
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: /Pro individual-pro/ }));
+    expect(await screen.findByText("approved, scheduled")).toBeInTheDocument();
+    expect(screen.getByText(/starts /)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("price in EGP"), { target: { value: "120" } });
+    fireEvent.change(screen.getByLabelText("effective from"), { target: { value: "2027-03-01T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Propose new price" }));
+    expect(await screen.findByText(/stays until a second person approves and then until the date/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "price list 2027" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(m.proposePrice).toHaveBeenCalled());
+    expect(m.proposePrice.mock.calls[0][1]).toMatchObject({ interval: "month", amount: 12000, reason: "price list 2027",
+      effective_at: new Date("2027-03-01T09:00").toISOString() });
   });
 });

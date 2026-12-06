@@ -6,13 +6,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const m = vi.hoisted(() => ({
   listAdminCoupons: vi.fn(), createAdminCoupon: vi.fn(), patchAdminCoupon: vi.fn(), listAdminPromotions: vi.fn(),
   patchAdminPromotion: vi.fn(), listStudentRequests: vi.fn(), decideStudent: vi.fn(), getReferralProgram: vi.fn(),
-  saveReferralProgram: vi.fn(), getPromotionMargin: vi.fn(), lang: "en" as "en" | "ar",
+  saveReferralProgram: vi.fn(), getPromotionMargin: vi.fn(), downloadStudentEvidence: vi.fn(), lang: "en" as "en" | "ar",
 }));
 vi.mock("@/services/adminPricing", () => ({
   listAdminCoupons: m.listAdminCoupons, createAdminCoupon: m.createAdminCoupon, patchAdminCoupon: m.patchAdminCoupon,
   listAdminPromotions: m.listAdminPromotions, patchAdminPromotion: m.patchAdminPromotion,
   listStudentRequests: m.listStudentRequests, decideStudent: m.decideStudent, getReferralProgram: m.getReferralProgram,
   saveReferralProgram: m.saveReferralProgram, getPromotionMargin: m.getPromotionMargin,
+  downloadStudentEvidence: m.downloadStudentEvidence,
 }));
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: m.lang, dir: m.lang === "ar" ? "rtl" : "ltr" }) }));
 
@@ -26,7 +27,7 @@ beforeEach(() => {
   m.lang = "en";
   m.listAdminCoupons.mockResolvedValue({ coupons: [{ uuid: "c1", code: "LAUNCH20", discount_type: "percent", value: 20, active: false, max_redemptions: 100, per_user_limit: 1, first_purchase_only: false, stackable: false, min_amount: 0, used: 3, audience: "", packages: [] }] });
   m.listAdminPromotions.mockResolvedValue({ promotions: [{ uuid: "p1", code: "PRO7", kind: "trial", value: 7, plan: "individual-pro", is_active: false, max_redemptions: 0, per_user_limit: 1, budget_cap: 0, spent_or_reserved: 0, used: 0, requires: "", audience: "" }] });
-  m.listStudentRequests.mockResolvedValue({ verifications: [{ uuid: "s1", user: "stu@example.test", institution: "Cairo University", evidence_ref: "upload:1", status: "pending", created_at: "2026-12-01T00:00:00Z" }] });
+  m.listStudentRequests.mockResolvedValue({ verifications: [{ uuid: "s1", user: "stu@example.test", institution: "Cairo University", evidence_ref: "upload:1", has_evidence: true, status: "pending", created_at: "2026-12-01T00:00:00Z" }] });
   m.getReferralProgram.mockResolvedValue({ program: { enabled: false, reward_plan: "individual-pro", reward_months: 1, both_sides: true, yearly_cap_months: 12 } });
   m.patchAdminCoupon.mockResolvedValue({ status: "pending_approval", approval_id: 5 });
   m.decideStudent.mockResolvedValue({});
@@ -109,5 +110,14 @@ describe("PromotionsTab", () => {
     expect(await screen.findByText(/above the allowed maximum/)).toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "launch" } });
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+  });
+
+  it("downloads the student proof through the audited endpoint", async () => {
+    m.downloadStudentEvidence.mockResolvedValue({ blob: new Blob(["x"]), filename: "evidence-s1.pdf" });
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Download proof" }));
+    await waitFor(() => expect(m.downloadStudentEvidence).toHaveBeenCalledWith("s1"));
   });
 });

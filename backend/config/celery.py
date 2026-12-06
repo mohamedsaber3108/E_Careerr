@@ -177,6 +177,16 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.send_renewal_reminders',
         'schedule': crontab(hour=9, minute=0),  # 9:00 AM daily
     },
+    # Spec 07: switch on approved prices whose effective date has come.
+    'activate-scheduled-prices': {
+        'task': 'apps.payments.price_schedule.activate_due_prices',
+        'schedule': crontab(minute='*/5'),
+    },
+    # Spec 07 R4: delete student evidence files 90 days after a rejection or expiry (no-op while promotions are off).
+    'purge-student-evidence': {
+        'task': 'apps.payments.student_evidence.purge_student_evidence',
+        'schedule': crontab(hour=2, minute=15),
+    },
 }
 
 # Synthetic monitoring (spec 09 req 1.1); tasks also no-op when the flag is off.

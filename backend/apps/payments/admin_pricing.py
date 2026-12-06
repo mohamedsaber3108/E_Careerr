@@ -10,6 +10,8 @@ need a second approver. Nothing here seeds or changes a live price.
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Max
@@ -23,7 +25,7 @@ from apps.core import approvals, rbac
 from apps.core.models import FeatureFlag
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
-from . import entitlements as ent
+from . import catalogue_switches, entitlements as ent, price_schedule
 from .catalogue_suggested import ADMIN_SOURCE
 from .models import (Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
@@ -84,10 +86,30 @@ def _feature_row(f: Feature) -> dict:
             "description": f.description, "legacy_field": f.legacy_field, "is_active": f.is_active}
 
 
+def _effective_at(raw):
+    """None (now) or a future aware datetime within a year. Raises _Bad."""
+    if raw in (None, ""):
+        return None
+    when = parse_datetime(str(raw))
+    if when is None:
+        raise _Bad("effective_at must be an ISO date and time.", "bad_price", "effective_at")
+    if timezone.is_naive(when):
+        when = timezone.make_aware(when)
+    now = timezone.now()
+    if when <= now:
+        raise _Bad("effective_at must be in the future. Leave it out to apply the price once approved.", "bad_price",
+                   "effective_at")
+    if when > now + timedelta(days=366):
+        raise _Bad("effective_at is more than a year away.", "bad_price", "effective_at")
+    return when
+
+
 def _price_row(p: PlanPrice) -> dict:
     return {"uuid": str(p.uuid), "interval": p.interval, "amount": p.amount, "currency": p.currency,
             "version": p.version, "is_active": p.is_active, "package": p.package.slug if p.package_id else None,
             "grandfather_existing": p.grandfather_existing,
+            "approved_at": p.approved_at.isoformat() if p.approved_at else None,
+            "scheduled": bool(p.approved_at and not p.is_active and p.valid_from > timezone.now()),
             "valid_from": p.valid_from.isoformat(), "valid_to": p.valid_to.isoformat() if p.valid_to else None}
 
 
@@ -114,7 +136,11 @@ class FeatureListCreateView(APIView):
         return _perms(self.request)
 
     def get(self, request):
-        return _ok({"features": [_feature_row(f) for f in Feature.objects.all()],
+        switches = dict(FeatureFlag.objects.filter(key__in=list(Feature.objects.values_list("key", flat=True)))
+                        .values_list("key", "is_enabled"))
+        # a feature with no switch row counts as on
+        return _ok({"features": [_feature_row(f) | {"switch_enabled": switches.get(f.key, True)}
+                                 for f in Feature.objects.all()],
                     "enforced": ent.enforced()})
 
     def post(self, request):
@@ -133,6 +159,7 @@ class FeatureListCreateView(APIView):
                     key=key, type=ftype, period=body.get("period") or "none", audience=body.get("audience") or "both",
                     enum_values=body.get("enum_values") or [], label_en=label_en,
                     label_ar=str(body.get("label_ar") or ""), description=str(body.get("description") or ""))
+                catalogue_switches.ensure_switch(f)
                 _audited(request=request, action="pricing.feature.create", target=f"feature:{key}",
                          result="allowed", status_code=201, reason=reason, before=None, after=_feature_row(f))
         except _Bad as e:
@@ -170,6 +197,37 @@ class FeatureDetailView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(_feature_row(f))
+
+
+class FeatureSwitchView(APIView):
+    """POST {enabled: bool, reason}: the kill switch of one feature. Off blocks it for everyone, grants included."""
+
+    def get_permissions(self):
+        return _perms(self.request)
+
+    def post(self, request, uuid):
+        body = _body(request)
+        try:
+            reason = _reason(body)
+            if not isinstance(body.get("enabled"), bool):
+                raise _Bad("enabled: true or false.", "bad_switch", "enabled")
+            with transaction.atomic():
+                f = Feature.objects.filter(uuid=uuid).first()
+                if f is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                flag = catalogue_switches.ensure_switch(f)
+                flag = FeatureFlag.objects.select_for_update().get(pk=flag.pk)
+                before = {"enabled": flag.is_enabled}
+                flag.is_enabled = body["enabled"]
+                flag.save()
+                _audited(request=request, action="pricing.feature.switch", target=f"feature:{f.key}",
+                         result="allowed", status_code=200, reason=reason, before=before,
+                         after={"enabled": flag.is_enabled})
+        except _Bad as e:
+            return _bad(e)
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({"key": f.key, "enabled": flag.is_enabled})
 
 
 class PlanListCreateView(APIView):
@@ -295,25 +353,8 @@ class PlanMatrixView(APIView):
         return _ok({"plan": plan.slug, "values": after})
 
 
-def _activate_price(price_id: int) -> dict:
-    price = PlanPrice.objects.select_for_update().select_related("package").get(pk=price_id)
-    now = timezone.now()
-    PlanPrice.objects.filter(plan_id=price.plan_id, interval=price.interval, is_active=True).exclude(pk=price.pk) \
-        .update(is_active=False, valid_to=now)
-    price.is_active, price.valid_from, price.valid_to = True, now, None
-    price.save()
-    if price.package_id:  # the SKU checkout sells; existing subscribers keep their own price_version
-        Package.objects.filter(pk=price.package_id).update(price_amount=price.amount)
-    if not price.grandfather_existing:  # grandfathering off: current subscribers move to this version
-        from .models import Subscription
-        Subscription.objects.filter(plan_id=price.plan_id, price__interval=price.interval,
-                                    status__in=("trial", "active", "past_due")).exclude(price=price) \
-            .update(price=price, price_version=price.version)
-    return {"price": price.pk, "plan": price.plan.slug, "interval": price.interval, "amount": price.amount}
-
-
 def _execute_price(req) -> dict:
-    return _activate_price(req.payload["price_id"])
+    return price_schedule.approve_price(req.payload["price_id"])
 
 
 def _execute_mass_grant(req) -> dict:
@@ -358,19 +399,23 @@ class PlanPriceView(APIView):
                     prev = plan.prices.filter(interval=interval).exclude(package=None).first()
                     package = prev.package if prev else None
                 latest = plan.prices.filter(interval=interval).aggregate(m=Max("version"))["m"] or 0
+                effective = _effective_at(body.get("effective_at"))
                 grandfather = body.get("grandfather_existing", True)
                 if not isinstance(grandfather, bool):
                     raise _Bad("grandfather_existing must be true or false.", "bad_price", "grandfather_existing")
                 price = PlanPrice.objects.create(plan=plan, interval=interval, amount=amount, version=latest + 1,
                                                  package=package, is_active=False, created_by=request.user,
-                                                 grandfather_existing=grandfather)
+                                                 grandfather_existing=grandfather,
+                                                 **({"valid_from": effective} if effective else {}))
                 _audited(request=request, action="pricing.price.propose", target=f"plan:{plan.slug} {interval}",
                          result="allowed", status_code=201, reason=reason, before=None,
                          after={"version": price.version, "amount": amount,
-                                "grandfather_existing": grandfather})
+                                "grandfather_existing": grandfather,
+                                "effective_at": effective.isoformat() if effective else None})
                 req = approvals.create_request(
                     user=request.user, action="pricing.price_activate", payload={"price_id": price.pk},
-                    summary=f"Price {plan.slug} {interval} v{price.version}: {amount} piastres. {reason}",
+                    summary=(f"Price {plan.slug} {interval} v{price.version}: {amount} piastres"
+                             f"{' from ' + effective.date().isoformat() if effective else ''}. {reason}"),
                     request=request)
         except _Bad as e:
             return _bad(e)
@@ -591,3 +636,27 @@ class SubjectEntitlementsView(APIView):
         if ent._object_for(s) is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         return _ok(ent.snapshot(s))
+
+
+class SubjectSearchView(APIView):
+    """GET ?type=user|company&q=...: up to 20 matches (id and a label) to pick a subject for the entitlement view."""
+
+    def get_permissions(self):
+        return _perms(self.request)
+
+    def get(self, request):
+        kind = request.query_params.get("type")
+        q = request.query_params.get("q", "").strip()
+        if kind not in ("user", "company") or len(q) < 2:
+            return _fail("type (user or company) and q of 2+ characters are required.", "bad_search",
+                         status.HTTP_400_BAD_REQUEST, "q")
+        if kind == "user":
+            from django.db.models import Q
+            qs = get_user_model().objects.filter(
+                Q(email__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)).order_by("email")[:20]
+            rows = [{"id": str(u.pk), "label": u.email} for u in qs]
+        else:
+            from apps.jobs.models import Company
+            rows = [{"id": str(c.pk), "label": c.name}
+                    for c in Company.objects.filter(name__icontains=q).order_by("name")[:20]]
+        return _ok({"type": kind, "results": rows})

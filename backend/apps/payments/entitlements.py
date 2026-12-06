@@ -22,8 +22,13 @@ Feature.enum_values (ordered low to high). Subjects: a User or a Company, or a S
 """
 from __future__ import annotations
 
+import contextvars
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
 
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q
@@ -226,8 +231,23 @@ def resolve(subject, key: str) -> Resolved:
     return Resolved(key, feature.type, feature.period, value, source, switched_off=not on)
 
 
+def billing_tz() -> ZoneInfo:
+    """Monthly and yearly allowances reset at midnight in this zone (settings.BILLING_TIME_ZONE, default Cairo)."""
+    return ZoneInfo(getattr(settings, "BILLING_TIME_ZONE", "Africa/Cairo"))
+
+
+def billing_today() -> date:
+    return timezone.now().astimezone(billing_tz()).date()
+
+
+def billing_month_start() -> datetime:
+    """Start of the current billing month as an aware datetime, for queries on created_at."""
+    d = billing_today().replace(day=1)
+    return datetime(d.year, d.month, 1, tzinfo=billing_tz())
+
+
 def period_start(feature_period: str, today: date | None = None) -> date:
-    today = today or timezone.now().date()
+    today = today or billing_today()
     if feature_period == "month":
         return today.replace(day=1)
     if feature_period == "year":
@@ -262,7 +282,7 @@ def upgrade_options(subject: Subject, key: str, current) -> list[dict]:
         if better:
             prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
                       for p in pf.plan.prices.filter(is_active=True)]
-            out.append({"plan": pf.plan.slug, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
+            out.append({"plan": pf.plan.slug, "audience": audience, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
                         "value": pf.value_json, "prices": prices})
     return out
 
@@ -365,8 +385,25 @@ def check_user(user, key: str, amount: int = 1, current: int | None = None) -> R
     return check(pick_subject(user, key), key, amount, current)
 
 
+# Units taken during the current web request, so a request that fails can give them back (see
+# apps.payments.entitlement_refund). None outside a request (websocket, task, shell): nothing is tracked there.
+_taken: contextvars.ContextVar[list | None] = contextvars.ContextVar("entitlement_units_taken", default=None)
+
+
+def refund(subject, key: str, amount: int, period: date) -> None:
+    """Give back units taken by `consume`. Never goes below zero."""
+    subject = subject_of(subject)
+    UsageCounter.objects.filter(subject_type=subject.type, subject_id=subject.id, feature__key=key,
+                                period_start=period, used__gte=amount).update(used=F("used") - amount)
+
+
 def consume(subject, key: str, amount: int = 1) -> Resolved:
-    """Check and count in one atomic step. Two requests at the limit cannot both pass."""
+    """Check and count in one atomic step. Two requests at the limit cannot both pass.
+
+    The count is a single conditional UPDATE (`used <= limit - amount`), so it holds on any database, with or
+    without row locks: whoever loses the race updates zero rows and is refused. A request that later fails gives
+    its units back (middleware), so a failed operation does not use up the allowance.
+    """
     subject = subject_of(subject)
     r = resolve(subject, key)
     if not enforced():
@@ -380,14 +417,40 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
                                                    feature=feature, period_start=start)
         except IntegrityError:
             pass
-        row = UsageCounter.objects.select_for_update().get(
-            subject_type=subject.type, subject_id=subject.id, feature=feature, period_start=start)
-        reason = _allowed(r, amount, row.used)
+        rows = UsageCounter.objects.filter(subject_type=subject.type, subject_id=subject.id, feature=feature,
+                                           period_start=start)
+        row = rows.get()
+        reason = _allowed(r, amount, row.used)  # the readable refusals: switched off, not included, level
         if reason:
             _deny(subject, r, amount, row.used, reason)
         if r.type == "limit":
-            UsageCounter.objects.filter(pk=row.pk).update(used=F("used") + amount)
+            if r.value == -1:
+                rows.update(used=F("used") + amount)
+            elif not rows.filter(used__lte=int(r.value) - amount).update(used=F("used") + amount):
+                _deny(subject, r, amount, rows.get().used, "limit_reached")  # lost the race for the last unit
+            taken = _taken.get()
+            if taken is not None and key not in GATEWAY_CHARGED:  # charged after the provider call: never refunded
+                taken.append((subject, key, amount, start))
     return r
+
+
+@contextmanager
+def hold(subject):
+    """Serialise create-and-count for a standing cap (job posts, seats, talent pools).
+
+    Use around "count live rows, check(current=count), create the row": two requests at the last unit cannot both
+    pass. On PostgreSQL it locks the company or user row until the transaction ends. On SQLite writers are already
+    serialised by the database, so a second writer waits or fails instead of overshooting.
+    """
+    subject = subject_of(subject)
+    with transaction.atomic():
+        if subject.type == "company":
+            from apps.jobs.models import Company
+            Company.objects.select_for_update().filter(pk=subject.id).first()
+        else:
+            from django.contrib.auth import get_user_model
+            get_user_model().objects.select_for_update().filter(pk=subject.id).first()
+        yield
 
 
 def snapshot(subject) -> dict:

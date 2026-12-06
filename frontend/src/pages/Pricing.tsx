@@ -10,6 +10,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { getCatalogueData } from "@/services/catalogue";
 import { CataloguePlanCard } from "@/components/pricing/CataloguePlanCard";
+import { TrialStartCard } from "@/components/pricing/TrialStartCard";
 import { VatLine } from "@/components/pricing/VatNote";
 
 // C-50 (CAR-011): the quote request opens the contact form on that topic.
@@ -37,6 +38,7 @@ export default function Pricing() {
     <Layout>
       <div className="container py-12">
         <PageHeader title={t("pricingCatalogue.pageTitle")} subtitle={t("pricingCatalogue.pageSubtitle")} />
+        <TrialStartCard />
 
         {isLoading && (
           <div className="flex items-center justify-center py-24" role="status" aria-live="polite">

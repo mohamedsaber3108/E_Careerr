@@ -38,10 +38,11 @@ def test_on_refuses_when_tailor_allowance_is_used_up(auth_client, world, name, _
     assert used(world, "ai_credits") == 0  # a refusal costs nothing
 
 
-def test_on_counts_one_tailor_and_leaves_ai_credits_to_the_gateway(auth_client, world):
+def test_on_a_failed_tailor_costs_nothing_and_leaves_ai_credits_to_the_gateway(auth_client, world):
     switch(True)
-    _call(auth_client, "career:cv-tailor")
-    assert used(world, "cv_tailor") == 1
+    r = _call(auth_client, "career:cv-tailor")  # a made-up job: the view fails, so the unit is given back
+    assert r.status_code >= 400 and not refused(r)
+    assert used(world, "cv_tailor") == 0
     assert used(world, "ai_credits") == 0  # checked at weight 5 here; charged by the AI gateway
 
 

@@ -125,7 +125,27 @@
     "usageOf": "{{used}} of {{limit}} used",
     "notEnforced": "Plan limits are not applied yet. Nothing is blocked.",
     "noPlanData": "No plan details to show yet.",
-    "comparePlans": "Compare plans"
+    "comparePlans": "Compare plans",
+    "pageTitle": "Pricing & Plans",
+    "pageSubtitle": "Plans and prices come from our catalogue. A plan without a price is quoted per company.",
+    "loadError": "Couldn't load plans",
+    "tryAgain": "Try again",
+    "emptyTitle": "Plans coming into place",
+    "emptyBody": "Talk to our team to set up a plan that fits you.",
+    "requestQuoteFor": "Request a quote for the {{name}} plan",
+    "addons": "Add-ons",
+    "bundles": "Bundles",
+    "vatInclusive": "Prices include {{rate}}% VAT.",
+    "vatExclusive": "Prices exclude {{rate}}% VAT, added at checkout.",
+    "durationDays": "valid {{count}} days",
+    "bundleIncludes": "Includes",
+    "loading": "Loading",
+    "billingPlanFeatures": "What your plan includes",
+    "buyAddon": "Buy",
+    "buying": "Starting…",
+    "addonOrderCreated": "Order {{ref}} created for {{amount}}. Complete the payment on the gateway page.",
+    "addonOrderFailed": "Could not start the purchase",
+    "addonInfoTitle": "Add-ons and bundles"
   },
   "onboardingWizard": {
       "title": "Set up your career profile",
@@ -204,5 +224,72 @@
     "timelineEmpty": "No events found.",
     "timelineFailed": "Could not load the timeline.",
     "close": "Close"
+  },
+  "studentVerification": {
+    "title": "Student discount",
+    "help": "Send your institution and a photo or PDF of your student card. A staff member reviews it. The file is private and is deleted 90 days after the request is rejected or expires.",
+    "institution": "Institution",
+    "proof": "Proof of studying",
+    "limits": "PDF, JPG or PNG, up to 5 MB.",
+    "submit": "Send for review",
+    "pending": "Your student request is being reviewed.",
+    "verified": "You are verified as a student.",
+    "rejected": "Your last request was rejected.",
+    "error": {
+      "file_too_large": "The file is larger than 5 MB.",
+      "unsupported_type": "Use a PDF, JPG or PNG file.",
+      "empty_file": "The file is empty.",
+      "already_pending": "You already have a request in review.",
+      "already_verified": "You are already verified.",
+      "institution_required": "Enter your institution.",
+      "generic": "Could not send the request. Try again."
+    }
+  },
+  "promotionsUi": {
+    "trialTitle": "Free trial",
+    "trialOffer": "Try {{plan}} free for {{days}} days.",
+    "noCard": "No card needed. Your plan goes back by itself when the trial ends.",
+    "startTrial": "Start free trial",
+    "trialStarted": "Your trial has started.",
+    "seeBilling": "See your plan",
+    "trialFailed": "Could not start the trial.",
+    "referralsTitle": "Invite friends",
+    "referralsSubtitle": "Share your code. When a friend makes a first paid order, you both get a reward.",
+    "myCode": "Your referral code",
+    "rewardBoth": "You and your friend each get {{months}} month(s) of Pro.",
+    "rewardYou": "You get {{months}} month(s) of Pro.",
+    "copyCode": "Copy code",
+    "copyLink": "Copy link",
+    "share": "Share",
+    "copied": "Copied.",
+    "copyFailed": "Could not copy. Select the text and copy it.",
+    "shareTitle": "Join me",
+    "shareText": "Use my code to get started.",
+    "invited": "Invited",
+    "rewarded": "Rewarded",
+    "monthsEarned": "Months earned this year",
+    "claimTitle": "Have a friend's code?",
+    "friendCode": "Friend's code",
+    "claim": "Use code",
+    "claimed": "Code saved. Your reward comes with your first paid order.",
+    "claimStatus": {
+      "pending": "Code saved. Your reward comes with your first paid order.",
+      "rewarded": "Your reward was given.",
+      "rejected": "This code was not accepted."
+    },
+    "claimError": {
+      "unknown": "We do not know this code.",
+      "self_referral": "You cannot use your own code.",
+      "already_referred": "You already used a code.",
+      "not_a_new_account": "Codes work only for new accounts.",
+      "referrer_cap_reached": "This code has reached its limit.",
+      "program_off": "Invitations are not open now.",
+      "generic": "Could not use the code. Try again."
+    }
+  },
+  "billingPrices": {
+    "currency": "Prices are shown in {{currency}}.",
+    "loadError": "Could not load the plans.",
+    "retry": "Try again"
   }
 }

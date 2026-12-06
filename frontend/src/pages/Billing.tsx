@@ -15,9 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { StudentVerificationForm } from "@/components/pricing/StudentVerificationForm";
+import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
 import {
   listPackages, checkout, listTransactions, formatMoney,
@@ -40,6 +43,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export default function Billing() {
+  const { t } = useTranslation();
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
   const { user } = useAuth();
@@ -80,6 +84,7 @@ export default function Billing() {
 
   const banner = STATUS_BANNER[bannerKey];
   const packages = pkgQuery.data ?? [];
+  const currencyNote = packages.length ? t("billingPrices.currency", { currency: [...new Set(packages.map((p) => p.currency))].join(", ") }) : "";
   const transactions = txQuery.data ?? [];
 
   return (
@@ -103,7 +108,7 @@ export default function Billing() {
       <div className="mb-6 rounded-xl border border-border bg-muted/30 p-4 text-caption text-muted-foreground">
         {isAr ? (
           <>
-            الأسعار بالجنيه المصري (EGP) ما لم يُذكر غيره. كل عملية شراء هي دفعة واحدة تُفعّل باقتك — لا يوجد
+            {currencyNote} كل عملية شراء هي دفعة واحدة تُفعّل باقتك — لا يوجد
             تجديد تلقائي أو خصم متكرر على بطاقتك حالياً؛ لتمديد باقتك تحتاج لعملية شراء جديدة. راجع{" "}
             <a href="/legal/refunds" target="_blank" className="text-primary link-underline">سياسة الاسترداد والإلغاء</a>
             {" "}و{" "}
@@ -112,7 +117,7 @@ export default function Billing() {
           </>
         ) : (
           <>
-            Prices are in Egyptian Pound (EGP) unless stated otherwise. Each purchase is a single, one-time
+            {currencyNote} Each purchase is a single, one-time
             charge that activates your plan — there is no automatic renewal or recurring charge to your card
             today; extending a plan requires a new purchase. Review the{" "}
             <a href="/legal/refunds" target="_blank" className="text-primary link-underline">Refund &amp; Cancellation Policy</a>
@@ -124,10 +129,17 @@ export default function Billing() {
       </div>
 
       <div className="mb-4"><VatNote audience="individual" /></div>
+      <StudentVerificationForm />
+      <AddonShelf audience="individual" />
 
       {/* Packages */}
       {pkgQuery.isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+      ) : pkgQuery.isError ? (
+        <Card><CardContent className="flex flex-col items-center gap-3 p-8 text-center" role="alert">
+          <span className="text-body">{t("billingPrices.loadError")}</span>
+          <Button variant="outline" onClick={() => pkgQuery.refetch()}>{t("billingPrices.retry")}</Button>
+        </CardContent></Card>
       ) : packages.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">
           {isAr ? "لا توجد باقات متاحة حالياً." : "No packages available yet."}

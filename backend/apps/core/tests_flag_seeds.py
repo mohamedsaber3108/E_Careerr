@@ -7,6 +7,8 @@ from django.apps import apps
 from apps.core.models import FeatureFlag
 
 pytestmark = pytest.mark.django_db
+# Code default for each seeded key when it has NO row. Other tests import this table instead of copying it.
+CODE_DEFAULT_ON = {"native_quick_apply"}
 WANTED = ["new_job_page", "native_quick_apply", "onboarding_wizard", "scraper_control_center",
           "analytics_console", "promotions", "winback", "entitlements_enforced", "cms_console",
           "candidate_admin", "company_admin_insights"]
@@ -16,7 +18,7 @@ def test_seed_flags_exist_and_are_off():
     rows = {f.key: f.is_enabled for f in FeatureFlag.objects.filter(key__in=WANTED)}
     assert set(rows) == set(WANTED)
     # Every new feature starts OFF; native_quick_apply is live today (code default True) and stays ON.
-    assert {k for k, on in rows.items() if on} == {"native_quick_apply"}
+    assert {k for k, on in rows.items() if on} == CODE_DEFAULT_ON
 
 
 def test_seeding_changes_no_behaviour():
@@ -26,7 +28,7 @@ def test_seeding_changes_no_behaviour():
     for key in WANTED:
         seeded = FeatureFlag.objects.get(key=key).is_enabled
         FeatureFlag.objects.filter(key=key).delete()
-        flags_default = key == "native_quick_apply"  # the only one read with default=True
+        flags_default = key in CODE_DEFAULT_ON  # the only one read with default=True
         assert seeded == flags_default, key
     assert flags.is_enabled("native_quick_apply") is True  # no row: live behaviour
 

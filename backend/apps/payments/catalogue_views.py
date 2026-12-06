@@ -15,6 +15,17 @@ def _vat() -> dict:
     return {"rate_percent": value.get("rate_percent", 14), "display_mode": mode, "audience_override": override}
 
 
+def purchase_open() -> bool:
+    """True only when the `checkout` and `addon_checkout` switches are on and PAYMENTS_ENABLED is true."""
+    from django.conf import settings
+
+    from apps.core import flags
+
+    return bool(getattr(settings, "PAYMENTS_ENABLED", False)
+                and flags.is_enabled("checkout", default=False)
+                and flags.is_enabled("addon_checkout", default=False))
+
+
 def _labels(keys) -> dict:
     return {f.key: f for f in Feature.objects.filter(key__in=list(keys))}
 
@@ -69,4 +80,5 @@ class PublicCatalogueView(APIView):
                               for i in b.items.select_related("package")]}
                    for b in Bundle.objects.filter(is_active=True).order_by("slug")]
         return Response({"success": True, "data": {"plans": out, "vat": _vat(), "addons": addons,
-                                                   "bundles": bundles}, "message": "", "errors": None})
+                                                   "bundles": bundles,
+                                                   "purchase": {"addons": purchase_open()}}, "message": "", "errors": None})
