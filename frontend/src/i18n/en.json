@@ -497,5 +497,52 @@
     "effect": "Jobs, source links and aliases move to the kept company. Nothing is deleted.",
     "reasons": { "same_domain": "Same website", "same_board_slug": "Same job board name" },
     "errors": { "has_related_data": "The duplicate still has employer data or claims, so it cannot be merged here.", "generic": "The merge was refused." }
+  },
+  "applicationProof": {
+    "confirmed": "Confirmed on the employer site",
+    "reported": "Clicked, not confirmed"
+  },
+  "applyReview": {
+    "title": "Before you apply",
+    "intro": "Pick the CV you will use, optionally prepare a cover letter, then open the employer page. You submit the application yourself.",
+    "cvTitle": "Your CV",
+    "letterTitle": "Cover letter (optional)",
+    "letterMake": "Write a draft cover letter",
+    "letterBusy": "Writing…",
+    "letterError": "We could not write the draft now. You can still apply without it.",
+    "letterDraft": "Draft written by AI. Read it and change it before you use it.",
+    "copy": "Copy to clipboard",
+    "copied": "Copied",
+    "extensionOn": "The E-Career extension is on. It will pre-fill the form on the employer page.",
+    "extensionOff": "Install the E-Career extension to pre-fill the form on the employer page.",
+    "install": "Install the extension",
+    "youSubmit": "E-Career never submits for you. After you submit, we track the application.",
+    "cancel": "Cancel",
+    "open": "Open the employer page"
+  },
+  "pendingApply": {
+    "title": "Did you apply?",
+    "hint": "You opened these applications on the employer site. Tell us if you sent them, so we can track them.",
+    "yes": "Yes, I applied",
+    "no": "No",
+    "error": "We could not save your answer. Try again.",
+    "saved": "Saved."
+  },
+  "extensionConnect": {
+    "title": "Browser extension",
+    "desc": "Pre-fill job application forms and track your applications. You still submit every application yourself.",
+    "connected": "Connected",
+    "disconnected": "Not connected",
+    "connect": "Connect browser extension",
+    "connecting": "Connecting…",
+    "reconnect": "Connect again",
+    "revoke": "Revoke access",
+    "notInstalled": "The extension is not installed in this browser. Install it, then reload this page.",
+    "failed": "Could not connect. Try again.",
+    "revoked": "Access revoked. The extension can no longer use your account.",
+    "lastUsed": "Last used {{when}}",
+    "never": "never",
+    "fallback": "You can also paste a key in the extension popup. Keys you made by hand are listed and revoked here too.",
+    "hint": "Connecting gives the extension a key that can only read your profile and track applications. You can revoke it here at any time."
   }
 }

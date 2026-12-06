@@ -23,6 +23,9 @@
         location: ['input[name="address"]', '[data-ui="address"]'],
         current_title: ['input[name="headline"]', '[data-ui="headline"]'],
         portfolio: ['input[name="website"]'],
+        phone: ['input[name="phone"]', '[data-ui="phone"]', 'input[type="tel"]', 'input[autocomplete="tel"]'],
+        linkedin: ['input[name="linkedin"]', '[data-ui="linkedin"]'],
+        resume: ['input[type="file"][name="resume"]', 'input[type="file"][data-ui="resume"]', 'input[type="file"]'],
       },
     },
     smartrecruiters: {
@@ -33,6 +36,9 @@
         email: ['input[name="email"]', ...common.email],
         location: ['input[name="city"]', 'input[id*="city"]'],
         portfolio: ['input[name="website"]'],
+        phone: ['input[name="phoneNumber"]', 'input[name="phone"]', 'input[type="tel"]', 'input[autocomplete="tel"]'],
+        linkedin: ['input[name="linkedInUrl"]', 'input[id*="linkedin" i]'],
+        resume: ['input[type="file"][name="resume"]', 'input[type="file"]'],
       },
     },
     workday: {
@@ -61,6 +67,8 @@
         email: ['input[name="candidate[email]"]', ...common.email],
         linkedin: ['input[name="candidate[linkedin]"]'],
         portfolio: ['input[name="candidate[portfolio]"]'],
+        phone: ['input[name="candidate[phone]"]', 'input[type="tel"]', 'input[autocomplete="tel"]'],
+        resume: ['input[type="file"][name="candidate[resume]"]', 'input[type="file"]'],
       },
     },
     recruitee: {

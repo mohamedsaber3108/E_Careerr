@@ -183,12 +183,13 @@ export async function fetchSimilarJobs(slug: string): Promise<Job[]> {
 export async function logApplyClick(
   slug: string,
   channel: "external" | "assisted" = "external",
+  cvId?: string,
 ): Promise<{ source_url: string | null; click_id?: number | null }> {
   // source_url is the verified employer URL, or null when there is none (O19-8.2).
   // Sent with the sign-in when there is one, so the server can ask later "Did you finish applying?" (spec 06).
   return apiRequest<{ source_url: string | null; click_id?: number | null }>(`/jobs/${slug}/apply/`, {
     method: "POST",
-    body: { channel },
+    body: cvId ? { channel, cv_id: cvId } : { channel },
   });
 }
 
@@ -295,4 +296,17 @@ export interface GroupedJobs {
 
 export async function fetchGroupedJobs(): Promise<GroupedJobs> {
   return apiRequest<GroupedJobs>("/search/grouped/");
+}
+
+/** An Apply click the user never answered ("Did you apply?"). */
+export interface PendingApplyClick {
+  click_id: number;
+  clicked_at: string;
+  channel: string;
+  job: { slug: string; title: string; company_name: string };
+}
+
+export async function fetchPendingApplyClicks(): Promise<PendingApplyClick[]> {
+  const res = await apiRequest<PendingApplyClick[] | { data?: PendingApplyClick[] }>("/jobs/apply-clicks/pending/");
+  return Array.isArray(res) ? res : res?.data ?? [];
 }

@@ -23,6 +23,8 @@ import { apiRequest } from "@/services/client";
 import { formatDistanceToNow } from "date-fns";
 import { ApplicationCardSkeleton, StatCardSkeleton } from "@/components/Skeletons";
 import { EmptyStates } from "@/components/EmptyState";
+import { ApplicationProofBadge } from "@/components/ApplicationProofBadge";
+import { PendingApplyClicks } from "@/components/PendingApplyClicks";
 
 interface Application {
   id: string;
@@ -35,12 +37,14 @@ interface Application {
     };
     location: string;
   };
-  status: "pending" | "reviewing" | "interview" | "rejected" | "accepted";
+  status: "applied" | "pending" | "reviewing" | "interview" | "rejected" | "accepted";
   applied_at: string;
   last_updated: string;
+  custom_form_responses?: Record<string, unknown> | null;
 }
 
 const STATUS_CONFIG = {
+  applied: { label: "Applied", icon: CheckCircle2, color: "text-success bg-success/10 border-success/30" },
   pending: { label: "Pending", icon: Clock, color: "text-warning-foreground bg-warning/10 border-warning/30" },
   reviewing: { label: "Under Review", icon: Mail, color: "text-info bg-info/10 border-info/30" },
   interview: { label: "Interview", icon: Calendar, color: "text-primary bg-primary/10 border-primary/30" },
@@ -204,6 +208,8 @@ export default function Applications() {
           </CardContent>
         </Card>
 
+        <PendingApplyClicks isAr={isAr} />
+
         {/* Applications List */}
         <div className="space-y-4">
           {isLoading ? (
@@ -233,7 +239,7 @@ export default function Applications() {
             <EmptyStates.NoApplications />
           ) : (
             filteredApplications.map((app, idx) => {
-              const statusInfo = STATUS_CONFIG[app.status];
+              const statusInfo = STATUS_CONFIG[app.status] ?? STATUS_CONFIG.applied;
               const StatusIcon = statusInfo.icon;
 
               return (
@@ -282,6 +288,7 @@ export default function Applications() {
                               <StatusIcon className="h-3 w-3 mr-1" />
                               {isAr ? statusInfo.label : statusInfo.label}
                             </Badge>
+                            <ApplicationProofBadge responses={app.custom_form_responses} isAr={isAr} />
                             <span className="text-caption text-muted-foreground">
                               {isAr ? "تم التقديم" : "Applied"} {formatDistanceToNow(new Date(app.applied_at), { addSuffix: true })}
                             </span>

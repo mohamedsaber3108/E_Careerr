@@ -21,4 +21,23 @@ def public_visible_jobs():
             .exclude(direct_apply_url="")
             .filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate()))
         )
+        blocked = _blocked_host_q()
+        if blocked is not None:
+            qs = qs.exclude(blocked)
     return qs
+
+
+def _blocked_host_q():
+    """Q matching a direct_apply_url whose host is a blocked aggregator (host or any subdomain of it)."""
+    import re
+
+    from apps.verification.models import _normalize_host, get_blocked_domains
+
+    q = None
+    for raw in get_blocked_domains():
+        host = _normalize_host(raw)
+        if not host:
+            continue
+        piece = Q(direct_apply_url__iregex=r"^https?://([^/?#@:]*@)?([^/?#@:]+\.)?" + re.escape(host) + r"(:[0-9]+)?([/?#]|$)")
+        q = piece if q is None else q | piece
+    return q

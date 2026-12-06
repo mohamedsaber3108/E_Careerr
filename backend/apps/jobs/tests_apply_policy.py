@@ -69,6 +69,7 @@ def test_hide_policy_excludes_unverified_from_public_list():
     _job("hide-nourl", url="")
     _job("hide-late", deadline=datetime.date.today() - datetime.timedelta(days=1))
     ApplyLinkSetting.objects.create(pk=1, unverified_policy="hide")
+    cache.clear()  # the policy is cached for 30 s; the admin PUT clears it, a direct row write does not
     assert list(public_visible_jobs()) == [ok]
     resp = APIClient().get("/api/v1/jobs/").json()
     text = str(resp)

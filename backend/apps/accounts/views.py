@@ -749,6 +749,14 @@ class ExtensionProfileView(APIView):
                 'portfolio_url': cp.portfolio_url or '',
                 'location': (cp.location or '') if hasattr(cp, 'location') else '',
             })
+            # Same sources as quick-apply: phone from the parsed CV, LinkedIn from the user's LinkedIn data.
+            # Left out when empty, so the extension never fills a value the user does not have.
+            phone = (cp.cv_parsed_data or {}).get('phone', '') if isinstance(cp.cv_parsed_data, dict) else ''
+            linkedin = (cp.linkedin_data or {}).get('url', '') if isinstance(cp.linkedin_data, dict) else ''
+            if phone:
+                profile_data['phone'] = str(phone)
+            if linkedin:
+                profile_data['linkedin_url'] = str(linkedin)
         except Exception:
             pass
         return Response({'success': True, 'data': profile_data, 'message': '', 'errors': None})

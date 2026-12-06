@@ -85,3 +85,77 @@ def answer_followup(user, click_id: int, finished: bool) -> dict | None:
         rec = quick_apply_service.record_application(user, click.job, method=f"apply_click_{click.channel}")
         result["application_recorded"] = bool(rec["created"])
     return result
+
+
+CONFIRM_WINDOW = timedelta(hours=48)
+CONFIRMED_BY = "extension"
+
+
+def _host(url: str) -> str:
+    from urllib.parse import urlsplit
+
+    try:
+        return (urlsplit(url or "").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def confirm_click(user, host: str, click_id: int | None = None) -> dict | None:
+    """The extension saw the ATS confirmation page on `host`: mark the user's matching Apply click as confirmed.
+
+    Only the page host is used, never form contents. The click must belong to the user, be recent (48 h)
+    and point at the same host as the job's verified employer URL. Safe to repeat. Returns None when no
+    click matches; otherwise {"click_id", "job_slug", "confirmed", "already", "application_recorded"}.
+    """
+    from apps.employers.models import JobApplication
+    from apps.employers.quick_apply_service import quick_apply_service
+
+    host = (host or "").lower().strip()
+    if not host:
+        return None
+    qs = ApplyClick.objects.select_related("job").filter(
+        user=user, clicked_at__gte=timezone.now() - CONFIRM_WINDOW)
+    if click_id is not None:
+        qs = qs.filter(pk=click_id)
+    click = next((c for c in qs.order_by("-clicked_at")[:20] if _host(c.job.direct_apply_url) == host), None)
+    if click is None:
+        return None
+    app = JobApplication.objects.filter(user=user, job=click.job).first()
+    already = bool(app and (app.custom_form_responses or {}).get("confirmed_by") == CONFIRMED_BY)
+    created = False
+    if not already:
+        rec = quick_apply_service.record_application(user, click.job, method=f"apply_click_{click.channel}")
+        created = bool(rec["created"])
+        app = JobApplication.objects.get(pk=rec["application_id"])
+        responses = dict(app.custom_form_responses or {})
+        responses.update({"confirmed_by": CONFIRMED_BY, "source": CONFIRMED_BY, "confirmed_at": timezone.now().isoformat()})
+        app.custom_form_responses = responses
+        app.save(update_fields=["custom_form_responses"])
+        ApplyClick.objects.filter(pk=click.pk).update(outcome="finished")
+    return {"click_id": click.pk, "job_slug": click.job.slug, "confirmed": True, "already": already,
+            "application_recorded": created}
+
+
+PENDING_DAYS = 30
+
+
+def pending_clicks(user, limit: int = 20) -> list[ApplyClick]:
+    """Apply clicks the user has not answered and that have no application yet ("Did you apply?").
+
+    One row per job (the newest click). Clicks the user answered, and jobs that already have an application
+    (including one the extension confirmed), are left out.
+    """
+    since = timezone.now() - timedelta(days=PENDING_DAYS)
+    rows = (ApplyClick.objects.select_related("job", "job__company")
+            .filter(user=user, outcome="", clicked_at__gte=since)
+            .exclude(job__applications__user=user)
+            .order_by("-clicked_at"))
+    seen, out = set(), []
+    for click in rows:
+        if click.job_id in seen:
+            continue
+        seen.add(click.job_id)
+        out.append(click)
+        if len(out) >= limit:
+            break
+    return out
