@@ -30,6 +30,62 @@ from .voice_service import voice_interview_service
 logger = logging.getLogger(__name__)
 
 
+VOICE_NOTE = {
+    "en": "Voice is not available right now, so this interview runs in text mode. Type your answers.",
+    "ar": "الصوت غير متاح الآن، لذا تعمل هذه المقابلة بالنص. اكتب إجاباتك.",
+}
+DEFAULT_AUDIO_MAX_BYTES = 25 * 1024 * 1024
+DEFAULT_AUDIO_MAX_SECONDS = 300
+
+
+def voice_ready(user=None) -> bool:
+    """Voice interviews can run: the `voice` switch is on and a speech-to-text provider is set up
+    (the gateway's voice_stt route, or AWS Transcribe with its media bucket). Text to speech is optional:
+    the browser reads questions aloud when it is missing."""
+    from apps.core.flags import is_enabled
+
+    try:
+        from apps.intelligence.gateway.voice import available
+
+        return bool(is_enabled("voice", user=user)) and available("voice_stt")
+    except Exception:
+        return False
+
+
+def _audio_limits():
+    from django.conf import settings
+
+    return (int(getattr(settings, "INTERVIEW_AUDIO_MAX_BYTES", DEFAULT_AUDIO_MAX_BYTES)),
+            int(getattr(settings, "INTERVIEW_AUDIO_MAX_SECONDS", DEFAULT_AUDIO_MAX_SECONDS)))
+
+
+def audio_duration_seconds(audio: bytes, claimed=None):
+    """Length of the recording: exact for WAV (from its header), else the duration the browser sent.
+    None when unknown."""
+    import struct
+
+    if audio[:4] == b"RIFF" and audio[8:12] == b"WAVE" and len(audio) >= 44:
+        try:
+            byte_rate = struct.unpack("<I", audio[28:32])[0]
+            if byte_rate:
+                return (len(audio) - 44) / byte_rate
+        except struct.error:
+            pass
+    try:
+        return float(claimed) if claimed not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _text_mode_reply(message: str, http_status, question=None):
+    data = {"text_mode": True, "note": VOICE_NOTE}
+    if question is not None:
+        data["question"] = question
+    return Response({"success": http_status < 400, "data": data if http_status < 400 else None, "message": message,
+                     "errors": None if http_status < 400 else {"code": "voice_unavailable", **data}},
+                    status=http_status)
+
+
 def _envelope(data, success=True, message=''):
     """Wrap data in the project's standard response envelope."""
     if isinstance(data, dict) and 'success' in data and 'data' in data:
@@ -59,6 +115,8 @@ class InterviewViewSet(viewsets.ModelViewSet):
     def _start_specs(request):
         """Spec 07 task 3: a text session uses interview_practice_text, a voice session uses voice_interviews."""
         voice = str((request.data or {}).get("mode", "text")).lower() == "voice"
+        if voice and not voice_ready(getattr(request, "user", None)):
+            voice = False  # the session will run in text mode, so it is counted as a text session
         return [("voice_interviews", 1)] if voice else [("interview_practice_text", 1)]
 
     def get_permissions(self):
@@ -129,6 +187,9 @@ class InterviewViewSet(viewsets.ModelViewSet):
         target_role = serializer.validated_data['target_role']
         difficulty = serializer.validated_data.get('difficulty', 'medium')
         mode = serializer.validated_data.get('mode', 'text')
+        voice_note = None
+        if mode == 'voice' and not voice_ready(request.user):
+            mode, voice_note = 'text', VOICE_NOTE  # voice off or no provider: practice still runs, in text
         job_id = serializer.validated_data.get('job_id')
         language = request.data.get('language', 'en')
 
@@ -206,6 +267,8 @@ class InterviewViewSet(viewsets.ModelViewSet):
                 'target_role': session.target_role,
                 'difficulty': session.difficulty,
                 'question_count': session.questions.count(),
+                'mode': session.mode,
+                'voice_note': voice_note,
                 'current_question': {
                     'id': first_question.id,
                     'index': first_question.question_index,
@@ -334,10 +397,10 @@ class InterviewViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        MAX_AUDIO_SIZE = 25 * 1024 * 1024  # 25MB
-        if audio_file.size > MAX_AUDIO_SIZE:
+        max_bytes, max_seconds = _audio_limits()
+        if audio_file.size > max_bytes:
             return Response(
-                {'error': 'Audio file too large. Maximum 25MB.'},
+                {'error': f'Audio file too large. Maximum {max_bytes // (1024 * 1024)} MB.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -371,14 +434,23 @@ class InterviewViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Transcribe audio
-        language = request.data.get('language', 'en')
-        transcript = voice_interview_service.speech_to_text(audio_bytes, language=language)
-        if not transcript:
+        seconds = audio_duration_seconds(audio_bytes, request.data.get('duration_seconds'))
+        if seconds is not None and seconds > max_seconds:
             return Response(
-                {'error': 'Failed to transcribe audio. Please try again.'},
-                status=status.HTTP_422_UNPROCESSABLE_ENTITY
+                {'error': f'Recording too long. Maximum {max_seconds // 60} minutes.'},
+                status=status.HTTP_400_BAD_REQUEST
             )
+
+        # Transcribe audio. No provider or a failed transcription: the user answers in text instead.
+        language = request.data.get('language', 'en')
+        if not voice_ready(request.user):
+            return _text_mode_reply('Voice is not available right now. Please type your answer.',
+                                    status.HTTP_422_UNPROCESSABLE_ENTITY)
+        transcript = voice_interview_service.speech_to_text(audio_bytes, language=language)
+        del audio_bytes  # nothing keeps the raw audio after this point
+        if not transcript:
+            return _text_mode_reply('Failed to transcribe audio. Please try again or type your answer.',
+                                    status.HTTP_422_UNPROCESSABLE_ENTITY)
 
         # Get current unanswered question
         current_question = session.questions.filter(answer_text='').first()
@@ -459,10 +531,9 @@ class InterviewViewSet(viewsets.ModelViewSet):
         language = request.query_params.get('language', 'en')
         audio_data = voice_interview_service.text_to_speech(question.question_text, language=language)
         if not audio_data:
-            return Response(
-                {'error': 'Failed to generate audio.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            # Never a 500: the question text comes back so the page can show (or read) it instead.
+            return _text_mode_reply('Audio is not available right now.', status.HTTP_200_OK,
+                                    question=question.question_text)
 
         return HttpResponse(audio_data, content_type='audio/mpeg')
 

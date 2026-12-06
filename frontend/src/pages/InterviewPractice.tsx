@@ -103,6 +103,9 @@ export default function InterviewPractice() {
   const { lang } = useTheme();
   const isAr = lang === 'ar';
   const { toast } = useToast();
+  const textModeNote = isAr
+    ? 'الصوت غير متاح الآن، لذا تعمل هذه المقابلة بالنص. اكتب إجاباتك.'
+    : 'Voice is not available right now, so this interview runs in text mode. Type your answers.';
   const navigate = useNavigate();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -160,6 +163,12 @@ export default function InterviewPractice() {
       });
       setStep(2);
       setCurrentQuestionIndex(0);
+      // Voice is off or has no provider: the server started a text session. Say so and switch.
+      if (mode === 'voice' && data.mode === 'text') {
+        setMode('text');
+        toast({ title: isAr ? 'وضع النص' : 'Text mode', description: data.voice_note?.[isAr ? 'ar' : 'en'] ?? textModeNote });
+        return;
+      }
       // Read first question aloud in voice mode
       if (mode === 'voice' && data.current_question?.question && 'speechSynthesis' in window) {
         const utter = new SpeechSynthesisUtterance(data.current_question.question);
@@ -450,6 +459,12 @@ export default function InterviewPractice() {
         }
       }
     } catch (error) {
+      const textMode = error instanceof ApiError && (error.data as { errors?: { text_mode?: boolean } } | undefined)?.errors?.text_mode;
+      if (textMode) {
+        setMode('text');
+        toast({ title: isAr ? 'وضع النص' : 'Text mode', description: textModeNote });
+        return;
+      }
       toast({ title: isAr ? 'تعذر إرسال التسجيل' : 'Couldn\'t submit recording', description: isAr ? 'حاول مرة أخرى.' : 'Please try again.', variant: 'destructive' });
       console.error('Error submitting voice answer:', error);
     } finally {
@@ -715,6 +730,10 @@ export default function InterviewPractice() {
                         { params: { language: isAr ? 'ar' : 'en' } }
                       )
                         .then(({ blob }) => {
+                          if (blob.type.includes('json')) {  // no audio provider: the server sent the text
+                            toast({ title: isAr ? 'الصوت غير متاح' : 'Audio not available', description: textModeNote });
+                            return;
+                          }
                           const url = URL.createObjectURL(blob);
                           const audio = new Audio(url);
                           audioPlayerRef.current = audio;
