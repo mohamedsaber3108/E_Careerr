@@ -254,20 +254,4 @@ def test_company_claim_document_and_cv_validators_rename_files():
 
 
 # ── private files are not under a public media path ──────────────────────────
-
-@pytest.mark.xfail(strict=True, reason=(
-    "OPEN GAP: CVs (CareerProfile.cv_file 'cvs/', JobApplication.cv_snapshot 'application_cvs/') and claim "
-    "documents are stored under MEDIA_ROOT, which nginx serves to everybody (see EXPORT_ROOT comment in base.py). "
-    "A leaked URL opens the file. Fixing it needs a field-level private storage on those FileFields, which is a "
-    "migration, so it is not done here. Interim: deny /media/cvs/, /media/application_cvs/ and "
-    "/media/company_claim_documents/ in nginx."))
-def test_cvs_and_evidence_are_stored_outside_the_public_media_root():
-    from apps.career.models import CareerProfile
-    from apps.employers.models import JobApplication
-    from apps.jobs.models import CompanyClaim
-
-    media_root = os.path.realpath(settings.MEDIA_ROOT)
-    for field in (CareerProfile._meta.get_field("cv_file"), JobApplication._meta.get_field("cv_snapshot"),
-                  CompanyClaim._meta.get_field("document")):
-        location = os.path.realpath(field.storage.location)
-        assert not (location == media_root or location.startswith(media_root + os.sep)), field.name
+# Covered in apps/core/tests_private_media.py (routing storage, old and new files, dry-run plan command).
