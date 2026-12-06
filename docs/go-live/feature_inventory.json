@@ -117,7 +117,11 @@
     "popup.js",
     "ats-common.js",
     "ats-selectors.js",
-    "content-ats.js"
+    "content-ats.js",
+    "ats-confirm.js",
+    "content-confirm.js",
+    "content-site.js",
+    "background.js"
    ]
   },
   {
@@ -168,6 +172,9 @@
    "frontend": [
     "/app/for-you",
     "/app/recommendations"
+   ],
+   "beat": [
+    "apps.analytics.tasks.build_daily_picks"
    ]
   },
   {
@@ -510,15 +517,23 @@
     "api/v1/payments/promotions",
     "api/v1/payments/referrals",
     "api/v1/payments/student-verification",
-    "api/v1/payments/trials"
+    "api/v1/payments/trials",
+    "api/v1/payments/addons",
+    "api/v1/payments/invoices"
    ],
    "beat": [
-    "apps.payments.tasks.expire_trials"
+    "apps.payments.tasks.expire_trials",
+    "apps.payments.student_evidence.purge_student_evidence",
+    "apps.payments.tasks.process_renewal_grace",
+    "apps.payments.tasks.reconcile_daily",
+    "apps.payments.tasks.send_renewal_reminders",
+    "apps.payments.price_schedule.activate_due_prices"
    ],
    "frontend": [
     "/app/billing",
     "/app/employer/billing",
-    "/pricing"
+    "/pricing",
+    "/app/referrals"
    ]
   },
   {
@@ -649,7 +664,9 @@
     "api/v1/admin-api/me",
     "api/v1/admin-api/alerts",
     "api/v1/admin-api/notifications",
-    "api/v1/core/gdpr"
+    "api/v1/core/gdpr",
+    "api/v1/admin-api/saved-views",
+    "api/v1/admin-api/home"
    ],
    "frontend": [
     "/admin",
@@ -698,11 +715,15 @@
     "api/v1/admin-api/interviews",
     "api/v1/admin-api/cms",
     "api/v1/admin-api/candidates",
-    "api/v1/core/cms"
+    "api/v1/core/cms",
+    "api/v1/admin-api/redirects",
+    "api/v1/admin-api/apply-link-policy"
    ],
    "beat": [
     "apps.scraper.tasks.scrape_all_sources",
-    "apps.scraper.tasks.process_career_page_changes"
+    "apps.scraper.tasks.process_career_page_changes",
+    "apps.scraper.tasks.sweep_stale_jobs",
+    "apps.scraper.tasks.dispatch_due_sources"
    ]
   },
   {
@@ -737,14 +758,24 @@
     "api/v1/admin-api/system-health",
     "api/v1/monitoring/",
     "api/v1/analytics/",
-    "api/v1/admin-api/analytics"
+    "api/v1/admin-api/analytics",
+    "api/v1/admin-api/integrations",
+    "api/v1/admin-api/campaigns",
+    "api/v1/admin-api/drills",
+    "api/v1/admin-api/incidents",
+    "api/v1/admin-api/issues",
+    "api/v1/admin-api/scans",
+    "api/v1/admin-api/security",
+    "api/v1/admin-api/test-runs"
    ],
    "beat": [
     "apps.events.tasks.aggregate_daily_analytics",
     "apps.monitoring.tasks.run_synthetic_checks",
     "apps.analytics.tasks.resume_winback_sends",
     "apps.analytics.tasks.send_due_reports",
-    "apps.monitoring.tasks.send_security_summary"
+    "apps.monitoring.tasks.send_security_summary",
+    "apps.monitoring.tasks.sweep_incidents",
+    "apps.notifications.tasks.resume_campaign_sends"
    ]
   },
   {
@@ -824,7 +855,8 @@
     "*"
    ],
    "api": [
-    "api/v1/core/contact"
+    "api/v1/core/contact",
+    "api/v1/core/redirects"
    ]
   },
   {
@@ -835,7 +867,8 @@
     "sitemap.xml",
     "media/",
     "admin/",
-    "emails/"
+    "emails/",
+    "robots.txt"
    ]
   }
  ],

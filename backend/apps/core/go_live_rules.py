@@ -336,6 +336,7 @@ PENDING_RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/admin-api/scans", "admin_operations"),                    # p10
         ("api/v1/admin-api/security", "admin_operations"),                 # p10
         ("api/v1/admin-api/test-runs", "admin_operations"),                # p10
+        ("robots.txt", "platform_plumbing"),                               # p11 (batch5 integration)
     ],
     "frontend": [
         ("/app/referrals", "billing_checkout"),                            # p02
@@ -349,11 +350,14 @@ PENDING_RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.analytics.tasks.build_daily_picks", "daily_picks"),                       # p10
         ("apps.monitoring.tasks.sweep_incidents", "admin_operations"),                   # p10
         ("apps.notifications.tasks.resume_campaign_sends", "admin_operations"),          # p10
+        ("apps.payments.price_schedule.activate_due_prices", "billing_checkout"),         # p02 (batch5 integration)
+        ("apps.scraper.tasks.dispatch_due_sources", "admin_content_data"),                # p03 (batch5 integration)
     ],
     "extension": [
         ("ats-confirm.js", "assisted_apply"),                              # p04
         ("content-confirm.js", "assisted_apply"),                          # p04
         ("content-site.js", "assisted_apply"),                             # p04
+        ("background.js", "assisted_apply"),                               # p04 (batch5 integration)
     ],
 }
 
