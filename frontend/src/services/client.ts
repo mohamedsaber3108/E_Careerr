@@ -288,6 +288,10 @@ export async function apiRequest<T = unknown>(
   }
 
   if (!res.ok) {
+    // Spec 07: a plan limit or a missing plan feature. The global UpgradePrompt listens for this event.
+    if (res.status === 402 && (data as any)?.errors?.code === "upgrade_required") {
+      window.dispatchEvent(new CustomEvent("entitlement:upgrade", { detail: (data as any).errors }));
+    }
     const message =
       (data as any)?.message ||
       (data as any)?.detail ||
