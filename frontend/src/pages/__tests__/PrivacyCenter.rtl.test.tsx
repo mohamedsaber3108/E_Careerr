@@ -4,13 +4,13 @@ import Page from "../PrivacyCenter";
 
 describe("PrivacyCenter (ar/rtl)", () => {
   it("renders an Arabic heading with dir=rtl", async () => {
-    renderRtl(<Page />);
+    renderRtl(<Page />, { fetchJson: [] });
     await expectArabicHeading();
   });
 
   it("has no fixed width above 375px", async () => {
     setViewport(MOBILE_WIDTH);
-    const { container } = renderRtl(<Page />);
+    const { container } = renderRtl(<Page />, { fetchJson: [] });
     await expectArabicHeading();
     expectFits375(container);
   });
