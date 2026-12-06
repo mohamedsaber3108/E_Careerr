@@ -1021,6 +1021,9 @@ class Job(UUIDModel):
         posting = getattr(self, "employer_posting", None)
         if posting is None or posting.status != "published":
             return False
+        # The employer chose an external apply page: applications happen there, not on E-Career.
+        if (self.field_provenance or {}).get("apply_method") == "external":
+            return False
         # Judges PR 67: a job past its deadline (or marked expired) takes no
         # application. The deadline day itself is still open.
         if self.is_expired:
