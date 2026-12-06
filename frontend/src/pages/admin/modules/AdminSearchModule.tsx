@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/services/client";
-import { useIsAr } from "./common";
+import { useIsAr, word } from "./common";
 
 export default function AdminSearchTab() {
   const [query, setQuery] = useState("");
@@ -57,9 +57,9 @@ export default function AdminSearchTab() {
                     <p className="font-medium truncate">{r.label}</p>
                     <p className="text-xs text-muted-foreground truncate">{r.detail}</p>
                   </div>
-                  {r.role && <Badge variant="secondary" className="text-[10px]">{r.role}</Badge>}
+                  {r.role && <Badge variant="secondary" className="text-[10px]">{word(r.role, isAr)}</Badge>}
                   {r.industry && <Badge variant="secondary" className="text-[10px]">{r.industry}</Badge>}
-                  {r.status && <Badge variant="secondary" className="text-[10px]">{r.status}</Badge>}
+                  {r.status && <Badge variant="secondary" className="text-[10px]">{word(r.status, isAr)}</Badge>}
                 </CardContent>
               </Card>
             ))}

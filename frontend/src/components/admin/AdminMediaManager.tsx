@@ -3,6 +3,7 @@ import { Upload, Trash2, Loader2, ImageIcon, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { num, uiLocale } from "@/pages/admin/modules/common";
 import { useTheme } from "@/hooks/use-theme";
 import { adminFetchMedia, adminUploadMedia, adminDeleteMedia } from "@/services/admin";
 
@@ -43,7 +44,7 @@ export function AdminMediaManager() {
       toast({ title: isAr ? "تم رفع الملف" : "File uploaded" });
       load();
     } catch (err: any) {
-      toast({ title: "Upload failed", description: err?.message, variant: "destructive" });
+      toast({ title: isAr ? "فشل رفع الملف" : "Upload failed", description: err?.message, variant: "destructive" });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -56,7 +57,7 @@ export function AdminMediaManager() {
       toast({ title: isAr ? "تم الحذف" : "Deleted" });
       load();
     } catch {
-      toast({ title: "Failed", variant: "destructive" });
+      toast({ title: isAr ? "فشل التنفيذ" : "Failed", variant: "destructive" });
     }
   };
 
@@ -67,9 +68,9 @@ export function AdminMediaManager() {
   };
 
   const formatSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1024) return `${num(bytes, isAr)} ${isAr ? "بايت" : "B"}`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toLocaleString(uiLocale(isAr), { maximumFractionDigits: 1 })} ${isAr ? "ك.ب" : "KB"}`;
+    return `${(bytes / (1024 * 1024)).toLocaleString(uiLocale(isAr), { maximumFractionDigits: 1 })} ${isAr ? "م.ب" : "MB"}`;
   };
 
   return (

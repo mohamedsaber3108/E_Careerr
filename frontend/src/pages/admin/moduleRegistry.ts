@@ -122,5 +122,9 @@ export const MODULES: AdminModuleDef[] = [
     id: "cms", labelEn: "Content (CMS)", labelAr: "إدارة المحتوى", permission: "content.review",
     flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
   },
+  {
+    id: "redirects", labelEn: "Redirects", labelAr: "التحويلات", permission: "content.publish",
+    flag: "redirects_manager", flagOffByDefault: true, healthPath: "/admin-api/redirects/", load: () => import("./modules/RedirectsModule"),
+  },
   ...LEGACY_TAB_MODULES,
 ];
