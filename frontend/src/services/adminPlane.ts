@@ -60,7 +60,15 @@ export interface Approval {
   decision_note: string;
   created_at: string;
   expires_at: string;
+  /** P01: content written by AI waits here as a draft; the console labels it and shows the preview */
+  ai_draft?: boolean;
+  preview?: ApprovalPreviewData | null;
 }
+export type ApprovalPreviewData =
+  | { kind: "text"; title?: string; language?: string; before_label?: string; before: string; after: string; model?: string }
+  | { kind: "pairs"; pairs: { before: string; after: string }[] }
+  | { kind: "fields"; fields: Record<string, string> }
+  | { kind: "unavailable" };
 export const listApprovals = (
   status?: string, p: { page?: number; search?: string; ordering?: string } = {},
 ) =>

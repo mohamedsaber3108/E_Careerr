@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { decideApproval, listApprovals, type Approval } from "@/services/adminPlane";
 import { Input } from "@/components/ui/input";
+import { ApprovalPreview } from "./ApprovalPreview";
 import { Pager, ReasonDialog, StateBox, useIsAr, when, word } from "./common";
 
 export default function ApprovalsModule() {
@@ -66,10 +67,21 @@ export default function ApprovalsModule() {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={a.risk === "high" ? "destructive" : "outline"}>{a.risk}</Badge>
                 <Badge variant="outline">{word(a.status, isAr)}</Badge>
+                {a.ai_draft && (
+                  <Badge className="bg-primary/10 text-primary hover:bg-primary/10" variant="outline">
+                    {isAr ? "مسودة ذكاء اصطناعي" : "AI draft"}
+                  </Badge>
+                )}
                 <span className="font-medium">{a.summary}</span>
               </div>
+              {a.ai_draft && (
+                <p className="text-xs text-muted-foreground">
+                  {isAr ? "كتبها الذكاء الاصطناعي. لا تظهر للعامة إلا بعد موافقتك مع ذكر السبب." : "Written by AI. It is not shown to the public until you approve it with a reason."}
+                </p>
+              )}
+              {a.ai_draft && a.preview && <ApprovalPreview preview={a.preview} />}
               <p className="text-xs text-muted-foreground">
-                {isAr ? "الطالب" : "Requested by"}: {a.requested_by} · {when(a.created_at)} ·{" "}
+                {isAr ? "الطالب" : "Requested by"}: {a.requested_by || (a.ai_draft ? (isAr ? "ميزة ذكاء اصطناعي" : "AI feature") : "—")} · {when(a.created_at)} ·{" "}
                 {isAr ? "ينتهي" : "expires"} {when(a.expires_at)}
               </p>
               {a.decision_note && <p className="text-xs">{a.decided_by}: {a.decision_note}</p>}
