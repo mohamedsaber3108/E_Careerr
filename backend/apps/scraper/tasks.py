@@ -13,7 +13,7 @@ from apps.core.models import PipelineHealth, PlatformConfig
 from .ats import (
     greenhouse, lever, ashby, bamboohr, smartrecruiters, workable, teamtailor,
     workday, icims, oracle, sap, eightfold, recruitee, personio, jobvite,
-    breezy, pinpoint, rippling, freshteam, manatal, join,
+    breezy, pinpoint, rippling, freshteam, manatal, join, gem, polymer,
 )
 from .orchestrator import orchestrator, scrape_all_sources_orchestrated
 from .strategy_router import StrategyRouter
@@ -213,6 +213,10 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
         return freshteam.fetch_freshteam_jobs(company_slug)
     elif platform == 'manatal':
         return manatal.fetch_manatal_jobs(company_slug)
+    elif platform == 'gem':
+        return gem.fetch_gem_jobs(company_slug)
+    elif platform == 'polymer':
+        return polymer.fetch_polymer_jobs(company_slug)
     elif platform == 'join':
         return join.fetch_join_jobs(company_slug)
     else:
