@@ -250,12 +250,18 @@ def _execute(req) -> dict:
     return {"draft_id": draft.pk, "audience": len(ids)}
 
 
+def _preview(req) -> dict:
+    d = WinbackDraft.objects.get(pk=req.payload["draft_id"])
+    return {"kind": "fields", "fields": {"subject_en": d.subject_en, "body_en": d.body_en,
+                                         "subject_ar": d.subject_ar, "body_ar": d.body_ar}}
+
+
 def register() -> None:
     from apps.core import approvals
 
     approvals.register(approvals.ApprovalAction(
         key=ACTION, request_permission="notifications.manage", approve_permission="notifications.manage",
-        execute=_execute, risk="high"))
+        execute=_execute, risk="high", ai_draft=True, preview=_preview))
 
 
 # ── sending ───────────────────────────────────────────────────────────────

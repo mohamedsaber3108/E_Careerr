@@ -37,6 +37,10 @@ class ApprovalAction:
     approve_permission: str
     execute: Callable[[ApprovalRequest], dict]
     risk: str = "medium"
+    # P01 "Admin AI operator" rule: content written by AI is saved as a draft and goes live only through this queue.
+    # An ai_draft action needs a reason to approve or reject, and may give the console a preview of the draft.
+    ai_draft: bool = False
+    preview: Callable[[ApprovalRequest], dict] | None = None
 
 
 ACTIONS: dict[str, ApprovalAction] = {}
@@ -57,7 +61,8 @@ def create_request(*, user, action: str, payload: dict, summary: str, request=No
     spec = ACTIONS.get(action)
     if spec is None:
         raise ApprovalError("Unknown approval action.", "unknown_action")
-    if not rbac.has_admin_permission(user, spec.request_permission):
+    # user=None is a system request (an AI feature saved a draft): nobody to check, nobody who cannot approve it.
+    if user is not None and not rbac.has_admin_permission(user, spec.request_permission):
         raise ApprovalError("You cannot request this action.", "not_allowed")
     with transaction.atomic():
         req = ApprovalRequest.objects.create(
@@ -96,6 +101,8 @@ def decide(*, approval_id: int, approver, approve: bool, note: str = "", request
             error = ApprovalError("This request has expired.", "expired")
         elif req.status != "pending":
             error = ApprovalError("This request was already decided.", "already_decided")
+        elif spec.ai_draft and not note.strip():
+            error = ApprovalError("A reason is required for AI-created content.", "reason_required")
         elif req.requested_by_id == approver.pk:
             error = ApprovalError("You cannot approve your own request.", "self_approval_blocked")
             denial = dict(request=request, actor=approver, action="approvals.decide", target=f"approval:{req.pk}",
@@ -116,8 +123,9 @@ def decide(*, approval_id: int, approver, approve: bool, note: str = "", request
                               target=f"approval:{req.pk}", result="allowed", reason=note[:500])
             else:
                 requester = req.requested_by
-                if requester is None or not requester.is_active or not rbac.has_admin_permission(
-                        requester, spec.request_permission):
+                if req.requested_by_id is not None and (
+                        requester is None or not requester.is_active
+                        or not rbac.has_admin_permission(requester, spec.request_permission)):
                     req.status = "failed"
                     req.result = {"error": "requester_lost_permission"}
                     req.save()

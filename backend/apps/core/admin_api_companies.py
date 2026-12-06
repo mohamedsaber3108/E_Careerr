@@ -1,7 +1,7 @@
 """
 Spec 04 task 1: company verification queue and company state changes, audited.
 
-GET  /admin-api/company-verifications/?state=pending|verified|rejected|all   employers.verify
+GET  /admin-api/company-verifications/?state=pending|verified|rejected|all&search=&ordering=&page=&page_size=   employers.verify
 POST /admin-api/company-verifications/<profile_id>/decision/                 employers.verify + step-up
      {decision: approve|reject|revoke, reason}
 POST /admin-api/companies/<uuid>/suspend/                                    employers.verify + step-up {reason}
@@ -15,12 +15,14 @@ from __future__ import annotations
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.views import APIView
 
 from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
+from apps.core.list_params import ListParamError, apply_list_params
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
 _STATES = {"pending", "verified", "rejected", "all"}
@@ -78,17 +80,24 @@ class AdminCompanyVerificationListView(APIView):
             return _fail("Unknown state.", "bad_state", status.HTTP_400_BAD_REQUEST, "state")
         qs = EmployerProfile.objects.select_related("company", "user", "verified_by")
         if state == "pending":
-            qs = qs.filter(is_verified=False, verification_requested_at__isnull=False)
+            qs = qs.filter(is_verified=False, verification_requested_at__isnull=False).filter(
+                Q(verification_rejected_at__isnull=True) | Q(verification_rejected_at__lt=F("verification_requested_at")))
         elif state == "verified":
             qs = qs.filter(is_verified=True)
         elif state == "rejected":
-            qs = qs.filter(is_verified=False, verification_rejected_at__isnull=False)
-        rows = [_row(p) for p in qs.order_by("verification_requested_at", "pk")[:200]]
-        if state == "pending":
-            rows = [r for r in rows if r["state"] == "pending"]
-        elif state == "rejected":
-            rows = [r for r in rows if r["state"] == "rejected"]
-        return _ok({"state": state, "results": rows})
+            qs = qs.filter(is_verified=False, verification_rejected_at__isnull=False).filter(
+                Q(verification_requested_at__isnull=True)
+                | Q(verification_rejected_at__gte=F("verification_requested_at")))
+        term = (request.query_params.get("search") or "").strip()[:100]
+        if term:  # P01: search on the server, not in the browser
+            qs = qs.filter(Q(company__name__icontains=term) | Q(user__email__icontains=term)
+                           | Q(company__domain__icontains=term))
+        try:
+            page_rows, meta = apply_list_params(request, qs, default="requested_at", orderings={
+                "requested_at": "verification_requested_at", "company": "company__name", "email": "user__email"})
+        except ListParamError as exc:
+            return _fail(exc.message, "bad_param", status.HTTP_400_BAD_REQUEST, exc.field)
+        return _ok({"state": state, "results": [_row(p) for p in page_rows], **meta})
 
 
 class AdminCompanyVerificationDecisionView(APIView):

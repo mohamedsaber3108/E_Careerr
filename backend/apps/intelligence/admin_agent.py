@@ -374,7 +374,7 @@ def _register_tools() -> None:
 
         approvals.register(approvals.ApprovalAction(
             key=APPROVAL_PREFIX + t.name, request_permission=t.permission, approve_permission=t.permission,
-            execute=_execute, risk="high" if t.tool_class == SENSITIVE_WRITE else "medium"))
+            execute=_execute, risk="high" if t.tool_class == SENSITIVE_WRITE else "medium", ai_draft=True))
 
 
 _register_tools()

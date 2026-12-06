@@ -20,8 +20,14 @@ export interface CompanyVerification {
   decision_note: string;
 }
 
-export const listCompanyVerifications = (state: VerificationState) =>
-  apiRequest<{ state: string; results: CompanyVerification[] }>(`${A}/company-verifications/`, { params: { state } });
+export interface ListParams { page?: number; page_size?: number; search?: string; ordering?: string }
+export interface Paged { count?: number; page?: number; page_size?: number; total_pages?: number }
+
+export const listCompanyVerifications = (state: VerificationState, p: ListParams = {}) =>
+  apiRequest<{ state: string; results: CompanyVerification[] } & Paged>(`${A}/company-verifications/`, {
+    params: { state, ...(p.page ? { page: p.page } : {}), ...(p.page_size ? { page_size: p.page_size } : {}),
+      ...(p.search ? { search: p.search } : {}), ...(p.ordering ? { ordering: p.ordering } : {}) },
+  });
 
 export const decideCompanyVerification = (id: number, decision: VerificationDecision, reason: string) =>
   apiRequest<CompanyVerification>(`${A}/company-verifications/${id}/decision/`, {

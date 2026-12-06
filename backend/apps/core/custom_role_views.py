@@ -242,4 +242,8 @@ class PermissionHoldersView(APIView):
                 role = custom.get(cid)
                 if role and code in role.permissions:
                     add(a.user, a.role)
+        from apps.core.permission_denies import active_denies
+
+        for uid in active_denies().filter(permission=code, user_id__in=list(out)).values_list("user_id", flat=True):
+            out.pop(uid, None)  # P01: an explicit deny removes the holder
         return _ok({"code": code, "label": rbac.PERMISSIONS[code], "holders": list(out.values())})
