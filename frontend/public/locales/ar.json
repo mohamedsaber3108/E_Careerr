@@ -460,5 +460,8 @@
       "livePreview": "معاينة مباشرة",
       "previewHint": "تتحدث سيرتك هنا أثناء الكتابة.",
       "current": "الحالية"
+  },
+  "profileUi": {
+      "remove": "إزالة"
   }
 }

@@ -460,5 +460,8 @@
       "livePreview": "Live preview",
       "previewHint": "Your resume updates here as you type.",
       "current": "Current"
+  },
+  "profileUi": {
+      "remove": "Remove"
   }
 }

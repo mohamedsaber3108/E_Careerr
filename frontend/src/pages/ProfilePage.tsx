@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Upload, User, GraduationCap, Code, Settings as SettingsIcon, FileText,
@@ -503,6 +504,7 @@ interface TokenChipInputProps {
 }
 
 function TokenChipInput({ title, placeholder, value, setValue, items, onAdd, onRemove, icon: Icon, addLabel }: TokenChipInputProps) {
+  const { t } = useTranslation();
   const add = () => {
     const v = value.trim();
     if (v && !items.includes(v)) onAdd(v);
@@ -520,7 +522,7 @@ function TokenChipInput({ title, placeholder, value, setValue, items, onAdd, onR
           <Badge key={i} variant="secondary" className="gap-1 pe-1">
             {Icon && <Icon className="h-3.5 w-3.5" />}
             {item}
-            <button onClick={() => onRemove(i)} className="ms-1 rounded-full hover:bg-foreground/10 p-0.5" aria-label={`Remove ${item}`}>
+            <button onClick={() => onRemove(i)} className="ms-1 rounded-full hover:bg-foreground/10 p-0.5" aria-label={`${t("profileUi.remove")} ${item}`}>
               <X className="h-3 w-3" />
             </button>
           </Badge>

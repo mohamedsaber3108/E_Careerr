@@ -670,8 +670,9 @@ export default function InterviewPractice() {
                 <button
                   onClick={isRecording ? stopRecording : startRecording}
                   disabled={isProcessing}
+                  aria-label={isRecording ? (isAr ? 'إيقاف التسجيل' : 'Stop recording') : (isAr ? 'بدء التسجيل' : 'Start recording')}
                   className={cn(
-                    'w-24 h-24 rounded-full flex items-center justify-center transition-all',
+                    'w-24 h-24 rounded-full flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                     isRecording
                       ? 'bg-destructive hover:bg-destructive/90 animate-pulse'
                       : 'bg-primary hover:bg-primary/90',
