@@ -271,6 +271,8 @@ class AIBudget(models.Model):
     scope = models.CharField(max_length=10, choices=SCOPES)
     feature_key = models.CharField(max_length=60, blank=True)
     monthly_limit_usd = models.DecimalField(max_digits=10, decimal_places=2)
+    # Optional limit for one calendar day (UTC). Empty: no daily limit, alerts use the monthly limit's daily share.
+    daily_limit_usd = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     hard_stop = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -308,6 +308,7 @@ export default function AiConfigModule() {
   const [bScope, setBScope] = useState("global");
   const [bFeature, setBFeature] = useState("");
   const [bLimit, setBLimit] = useState("");
+  const [bDaily, setBDaily] = useState("");
   const [bAsk, setBAsk] = useState(false);
   const [bDel, setBDel] = useState<number | null>(null);
   const cfg = q.data;
@@ -412,6 +413,11 @@ export default function AiConfigModule() {
                   <li key={b.id} className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{b.scope === "global" ? (isAr ? "عام" : "global") : b.feature_key}</Badge>
                     ${b.monthly_limit_usd} · {isAr ? "مصروف" : "spent"} ${b.spent_usd} · {isAr ? "متبقٍ" : "left"} ${b.remaining_usd}
+                    {b.daily_limit_usd && (
+                      <span data-testid={`budget-daily-${b.id}`}>
+                        · {isAr ? "يوميًا" : "daily"} ${b.daily_limit_usd} ({isAr ? "اليوم" : "today"} ${b.spent_today_usd ?? "0"})
+                      </span>
+                    )}
                     {b.hard_stop && <Badge>{isAr ? "إيقاف صارم" : "hard stop"}</Badge>}
                     <Button size="sm" variant="ghost" onClick={() => setBDel(b.id)}>{isAr ? "إزالة" : "Remove"}</Button>
                   </li>
@@ -424,6 +430,7 @@ export default function AiConfigModule() {
                 </select>
                 {bScope === "feature" && <Input aria-label="feature key" className="h-9 w-40" placeholder="cv_parsing" value={bFeature} onChange={(e) => setBFeature(e.target.value)} />}
                 <Input aria-label="monthly limit" className="h-9 w-32" placeholder="USD / month" value={bLimit} onChange={(e) => setBLimit(e.target.value)} />
+                <Input aria-label="daily limit" className="h-9 w-32" placeholder={isAr ? "دولار / يوم (اختياري)" : "USD / day (optional)"} value={bDaily} onChange={(e) => setBDaily(e.target.value)} />
                 <Button size="sm" disabled={!bLimit.trim() || (bScope === "feature" && !bFeature.trim())} onClick={() => setBAsk(true)}>
                   {isAr ? "حفظ الميزانية" : "Save budget"}
                 </Button>
@@ -504,7 +511,7 @@ export default function AiConfigModule() {
         onClose={() => setDel(null)} onConfirm={async (reason) => { if (del) await deleteAiCredential(del.id, reason); refresh(); }} />
       <ReasonDialog open={bAsk} title={isAr ? "حفظ الميزانية" : "Save budget"} confirmLabel={isAr ? "حفظ" : "Save"} onClose={() => setBAsk(false)}
         onConfirm={async (reason) => {
-          await saveAiBudget({ scope: bScope, feature_key: bScope === "feature" ? bFeature.trim() : "", monthly_limit_usd: bLimit.trim(), hard_stop: true, reason });
+          await saveAiBudget({ scope: bScope, feature_key: bScope === "feature" ? bFeature.trim() : "", monthly_limit_usd: bLimit.trim(), daily_limit_usd: bDaily.trim(), hard_stop: true, reason });
           setBLimit(""); refresh();
         }} />
       <ReasonDialog open={bDel !== null} title={isAr ? "إزالة الميزانية" : "Remove budget"} confirmLabel={isAr ? "إزالة" : "Remove"} onClose={() => setBDel(null)}

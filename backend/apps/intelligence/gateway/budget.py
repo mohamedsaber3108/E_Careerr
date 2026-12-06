@@ -1,8 +1,9 @@
 """Monthly AI budgets with a hard stop. Spend is summed from AIUsage; the sum is cached for 30 seconds.
 
 Alerts (spec 01b): when this month's spend passes 80% and 100% of a budget, and when today's spend passes 80%
-and 100% of the budget's daily share (monthly limit / days in the month), ONE admin alert is raised for each
-threshold and period, not one per call. The hard stop applies to the monthly limit.
+and 100% of the daily limit (the budget's own `daily_limit_usd`, or else its daily share: monthly limit / days
+in the month), ONE admin alert is raised for each threshold and period, not one per call. The hard stop applies
+to the monthly limit and, when one is set, to the daily limit.
 
 Messages for people who hit the stop: LIMIT_NOTE (EN/AR).
 """
@@ -64,8 +65,11 @@ def day_spend(feature: str | None = None) -> Decimal:
 
 
 def daily_share(budget) -> Decimal:
+    """The daily limit used for alerts: the budget's own daily limit, else the monthly limit's daily share."""
     import calendar
 
+    if getattr(budget, "daily_limit_usd", None) is not None:
+        return Decimal(budget.daily_limit_usd)
     now = timezone.now()
     return (Decimal(budget.monthly_limit_usd) / calendar.monthrange(now.year, now.month)[1]).quantize(Decimal("0.0001"))
 
@@ -83,13 +87,15 @@ def _alert_once(budget, period: str, threshold: int, spent: Decimal, limit: Deci
 
         if AdminNotification.objects.filter(dedupe_key=key).exists():
             return
-        what = "this month's" if period == "month" else "today's share of the"
+        what = "this month's" if period == "month" else (
+            "today's" if budget.daily_limit_usd is not None else "today's share of the")
         raise_notification(
             category="ai", severity="high" if threshold >= 100 else "warning",
             title=f"AI spend reached {threshold}% of {what} {label} budget",
             body=f"Spent {spent:.4f} USD of {limit:.4f} USD ({period})."
                  + (" Calls are paused for people; they get the knowledge-base answer."
-                    if threshold >= 100 and period == "month" and budget.hard_stop else ""),
+                    if threshold >= 100 and budget.hard_stop and (period == "month" or budget.daily_limit_usd is not None)
+                    else ""),
             dedupe_key=key, entity_ref=f"budget:{label}",
         )
     except Exception:
@@ -134,8 +140,13 @@ def check(feature: str) -> None:
     for b in AIBudget.objects.filter(scope="global") | AIBudget.objects.filter(scope="feature", feature_key=feature):
         scope_feature = None if b.scope == "global" else b.feature_key
         spent = month_spend(scope_feature)
-        _alerts(b, spent, day_spend(scope_feature))
-        if b.hard_stop and spent >= b.monthly_limit_usd and stop is None:
-            stop = AIBudgetExceeded(b.scope if b.scope == "global" else b.feature_key, str(b.monthly_limit_usd))
+        spent_today = day_spend(scope_feature)
+        _alerts(b, spent, spent_today)
+        label = b.scope if b.scope == "global" else b.feature_key
+        if b.hard_stop and stop is None:
+            if spent >= b.monthly_limit_usd:
+                stop = AIBudgetExceeded(label, str(b.monthly_limit_usd))
+            elif b.daily_limit_usd is not None and spent_today >= b.daily_limit_usd:
+                stop = AIBudgetExceeded(f"{label}:day", str(b.daily_limit_usd))
     if stop is not None:
         raise stop

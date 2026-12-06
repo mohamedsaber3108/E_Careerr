@@ -11,7 +11,7 @@ POST   /admin-api/ai-config/credentials/test/   {routes: true} or {task}: live c
 POST   /admin-api/ai-config/routes/             {task, credential_id, model_id, ..., is_active, reason}
 PUT    /admin-api/ai-config/routes/<id>/        partial
 DELETE /admin-api/ai-config/routes/<id>/        {reason}
-PUT    /admin-api/ai-config/budgets/            {scope, feature_key?, monthly_limit_usd, hard_stop, reason}
+PUT    /admin-api/ai-config/budgets/            {scope, feature_key?, monthly_limit_usd, daily_limit_usd?, hard_stop, reason}
 DELETE /admin-api/ai-config/budgets/<id>/       {reason}
 GET    /admin-api/ai-config/usage/?days=30      per feature, per day, per user, status cards
 
@@ -73,6 +73,8 @@ def _budget_row(b: AIBudget) -> dict:
         "id": b.pk, "scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": str(b.monthly_limit_usd),
         "hard_stop": b.hard_stop, "spent_usd": str(spent),
         "remaining_usd": str(max(Decimal("0"), b.monthly_limit_usd - spent)),
+        "daily_limit_usd": None if b.daily_limit_usd is None else f"{Decimal(b.daily_limit_usd):.2f}",
+        "spent_today_usd": str(gw_budget.day_spend(None if b.scope == "global" else b.feature_key)),
     }
 
 
@@ -423,6 +425,14 @@ class AIBudgetView(APIView):
         if err or limit is None:
             return _fail(err or "monthly_limit_usd is required.", "bad_limit", status.HTTP_400_BAD_REQUEST,
                          "monthly_limit_usd")
+        daily = None
+        if body.get("daily_limit_usd") not in (None, ""):
+            daily, err = _num(body, "daily_limit_usd", Decimal, 0, 10_000_000)
+            if err:
+                return _fail(err, "bad_limit", status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
+            if daily is not None and daily > limit:
+                return _fail("The daily limit cannot be above the monthly limit.", "bad_limit",
+                             status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
         hard = body.get("hard_stop", True)
         if not isinstance(hard, bool):
             return _fail("hard_stop must be true or false.", "bad_hard_stop", status.HTTP_400_BAD_REQUEST, "hard_stop")
@@ -431,7 +441,8 @@ class AIBudgetView(APIView):
                 existing = AIBudget.objects.filter(scope=scope, feature_key=key).first()
                 before = _budget_row(existing) if existing else None
                 b, _ = AIBudget.objects.update_or_create(scope=scope, feature_key=key,
-                                                         defaults={"monthly_limit_usd": limit, "hard_stop": hard})
+                                                         defaults={"monthly_limit_usd": limit, "daily_limit_usd": daily,
+                                                                   "hard_stop": hard})
                 _audited(request=request, action="ai.budget.set", target=f"ai-budget:{scope}:{key}", result="allowed",
                          status_code=200, reason=_reason(body)[:500], before=before, after=_budget_row(b))
         except _AuditWriteFailed:

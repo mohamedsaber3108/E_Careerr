@@ -133,6 +133,23 @@ describe("AiConfigModule", () => {
     expect(document.body.innerHTML).not.toMatch(/sk-typed-secret/);
   });
 
+  it("shows and saves an optional daily budget limit", async () => {
+    mocks.getAiConfig.mockResolvedValue(cfg({ budgets: [
+      { id: 4, scope: "global", feature_key: "", monthly_limit_usd: "100.00", hard_stop: true, spent_usd: "3",
+        remaining_usd: "97", daily_limit_usd: "5.00", spent_today_usd: "1.20" },
+    ] }));
+    mocks.saveAiBudget.mockResolvedValue({});
+    wrap();
+    expect(await screen.findByTestId("budget-daily-4")).toHaveTextContent("daily $5.00 (today $1.20)");
+    fireEvent.change(screen.getByLabelText("monthly limit"), { target: { value: "200" } });
+    fireEvent.change(screen.getByLabelText("daily limit"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "raise cap" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocks.saveAiBudget).toHaveBeenCalledWith(expect.objectContaining({
+      scope: "global", monthly_limit_usd: "200", daily_limit_usd: "8", reason: "raise cap" })));
+  });
+
   it("turning the gateway on needs a reason", async () => {
     mocks.setAiEnabled.mockResolvedValue({ enabled: true });
     wrap();

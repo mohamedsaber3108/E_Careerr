@@ -144,3 +144,60 @@ def test_admin_copilot_at_the_limit_is_a_clear_429_not_a_500(monkeypatch):
     r = c.post("/api/v1/admin-api/copilot/chat/", {"message": "health?"}, format="json")
     assert r.status_code == 429, r.content
     assert "AI limit reached" in r.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_daily_limit_alerts_once_and_stops_for_the_rest_of_the_day():
+    AIBudget.objects.create(scope="global", monthly_limit_usd=Decimal("1000"), daily_limit_usd=Decimal("2.00"),
+                            hard_stop=True)
+    _spend("1.70")  # 85% of the daily limit, 0.17% of the month
+    for _ in range(3):
+        budget.check("cv_parsing")
+    keys = dict(_alerts())
+    day80 = [k for k in keys if ":day:80:" in k]
+    assert len(day80) == 1 and keys[day80[0]] == 1 and not [k for k in keys if ":month:" in k]
+    assert "today's global budget" in AdminNotification.objects.get(dedupe_key=day80[0]).title
+    _spend("0.40")
+    with pytest.raises(gateway.AIBudgetExceeded) as e:
+        budget.check("cv_parsing")
+    assert e.value.scope == "global:day"
+    assert budget.reached("rashid_agent") is True
+    assert len([k for k, _ in _alerts() if ":day:100:" in k]) == 1
+    AIUsage.objects.update(created_at=timezone.now() - timedelta(days=1))  # a new day: calls run again
+    cache.clear()
+    if timezone.now().day > 1:
+        assert budget.reached("rashid_agent") is False
+
+
+@pytest.mark.django_db
+def test_no_daily_limit_keeps_the_old_behaviour():
+    b = AIBudget.objects.create(scope="global", monthly_limit_usd=Decimal("30"), hard_stop=True)
+    assert b.daily_limit_usd is None
+    _spend("5")  # far over a 1 USD daily share, but no daily limit is set: alert only, no stop
+    budget.check("cv_parsing")
+    assert any(":day:100:" in k for k, _ in _alerts())
+
+
+@pytest.mark.django_db
+def test_the_daily_limit_is_editable_and_audited():
+    root = User.objects.create_user(email="daily-root@example.test", password=None, role="jobseeker")
+    root.is_superuser = True
+    root.save(update_fields=["is_superuser"])
+    c = APIClient()
+    c.force_authenticate(root)
+    url = "/api/v1/admin-api/ai-config/budgets/"
+    r = c.put(url, {"scope": "global", "monthly_limit_usd": "100", "daily_limit_usd": "5", "reason": "cap"}, format="json")
+    assert r.status_code == 200 and r.json()["data"]["daily_limit_usd"] == "5.00"
+    assert r.json()["data"]["spent_today_usd"] == "0"
+    assert c.put(url, {"scope": "global", "monthly_limit_usd": "100", "daily_limit_usd": "500", "reason": "x"},
+                 format="json").status_code == 400  # above the monthly limit
+    assert c.put(url, {"scope": "global", "monthly_limit_usd": "100", "daily_limit_usd": "abc", "reason": "x"},
+                 format="json").status_code == 400
+    cleared = c.put(url, {"scope": "global", "monthly_limit_usd": "100", "daily_limit_usd": "", "reason": "remove"},
+                    format="json")
+    assert cleared.json()["data"]["daily_limit_usd"] is None
+    from apps.core.models import AuditEvent
+
+    events = list(AuditEvent.objects.filter(action="ai.budget.set").order_by("pk").values("before", "after"))
+    assert events[0]["after"]["daily_limit_usd"] == "5.00"
+    assert events[-1]["before"]["daily_limit_usd"] == "5.00" and events[-1]["after"]["daily_limit_usd"] is None

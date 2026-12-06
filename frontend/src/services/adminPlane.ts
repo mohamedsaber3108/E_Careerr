@@ -236,6 +236,9 @@ export interface AiBudget {
   hard_stop: boolean;
   spent_usd: string;
   remaining_usd: string;
+  /** optional limit for one day; null = no daily limit */
+  daily_limit_usd?: string | null;
+  spent_today_usd?: string;
 }
 export interface AiConfig {
   tasks: { key: string; label: string }[];
