@@ -152,3 +152,15 @@ export const createCustomPackage = (body: Record<string, unknown>) =>
   apiRequest<CustomPackage>(`${P}/custom-packages/`, { method: "POST", body });
 export const assignCustomPackage = (uuid: string, assign: boolean, reason: string) =>
   apiRequest<{ slug: string; assigned: boolean }>(`${P}/custom-packages/${uuid}/assign/`, { method: "POST", body: { assign, reason } });
+
+export interface MarginRow {
+  plan: string; interval: string; version: number; price_is_active: boolean; list_price: number;
+  discount_amount: number; discount_percent: number; discounted_price: number; vat_amount: number;
+  vat_mode: "inclusive" | "exclusive"; vat_rate_percent: number; net_list: number; net_after_discount: number;
+  net_lost: number; margin_kept_percent: number;
+}
+export interface PromotionMargin {
+  code: string; kind: string; value: number; months: number; max_discount_percent: number;
+  worst_discount_percent: number; exceeds_max: boolean; rows: MarginRow[]; note: string;
+}
+export const getPromotionMargin = (uuid: string) => apiRequest<PromotionMargin>(`${P}/promotions/${uuid}/margin/`);

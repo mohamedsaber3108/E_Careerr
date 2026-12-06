@@ -58,13 +58,17 @@ export function StateBox({
 
 /** Asks for the reason every audited write needs, then runs the action. */
 export function ReasonDialog({
-  open, title, confirmLabel, onClose, onConfirm, effect,
+  open, title, confirmLabel, onClose, onConfirm, effect, children, blocked,
 }: {
   open: boolean;
   title: string;
   confirmLabel: string;
   /** One sentence that says what will happen, shown above the reason box. */
   effect?: string;
+  /** Extra content shown above the reason box (for example a margin table). */
+  children?: ReactNode;
+  /** When set, confirm is disabled and this text is shown as the reason. */
+  blocked?: string | null;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }) {
@@ -97,6 +101,8 @@ export function ReasonDialog({
             {isAr ? "السبب مطلوب ويُسجَّل في سجل التدقيق." : "A reason is required and is saved in the audit log."}
           </DialogDescription>
         </DialogHeader>
+        {children}
+        {blocked && <p role="alert" className="text-sm text-destructive">{blocked}</p>}
         <Textarea
           aria-label={isAr ? "السبب" : "Reason"}
           value={reason}
@@ -106,7 +112,7 @@ export function ReasonDialog({
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{isAr ? "إلغاء" : "Cancel"}</Button>
-          <Button onClick={submit} disabled={busy || reason.trim().length < 3}>{confirmLabel}</Button>
+          <Button onClick={submit} disabled={busy || !!blocked || reason.trim().length < 3}>{confirmLabel}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
