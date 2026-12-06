@@ -94,28 +94,28 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
     const newErrors: Record<string, string> = {};
 
     if (!formData.title.trim()) {
-      newErrors.title = 'Job title is required';
+      newErrors.title = t("jobForm.err_title");
     }
     if (!formData.description.trim()) {
-      newErrors.description = 'Job description is required';
+      newErrors.description = t("jobForm.err_description");
     }
     if (!formData.requirements.trim()) {
-      newErrors.requirements = 'Requirements are required';
+      newErrors.requirements = t("jobForm.err_requirements");
     }
     if (!formData.location.trim()) {
-      newErrors.location = 'Location is required';
+      newErrors.location = t("jobForm.err_location");
     }
     if (!formData.apply_url.trim()) {
-      newErrors.apply_url = 'Apply URL is required';
+      newErrors.apply_url = t("jobForm.err_apply_url");
     } else {
       try {
         new URL(formData.apply_url);
       } catch {
-        newErrors.apply_url = 'Please enter a valid URL';
+        newErrors.apply_url = t("jobForm.errUrl");
       }
     }
     if (formData.salary_min && formData.salary_max && formData.salary_min > formData.salary_max) {
-      newErrors.salary_min = 'Minimum salary cannot exceed maximum';
+      newErrors.salary_min = t("jobForm.errSalary");
     }
 
     setErrors(newErrors);
@@ -176,18 +176,18 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
           <div className="space-y-6">
             {/* Basic Info */}
             <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Basic Information</h2>
+              <h2 className="text-lg font-semibold text-foreground mb-4">{t("jobForm.basicInfo")}</h2>
               
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Job Title *
+                    {t("jobForm.jobTitle")}
                   </label>
                   <input
                     type="text"
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="e.g., Senior Software Engineer"
+                    placeholder={t("jobForm.jobTitlePh")}
                     className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent ${
                       errors.title ? 'border-destructive' : 'border-input'
                     }`}
@@ -199,13 +199,13 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Location *
+                    {t("jobForm.locationLabel")}
                   </label>
                   <input
                     type="text"
                     value={formData.location}
                     onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    placeholder="e.g., Cairo, Egypt"
+                    placeholder={t("jobForm.locationPh")}
                     className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent ${
                       errors.location ? 'border-destructive' : 'border-input'
                     }`}
@@ -219,56 +219,56 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
             {/* Classification */}
             <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Classification</h2>
+              <h2 className="text-lg font-semibold text-foreground mb-4">{t("jobForm.classification")}</h2>
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Employment Type
+                    {t("jobForm.employmentType")}
                   </label>
                   <select
                     value={formData.employment_type}
                     onChange={(e) => setFormData({ ...formData, employment_type: e.target.value })}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
                   >
-                    <option value="full_time">Full Time</option>
-                    <option value="part_time">Part Time</option>
-                    <option value="contract">Contract</option>
-                    <option value="internship">Internship</option>
-                    <option value="freelance">Freelance</option>
+                    <option value="full_time">{t("jobForm.opt_full_time")}</option>
+                    <option value="part_time">{t("jobForm.opt_part_time")}</option>
+                    <option value="contract">{t("jobForm.opt_contract")}</option>
+                    <option value="internship">{t("jobForm.opt_internship")}</option>
+                    <option value="freelance">{t("jobForm.opt_freelance")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Experience Level
+                    {t("jobForm.experienceLevel")}
                   </label>
                   <select
                     value={formData.experience_level}
                     onChange={(e) => setFormData({ ...formData, experience_level: e.target.value })}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
                   >
-                    <option value="student">Student</option>
-                    <option value="entry">Entry Level</option>
-                    <option value="mid">Mid Level</option>
-                    <option value="senior">Senior</option>
-                    <option value="director">Director</option>
-                    <option value="c_level">C-Level</option>
+                    <option value="student">{t("jobForm.opt_student")}</option>
+                    <option value="entry">{t("jobForm.opt_entry")}</option>
+                    <option value="mid">{t("jobForm.opt_mid")}</option>
+                    <option value="senior">{t("jobForm.opt_senior")}</option>
+                    <option value="director">{t("jobForm.opt_director")}</option>
+                    <option value="c_level">{t("jobForm.opt_c_level")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Work Type
+                    {t("jobForm.workType")}
                   </label>
                   <select
                     value={formData.remote_type}
                     onChange={(e) => setFormData({ ...formData, remote_type: e.target.value })}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
                   >
-                    <option value="remote">Remote</option>
-                    <option value="hybrid">Hybrid</option>
-                    <option value="onsite">On-site</option>
+                    <option value="remote">{t("jobForm.opt_remote")}</option>
+                    <option value="hybrid">{t("jobForm.opt_hybrid")}</option>
+                    <option value="onsite">{t("jobForm.opt_onsite")}</option>
                   </select>
                 </div>
               </div>
@@ -276,18 +276,18 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
             {/* Salary */}
             <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Salary (Optional)</h2>
+              <h2 className="text-lg font-semibold text-foreground mb-4">{t("jobForm.salaryOptional")}</h2>
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Minimum Salary
+                    {t("jobForm.minSalary")}
                   </label>
                   <input
                     type="number"
                     value={formData.salary_min || ''}
                     onChange={(e) => setFormData({ ...formData, salary_min: e.target.value ? parseInt(e.target.value) : undefined })}
-                    placeholder="e.g., 15000"
+                    placeholder={t("jobForm.minSalaryPh")}
                     className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent ${
                       errors.salary_min ? 'border-destructive' : 'border-input'
                     }`}
@@ -299,20 +299,20 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Maximum Salary
+                    {t("jobForm.maxSalary")}
                   </label>
                   <input
                     type="number"
                     value={formData.salary_max || ''}
                     onChange={(e) => setFormData({ ...formData, salary_max: e.target.value ? parseInt(e.target.value) : undefined })}
-                    placeholder="e.g., 25000"
+                    placeholder={t("jobForm.maxSalaryPh")}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Currency
+                    {t("jobForm.currency")}
                   </label>
                   <select
                     value={formData.salary_currency}
@@ -331,18 +331,18 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
             {/* Description */}
             <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Job Details</h2>
+              <h2 className="text-lg font-semibold text-foreground mb-4">{t("jobForm.jobDetails")}</h2>
               
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Job Description *
+                    {t("jobForm.jobDescription")}
                   </label>
                   <textarea
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     rows={6}
-                    placeholder="Describe the role, responsibilities, and what makes this opportunity exciting..."
+                    placeholder={t("jobForm.jobDescriptionPh")}
                     className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent ${
                       errors.description ? 'border-destructive' : 'border-input'
                     }`}
@@ -354,13 +354,13 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">
-                    Requirements *
+                    {t("jobForm.requirementsLabel")}
                   </label>
                   <textarea
                     value={formData.requirements}
                     onChange={(e) => setFormData({ ...formData, requirements: e.target.value })}
                     rows={6}
-                    placeholder="List the required skills, qualifications, and experience..."
+                    placeholder={t("jobForm.requirementsPh")}
                     className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent ${
                       errors.requirements ? 'border-destructive' : 'border-input'
                     }`}
@@ -374,17 +374,17 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
             {/* Application URL */}
             <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Application</h2>
+              <h2 className="text-lg font-semibold text-foreground mb-4">{t("jobForm.application")}</h2>
 
               <div>
                 <label className="block text-sm font-medium text-foreground mb-1">
-                  Apply URL *
+                  {t("jobForm.applyUrl")}
                 </label>
                 <input
                   type="url"
                   value={formData.apply_url}
                   onChange={(e) => setFormData({ ...formData, apply_url: e.target.value })}
-                  placeholder="https://your-company.com/careers/apply/..."
+                  placeholder={t("jobForm.applyUrlPh")}
                   className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent ${
                     errors.apply_url ? 'border-destructive' : 'border-input'
                   }`}
@@ -394,23 +394,23 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                 )}
                 <p className="text-sm text-muted-foreground mt-1">
                   <AlertCircle className="w-4 h-4 inline me-1" />
-                  URL must be on your company's official domain
+                  {t("jobForm.applyUrlHint")}
                 </p>
               </div>
             </div>
 
             {/* Screening Questions */}
             <div>
-              <h2 className="text-lg font-semibold text-foreground mb-2">Screening Questions</h2>
+              <h2 className="text-lg font-semibold text-foreground mb-2">{t("jobForm.screening")}</h2>
               <p className="text-sm text-muted-foreground mb-4">
-                Add custom questions for candidates. You can set knockout values to auto-reject applicants.
+                {t("jobForm.screeningHint")}
               </p>
 
               <div className="space-y-4">
                 {(formData.custom_form_fields || []).map((field, index) => (
                   <div key={field.id} className="border border-border rounded-lg p-4 space-y-3">
                     <div className="flex items-start justify-between">
-                      <span className="text-sm font-medium text-muted-foreground">Question {index + 1}</span>
+                      <span className="text-sm font-medium text-muted-foreground">{t("jobForm.question", { n: index + 1 })}</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -427,7 +427,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-muted-foreground mb-1">Label</label>
+                        <label className="block text-xs font-medium text-muted-foreground mb-1">{t("jobForm.fieldLabel")}</label>
                         <input
                           type="text"
                           value={field.label}
@@ -436,13 +436,13 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                             updated[index] = { ...updated[index], label: e.target.value };
                             setFormData({ ...formData, custom_form_fields: updated });
                           }}
-                          placeholder="e.g., Do you have a valid work permit?"
+                          placeholder={t("jobForm.fieldLabelPh")}
                           className="w-full px-3 py-2 border border-input rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-transparent"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
+                        <label className="block text-xs font-medium text-muted-foreground mb-1">{t("jobForm.fieldType")}</label>
                         <select
                           value={field.type}
                           onChange={(e) => {
@@ -452,14 +452,14 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                           }}
                           className="w-full px-3 py-2 border border-input rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-transparent"
                         >
-                          <option value="text">Short Text</option>
-                          <option value="textarea">Long Text</option>
-                          <option value="yes_no">Yes / No</option>
-                          <option value="select">Single Select</option>
-                          <option value="multiselect">Multi Select</option>
-                          <option value="number">Number</option>
-                          <option value="date">Date</option>
-                          <option value="url">URL</option>
+                          <option value="text">{t("jobForm.type_text")}</option>
+                          <option value="textarea">{t("jobForm.type_textarea")}</option>
+                          <option value="yes_no">{t("jobForm.type_yes_no")}</option>
+                          <option value="select">{t("jobForm.type_select")}</option>
+                          <option value="multiselect">{t("jobForm.type_multiselect")}</option>
+                          <option value="number">{t("jobForm.type_number")}</option>
+                          <option value="date">{t("jobForm.type_date")}</option>
+                          <option value="url">{t("jobForm.type_url")}</option>
                         </select>
                       </div>
                     </div>
@@ -467,7 +467,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                     {(field.type === 'select' || field.type === 'multiselect') && (
                       <div>
                         <label className="block text-xs font-medium text-muted-foreground mb-1">
-                          Options (comma-separated)
+                          {t("jobForm.options")}
                         </label>
                         <input
                           type="text"
@@ -480,7 +480,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                             };
                             setFormData({ ...formData, custom_form_fields: updated });
                           }}
-                          placeholder="e.g., Option A, Option B, Option C"
+                          placeholder={t("jobForm.optionsPh")}
                           className="w-full px-3 py-2 border border-input rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-transparent"
                         />
                       </div>
@@ -499,12 +499,12 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                           }}
                           className="rounded border-input"
                         />
-                        <label htmlFor={`required-${field.id}`} className="text-xs text-muted-foreground">Required</label>
+                        <label htmlFor={`required-${field.id}`} className="text-xs text-muted-foreground">{t("jobForm.required")}</label>
                       </div>
 
                       <div className="md:col-span-2">
                         <label className="block text-xs font-medium text-muted-foreground mb-1">
-                          Knockout Value (auto-reject if matched)
+                          {t("jobForm.knockout")}
                         </label>
                         <input
                           type="text"
@@ -517,7 +517,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                             };
                             setFormData({ ...formData, custom_form_fields: updated });
                           }}
-                          placeholder={field.type === 'yes_no' ? 'e.g., no' : 'Leave empty to disable'}
+                          placeholder={field.type === 'yes_no' ? t("jobForm.knockoutPhYesNo") : t("jobForm.knockoutPh")}
                           className="w-full px-3 py-2 border border-input rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-transparent"
                         />
                       </div>
@@ -542,7 +542,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                   className="w-full px-4 py-3 border-2 border-dashed border-input rounded-lg text-muted-foreground hover:border-primary/40 hover:text-primary transition flex items-center justify-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
-                  Add Screening Question
+                  {t("jobForm.addQuestion")}
                 </button>
               </div>
             </div>
@@ -555,7 +555,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
               onClick={back}
               className="px-4 py-2 text-foreground hover:bg-accent rounded-lg transition"
             >
-              Cancel
+              {t("jobForm.cancel")}
             </button>
             
             <div className="flex items-center gap-3">
@@ -566,7 +566,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                 className="px-4 py-2 border border-input text-foreground rounded-lg hover:bg-accent disabled:opacity-50 flex items-center gap-2"
               >
                 <Save className="w-4 h-4" />
-                Save as Draft
+                {t("jobForm.saveDraft")}
               </button>
               
               <button
@@ -576,7 +576,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                 className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
               >
                 <Send className="w-4 h-4" />
-                Submit for Review
+                {t("jobForm.submitReview")}
               </button>
             </div>
           </div>

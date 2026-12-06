@@ -118,9 +118,9 @@ export default function ResumeBuilder() {
         setSelectedResumeId(res.id);
         setLocalData(res);
       }
-      toast({ title: 'Resume created', description: 'Start filling in your details.' });
+      toast({ title: t("resumeUi.createdTitle"), description: t("resumeUi.createdDesc") });
     },
-    onError: () => toast({ title: 'Could not create resume', description: 'Please try again.', variant: 'destructive' }),
+    onError: () => toast({ title: t("resumeUi.createFailTitle"), description: t("resumeUi.tryAgain"), variant: 'destructive' }),
   });
 
   const updateMutation = useMutation({
@@ -141,9 +141,9 @@ export default function ResumeBuilder() {
       queryClient.invalidateQueries({ queryKey: ['user-resumes'] });
       setSelectedResumeId(null);
       setLocalData(null);
-      toast({ title: 'Resume deleted' });
+      toast({ title: t("resumeUi.deletedTitle") });
     },
-    onError: () => toast({ title: 'Could not delete resume', variant: 'destructive' }),
+    onError: () => toast({ title: t("resumeUi.deleteFailTitle"), variant: 'destructive' }),
   });
 
   const exportMutation = useMutation({
@@ -158,8 +158,8 @@ export default function ResumeBuilder() {
       const title = (localData?.title || 'resume').replace(/[^\w.-]+/g, '_');
       downloadBlob(blob, filename || `${title}.${format === 'docx' ? 'docx' : 'pdf'}`);
     },
-    onSuccess: () => toast({ title: 'Export ready', description: 'Your resume download has started.' }),
-    onError: () => toast({ title: 'Export failed', description: 'Please try again.', variant: 'destructive' }),
+    onSuccess: () => toast({ title: t("resumeUi.exportTitle"), description: t("resumeUi.exportDesc") }),
+    onError: () => toast({ title: t("resumeUi.exportFailTitle"), description: t("resumeUi.tryAgain"), variant: 'destructive' }),
   });
 
   // Select first resume on load
@@ -217,14 +217,14 @@ export default function ResumeBuilder() {
 
   const handleImportFromCV = async () => {
     if (!localData) {
-      toast({ title: 'Create or select a resume first', description: 'Then import your parsed CV into it.' });
+      toast({ title: t("resumeUi.selectFirstTitle"), description: t("resumeUi.selectFirstDesc") });
       return;
     }
     try {
       const res = await apiRequest<{ cv_parsed_data?: any }>('/career/cv/status/');
       const parsed = res?.cv_parsed_data;
       if (!parsed || Object.keys(parsed).length === 0) {
-        toast({ title: 'No parsed CV found', description: 'Upload your CV on the Profile page first.', variant: 'destructive' });
+        toast({ title: t("resumeUi.noParsedTitle"), description: t("resumeUi.noParsedDesc"), variant: 'destructive' });
         return;
       }
       {
@@ -267,10 +267,10 @@ export default function ResumeBuilder() {
           scheduleAutoSave(updated);
           return updated;
         });
-        toast({ title: 'CV imported', description: 'Your parsed CV details were filled in.' });
+        toast({ title: t("resumeUi.importedTitle"), description: t("resumeUi.importedDesc") });
       }
     } catch {
-      toast({ title: 'Import failed', description: 'Could not read your parsed CV. Try again.', variant: 'destructive' });
+      toast({ title: t("resumeUi.importFailTitle"), description: t("resumeUi.importFailDesc"), variant: 'destructive' });
     }
   };
 
@@ -400,49 +400,49 @@ export default function ResumeBuilder() {
                       <TabsContent value="personal" className="space-y-3">
                         <h3 className="font-medium text-sm">{t("resumeBuilder.personalInfo")}</h3>
                         <Input
-                          placeholder="Full Name"
+                          placeholder={t("resumeUi.phName")}
                           value={localData.personal_info.full_name}
                           onChange={(e) => updateField('personal_info', { ...localData.personal_info, full_name: e.target.value })}
                         />
                         <div className="grid grid-cols-2 gap-3">
                           <Input
-                            placeholder="Email"
+                            placeholder={t("resumeUi.phEmail")}
                             type="email"
                             value={localData.personal_info.email}
                             onChange={(e) => updateField('personal_info', { ...localData.personal_info, email: e.target.value })}
                           />
                           <Input
-                            placeholder="Phone"
+                            placeholder={t("resumeUi.phPhone")}
                             value={localData.personal_info.phone}
                             onChange={(e) => updateField('personal_info', { ...localData.personal_info, phone: e.target.value })}
                           />
                         </div>
                         <Input
-                          placeholder="Location (e.g. Cairo, Egypt)"
+                          placeholder={t("resumeUi.phLocation")}
                           value={localData.personal_info.location}
                           onChange={(e) => updateField('personal_info', { ...localData.personal_info, location: e.target.value })}
                         />
                         <div className="grid grid-cols-2 gap-3">
                           <Input
-                            placeholder="LinkedIn URL"
+                            placeholder={t("resumeUi.phLinkedin")}
                             value={localData.personal_info.linkedin || ''}
                             onChange={(e) => updateField('personal_info', { ...localData.personal_info, linkedin: e.target.value })}
                           />
                           <Input
-                            placeholder="GitHub URL"
+                            placeholder={t("resumeUi.phGithub")}
                             value={localData.personal_info.github || ''}
                             onChange={(e) => updateField('personal_info', { ...localData.personal_info, github: e.target.value })}
                           />
                         </div>
                         <Input
-                          placeholder="Website/Portfolio URL"
+                          placeholder={t("resumeUi.phWebsite")}
                           value={localData.personal_info.website || ''}
                           onChange={(e) => updateField('personal_info', { ...localData.personal_info, website: e.target.value })}
                         />
                         <Separator />
-                        <h3 className="font-medium text-sm">Professional Summary</h3>
+                        <h3 className="font-medium text-sm">{t("resumeUi.hSummary")}</h3>
                         <Textarea
-                          placeholder="A brief summary of your professional background and goals..."
+                          placeholder={t("resumeUi.phSummary")}
                           value={localData.summary}
                           onChange={(e) => updateField('summary', e.target.value)}
                           className="min-h-[100px]"
@@ -452,7 +452,7 @@ export default function ResumeBuilder() {
                       {/* Experience */}
                       <TabsContent value="experience" className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <h3 className="font-medium text-sm">Work Experience</h3>
+                          <h3 className="font-medium text-sm">{t("resumeUi.hExperience")}</h3>
                           <Button size="sm" variant="outline" onClick={() => {
                             const newExp: Experience = {
                               id: generateId(), company: '', title: '',
@@ -470,7 +470,7 @@ export default function ResumeBuilder() {
                               <div className="flex-1 space-y-2">
                                 <div className="grid grid-cols-2 gap-2">
                                   <Input
-                                    placeholder="Job Title"
+                                    placeholder={t("resumeUi.phJobTitle")}
                                     value={exp.title}
                                     onChange={(e) => {
                                       const updated = [...localData.experience];
@@ -479,7 +479,7 @@ export default function ResumeBuilder() {
                                     }}
                                   />
                                   <Input
-                                    placeholder="Company"
+                                    placeholder={t("resumeUi.phCompany")}
                                     value={exp.company}
                                     onChange={(e) => {
                                       const updated = [...localData.experience];
@@ -517,11 +517,11 @@ export default function ResumeBuilder() {
                                         updateField('experience', updated);
                                       }}
                                     />
-                                    Current
+                                    {t("resumeUi.current")}
                                   </label>
                                 </div>
                                 <Textarea
-                                  placeholder="Describe your responsibilities and achievements..."
+                                  placeholder={t("resumeUi.phExpDesc")}
                                   value={exp.description}
                                   onChange={(e) => {
                                     const updated = [...localData.experience];
@@ -554,7 +554,7 @@ export default function ResumeBuilder() {
                       {/* Education */}
                       <TabsContent value="education" className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <h3 className="font-medium text-sm">Education</h3>
+                          <h3 className="font-medium text-sm">{t("resumeUi.hEducation")}</h3>
                           <Button size="sm" variant="outline" onClick={() => {
                             const newEdu: Education = {
                               id: generateId(), school: '', degree: '', field: '',
@@ -571,7 +571,7 @@ export default function ResumeBuilder() {
                               <GripVertical className="w-4 h-4 mt-2 text-muted-foreground cursor-grab" />
                               <div className="flex-1 space-y-2">
                                 <Input
-                                  placeholder="School / University"
+                                  placeholder={t("resumeUi.phSchool")}
                                   value={edu.school}
                                   onChange={(e) => {
                                     const updated = [...localData.education];
@@ -581,7 +581,7 @@ export default function ResumeBuilder() {
                                 />
                                 <div className="grid grid-cols-2 gap-2">
                                   <Input
-                                    placeholder="Degree (e.g. BSc, MSc)"
+                                    placeholder={t("resumeUi.phDegree")}
                                     value={edu.degree}
                                     onChange={(e) => {
                                       const updated = [...localData.education];
@@ -590,7 +590,7 @@ export default function ResumeBuilder() {
                                     }}
                                   />
                                   <Input
-                                    placeholder="Field of Study"
+                                    placeholder={t("resumeUi.phField")}
                                     value={edu.field || ''}
                                     onChange={(e) => {
                                       const updated = [...localData.education];
@@ -620,7 +620,7 @@ export default function ResumeBuilder() {
                                     }}
                                   />
                                   <Input
-                                    placeholder="GPA"
+                                    placeholder={t("resumeUi.phGpa")}
                                     value={edu.gpa || ''}
                                     onChange={(e) => {
                                       const updated = [...localData.education];
@@ -652,7 +652,7 @@ export default function ResumeBuilder() {
 
                       {/* Skills */}
                       <TabsContent value="skills" className="space-y-3">
-                        <h3 className="font-medium text-sm">Skills</h3>
+                        <h3 className="font-medium text-sm">{t("resumeUi.hSkills")}</h3>
                         <p className="text-xs text-muted-foreground">Type a skill and press Enter to add it.</p>
                         <SkillsInput
                           skills={localData.skills}
@@ -663,7 +663,7 @@ export default function ResumeBuilder() {
                       {/* Projects */}
                       <TabsContent value="projects" className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <h3 className="font-medium text-sm">Projects</h3>
+                          <h3 className="font-medium text-sm">{t("resumeUi.hProjects")}</h3>
                           <Button size="sm" variant="outline" onClick={() => {
                             const newProj: Project = { id: generateId(), name: '', description: '', url: '', technologies: [] };
                             updateField('projects', [...localData.projects, newProj]);
@@ -677,7 +677,7 @@ export default function ResumeBuilder() {
                               <div className="flex-1 space-y-2">
                                 <div className="grid grid-cols-2 gap-2">
                                   <Input
-                                    placeholder="Project Name"
+                                    placeholder={t("resumeUi.phProject")}
                                     value={proj.name}
                                     onChange={(e) => {
                                       const updated = [...localData.projects];
@@ -686,7 +686,7 @@ export default function ResumeBuilder() {
                                     }}
                                   />
                                   <Input
-                                    placeholder="URL (optional)"
+                                    placeholder={t("resumeUi.phUrl")}
                                     value={proj.url || ''}
                                     onChange={(e) => {
                                       const updated = [...localData.projects];
@@ -696,7 +696,7 @@ export default function ResumeBuilder() {
                                   />
                                 </div>
                                 <Textarea
-                                  placeholder="Project description..."
+                                  placeholder={t("resumeUi.phProjectDesc")}
                                   value={proj.description}
                                   onChange={(e) => {
                                     const updated = [...localData.projects];
@@ -706,7 +706,7 @@ export default function ResumeBuilder() {
                                   className="min-h-[50px] text-sm"
                                 />
                                 <Input
-                                  placeholder="Technologies (comma-separated)"
+                                  placeholder={t("resumeUi.phTech")}
                                   value={proj.technologies?.join(', ') || ''}
                                   onChange={(e) => {
                                     const updated = [...localData.projects];
@@ -737,21 +737,21 @@ export default function ResumeBuilder() {
 
                       {/* Certifications */}
                       <TabsContent value="certs" className="space-y-3">
-                        <h3 className="font-medium text-sm">Certifications</h3>
+                        <h3 className="font-medium text-sm">{t("resumeUi.hCerts")}</h3>
                         <TagInput
                           items={localData.certifications}
                           onChange={(certs) => updateField('certifications', certs)}
-                          placeholder="Add certification (press Enter)"
+                          placeholder={t("resumeUi.phCert")}
                         />
                       </TabsContent>
 
                       {/* Languages */}
                       <TabsContent value="languages" className="space-y-3">
-                        <h3 className="font-medium text-sm">Languages</h3>
+                        <h3 className="font-medium text-sm">{t("resumeUi.hLanguages")}</h3>
                         <TagInput
                           items={localData.languages}
                           onChange={(langs) => updateField('languages', langs)}
-                          placeholder="Add language (press Enter)"
+                          placeholder={t("resumeUi.phLang")}
                         />
                       </TabsContent>
                     </Tabs>
@@ -761,7 +761,7 @@ export default function ResumeBuilder() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Eye className="w-4 h-4 text-muted-foreground" />
-                        <span className="text-sm">Public</span>
+                        <span className="text-sm">{t("resumeUi.public")}</span>
                         <Switch
                           checked={localData.is_public}
                           onCheckedChange={(checked) => updateField('is_public', checked)}
@@ -819,9 +819,9 @@ export default function ResumeBuilder() {
                   <div className="w-24 h-32 rounded-lg border-2 border-dashed border-border mb-4 flex items-center justify-center">
                     <FileText className="h-8 w-8 text-muted-foreground/50" />
                   </div>
-                  <p className="text-body font-medium text-foreground">Live preview</p>
+                  <p className="text-body font-medium text-foreground">{t("resumeUi.livePreview")}</p>
                   <p className="text-caption text-muted-foreground mt-1">
-                    Your resume updates here as you type.
+                    {t("resumeUi.previewHint")}
                   </p>
                 </div>
               )}
