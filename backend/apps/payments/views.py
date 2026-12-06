@@ -32,7 +32,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Package, Order, Payment, PricingSetting, WebhookEvent
-from . import funnel, promotions, services
+from . import funnel, promotions, services, webhook_events
 from .providers import get_provider, ProviderError
 from .providers.base import blocked_reason
 from .serializers import PackageSerializer, OrderSerializer
@@ -254,21 +254,21 @@ class WebhookView(APIView):
         try:
             ref = event.get("provider_reference", "")
             payment = Payment.objects.filter(provider_reference=ref).select_related("order").first()
-            if payment and event.get("status") in ("paid", "succeeded"):
-                mismatch = _webhook_amount_mismatch(event, payment)
-                if mismatch:
-                    obj.status = WebhookEvent.Status.FAILED
-                    obj.error = mismatch
-                    obj.save(update_fields=["status", "error"])
-                    return Response(
-                        {"success": False, "message": "amount/currency mismatch — not processed"},
-                        status=status.HTTP_409_CONFLICT,
-                    )
-                services.mark_order_paid(order=payment.order, payment=payment)
-                funnel.on_paid(payment.order)
-            obj.status = WebhookEvent.Status.PROCESSED
+            outcome, detail = ("ignored", "")
+            if payment:
+                outcome, detail = webhook_events.apply(event, payment)
+            if outcome == "mismatch":
+                obj.status = WebhookEvent.Status.FAILED
+                obj.error = detail
+                obj.save(update_fields=["status", "error"])
+                return Response(
+                    {"success": False, "message": "amount/currency mismatch — not processed"},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            obj.status = WebhookEvent.Status.PROCESSED if outcome != "closed" else WebhookEvent.Status.IGNORED
+            obj.error = detail if outcome == "closed" else ""
             obj.processed_at = timezone.now()
-            obj.save(update_fields=["status", "processed_at"])
+            obj.save(update_fields=["status", "error", "processed_at"])
         except Exception as e:  # pragma: no cover - defensive
             obj.status = WebhookEvent.Status.FAILED
             obj.error = str(e)

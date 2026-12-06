@@ -56,6 +56,10 @@ def create_order(*, user, package: Package, company=None, coupon: Coupon | None 
     return order
 
 
+class OrderClosed(ValueError):
+    """The order was cancelled or refunded, so a payment cannot complete it."""
+
+
 @db_transaction.atomic
 def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
     """Finalize a paid order: ledger, invoice, entitlement, audit — idempotent.
@@ -66,6 +70,9 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
     """
     if order.status == Order.Status.PAID:
         return order
+    if order.status in (Order.Status.CANCELLED, Order.Status.REFUNDED):
+        # A late payment must never complete a closed order. The caller records it for a refund review.
+        raise OrderClosed(f"Order {order.reference} is {order.status}")
 
     currency = order.currency
     _ensure_core_accounts(order.platform_code, currency)
@@ -126,13 +133,15 @@ def mark_order_paid(*, order: Order, payment: Payment, actor=None) -> Order:
 
 
 @db_transaction.atomic
-def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None):
+def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None,
+                   provider_already_refunded: bool = False):
     """Issue a refund: provider refund → ledger REVERSAL → status → audit.
 
     - `amount` in minor units; defaults to the full payment amount.
     - Idempotent per (payment, reason-scoped key): the reversal ledger posting is
       keyed so a retry won't double-reverse.
     - Never mutates a balance directly — it posts a reversing double entry.
+    - `provider_already_refunded`: the gateway itself reported the refund (webhook), so it is not called again.
     Returns the Refund row.
     """
     from .models import Refund
@@ -154,7 +163,7 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     )
 
     # Attempt the provider refund (skip for zero-provider/free flows).
-    if payment.provider and payment.provider_reference:
+    if payment.provider and payment.provider_reference and not provider_already_refunded:
         try:
             provider = get_provider(payment.provider)
             result = provider.refund_payment(
@@ -397,6 +406,9 @@ def _revoke_entitlement(order: Order):
 
     Subscription.objects.filter(order=order).exclude(status=Subscription.Status.CANCELLED).update(
         status=Subscription.Status.CANCELLED)
+    from .models import AddonPurchase
+
+    AddonPurchase.objects.filter(order=order, revoked_at__isnull=True).update(revoked_at=timezone.now())
     plan: SubscriptionPlan | None = order.package.entitlement_plan
     if not plan:
         return
@@ -410,6 +422,7 @@ def _revoke_entitlement(order: Order):
         ).exclude(status="cancelled").update(status="cancelled")
 
 
+GRACE_GRANT_REASON = "renewal grace"
 _PRICE_MONTHS = {"month": 1, "quarter": 3, "year": 12}
 
 
@@ -432,6 +445,11 @@ def _grant_catalogue_subscription(order: Order):
     subject_type, subject_id = ("company", str(order.company_id)) if order.company_id else ("user", str(order.user_id))
     now = timezone.now()
     months = _PRICE_MONTHS.get(price.interval)
+    from .models import Grant
+
+    # A paid renewal ends any renewal-grace access given while payment was missing.
+    Grant.objects.filter(target_type=subject_type, target_id=subject_id, reason=GRACE_GRANT_REASON,
+                         revoked_at__isnull=True).update(revoked_at=now)
     live = (Subscription.objects.filter(subject_type=subject_type, subject_id=subject_id, plan=price.plan,
                                         status__in=[Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE])
             .order_by("-current_period_start").first())
