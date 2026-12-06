@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.core.models import FeatureFlag, SubscriptionPlan
+from apps.payments.catalogue_labels import LABELS_AR
 from apps.payments.models import Feature, Package, Plan, PlanFeature, PlanPrice, PricingSetting
 
 DEFAULT_FILE = Path(__file__).resolve().parents[5] / "docs" / "kiro-plan" / "pricing" / "pricing_catalog.yaml"
@@ -26,7 +27,6 @@ DEFAULT_FILE = Path(__file__).resolve().parents[5] / "docs" / "kiro-plan" / "pri
 # Catalogue plan slug -> legacy core.SubscriptionPlan name (linked only when that plan exists).
 LEGACY_NAMES = {"employer-starter": "Starter", "employer-growth": "Growth", "employer-scale": "Scale"}
 
-LABELS_AR = {}  # Arabic feature labels are admin data; the seed leaves them blank rather than invent copy.
 
 
 def _label(key: str) -> str:
@@ -80,13 +80,19 @@ class Command(BaseCommand):
                 "enum_values": item.get("values", []),
                 "audience": audiences.get(key, "both"),
                 "label_en": _label(key),
+                "label_ar": LABELS_AR.get(key, ""),
                 "legacy_field": (item.get("maps_to") or "").replace("SubscriptionPlan.", ""),
             }
             obj, created = Feature.objects.get_or_create(key=key, defaults=defaults)
             if created:
                 stats["features"] += 1
-            elif force:
+            elif not obj.label_ar and LABELS_AR.get(key):
+                obj.label_ar = LABELS_AR[key]  # fill a blank Arabic label only, never overwrite one
+                obj.save(update_fields=["label_ar", "updated_at"])
+            if not created and force:
                 for k, v in defaults.items():
+                    if k == "label_ar" and obj.label_ar:
+                        continue  # an Arabic label already there stays, even with --force
                     setattr(obj, k, v)
                 obj.save()
             out[key] = obj
