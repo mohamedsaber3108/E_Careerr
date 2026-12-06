@@ -70,7 +70,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from apps.jobs.models import Company, CompanyResolutionIdentity
+from apps.jobs.models import Company, CompanyAlias, CompanyIdentityConflict, CompanyResolutionIdentity
 
 # Kept in sync with the equivalent suffix list in orchestrator.py / tasks.py'
 # _dispatch_structured_ats companion data and strategy_router.STRUCTURED_ATS.
@@ -88,7 +88,7 @@ _ATS_SLUG_SUFFIXES = (
 class ResolutionResult:
     company: Company
     created: bool
-    matched_by: str          # "identity" | "domain" | "slug" | "created"
+    matched_by: str          # "identity" | "domain" | "alias" | "slug" | "created"
     confidence: float
     evidence: dict
 
@@ -99,6 +99,20 @@ def _strip_ats_suffix(slug: str) -> str:
         if s.endswith(suffix):
             return s[: -len(suffix)]
     return s
+
+
+def normalize_name_key(name: str) -> str:
+    """Alias key for a company name (same normalization the dedup matcher uses)."""
+    from apps.scraper.pipeline.deduplicator import canonical_company_name
+
+    return canonical_company_name(name) if (name or "").strip() else ""
+
+
+def normalize_domain(value: str) -> str:
+    """Bare lowercase host from a domain or URL."""
+    v = (value or "").strip().lower()
+    v = v.split("://", 1)[-1].split("/", 1)[0].split("?", 1)[0]
+    return v.removeprefix("www.")
 
 
 def _humanize(slug: str) -> str:
@@ -162,23 +176,48 @@ class CompanyResolutionService:
         confidence = 0.0
         evidence: dict = {}
 
+        name_key = normalize_name_key(resolved_name)
         if company_domain:
             company = Company.objects.filter(domain=company_domain).first()
+            if company is None:
+                alias = (CompanyAlias.objects.select_related("company")
+                         .filter(kind=CompanyAlias.KIND_DOMAIN, value=company_domain).first())
+                company = alias.company if alias else None
             if company:
                 matched_by, confidence = "domain", 0.9
                 evidence = {"domain": company_domain}
 
-        # ---- Step 3: slug match (weaker - fall back to the historical
+        # ---- Step 3: name alias, then slug (weaker: the historical
         #      ATS-suffix-stripped slug heuristic, now defined in ONE place) ----
         slug_key = ""
-        if company is None:
-            slug_key = _strip_ats_suffix(tenant_slug or resolved_name or fallback_name)
-            if slug_key:
-                company = Company.objects.filter(slug=slug_key).first()
-                if company:
-                    matched_by, confidence = "slug", 0.6
-                    evidence = {"slug": slug_key}
-                    self._backfill_name_if_placeholder(company, resolved_name)
+        rival = None
+        rival_by = ""
+        if name_key:
+            alias = (CompanyAlias.objects.select_related("company")
+                     .filter(kind=CompanyAlias.KIND_NAME, value=name_key).first())
+            if alias:
+                if company is None:
+                    company = alias.company
+                    matched_by, confidence = "alias", 0.85
+                    evidence = {"alias": name_key}
+                elif alias.company_id != company.pk:
+                    rival, rival_by = alias.company, f"{matched_by}_vs_name"
+        slug_key = _strip_ats_suffix(tenant_slug or resolved_name or fallback_name)
+        if slug_key:
+            by_slug = Company.objects.filter(slug=slug_key).first()
+            if by_slug and company is None:
+                company = by_slug
+                matched_by, confidence = "slug", 0.6
+                evidence = {"slug": slug_key}
+                self._backfill_name_if_placeholder(company, resolved_name)
+            elif by_slug and by_slug.pk != company.pk and rival is None:
+                rival, rival_by = by_slug, f"{matched_by}_vs_slug"
+        if rival is not None and company is not None:
+            CompanyIdentityConflict.objects.get_or_create(
+                company=company, other_company=rival, reason=rival_by,
+                defaults={"platform": platform, "tenant_slug": tenant_slug,
+                          "evidence": {"domain": company_domain, "name_key": name_key, "slug": slug_key}},
+            )
 
         # ---- Step 4: create ----
         created = False

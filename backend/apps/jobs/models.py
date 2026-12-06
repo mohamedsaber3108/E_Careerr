@@ -175,6 +175,62 @@ class CompanyResolutionIdentity(UUIDModel):
         return f"{self.platform}:{self.tenant_slug} -> {self.company.name}"
 
 
+class CompanyAlias(UUIDModel):
+    """An admin-confirmed alternative name or domain of ONE canonical Company
+    (spec 03 task 9). Read by CompanyResolutionService (ingestion) and the
+    near-duplicate matcher so "Acme Inc", "ACME Egypt" and acme.com/acme.eg
+    all resolve to the same Company row. `value` is stored normalized
+    (canonical_company_name for kind=name, bare lowercase host for kind=domain)."""
+
+    KIND_NAME = "name"
+    KIND_DOMAIN = "domain"
+    KIND_CHOICES = [(KIND_NAME, "Name"), (KIND_DOMAIN, "Domain")]
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="aliases")
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    value = models.CharField(max_length=255)
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        db_table = "jobs_company_alias"
+        unique_together = [("kind", "value")]
+        indexes = [models.Index(fields=["company"], name="jobs_calias_company_idx")]
+
+    def __str__(self):
+        return f"{self.kind}:{self.value} -> {self.company_id}"
+
+
+class CompanyIdentityConflict(UUIDModel):
+    """Review-queue row: ingestion found two different Company rows for what
+    looks like one employer (e.g. the domain points to A, the name or an alias
+    points to B). Ingestion keeps the stronger signal (`company`) and records
+    the rival (`other_company`) here; an admin decides in the sources console."""
+
+    STATUS_OPEN = "open"
+    STATUS_LINKED = "linked"
+    STATUS_REASSIGNED = "reassigned"
+    STATUS_DISMISSED = "dismissed"
+    STATUS_CHOICES = [(s, s) for s in (STATUS_OPEN, STATUS_LINKED, STATUS_REASSIGNED, STATUS_DISMISSED)]
+
+    platform = models.CharField(max_length=30, blank=True)
+    tenant_slug = models.CharField(max_length=150, blank=True)
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="identity_conflicts")
+    other_company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="identity_conflicts_other")
+    reason = models.CharField(max_length=40, help_text="<matched_by>_vs_name | <matched_by>_vs_slug")
+    evidence = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_OPEN, db_index=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        db_table = "jobs_company_identity_conflict"
+        unique_together = [("company", "other_company", "reason")]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.company_id} vs {self.other_company_id} ({self.reason}, {self.status})"
+
+
 class CompanyClaim(UUIDModel):
     """An employer user's claim of ownership over an existing (usually
     scraper-created) Company row (Task #12, Company Claim workflow).
