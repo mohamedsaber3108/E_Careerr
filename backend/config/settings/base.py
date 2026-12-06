@@ -172,7 +172,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
-        "rest_framework.filters.OrderingFilter",
+        "apps.core.filters.SafeOrderingFilter",
         "rest_framework.filters.SearchFilter",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -306,6 +306,11 @@ MONITORING_DIRECT_LINK_HOST_DELAY = config("MONITORING_DIRECT_LINK_HOST_DELAY", 
 MONITORING_SECURITY_SUMMARY_ENABLED = config("MONITORING_SECURITY_SUMMARY_ENABLED", default=False, cast=bool)
 # Window per run, in hours. The beat runs every 6 hours: keep both equal.
 MONITORING_SECURITY_SUMMARY_HOURS = config("MONITORING_SECURITY_SUMMARY_HOURS", default=6, cast=int)
+# System health extras (spec 09 req 1.2). Unset backup marker = "not configured" (not red).
+# Empty TLS host list = the FRONTEND_URL host (https only). Comma separated, own hosts only.
+MONITORING_BACKUP_MARKER_PATH = config("MONITORING_BACKUP_MARKER_PATH", default="")
+MONITORING_BACKUP_MAX_AGE_HOURS = config("MONITORING_BACKUP_MAX_AGE_HOURS", default=30, cast=int)
+MONITORING_TLS_HOSTS = [h.strip() for h in config("MONITORING_TLS_HOSTS", default="").split(",") if h.strip()]
 MONITORING_SECURITY_FAILED_LOGIN_PER_IP = config("MONITORING_SECURITY_FAILED_LOGIN_PER_IP", default=5, cast=int)
 MONITORING_SECURITY_DENIED_PER_ACTOR = config("MONITORING_SECURITY_DENIED_PER_ACTOR", default=20, cast=int)
 MONITORING_SECURITY_EXPORTS_PER_ACTOR = config("MONITORING_SECURITY_EXPORTS_PER_ACTOR", default=5, cast=int)

@@ -16,7 +16,7 @@ import ToolSelector from '@/components/rashid/ToolSelector';
 import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
 import { MemoryPanel } from '@/components/rashid/MemoryPanel';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+import { API_V1 as API_BASE_URL } from '@/lib/api-base';
 
 interface Message {
   id?: string;
@@ -373,7 +373,7 @@ export default function RashidChat() {
   const deleteConversation = async (id: string) => {
     try {
       await authFetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/rashid/conversations/${id}/`,
+        `${API_BASE_URL}/rashid/conversations/${id}/`,
         {
           method: 'DELETE',
           headers: {

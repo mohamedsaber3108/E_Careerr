@@ -1,6 +1,7 @@
 """
 Recommendation API views.
 """
+from apps.core.pagination import clamp_int, page_args
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from apps.core.flags import FeatureEnabled
@@ -23,8 +24,7 @@ def get_recommendations(request):
     - Collaborative filtering (similar users' behavior)
     - Recency boost for new postings
     """
-    limit = int(request.query_params.get('limit', 20))
-    limit = min(limit, 50)
+    limit = clamp_int(request.query_params.get('limit'), 20, 1, 50)
 
     engine = get_recommendation_engine(request.user)
     recommendations = engine.get_recommendations(n_recommendations=limit)

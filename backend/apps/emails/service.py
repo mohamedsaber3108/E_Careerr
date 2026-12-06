@@ -92,6 +92,14 @@ class EmailService:
         Returns:
             tuple: (success: bool, tracking_id: str or None)
         """
+        from . import policy
+
+        subject = policy.clean_subject(subject, to_email)
+        reason = policy.blocked_reason(user, to_email, template_type)
+        if reason:
+            logger.info("Email not sent (%s): type=%s user=%s", reason, template_type, getattr(user, "pk", None))
+            return False, None
+
         account = self.get_available_account()
         
         if not account:

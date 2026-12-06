@@ -68,3 +68,21 @@ Turn the `winback` switch off: routes close, pending approvals fail on approval,
 
 ## Decisions needed from the owner
 See BLOCKED items 1 to 4.
+
+## Update 2026-12-06: tracking, daily picks, campaigns (package P10)
+Branch `ecareer/p10-tracking-security`. Migrations: analytics 0005 (report formats, daily picks), notifications 0002 (campaign templates, sends, deliveries).
+
+What changed
+- Events (R2.2): `apps/analytics/event_coverage.py` lists where each of the 12 events is emitted, and a test checks every marker. New client event `upgrade_viewed` (UpgradePrompt), new call sites for `cv_tailored` (TailorResumePanel) and `interview_started` (InterviewPractice). `checkout_started` and `payment_succeeded` are emitted from Order signals in `apps/analytics/signals.py` with no amount or payment reference. `skip`: a Dismiss button on recommendation cards posts `/analytics/recommendation-dismiss/`, which saves the existing `dismiss` feedback and emits `job_dismissed`. No gap remains.
+- Daily picks: `GET /analytics/daily-picks/`, built daily at 04:15 for users whose plan has `daily_picks`, each pick with its reasons. Switch `daily_picks`, OFF. The same key is the plan feature, so OFF also marks the entitlement as switched off.
+- Reports: scheduled reports can send CSV, XLSX or both (openpyxl, already a dependency). Cells that start with = + - @ are kept as text.
+- Campaigns: AR/EN templates, test send to self, quiet hours (21:00 to 08:00 and each user's own), marketing (consent, unsubscribe link, cap 2 per 7 days) versus transactional. 5 admin routes. Switch `campaigns`, OFF.
+
+Switch rows to seed (OFF): `daily_picks`, `campaigns`. `recommendation_dismiss` needs no row (code default ON; an OFF row closes the action).
+
+How to roll back: turn the switches off. Migrations only add tables and one column.
+
+Open: coupon-guessing detection needs payments to call `security_summary.record_failed_coupon(...)` where a coupon is refused (owner of `apps/payments`).
+
+## Update 2026-12-06 (2): daily picks rules (package P10, from the P05 review)
+`GET /api/v1/analytics/daily-picks/` now picks only jobs with `can_apply_direct` (verified open employer link, not expired, not an aggregator host) and at least one matched skill, and checks both again on every read. Each pick carries `matched_skills`, `missing_skills`, `reasons`, `score` and `can_apply_direct`. Entitlement uses `entitlements.check_user` (everyone entitled while `entitlements_enforced` is OFF; when ON, a plan without `daily_picks` gets the 402 upgrade body in `upgrade`). The daily build and every build pass the user to the switch check, so per-user and per-company overrides apply. `profile_ready` is false without a career profile that has skills. No migration. Response shape is documented at the top of `backend/apps/analytics/views_picks.py`.

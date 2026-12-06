@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { Logo } from "@/components/Logo";
 import { openCookiePreferences } from "@/components/legal/CookieConsentBanner";
+import { ReportProblemDialog } from "@/components/ReportProblemDialog";
+import { usePublicSwitch } from "@/hooks/use-public-switch";
 
 /**
  * Footer — grouped, complete navigation surface.
@@ -14,6 +17,8 @@ export function Footer() {
   const { lang } = useTheme();
   const { isAuthenticated } = useAuth();
   const isAr = lang === "ar";
+  const [reportOpen, setReportOpen] = useState(false);
+  const reportEnabled = usePublicSwitch("issue_center");
 
   // gated link: authenticated -> real route; anonymous -> /login carrying `from`
   const g = (to: string) => (isAuthenticated ? to : "/login");
@@ -122,6 +127,14 @@ export function Footer() {
               <button type="button" onClick={openCookiePreferences} className={`${linkCls} text-start`}>
                 {isAr ? "إعدادات ملفات تعريف الارتباط" : "Cookie settings"}
               </button>
+              {isAuthenticated && reportEnabled && (
+                <>
+                  <button type="button" onClick={() => setReportOpen(true)} className={`${linkCls} text-start`}>
+                    {isAr ? "الإبلاغ عن مشكلة" : "Report a problem"}
+                  </button>
+                  <ReportProblemDialog open={reportOpen} onOpenChange={setReportOpen} />
+                </>
+              )}
             </nav>
           </div>
         </div>

@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny
 from apps.core.flags import FeatureEnabled
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
+from apps.core.pagination import clamp_int, page_args
 from apps.search.services import search_service
 from apps.search.plugins.base import SearchQuery
 from apps.search.serializers import SearchResponseSerializer
@@ -23,7 +24,24 @@ from apps.events.types import SEARCH_PERFORMED, SEARCH_RESULT_CLICKED
 logger = logging.getLogger(__name__)
 
 
+# Sort values a visitor may ask for, mapped to the index field. Anything else means "by relevance".
+SORT_FIELDS = {"posted_at": "posted_at_timestamp", "posted_at_timestamp": "posted_at_timestamp",
+               "salary_min": "salary_min", "salary_max": "salary_max"}
+
+
+def normalize_sort(sort_by, sort_order=None) -> str:
+    """"field:asc|desc" for an allowed field, else "" (relevance). Accepts "field", "field:dir" and sort_order."""
+    raw = str(sort_by or "").strip()
+    field, _, direction = raw.partition(":")
+    index_field = SORT_FIELDS.get(field)
+    if index_field is None:
+        return ""
+    direction = (direction or str(sort_order or "desc")).lower()
+    return f"{index_field}:{direction if direction in ('asc', 'desc') else 'desc'}"
+
+
 @extend_schema(tags=["Search"])
+
 class JobSearchView(APIView):
     """
     GET /api/v1/search/jobs/
@@ -61,10 +79,8 @@ class JobSearchView(APIView):
         """
         # Parse query parameters
         query = request.query_params.get("q", "")
-        page = int(request.query_params.get("page", 1))
-        page_size = int(request.query_params.get("page_size", 20))
-        sort_by = request.query_params.get("sort_by")
-        sort_order = request.query_params.get("sort_order", "desc")
+        page, page_size = page_args(request)
+        sort_by = normalize_sort(request.query_params.get("sort_by"), request.query_params.get("sort_order"))
         
         # Build filters
         filters: Dict[str, Any] = {}
@@ -117,7 +133,7 @@ class JobSearchView(APIView):
                 filters=filters,
                 page=page,
                 per_page=page_size,
-                sort_by=sort_by or "",
+                sort_by=sort_by,
                 facets=facets or [],
             )
             result = search_service.search_jobs(search_query)
@@ -294,7 +310,7 @@ class JobAutocompleteView(APIView):
         """
         query = request.query_params.get("q", "")
         field = request.query_params.get("field", "title")
-        limit = int(request.query_params.get("limit", 10))
+        limit = clamp_int(request.query_params.get("limit"), 10, 1, 20)
         
         if not query:
             return Response({

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
-import { getRecommendations, RecommendedJob } from "@/services/recommendations";
+import { dismissRecommendation, getRecommendations, RecommendedJob } from "@/services/recommendations";
 
 // Match score badge component
 function MatchBadge({ score }: { score: number }) {
@@ -44,7 +44,11 @@ function RecommendationCard({
   const matchScore = Math.round(score <= 1 ? score * 100 : score);
   const reasons = match_reasons && match_reasons.length ? match_reasons : (explanation ? [explanation] : []);
   const [expanded, setExpanded] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const isArCard = useTheme().lang === "ar";
   const factorEntries = match_factors ? Object.entries(match_factors).filter(([, v]) => v != null && v !== "") : [];
+
+  if (dismissed) return null;
 
   return (
     <div className="bg-card border rounded-lg overflow-hidden hover:shadow-md transition-shadow">
@@ -123,6 +127,9 @@ function RecommendationCard({
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
             {expanded ? "Hide breakdown" : "View breakdown"}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => { setDismissed(true); void dismissRecommendation(String(job_id)).catch(() => setDismissed(false)); }}>
+            {isArCard ? "إخفاء" : "Dismiss"}
           </Button>
           <Button asChild size="sm">
             <Link to={`/app/jobs/${job_id}`}>

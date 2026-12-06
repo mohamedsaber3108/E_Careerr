@@ -1,5 +1,6 @@
 import logging
 import uuid
+from apps.core.filters import SafeOrderingFilter
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import APIException
 from rest_framework import generics, status, filters
@@ -183,7 +184,7 @@ class CompanyListView(generics.ListCreateAPIView):
 
     queryset = Company.objects.filter(is_active=True).order_by("name")
     pagination_class = StandardPagination
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [filters.SearchFilter, SafeOrderingFilter]
     search_fields = ["name", "industry"]
     ordering_fields = ["name", "industry", "created_at"]
 
@@ -525,7 +526,7 @@ class JobListView(generics.ListCreateAPIView):
     """
 
     pagination_class = StandardPagination
-    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SafeOrderingFilter]
     filterset_class = JobFilter
     ordering_fields = ["posted_at", "salary_min", "salary_max", "title", "created_at"]
     ordering = ["-posted_at"]
@@ -783,7 +784,7 @@ class SimilarJobsView(generics.ListAPIView):
         except Job.DoesNotExist:
             return Job.objects.none()
         return (
-            Job.objects.visible()
+            public_visible_jobs()
             .exclude(pk=job.pk)
             .filter(industry=job.industry)
             .select_related("company", "source")

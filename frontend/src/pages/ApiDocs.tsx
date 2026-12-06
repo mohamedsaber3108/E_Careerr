@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePageMeta } from "@/hooks/use-seo";
 import { authFetch } from "@/services/client";
 
-const API_ORIGIN = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+import { API_ORIGIN } from "@/lib/api-base";
 
 type State = "loading" | "ready" | "denied" | "error";
 

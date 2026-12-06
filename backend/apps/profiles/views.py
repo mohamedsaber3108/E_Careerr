@@ -5,6 +5,7 @@ Uses CareerProfile as the canonical model (UserProfile is deprecated).
 """
 
 import logging
+from apps.core.pagination import clamp_int, page_args
 from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
@@ -237,8 +238,8 @@ class ProfileViewSet(viewsets.ModelViewSet):
         if (blocked := refusal("recommendations", request)) is not None:
             return blocked
         profile = self.get_object()
-        limit = int(request.query_params.get('limit', 20))
-        min_score = int(request.query_params.get('min_score', 50))
+        limit = clamp_int(request.query_params.get('limit'), 20, 1, 100)
+        min_score = clamp_int(request.query_params.get('min_score'), 50, 0, 100)
         matches = JobMatchScore.objects.filter(
             user=request.user,
             score__gte=min_score
@@ -317,8 +318,8 @@ def get_job_recommendations(request):
                 'completion_url': '/app/profile'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        limit = int(request.query_params.get('limit', 20))
-        min_score = float(request.query_params.get('min_score', 60))
+        limit = clamp_int(request.query_params.get('limit'), 20, 1, 100)
+        min_score = float(clamp_int(request.query_params.get('min_score'), 60, 0, 100))
 
         recommendations = matching_service.get_recommended_jobs(
             profile=profile,
