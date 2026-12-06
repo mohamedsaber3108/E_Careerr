@@ -86,25 +86,68 @@ def test_production_cache_is_redis_so_throttle_counters_are_shared():
 # ── (3) cache outage ──────────────────────────────────────────────────────────
 
 class _DownCache:
+    """What django_redis does with IGNORE_EXCEPTIONS and Redis unreachable: reads miss, writes do nothing."""
+
+    def get(self, key, default=None, *a, **k):
+        return default
+
+    def set(self, *a, **k):
+        return None
+
+    def delete(self, *a, **k):
+        return None
+
+
+class _RaisingCache(_DownCache):
     def get(self, *a, **k):
         raise ConnectionError("redis down")
 
-    set = get
-    delete = get
+    set = delete = get
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "REAL GAP: with Redis down, DRF's throttle cache.get raises inside check_throttles and login returns 500 "
-    "(a Redis outage takes login, register and password reset down). Fix is outside this package: add "
-    "'IGNORE_EXCEPTIONS': True to CACHES['default']['OPTIONS'] in config/settings/base.py (then throttling fails "
-    "OPEN during the outage, no crash), or a throttle subclass that catches the error and fails closed after N tries."))
-def test_login_throttle_when_the_cache_is_down(monkeypatch):
-    """With the cache down the request must not crash into a 500 (today it does)."""
+@pytest.mark.parametrize("path,body", [
+    ("/api/v1/auth/login/", LOGIN),
+    ("/api/v1/auth/register/", {}),
+    ("/api/v1/auth/password/reset/", {"email": "nobody@example.test"}),
+])
+@pytest.mark.parametrize("down", [_DownCache, _RaisingCache])
+def test_auth_endpoints_fail_closed_with_retry_after_when_the_cache_is_down(monkeypatch, path, body, down):
+    monkeypatch.setattr(SimpleRateThrottle, "cache", down())
+    r = APIClient(raise_request_exception=False).post(path, body, format="json")
+    assert r.status_code == 429, r.status_code
+    assert r["Retry-After"] == "30"
+
+
+def test_mfa_verify_fails_closed_when_the_cache_is_down(monkeypatch):
+    from apps.accounts.views import AuthRateThrottle
+    from apps.accounts import views_mfa
+
     monkeypatch.setattr(SimpleRateThrottle, "cache", _DownCache())
-    c = APIClient(raise_request_exception=False)
-    r = c.post("/api/v1/auth/login/", LOGIN, format="json")
-    assert r.status_code < 500, (
-        "throttle cache failure turned login into a 500; DRF does not catch cache errors in allow_request")
+    mfa_views = [v for n, v in vars(views_mfa).items() if isinstance(v, type) and hasattr(v, "throttle_classes")
+                 and AuthRateThrottle in (getattr(v, "throttle_classes", None) or [])]
+    assert mfa_views, "no MFA view uses the auth throttle"
+    for view in mfa_views:
+        throttle = AuthRateThrottle()
+        assert throttle.allow_request(None, view()) is False
+        assert throttle.wait() == 30
+
+
+def test_normal_read_endpoints_still_work_when_the_cache_is_down(monkeypatch):
+    monkeypatch.setattr(SimpleRateThrottle, "cache", _DownCache())
+    assert APIClient().get("/api/v1/core/plans/").status_code == 200
+    assert APIClient().get("/health/").status_code == 200
+
+
+def test_auth_throttle_still_counts_normally_when_the_cache_is_up():
+    c = APIClient()
+    codes = [c.post("/api/v1/auth/login/", LOGIN, format="json").status_code for _ in range(11)]
+    assert 429 not in codes[:10] and codes[10] == 429
+
+
+def test_the_shared_cache_ignores_exceptions_so_a_redis_outage_is_not_a_500():
+    from config.settings import base
+
+    assert base.CACHES["default"]["OPTIONS"]["IGNORE_EXCEPTIONS"] is True
 
 
 # ── (4) 429 carries Retry-After ──────────────────────────────────────────────
