@@ -1,14 +1,14 @@
 """
 Voice Interview Service
 
-This module provides voice-based interview capabilities using AWS Polly
-for text-to-speech and AWS Transcribe for speech-to-text.
+Voice-based interview capabilities. Speech-to-text and text-to-speech go through the provider interfaces
+in apps.intelligence.gateway.voice; the provider is picked by the gateway config (routes voice_stt and
+voice_tts), and AWS Transcribe/Polly is the default and first provider.
 """
 
 import logging
 import base64
 from typing import Dict, Any, Optional
-from io import BytesIO
 
 from django.conf import settings
 
@@ -18,13 +18,13 @@ logger = logging.getLogger(__name__)
 class VoiceInterviewService:
     """
     Service for voice-based interviews.
-    
+
     Features:
-    - Text-to-speech using AWS Polly
-    - Speech-to-text using AWS Transcribe
+    - Text-to-speech through the configured provider
+    - Speech-to-text through the configured provider
     - Audio processing for interview responses
     """
-    
+
     def __init__(self):
         # Clients come from the AI gateway, the only place that builds AI SDK clients (spec 01b).
         from apps.intelligence.gateway.voice import aws_voice_clients
@@ -33,7 +33,7 @@ class VoiceInterviewService:
 
         self.aws_bucket = getattr(settings, 'AWS_STORAGE_BUCKET_NAME', None)
         self.aws_media_prefix = getattr(settings, 'AWS_MEDIA_PREFIX', 'interviews')
-    
+
     @staticmethod
     def _count(task: str, *, ok: bool, error: str = "") -> None:
         try:
@@ -43,43 +43,40 @@ class VoiceInterviewService:
         except Exception:
             pass
 
+    def _stt_provider(self):
+        from apps.intelligence.gateway.voice import AwsSpeechToText, get_registered
+
+        return get_registered("voice_stt") or AwsSpeechToText(
+            self.transcribe_client, self.s3_client, self.aws_bucket, self.aws_media_prefix)
+
+    def _tts_provider(self):
+        from apps.intelligence.gateway.voice import AwsTextToSpeech, get_registered
+
+        return get_registered("voice_tts") or AwsTextToSpeech(self.polly_client)
+
     def text_to_speech(self, text: str, language: str = 'en') -> Optional[bytes]:
         """
-        Convert text to speech using AWS Polly.
-        
+        Convert text to speech with the configured provider.
+
         Args:
             text: Text to convert to speech
             language: Language code ('en' for English, 'ar' for Arabic)
-            
+
         Returns:
             Audio bytes or None if error
         """
         try:
-            # Select voice based on language
-            if language == 'ar':
-                voice_id = 'Zeina'  # Arabic voice
-            else:
-                voice_id = 'Matthew'  # English voice
-            
-            response = self.polly_client.synthesize_speech(
-                Text=text,
-                OutputFormat='mp3',
-                VoiceId=voice_id,
-                LanguageCode='en-US' if language == 'en' else 'ar-SA'
-            )
-            
-            audio = response['AudioStream'].read()
-            self._count("voice_tts", ok=True)
+            audio = self._tts_provider().synthesize(text, language)
+            self._count("voice_tts", ok=audio is not None, error="" if audio is not None else "NoAudio")
             return audio
-
         except Exception as e:
             logger.error(f"Text-to-speech error: {e}")
             self._count("voice_tts", ok=False, error=type(e).__name__)
             return None
-    
+
     def speech_to_text(self, audio_bytes: bytes, language: str = 'en') -> Optional[str]:
         """
-        Convert speech to text using AWS Transcribe.
+        Convert speech to text with the configured provider.
 
         Args:
             audio_bytes: Audio data in bytes
@@ -88,98 +85,16 @@ class VoiceInterviewService:
         Returns:
             Transcribed text or None if error
 
-        Directive item 17 fix: the raw S3 audio object is now cleaned up on
-        EVERY exit path — success, a transcription job that times out or
-        reports FAILED, and any exception — not just the happy path. The
-        local temp file is also always removed. Previously, any
-        non-COMPLETED job status or exception returned early WITHOUT
-        deleting the uploaded object, permanently orphaning it in S3 with
-        no persisted key anywhere to later reconcile it.
+        The AWS provider deletes the raw S3 audio object on every exit path (directive item 17).
         """
-        import uuid
-        import tempfile
-        import os
-
-        s3_key = None
-        tmp_path = None
         try:
-            # Create temporary file
-            with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as tmp_file:
-                tmp_file.write(audio_bytes)
-                tmp_path = tmp_file.name
-
-            # Upload to S3
-            s3_key = f"{self.aws_media_prefix}/audio_{uuid.uuid4().hex}.mp3"
-            self.s3_client.upload_file(tmp_path, self.aws_bucket, s3_key)
-
-            # Start transcription job
-            job_name = f"interview_{uuid.uuid4().hex[:8]}"
-
-            self.transcribe_client.start_transcription_job(
-                TranscriptionJobName=job_name,
-                Media={'MediaFileUri': f"s3://{self.aws_bucket}/{s3_key}"},
-                MediaFormat='mp3',
-                LanguageCode='en-US' if language == 'en' else 'ar-SA',
-                OutputBucketName=self.aws_bucket,
-                OutputKey=f"{self.aws_media_prefix}/transcripts/"
-            )
-
-            # Poll for job completion (max 30s, check every 2s)
-            import time
-            max_wait = 30
-            poll_interval = 2
-            elapsed = 0
-            job_response = None
-
-            while elapsed < max_wait:
-                time.sleep(poll_interval)
-                elapsed += poll_interval
-                job_response = self.transcribe_client.get_transcription_job(
-                    TranscriptionJobName=job_name
-                )
-                job_status = job_response['TranscriptionJob']['TranscriptionJobStatus']
-                if job_status in ('COMPLETED', 'FAILED'):
-                    break
-
-            if not job_response or job_response['TranscriptionJob']['TranscriptionJobStatus'] != 'COMPLETED':
-                # Terminal failure (timed out or AWS reported FAILED) — the
-                # finally block below still deletes the raw audio object;
-                # we just have no transcript to return.
-                logger.error(f"Transcription job {job_name} did not complete in time or failed")
-                return None
-
-            # Download transcript from S3
-            transcript_key = f"{self.aws_media_prefix}/transcripts/{job_name}.json"
-            transcript_obj = self.s3_client.get_object(
-                Bucket=self.aws_bucket,
-                Key=transcript_key
-            )
-
-            import json
-            transcript_data = json.loads(transcript_obj['Body'].read())
-
-            text = transcript_data['results']['transcripts'][0]['transcript']
-            self._count("voice_stt", ok=True)
-            return text
-
+            text = self._stt_provider().transcribe(audio_bytes, language)
         except Exception as e:
             logger.error(f"Speech-to-text error: {e}")
+            self._count("voice_stt", ok=False, error=type(e).__name__)
             return None
-        finally:
-            # Always attempt raw-audio cleanup, regardless of how the try
-            # block exited (success, terminal transcription failure, or an
-            # exception) — a cleanup failure here is logged but never masks
-            # whatever the real transcript/None result already determined.
-            if s3_key:
-                try:
-                    self.s3_client.delete_object(Bucket=self.aws_bucket, Key=s3_key)
-                except Exception as cleanup_err:
-                    logger.error(f"Failed to delete raw audio object {s3_key}: {cleanup_err}")
-            if tmp_path:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
+        self._count("voice_stt", ok=text is not None, error="" if text is not None else "NoTranscript")
+        return text
     
     def process_voice_answer(self, session_id: str, audio_bytes: bytes) -> Dict[str, Any]:
         """
