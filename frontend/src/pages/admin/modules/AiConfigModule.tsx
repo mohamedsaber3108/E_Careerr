@@ -314,6 +314,33 @@ export default function AiConfigModule() {
 
       <div className="space-y-3">
         <h3 className="font-semibold">{isAr ? "الاستخدام وحالة الميزات (آخر 30 يوماً)" : "Usage and feature status (last 30 days)"}</h3>
+        {usage.data?.credits && (
+          <div className="rounded-lg border p-3 text-sm space-y-2" data-testid="ai-credits-panel">
+            <p className="font-medium">{isAr ? "رصيد الذكاء الاصطناعي (ai_credits)" : "AI credits (ai_credits)"}</p>
+            <p className="text-muted-foreground">
+              {usage.data.credits.enforced
+                ? (isAr ? "الخصم مفعّل: كل استدعاء ناجح يستهلك رصيداً." : "Charging is on: each successful call uses credits.")
+                : (isAr ? "الخصم متوقف: لا يُرفض ولا يُخصم أي استدعاء." : "Charging is off: no call is refused or charged.")}
+            </p>
+            {!usage.data.credits.configured ? (
+              <p>{isAr ? "لم يُضبط كتالوج الرصيد بعد." : "The credits catalogue is not set up yet."}</p>
+            ) : (
+              <>
+                <p>{isAr ? "المستهلك هذه الفترة" : "Used this period"}: {usage.data.credits.total_used}</p>
+                {usage.data.credits.top.length > 0 && (
+                  <table className="w-full">
+                    <thead><tr className="text-muted-foreground">{[isAr ? "الجهة" : "Account", isAr ? "المستهلك" : "Used"].map((h) => <th key={h} className="p-2 text-start">{h}</th>)}</tr></thead>
+                    <tbody>
+                      {usage.data.credits.top.map((t) => (
+                        <tr key={`${t.subject_type}:${t.subject_id}`} className="border-t"><td className="p-2">{t.subject_type} #{t.subject_id}</td><td className="p-2">{t.used}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </>
+            )}
+          </div>
+        )}
         <StateBox loading={usage.isLoading} error={usage.error} empty={(usage.data?.status.length ?? 0) === 0 && (usage.data?.by_feature.length ?? 0) === 0}
           emptyText={isAr ? "لا استخدام مسجّل بعد." : "No AI calls recorded yet."}>
           {usage.data && (

@@ -449,6 +449,9 @@ class AIBudgetDetailView(APIView):
         return _ok({"id": budget_id})
 
 
+from apps.payments import ai_credits  # noqa: E402
+
+
 class AIUsageView(APIView):
     permission_classes = _Perm.read
 
@@ -494,4 +497,5 @@ class AIUsageView(APIView):
         return _ok({
             "days": days, "by_feature": by_feature, "by_day": by_day, "by_user": by_user, "status": cards,
             "month_spend_usd": str(gw_budget.month_spend()),
+            "credits": ai_credits.summary(),
         })

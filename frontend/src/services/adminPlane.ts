@@ -255,6 +255,7 @@ export interface AiTestResult {
 export interface AiUsage {
   days: number;
   month_spend_usd: string;
+  credits?: { enforced: boolean; configured: boolean; total_used: number; top: { subject_type: string; subject_id: string; used: number }[] };
   by_feature: { feature: string; calls: number; tokens_in: number; tokens_out: number; cost_usd: string; errors: number }[];
   by_day: { day: string; calls: number; cost_usd: string }[];
   by_user: { user_id: number; calls: number; tokens: number; cost_usd: string }[];
