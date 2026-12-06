@@ -16,6 +16,8 @@ export interface PricingFeature {
   label_en: string;
   label_ar: string;
   is_active: boolean;
+  /** The feature's kill switch. A feature with no switch row counts as on. */
+  switch_enabled?: boolean;
 }
 export interface PricingPrice {
   uuid: string;
@@ -185,3 +187,7 @@ export async function downloadStudentEvidence(uuid: string): Promise<{ blob: Blo
   const r = await apiRequestBlob(`${P}/student-verifications/${uuid}/evidence/`);
   return { blob: r.blob, filename: r.filename ?? `evidence-${uuid}` };
 }
+
+/** Kill switch of one catalogue feature. Off blocks it for everyone, grants included. */
+export const setFeatureSwitch = (uuid: string, enabled: boolean, reason: string) =>
+  apiRequest<{ key: string; enabled: boolean }>(`${P}/features/${uuid}/switch/`, { method: "POST", body: { enabled, reason } });

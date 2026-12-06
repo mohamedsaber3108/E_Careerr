@@ -13,8 +13,9 @@ import { ReasonDialog, StateBox, useIsAr, when } from "./common";
 import PromotionsTab from "./PromotionsTab";
 import PackagesTab from "./PackagesTab";
 import SubjectTab from "./SubjectTab";
+import FeatureSwitchesTab from "./FeatureSwitchesTab";
 
-type Tab = "plans" | "packages" | "subject" | "grants" | "promotions" | "settings";
+type Tab = "plans" | "switches" | "packages" | "subject" | "grants" | "promotions" | "settings";
 const selectCls = "rounded-md border bg-background px-2 py-1 text-sm";
 
 function Cell({ f, value, onChange }: { f: PricingFeature; value: CellValue | undefined; onChange: (v: CellValue) => void }) {
@@ -217,9 +218,16 @@ function GrantsTab() {
           <option value="user">{isAr ? "مستخدم" : "user"}</option><option value="company">{isAr ? "شركة" : "company"}</option>
           <option value="segment">{isAr ? "شريحة" : "segment"}</option><option value="all">{isAr ? "الجميع" : "everyone"}</option>
         </select>
-        {f.target_type !== "all" && (
-          <Input aria-label="target id" className="h-8 w-48" value={f.target_id} onChange={(e) => set("target_id", e.target.value)}
-            placeholder={f.target_type === "segment" ? "audience:candidate / plan:slug" : "id"} />
+        {f.target_type === "segment" && (
+          <select aria-label="segment" className={selectCls} value={f.target_id} onChange={(e) => set("target_id", e.target.value)}>
+            <option value="">—</option>
+            <option value="audience:candidate">{isAr ? "كل الباحثين عن عمل" : "All job seekers"}</option>
+            <option value="audience:employer">{isAr ? "كل أصحاب العمل" : "All employers"}</option>
+            {(plans.data?.plans ?? []).map((p) => <option key={p.slug} value={`plan:${p.slug}`}>{isAr ? "باقة" : "Plan"}: {p.slug}</option>)}
+          </select>
+        )}
+        {f.target_type !== "all" && f.target_type !== "segment" && (
+          <Input aria-label="target id" className="h-8 w-48" value={f.target_id} onChange={(e) => set("target_id", e.target.value)} placeholder="id" />
         )}
         <select aria-label="kind" className={selectCls} value={f.kind} onChange={(e) => set("kind", e.target.value)}>
           {["extra_limit", "ai_credits", "feature_override", "plan"].map((k) => <option key={k}>{k}</option>)}
@@ -320,7 +328,7 @@ function SettingsTab() {
 export default function PricingModule() {
   const isAr = useIsAr();
   const [tab, setTab] = useState<Tab>("plans");
-  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["packages", isAr ? "الإضافات والحزم والمخصصة" : "Add-ons, bundles, custom"], ["subject", isAr ? "صلاحيات مستخدم أو شركة" : "Subject entitlements"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
+  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["switches", isAr ? "مفاتيح الميزات" : "Feature switches"], ["packages", isAr ? "الإضافات والحزم والمخصصة" : "Add-ons, bundles, custom"], ["subject", isAr ? "صلاحيات مستخدم أو شركة" : "Subject entitlements"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
   return (
     <section aria-labelledby="pr-h" className="space-y-4">
       <h2 id="pr-h" className="text-lg font-semibold">{isAr ? "الباقات والصلاحيات" : "Packages and entitlements"}</h2>
@@ -330,6 +338,7 @@ export default function PricingModule() {
         ))}
       </div>
       {tab === "plans" && <PlansTab />}
+      {tab === "switches" && <FeatureSwitchesTab />}
       {tab === "packages" && <PackagesTab />}
       {tab === "subject" && <SubjectTab />}
       {tab === "grants" && <GrantsTab />}

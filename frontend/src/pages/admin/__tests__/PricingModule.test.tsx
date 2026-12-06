@@ -5,14 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const m = vi.hoisted(() => ({
   listPricingFeatures: vi.fn(), listPricingPlans: vi.fn(), saveMatrix: vi.fn(), proposePrice: vi.fn(),
-  listPricingGrants: vi.fn(), createPricingGrant: vi.fn(), getPricingSettings: vi.fn(),
+  listPricingGrants: vi.fn(), createPricingGrant: vi.fn(), getPricingSettings: vi.fn(), setFeatureSwitch: vi.fn(),
   lang: "en" as "en" | "ar",
 }));
 vi.mock("@/services/adminPricing", () => ({
   listPricingFeatures: m.listPricingFeatures, listPricingPlans: m.listPricingPlans, saveMatrix: m.saveMatrix,
   proposePrice: m.proposePrice, listPricingGrants: m.listPricingGrants, createPricingGrant: m.createPricingGrant,
   getPricingSettings: m.getPricingSettings, createPricingPlan: vi.fn(), patchPricingPlan: vi.fn(),
-  revokePricingGrant: vi.fn(), savePricingSetting: vi.fn(),
+  revokePricingGrant: vi.fn(), savePricingSetting: vi.fn(), setFeatureSwitch: m.setFeatureSwitch,
 }));
 vi.mock("@/hooks/use-theme", () => ({
   useTheme: () => ({ lang: m.lang, dir: m.lang === "ar" ? "rtl" : "ltr" }),
@@ -90,5 +90,42 @@ describe("PricingModule", () => {
     wrap();
     expect(await screen.findByText("الباقات والصلاحيات")).toBeInTheDocument();
     expect(await screen.findByText(/غير مُفعَّلة بعد/)).toBeInTheDocument();
+  });
+
+  it("a grant to a segment picks the segment from a list and goes to approval", async () => {
+    m.createPricingGrant.mockResolvedValue({ status: "pending_approval", approval_id: 3 });
+    wrap();
+    fireEvent.click(await screen.findByRole("tab", { name: "Grants" }));
+    fireEvent.change(await screen.findByLabelText("target type"), { target: { value: "segment" } });
+    expect(screen.queryByLabelText("target id")).toBeNull();
+    const seg = screen.getByLabelText("segment") as HTMLSelectElement;
+    expect([...seg.options].map((o) => o.value)).toEqual(["", "audience:candidate", "audience:employer", "plan:individual-pro"]);
+    fireEvent.change(seg, { target: { value: "audience:employer" } });
+    fireEvent.change(screen.getByLabelText("feature"), { target: { value: "cv_tailor" } });
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "promo week" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Grant" }).at(-1)!);
+    await waitFor(() => expect(m.createPricingGrant.mock.calls[0][0]).toMatchObject({ target_type: "segment", target_id: "audience:employer" }));
+  });
+
+  it("each feature has a kill switch that asks for a reason", async () => {
+    m.listPricingFeatures.mockResolvedValue({
+      enforced: false,
+      features: [
+        { uuid: "f1", key: "cv_tailor", type: "limit", period: "month", audience: "individual", enum_values: [], label_en: "CV tailor", label_ar: "", is_active: true, switch_enabled: true },
+        { uuid: "f2", key: "daily_picks", type: "bool", period: "none", audience: "individual", enum_values: [], label_en: "Daily picks", label_ar: "", is_active: true, switch_enabled: false },
+      ],
+    });
+    m.setFeatureSwitch.mockResolvedValue({ key: "cv_tailor", enabled: false });
+    wrap();
+    fireEvent.click(await screen.findByRole("tab", { name: "Feature switches" }));
+    expect(await screen.findByLabelText("switch cv_tailor")).toBeChecked();
+    expect(screen.getByLabelText("switch daily_picks")).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("switch cv_tailor"));
+    expect(await screen.findByText(/stops working for everyone/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "incident 12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(m.setFeatureSwitch).toHaveBeenCalledWith("f1", false, "incident 12"));
   });
 });
