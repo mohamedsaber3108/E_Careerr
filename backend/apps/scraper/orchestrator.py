@@ -94,23 +94,11 @@ class ScraperOrchestrator:
         if not source.is_active:
             return False
         
-        # Check if source has a custom schedule
-        cron_expression = source.schedule_cron or '0 */6 * * *'
-        
+        # Cron or "every 30m" interval, read from the database on each call (no restart needed)
+        from .schedule import is_due
+
         try:
-            # Get last run time
-            last_run = source.last_run_at
-            
-            if not last_run:
-                # Never run before - run now
-                return True
-            
-            # Calculate next run time
-            cron = croniter(cron_expression, last_run)
-            next_run = cron.get_next(datetime)
-            
-            # Check if it's time to run
-            return timezone.now() >= next_run
+            return is_due(source.schedule_cron, source.last_run_at)
             
         except Exception as e:
             logger.error(f"Failed to check schedule for source {source.id}: {e}")

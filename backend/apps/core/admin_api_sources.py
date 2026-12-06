@@ -96,8 +96,10 @@ class SourceInput(serializers.Serializer):
         return value
 
     def validate_schedule_cron(self, value):
-        if not croniter.is_valid(value):
-            raise serializers.ValidationError("Not a valid cron expression.")
+        from apps.scraper.schedule import is_valid
+
+        if not is_valid(value):
+            raise serializers.ValidationError("Use a cron expression or an interval such as 'every 30m' (15 minutes to 30 days).")
         return value
 
 
@@ -431,7 +433,9 @@ class BackfillView(APIView):
 
 
 class StopAllView(APIView):
-    """Kill switch: turns the global `scraping` switch off (every scrape task reads it) and revokes running work.
+    """Global stop: turns the `scraping` switch off. No new run starts (the beat dispatcher, the 6-hourly sweep,
+    run-now and retries all read it); runs already in progress finish. Body `terminate: true` also asks the
+    workers to kill running scraper tasks (emergency only).
 
     Not behind the control-center flag: stopping must always work."""
 
@@ -455,10 +459,10 @@ class StopAllView(APIView):
                               reason=reason[:500], before=before, after={"scraping_enabled": False})
         except _AuditWriteFailed:
             return _audit_down()
-        revoked = _revoke_running()
+        revoked = _revoke_running() if _body(request).get("terminate") is True else 0
         raise_notification(category="scraping", severity="critical", title="All scraping was stopped by an admin",
                            body=reason[:500], dedupe_key="scraping:stop_all", entity_ref="scraping")
-        return _ok({"scraping_enabled": False, "revoked_tasks": revoked})
+        return _ok({"scraping_enabled": False, "revoked_tasks": revoked, "terminated": revoked > 0})
 
 
 def _revoke_running() -> int:
@@ -491,12 +495,11 @@ def _page(request) -> int:
 
 
 def _next_run(s):
-    from croniter import croniter as _c
+    from apps.scraper.schedule import next_run
 
-    if not s.is_active or s.archived_at or not _c.is_valid(s.schedule_cron or ""):
+    if not s.is_active or s.archived_at:
         return None
-    base = s.last_run_at or timezone.now()
-    return _c(s.schedule_cron, base).get_next(type(base))
+    return next_run(s.schedule_cron, s.last_run_at)
 
 
 class QuotaView(APIView):

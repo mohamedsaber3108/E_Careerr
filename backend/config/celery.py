@@ -24,6 +24,11 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.scrape_all_sources',
         'schedule': crontab(minute=0, hour='*/6'),  # Every 6 hours
     },
+    # Per-source schedules (cron or "every 30m"); no-op unless scraper_control_center is on
+    'dispatch-due-sources': {
+        'task': 'apps.scraper.tasks.dispatch_due_sources',
+        'schedule': crontab(minute='*/5'),
+    },
     'verify-apply-urls': {
         'task': 'apps.scraper.tasks.verify_apply_urls',
         'schedule': crontab(minute=0, hour=2),  # 2 AM daily

@@ -35,6 +35,71 @@ from apps.verification.engine import VerificationEngine
 from apps.verification.stages import ATSFingerprintStage
 
 
+def _execute_source(source: Source, started_at):
+    """Run one source and record the result on it. Returns (found, added), or None when the run failed.
+    Shared by the 6-hourly sweep, the per-source dispatcher and run-now, so all three leave the same trail
+    (last_run_at, last_run_status, error_count, run history, failure alert)."""
+    from apps.core.flags import is_enabled
+
+    try:
+        # Update source status
+        source.last_run_at = timezone.now()
+        source.last_run_status = 'running'
+        source.save(update_fields=['last_run_at', 'last_run_status'])
+
+        # Scrape based on ATS platform
+        jobs = scrape_source(source)
+        jobs = _apply_quota(jobs, source)
+
+        # Process and store jobs
+        added = process_and_store_jobs(jobs, source)
+        ops.record_run(source, found=len(jobs), added=added, started_at=started_at)
+
+        # Update source stats
+        now = timezone.now()
+        source.jobs_found_last_run = len(jobs)
+        source.jobs_added_last_run = added
+        source.last_run_status = 'success'
+        source.error_count = 0
+        source.last_error = ''
+        source.last_success_at = now
+        if len(jobs) > 0:
+            source.last_nonzero_at = now
+        # §4/§11 anomaly-detection input: exponential moving average
+        # (alpha=0.3) of jobs found per run, so "historical average
+        # 700, this run 0" can be measured against a real trailing
+        # average instead of a hardcoded threshold. EMA chosen over a
+        # simple running mean so it adapts to a source's genuinely
+        # growing/shrinking posting volume rather than being anchored
+        # to its very first runs forever.
+        prev_avg = source.historical_average_jobs or 0.0
+        source.historical_average_jobs = (
+            len(jobs) if prev_avg == 0.0 else (0.3 * len(jobs) + 0.7 * prev_avg)
+        )
+        source.save()
+
+        return len(jobs), added
+    except Exception as e:
+        # Log error and continue with next source
+        source.last_run_status = 'failed'
+        source.error_count += 1
+        source.last_error = str(e)
+        source.last_failure_at = timezone.now()
+        source.save()
+        ops.record_failure(source, e)
+        if is_enabled("scraper_auto_pause", default=False):
+            # A failed run needs a history row so "3 failed runs in a row" can be seen.
+            ops.record_run(source, found=0, added=0, started_at=started_at, error=str(e))
+        from apps.core.admin_notifications import raise_notification
+    
+        raise_notification(
+            category="scraping", severity="high" if source.error_count >= 3 else "warning",
+            title=f"Source failed: {source.name}"[:200], body=str(e)[:500],
+            dedupe_key=f"source:{source.pk}:failed", entity_ref=f"source:{source.pk}",
+        )
+        return None
+
+
 @shared_task(bind=True, max_retries=3)
 def scrape_all_sources(self):
     """
@@ -58,69 +123,18 @@ def scrape_all_sources(self):
         
         per_source_schedule = is_enabled("scraper_control_center", default=False)
         for source in sources:
-            try:
-                # 03-scraping task 2: with the control center on, each source follows its own schedule_cron.
-                if per_source_schedule and not orchestrator.should_scrape_source(source):
+            if not is_enabled("scraping"):
+                break  # stop-all pressed while this sweep was running: no new source starts, running ones finish
+            # 03-scraping task 2: with the control center on, each source follows its own schedule.
+            if per_source_schedule:
+                source.refresh_from_db(fields=["last_run_at", "is_active", "archived_at"])
+                if not source.is_active or source.archived_at or not orchestrator.should_scrape_source(source):
                     continue
-                # Update source status
-                source.last_run_at = timezone.now()
-                source.last_run_status = 'running'
-                source.save(update_fields=['last_run_at', 'last_run_status'])
-                
-                # Scrape based on ATS platform
-                jobs = scrape_source(source)
-                jobs = _apply_quota(jobs, source)
-                
-                # Process and store jobs
-                added = process_and_store_jobs(jobs, source)
-                ops.record_run(source, found=len(jobs), added=added, started_at=start_time)
-                
-                # Update source stats
-                now = timezone.now()
-                source.jobs_found_last_run = len(jobs)
-                source.jobs_added_last_run = added
-                source.last_run_status = 'success'
-                source.error_count = 0
-                source.last_error = ''
-                source.last_success_at = now
-                if len(jobs) > 0:
-                    source.last_nonzero_at = now
-                # §4/§11 anomaly-detection input: exponential moving average
-                # (alpha=0.3) of jobs found per run, so "historical average
-                # 700, this run 0" can be measured against a real trailing
-                # average instead of a hardcoded threshold. EMA chosen over a
-                # simple running mean so it adapts to a source's genuinely
-                # growing/shrinking posting volume rather than being anchored
-                # to its very first runs forever.
-                prev_avg = source.historical_average_jobs or 0.0
-                source.historical_average_jobs = (
-                    len(jobs) if prev_avg == 0.0 else (0.3 * len(jobs) + 0.7 * prev_avg)
-                )
-                source.save()
-                
-                total_found += len(jobs)
-                total_added += added
-                
-            except Exception as e:
-                # Log error and continue with next source
-                source.last_run_status = 'failed'
-                source.error_count += 1
-                source.last_error = str(e)
-                source.last_failure_at = timezone.now()
-                source.save()
-                ops.record_failure(source, e)
-                if is_enabled("scraper_auto_pause", default=False):
-                    # A failed run needs a history row so "3 failed runs in a row" can be seen.
-                    ops.record_run(source, found=0, added=0, started_at=start_time, error=str(e))
-                from apps.core.admin_notifications import raise_notification
+            result = _execute_source(source, start_time)
+            if result is not None:
+                total_found += result[0]
+                total_added += result[1]
 
-                raise_notification(
-                    category="scraping", severity="high" if source.error_count >= 3 else "warning",
-                    title=f"Source failed: {source.name}"[:200], body=str(e)[:500],
-                    dedupe_key=f"source:{source.pk}:failed", entity_ref=f"source:{source.pk}",
-                )
-                continue
-        
         # Update pipeline health
         duration = (timezone.now() - start_time).total_seconds()
         pipeline_health, created = PipelineHealth.objects.get_or_create(
@@ -688,16 +702,43 @@ def scrape_single_source(source_id: str):
     except Source.DoesNotExist:
         return {'error': f'Source {source_id} not found'}
     
-    started = timezone.now()
-    jobs = _apply_quota(scrape_source(source), source)
-    added = process_and_store_jobs(jobs, source)
-    ops.record_run(source, found=len(jobs), added=added, started_at=started)
-    
+    result = _execute_source(source, timezone.now())
+    if result is None:
+        return {'source': source.name, 'error': source.last_error[:300]}
     return {
         'source': source.name,
-        'found': len(jobs),
-        'added': added,
+        'found': result[0],
+        'added': result[1],
     }
+
+
+@shared_task
+def dispatch_due_sources():
+    """Beat tick (every 5 minutes): queue every source whose own schedule says it is due.
+
+    The schedule (cron or "every 30m") and the pause state are read from the database on each tick, so an
+    edit in the console is honored at the next tick with no restart. Stop-all (`scraping` off) means nothing
+    new is queued; runs already started finish. A source is claimed with a compare-and-set on `last_run_at`,
+    so two ticks (or the 6-hourly sweep) cannot queue it twice. No-op unless `scraper_control_center` is on.
+    """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "scraping_stopped"}
+    if not is_enabled("scraper_control_center", default=False):
+        return {"skipped": "control_center_off"}
+    queued = []
+    for source in Source.objects.filter(is_active=True, archived_at__isnull=True):
+        if not is_enabled("scraping"):
+            break  # stop-all pressed mid-tick
+        if not orchestrator.should_scrape_source(source):
+            continue
+        claimed = Source.objects.filter(pk=source.pk, last_run_at=source.last_run_at, is_active=True).update(
+            last_run_at=timezone.now(), last_run_status='queued')
+        if claimed:
+            scrape_single_source.delay(str(source.id))
+            queued.append(str(source.uuid))
+    return {"queued": queued}
 
 
 @shared_task

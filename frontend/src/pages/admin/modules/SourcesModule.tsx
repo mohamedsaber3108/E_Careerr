@@ -62,7 +62,7 @@ export default function SourcesModule() {
       <ReasonDialog
         open={stopping}
         title={isAr ? "إيقاف كل الجمع" : "Stop all scraping"}
-        effect={isAr ? "يتوقف كل جمع الوظائف فورًا وتُلغى المهام الجارية." : "All job collection stops now and running scrape tasks are cancelled."}
+        effect={isAr ? "لا يبدأ أي تشغيل جديد للجمع. التشغيلات الجارية حاليًا تكتمل." : "No new scrape run starts. Runs already in progress finish."}
         confirmLabel={isAr ? "إيقاف الكل" : "Stop all"}
         onClose={() => setStopping(false)}
         onConfirm={async (reason) => {
