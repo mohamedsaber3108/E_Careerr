@@ -44,7 +44,11 @@ CASES = [
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("flag,method,url,role", CASES)
-def test_switched_off_feature_is_refused(flag, method, url, role):
+def test_switched_off_feature_is_refused(flag, method, url, role, settings):
+    if flag == "checkout":
+        # With PAYMENTS_ENABLED off every pay endpoint answers 503 payments_disabled first (P09); turn it on so this
+        # test still proves the `checkout` switch itself refuses.
+        settings.PAYMENTS_ENABLED = True
     c, _ = _client(role)
     _switch(flag, False)
     r = getattr(c, method)(url, {}, format="json") if method == "post" else getattr(c, method)(url)

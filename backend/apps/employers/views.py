@@ -314,12 +314,17 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
         """
         from apps.core.models import CompanySubscription
 
-        company, _role = _resolve_company_and_role(request.user)
+        company, role = _resolve_company_and_role(request.user)
         if company is None:
             return Response(
                 {'error': 'No company is associated with your account.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        from apps.payments.billing_access import BILLING_ROLES
+
+        if role not in BILLING_ROLES:  # plan, usage and invoices are for the company's billing roles only
+            return Response({'error': 'Only a company owner or admin can see billing.'},
+                            status=status.HTTP_403_FORBIDDEN)
 
         sub = (CompanySubscription.objects
                .filter(company=company, status__in=('active', 'trial'))

@@ -1,4 +1,4 @@
-import { apiRequest } from "@/services/client";
+import { apiRequest, apiRequestBlob } from "@/services/client";
 
 /** Money is minor units (piastres/cents). Format for display. */
 export function formatMoney(minor: number, currency: string): string {
@@ -62,6 +62,30 @@ export async function checkout(packageSlug: string, provider = "stripe"): Promis
 export function isPaymentsDisabled(err: unknown): boolean {
   const e = err as { status?: number; data?: { errors?: { code?: string } } } | null;
   return !!e && e.status === 503 && e.data?.errors?.code === "payments_disabled";
+}
+
+export interface CompanyInvoice {
+  reference: string; order: string; status: string; total: number; currency: string;
+  issued_at: string | null; created_at: string;
+}
+
+export interface CompanyInvoices {
+  company: { id: number; name: string };
+  payments_enabled: boolean;
+  invoices: CompanyInvoice[];
+}
+
+/** The company's invoices. Owner and admin only: other team members get 403. */
+export async function listCompanyInvoices(): Promise<CompanyInvoices> {
+  return apiRequest<CompanyInvoices>(`/payments/invoices/?scope=company`);
+}
+
+/** Open one invoice as a printable page (EN or AR). Fetched with the normal auth, then shown from memory. */
+export async function openInvoiceDocument(reference: string, lang: "en" | "ar"): Promise<void> {
+  const { blob } = await apiRequestBlob(`/payments/invoices/${encodeURIComponent(reference)}/?view=html&lang=${lang}`);
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function getOrder(reference: string): Promise<OrderStatus> {

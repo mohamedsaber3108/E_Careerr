@@ -217,5 +217,18 @@
     "title": "الدفع غير متاح بعد",
     "reason": "الدفع الإلكتروني غير مفعّل حالياً. لم يتم أي خصم. يرجى المحاولة لاحقاً.",
     "button": "الدفع غير متاح"
+  },
+  "employerBilling": {
+    "forbiddenTitle": "الفوترة متاحة لمالك الشركة والمشرفين فقط",
+    "forbiddenBody": "اطلب من مالك الشركة أو أحد المشرفين الاطلاع على الباقة والاستخدام والفواتير.",
+    "invoicesTitle": "الفواتير",
+    "invoicesEmpty": "لا توجد فواتير بعد.",
+    "invoiceRef": "الفاتورة",
+    "invoiceDate": "التاريخ",
+    "invoiceStatus": "الحالة",
+    "invoiceTotal": "الإجمالي",
+    "invoiceOpen": "المستند",
+    "invoiceOpenFailed": "تعذّر فتح الفاتورة.",
+    "invoiceView": "عرض"
   }
 }

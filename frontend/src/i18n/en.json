@@ -217,5 +217,18 @@
     "title": "Payments are not open yet",
     "reason": "Online payment is not switched on right now. Nothing was charged. Please try again later.",
     "button": "Payments unavailable"
+  },
+  "employerBilling": {
+    "forbiddenTitle": "Billing is for the company owner and admins",
+    "forbiddenBody": "Ask your company owner or an admin to see the plan, usage and invoices.",
+    "invoicesTitle": "Invoices",
+    "invoicesEmpty": "No invoices yet.",
+    "invoiceRef": "Invoice",
+    "invoiceDate": "Date",
+    "invoiceStatus": "Status",
+    "invoiceTotal": "Total",
+    "invoiceOpen": "Document",
+    "invoiceOpenFailed": "Could not open the invoice.",
+    "invoiceView": "View"
   }
 }

@@ -102,8 +102,17 @@ class CheckoutView(APIView):
             return Response({"success": False, "message": "Unknown package"},
                             status=status.HTTP_404_NOT_FOUND)
 
-        # Employer packages bill the user's company where present.
-        company = getattr(getattr(request.user, "employer_profile", None), "company", None)
+        # Employer packages bill the company (owner or admin only); individual packages bill the user.
+        company = None
+        if pkg.audience == Package.Audience.EMPLOYER:
+            from .billing_access import BILLING_ROLES, company_and_role
+
+            member_of, role = company_and_role(request.user)
+            if member_of is not None and role not in BILLING_ROLES:
+                return Response({"success": False, "message": "Only a company owner or admin can buy for the company.",
+                                 "errors": {"code": "company_billing_required"}},
+                                status=status.HTTP_403_FORBIDDEN)
+            company = member_of  # None for a user with no company: billed to the user, as before
         coupon_code = str(request.data.get("coupon") or "").strip()
         if promotions.enabled(request.user):
             try:
@@ -187,8 +196,17 @@ class OrderStatusView(generics.RetrieveAPIView):
     lookup_field = "reference"
 
     def get_queryset(self):
-        # Owner-scoped: a user can only read their own orders.
-        return Order.objects.filter(user=self.request.user)
+        # Owner-scoped: own personal orders; company orders only for the company's current billing roles
+        # (a removed member or a recruiter cannot read them, even orders they placed).
+        from django.db.models import Q
+
+        from .billing_access import billing_company
+
+        mine = Q(user=self.request.user, company__isnull=True)
+        company = billing_company(self.request.user)
+        if company is not None:
+            mine |= Q(company=company)
+        return Order.objects.filter(mine)
 
 
 def _invoice_data(inv) -> dict:
@@ -206,7 +224,23 @@ def invoice_list(request):
     """The signed-in user's own invoices (receipt data). Nobody else's, ever."""
     from .models import Invoice
 
-    rows = (Invoice.objects.filter(order__user=request.user).select_related("order")
+    if request.query_params.get("scope") == "company":
+        from django.conf import settings
+
+        from .billing_access import billing_company
+
+        company = billing_company(request.user)
+        if company is None:
+            return Response({"success": False, "message": "Only a company owner or admin can see company invoices.",
+                             "errors": {"code": "company_billing_required"}}, status=status.HTTP_403_FORBIDDEN)
+        rows = (Invoice.objects.filter(order__company=company).select_related("order")
+                .prefetch_related("items").order_by("-created_at")[:200])
+        return Response({"success": True, "data": {
+            "company": {"id": company.pk, "name": company.name},
+            "payments_enabled": bool(getattr(settings, "PAYMENTS_ENABLED", False)),
+            "invoices": [_invoice_data(i) for i in rows]}})
+    # A personal list never includes company invoices (they belong to the company, not the buyer).
+    rows = (Invoice.objects.filter(order__user=request.user, order__company__isnull=True).select_related("order")
             .prefetch_related("items").order_by("-created_at")[:200])
     return Response({"success": True, "data": [_invoice_data(i) for i in rows]})
 
@@ -217,7 +251,15 @@ def invoice_detail(request, reference):
     """One invoice of the signed-in user. Another user's reference answers 404, the same as an unknown one."""
     from .models import Invoice
 
-    inv = (Invoice.objects.filter(reference=reference, order__user=request.user).select_related("order")
+    from django.db.models import Q
+
+    from .billing_access import billing_company
+
+    company = billing_company(request.user)
+    owner = Q(order__user=request.user, order__company__isnull=True)
+    if company is not None:
+        owner |= Q(order__company=company)  # the company's billing roles see every company invoice
+    inv = (Invoice.objects.filter(owner, reference=reference).select_related("order", "order__company")
            .prefetch_related("items").first())
     if inv is None:
         return Response({"success": False, "message": "Not found"}, status=status.HTTP_404_NOT_FOUND)
