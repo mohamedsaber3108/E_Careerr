@@ -363,6 +363,7 @@ export default function SalaryInsightsPage() {
                               size="sm"
                               onClick={() => markRead.mutate(alert.id)}
                               className="shrink-0"
+                              aria-label={isAr ? "تعليم كمقروء" : "Mark as read"}
                             >
                               <CheckCircle2 className="h-4 w-4" />
                             </Button>

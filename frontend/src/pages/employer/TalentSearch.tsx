@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Users, Plus, Search, Trophy, AlertCircle, ArrowLeft, Briefcase } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -35,19 +36,20 @@ import {
 // hex) so it themes across light/dark/night. "Overall" gets the brand color;
 // the rest use the same primary tint to keep the card calm and on-system.
 const RANKING_DIMENSIONS = [
-  { key: 'overall_score', label: 'Overall', bar: 'bg-primary' },
-  { key: 'skill_match_score', label: 'Skill Match', bar: 'bg-primary/70' },
-  { key: 'experience_score', label: 'Experience', bar: 'bg-success' },
-  { key: 'education_score', label: 'Education', bar: 'bg-info' },
-  { key: 'salary_expectation_score', label: 'Salary Fit', bar: 'bg-signal' },
+  { key: 'overall_score', label: 'talentUi.dimOverall', bar: 'bg-primary' },
+  { key: 'skill_match_score', label: 'talentUi.dimSkill', bar: 'bg-primary/70' },
+  { key: 'experience_score', label: 'talentUi.dimExperience', bar: 'bg-success' },
+  { key: 'education_score', label: 'talentUi.dimEducation', bar: 'bg-info' },
+  { key: 'salary_expectation_score', label: 'talentUi.dimSalary', bar: 'bg-signal' },
 ] as const;
 
 function ScoreBar({ label, value, bar }: { label: string; value: number; bar: string }) {
+  const { t } = useTranslation();
   const percent = Math.round(value * 100);
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-sm">
-        <span className="font-medium text-foreground">{label}</span>
+        <span className="font-medium text-foreground">{t(label)}</span>
         <span className="font-mono-data text-muted-foreground">{percent}%</span>
       </div>
       <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
@@ -63,6 +65,7 @@ function ScoreBar({ label, value, bar }: { label: string; value: number; bar: st
 }
 
 function RankingCard({ ranking }: { ranking: CandidateRanking }) {
+  const { t } = useTranslation();
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -77,9 +80,9 @@ function RankingCard({ ranking }: { ranking: CandidateRanking }) {
             </div>
             <div className="flex items-center gap-2">
               {ranking.knockout_passed ? (
-                <Badge className="bg-success/15 text-success border-success/30">Passed</Badge>
+                <Badge className="bg-success/15 text-success border-success/30">{t("talentUi.passed")}</Badge>
               ) : (
-                <Badge variant="destructive">Knockout Failed</Badge>
+                <Badge variant="destructive">{t("talentUi.knockoutFailed")}</Badge>
               )}
               <Badge variant="secondary" className="capitalize">{ranking.status}</Badge>
             </div>
@@ -101,7 +104,7 @@ function RankingCard({ ranking }: { ranking: CandidateRanking }) {
           {/* Knockout failures */}
           {ranking.knockout_failures.length > 0 && (
             <div className="mt-4">
-              <p className="text-sm font-medium text-destructive mb-2">Knockout Failures:</p>
+              <p className="text-sm font-medium text-destructive mb-2">{t("talentUi.knockoutFailures")}</p>
               <div className="flex flex-wrap gap-2">
                 {ranking.knockout_failures.map((failure, idx) => (
                   <Badge key={idx} variant="destructive" className="text-xs">
@@ -115,7 +118,7 @@ function RankingCard({ ranking }: { ranking: CandidateRanking }) {
           {/* Explanations */}
           {ranking.explanations && Object.keys(ranking.explanations).length > 0 && (
             <div className="mt-4 p-3 bg-background rounded-lg">
-              <p className="text-sm font-medium text-foreground mb-2">Evidence:</p>
+              <p className="text-sm font-medium text-foreground mb-2">{t("talentUi.evidence")}</p>
               <div className="space-y-1">
                 {Object.entries(ranking.explanations).map(([key, value]) => (
                   <p key={key} className="text-sm text-muted-foreground">
@@ -133,6 +136,7 @@ function RankingCard({ ranking }: { ranking: CandidateRanking }) {
 }
 
 const TalentSearch: React.FC = () => {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [newPoolName, setNewPoolName] = useState('');
@@ -191,12 +195,12 @@ const TalentSearch: React.FC = () => {
     <AppShell>
       <div className="page-shell">
         <PageHeader
-          title="Talent Pool"
-          subtitle="Manage candidate pools and rank talent against your jobs"
+          title={t("talentSearch.title")}
+          subtitle={t("talentSearch.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link to="/app/employer/dashboard">
-                <ArrowLeft className="w-4 h-4" /> Dashboard
+                <ArrowLeft className="rtl:rotate-180 w-4 h-4" /> {t("talentUi.dashboard")}
               </Link>
             </Button>
           }
@@ -213,15 +217,15 @@ const TalentSearch: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Users className="w-6 h-6 text-primary" />
-                  <CardTitle className="text-xl">Your Talent Pools</CardTitle>
+                  <CardTitle className="text-xl">{t("talentUi.yourPools")}</CardTitle>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setShowCreatePool(!showCreatePool)}
                 >
-                  <Plus className="w-4 h-4 mr-2" />
-                  New Pool
+                  <Plus className="w-4 h-4 me-2" />
+                  {t("talentUi.newPool")}
                 </Button>
               </div>
             </CardHeader>
@@ -230,7 +234,7 @@ const TalentSearch: React.FC = () => {
               {showCreatePool && (
                 <div className="flex items-center gap-3 mb-6 p-4 bg-primary/10 rounded-lg">
                   <Input
-                    placeholder="Pool name..."
+                    placeholder={t("talentUi.poolNamePh")}
                     value={newPoolName}
                     onChange={(e) => setNewPoolName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleCreatePool()}
@@ -240,10 +244,10 @@ const TalentSearch: React.FC = () => {
                     onClick={handleCreatePool}
                     disabled={!newPoolName.trim() || createPoolMutation.isPending}
                   >
-                    {createPoolMutation.isPending ? 'Creating...' : 'Create'}
+                    {createPoolMutation.isPending ? t("talentUi.creating") : t("talentUi.create")}
                   </Button>
                   <Button variant="ghost" onClick={() => setShowCreatePool(false)}>
-                    Cancel
+                    {t("talentUi.cancel")}
                   </Button>
                 </div>
               )}
@@ -263,14 +267,14 @@ const TalentSearch: React.FC = () => {
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="font-semibold text-foreground">{pool.name}</h4>
                         <Badge variant="secondary">
-                          {pool.candidate_count} candidate{pool.candidate_count !== 1 ? 's' : ''}
+                          {pool.candidate_count === 1 ? t("talentUi.candidateOne") : t("talentUi.candidateMany", { count: pool.candidate_count })}
                         </Badge>
                       </div>
                       {pool.description && (
                         <p className="text-sm text-muted-foreground line-clamp-2">{pool.description}</p>
                       )}
                       <p className="text-xs text-muted-foreground mt-2">
-                        Created {new Date(pool.created_at).toLocaleDateString()}
+                        {t("talentUi.created", { date: new Date(pool.created_at).toLocaleDateString() })}
                       </p>
                     </div>
                   ))}
@@ -278,7 +282,7 @@ const TalentSearch: React.FC = () => {
               ) : (
                 <div className="text-center py-8">
                   <Users className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />
-                  <p className="text-muted-foreground">No talent pools yet. Create one to get started.</p>
+                  <p className="text-muted-foreground">{t("talentUi.noPools")}</p>
                 </div>
               )}
             </CardContent>
@@ -296,8 +300,8 @@ const TalentSearch: React.FC = () => {
               <div className="flex items-center gap-3">
                 <Trophy className="w-6 h-6 text-primary" />
                 <div>
-                  <CardTitle className="text-xl">Rank Candidates</CardTitle>
-                  <CardDescription>Select a job and rank all candidates against it</CardDescription>
+                  <CardTitle className="text-xl">{t("talentUi.rankCandidates")}</CardTitle>
+                  <CardDescription>{t("talentUi.rankHint")}</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -307,7 +311,7 @@ const TalentSearch: React.FC = () => {
                 <div className="flex-1 max-w-sm">
                   <Select value={selectedJobId} onValueChange={setSelectedJobId}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select a job posting..." />
+                      <SelectValue placeholder={t("talentUi.selectJobPh")} />
                     </SelectTrigger>
                     <SelectContent>
                       {jobs?.map((job) => (
@@ -325,13 +329,13 @@ const TalentSearch: React.FC = () => {
                 >
                   {rankMutation.isPending ? (
                     <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Ranking...
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-foreground me-2"></div>
+                      {t("talentUi.ranking")}
                     </>
                   ) : (
                     <>
-                      <Search className="w-4 h-4 mr-2" />
-                      Rank All
+                      <Search className="w-4 h-4 me-2" />
+                      {t("talentUi.rankAll")}
                     </>
                   )}
                 </Button>
@@ -342,7 +346,7 @@ const TalentSearch: React.FC = () => {
                 <div className="mb-4 p-4 bg-destructive/10 border border-destructive/30 rounded-lg flex items-center gap-3">
                   <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0" />
                   <p className="text-sm text-destructive">
-                    Failed to rank candidates. Please try again.
+                    {t("talentUi.rankFailed")}
                   </p>
                 </div>
               )}
@@ -355,7 +359,7 @@ const TalentSearch: React.FC = () => {
               ) : rankings && rankings.length > 0 ? (
                 <div>
                   <p className="text-sm text-muted-foreground mb-4">
-                    {rankings.length} candidate{rankings.length !== 1 ? 's' : ''} ranked
+                    {rankings.length === 1 ? t("talentUi.rankedOne") : t("talentUi.rankedMany", { count: rankings.length })}
                   </p>
                   {rankings
                     .sort((a, b) => b.overall_score - a.overall_score)
@@ -366,13 +370,13 @@ const TalentSearch: React.FC = () => {
               ) : selectedJobId && !rankingsLoading ? (
                 <div className="text-center py-12">
                   <Briefcase className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />
-                  <p className="text-muted-foreground mb-2">No rankings yet for this job.</p>
-                  <p className="text-sm text-muted-foreground">Click "Rank All" to generate candidate rankings.</p>
+                  <p className="text-muted-foreground mb-2">{t("talentUi.noRankings")}</p>
+                  <p className="text-sm text-muted-foreground">{t("talentUi.rankHelp")}</p>
                 </div>
               ) : (
                 <div className="text-center py-12">
                   <Trophy className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />
-                  <p className="text-muted-foreground">Select a job to view or generate rankings.</p>
+                  <p className="text-muted-foreground">{t("talentUi.selectJob")}</p>
                 </div>
               )}
             </CardContent>

@@ -508,7 +508,7 @@ export default function InterviewPractice() {
               value={targetRole}
               onChange={(e) => setTargetRole(e.target.value)}
               placeholder={isAr ? 'مثال: مهندس برمجيات' : 'e.g., Software Engineer'}
-              className={isAr ? 'text-right' : ''}
+              
             />
           </div>
 
@@ -594,13 +594,13 @@ export default function InterviewPractice() {
           >
             {isProcessing ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                <Loader2 className="w-5 h-5 animate-spin me-2" />
                 {isAr ? 'جاري البدء...' : 'Starting...'}
               </>
             ) : (
               <>
                 {isAr ? 'ابدأ المقابلة' : 'Start Interview'}
-                <ChevronRight className="w-5 h-5 mr-2" />
+                <ChevronRight className="rtl:rotate-180 w-5 h-5 me-2" />
               </>
             )}
           </Button>
@@ -672,8 +672,9 @@ export default function InterviewPractice() {
                 <button
                   onClick={isRecording ? stopRecording : startRecording}
                   disabled={isProcessing}
+                  aria-label={isRecording ? (isAr ? 'إيقاف التسجيل' : 'Stop recording') : (isAr ? 'بدء التسجيل' : 'Start recording')}
                   className={cn(
-                    'w-24 h-24 rounded-full flex items-center justify-center transition-all',
+                    'w-24 h-24 rounded-full flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                     isRecording
                       ? 'bg-destructive hover:bg-destructive/90 animate-pulse'
                       : 'bg-primary hover:bg-primary/90',
@@ -727,7 +728,7 @@ export default function InterviewPractice() {
                     }
                   }}
                 >
-                  <Volume2 className="w-4 h-4 mr-2" />
+                  <Volume2 className="w-4 h-4 me-2" />
                   {isAr ? 'استمع للسؤال' : 'Listen to Question'}
                 </Button>
               </div>
@@ -741,7 +742,7 @@ export default function InterviewPractice() {
                     : 'Type your answer here...'}
                   className={cn(
                     'min-h-[200px] resize-y',
-                    isAr ? 'text-right' : ''
+                    'text-start'
                   )}
                 />
                 <div className="mt-4 flex justify-end">
@@ -752,13 +753,13 @@ export default function InterviewPractice() {
                   >
                     {isProcessing ? (
                       <>
-                        <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                        <Loader2 className="w-5 h-5 animate-spin me-2" />
                         {isAr ? 'جاري التقييم...' : 'Evaluating...'}
                       </>
                     ) : (
                       <>
                         {isAr ? 'إرسال الإجابة' : 'Submit Answer'}
-                        <ChevronRight className="w-5 h-5 mr-2" />
+                        <ChevronRight className="rtl:rotate-180 w-5 h-5 me-2" />
                       </>
                     )}
                   </Button>
@@ -861,7 +862,7 @@ export default function InterviewPractice() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-5xl font-bold text-foreground dark:text-white">
+              <div className="text-5xl font-bold text-foreground">
                 {session.score_breakdown.total_questions}
               </div>
               <div className="mt-2 text-muted-foreground">
@@ -877,7 +878,7 @@ export default function InterviewPractice() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground dark:text-white">
+              <div className="text-2xl font-bold text-foreground">
                 {session.target_role}
               </div>
               <div className="mt-2 text-muted-foreground capitalize">
@@ -905,21 +906,21 @@ export default function InterviewPractice() {
                     <PolarGrid />
                     <PolarAngleAxis 
                       dataKey="subject" 
-                      tick={{ fill: '#6b7280', fontSize: 12 }}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                     />
                     <PolarRadiusAxis angle={30} domain={[0, 10]} />
                     <Radar
                       name="Score"
                       dataKey="A"
-                      stroke="#2dd4bf"
-                      fill="#2dd4bf"
+                      stroke="hsl(var(--primary))"
+                      fill="hsl(var(--primary))"
                       fillOpacity={0.6}
                     />
                     <Tooltip 
                       contentStyle={{ 
-                        backgroundColor: 'white',
+                        backgroundColor: 'hsl(var(--card))',
                         borderRadius: '8px',
-                        border: '1px solid #e5e7eb'
+                        border: '1px solid hsl(var(--border))'
                       }}
                     />
                   </RadarChart>

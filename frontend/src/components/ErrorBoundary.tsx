@@ -81,21 +81,21 @@ export class ErrorBoundary extends Component<Props, State> {
 
               {/* Error details in development */}
               {process.env.NODE_ENV === 'development' && this.state.error && (
-                <details className="w-full mb-6 text-left">
+                <details className="w-full mb-6 text-start">
                   <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground mb-2">
                     {t.devDetails}
                   </summary>
                   <Card className="p-4 bg-muted/50">
                     <div className="text-xs space-y-2">
                       <div>
-                        <strong className="text-destructive">Error:</strong>
+                        <strong className="text-destructive">{tr("errorBoundary.errorLabel", "Error:")}</strong>
                         <pre className="mt-1 overflow-auto whitespace-pre-wrap break-words">
                           {this.state.error.message}
                         </pre>
                       </div>
                       {this.state.error.stack && (
                         <div>
-                          <strong className="text-destructive">Stack Trace:</strong>
+                          <strong className="text-destructive">{tr("errorBoundary.stack", "Stack Trace:")}</strong>
                           <pre className="mt-1 overflow-auto whitespace-pre-wrap break-words text-[10px]">
                             {this.state.error.stack}
                           </pre>
@@ -103,7 +103,7 @@ export class ErrorBoundary extends Component<Props, State> {
                       )}
                       {this.state.errorInfo && (
                         <div>
-                          <strong className="text-destructive">Component Stack:</strong>
+                          <strong className="text-destructive">{tr("errorBoundary.componentStack", "Component Stack:")}</strong>
                           <pre className="mt-1 overflow-auto whitespace-pre-wrap break-words text-[10px]">
                             {this.state.errorInfo.componentStack}
                           </pre>

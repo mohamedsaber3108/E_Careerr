@@ -172,12 +172,12 @@ export default function Applications() {
           <CardContent className="pt-6">
             <div className="flex flex-col md:flex-row gap-4">
               <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder={isAr ? "ابحث عن وظيفة أو شركة..." : "Search job or company..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
+                  className="ps-9"
                 />
               </div>
 
@@ -285,7 +285,7 @@ export default function Applications() {
 
                           <div className="flex flex-wrap items-center gap-3">
                             <Badge className={statusInfo.color}>
-                              <StatusIcon className="h-3 w-3 mr-1" />
+                              <StatusIcon className="h-3 w-3 me-1" />
                               {isAr ? statusInfo.label : statusInfo.label}
                             </Badge>
                             <ApplicationProofBadge responses={app.custom_form_responses} isAr={isAr} />

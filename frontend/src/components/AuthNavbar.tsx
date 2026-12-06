@@ -129,7 +129,7 @@ export function AuthNavbar() {
     >
       <div className="container flex h-16 items-center gap-4">
         {/* Zone 1 — logo (start) */}
-        <Link to="/" className="flex items-center gap-2 press-feedback shrink-0" aria-label="USAM home">
+        <Link to="/" className="flex items-center gap-2 press-feedback shrink-0" aria-label={isAr ? "الصفحة الرئيسية لـ USAM" : "USAM home"}>
           <LogoLockup className="hidden sm:inline-flex" />
           <Logo className="h-7 sm:hidden" />
         </Link>
@@ -290,12 +290,12 @@ export function AuthNavbar() {
           )}
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu" className="h-9 w-9">
+              <Button variant="ghost" size="icon" aria-label={isAr ? "فتح القائمة" : "Open menu"} className="h-9 w-9">
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
             <SheetContent side={isAr ? "left" : "right"} className="w-72 overflow-y-auto">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              <SheetTitle className="sr-only">{isAr ? "التنقل" : "Navigation"}</SheetTitle>
               <div className="flex items-center justify-between mt-2 mb-6">
                 <Logo className="h-7" />
                 {/* The Sheet's slide side flips with the language (left for

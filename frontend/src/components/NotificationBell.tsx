@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Bell } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { formatDistanceToNow } from "date-fns";
 
 export function NotificationBell() {
+  const { t } = useTranslation();
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
   const { lang } = useTheme();
   const isAr = lang === "ar";
@@ -40,17 +42,17 @@ export function NotificationBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 max-h-96 overflow-y-auto">
         <div className="flex items-center justify-between px-3 py-2">
-          <p className="text-sm font-medium">Notifications</p>
+          <p className="text-sm font-medium">{t("bellUi.title")}</p>
           {unreadCount > 0 && (
             <Button variant="ghost" size="sm" className="text-xs h-7" onClick={markAllRead}>
-              Mark all read
+              {t("bellUi.markAll")}
             </Button>
           )}
         </div>
         <DropdownMenuSeparator />
         {notifications.length === 0 ? (
           <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-            No notifications yet
+            {t("bellUi.empty")}
           </div>
         ) : (
           notifications.slice(0, 20).map((n) => (

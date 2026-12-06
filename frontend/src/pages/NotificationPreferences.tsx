@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/services/client';
 import { AppShell } from '@/components/shells/AppShell';
@@ -38,6 +39,7 @@ interface NotificationPreference {
 }
 
 export default function NotificationPreferences() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   
   const [preference, setPreference] = useState<NotificationPreference | null>(null);
@@ -111,15 +113,15 @@ export default function NotificationPreferences() {
     <AppShell>
     <div className="container mx-auto py-8">
       <div className="mb-6">
-        <h1 className="text-heading-1">Notification Preferences</h1>
-        <p className="text-muted-foreground mt-1">Manage how and when you receive notifications</p>
+        <h1 className="text-heading-1">{t("notifPrefs.title")}</h1>
+        <p className="text-muted-foreground mt-1">{t("notifPrefsUi.subtitle")}</p>
       </div>
 
       {showSuccess && (
         <Alert className="mb-4">
           <CheckCircle className="w-4 h-4" />
-          <AlertTitle>Success</AlertTitle>
-          <AlertDescription>Your notification preferences have been saved!</AlertDescription>
+          <AlertTitle>{t("notifPrefsUi.success")}</AlertTitle>
+          <AlertDescription>{t("notifPrefsUi.saved")}</AlertDescription>
         </Alert>
       )}
 
@@ -128,39 +130,39 @@ export default function NotificationPreferences() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center">
-              <Bell className="w-5 h-5 mr-2" />
-              Frequency
+              <Bell className="w-5 h-5 me-2" />
+              {t("notifPrefsUi.frequency")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label className="mb-2 block">Alert Frequency</Label>
+              <Label className="mb-2 block">{t("notifPrefsUi.alertFrequency")}</Label>
               <RadioGroup
                 value={preference?.alert_frequency || 'instant'}
                 onValueChange={(value) => handleUpdate('alert_frequency', value)}
               >
                 <div className="flex items-center space-x-2 mb-2">
                   <RadioGroupItem value="instant" id="instant" />
-                  <Label htmlFor="instant">Instant</Label>
+                  <Label htmlFor="instant">{t("notifPrefsUi.instant")}</Label>
                 </div>
                 <div className="flex items-center space-x-2 mb-2">
                   <RadioGroupItem value="daily" id="daily" />
-                  <Label htmlFor="daily">Daily Digest</Label>
+                  <Label htmlFor="daily">{t("notifPrefsUi.daily")}</Label>
                 </div>
                 <div className="flex items-center space-x-2 mb-2">
                   <RadioGroupItem value="weekly" id="weekly" />
-                  <Label htmlFor="weekly">Weekly Digest</Label>
+                  <Label htmlFor="weekly">{t("notifPrefsUi.weekly")}</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="never" id="never" />
-                  <Label htmlFor="never">Never</Label>
+                  <Label htmlFor="never">{t("notifPrefsUi.never")}</Label>
                 </div>
               </RadioGroup>
             </div>
 
             {preference?.alert_frequency === 'daily' && (
               <div>
-                <Label className="mb-2 block">Digest Time</Label>
+                <Label className="mb-2 block">{t("notifPrefsUi.digestTime")}</Label>
                 <Input
                   type="time"
                   value={preference.email_digest_time || '09:00'}
@@ -175,15 +177,15 @@ export default function NotificationPreferences() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center">
-              <Mail className="w-5 h-5 mr-2" />
-              Channels
+              <Mail className="w-5 h-5 me-2" />
+              {t("notifPrefsUi.channels")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <Label>Email</Label>
-                <p className="text-sm text-muted-foreground">Receive notifications via email</p>
+                <Label>{t("notifPrefsUi.email")}</Label>
+                <p className="text-sm text-muted-foreground">{t("notifPrefsUi.emailDesc")}</p>
               </div>
               <Switch
                 checked={preference?.email_enabled ?? true}
@@ -193,8 +195,8 @@ export default function NotificationPreferences() {
 
             <div className="flex items-center justify-between">
               <div>
-                <Label>In-App</Label>
-                <p className="text-sm text-muted-foreground">Show notifications in the app</p>
+                <Label>{t("notifPrefsUi.inApp")}</Label>
+                <p className="text-sm text-muted-foreground">{t("notifPrefsUi.inAppDesc")}</p>
               </div>
               <Switch
                 checked={preference?.in_app_enabled ?? true}
@@ -204,8 +206,8 @@ export default function NotificationPreferences() {
 
             <div className="flex items-center justify-between">
               <div>
-                <Label>Push</Label>
-                <p className="text-sm text-muted-foreground">Browser push notifications</p>
+                <Label>{t("notifPrefsUi.push")}</Label>
+                <p className="text-sm text-muted-foreground">{t("notifPrefsUi.pushDesc")}</p>
               </div>
               <Switch
                 checked={preference?.push_enabled ?? true}
@@ -219,15 +221,15 @@ export default function NotificationPreferences() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center">
-              <Smartphone className="w-5 h-5 mr-2" />
-              Quiet Hours
+              <Smartphone className="w-5 h-5 me-2" />
+              {t("notifPrefsUi.quietHours")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <Label>Enable Quiet Hours</Label>
-                <p className="text-sm text-muted-foreground">Silence notifications during sleep hours</p>
+                <Label>{t("notifPrefsUi.enableQuiet")}</Label>
+                <p className="text-sm text-muted-foreground">{t("notifPrefsUi.quietDesc")}</p>
               </div>
               <Switch
                 checked={preference?.quiet_hours_enabled ?? false}
@@ -238,7 +240,7 @@ export default function NotificationPreferences() {
             {preference?.quiet_hours_enabled && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="mb-2 block">Start Time</Label>
+                  <Label className="mb-2 block">{t("notifPrefsUi.startTime")}</Label>
                   <Input
                     type="time"
                     value={preference.quiet_hours_start || '22:00'}
@@ -246,7 +248,7 @@ export default function NotificationPreferences() {
                   />
                 </div>
                 <div>
-                  <Label className="mb-2 block">End Time</Label>
+                  <Label className="mb-2 block">{t("notifPrefsUi.endTime")}</Label>
                   <Input
                     type="time"
                     value={preference.quiet_hours_end || '07:00'}
@@ -262,66 +264,66 @@ export default function NotificationPreferences() {
       {/* Notification Types */}
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>Notification Types</CardTitle>
+          <CardTitle>{t("notifPrefsUi.types")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <NotificationType
-            label="Job Matches"
-            description="Get notified when new jobs match your profile"
+            label={t("notifPrefsUi.type0Label")}
+            description={t("notifPrefsUi.type0Desc")}
             checked={preference?.notify_job_matches ?? true}
             onChange={(checked) => handleUpdate('notify_job_matches', checked)}
           />
           <NotificationType
-            label="New Jobs"
-            description="Get notified about new job postings"
+            label={t("notifPrefsUi.type1Label")}
+            description={t("notifPrefsUi.type1Desc")}
             checked={preference?.notify_new_jobs ?? true}
             onChange={(checked) => handleUpdate('notify_new_jobs', checked)}
           />
           <NotificationType
-            label="Interview Invites"
-            description="Get notified about interview invitations"
+            label={t("notifPrefsUi.type2Label")}
+            description={t("notifPrefsUi.type2Desc")}
             checked={preference?.notify_interview_invites ?? true}
             onChange={(checked) => handleUpdate('notify_interview_invites', checked)}
           />
           <NotificationType
-            label="Interview Reminders"
-            description="Get reminders before scheduled interviews"
+            label={t("notifPrefsUi.type3Label")}
+            description={t("notifPrefsUi.type3Desc")}
             checked={preference?.notify_interview_reminders ?? true}
             onChange={(checked) => handleUpdate('notify_interview_reminders', checked)}
           />
           <NotificationType
-            label="Profile Views"
-            description="Get notified when employers view your profile"
+            label={t("notifPrefsUi.type4Label")}
+            description={t("notifPrefsUi.type4Desc")}
             checked={preference?.notify_profile_views ?? true}
             onChange={(checked) => handleUpdate('notify_profile_views', checked)}
           />
           <NotificationType
-            label="Message Responses"
-            description="Get notified about new messages"
+            label={t("notifPrefsUi.type5Label")}
+            description={t("notifPrefsUi.type5Desc")}
             checked={preference?.notify_message_responses ?? true}
             onChange={(checked) => handleUpdate('notify_message_responses', checked)}
           />
           <NotificationType
-            label="Application Updates"
-            description="Get updates on your job applications"
+            label={t("notifPrefsUi.type6Label")}
+            description={t("notifPrefsUi.type6Desc")}
             checked={preference?.notify_application_updates ?? true}
             onChange={(checked) => handleUpdate('notify_application_updates', checked)}
           />
           <NotificationType
-            label="Skill Badges"
-            description="Get notified when you earn skill badges"
+            label={t("notifPrefsUi.type7Label")}
+            description={t("notifPrefsUi.type7Desc")}
             checked={preference?.notify_skill_badges ?? true}
             onChange={(checked) => handleUpdate('notify_skill_badges', checked)}
           />
           <NotificationType
-            label="Score Improvements"
-            description="Get notified about career score improvements"
+            label={t("notifPrefsUi.type8Label")}
+            description={t("notifPrefsUi.type8Desc")}
             checked={preference?.notify_score_improvements ?? true}
             onChange={(checked) => handleUpdate('notify_score_improvements', checked)}
           />
           <NotificationType
-            label="Weekly Digest"
-            description="Get a weekly summary of your activity"
+            label={t("notifPrefsUi.type9Label")}
+            description={t("notifPrefsUi.type9Desc")}
             checked={preference?.notify_weekly_digest ?? true}
             onChange={(checked) => handleUpdate('notify_weekly_digest', checked)}
           />
@@ -332,11 +334,11 @@ export default function NotificationPreferences() {
       <div className="mt-6 flex justify-end">
         <Button onClick={handleSaveAll} disabled={saving || updatePreferenceMutation.isPending}>
           {saving || updatePreferenceMutation.isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin mr-2" />
+            <Loader2 className="w-4 h-4 animate-spin me-2" />
           ) : (
-            <Save className="w-4 h-4 mr-2" />
+            <Save className="w-4 h-4 me-2" />
           )}
-          Save Preferences
+          {t("notifPrefsUi.savePrefs")}
         </Button>
       </div>
     </div>
