@@ -73,7 +73,7 @@ from apps.core.role_views import (
 )
 
 from apps.core.admin_api_companies import (
-    AdminCompanyReactivateView, AdminCompanySuspendView, AdminCompanyVerificationDecisionView,
+    AdminCompanyOverviewView, AdminCompanyReactivateView, AdminCompanySuspendView, AdminCompanyVerificationDecisionView,
     AdminCompanyVerificationListView,
 )
 from apps.core.admin_api_candidates import (
@@ -87,6 +87,7 @@ urlpatterns = [
     path("company-verifications/<int:profile_id>/decision/", AdminCompanyVerificationDecisionView.as_view(),
          name="admin-company-verification-decision"),
     path("companies/<uuid:uuid>/suspend/", AdminCompanySuspendView.as_view(), name="admin-company-suspend"),
+    path("companies/<uuid:uuid>/overview/", AdminCompanyOverviewView.as_view(), name="admin-company-overview"),
     path("companies/<uuid:uuid>/reactivate/", AdminCompanyReactivateView.as_view(), name="admin-company-reactivate"),
     # Spec 04 candidate administration
     path("candidates/drop-offs/", AdminCandidateDropOffsView.as_view(), name="admin-candidate-dropoffs"),
