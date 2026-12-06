@@ -190,3 +190,129 @@ test.describe("Arabic / RTL — real browser rendering", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl", { timeout: 10_000 });
   });
 });
+
+// ---------------------------------------------------------------------------
+// P07 UX/RTL pass: the pages changed in ecareer/p07-ux-rtl.
+//
+// These run in CI only (a real browser and a live backend are required; the
+// authoring sandbox has neither). Locally they are skipped unless CI is set.
+// ---------------------------------------------------------------------------
+const P07_CI_ONLY = !process.env.CI;
+
+const P07_PUBLIC_PAGES = ["/about", "/contact", "/features", "/legal"];
+const P07_AUTH_PAGES = [
+  "/app/dashboard",
+  "/app/resume",
+  "/app/saved",
+  "/app/applications",
+  "/app/notifications",
+  "/app/notification-preferences",
+  "/app/alerts",
+  "/app/privacy-center",
+  "/app/employer/register",
+];
+
+type P07Page = import("@playwright/test").Page;
+
+async function p07Dismiss(page: P07Page) {
+  const acceptAll = page.getByRole("button", { name: /accept all|قبول الكل/i });
+  if (await acceptAll.isVisible().catch(() => false)) await acceptAll.click();
+}
+
+async function p07NoHorizontalScroll(page: P07Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
+
+async function p07SignUp(page: P07Page) {
+  const email = `e2e-p07-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`;
+  await page.goto("/login");
+  await p07Dismiss(page);
+  await page.getByRole("button", { name: /sign up/i }).click();
+  await page.getByLabel(/first name/i).fill("E2E");
+  await page.getByLabel(/last name/i).fill("Candidate");
+  await page.getByPlaceholder(/you@example\.com/i).fill(email);
+  await page.getByLabel(/^password$/i).fill("E2ETestPass!2345");
+  await page.getByRole("checkbox").first().check();
+  await page.getByRole("button", { name: /create account/i }).click();
+  await expect(page).not.toHaveURL(/\/login$/, { timeout: 10_000 });
+}
+
+test.describe("P07 - 375px: no horizontal scroll", () => {
+  test.skip(P07_CI_ONLY, "CI only: needs a browser and backend");
+
+  for (const path of P07_PUBLIC_PAGES) {
+    for (const lang of ["en", "ar"]) {
+      test(`${path} (${lang})`, async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 812 });
+        await page.addInitScript((l) => window.localStorage.setItem("usam-lang", l), lang);
+        await page.goto(path);
+        await p07Dismiss(page);
+        await expect(page.locator("html")).toHaveAttribute("lang", lang, { timeout: 10_000 });
+        await p07NoHorizontalScroll(page);
+      });
+    }
+  }
+
+  test("signed-in pages (ar)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => window.localStorage.setItem("usam-lang", "ar"));
+    await p07SignUp(page);
+    for (const path of P07_AUTH_PAGES) {
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl", { timeout: 10_000 });
+      await p07NoHorizontalScroll(page);
+    }
+  });
+
+  test("ResumeBuilder shows edit / preview / templates tabs below md", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => window.localStorage.setItem("usam-lang", "ar"));
+    await p07SignUp(page);
+    await page.goto("/app/resume");
+    await expect(page.getByRole("tab", { name: "تحرير" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("tab", { name: "معاينة" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "القوالب" })).toBeVisible();
+    await p07NoHorizontalScroll(page);
+  });
+});
+
+test.describe("P07 - Arabic sets dir=rtl", () => {
+  test.skip(P07_CI_ONLY, "CI only: needs a browser and backend");
+
+  for (const path of P07_PUBLIC_PAGES) {
+    test(`${path}`, async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem("usam-lang", "ar"));
+      await page.goto(path);
+      await p07Dismiss(page);
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl", { timeout: 10_000 });
+      await expect(page.getByRole("heading").first()).toContainText(/[\u0600-\u06FF]/);
+    });
+  }
+});
+
+test.describe("P07 - dark / light via the theme class", () => {
+  test.skip(P07_CI_ONLY, "CI only: needs a browser and backend");
+
+  for (const path of P07_PUBLIC_PAGES) {
+    test(`${path} toggles the dark class`, async ({ page }) => {
+      // Seed once: the init script re-runs on reload and must not override the switch to light.
+      await page.addInitScript(() => {
+        if (!window.localStorage.getItem("usam-theme")) window.localStorage.setItem("usam-theme", "dark");
+      });
+      await page.goto(path);
+      await p07Dismiss(page);
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+      const dark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+      await page.evaluate(() => window.localStorage.setItem("usam-theme", "light"));
+      await page.reload();
+      await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+      const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      expect(light).not.toEqual(dark);
+    });
+  }
+});
