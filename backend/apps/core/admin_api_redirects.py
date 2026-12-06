@@ -121,5 +121,9 @@ class PublicRedirectsView(APIView):
     def get(self, request):
         if not is_enabled(rd.FLAG, default=False):
             return _ok({"redirects": []})
-        rows = Redirect.objects.filter(is_active=True).values("source", "target", "status_code")[:1000]
-        return _ok({"redirects": list(rows)})
+        rows = Redirect.objects.filter(is_active=True)
+        path = request.query_params.get("path")
+        if path is not None:  # lookup for one visited path; trailing slash and query are ignored
+            wanted = (path.split("?", 1)[0].split("#", 1)[0].rstrip("/") or "/")[:200]
+            rows = rows.filter(source=wanted)
+        return _ok({"redirects": list(rows.values("source", "target", "status_code")[:1000])})

@@ -79,6 +79,15 @@ def test_duplicate_source_conflicts(flag_on, admin):
     assert _make(admin, target="/other").status_code == 409
 
 
+def test_public_path_lookup_returns_only_the_match(flag_on, admin):
+    Redirect.objects.create(source="/old", target="/jobs", status_code=301)
+    Redirect.objects.create(source="/other", target="/companies")
+    c = APIClient()
+    assert [r["target"] for r in c.get(PUBLIC + "?path=/old/").json()["data"]["redirects"]] == ["/jobs"]
+    assert c.get(PUBLIC + "?path=/old%3Futm=1").json()["data"]["redirects"][0]["source"] == "/old"
+    assert c.get(PUBLIC + "?path=/missing").json()["data"]["redirects"] == []
+
+
 def test_public_lists_only_active(flag_on, admin):
     Redirect.objects.create(source="/on", target="/jobs", status_code=301)
     Redirect.objects.create(source="/off", target="/jobs", is_active=False)
