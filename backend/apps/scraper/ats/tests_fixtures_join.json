@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "id": 7001,
+      "idParam": "7001-qa-engineer",
+      "title": "QA Engineer",
+      "createdAt": "2026-11-21T08:00:00Z",
+      "workplaceType": "ONSITE",
+      "city": {"cityName": "Alexandria", "countryName": "Egypt"}
+    },
+    {
+      "id": 7002,
+      "idParam": "7002-devops-engineer",
+      "title": "DevOps Engineer",
+      "createdAt": "2026-11-22T08:00:00Z",
+      "workplaceType": "REMOTE",
+      "city": {"cityName": "Berlin", "countryName": "Germany"}
+    },
+    {
+      "id": 7003,
+      "title": "No Param Job"
+    }
+  ]
+}
