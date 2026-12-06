@@ -177,12 +177,13 @@ export async function fetchSimilarJobs(slug: string): Promise<Job[]> {
 export async function logApplyClick(
   slug: string,
   channel: "external" | "assisted" = "external",
+  cvId?: string,
 ): Promise<{ source_url: string | null; click_id?: number | null }> {
   // source_url is the verified employer URL, or null when there is none (O19-8.2).
   // Sent with the sign-in when there is one, so the server can ask later "Did you finish applying?" (spec 06).
   return apiRequest<{ source_url: string | null; click_id?: number | null }>(`/jobs/${slug}/apply/`, {
     method: "POST",
-    body: { channel },
+    body: cvId ? { channel, cv_id: cvId } : { channel },
   });
 }
 

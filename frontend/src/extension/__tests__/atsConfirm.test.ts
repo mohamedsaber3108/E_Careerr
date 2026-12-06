@@ -70,4 +70,16 @@ describe("ATS confirmation detection (spec 06 req 3.4)", () => {
     }
     expect(manifest.permissions).toEqual(["storage", "activeTab"]);
   });
+
+  it("marks the E-Career site when the extension is installed, reading nothing from the page", () => {
+    const site = manifest0().content_scripts.find((c: { js: string[] }) => c.js.includes("content-site.js"));
+    expect(site.matches).toEqual(["https://jobs.usamif.com/*"]);
+    delete document.documentElement.dataset.ecareerExtension;
+    req(path.join(extDir, "content-site.js"));
+    expect(document.documentElement.dataset.ecareerExtension).toBe("1");
+  });
 });
+
+function manifest0() {
+  return JSON.parse(readFileSync(path.join(extDir, "manifest.json"), "utf8"));
+}

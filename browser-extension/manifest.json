@@ -79,6 +79,11 @@
       ],
       "js": ["ats-confirm.js", "content-confirm.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://jobs.usamif.com/*"],
+      "js": ["content-site.js"],
+      "run_at": "document_start"
     }
   ],
   "icons": {
