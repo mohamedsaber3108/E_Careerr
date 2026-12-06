@@ -17,6 +17,7 @@ from apps.jobs.serializers import (
 from apps.jobs.filters import JobFilter
 from apps.payments.entitlements import RequiresFeatureFor
 from rest_framework.throttling import UserRateThrottle
+from django.core.exceptions import ValidationError
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.pagination import StandardPagination
@@ -671,24 +672,16 @@ class JobApplyView(APIView):
                 {"success": False, "data": None, "message": "Job not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        # Emit JOB_APPLIED event
-        try:
-            emit(
-                event_type=JOB_APPLIED,
-                category="job",
-                user=request.user if request.user.is_authenticated else None,
-                target_type="job",
-                target_id=str(job.id),
-                data={"source": "job_apply_view"},
-                request=request,
-            )
-        except Exception:
-            pass
-        # Increment denormalized counter
-        try:
-            Job.objects.filter(pk=job.pk).update(click_count=job.click_count + 1)
-        except Exception:
-            pass
+        # Spec 06 req 3.2: the CV the user picked in the Apply review step (their own Resume only).
+        cv_id = None
+        raw_cv = request.data.get("cv_id")
+        if raw_cv and request.user.is_authenticated:
+            from apps.resume.models import Resume
+
+            try:
+                cv_id = str(Resume.objects.filter(uuid=raw_cv, user=request.user).values_list("uuid", flat=True).first() or "") or None
+            except (ValueError, TypeError, ValidationError):
+                cv_id = None
         # Spec 06 task 6: remember the click of a signed-in user and ask 2 hours later if they finished.
         click_id = None
         if job.can_apply_direct:
@@ -699,6 +692,24 @@ class JobApplyView(APIView):
                 click_id = click.pk if click else None
             except Exception:
                 click_id = None
+        # Emit JOB_APPLIED event (carries the click id and the chosen CV id)
+        try:
+            emit(
+                event_type=JOB_APPLIED,
+                category="job",
+                user=request.user if request.user.is_authenticated else None,
+                target_type="job",
+                target_id=str(job.id),
+                data={"source": "job_apply_view", "click_id": click_id, "cv_id": cv_id},
+                request=request,
+            )
+        except Exception:
+            pass
+        # Increment denormalized counter
+        try:
+            Job.objects.filter(pk=job.pk).update(click_count=job.click_count + 1)
+        except Exception:
+            pass
         payload = {
             # O19-8.2: the verified employer URL when there is one;
             # otherwise no apply URL at all (never an unverified link).
@@ -707,6 +718,7 @@ class JobApplyView(APIView):
         }
         if click_id is not None:
             payload["click_id"] = click_id  # only for a signed-in, tracked click
+            payload["cv_id"] = cv_id
         return Response(
             {
                 "success": True,
