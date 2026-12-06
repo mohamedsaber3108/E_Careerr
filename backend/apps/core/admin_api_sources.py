@@ -11,6 +11,7 @@ reused here, not copied. Stop all flips the global `scraping` switch that every 
 """
 from __future__ import annotations
 
+from abc import abstractmethod
 import logging
 from urllib.parse import urlsplit
 
@@ -276,7 +277,8 @@ class _Transition(APIView):
     permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
     action = ""
 
-    def apply(self, s):  # returns an error Response or None
+    @abstractmethod
+    def apply(self, s):  # returns an error Response or None; every subclass defines it
         raise NotImplementedError
 
     def post(self, request, source_uuid):

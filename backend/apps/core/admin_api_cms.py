@@ -10,6 +10,7 @@ AI-created drafts (ai_generated) cannot be published until a person approves the
 """
 from __future__ import annotations
 
+from abc import abstractmethod
 from django.db import IntegrityError, transaction
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
@@ -154,7 +155,8 @@ class VersionCreateView(APIView):
 class _VersionAction(APIView):
     action = ""
 
-    def run(self, request, version, body):  # returns the changed version
+    @abstractmethod
+    def run(self, request, version, body):  # returns the changed version; every subclass defines it
         raise NotImplementedError
 
     def post(self, request, block_uuid, number):

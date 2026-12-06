@@ -6,7 +6,8 @@ Read-only tooling used by ``tests_go_live_*.py``. It never runs in a request pat
 - ``live_api_routes``, ``frontend_routes``, ``beat_tasks`` list what the code really exposes.
 - ``catalogue_keys`` returns the feature catalogue keys when the catalogue exists on this
   branch (``apps.payments`` ``Feature`` model, or ``pricing_catalog.yaml``), else ``None``.
-- ``scan_backend_stubs`` and ``scan_frontend_stubs`` find stubs on production paths.
+- ``scan_backend_stubs`` and ``scan_frontend_stubs`` find stubs on production paths; ``BLOCKED_STUBS``
+  lists the known owner-blocked ones, which the backend gate allows.
 """
 from __future__ import annotations
 
@@ -240,7 +241,47 @@ def _abstract_method_ranges(tree: ast.AST) -> set[int]:
     return lines
 
 
+# Known stubs that wait on an owner input. They are NOT live: the code path cannot be reached in production
+# (see each reason). The gate passes with these listed and fails on any other hit. Keyed by
+# (path, kind, text that must appear on the line), so a moved line still matches and a new stub does not.
+# Every entry names the exact owner item that unblocks it; tests check each entry still matches a real hit.
+BLOCKED_STUBS: dict[tuple[str, str, str], str] = {
+    ("backend/apps/payments/providers/alexbank_provider.py", "not-implemented", "raise AlexBankNotImplemented("):
+        "BLOCKED on owner: Bank of Alexandria API documents (request/response, signing, 3-D Secure, webhook and "
+        "settlement spec) placed in docs/payments/gateway/, plus merchant credentials in AWS Secrets Manager. "
+        "Unreachable: providers.base.BLOCKED_PROVIDERS refuses 'alexbank' at checkout and PAYMENTS_ENABLED is off.",
+    ("backend/apps/payments/providers/alexbank_provider.py", "mock-class", "class AlexBankMockProvider("):
+        "Test-only double. get_provider('alexbank_mock') raises when DEBUG is off and "
+        "startup_checks.assert_no_mock_providers_in_production rejects ALEXBANK_ALLOW_MOCK. Owner item: none; "
+        "moves to a tests-only module when the live AlexBank adapter lands (same bank documents as above).",
+}
+
+
+def _blocked_reason(hit: "Hit") -> str:
+    for (path, kind, needle), reason in BLOCKED_STUBS.items():
+        if hit.path == path and hit.kind == kind and needle in hit.text:
+            return reason
+    return ""
+
+
+def blocked_stub_hits() -> list[tuple["Hit", str]]:
+    """Hits allowed by BLOCKED_STUBS, with their owner item."""
+    return [(h, r) for h in _raw_backend_stubs() if (r := _blocked_reason(h))]
+
+
+def unused_blocked_stubs() -> list[tuple[str, str, str]]:
+    """BLOCKED_STUBS keys that no longer match any hit (stale entries must be removed)."""
+    raw = _raw_backend_stubs()
+    return [k for k in BLOCKED_STUBS
+            if not any(h.path == k[0] and h.kind == k[1] and k[2] in h.text for h in raw)]
+
+
 def scan_backend_stubs() -> list[Hit]:
+    """Every stub on a production path that is NOT listed in BLOCKED_STUBS."""
+    return [h for h in _raw_backend_stubs() if not _blocked_reason(h)]
+
+
+def _raw_backend_stubs() -> list[Hit]:
     hits: list[Hit] = []
     for path in backend_production_files():
         rel = str(path.relative_to(REPO_ROOT))
@@ -296,11 +337,18 @@ def frontend_production_files() -> list[Path]:
     return out
 
 
+# A source comment talking about a marker is not user-facing text. Only whole comment lines are skipped
+# (``//``, ``/*``, `` * ``); a marker in a string or JSX on the same line as code is still flagged.
+_COMMENT_LINE = re.compile(r"^\s*(//|/\*|\*(?!\w))")
+
+
 def scan_frontend_stubs() -> list[Hit]:
     hits: list[Hit] = []
     for path in frontend_production_files():
         rel = str(path.relative_to(REPO_ROOT))
         for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if path.suffix != ".json" and _COMMENT_LINE.match(line):
+                continue
             if FRONTEND_MARKER.search(line):
                 hits.append(Hit("frontend-marker", rel, i, line))
     return hits

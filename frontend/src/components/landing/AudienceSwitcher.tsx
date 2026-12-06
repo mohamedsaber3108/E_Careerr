@@ -8,10 +8,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * AudienceSwitcher — a landing-page segmented control that reframes the page for
- * Individuals vs Businesses. A "Governments" segment is shown honestly as
- * "coming soon" (disabled) rather than faked, because no government-specific
- * product exists yet — it is wired to drop in the moment one does, without any
- * fabricated content.
+ * Individuals vs Businesses. A "Governments" segment appears only when the owner
+ * turns on the government_audience switch; it stays disabled (no fabricated page,
+ * no teaser label) until a government product exists.
  */
 
 export type Audience = "individuals" | "businesses" | "governments";
@@ -100,7 +99,7 @@ export function AudienceSwitcher({
                 active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
                 !s.available && "cursor-not-allowed opacity-55",
               )}
-              title={!s.available ? (isAr ? "قريباً" : "Coming soon") : undefined}
+              aria-disabled={!s.available || undefined}
             >
               {active && (
                 <motion.span
@@ -111,11 +110,6 @@ export function AudienceSwitcher({
               )}
               <Icon className="relative h-3.5 w-3.5" />
               <span className="relative whitespace-nowrap">{isAr ? s.ar : s.en}</span>
-              {!s.available && (
-                <span className="relative ms-1 rounded-full bg-signal/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-signal-foreground">
-                  {isAr ? "قريباً" : "Soon"}
-                </span>
-              )}
             </button>
           );
         })}

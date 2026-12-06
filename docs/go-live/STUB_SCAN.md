@@ -39,3 +39,20 @@ The `placeholder="..."` attribute of form inputs is normal UI and is not flagged
 
 - Fake or hard-coded data returns need the feature-by-feature sweep.
 - Only `frontend/src` is scanned. The scan does not decide whether a hit sits on a routed page; all four above are on the public landing page.
+
+## Final gate prep (P09, 2026-12-06)
+
+Run `pytest backend/apps/core/tests_go_live_no_stubs.py --runxfail`: both gate tests pass. The xfail marks are
+left in place; the owner removes them at the gate.
+
+| Hit | Class | Result |
+|---|---|---|
+| `backend/apps/core/admin_api_cms.py` `_VersionAction.run` | template-method base | marked `@abstractmethod`; every subclass defines `run` |
+| `backend/apps/core/admin_api_sources.py` `_Transition.apply` (backend row 1 above) | template-method base | marked `@abstractmethod`; every subclass defines `apply` |
+| `alexbank_provider.py` four `raise AlexBankNotImplemented` (rows 2 to 5) | BLOCKED | listed in `go_live.BLOCKED_STUBS` with the owner item (bank API documents and credentials) |
+| `alexbank_provider.py` `class AlexBankMockProvider` (row 6) | BLOCKED, test-only | listed in `go_live.BLOCKED_STUBS`; cannot be selected with `DEBUG` off |
+| Frontend rows 1, 3, 4 ("Soon", "Coming soon") | real, on the landing page | removed: the Government tile and segment show only when the owner turns on `government_audience`, without a teaser label |
+| Frontend row 2 (comment) | false positive | comment reworded; the scanner now skips whole comment lines only (strings and JSX are still scanned) |
+
+`tests_go_live_blocked_stubs.py` checks that every `BLOCKED_STUBS` entry names its owner item and still matches a
+real hit, and that the list does not hide a new stub.
