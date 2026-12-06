@@ -49,7 +49,6 @@ def test_no_stubs_in_backend_production_code():
     assert not hits, _render(hits)
 
 
-@pytest.mark.xfail(strict=False, reason="Go-live gate: owner switches to strict at the gate (spec 10 task 3)")
 def test_no_stubs_in_frontend_production_code():
     hits = go_live.scan_frontend_stubs()
     assert not hits, _render(hits)
