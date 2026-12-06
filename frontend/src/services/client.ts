@@ -72,6 +72,12 @@ interface RequestOptions {
   formData?: FormData;
   auth?: boolean; // default true
   params?: Record<string, string | number | boolean | undefined>;
+  /** authFetch only: use `path` exactly as given (full URL or site-relative), no API base. */
+  absoluteUrl?: boolean;
+  /** authFetch only: extra request headers and a raw body (string/FormData) sent untouched. */
+  headers?: Record<string, string>;
+  rawBody?: BodyInit;
+  signal?: AbortSignal;
 }
 
 let isRefreshing = false;
@@ -147,10 +153,10 @@ async function fetchWithAuth(
   path: string,
   options: RequestOptions
 ): Promise<Response> {
-  const { method = "GET", body, formData, auth = true, params } = options;
+  const { method = "GET", body, formData, auth = true, params, absoluteUrl, headers: extra, rawBody, signal } = options;
 
   const makeRequest = async (token: string | null): Promise<Response> => {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...(extra ?? {}) };
     const cookies = isCookieMode();
     if (token && !cookies) headers["Authorization"] = `Bearer ${token}`;
     if (body && !formData) headers["Content-Type"] = "application/json";
@@ -160,10 +166,11 @@ async function fetchWithAuth(
       if (csrf) headers["X-CSRFToken"] = csrf;
     }
 
-    return fetch(buildUrl(path, params), {
+    return fetch(absoluteUrl ? path : buildUrl(path, params), {
       method,
       headers,
-      body: formData ?? (body ? JSON.stringify(body) : undefined),
+      signal,
+      body: rawBody ?? formData ?? (body ? JSON.stringify(body) : undefined),
       ...(cookies ? { credentials: "include" as const } : {}),
     });
   };
@@ -210,6 +217,26 @@ async function fetchWithAuth(
   }
 
   return res;
+}
+
+/**
+ * Raw `fetch` with the shared auth rules (Bearer in header mode; cookies + CSRF header on unsafe methods in
+ * cookie mode; single-flight 401 refresh). Returns the untouched Response, so callers that parse their own
+ * body or read a stream (`res.body.getReader()`) keep working. `url` is used as given.
+ */
+export function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const method = ((init.method ?? "GET").toUpperCase() as Method);
+  const headers: Record<string, string> = {};
+  new Headers(init.headers).forEach((v, k) => {
+    headers[k] = v;
+  });
+  return fetchWithAuth(url, {
+    method,
+    headers,
+    rawBody: (init.body ?? undefined) as BodyInit | undefined,
+    signal: init.signal ?? undefined,
+    absoluteUrl: true,
+  });
 }
 
 async function readErrorCode(res: Response): Promise<string | null> {
