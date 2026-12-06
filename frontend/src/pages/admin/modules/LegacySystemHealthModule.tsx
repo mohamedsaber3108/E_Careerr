@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { Loader2, Activity } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest } from "@/services/client";
+import { useIsAr } from "./common";
 
 export default function SystemHealthTab() {
+  const isAr = useIsAr();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -21,7 +23,7 @@ export default function SystemHealthTab() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Activity className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">System Health</h2>
+        <h2 className="text-heading-3">{isAr ? "صحة النظام" : "System Health"}</h2>
       </div>
       {data ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -37,7 +39,7 @@ export default function SystemHealthTab() {
       ) : (
         <Card><CardContent className="p-8 text-center">
           <Activity className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-          <p className="text-body text-muted-foreground">{error ? "Unable to load system health data" : "No data available"}</p>
+          <p className="text-body text-muted-foreground">{error ? (isAr ? "تعذّر تحميل بيانات صحة النظام" : "Unable to load system health data") : (isAr ? "لا توجد بيانات" : "No data available")}</p>
         </CardContent></Card>
       )}
     </div>

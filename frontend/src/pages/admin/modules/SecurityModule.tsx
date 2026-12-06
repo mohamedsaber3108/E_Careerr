@@ -5,10 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { fetchActivityLogs } from "@/hooks/use-admin-stats";
 import { apiRequest } from "@/services/client";
 import { formatDistanceToNow } from "date-fns";
+import { ar as arLocale } from "date-fns/locale";
+import { useIsAr } from "./common";
 
 export function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoading: boolean }) {
   const [gdprData, setGdprData] = useState<any>(null);
   const [gdprLoading, setGdprLoading] = useState(true);
+  const isAr = useIsAr();
 
   useEffect(() => {
     apiRequest<any>("/admin-api/gdpr/dashboard/")
@@ -21,7 +24,7 @@ export function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoadi
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Lock className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Security & Compliance</h2>
+        <h2 className="text-heading-3">{isAr ? "الأمان والامتثال" : "Security & Compliance"}</h2>
       </div>
 
       {/* GDPR Dashboard */}
@@ -40,13 +43,13 @@ export function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoadi
         </div>
       ) : (
         <Card><CardContent className="p-5 text-center">
-          <p className="text-caption text-muted-foreground">GDPR dashboard data unavailable</p>
+          <p className="text-caption text-muted-foreground">{isAr ? "بيانات لوحة GDPR غير متاحة" : "GDPR dashboard data unavailable"}</p>
         </CardContent></Card>
       )}
 
       {/* Activity Logs (moved from old logs tab) */}
       <div className="space-y-4">
-        <h3 className="text-body font-medium">Activity Logs</h3>
+        <h3 className="text-body font-medium">{isAr ? "سجلات النشاط" : "Activity Logs"}</h3>
         {logsLoading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -55,7 +58,7 @@ export function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoadi
           <Card>
             <CardContent className="p-8 text-center">
               <ScrollText className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-body text-muted-foreground">No activity logs recorded yet</p>
+              <p className="text-body text-muted-foreground">{isAr ? "لا توجد سجلات نشاط بعد" : "No activity logs recorded yet"}</p>
             </CardContent>
           </Card>
         ) : (
@@ -64,10 +67,10 @@ export function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoadi
               <table className="w-full text-caption">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-start p-3 font-medium">Action</th>
-                    <th className="text-start p-3 font-medium">Entity</th>
-                    <th className="text-start p-3 font-medium">Details</th>
-                    <th className="text-start p-3 font-medium">When</th>
+                    <th className="text-start p-3 font-medium">{isAr ? "الإجراء" : "Action"}</th>
+                    <th className="text-start p-3 font-medium">{isAr ? "الكيان" : "Entity"}</th>
+                    <th className="text-start p-3 font-medium">{isAr ? "التفاصيل" : "Details"}</th>
+                    <th className="text-start p-3 font-medium">{isAr ? "الوقت" : "When"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -83,7 +86,7 @@ export function GdprDashboardTab({ logs, logsLoading }: { logs: any[]; logsLoadi
                         {log.details ? JSON.stringify(log.details).slice(0, 80) : "—"}
                       </td>
                       <td className="p-3 text-muted-foreground whitespace-nowrap">
-                        {formatDistanceToNow(new Date(log.created_at), { addSuffix: true })}
+                        {formatDistanceToNow(new Date(log.created_at), { addSuffix: true, locale: isAr ? arLocale : undefined })}
                       </td>
                     </tr>
                   ))}

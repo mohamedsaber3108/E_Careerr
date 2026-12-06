@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { Loader2, Globe } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest } from "@/services/client";
+import { useIsAr } from "./common";
 
 export default function ScrapingDashboardTab() {
+  const isAr = useIsAr();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -21,7 +23,7 @@ export default function ScrapingDashboardTab() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Globe className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Scraping Dashboard</h2>
+        <h2 className="text-heading-3">{isAr ? "لوحة الجمع" : "Scraping Dashboard"}</h2>
       </div>
       {data ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -37,7 +39,7 @@ export default function ScrapingDashboardTab() {
       ) : (
         <Card><CardContent className="p-8 text-center">
           <Globe className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-          <p className="text-body text-muted-foreground">{error ? "Unable to load scraper data" : "No scraping data available"}</p>
+          <p className="text-body text-muted-foreground">{error ? (isAr ? "تعذّر تحميل بيانات الجمع" : "Unable to load scraper data") : (isAr ? "لا توجد بيانات جمع" : "No scraping data available")}</p>
         </CardContent></Card>
       )}
     </div>
