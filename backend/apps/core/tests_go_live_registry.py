@@ -111,9 +111,15 @@ def test_pending_rule_is_written_to_the_inventory_only_once_the_surface_is_live(
     def listed(new):
         return {e["key"]: e for e in go_live.all_entries(new)}["billing_checkout"]["beat"]
 
+    from apps.core import go_live_rules
+
+    # reconcile_daily is live since P09, so a made-up pending task stands in for an unmerged branch.
+    pending = "apps.payments.tasks.pending_example"
+    monkeypatch.setitem(go_live_rules.PENDING_RULES, "beat",
+                        go_live_rules.PENDING_RULES.get("beat", []) + [(pending, "billing_checkout")])
     new, _ = cmd.build_inventory(inv)
-    assert "apps.payments.tasks.reconcile_daily" not in listed(new)  # not in this branch's code yet
+    assert pending not in listed(new)  # not in the code yet
     real = go_live.beat_tasks()
-    monkeypatch.setattr(go_live, "beat_tasks", lambda: real + ["apps.payments.tasks.reconcile_daily"])
+    monkeypatch.setattr(go_live, "beat_tasks", lambda: real + [pending])
     new, _ = cmd.build_inventory(inv)
-    assert "apps.payments.tasks.reconcile_daily" in listed(new)
+    assert pending in listed(new)

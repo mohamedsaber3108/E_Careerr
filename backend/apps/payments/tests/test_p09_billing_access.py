@@ -6,13 +6,14 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AdminRoleAssignment
 from apps.payments import services
-from apps.payments.models import Package, Payment
+from apps.payments.models import Package, Payment, PricingSetting
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
 
 
 def _paid(email):
+    PricingSetting.objects.filter(key="vat").delete()  # payments 0009 seeds VAT; these totals are VAT-free
     user = User.objects.create_user(email=email, password="x")
     pkg = Package.objects.create(name="Pro", slug=f"pro-{email}", price_amount=10000)
     order = services.create_order(user=user, package=pkg)

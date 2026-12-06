@@ -1,6 +1,7 @@
 """P09: daily picks gate. Inert while entitlements_enforced is OFF."""
 import pytest
 
+from apps.core.models import FeatureFlag
 from apps.payments.models import PlanFeature
 from apps.payments.tests.gating_support import refused, seed_catalogue, switch
 
@@ -12,6 +13,8 @@ URL = "/api/v1/career/recommendations/"
 @pytest.fixture
 def world(user):
     seed_catalogue()
+    # core 0019 seeds the daily_picks switch OFF (the picks job); this file tests the plan gate behind it.
+    FeatureFlag.objects.filter(key="daily_picks").update(is_enabled=True)
     return user
 
 

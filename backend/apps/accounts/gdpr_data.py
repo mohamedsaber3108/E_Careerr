@@ -110,6 +110,10 @@ CATEGORIES: tuple[Category, ...] = (
     Category("social_accounts", "socialaccount.SocialAccount", DELETE, exclude_export=("extra_data",)),
     Category("admin_notes_about_user", "core.AdminUserNote", DELETE, note="staff notes about this user"),
     Category("winback_targets", "analytics.WinbackTarget", DELETE),
+    Category("daily_picks", "analytics.DailyPick", DELETE),                       # P10
+    Category("campaign_deliveries", "notifications.CampaignDelivery", DELETE),    # P10
+    Category("problem_reports", "monitoring.Issue", ANONYMISE, fk=("reporter",),  # P10 "report a problem"
+             blank={"reporter": None, "report_text": "", "page_url": ""}),
     # --- consent, legal and privacy requests: evidence is kept, network identifiers are removed
     Category("policy_acceptances", "legal.PolicyAcceptance", ANONYMISE, blank={"ip_address": None, "user_agent": ""}),
     Category("consent_records", "legal.ConsentRecord", ANONYMISE, blank={"ip_address": None}),
@@ -168,6 +172,16 @@ NOT_PERSONAL: dict[str, str] = {
     "accounts.DataExportRequest": "the request itself; its file is removed by the retention task",
     "accounts.AccountDeletionRequest": "the erasure ticket itself",
     "assessment.Assessment": "created_by: staff who authored the assessment, not a candidate record",
+    "core.Redirect": "created_by: staff",                                          # P01
+    "core.SavedView": "owner: staff console saved views",                          # P01
+    "core.StaffPermissionDeny": "staff permission rules",                          # P01
+    "core.StaffUiPreference": "staff console preferences",                         # P01
+    "monitoring.Incident": "acknowledged_by, resolved_by, reviewed_by: staff",     # P10
+    "monitoring.IncidentEntry": "author: staff",                                   # P10
+    "monitoring.RestoreDrill": "recorded_by: staff",                               # P10
+    "notifications.CampaignSend": "created_by: staff",                             # P10
+    "notifications.CampaignTemplate": "created_by: staff",                         # P10
+    "verification.ApplyLinkSetting": "updated_by: staff",                          # P04
 }
 
 

@@ -44,7 +44,8 @@ CASES = [
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("flag,method,url,role", CASES)
-def test_switched_off_feature_is_refused(flag, method, url, role):
+def test_switched_off_feature_is_refused(flag, method, url, role, settings):
+    settings.PAYMENTS_ENABLED = True  # P09: payments_disabled (503) answers first while payments are off
     c, _ = _client(role)
     _switch(flag, False)
     r = getattr(c, method)(url, {}, format="json") if method == "post" else getattr(c, method)(url)
