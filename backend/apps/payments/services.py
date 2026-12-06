@@ -260,6 +260,25 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     return refund
 
 
+DEFAULT_REFUND_APPROVAL_THRESHOLD = 0  # minor units; 0 means every refund needs a second staff member
+
+
+def refund_approval_threshold() -> int:
+    """PricingSetting `refund_approval` {"threshold_minor": n}. Refunds ABOVE n need requester + different approver."""
+    from .models import PricingSetting
+
+    row = PricingSetting.objects.filter(key="refund_approval").first()
+    try:
+        value = int((row.value_json or {}).get("threshold_minor")) if row else DEFAULT_REFUND_APPROVAL_THRESHOLD
+    except (TypeError, ValueError):
+        value = DEFAULT_REFUND_APPROVAL_THRESHOLD
+    return max(0, value)
+
+
+def refund_needs_second_approver(amount: int) -> bool:
+    return int(amount) > refund_approval_threshold()
+
+
 def request_refund(*, requester, payment: Payment, amount: int | None = None, reason: str = ""):
     """Create a PENDING RefundRequest — the maker step (directive item 13).
 

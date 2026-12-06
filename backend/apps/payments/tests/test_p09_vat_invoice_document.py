@@ -146,7 +146,7 @@ def test_admin_shows_missing_seller_fields(settings):
     admin = User.objects.create_user(email="adm@example.com", password="x", role="admin")
     c = APIClient()
     c.force_authenticate(user=admin)
-    seller = c.get("/api/v1/payments/admin/provider-health/").json()["seller"]
+    seller = c.get("/api/v1/payments/admin/provider-health/").json()["data"]["seller"]
     assert seller["name"] == "USAM" and seller["tax_id"] is None and set(seller["missing"]) == {"tax_id", "address"}
 
 

@@ -210,6 +210,7 @@
     "seller_address": "Address",
     "notSet": "Not set",
     "sellerHint": "Set BILLING_SELLER_NAME, BILLING_SELLER_TAX_ID and BILLING_SELLER_ADDRESS in the server environment.",
+    "refundNeedsApproval": "Refund request created. A second staff member must approve it.",
     "close": "Close"
   },
   "paymentsDisabled": {

@@ -68,8 +68,12 @@ export default function AdminFinance() {
     if (reason === null) return;
     setRefunding(reference);
     try {
-      await issueRefund(reference, reason);
-      toast({ title: "Refund issued", description: reference });
+      const res = await issueRefund(reference, reason);
+      if (res?.approval_required) {
+        toast({ title: tr("adminFinanceP09.refundNeedsApproval"), description: res.request ?? reference });
+      } else {
+        toast({ title: "Refund issued", description: reference });
+      }
     } catch (e: any) {
       toast({ title: "Refund failed", description: e?.message ?? "", variant: "destructive" });
     } finally {

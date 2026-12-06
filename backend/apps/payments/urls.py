@@ -27,6 +27,7 @@ urlpatterns = [
     path("admin/overview/", admin_views.financial_overview, name="admin-overview"),
     path("admin/ledger/", admin_views.ledger_balances, name="admin-ledger"),
     path("admin/reconciliation/", admin_views.reconciliation, name="admin-reconciliation"),
+    path("admin/reconciliation/export/", admin_views.reconciliation_export, name="admin-reconciliation-export"),
     path("admin/transactions/", admin_views.transactions, name="admin-transactions"),
     path("admin/transactions/<str:reference>/timeline/", admin_views.transaction_timeline,
          name="admin-transaction-timeline"),

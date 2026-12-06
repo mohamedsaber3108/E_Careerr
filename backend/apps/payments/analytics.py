@@ -178,11 +178,126 @@ def reconcile(*, provider_verify=False) -> dict:
         exceptions.append({"type": "orphan_ledger", "ledger": txn.reference,
                            "detail": "Ledger transaction with no linked order/refund/adjustment"})
 
+    exceptions.extend(entitlement_exceptions())
+    exceptions.extend(ledger_sum_exceptions())
+    exceptions.extend(refund_over_paid_exceptions())
+
+    counts: dict[str, int] = {}
+    for e in exceptions:
+        counts[e["type"]] = counts.get(e["type"], 0) + 1
     return {
         "matched": matched,
         "exception_count": len(exceptions),
+        "counts": counts,
         "exceptions": exceptions[:200],
+        "all_exceptions": exceptions,
         "provider_verified": bool(provider_verify),
+    }
+
+
+# ── P09: entitlement, ledger and refund cross-checks (ids and references only) ──
+
+def _expects_grant(order) -> str:
+    """'plan', 'addon', 'legacy' or '' for an order whose package switches something on."""
+    from .models import PlanPrice
+
+    if PlanPrice.objects.filter(package_id=order.package_id).exists():
+        return "plan"
+    from . import addons
+
+    if addons.definition(order.package) is not None:
+        return "addon"
+    if order.package.entitlement_plan_id:
+        return "legacy"
+    return ""
+
+
+def entitlement_exceptions() -> list[dict]:
+    """Paid but nothing granted, and granted (still live) but the order is not paid."""
+    from apps.core.models import CompanySubscription, UserSubscription
+
+    from .models import AddonPurchase, Subscription
+
+    out = []
+    for order in Order.objects.filter(status=Order.Status.PAID, total__gt=0).select_related("package"):
+        kind = _expects_grant(order)
+        if kind == "plan":
+            ok = Subscription.objects.filter(order=order).exists()
+        elif kind == "addon":
+            ok = AddonPurchase.objects.filter(order=order).exists()
+        elif kind == "legacy":
+            plan_id = order.package.entitlement_plan_id
+            ok = (CompanySubscription.objects.filter(company_id=order.company_id, plan_id=plan_id).exists()
+                  if order.company_id else
+                  UserSubscription.objects.filter(user_id=order.user_id, plan_id=plan_id).exists())
+        else:
+            continue
+        if not ok:
+            out.append({"type": "paid_no_grant", "order": order.reference, "user_id": order.user_id,
+                        "detail": f"Paid order has no {kind} entitlement"})
+    live = [Subscription.Status.ACTIVE, Subscription.Status.TRIAL, Subscription.Status.PAST_DUE]
+    for sub in (Subscription.objects.filter(order__isnull=False, status__in=live)
+                .exclude(order__status=Order.Status.PAID).select_related("order")):
+        out.append({"type": "grant_not_paid", "order": sub.order.reference, "user_id": sub.order.user_id,
+                    "subscription_id": str(sub.pk), "detail": f"Live subscription on a {sub.order.status} order"})
+    for add in (AddonPurchase.objects.filter(order__isnull=False, revoked_at__isnull=True)
+                .exclude(order__status=Order.Status.PAID).select_related("order")):
+        out.append({"type": "grant_not_paid", "order": add.order.reference, "user_id": add.order.user_id,
+                    "addon_id": str(add.pk), "detail": f"Live add-on on a {add.order.status} order"})
+    return out
+
+
+def ledger_sum_exceptions() -> list[dict]:
+    """Every ledger transaction must sum to zero."""
+    from .models import LedgerEntry, LedgerTransaction
+
+    bad = (LedgerEntry.objects.values("transaction_id").annotate(s=Sum("amount")).exclude(s=0)
+           .values_list("transaction_id", flat=True))
+    return [{"type": "ledger_not_zero_sum", "ledger": ref, "detail": "Ledger entries do not sum to zero"}
+            for ref in LedgerTransaction.objects.filter(id__in=list(bad)).values_list("reference", flat=True)]
+
+
+def refund_over_paid_exceptions() -> list[dict]:
+    """Refunds that succeeded for one payment must never add up to more than it."""
+    out = []
+    rows = (Refund.objects.filter(status=Refund.Status.SUCCEEDED).values("payment_id")
+            .annotate(s=Sum("amount")))
+    for r in rows:
+        p = Payment.objects.filter(pk=r["payment_id"]).select_related("order").first()
+        if p is not None and int(r["s"]) > int(p.amount):
+            out.append({"type": "refund_over_paid", "payment": p.reference, "order": p.order.reference,
+                        "user_id": p.order.user_id, "detail": f"Refunded {r['s']} of {p.amount}"})
+    return out
+
+
+EXPORT_COLUMNS = ("type", "order", "payment", "ledger", "subscription_id", "addon_id", "user_id", "detail")
+
+
+# ── P09: admin home tile (registered at integration in apps/core/admin_api_home.TILES) ──
+
+HOME_TILE_PERMISSION = "finance.view"
+
+
+def home_revenue_tile() -> dict:
+    """Revenue tile for the console home. Real aggregates only; money in minor units, EGP."""
+    from django.conf import settings
+
+    m = finance_metrics(currency="EGP")
+    recon_open = 0
+    try:
+        from apps.core.models import AdminNotification
+
+        recon_open = AdminNotification.objects.filter(dedupe_key="payments:reconciliation:mismatch").exclude(
+            status="resolved").count()
+    except Exception:  # noqa: BLE001
+        recon_open = 0
+    return {
+        "payments_enabled": bool(getattr(settings, "PAYMENTS_ENABLED", False)),
+        "currency": "EGP",
+        "net_30d": m["revenue"]["net"], "gross_30d": m["revenue"]["gross"], "refunded_30d": m["revenue"]["refunded"],
+        "paid_orders_30d": m["funnel"][-1]["count"], "mrr": m["mrr"]["amount"],
+        "active_subscriptions": m["mrr"]["active_subscriptions"],
+        "reconciliation_alert_open": bool(recon_open),
     }
 
 

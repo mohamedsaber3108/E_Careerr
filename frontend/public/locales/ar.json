@@ -210,6 +210,7 @@
     "seller_address": "العنوان",
     "notSet": "غير محدد",
     "sellerHint": "اضبط BILLING_SELLER_NAME و BILLING_SELLER_TAX_ID و BILLING_SELLER_ADDRESS في بيئة الخادم.",
+    "refundNeedsApproval": "تم إنشاء طلب الاسترداد. يجب أن يوافق عليه موظف آخر.",
     "close": "إغلاق"
   },
   "paymentsDisabled": {
