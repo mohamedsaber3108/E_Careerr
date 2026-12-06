@@ -108,3 +108,14 @@ def test_different_permission_sets_do_not_share_an_answer(admin):
 def test_switch_off_refuses(admin):
     FeatureFlag.objects.update_or_create(key="admin_home_tiles", defaults={"label": "x", "is_enabled": False})
     assert _client(admin).get(URL).status_code == 403
+
+
+def test_issues_tile_counts_open_issues_and_links_to_the_issue_center():
+    from apps.monitoring.models import Issue
+
+    boss = User.objects.create_user(email="home-boss5@example.test", password=None, is_superuser=True)
+    Issue.objects.create(title="a", severity="critical", status="open")
+    Issue.objects.create(title="b", severity="info", status="open")
+    Issue.objects.create(title="c", severity="critical", status="fixed")
+    assert TILES["issues"][0] == "system.health"
+    assert _tiles(boss)["issues"] == {"open": 2, "critical": 1, "module": "issues"}

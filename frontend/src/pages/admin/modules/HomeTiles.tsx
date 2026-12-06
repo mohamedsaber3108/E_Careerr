@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Activity, Bell, Briefcase, ClipboardCheck, CreditCard, Database, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bell, Briefcase, Bug, ClipboardCheck, CreditCard, Database, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { getHomeTiles, type HomeTiles } from "@/services/adminHome";
 import { num, useIsAr } from "./common";
@@ -35,6 +35,8 @@ const ROWS: Row[] = [
     body: (t, ar) => (t.enabled ? (ar ? "المدفوعات مفعّلة" : "Payments on") : (ar ? "المدفوعات متوقفة" : "Payments off")) },
   { key: "approvals", icon: ClipboardCheck, title: ["Pending approvals", "موافقات معلّقة"],
     body: (t, ar) => num(t.pending, ar) },
+  { key: "issues", icon: Bug, title: ["Open issues", "المشكلات المفتوحة"],
+    body: (t, ar) => num(t.open, ar), sub: (t, ar) => (ar ? `${num(t.critical, true)} حرج` : `${num(t.critical, false)} critical`) },
 ];
 
 export function HomeTilesGrid() {

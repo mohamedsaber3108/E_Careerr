@@ -9,6 +9,7 @@ export interface HomeTiles {
   ai?: { today_usd: number; month_usd: number; monthly_budget_usd: number | null; module: string; error?: boolean };
   payments?: { enabled: boolean; module: string; error?: boolean };
   approvals?: { pending: number; module: string; error?: boolean };
+  issues?: { open: number; critical: number; module: string; error?: boolean };
 }
 
 export const getHomeTiles = () => apiRequest<{ tiles: HomeTiles; generated_at: string }>("/admin-api/home/");

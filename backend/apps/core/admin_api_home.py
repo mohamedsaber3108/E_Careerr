@@ -82,6 +82,13 @@ def _approvals():
     return {"pending": ApprovalRequest.objects.filter(status="pending", expires_at__gt=timezone.now()).count()}
 
 
+def _issues():
+    from apps.monitoring.models import Issue
+
+    open_qs = Issue.objects.filter(status="open")
+    return {"open": open_qs.count(), "critical": open_qs.filter(severity="critical").count()}
+
+
 # tile key -> (permission code, builder, console module that the tile links to)
 TILES = {
     "users": ("users.view", _users, "users"),
@@ -91,6 +98,7 @@ TILES = {
     "ai": ("ai.config", _ai, "ai"),
     "payments": ("finance.view", _payments, "pricing"),
     "approvals": ("approvals.decide", _approvals, "approvals"),
+    "issues": ("system.health", _issues, "issues"),
 }
 
 
