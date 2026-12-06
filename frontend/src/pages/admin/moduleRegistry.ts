@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { AdminMe } from "@/services/adminPlane";
+import { LEGACY_TAB_MODULES } from "./legacyTabModules";
 
 /**
  * Admin console module registry (spec 01 task 5, rule 12-admin-frontend).
@@ -61,6 +62,10 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/users/?page_size=1", load: () => import("./modules/UsersModule"),
   },
   {
+    id: "companies", labelEn: "Companies", labelAr: "الشركات", permission: "employers.verify",
+    healthPath: "/admin-api/company-verifications/", load: () => import("./modules/CompaniesModule"),
+  },
+  {
     id: "approvals", labelEn: "Approvals", labelAr: "الموافقات", permission: "approvals.decide",
     healthPath: "/admin-api/approvals/?status=pending", load: () => import("./modules/ApprovalsModule"),
   },
@@ -100,4 +105,5 @@ export const MODULES: AdminModuleDef[] = [
     id: "sources", labelEn: "Scraping sources", labelAr: "مصادر الجمع", permission: "sources.view",
     flag: "scraper_control_center", flagOffByDefault: true, healthPath: "/admin-api/scraping/queue/", load: () => import("./modules/SourcesModule"),
   },
+  ...LEGACY_TAB_MODULES,
 ];
