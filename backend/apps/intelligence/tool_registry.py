@@ -87,6 +87,15 @@ class ToolDefinition:
     # flag exists so the registry can express that distinction when one
     # does, rather than bolting it on as a special case later.
     is_consequential: bool = False
+    # An estimate (a score, an average, a range computed from data) is always shown with a label, never as a fact.
+    # Spec 05 R6.3. The registry adds the label, so a new estimating tool only needs this flag.
+    is_estimate: bool = False
+
+
+ESTIMATE_LABEL = {
+    "en": "_Estimate: calculated from the data above. It is not a guarantee or a promise of an outcome._",
+    "ar": "_تقدير: محسوب من البيانات أعلاه، وليس ضمانًا أو وعدًا بنتيجة._",
+}
 
 
 class ToolRegistry:
@@ -127,7 +136,10 @@ class ToolRegistry:
                 return ToolResult(text=auth_error)
 
         try:
-            return tool.func(ctx)
+            result = tool.func(ctx)
+            if tool.is_estimate and any(ch.isdigit() for ch in result.text):
+                result.text = f"{result.text}\n\n{ESTIMATE_LABEL.get(ctx.language, ESTIMATE_LABEL['en'])}"
+            return result
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("tool_execution_failed", tool=name, error=str(exc))
             return ToolResult(text=f"Could not complete '{name}' right now. Please try again shortly.")
@@ -136,7 +148,8 @@ class ToolRegistry:
 TOOL_REGISTRY = ToolRegistry()
 
 
-def tool(name: str, description: str, requires_auth: bool = True, is_consequential: bool = False):
+def tool(name: str, description: str, requires_auth: bool = True, is_consequential: bool = False,
+         is_estimate: bool = False):
     """Decorator to register a plain `ToolContext -> ToolResult` function."""
 
     def decorator(func: ToolFunc) -> ToolFunc:
@@ -147,6 +160,7 @@ def tool(name: str, description: str, requires_auth: bool = True, is_consequenti
                 func=func,
                 requires_auth=requires_auth,
                 is_consequential=is_consequential,
+                is_estimate=is_estimate,
             )
         )
         return func
@@ -246,7 +260,8 @@ def _analyze_skill_gap(ctx: ToolContext) -> ToolResult:
     return ToolResult(text="\n".join(lines))
 
 
-@tool("get_career_profile", "Get the user's career profile summary including skills, experience, and talent score.")
+@tool("get_career_profile", "Get the user's career profile summary including skills, experience, and talent score.",
+      is_estimate=True)
 def _get_career_profile(ctx: ToolContext) -> ToolResult:
     from apps.career.models import CareerProfile, TalentScore
 
@@ -341,7 +356,8 @@ Format as a clear numbered list."""
     return ToolResult(text=response.content)
 
 
-@tool("get_salary_insights", "Get salary insights for a specific role and location.", requires_auth=False)
+@tool("get_salary_insights", "Get salary insights for a specific role and location.", requires_auth=False,
+      is_estimate=True)
 def _get_salary_insights(ctx: ToolContext) -> ToolResult:
     from apps.salary.models import SalaryData
 
@@ -388,7 +404,8 @@ def _get_salary_insights(ctx: ToolContext) -> ToolResult:
     return ToolResult(text=text, sources=sources)
 
 
-@tool("get_match_score", "Get a detailed match score breakdown between the user's profile and a specific job.")
+@tool("get_match_score", "Get a detailed match score breakdown between the user's profile and a specific job.",
+      is_estimate=True)
 def _get_match_score(ctx: ToolContext) -> ToolResult:
     from apps.career.models import CareerProfile
     from apps.jobs.models import Job
@@ -430,7 +447,8 @@ def _get_match_score(ctx: ToolContext) -> ToolResult:
     return ToolResult(text="\n".join(lines), sources=sources)
 
 
-@tool("tailor_resume", "Tailor the user's resume for a specific job, returning before/after ATS scores and suggestions.")
+@tool("tailor_resume", "Tailor the user's resume for a specific job, returning before/after ATS scores and suggestions.",
+      is_estimate=True)
 def _tailor_resume(ctx: ToolContext) -> ToolResult:
     from django.contrib.auth import get_user_model
     from apps.jobs.models import Job
