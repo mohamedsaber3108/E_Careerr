@@ -12,6 +12,7 @@ import { getAdminMe, notificationSummary } from "@/services/adminPlane";
 import { apiRequest } from "@/services/client";
 import { MODULES, visibleModules, type Health } from "./moduleRegistry";
 import { StateBox } from "./modules/common";
+import CopilotDock from "./modules/CopilotDock";
 
 const SIDEBAR_KEY = "admin-console-collapsed";
 
@@ -147,6 +148,9 @@ export default function AdminConsole() {
           )}
         </main>
       </div>
+      {module !== "copilot" && me.data?.permissions.includes("admin.copilot") && me.data.flags["admin_agent"] === true && (
+        <CopilotDock moduleId={module} />
+      )}
 
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <CommandInput placeholder={isAr ? "اذهب إلى وحدة أو ابحث عن مستخدم…" : "Go to a module or find a user…"} value={term} onValueChange={setTerm} />

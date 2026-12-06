@@ -158,3 +158,57 @@ def test_console_endpoints_are_permission_gated():
     assert ok.status_code == 200 and "Sources" in ok.json()["data"]["report"]
     assert c.post("/api/v1/admin-api/copilot/duties/", {"duty": "x"}, format="json").status_code == 400
     assert AuditEvent.objects.filter(action="admin_agent.duty", result="allowed").exists()
+
+
+@pytest.mark.django_db
+def test_duties_list_shows_schedule_and_latest_report_and_matches_beat():
+    from apps.intelligence.admin_agent_console import DUTY_SCHEDULE
+    from apps.intelligence.tasks import admin_agent_duty
+    from config.celery import app as celery_app
+
+    _source()
+    admin_agent_duty("scraping_health")
+    c = APIClient()
+    c.force_authenticate(_super("sched@x.com"))
+    rows = {d["key"]: d for d in c.get("/api/v1/admin-api/copilot/duties/").json()["data"]["duties"]}
+    assert set(rows) == set(admin_agent.DUTIES) == set(DUTY_SCHEDULE)
+    assert rows["scraping_health"]["schedule"] == "daily" and "Sources" in rows["scraping_health"]["last_report"]
+    assert rows["churn_risk"]["last_run"] is None and rows["churn_risk"]["last_report"] == ""
+    beat = {v["args"][0]: v["schedule"] for v in celery_app.conf.beat_schedule.values()
+            if v["task"] == "intelligence.admin_agent_duty"}
+    for key, cadence in DUTY_SCHEDULE.items():  # weekly beat entries carry a day_of_week
+        assert (cadence == "weekly") == (str(beat[key].day_of_week) != "{0, 1, 2, 3, 4, 5, 6}"), key
+
+
+@pytest.mark.django_db
+def test_chat_passes_page_context_and_returns_the_approvals_the_run_filed(monkeypatch):
+    from types import SimpleNamespace
+
+    seen = {}
+
+    class StubAgent:
+        def run(self, message, deps):
+            # The tool runs when the view calls run(), before its event loop starts: same thread as the test DB.
+            seen["deps"] = deps
+            run_admin_tool(deps.admin_id, "propose_pause_source", {"source": "wuzzuf", "reason": "dead"})
+
+            async def done():
+                return SimpleNamespace(output="Filed it.", usage=None)
+
+            return done()
+
+    FeatureFlag.objects.update_or_create(key="admin_agent", defaults={"label": "a", "is_enabled": True})
+    monkeypatch.setattr(admin_agent, "get_admin_agent", lambda: StubAgent())
+    _source()
+    other = ApprovalRequest.objects.count()
+    c = APIClient()
+    admin = _super("ctx@x.com")
+    c.force_authenticate(admin)
+    r = c.post("/api/v1/admin-api/copilot/chat/", {"message": "pause it", "context": {
+        "module": "sources", "record": "source:7"}}, format="json")
+    assert r.status_code == 200, r.content
+    body = r.json().get("data", r.json())
+    assert seen["deps"].module == "sources" and seen["deps"].record == "source:7"
+    assert len(body["approvals"]) == 1 and ApprovalRequest.objects.count() == other + 1
+    a = body["approvals"][0]
+    assert a["id"] == ApprovalRequest.objects.latest("pk").pk and a["status"] == "pending" and "Wuzzuf" in a["summary"]

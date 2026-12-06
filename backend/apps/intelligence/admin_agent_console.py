@@ -1,7 +1,7 @@
 """Console endpoints for the admin AI agent (spec 05 task 7).
 
 GET  copilot/tools/    the tools the signed-in admin may use, by class
-GET  copilot/duties/   the duties the admin may read, with their latest report
+GET  copilot/duties/   the duties the admin may read, with schedule (daily/weekly) and the latest scheduled report
 POST copilot/duties/   run one duty now: {"duty": "scraping_health"}; produces a report only
 
 Server-side: MFA + `admin.copilot` permission, the `admin_agent` kill switch, then the duty's
@@ -19,6 +19,13 @@ from apps.core.flags import FeatureEnabled
 from apps.intelligence import admin_agent
 
 
+# Mirrors the beat entries in config/celery.py (tests keep the two in step).
+DUTY_SCHEDULE = {
+    "scraping_health": "daily", "broken_links": "daily",
+    "supply_demand": "weekly", "conversion": "weekly", "churn_risk": "weekly",
+}
+
+
 class _Base(APIView):
     permission_classes = [rbac.HasAdminPermission("admin.copilot"), FeatureEnabled(admin_agent.FLAG_KEY, default=False)]
 
@@ -30,8 +37,18 @@ class AgentToolsView(_Base):
 
 class AgentDutiesView(_Base):
     def get(self, request):
-        duties = [{"key": k, "title": t, "permission": p}
-                  for k, (t, p, _fn) in admin_agent.DUTIES.items() if rbac.has_admin_permission(request.user, p)]
+        from apps.core.models import AdminNotification
+
+        duties = []
+        for k, (t, p, _fn) in admin_agent.DUTIES.items():
+            if not rbac.has_admin_permission(request.user, p):
+                continue
+            last = AdminNotification.objects.filter(entity_ref=f"admin_agent:{k}").order_by("-last_seen").first()
+            duties.append({
+                "key": k, "title": t, "permission": p, "schedule": DUTY_SCHEDULE.get(k, ""),
+                "last_run": last.last_seen.isoformat() if last else None,
+                "last_report": last.body if last else "",
+            })
         return Response({"duties": duties})
 
     def post(self, request):
