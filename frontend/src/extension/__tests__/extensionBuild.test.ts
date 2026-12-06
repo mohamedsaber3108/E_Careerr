@@ -75,6 +75,36 @@ describe("manifest guard", () => {
   });
 });
 
+describe("icons", () => {
+  const sizes = () => Object.keys(manifest().icons);
+
+  it("the shipped icons are the real logo at 16, 48 and 128 px with an alpha channel", () => {
+    expect(sizes()).toEqual(["16", "48", "128"]);
+    expect(b.checkIcons(extDir, manifest())).toEqual([]);
+    const big = readFileSync(path.join(extDir, "icons/icon128.png"));
+    expect(big.length).toBeGreaterThanOrEqual(1024);
+    expect(big[25]).toBe(6); // RGBA
+  });
+
+  it("fails the build on a placeholder 128 px icon, a wrong size, a non-PNG and an opaque icon", () => {
+    const dir = copyOfExtension();
+    const png = (name: string) => path.join(dir, "icons", name);
+    writeFileSync(png("icon128.png"), readFileSync(png("icon16.png"))); // 16 px file under the 128 name
+    let errors: string[] = b.checkIcons(dir, JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")));
+    expect(errors.join("\n")).toMatch(/is 16x16, the manifest says 128x128/);
+    expect(errors.join("\n")).toMatch(/placeholder/);
+    writeFileSync(png("icon48.png"), "not a png at all, just text that is long enough to pass the length check ok");
+    errors = b.checkIcons(dir, JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")));
+    expect(errors.join("\n")).toMatch(/icon48.png is not a PNG/);
+    const opaque = Buffer.from(readFileSync(png("icon16.png")));
+    opaque[25] = 2; // RGB, no alpha
+    writeFileSync(png("icon16.png"), opaque);
+    errors = b.checkIcons(dir, JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")));
+    expect(errors.join("\n")).toMatch(/no alpha channel/);
+    expect(() => b.run(["--check"], dir)).toThrow(/Manifest check failed/);
+  });
+});
+
 describe("version rule", () => {
   it.each([
     ["1.2.3", "patch", "1.2.4"], ["1.2.3", "minor", "1.3.0"], ["1.2.3", "major", "2.0.0"], ["1.2.3", "1.4.0", "1.4.0"],

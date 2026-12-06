@@ -31,7 +31,23 @@ const CASES: [string, string][] = [
 
 describe("ATS confirmation detection (spec 06 req 3.4)", () => {
   it.each(CASES)("detects the %s confirmation page", (ats, host) => {
-    expect(detectConfirmation(load(ats), at(host))).toBe(ats);
+    const pathname = ats === "ashby" ? "/acme/0b1c2d3e/application" : "/x/y";
+    expect(detectConfirmation(load(ats), at(host, pathname))).toBe(ats);
+  });
+
+  it("Ashby: only on the documented application URL, and only from the success heading", () => {
+    const doc = load("ashby");
+    expect(detectConfirmation(doc, at("jobs.ashbyhq.com", "/acme/0b1c2d3e/application"))).toBe("ashby");
+    expect(detectConfirmation(doc, at("jobs.ashbyhq.com", "/acme/0b1c2d3e/application/"))).toBe("ashby");
+    for (const p of ["/acme", "/acme/0b1c2d3e", "/acme/0b1c2d3e/success", "/acme/0b1c2d3e/application/extra", "/application", "/"]) {
+      expect(detectConfirmation(doc, at("jobs.ashbyhq.com", p))).toBeNull();
+    }
+    // no heading, no match: the URL alone proves nothing on Ashby
+    document.body.innerHTML = "<h1>Apply for Backend Engineer</h1>";
+    expect(detectConfirmation(document, at("jobs.ashbyhq.com", "/acme/0b1c2d3e/application"))).toBeNull();
+    // the form is still on the page: not submitted yet
+    document.body.innerHTML = '<h2 role="status">Your application was successfully submitted.</h2><form><input name="name"></form>';
+    expect(detectConfirmation(document, at("jobs.ashbyhq.com", "/acme/0b1c2d3e/application"))).toBeNull();
   });
 
   it("detects by a known confirmation path even with an empty page", () => {
@@ -65,6 +81,8 @@ describe("ATS confirmation detection (spec 06 req 3.4)", () => {
     const manifest = JSON.parse(readFileSync(path.join(extDir, "manifest.json"), "utf8"));
     const cs = manifest.content_scripts.find((c: { js: string[] }) => c.js.includes("content-confirm.js"));
     expect(cs.js).toEqual(["ats-confirm.js", "content-confirm.js"]);
+    expect(cs.matches).toContain("https://jobs.ashbyhq.com/*/*/application"); // Ashby: its documented application URL only
+    expect(cs.matches).not.toContain("https://jobs.ashbyhq.com/*");
     for (const h of ["greenhouse.io", "lever.co", "ashbyhq.com", "workable.com", "smartrecruiters.com",
       "teamtailor.com", "recruitee.com", "myworkdayjobs.com", "icims.com"]) {
       expect(cs.matches.some((m: string) => m.includes(h))).toBe(true);

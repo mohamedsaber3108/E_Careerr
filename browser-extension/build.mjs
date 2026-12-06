@@ -33,6 +33,8 @@ const FORBIDDEN_KEYS = ["optional_permissions", "optional_host_permissions", "we
   "externally_connectable", "update_url", "key", "oauth2", "commands", "devtools_page", "chrome_url_overrides"];
 const DEV_PATTERN = /\blocalhost\b|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|:\/\/[^\/"'\s:]*\.(?:local|test|example|invalid)\b|ngrok|:\/\/[^\/"'\s]+:\d{2,5}(?:\/|"|'|$)/i;
 
+export const MIN_ICON_128_BYTES = 1024;
+
 // Packaged files: exactly these (plus what the manifest references, checked below).
 const INCLUDE = [/^manifest\.json$/, /^background\.js$/, /^popup\.(html|js)$/, /^ats-[a-z-]+\.js$/,
   /^content-[a-z-]+\.js$/, /^icons\/[a-z0-9]+\.png$/];
@@ -89,12 +91,34 @@ export function checkFiles(dir, manifest, files) {
   for (const i of Object.values(manifest.icons || {})) refs.add(i);
   for (const i of Object.values((manifest.action && manifest.action.default_icon) || {})) refs.add(i);
   for (const r of refs) if (r && !existsSync(path.join(dir, r))) errors.push(`manifest references a missing file: ${r}`);
+  errors.push(...checkIcons(dir, manifest));
   for (const f of files.filter((x) => x.endsWith(".js") || x.endsWith(".html"))) {
     const code = readFileSync(path.join(dir, f), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "") // comments may name hosts
       .replace(/jobs\.usamif\.com/g, "");
     const hit = code.match(DEV_PATTERN);
     if (hit) errors.push(`${f} mentions a dev or local host (${hit[0]})`);
+  }
+  return errors;
+}
+
+/** Store icons: real PNGs of the stated size, with an alpha channel, and a 128 px icon that is not a blank placeholder. */
+export function checkIcons(dir, manifest) {
+  const errors = [];
+  for (const [size, rel] of Object.entries(manifest.icons || {})) {
+    const file = path.join(dir, rel);
+    if (!existsSync(file)) continue; // reported as a missing file
+    const buf = readFileSync(file);
+    if (buf.length < 33 || buf.readUInt32BE(0) !== 0x89504e47 || buf.toString("ascii", 12, 16) !== "IHDR") {
+      errors.push(`${rel} is not a PNG`);
+      continue;
+    }
+    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), colorType = buf[25];
+    if (w !== Number(size) || h !== Number(size)) errors.push(`${rel} is ${w}x${h}, the manifest says ${size}x${size}`);
+    if (colorType !== 6 && colorType !== 4) errors.push(`${rel} has no alpha channel (transparent background expected)`);
+    if (Number(size) === 128 && buf.length < MIN_ICON_128_BYTES) {
+      errors.push(`${rel} is only ${buf.length} bytes: a 128 px icon under ${MIN_ICON_128_BYTES} bytes is a placeholder`);
+    }
   }
   return errors;
 }

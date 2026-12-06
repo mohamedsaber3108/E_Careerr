@@ -14,7 +14,9 @@
   const CONFIRM = {
     greenhouse: { hosts: ["boards.greenhouse.io", "job-boards.greenhouse.io"], path: /\/confirmation\/?$/i },
     lever: { hosts: ["jobs.lever.co"], path: /\/thanks\/?$/i },
-    ashby: { hosts: ["jobs.ashbyhq.com"], path: /\/(success|thanks)\/?$/i },
+    // Ashby shows its success message on the application URL itself (jobs.ashbyhq.com/<org>/<job-id>/application),
+    // so only heading text counts, and only on that URL form. No path of its own is assumed.
+    ashby: { hosts: ["jobs.ashbyhq.com"], path: null, scope: /^\/[^/]+\/[^/]+\/application\/?$/i },
     workable: { hosts: ["apply.workable.com"], path: /\/(thanks|success)\/?$/i },
     smartrecruiters: { hosts: ["jobs.smartrecruiters.com"], path: /\/(thank-you|confirmation)\/?$/i },
     teamtailor: { hosts: [".teamtailor.com"], path: /\/(thank-you|thanks)\/?$/i },
@@ -47,7 +49,9 @@
   function detectConfirmation(doc, loc) {
     const ats = atsForHost(loc.hostname);
     if (!ats) return null;
-    if (CONFIRM[ats].path.test(loc.pathname || "")) return ats;
+    const cfg = CONFIRM[ats];
+    if (cfg.scope && !cfg.scope.test(loc.pathname || "")) return null;
+    if (cfg.path && cfg.path.test(loc.pathname || "")) return ats;
     if (!THANKS.test(headingText(doc))) return null;
     const stillForm = doc.querySelector("form input:not([type=hidden]):not([type=submit]):not([type=button]), form textarea");
     return stillForm ? null : ats;
