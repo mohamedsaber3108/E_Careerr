@@ -170,19 +170,109 @@ def test_all_present_is_fine():
     startup_checks.assert_required_env_in_production(lambda n: GOOD[n])
 
 
-@pytest.mark.parametrize("secret", ["", "change-me-in-production-please", "short"])
-def test_a_placeholder_or_short_secret_key_counts_as_missing(secret):
+@pytest.mark.parametrize("secret", ["", "change-me-in-production-please", "django-insecure-abc123", "CHANGEME"])
+def test_a_missing_or_placeholder_secret_key_is_missing(secret):
     env = dict(GOOD, SECRET_KEY=secret)
     assert startup_checks.missing_required_env(lambda n: env[n]) == ["SECRET_KEY"]
+    assert startup_checks.env_status(lambda n: env[n])["SECRET_KEY"] == startup_checks.MISSING
+
+
+def test_a_short_secret_key_is_weak_not_missing_and_does_not_stop_startup():
+    env = dict(GOOD, SECRET_KEY="only-20-characters!!")
+    assert startup_checks.env_status(lambda n: env[n])["SECRET_KEY"] == startup_checks.WEAK
+    assert startup_checks.missing_required_env(lambda n: env[n]) == []
+    startup_checks.assert_required_env_in_production(lambda n: env[n])  # does not raise
+
+
+def test_a_short_secret_key_logs_a_warning_without_the_value():
+    import logging
+
+    records = []
+
+    class H(logging.Handler):
+        def emit(self, record):
+            records.append(record.getMessage())
+
+    h = H()
+    logging.getLogger("apps.core.startup_checks").addHandler(h)
+    try:
+        env = dict(GOOD, SECRET_KEY="only-20-characters!!")
+        startup_checks.assert_required_env_in_production(lambda n: env[n])
+    finally:
+        logging.getLogger("apps.core.startup_checks").removeHandler(h)
+    assert any("SECRET_KEY" in m and "shorter" in m for m in records)
+    assert not any("only-20-characters" in m for m in records)
 
 
 def test_the_error_names_variables_but_never_values():
-    env = dict(GOOD, DATABASE_URL="", SECRET_KEY="short-secret-value-123")
+    env = dict(GOOD, DATABASE_URL="", SECRET_KEY="change-me-in-production-please")
     with pytest.raises(ImproperlyConfigured) as e:
         startup_checks.assert_required_env_in_production(lambda n: env[n])
     msg = str(e.value)
     assert "DATABASE_URL" in msg and "SECRET_KEY" in msg
-    assert "short-secret-value-123" not in msg and "postgres://" not in msg
+    assert "change-me-in-production-please" not in msg and "postgres://" not in msg
+
+
+def test_a_short_secret_key_raises_a_system_check_warning_not_an_error(settings):
+    settings.DEBUG = False
+    settings.SECRET_KEY = "zq9-tiny-key"
+    found = startup_checks.check_secret_key_strength(None)
+    assert [w.id for w in found] == ["core.W001"] and found[0].level == 30  # WARNING, not ERROR (40)
+    assert "zq9-tiny-key" not in found[0].msg
+    settings.SECRET_KEY = "k" * 40
+    assert startup_checks.check_secret_key_strength(None) == []
+    settings.DEBUG = True
+    settings.SECRET_KEY = "zq9-tiny-key"
+    assert startup_checks.check_secret_key_strength(None) == []
+
+
+# ------------------------------------------------------------------ preflight_env
+
+
+def _preflight(monkeypatch, env, capsys):
+    from django.core.management import call_command
+
+    for name in startup_checks.REQUIRED_PRODUCTION_ENV + startup_checks.MOCK_SWITCHES + startup_checks.MOCK_PROVIDER_VARS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(startup_checks, "_default_lookup", lambda: (lambda n: env.get(n, "")))
+    code = 0
+    try:
+        call_command("preflight_env")
+    except SystemExit as e:
+        code = e.code
+    cap = capsys.readouterr()
+    return code, cap.out + cap.err
+
+
+def test_preflight_all_ok_exits_zero_and_prints_names_only(monkeypatch, capsys):
+    code, out = _preflight(monkeypatch, GOOD, capsys)
+    assert code == 0 and "PREFLIGHT OK" in out
+    for name in startup_checks.REQUIRED_PRODUCTION_ENV:
+        assert name in out
+    assert "postgres://" not in out and "k" * 20 not in out and "example.com" not in out
+
+
+def test_preflight_missing_exits_one(monkeypatch, capsys):
+    code, out = _preflight(monkeypatch, dict(GOOD, DATABASE_URL=""), capsys)
+    assert code == 1 and "DATABASE_URL" in out and "MISSING" in out and "PREFLIGHT FAILED" in out
+
+
+def test_preflight_weak_secret_exits_zero_with_a_warning(monkeypatch, capsys):
+    code, out = _preflight(monkeypatch, dict(GOOD, SECRET_KEY="short-key-0123456789"), capsys)
+    assert code == 0 and "WEAK" in out and "warnings" in out and "short-key-0123456789" not in out
+
+
+def test_preflight_refuses_a_mock_provider(monkeypatch, capsys):
+    from django.core.management import call_command
+
+    for name in startup_checks.REQUIRED_PRODUCTION_ENV:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(startup_checks, "_default_lookup", lambda: (lambda n: GOOD[n]))
+    monkeypatch.setenv("AI_USE_MOCK", "true")
+    with pytest.raises(SystemExit) as e:
+        call_command("preflight_env")
+    assert e.value.code == 1
+    assert "REFUSED" in capsys.readouterr().err
 
 
 def _boot_production(overrides: dict, drop=()):
@@ -209,6 +299,18 @@ def test_production_settings_refuse_a_mock_provider(var, value):
     r = _boot_production({var: value})
     assert "LOADED" not in r.stdout
     assert var in r.stderr
+
+
+def test_production_settings_still_load_with_a_short_secret_key():
+    r = _boot_production({"SECRET_KEY": "short-secret-key-1234"})
+    assert "LOADED" in r.stdout, r.stderr[-600:]
+    assert "SECRET_KEY" in r.stderr and "shorter" in r.stderr  # the logged warning
+    assert "short-secret-key-1234" not in r.stderr
+
+
+def test_production_settings_refuse_a_placeholder_secret_key():
+    r = _boot_production({"SECRET_KEY": "change-me-in-production-please"})
+    assert "LOADED" not in r.stdout and "SECRET_KEY" in r.stderr
 
 
 def test_production_settings_load_with_everything_set():

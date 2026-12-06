@@ -19,6 +19,8 @@ class CoreConfig(AppConfig):
 
         admin.site.login = wrap_admin_login(admin.site.login)
 
+        from apps.core import startup_checks  # noqa: F401  (registers the SECRET_KEY strength system check)
+
         # Go-live rule 4: refuse to start with a test double switched on while DEBUG is off.
         from apps.core.startup_checks import assert_no_mock_providers_in_production
 

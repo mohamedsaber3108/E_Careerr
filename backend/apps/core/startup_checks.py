@@ -1,7 +1,10 @@
 """Go-live startup checks (spec 01b task 1, spec 10)."""
+import logging
 import os
 
 from django.conf import settings
+from django.core.checks import Tags, register
+from django.core.checks import Warning as CheckWarning
 from django.core.exceptions import ImproperlyConfigured
 
 # Environment switches that turn a test double on. Add new ones here.
@@ -13,8 +16,14 @@ MOCK_PROVIDER_VARS = ("PAYMENT_PROVIDER", "PAYMENTS_PROVIDER", "DEFAULT_PAYMENT_
 
 # Environment variable NAMES production cannot start without (values are never printed).
 REQUIRED_PRODUCTION_ENV = ("SECRET_KEY", "DATABASE_URL", "FIELD_ENCRYPTION_KEY", "ALLOWED_HOSTS")
-# SECRET_KEY placeholder used by base settings for development: it counts as missing in production.
-_INSECURE_SECRET_KEYS = {"change-me-in-production-please", "change-me", "changeme", "secret"}
+# Known development placeholder values for SECRET_KEY (the base settings default is the first). A placeholder counts
+# as MISSING in production; a merely short key is only WEAK (warning), because the live .env cannot be inspected
+# before deploy and a hard stop there would take the site down.
+_INSECURE_SECRET_KEYS = {"change-me-in-production-please", "change-me", "changeme", "secret", "your-secret-key-here"}
+_INSECURE_SECRET_PREFIXES = ("django-insecure-",)
+MIN_SECRET_KEY_LENGTH = 32
+
+OK, MISSING, WEAK = "OK", "MISSING", "WEAK"
 
 
 def mock_switches_on() -> list[str]:
@@ -23,35 +32,79 @@ def mock_switches_on() -> list[str]:
     return on
 
 
-def missing_required_env(lookup=None) -> list[str]:
-    """Names from REQUIRED_PRODUCTION_ENV that are unset, empty or (for SECRET_KEY) a development placeholder.
+def _default_lookup():
+    from decouple import config
 
+    def lookup(name):
+        return str(config(name, default="") or "")
+
+    return lookup
+
+
+def env_status(lookup=None) -> dict[str, str]:
+    """OK, MISSING or WEAK for each name in REQUIRED_PRODUCTION_ENV. Never returns or logs a value.
+
+    MISSING: unset, empty, or a known development placeholder (SECRET_KEY).
+    WEAK: present but SECRET_KEY is shorter than 32 characters.
     ``lookup(name) -> str`` defaults to python-decouple's ``config`` (process environment, then the .env file that
     decouple itself loads), so a deployment that uses a .env file is judged the same way settings are.
     """
-    if lookup is None:
-        from decouple import config
-
-        def lookup(name):
-            return str(config(name, default="") or "")
-
-    missing = []
+    lookup = lookup or _default_lookup()
+    out = {}
     for name in REQUIRED_PRODUCTION_ENV:
         value = str(lookup(name) or "").strip()
-        if not value or (name == "SECRET_KEY" and (value.lower() in _INSECURE_SECRET_KEYS or len(value) < 32)):
-            missing.append(name)
-    return missing
+        if not value:
+            out[name] = MISSING
+        elif name == "SECRET_KEY" and (value.lower() in _INSECURE_SECRET_KEYS or value.lower().startswith(_INSECURE_SECRET_PREFIXES)):
+            out[name] = MISSING
+        elif name == "SECRET_KEY" and len(value) < MIN_SECRET_KEY_LENGTH:
+            out[name] = WEAK
+        else:
+            out[name] = OK
+    return out
+
+
+def missing_required_env(lookup=None) -> list[str]:
+    """Names that are unset, empty or a development placeholder. These stop production from starting."""
+    return [n for n, st in env_status(lookup).items() if st == MISSING]
+
+
+def weak_env(lookup=None) -> list[str]:
+    """Names that are present but weak. These only warn."""
+    return [n for n, st in env_status(lookup).items() if st == WEAK]
 
 
 def assert_required_env_in_production(lookup=None) -> None:
-    """Fail loudly, naming only the variables, when production lacks a required setting."""
-    missing = missing_required_env(lookup)
+    """Fail loudly, naming only the variables, when production lacks a required setting. Weak values only warn."""
+    status = env_status(lookup)
+    missing = [n for n, st in status.items() if st == MISSING]
     if missing:
         raise ImproperlyConfigured(
             "Production will not start: set these environment variables (names only, values are never logged): "
             + ", ".join(missing)
-            + ". SECRET_KEY must be at least 32 characters and not a placeholder."
+            + ". A development placeholder value counts as missing."
         )
+    weak = [n for n, st in status.items() if st == WEAK]
+    if weak:
+        logging.getLogger(__name__).warning(
+            "Weak production environment: %s is set but shorter than %d characters. "
+            "Start continues; rotate it at the next maintenance window.",
+            ", ".join(weak), MIN_SECRET_KEY_LENGTH,
+        )
+
+
+@register(Tags.security)
+def check_secret_key_strength(app_configs, **kwargs):
+    """Django system check: SECRET_KEY shorter than 32 characters is a warning, never an error."""
+    if settings.DEBUG or len(str(settings.SECRET_KEY)) >= MIN_SECRET_KEY_LENGTH:
+        return []
+    return [
+        CheckWarning(
+            f"SECRET_KEY is shorter than {MIN_SECRET_KEY_LENGTH} characters.",
+            hint="Set a longer random SECRET_KEY in the server environment at the next maintenance window.",
+            id="core.W001",
+        )
+    ]
 
 
 def assert_no_mock_providers_in_production_env() -> None:
