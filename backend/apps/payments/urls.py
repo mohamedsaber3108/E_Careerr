@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, admin_views, mpgs_views
+from . import views, admin_views, mpgs_views, admin_pricing, entitlement_views
 
 app_name = "payments"
 
@@ -11,6 +11,7 @@ urlpatterns = [
     path("orders/<str:reference>/", views.OrderStatusView.as_view(), name="order-status"),
     path("transactions/", views.transaction_history, name="transactions"),
     path("wallet/", views.wallet_view, name="wallet"),
+    path("entitlements/me/", entitlement_views.MyEntitlementsView.as_view(), name="entitlements-me"),
     path("webhooks/<str:provider>/", views.WebhookView.as_view(), name="webhook"),
 
     # Admin Financial Control Center (IsAdminRole)
@@ -31,4 +32,17 @@ urlpatterns = [
     path("admin/audit/", admin_views.audit_log, name="admin-audit"),
     path("admin/platforms/", admin_views.platform_registry, name="admin-platforms"),
     path("admin/provider-health/", admin_views.provider_health, name="admin-provider-health"),
+
+    # Spec 07: pricing catalogue, matrix, prices, grants (pricing.manage)
+    path("admin/pricing/features/", admin_pricing.FeatureListCreateView.as_view(), name="pricing-features"),
+    path("admin/pricing/features/<uuid:uuid>/", admin_pricing.FeatureDetailView.as_view(), name="pricing-feature"),
+    path("admin/pricing/plans/", admin_pricing.PlanListCreateView.as_view(), name="pricing-plans"),
+    path("admin/pricing/plans/<uuid:uuid>/", admin_pricing.PlanDetailView.as_view(), name="pricing-plan"),
+    path("admin/pricing/plans/<uuid:uuid>/matrix/", admin_pricing.PlanMatrixView.as_view(), name="pricing-matrix"),
+    path("admin/pricing/plans/<uuid:uuid>/prices/", admin_pricing.PlanPriceView.as_view(), name="pricing-prices"),
+    path("admin/pricing/grants/", admin_pricing.GrantListCreateView.as_view(), name="pricing-grants"),
+    path("admin/pricing/grants/<uuid:uuid>/", admin_pricing.GrantRevokeView.as_view(), name="pricing-grant"),
+    path("admin/pricing/settings/", admin_pricing.SettingsView.as_view(), name="pricing-settings"),
+    path("admin/pricing/subject/<str:subject_type>/<str:subject_id>/", admin_pricing.SubjectEntitlementsView.as_view(),
+         name="pricing-subject"),
 ]

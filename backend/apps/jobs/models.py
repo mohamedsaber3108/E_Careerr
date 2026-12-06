@@ -1054,3 +1054,45 @@ class JobAlsoOnSource(models.Model):
 
     def __str__(self):
         return f"{self.job} also on {self.source}"
+
+class JobAISummary(models.Model):
+    """Spec 06 task 2: one cached AI summary per job and language ("What you'll actually do").
+
+    Written once by apps.jobs.job_summary (through the AI gateway), never per page view.
+    The text is shown with an AI label; the original description stays on the job.
+    """
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="ai_summaries")
+    language = models.CharField(max_length=5)
+    summary = models.TextField()
+    model_id = models.CharField(max_length=100, blank=True)
+    generated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "jobs_jobaisummary"
+        unique_together = [("job", "language")]
+
+    def __str__(self):
+        return f"{self.job_id}/{self.language}"
+
+
+class ApplyClick(models.Model):
+    """Spec 06 task 6: a signed-in user clicked Apply. Drives the 'Did you finish applying?' follow-up."""
+
+    CHANNEL_CHOICES = [("external", "External"), ("assisted", "Assisted (extension)")]
+    OUTCOME_CHOICES = [("", "Not answered"), ("finished", "Finished"), ("not_finished", "Not finished")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="apply_clicks")
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="apply_clicks")
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, default="external")
+    clicked_at = models.DateTimeField(auto_now_add=True)
+    followup_sent_at = models.DateTimeField(null=True, blank=True)
+    outcome = models.CharField(max_length=20, choices=OUTCOME_CHOICES, blank=True, default="")
+
+    class Meta:
+        db_table = "jobs_applyclick"
+        ordering = ["-clicked_at"]
+        indexes = [models.Index(fields=["followup_sent_at", "clicked_at"])]
+
+    def __str__(self):
+        return f"{self.user_id} → {self.job_id} ({self.channel})"

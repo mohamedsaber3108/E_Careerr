@@ -98,6 +98,10 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/rashid/admin/rules/", load: () => import("./modules/RashidRulesModule"),
   },
   {
+    id: "pricing", labelEn: "Packages & entitlements", labelAr: "الباقات والصلاحيات", permission: "pricing.manage",
+    healthPath: "/payments/admin/pricing/features/", load: () => import("./modules/PricingModule"),
+  },
+  {
     id: "exports", labelEn: "Exports", labelAr: "التصدير", permission: "exports.run",
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
   },
