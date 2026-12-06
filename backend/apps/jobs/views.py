@@ -638,11 +638,26 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
             {"success": True, "data": serializer.data, "message": "", "errors": None}
         )
 
+    def perform_update(self, serializer):
+        # P01: staff job edits leave an audit row with target job:<id> (read by the console's History tab).
+        from apps.core.audit import record
+
+        before = {"status": serializer.instance.status}
+        super().perform_update(serializer)
+        record(request=self.request, action="job.update", target=f"job:{serializer.instance.pk}",
+               status_code=200, before=before,
+               after={"status": serializer.instance.status, "fields": sorted(self.request.data.keys())})
+
     def destroy(self, request, *args, **kwargs):
+        from apps.core.audit import record
+
         instance = self.get_object()
+        before = {"status": instance.status}
         instance.status = "archived"
         instance.quality_state = "archived"
         instance.save(update_fields=["status", "quality_state"])
+        record(request=request, action="job.archive", target=f"job:{instance.pk}", status_code=200,
+               before=before, after={"status": "archived"})
         return Response(
             {"success": True, "data": None, "message": "Job archived.", "errors": None}
         )
