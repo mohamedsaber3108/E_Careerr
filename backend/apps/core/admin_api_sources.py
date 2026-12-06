@@ -1023,3 +1023,81 @@ class PendingReviewDecideView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok({"uuid": str(j.uuid), "quality_state": j.quality_state, "decision": action})
+
+
+# ---------------------------------------------------------------------------
+# "Add source from a careers URL" wizard: propose (no writes), then create paused
+# ---------------------------------------------------------------------------
+
+class SourceProposeView(APIView):
+    """POST {url}: one robots-checked fetch, ATS and JSON-LD detection, and a preview of the first jobs.
+    Writes nothing."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request):
+        from apps.scraper.source_proposal import ProposalError, propose
+
+        try:
+            data = propose(str(_body(request).get("url") or ""))
+        except ProposalError as exc:
+            return _fail(exc.message, exc.code, status.HTTP_400_BAD_REQUEST, "url")
+        return _ok(data)
+
+
+class SourceFromUrlView(APIView):
+    """POST {url, name, platform, slug, compliance_note, reason}: creates the Source PAUSED. The board URL is
+    rebuilt on the server from platform and slug; the compliance note is required here and the robots check is
+    run and stored so Resume can pass the activation guard."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request):
+        import re
+
+        from apps.jobs.models import Source
+        from apps.scraper import compliance
+        from apps.scraper.source_proposal import SLUG_RULES, _host
+        from apps.verification.models import is_blocked_domain
+
+        body = _body(request)
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        url = str(body.get("url") or "").strip()
+        note = str(body.get("compliance_note") or "").strip()
+        platform, slug = str(body.get("platform") or "").strip(), str(body.get("slug") or "").strip()
+        if not note:
+            return _fail("A compliance note is required.", "compliance_note_required", status.HTTP_400_BAD_REQUEST,
+                         "compliance_note")
+        if urlsplit(url).scheme not in ("http", "https") or is_blocked_domain(_host(url)):
+            return _fail("Use an employer address, not a job aggregator.", "aggregator_host",
+                         status.HTTP_400_BAD_REQUEST, "url")
+        kind, source_url = "careers_page", url
+        if platform:
+            rule = SLUG_RULES.get(platform)
+            if rule is None or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", slug):
+                return _fail("Unknown platform or slug.", "bad_platform", status.HTTP_400_BAD_REQUEST, "platform")
+            kind, source_url = "ats_board", rule[1].format(slug=slug)
+        ser = SourceInput(data={
+            "name": str(body.get("name") or _host(url))[:100], "url": source_url, "source_kind": kind,
+            "ats_platform": platform, "connector_version": "", "permitted_scope": "", "categories": [],
+            "locations": [], "languages": [], "max_jobs_per_run": None, "max_jobs_per_day": None,
+            "max_jobs_per_week": None, "schedule_cron": "0 */6 * * *", "retry_max": 3, "rate_limit_override": None,
+            "crawl_delay_seconds": None, "country": "", "region": "", "notes": f"Added from {url}"[:300],
+            "compliance_note": note, "terms_review_status": "pending", "legal_review_status": "not_required"})
+        if not ser.is_valid():
+            return _fail("Check the fields.", "validation_error", status.HTTP_400_BAD_REQUEST)
+        if Source.objects.filter(url=source_url, archived_at__isnull=True).exists():
+            return _fail("This source already exists.", "duplicate", status.HTTP_409_CONFLICT, "url")
+        try:
+            with transaction.atomic():
+                s = Source.objects.create(slug=_unique_slug(ser.validated_data["name"]), type="scraper",
+                                          is_active=False, **ser.validated_data)
+                compliance.check_robots(s)
+                record_strict(request=request, action="sources.create_from_url", target=f"source:{s.uuid}",
+                              status_code=201, reason=reason[:500],
+                              after={"name": s.name, "url": s.url, "ats_platform": platform, "from": url})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(source_row(s), status.HTTP_201_CREATED)
