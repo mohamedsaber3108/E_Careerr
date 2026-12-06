@@ -196,5 +196,25 @@
       "apply": "Apply on employer site",
       "reasons": "Why: {{value}}",
       "flagOff": "The setup wizard is not available right now."
+  },
+  "studentVerification": {
+    "title": "Student discount",
+    "help": "Send your institution and a photo or PDF of your student card. A staff member reviews it. The file is private and is deleted 90 days after the request is rejected or expires.",
+    "institution": "Institution",
+    "proof": "Proof of studying",
+    "limits": "PDF, JPG or PNG, up to 5 MB.",
+    "submit": "Send for review",
+    "pending": "Your student request is being reviewed.",
+    "verified": "You are verified as a student.",
+    "rejected": "Your last request was rejected.",
+    "error": {
+      "file_too_large": "The file is larger than 5 MB.",
+      "unsupported_type": "Use a PDF, JPG or PNG file.",
+      "empty_file": "The file is empty.",
+      "already_pending": "You already have a request in review.",
+      "already_verified": "You are already verified.",
+      "institution_required": "Enter your institution.",
+      "generic": "Could not send the request. Try again."
+    }
   }
 }

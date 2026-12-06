@@ -91,7 +91,7 @@ export interface AdminPromotion {
   requires: string; audience: string;
 }
 export interface StudentRow {
-  uuid: string; user: string; institution: string; evidence_ref: string; status: string; created_at: string;
+  uuid: string; user: string; institution: string; evidence_ref: string; has_evidence?: boolean; status: string; created_at: string;
 }
 export interface ReferralProgram {
   enabled: boolean; reward_plan: string; reward_months: number; both_sides: boolean; yearly_cap_months: number;
@@ -178,3 +178,10 @@ export const searchPricingSubjects = (type: "user" | "company", q: string) =>
   apiRequest<{ type: string; results: SubjectHit[] }>(`${P}/subject-search/`, { params: { type, q } });
 export const getSubjectSnapshot = (type: "user" | "company", id: string) =>
   apiRequest<SubjectSnapshot>(`${P}/subject/${type}/${id}/`);
+
+/** Streams the private evidence file; the server audits every download and allows only pricing.manage. */
+export async function downloadStudentEvidence(uuid: string): Promise<{ blob: Blob; filename: string }> {
+  const { apiRequestBlob } = await import("./client");
+  const r = await apiRequestBlob(`${P}/student-verifications/${uuid}/evidence/`);
+  return { blob: r.blob, filename: r.filename ?? `evidence-${uuid}` };
+}

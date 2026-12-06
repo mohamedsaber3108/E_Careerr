@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { StudentVerificationForm } from "@/components/pricing/StudentVerificationForm";
 import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
 import {
@@ -125,6 +126,7 @@ export default function Billing() {
       </div>
 
       <div className="mb-4"><VatNote audience="individual" /></div>
+      <StudentVerificationForm />
       <AddonShelf audience="individual" />
 
       {/* Packages */}
