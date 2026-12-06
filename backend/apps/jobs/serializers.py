@@ -258,6 +258,33 @@ class JobDetailSerializer(serializers.ModelSerializer):
             return None
         return {"text": row.summary, "language": row.language, "generated_at": row.generated_at, "is_ai": True}
 
+    # P05: page-v2 facts. All null while new_job_page is off or when the data does not exist.
+    salary_estimate = serializers.SerializerMethodField()
+    company_snapshot = serializers.SerializerMethodField()
+    fit_skills = serializers.SerializerMethodField()
+
+    def get_salary_estimate(self, obj):
+        if not self.get_new_job_page(obj):
+            return None
+        from apps.jobs import job_page_facts
+
+        return job_page_facts.salary_estimate(obj)
+
+    def get_company_snapshot(self, obj):
+        if not self.get_new_job_page(obj):
+            return None
+        from apps.jobs import job_page_facts
+
+        return job_page_facts.company_snapshot(obj.company, self.get_company_open_roles(obj))
+
+    def get_fit_skills(self, obj):
+        if not self.get_new_job_page(obj):
+            return None
+        from apps.jobs import job_page_facts
+
+        request = self.context.get("request")
+        return job_page_facts.fit_skills(getattr(request, "user", None), obj)
+
     def get_company_open_roles(self, obj):
         if not obj.company_id:
             return None
@@ -278,6 +305,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "employment_type", "legitimacy_score", "legitimacy_flags",
             "custom_form_fields", "on_platform_apply", "work_arrangement", "can_apply_direct",
             "new_job_page", "company_open_roles", "ai_summary", "native_quick_apply", "assisted_apply",
+            "salary_estimate", "company_snapshot", "fit_skills",
             "created_at", "updated_at",
         ]
         read_only_fields = fields
