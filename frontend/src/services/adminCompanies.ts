@@ -34,3 +34,34 @@ export const setCompanyActive = (uuid: string, active: boolean, reason: string) 
     method: "POST",
     body: { reason },
   });
+
+export interface CompanyOverview {
+  company: { uuid: string; name: string; domain: string; is_active: boolean };
+  team: {
+    employers: { user_id: number; email: string; job_title: string; verified: boolean }[];
+    members: { id: number; email: string; role: string; active: boolean; pending: boolean }[];
+    active_seats: number;
+  };
+  jobs: {
+    by_status: Record<string, number>;
+    expired: number;
+    total: number;
+    recent: { uuid: string; title: string; status: string; published_at: string | null; expires_at: string | null }[];
+  };
+  applicants: { total: number; by_stage: Record<string, number> };
+  usage: {
+    plan: { name: string; status: string; job_posting_limit: number; seat_limit: number; candidate_search_limit: number } | null;
+    active_postings: number;
+    active_seats: number;
+    views: number;
+    clicks: number;
+    applications_30d: number;
+    talent_pools: number;
+  };
+  /** average is null when the company has no live listing */
+  quality: { average: number | null; listings: { uuid: string; title: string; status: string; score: number; missing: string[] }[] };
+  response_time: { median_hours: number | null; responded: number; total: number; note: string };
+  funnel: { applied: number; viewed: number; shortlisted: number; rejected: number };
+}
+
+export const getCompanyOverview = (uuid: string) => apiRequest<CompanyOverview>(`${A}/companies/${uuid}/overview/`);

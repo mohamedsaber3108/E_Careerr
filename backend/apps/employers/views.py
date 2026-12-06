@@ -2,6 +2,8 @@
 Employer Portal Views
 Phase 3A: Employer self-service portal
 """
+import logging
+
 from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
@@ -12,6 +14,9 @@ from apps.payments.entitlements import RequiresFeature
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, Sum, Q
+
+_log = logging.getLogger(__name__)
+_INTERNAL_ERROR = "Something went wrong. Please try again."
 
 from .models import EmployerProfile, EmployerTeamMember, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking, TalentDiscovery, TalentPool, TalentPoolCandidate
 from .serializers import (
@@ -910,7 +915,7 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
         # Get job
         from apps.jobs.models import Job
         try:
-            job = Job.objects.get(id=job_id)
+            job = Job.objects.get(uuid=job_id)
         except Job.DoesNotExist:
             return Response(
                 {'error': 'Job not found'},
@@ -1408,9 +1413,10 @@ def insider_connections(request, company_id):
             {'success': False, 'data': None, 'message': 'Company not found', 'errors': None},
             status=status.HTTP_404_NOT_FOUND,
         )
-    except Exception as e:
+    except Exception:
+        _log.exception('%s failed', __name__)
         return Response(
-            {'success': False, 'data': None, 'message': str(e), 'errors': None},
+            {'success': False, 'data': None, 'message': _INTERNAL_ERROR, 'errors': None},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
@@ -1435,7 +1441,7 @@ def quick_apply_prepare(request, job_id):
     from .quick_apply_service import quick_apply_service
 
     try:
-        job = Job.objects.select_related('company').get(id=job_id)
+        job = Job.objects.select_related('company').get(uuid=job_id)
     except Job.DoesNotExist:
         return Response(
             {'success': False, 'data': None, 'message': 'Job not found', 'errors': None},
@@ -1450,9 +1456,10 @@ def quick_apply_prepare(request, job_id):
             'message': 'Application data prepared for review.',
             'errors': None,
         })
-    except Exception as e:
+    except Exception:
+        _log.exception('%s failed', __name__)
         return Response(
-            {'success': False, 'data': None, 'message': str(e), 'errors': None},
+            {'success': False, 'data': None, 'message': _INTERNAL_ERROR, 'errors': None},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
@@ -1469,7 +1476,7 @@ def quick_apply_record(request, job_id):
     from .quick_apply_service import quick_apply_service
 
     try:
-        job = Job.objects.get(id=job_id)
+        job = Job.objects.get(uuid=job_id)
     except Job.DoesNotExist:
         return Response(
             {'success': False, 'data': None, 'message': 'Job not found', 'errors': None},
@@ -1493,8 +1500,9 @@ def quick_apply_record(request, job_id):
             'message': message,
             'errors': None,
         })
-    except Exception as e:
+    except Exception:
+        _log.exception('%s failed', __name__)
         return Response(
-            {'success': False, 'data': None, 'message': str(e), 'errors': None},
+            {'success': False, 'data': None, 'message': _INTERNAL_ERROR, 'errors': None},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )

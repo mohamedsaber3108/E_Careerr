@@ -6,6 +6,7 @@ import {
   decideCompanyVerification, listCompanyVerifications, setCompanyActive,
   type CompanyVerification, type VerificationDecision, type VerificationState,
 } from "@/services/adminCompanies";
+import CompanyInsights from "./CompanyInsights";
 import { ReasonDialog, StateBox, useIsAr, when } from "./common";
 
 const STATES: { id: VerificationState; en: string; ar: string }[] = [
@@ -24,6 +25,7 @@ export default function CompaniesModule() {
   const qc = useQueryClient();
   const [state, setState] = useState<VerificationState>("pending");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [insights, setInsights] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["admin", "company-verifications", state], queryFn: () => listCompanyVerifications(state) });
   const rows = q.data?.results ?? [];
 
@@ -84,7 +86,11 @@ export default function CompaniesModule() {
                 <Button size="sm" variant="outline" onClick={() => setPending({ kind: "active", row: r, active: !r.company.is_active })}>
                   {r.company.is_active ? (isAr ? "تعليق الشركة" : "Suspend company") : (isAr ? "إعادة تفعيل الشركة" : "Reactivate company")}
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => setInsights(insights === r.company.uuid ? null : r.company.uuid)}>
+                  {insights === r.company.uuid ? (isAr ? "إخفاء المؤشرات" : "Hide insights") : (isAr ? "مؤشرات الشركة" : "Company insights")}
+                </Button>
               </div>
+              {insights === r.company.uuid && <CompanyInsights uuid={r.company.uuid} />}
             </li>
           ))}
         </ul>

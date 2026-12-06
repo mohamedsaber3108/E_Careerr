@@ -78,8 +78,11 @@ from apps.core.role_views import (
 )
 
 from apps.core.admin_api_companies import (
-    AdminCompanyReactivateView, AdminCompanySuspendView, AdminCompanyVerificationDecisionView,
+    AdminCompanyOverviewView, AdminCompanyReactivateView, AdminCompanySuspendView, AdminCompanyVerificationDecisionView,
     AdminCompanyVerificationListView,
+)
+from apps.core.admin_api_candidates import (
+    AdminCandidateDetailView, AdminCandidateDropOffsView, AdminCandidateNudgeView,
 )
 from apps.core import admin_api_sources as src_api
 from apps.intelligence import admin_agent_console as agent_console
@@ -91,7 +94,12 @@ urlpatterns = [
     path("company-verifications/<int:profile_id>/decision/", AdminCompanyVerificationDecisionView.as_view(),
          name="admin-company-verification-decision"),
     path("companies/<uuid:uuid>/suspend/", AdminCompanySuspendView.as_view(), name="admin-company-suspend"),
+    path("companies/<uuid:uuid>/overview/", AdminCompanyOverviewView.as_view(), name="admin-company-overview"),
     path("companies/<uuid:uuid>/reactivate/", AdminCompanyReactivateView.as_view(), name="admin-company-reactivate"),
+    # Spec 04 candidate administration
+    path("candidates/drop-offs/", AdminCandidateDropOffsView.as_view(), name="admin-candidate-dropoffs"),
+    path("candidates/<int:user_id>/", AdminCandidateDetailView.as_view(), name="admin-candidate-detail"),
+    path("candidates/<int:user_id>/nudge/", AdminCandidateNudgeView.as_view(), name="admin-candidate-nudge"),
     # Existing routes
     path("feature-flags/", FeatureFlagListView.as_view(), name="feature-flags-list"),
     path("feature-flags/<uuid:uuid>/", FeatureFlagDetailView.as_view(), name="feature-flags-detail"),

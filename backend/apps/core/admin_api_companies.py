@@ -12,6 +12,8 @@ transaction (no row, no change). Company and candidate permissions are separate:
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -170,3 +172,125 @@ class AdminCompanySuspendView(_CompanyState):
 class AdminCompanyReactivateView(_CompanyState):
     target_active = True
     action = "companies.reactivate"
+
+
+# ---------------------------------------------------------------------------
+# Spec 04 task 4: company team, jobs, applicants, usage and quality metrics (read only).
+#   GET /admin-api/companies/<uuid>/overview/    employers.view, behind the switch `company_admin_insights`
+# Applicants are counts by stage only: no candidate identity leaves this endpoint.
+# ---------------------------------------------------------------------------
+INSIGHTS_FLAG = "company_admin_insights"
+
+
+def listing_quality(post) -> tuple[int, list[str]]:
+    """0-100 from five fixed checks; returns the score and the checks that failed."""
+    checks = [
+        (25, "description_300", len((post.description or "").strip()) >= 300),
+        (20, "requirements_100", len((post.requirements or "").strip()) >= 100),
+        (20, "salary_range", bool(post.salary_min and post.salary_max)),
+        (25, "apply_url_verified", bool(post.apply_url_verified)),
+        (10, "location", bool((post.location or "").strip())),
+    ]
+    return sum(w for w, _, ok in checks if ok), [name for _, name, ok in checks if not ok]
+
+
+def _median(values: list[float]) -> float | None:
+    if not values:
+        return None
+    v = sorted(values)
+    mid = len(v) // 2
+    return v[mid] if len(v) % 2 else (v[mid - 1] + v[mid]) / 2
+
+
+class AdminCompanyOverviewView(APIView):
+    permission_classes = [rbac.HasAdminPermission("employers.view")]
+
+    def get(self, request, uuid):
+        from apps.core import flags
+
+        if not flags.is_enabled(INSIGHTS_FLAG, default=False):
+            return _fail("Company insights are switched off.", "feature_off", status.HTTP_403_FORBIDDEN)
+        from django.db.models import Count, Sum
+
+        from apps.core.models import CompanySubscription
+        from apps.employers.models import (
+            EmployerProfile, EmployerTeamMember, JobApplication, JobPosting, TalentPool,
+        )
+        from apps.jobs.models import Company
+
+        c = Company.objects.filter(uuid=uuid).first()
+        if c is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        now = timezone.now()
+
+        owners = EmployerProfile.objects.filter(company=c).select_related("user")
+        members = EmployerTeamMember.objects.filter(company=c).select_related("user")
+        team = {
+            "employers": [{"user_id": p.user_id, "email": p.user.email, "job_title": p.job_title,
+                           "verified": p.is_verified} for p in owners],
+            "members": [{"id": m.pk, "email": m.user.email if m.user_id else m.invite_email, "role": m.role,
+                         "active": m.is_active, "pending": m.accepted_at is None} for m in members],
+            "active_seats": members.filter(is_active=True, accepted_at__isnull=False).count(),
+        }
+
+        posts = JobPosting.objects.filter(company=c)
+        by_status = {r["status"]: r["n"] for r in posts.values("status").annotate(n=Count("pk"))}
+        expired = posts.filter(status="published", expires_at__lt=now).count()
+        live = posts.filter(status__in=("published", "pending_review"))
+        scored = []
+        for p in live.order_by("-created_at")[:200]:
+            score, missing = listing_quality(p)
+            scored.append({"uuid": str(p.uuid), "title": p.title, "status": p.status, "score": score,
+                           "missing": missing})
+        jobs = {
+            "by_status": by_status, "expired": expired, "total": posts.count(),
+            "recent": [{"uuid": str(p.uuid), "title": p.title, "status": p.status,
+                        "published_at": p.published_at.isoformat() if p.published_at else None,
+                        "expires_at": p.expires_at.isoformat() if p.expires_at else None}
+                       for p in posts.order_by("-created_at")[:20]],
+        }
+
+        apps_qs = JobApplication.objects.filter(job__employer_posting__company=c)
+        stages = {r["status"]: r["n"] for r in apps_qs.values("status").annotate(n=Count("pk"))}
+        total_apps = sum(stages.values())
+        responded = apps_qs.filter(first_response_at__isnull=False)
+        hours = [(a - b).total_seconds() / 3600
+                 for a, b in responded.values_list("first_response_at", "applied_at")[:5000]]
+        applicants = {"total": total_apps, "by_stage": stages}
+        funnel = {
+            "applied": total_apps,
+            "viewed": total_apps - stages.get("applied", 0),
+            "shortlisted": stages.get("shortlisted", 0),
+            "rejected": stages.get("rejected", 0),
+        }
+        median_h = _median(hours)
+        response = {
+            "median_hours": round(median_h, 1) if median_h is not None else None,
+            "responded": responded.count(), "total": total_apps,
+            "note": "Measured from the first status change after the field was added; older applications are not counted.",
+        }
+
+        sub = CompanySubscription.objects.filter(company=c).select_related("plan").first()
+        totals = posts.aggregate(views=Sum("views_count"), clicks=Sum("clicks_count"))
+        plan = None
+        if sub is not None:
+            plan = {"name": sub.plan.name, "status": sub.status, "started_at": sub.started_at.isoformat(),
+                    "job_posting_limit": sub.plan.job_posting_limit, "seat_limit": sub.plan.seat_limit,
+                    "candidate_search_limit": sub.plan.candidate_search_limit}
+        usage = {
+            "plan": plan,
+            "active_postings": posts.filter(status="published").count(),
+            "active_seats": team["active_seats"],
+            "views": totals["views"] or 0, "clicks": totals["clicks"] or 0,
+            "applications_30d": apps_qs.filter(applied_at__gte=now - timedelta(days=30)).count(),
+            "talent_pools": TalentPool.objects.filter(employer__company=c).count(),
+        }
+        quality = {
+            "average": round(sum(s["score"] for s in scored) / len(scored)) if scored else None,
+            "listings": scored,
+        }
+        return _ok({
+            "company": {"uuid": str(c.uuid), "name": c.name, "domain": c.domain, "is_active": c.is_active},
+            "team": team, "jobs": jobs, "applicants": applicants, "usage": usage, "quality": quality,
+            "response_time": response, "funnel": funnel,
+        })

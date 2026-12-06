@@ -44,6 +44,9 @@ PERMISSIONS: dict[str, str] = {
     "sources.backfill": "Start a controlled backfill run (step-up)",
     "sources.stop_all": "Stop all scraping at once (step-up)",
     "content.publish": "Publish or roll back CMS content (step-up)",
+    "candidates.view": "See candidate profiles, CV status, activity and drop-off flags",
+    "candidates.manage": "Send a support nudge to a candidate",
+    "employers.view": "See company teams, jobs, applicants, usage and quality metrics",
 }
 
 # Arabic labels for the admin UI (spec 01 requirement 2.1).
@@ -78,6 +81,9 @@ PERMISSION_LABELS_AR: dict[str, str] = {
     "sources.backfill": "بدء تشغيل استدراكي مضبوط (يتطلب تأكيد الهوية)",
     "sources.stop_all": "إيقاف كل عمليات الجمع فورًا (يتطلب تأكيد الهوية)",
     "content.publish": "نشر محتوى الموقع أو التراجع عنه (يتطلب تأكيد الهوية)",
+    "candidates.view": "عرض ملفات المرشحين وحالة السيرة الذاتية ونشاطهم ومؤشرات التسرّب",
+    "candidates.manage": "إرسال تذكير دعم إلى مرشح",
+    "employers.view": "عرض فرق الشركات ووظائفها والمتقدمين والاستخدام ومؤشرات الجودة",
 }
 
 _LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage", "ai.config")]
@@ -87,11 +93,11 @@ ROLE_BUNDLES: dict[str, tuple[int, str, list[str]]] = {
     "super_admin": (1, "Super Admin", list(PERMISSIONS)),
     "admin": (2, "Admin", _LEVEL2),
     "job_moderator": (3, "Job Moderator", ["jobs.moderate", "jobs.import", "reports.view"]),
-    "employer_verifier": (3, "Employer Verifier", ["employers.verify", "users.view"]),
+    "employer_verifier": (3, "Employer Verifier", ["employers.verify", "employers.view", "users.view"]),
     "content_reviewer": (3, "Content / Legal Reviewer", ["content.review"]),
     "source_manager": (4, "Source Manager", ["sources.manage", "sources.view", "sources.run", "system.health"]),
     "finance_operator": (4, "Finance Operator", ["finance.view", "finance.manage", "finance.refund"]),
-    "support_agent": (4, "Support Agent", ["users.view", "support.tickets"]),
+    "support_agent": (4, "Support Agent", ["users.view", "support.tickets", "candidates.view", "candidates.manage"]),
     "analyst": (4, "Analyst", ["reports.view"]),
     "tech_operator": (4, "Technical Operator", ["system.health", "system.flags", "django_admin.access"]),
     "career_ops_manager": (3, "Career Operations Manager", [
