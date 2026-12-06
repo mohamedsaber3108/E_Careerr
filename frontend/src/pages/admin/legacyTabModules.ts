@@ -6,8 +6,8 @@ import type { AdminModuleDef } from "./moduleRegistry";
  */
 export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
   {
-    id: "analytics", labelEn: "Analytics", labelAr: "التحليلات", permission: "reports.view",
-    healthPath: "/admin-api/me/", load: () => import("./modules/AnalyticsModule"),
+    id: "analytics-legacy", labelEn: "Analytics (classic)", labelAr: "التحليلات (العرض القديم)", permission: "reports.view",
+    healthPath: "/admin-api/me/", load: () => import("./modules/LegacyAnalyticsModule"),
   },
   {
     id: "csv-import", labelEn: "CSV import", labelAr: "استيراد CSV", permission: "jobs.import",

@@ -66,6 +66,11 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/company-verifications/", load: () => import("./modules/CompaniesModule"),
   },
   {
+    id: "candidates", labelEn: "Candidates", labelAr: "المرشحون", permission: "candidates.view",
+    flag: "candidate_admin", flagOffByDefault: true, healthPath: "/admin-api/candidates/drop-offs/",
+    load: () => import("./modules/CandidatesModule"),
+  },
+  {
     id: "approvals", labelEn: "Approvals", labelAr: "الموافقات", permission: "approvals.decide",
     healthPath: "/admin-api/approvals/?status=pending", load: () => import("./modules/ApprovalsModule"),
   },
@@ -106,8 +111,16 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/exports/", load: () => import("./modules/ExportsModule"),
   },
   {
+    id: "analytics", labelEn: "Analytics", labelAr: "التحليلات", permission: "reports.view", flag: "analytics_console",
+    healthPath: "/admin-api/analytics/dictionary/", load: () => import("./modules/AnalyticsModule"),
+  },
+  {
     id: "sources", labelEn: "Scraping sources", labelAr: "مصادر الجمع", permission: "sources.view",
     flag: "scraper_control_center", flagOffByDefault: true, healthPath: "/admin-api/scraping/queue/", load: () => import("./modules/SourcesModule"),
+  },
+  {
+    id: "cms", labelEn: "Content (CMS)", labelAr: "إدارة المحتوى", permission: "content.review",
+    flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
   },
   ...LEGACY_TAB_MODULES,
 ];

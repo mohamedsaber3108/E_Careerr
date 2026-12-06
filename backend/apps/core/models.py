@@ -951,3 +951,6 @@ class AuditEvent(models.Model):
 
     def __str__(self):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.actor_email} {self.action} ({self.result})"
+
+
+from apps.core.models_cms import CmsBlock, CmsVersion  # noqa: E402,F401  (spec 04 task 5)

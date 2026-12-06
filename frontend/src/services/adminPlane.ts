@@ -255,6 +255,7 @@ export interface AiTestResult {
 export interface AiUsage {
   days: number;
   month_spend_usd: string;
+  credits?: { enforced: boolean; configured: boolean; total_used: number; top: { subject_type: string; subject_id: string; used: number }[] };
   by_feature: { feature: string; calls: number; tokens_in: number; tokens_out: number; cost_usd: string; errors: number }[];
   by_day: { day: string; calls: number; cost_usd: string }[];
   by_user: { user_id: number; calls: number; tokens: number; cost_usd: string }[];
@@ -291,3 +292,72 @@ export const saveAiBudget = (body: Record<string, unknown>) =>
   apiRequest<AiBudget>(`${AI}/budgets/`, { method: "PUT", body });
 export const deleteAiBudget = (id: number, reason: string) =>
   apiRequest<{ id: number }>(`${AI}/budgets/${id}/`, { method: "DELETE", body: { reason } });
+
+// ── analytics console (spec 08 task 4) ──────────────────────────────────
+const AN = `${A}/analytics`;
+export type DashboardName = "candidate" | "company" | "scraping" | "revenue";
+export interface DashboardData {
+  dashboard: DashboardName;
+  days: number;
+  generated_at: string;
+  metrics: Record<string, number | null | Record<string, number>>;
+  top_events: { event: string; count: number }[];
+}
+export interface MetricDef {
+  key: string; dashboard: DashboardName; label_en: string; label_ar: string;
+  definition_en: string; definition_ar: string; source: string;
+}
+export interface SegmentRule { field: string; op: string; value: unknown }
+export interface SegmentDefinition { match: "all" | "any"; rules: SegmentRule[]; exclude: SegmentRule[] }
+export interface Segment {
+  id: number; name: string; description: string; definition: SegmentDefinition;
+  count: number | null; counted_at: string | null;
+}
+export interface SegmentField { field: string; ops: string[]; label: string }
+export interface SavedReport {
+  id: number; name: string; dashboards: DashboardName[]; days: number; segment_id: number | null;
+  schedule: "none" | "weekly" | "monthly"; recipients: number[]; enabled: boolean;
+  last_sent_at: string | null; last_status: string;
+}
+export const getDashboard = (name: DashboardName, days: number) =>
+  apiRequest<DashboardData>(`${AN}/dashboards/${name}/`, { params: { days: String(days) } });
+export const getDictionary = () => apiRequest<{ metrics: MetricDef[] }>(`${AN}/dictionary/`);
+export const listSegments = () => apiRequest<{ segments: Segment[]; fields: SegmentField[] }>(`${AN}/segments/`);
+export const previewSegment = (definition: SegmentDefinition) =>
+  apiRequest<{ count: number; counted_at: string }>(`${AN}/segments/preview/`, { method: "POST", body: { definition } });
+export const saveSegment = (body: { name: string; description?: string; definition: SegmentDefinition }, id?: number) =>
+  apiRequest<Segment>(id ? `${AN}/segments/${id}/` : `${AN}/segments/`, { method: id ? "PUT" : "POST", body });
+export const deleteSegment = (id: number) => apiRequest(`${AN}/segments/${id}/`, { method: "DELETE" });
+export const listReports = () => apiRequest<{ reports: SavedReport[] }>(`${AN}/reports/`);
+export const saveReport = (body: Partial<SavedReport>, id?: number) =>
+  apiRequest<SavedReport>(id ? `${AN}/reports/${id}/` : `${AN}/reports/`, { method: id ? "PUT" : "POST", body });
+export const deleteReport = (id: number) => apiRequest(`${AN}/reports/${id}/`, { method: "DELETE" });
+export const sendReport = (id: number) =>
+  apiRequest<{ sent: number; status: string }>(`${AN}/reports/${id}/run/`, { method: "POST" });
+export const previewReport = (id: number) => apiRequest<{ csv: string }>(`${AN}/reports/${id}/run/`);
+
+// ── win-back (spec 08 task 5) ───────────────────────────────────────────
+export type WinbackKind = "inactive_candidates" | "abandoned_cv" | "lapsed_payers" | "failed_renewals";
+export interface WinbackGroupResult { users: number; returned: number; rate: number | null; delivered?: number; skipped?: number; failed?: number }
+export interface WinbackResults {
+  measured: boolean; since?: string; until?: string; send?: WinbackGroupResult; holdout?: WinbackGroupResult;
+  lift_points?: number | null; enough_data?: boolean;
+}
+export interface WinbackDraft {
+  id: number; kind: WinbackKind; state: string; editable: boolean;
+  subject_en: string; body_en: string; subject_ar: string; body_ar: string;
+  approval_id: number | null; audience_size: number; holdout_share: number; created_at: string;
+  approved_at: string | null; results?: WinbackResults;
+}
+export interface WinbackOverview {
+  settings: { max_messages_per_user: number; cap_days: number; holdout_share: number; measure_days: number; max_audience: number };
+  kinds: WinbackKind[]; counts: Record<WinbackKind, number>; counted_at: string; drafts: WinbackDraft[];
+}
+export const getWinback = () => apiRequest<WinbackOverview>(`${AN}/winback/`);
+export const getWinbackDraft = (id: number) => apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/`);
+export const createWinbackDraft = (kind: WinbackKind) =>
+  apiRequest<WinbackDraft>(`${AN}/winback/drafts/`, { method: "POST", body: { kind } });
+export const saveWinbackDraft = (id: number, body: Pick<WinbackDraft, "subject_en" | "body_en" | "subject_ar" | "body_ar">) =>
+  apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/`, { method: "PUT", body });
+export const submitWinbackDraft = (id: number) =>
+  apiRequest<WinbackDraft>(`${AN}/winback/drafts/${id}/submit/`, { method: "POST" });

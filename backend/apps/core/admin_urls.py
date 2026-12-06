@@ -66,6 +66,11 @@ from apps.core.custom_role_views import (
     CustomRoleCloneView, CustomRoleDetailView, CustomRoleListCreateView,
     CustomRolePreviewView, PermissionHoldersView,
 )
+from apps.core.admin_api_analytics import (
+    DashboardView, DictionaryView, ReportDetailView, ReportListCreateView, ReportRunView,
+    SegmentDetailView, SegmentListCreateView, SegmentPreviewView,
+    WinbackDraftCreateView, WinbackDraftDetailView, WinbackDraftSubmitView, WinbackOverviewView,
+)
 from apps.core.role_views import (
     AdminRolesView,
     AdminRoleAssignmentCreateView,
@@ -73,10 +78,15 @@ from apps.core.role_views import (
 )
 
 from apps.core.admin_api_companies import (
-    AdminCompanyReactivateView, AdminCompanySuspendView, AdminCompanyVerificationDecisionView,
+    AdminCompanyOverviewView, AdminCompanyReactivateView, AdminCompanySuspendView, AdminCompanyVerificationDecisionView,
     AdminCompanyVerificationListView,
 )
+from apps.core.admin_api_candidates import (
+    AdminCandidateDetailView, AdminCandidateDropOffsView, AdminCandidateNudgeView,
+)
 from apps.core import admin_api_sources as src_api
+from apps.intelligence import admin_agent_console as agent_console
+from apps.core import admin_api_cms as cms_api
 
 urlpatterns = [
     # Spec 04 company administration
@@ -84,7 +94,12 @@ urlpatterns = [
     path("company-verifications/<int:profile_id>/decision/", AdminCompanyVerificationDecisionView.as_view(),
          name="admin-company-verification-decision"),
     path("companies/<uuid:uuid>/suspend/", AdminCompanySuspendView.as_view(), name="admin-company-suspend"),
+    path("companies/<uuid:uuid>/overview/", AdminCompanyOverviewView.as_view(), name="admin-company-overview"),
     path("companies/<uuid:uuid>/reactivate/", AdminCompanyReactivateView.as_view(), name="admin-company-reactivate"),
+    # Spec 04 candidate administration
+    path("candidates/drop-offs/", AdminCandidateDropOffsView.as_view(), name="admin-candidate-dropoffs"),
+    path("candidates/<int:user_id>/", AdminCandidateDetailView.as_view(), name="admin-candidate-detail"),
+    path("candidates/<int:user_id>/nudge/", AdminCandidateNudgeView.as_view(), name="admin-candidate-nudge"),
     # Existing routes
     path("feature-flags/", FeatureFlagListView.as_view(), name="feature-flags-list"),
     path("feature-flags/<uuid:uuid>/", FeatureFlagDetailView.as_view(), name="feature-flags-detail"),
@@ -155,6 +170,16 @@ urlpatterns = [
     path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
 
+    # 04-candidate-company-admin task 5: CMS
+    path("cms/blocks/", cms_api.BlockListCreateView.as_view(), name="cms-blocks"),
+    path("cms/blocks/<uuid:block_uuid>/", cms_api.BlockDetailView.as_view(), name="cms-block"),
+    path("cms/blocks/<uuid:block_uuid>/versions/", cms_api.VersionCreateView.as_view(), name="cms-versions"),
+    path("cms/blocks/<uuid:block_uuid>/versions/<int:number>/approve/", cms_api.VersionApproveView.as_view(),
+         name="cms-version-approve"),
+    path("cms/blocks/<uuid:block_uuid>/versions/<int:number>/publish/", cms_api.VersionPublishView.as_view(),
+         name="cms-version-publish"),
+    path("cms/blocks/<uuid:block_uuid>/rollback/", cms_api.BlockRollbackView.as_view(), name="cms-rollback"),
+
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),
     # Phase I: per-engine health/observability for enriched engines
@@ -186,6 +211,8 @@ urlpatterns = [
     path("subscriptions/", CompanySubscriptionListView.as_view(), name="company-subscriptions-list"),
     path("subscriptions/<uuid:uuid>/", CompanySubscriptionDetailView.as_view(), name="company-subscriptions-detail"),
     path("copilot/chat/", AdminCopilotChatView.as_view(), name="admin-copilot-chat"),
+    path("copilot/tools/", agent_console.AgentToolsView.as_view(), name="admin-copilot-tools"),
+    path("copilot/duties/", agent_console.AgentDutiesView.as_view(), name="admin-copilot-duties"),
 
     # Phase 7c: New admin dashboard endpoints
     path("users/", AdminUserListView.as_view(), name="admin-users-list"),
@@ -194,4 +221,19 @@ urlpatterns = [
     path("notifications/stats/", AdminNotificationStatsView.as_view(), name="admin-notifications-stats"),
     path("csv-import/", AdminCsvImportView.as_view(), name="admin-csv-import"),
     path("notifications/broadcast/", AdminBroadcastNotificationView.as_view(), name="admin-notifications-broadcast"),
+
+    # Spec 08 task 4: analytics console
+    path("analytics/dashboards/<str:name>/", DashboardView.as_view(), name="admin-analytics-dashboard"),
+    path("analytics/dictionary/", DictionaryView.as_view(), name="admin-analytics-dictionary"),
+    path("analytics/segments/", SegmentListCreateView.as_view(), name="admin-analytics-segments"),
+    path("analytics/segments/preview/", SegmentPreviewView.as_view(), name="admin-analytics-segment-preview"),
+    path("analytics/segments/<int:segment_id>/", SegmentDetailView.as_view(), name="admin-analytics-segment"),
+    path("analytics/reports/", ReportListCreateView.as_view(), name="admin-analytics-reports"),
+    path("analytics/reports/<int:report_id>/", ReportDetailView.as_view(), name="admin-analytics-report"),
+    path("analytics/reports/<int:report_id>/run/", ReportRunView.as_view(), name="admin-analytics-report-run"),
+    # Spec 08 task 5: win-back (behind the winback switch)
+    path("analytics/winback/", WinbackOverviewView.as_view(), name="admin-analytics-winback"),
+    path("analytics/winback/drafts/", WinbackDraftCreateView.as_view(), name="admin-analytics-winback-draft-create"),
+    path("analytics/winback/drafts/<int:draft_id>/", WinbackDraftDetailView.as_view(), name="admin-analytics-winback-draft"),
+    path("analytics/winback/drafts/<int:draft_id>/submit/", WinbackDraftSubmitView.as_view(), name="admin-analytics-winback-submit"),
 ]

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/services/client";
+import { useIsAr } from "./common";
 
 export default function MatchingTab() {
   const [userId, setUserId] = useState("");
@@ -11,6 +12,7 @@ export default function MatchingTab() {
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const isAr = useIsAr();
 
   const handleDiagnose = async () => {
     if (!userId || !jobUuid) return;
@@ -31,34 +33,34 @@ export default function MatchingTab() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <GitCompare className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Match Diagnostics</h2>
+        <h2 className="text-heading-3">{isAr ? "تشخيص المطابقة" : "Match Diagnostics"}</h2>
       </div>
 
       <Card><CardContent className="p-5 space-y-4">
-        <h3 className="text-body font-medium">Diagnose Match</h3>
-        <p className="text-caption text-muted-foreground">Enter a user ID and job UUID to see how the matching engine scores them.</p>
+        <h3 className="text-body font-medium">{isAr ? "تشخيص مطابقة" : "Diagnose Match"}</h3>
+        <p className="text-caption text-muted-foreground">{isAr ? "أدخل معرّف المستخدم ومعرّف الوظيفة (UUID) لمعرفة كيف يقيّمهما محرك المطابقة." : "Enter a user ID and job UUID to see how the matching engine scores them."}</p>
         <div className="flex flex-col sm:flex-row gap-2 max-w-2xl">
           <Input
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
-            placeholder="User ID"
+            placeholder={isAr ? "معرّف المستخدم" : "User ID"}
             className="rounded-xl"
           />
           <Input
             value={jobUuid}
             onChange={(e) => setJobUuid(e.target.value)}
-            placeholder="Job UUID"
+            placeholder={isAr ? "معرّف الوظيفة (UUID)" : "Job UUID"}
             className="rounded-xl"
           />
           <Button onClick={handleDiagnose} disabled={loading || !userId || !jobUuid}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Diagnose"}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : isAr ? "تشخيص" : "Diagnose"}
           </Button>
         </div>
       </CardContent></Card>
 
       {error && (
         <Card><CardContent className="p-5 text-center">
-          <p className="text-caption text-destructive">Failed to load diagnostics. Check that both IDs are valid.</p>
+          <p className="text-caption text-destructive">{isAr ? "تعذّر تحميل التشخيص. تأكد من صحة المعرّفين." : "Failed to load diagnostics. Check that both IDs are valid."}</p>
         </CardContent></Card>
       )}
 

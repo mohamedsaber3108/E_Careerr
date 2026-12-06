@@ -32,7 +32,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Package, Order, Payment, WebhookEvent
-from . import services
+from . import promotions, services
 from .providers import get_provider, ProviderError
 from .serializers import PackageSerializer, OrderSerializer
 
@@ -63,7 +63,21 @@ class CheckoutView(APIView):
 
         # Employer packages bill the user's company where present.
         company = getattr(getattr(request.user, "employer_profile", None), "company", None)
-        order = services.create_order(user=request.user, package=pkg, company=company)
+        coupon_code = str(request.data.get("coupon") or "").strip()
+        if promotions.enabled(request.user):
+            try:
+                order = promotions.create_order(user=request.user, package=pkg, company=company,
+                                                coupon_code=coupon_code)
+            except promotions.PromotionError as e:
+                return Response({"success": False, "message": "Coupon not accepted.",
+                                 "errors": {"code": "coupon_refused", "reason": e.reason}},
+                                status=status.HTTP_400_BAD_REQUEST)
+        elif coupon_code:  # never charge full price silently when a code was typed
+            return Response({"success": False, "message": "Coupons are not switched on.",
+                             "errors": {"code": "coupon_refused", "reason": "promotions_disabled"}},
+                            status=status.HTTP_400_BAD_REQUEST)
+        else:
+            order = services.create_order(user=request.user, package=pkg, company=company)
         payment = Payment.objects.create(
             order=order, amount=order.total, currency=order.currency,
             provider=provider_name, status=Payment.Status.PENDING,

@@ -6,6 +6,7 @@ import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion
 import { useAdminStats } from "@/hooks/use-admin-stats";
 import { useTheme } from "@/hooks/use-theme";
 import { formatDistanceToNow } from "date-fns";
+import { ar as arLocale } from "date-fns/locale";
 
 export function OverviewView({ stats, charts, statsLoading, statsError, reloadStats }: {
   stats: any; charts: any; statsLoading: boolean; statsError: unknown; reloadStats: () => void;
@@ -19,17 +20,17 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
     : null;
 
   const kpis = [
-    { label: "Total Jobs", value: stats?.total_jobs ?? "—", trend: stats ? `+${stats.jobs_this_week} this week` : "", icon: Briefcase, up: true },
-    { label: "Pending Review", value: stats?.pending_review ?? "—", trend: "", icon: Search, up: null },
-    { label: "Active Sources", value: stats?.active_sources ?? "—", trend: "", icon: Link2, up: null },
-    { label: "Total Users", value: stats?.total_users ?? "—", trend: "", icon: Users, up: null },
-    { label: "Total Saves", value: stats?.total_saves ?? "—", trend: "", icon: TrendingUp, up: true },
-    { label: "Apply Clicks", value: stats?.total_clicks ?? "—", trend: "", icon: MousePointerClick, up: null },
-    { label: "Job Views", value: stats?.total_views ?? "—", trend: "", icon: Eye, up: null },
+    { label: isAr ? "إجمالي الوظائف" : "Total Jobs", value: stats?.total_jobs ?? "—", trend: stats ? isAr ? `+${stats.jobs_this_week} هذا الأسبوع` : `+${stats.jobs_this_week} this week` : "", icon: Briefcase, up: true },
+    { label: isAr ? "بانتظار المراجعة" : "Pending Review", value: stats?.pending_review ?? "—", trend: "", icon: Search, up: null },
+    { label: isAr ? "المصادر النشطة" : "Active Sources", value: stats?.active_sources ?? "—", trend: "", icon: Link2, up: null },
+    { label: isAr ? "إجمالي المستخدمين" : "Total Users", value: stats?.total_users ?? "—", trend: "", icon: Users, up: null },
+    { label: isAr ? "إجمالي الحفظ" : "Total Saves", value: stats?.total_saves ?? "—", trend: "", icon: TrendingUp, up: true },
+    { label: isAr ? "نقرات التقديم" : "Apply Clicks", value: stats?.total_clicks ?? "—", trend: "", icon: MousePointerClick, up: null },
+    { label: isAr ? "مشاهدات الوظائف" : "Job Views", value: stats?.total_views ?? "—", trend: "", icon: Eye, up: null },
     {
-      label: "Verified Apply URL",
+      label: isAr ? "رابط التقديم الموثّق" : "Verified Apply URL",
       value: hasVerifiedCount ? `${stats.listed_verified_apply} / ${stats.listed_jobs}` : "—",
-      trend: verifiedPct != null ? `${verifiedPct.toFixed(1)}% of listed jobs` : "",
+      trend: verifiedPct != null ? isAr ? `${verifiedPct.toFixed(1)}٪ من الوظائف المعروضة` : `${verifiedPct.toFixed(1)}% of listed jobs` : "",
       icon: ShieldCheck,
       up: null,
     },
@@ -83,7 +84,7 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
             <ScrollReveal>
               <Card>
                 <CardContent className="p-5">
-                  <h3 className="text-body font-medium mb-4">Jobs by Source</h3>
+                  <h3 className="text-body font-medium mb-4">{isAr ? "الوظائف حسب المصدر" : "Jobs by Source"}</h3>
                   {charts?.jobs_by_source.length ? (
                     <div className="space-y-3">
                       {charts.jobs_by_source.map((s) => {
@@ -103,7 +104,7 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
                       })}
                     </div>
                   ) : (
-                    <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : "No data yet"}</p>
+                    <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : isAr ? "لا توجد بيانات بعد" : "No data yet"}</p>
                   )}
                 </CardContent>
               </Card>
@@ -113,7 +114,7 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
             <ScrollReveal delay={0.1}>
               <Card>
                 <CardContent className="p-5">
-                  <h3 className="text-body font-medium mb-4">Jobs by Industry</h3>
+                  <h3 className="text-body font-medium mb-4">{isAr ? "الوظائف حسب القطاع" : "Jobs by Industry"}</h3>
                   {charts?.jobs_by_industry.length ? (
                     <div className="space-y-3">
                       {charts.jobs_by_industry.map((ind) => {
@@ -133,7 +134,7 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
                       })}
                     </div>
                   ) : (
-                    <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : "No data yet"}</p>
+                    <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : isAr ? "لا توجد بيانات بعد" : "No data yet"}</p>
                   )}
                 </CardContent>
               </Card>
@@ -143,7 +144,7 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
             <ScrollReveal delay={0.2} className="lg:col-span-2">
               <Card>
                 <CardContent className="p-5">
-                  <h3 className="text-body font-medium mb-4">Recent Activity</h3>
+                  <h3 className="text-body font-medium mb-4">{isAr ? "النشاط الأخير" : "Recent Activity"}</h3>
                   {(charts?.recent_activity ?? []).length ? (
                     <div className="space-y-3">
                       {(charts?.recent_activity ?? []).slice(0, 10).map((log: any) => (
@@ -157,14 +158,14 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
                               {log.entity_type && <span className="text-muted-foreground">{log.entity_type}</span>}
                             </p>
                             <p className="text-[10px] text-muted-foreground">
-                              {formatDistanceToNow(new Date(log.created_at), { addSuffix: true })}
+                              {formatDistanceToNow(new Date(log.created_at), { addSuffix: true, locale: isAr ? arLocale : undefined })}
                             </p>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : "No activity logged yet"}</p>
+                    <p className="text-caption text-muted-foreground">{statsError ? (isAr ? "غير متاح (تعذّر التحميل)" : "Not available (load failed)") : isAr ? "لا يوجد نشاط مسجّل بعد" : "No activity logged yet"}</p>
                   )}
                 </CardContent>
               </Card>

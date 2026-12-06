@@ -85,7 +85,7 @@ def test_detail_returns_cached_summary_labelled_as_ai_only_when_flag_is_on():
     job = _job(slug="sum-api")
     JobAISummary.objects.create(job=job, language="en", summary="- Build APIs")
     assert _get("sum-api")["ai_summary"] is None  # flag off
-    FeatureFlag.objects.create(key="new_job_page", label="New job page", is_enabled=True)
+    FeatureFlag.objects.update_or_create(key="new_job_page", defaults={"label": "New job page", "is_enabled": True})
     body = _get("sum-api")
     assert body["ai_summary"]["text"] == "- Build APIs"
     assert body["ai_summary"]["is_ai"] is True
@@ -94,7 +94,7 @@ def test_detail_returns_cached_summary_labelled_as_ai_only_when_flag_is_on():
 
 def test_missing_summary_is_queued_once_not_per_view():
     _job(slug="sum-q")
-    FeatureFlag.objects.create(key="new_job_page", label="New job page", is_enabled=True)
+    FeatureFlag.objects.update_or_create(key="new_job_page", defaults={"label": "New job page", "is_enabled": True})
     with mock.patch.object(job_summary, "has_route", return_value=True), \
             mock.patch("apps.jobs.tasks.generate_job_summary.delay") as delay:
         _get("sum-q")

@@ -10,7 +10,9 @@ import {
 } from "@/services/adminPricing";
 import { ReasonDialog, StateBox, useIsAr, when } from "./common";
 
-type Tab = "plans" | "grants" | "settings";
+import PromotionsTab from "./PromotionsTab";
+
+type Tab = "plans" | "grants" | "promotions" | "settings";
 const selectCls = "rounded-md border bg-background px-2 py-1 text-sm";
 
 function Cell({ f, value, onChange }: { f: PricingFeature; value: CellValue | undefined; onChange: (v: CellValue) => void }) {
@@ -293,7 +295,7 @@ function SettingsTab() {
 export default function PricingModule() {
   const isAr = useIsAr();
   const [tab, setTab] = useState<Tab>("plans");
-  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["grants", isAr ? "المنح" : "Grants"], ["settings", isAr ? "الإعدادات" : "Settings"]];
+  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
   return (
     <section aria-labelledby="pr-h" className="space-y-4">
       <h2 id="pr-h" className="text-lg font-semibold">{isAr ? "الباقات والصلاحيات" : "Packages and entitlements"}</h2>
@@ -304,6 +306,7 @@ export default function PricingModule() {
       </div>
       {tab === "plans" && <PlansTab />}
       {tab === "grants" && <GrantsTab />}
+      {tab === "promotions" && <PromotionsTab />}
       {tab === "settings" && <SettingsTab />}
     </section>
   );

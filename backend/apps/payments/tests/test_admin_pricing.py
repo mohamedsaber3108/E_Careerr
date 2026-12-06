@@ -169,8 +169,9 @@ def test_settings_validation_and_subject_view(cat):
         assert c.put(BASE + "settings/", dict(body, reason="r"), format="json").status_code == 400
     target = User.objects.create_user(email="pr-t3@example.test", password=None, role="jobseeker")
     r = c.get(f"{BASE}subject/user/{target.pk}/")
-    assert r.status_code == 200 and {f["key"] for f in r.json()["data"]["features"]} == {
-        "cv_tailor", "job_alerts", "match_explanation"}
+    # The snapshot lists every active catalogue feature; the catalogue grows (payments 0008), so check a subset.
+    assert r.status_code == 200 and {"cv_tailor", "job_alerts", "match_explanation"} <= {
+        f["key"] for f in r.json()["data"]["features"]}
     assert c.get(f"{BASE}subject/user/99999999/").status_code == 404
 
 

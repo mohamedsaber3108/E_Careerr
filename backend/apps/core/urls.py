@@ -21,6 +21,8 @@ from .views import (
     public_switches,
 )
 
+from .admin_api_cms import PublicBlocksView
+
 urlpatterns = [
     # Rules endpoints
     path('rules/', get_rules, name='get-rules'),
@@ -30,6 +32,7 @@ urlpatterns = [
     # Public pricing (read-only, active plans)
     path('plans/', public_plans, name='public-plans'),
     path('public-switches/', public_switches, name='public-switches'),
+    path('cms/blocks/', PublicBlocksView.as_view(), name='public-cms-blocks'),
     # Feature flags endpoints
     path('feature-flags/', get_feature_flags, name='get-feature-flags'),
     path('feature-flags/<str:key>/', check_feature_flag, name='check-feature-flag'),

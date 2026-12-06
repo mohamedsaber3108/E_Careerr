@@ -1,0 +1,70 @@
+# Phase 08 report: Tracking, Analytics, Recommendations and Win-back
+
+Branch `ecareer/08-winback`, stacked on `ecareer/08-dashboards-winback` (PR 115). Merge order: 115, then this branch. The earlier tasks of this spec are already merged (PR 100, 106, 112); this report records them by reference and describes tasks 4 and 5 in detail.
+
+## Done
+| Task | What exists | Where |
+|---|---|---|
+| 1 Onboarding wizard and instant report | Wizard API and page behind the `onboarding_wizard` switch | PR 112 |
+| 2 Event taxonomy and ingestion | Versioned taxonomy, consent-checked ingestion, `track()` helper | PR 100, `apps/analytics/taxonomy.py`, `views_events.py` |
+| 3 Behaviour signals and explained recommendations | Signals feed matching; every reason has English and Arabic text | PR 106 |
+| 4 Dashboards, segments, reports, data dictionary | Four dashboards, segment builder (AND/OR, exclusions, cached counts with freshness time), report builder with scheduled email, data dictionary. Behind `analytics_console`. | PR 115 |
+| 5 Win-back | See below | this branch, tests in `apps/analytics/tests/test_winback.py` and `frontend/src/pages/admin/__tests__/WinbackPanel.test.tsx` |
+| 6 This report | | `audit/PHASE_08_REPORT.md` |
+
+### Task 5 in detail
+- **Detection** reuses the Segment rules from PR 115 (`apps/analytics/segments.py`). Two rule fields were added: `abandoned_cv` (a CV last edited more than N days ago, never exported, and no CV touched since) and `failed_renewal` (held a plan, had a payment fail in the last N days, no successful payment since). The four groups are fixed Segment definitions in `winback.definition()`: inactive candidates (no sign-in for 30 days), abandoned CVs (7 days), lapsed payers (existing `lapsed_payer` rule), failed renewals (14 days). Employers and admins are excluded.
+- **AI drafts** come only from `apps.intelligence.gateway.generate` (feature `winback_draft`). One draft per group, not per person, with English and Arabic text. If the gateway is not configured or fails, nothing is saved and the API answers 503 `ai_unavailable`. There is no built-in fallback text.
+- **Draft stays draft.** A draft is sent to the existing approvals queue (action `winback.send`, risk high, permission `notifications.manage` to request and to approve). The requester cannot approve their own request (existing rule). Nothing is sent before a second staff member approves. A rejected or expired draft can be edited and submitted again. Text is re-checked on every edit.
+- **No offers.** Text that mentions a discount, coupon, price, free offer, percent or money amount, in English or Arabic, is refused, and so is any link or address. The check is deliberately wide (it also refuses the word "offer" in "job offer"); staff reword. Discount offers are listed under BLOCKED below.
+- **Consent and opt-out.** Only users that `legal.services.can_send_marketing(user, "email")` allows are chosen, and it is checked again at the moment of sending. Every email carries the one-click unsubscribe link (`emails.views.unsubscribe_token`) and the notification settings link, in English and Arabic. Sending uses `EmailService.send_email`.
+- **Send cap, server side.** At most `WINBACK_MAX_MESSAGES_PER_USER` messages per user in `WINBACK_CAP_DAYS` days, counted over all drafts, checked under a row lock on the user just before sending. A failed send does not count. Users at the cap are left out of the audience and skipped at send time (reason `cap`).
+- **Holdout.** `WINBACK_HOLDOUT_SHARE` of each audience is chosen by a stable hash of the user id (the same user is in or out for every draft). Holdout users are stored, never messaged, and measured.
+- **Measurement.** For each approved draft the console shows the return rate of the messaged group and of the holdout over `WINBACK_MEASURE_DAYS` days after approval, and the difference in percentage points. Both groups count everyone chosen, so a user skipped at send time stays in the messaged group. Return means: signed in (inactive), edited a CV (abandoned CV), new active plan or successful payment (lapsed payer), successful payment (failed renewal). With fewer than 30 users in a group the console says the number is too small to trust.
+- **Switch.** Everything is behind the `winback` switch, default off. While off, the four admin routes answer 403 `feature_disabled`, approval of a pending draft fails, and the send task does nothing. Admin API: `GET /admin-api/analytics/winback/`, `POST .../winback/drafts/`, `GET/PUT .../winback/drafts/<id>/`, `POST .../winback/drafts/<id>/submit/` (4 routes; `test_route_permissions.py` count 105 to 109). Console: new "Win-back" tab in the Analytics module, English and Arabic, RTL safe.
+- **Sending job.** `apps.analytics.tasks.send_winback` runs after approval. `resume_winback_sends` runs hourly (beat entry in `config/celery.py`) and continues drafts that stopped because no mail account had room.
+
+### Settings (defaults chosen by the agent; the owner set no limits; all changeable by env value and a restart)
+| Setting | Default | Meaning |
+|---|---|---|
+| `WINBACK_MAX_MESSAGES_PER_USER` | 1 | Messages per user per window (0 stops all sends) |
+| `WINBACK_CAP_DAYS` | 30 | Window length |
+| `WINBACK_HOLDOUT_SHARE` | 0.10 | Share held out (clamped to 0 to 0.5) |
+| `WINBACK_MEASURE_DAYS` | 14 | Days after approval counted in results |
+
+Other fixed values in code (`apps/analytics/winback.py`): 5000 users at most per draft, detection windows 30, 7 and 14 days.
+
+## Not done
+- Discount or price offers (see BLOCKED).
+- Per-user personalised text: drafts are per group.
+- Unsubscribe header (`List-Unsubscribe`): `EmailService.send_email` has no header support; the link is in the body.
+- Failed renewals depend on payments: while `PAYMENTS_ENABLED` is off there are no payments, so that group and the payment results stay at 0. This is correct, not a fault.
+- Optional self-hosted PostHog decision record (requirement 4.2): not part of this branch.
+
+## BLOCKED (owner decision)
+1. **Discount, coupon or price offers in win-back messages.** Spec 08 requirement 5.1 mentions "offer within margin limits" and spec 07 coupons. No offer text or coupon is created anywhere; the text check refuses it. Needed from the owner: whether offers are wanted, the maximum discount per plan (margin limit), which coupon codes from spec 07 to attach, and expiry rules. This needs spec 07 (pricing) to be live.
+2. **Confirm the defaults above** (1 message per 30 days, 10% holdout, 14-day measure window).
+3. **Gateway model for drafts.** An AI route for the `chat` task must be active in the AI console (spec 01b); without it the "Draft with AI" button answers "AI service is not available".
+4. **Mail account.** At least one active `EmailAccount` is needed to send; none is created by this work.
+
+## Migrations
+`analytics 0004_winback` (additive: tables `analytics_winbackdraft`, `analytics_winbacktarget`). `makemigrations --check --dry-run`: "No changes detected". No migration in any other app.
+
+## Tests run here
+- `apps/analytics`: 60 passed (24 are new win-back tests: detection of the four groups, consent, AI draft through the gateway, offer and link refusal, gateway failure saves nothing, approval by a second person, rejection, holdout excluded and stable, cap, opt-out and return at send time, switch off, permissions, results).
+- `apps/core/tests/test_route_permissions.py`, `tests_approvals_notifications_exports.py`, `tests_admin_permission_map.py`, `apps/intelligence/tests_single_gateway.py`, `apps/emails/tests_marketing_eligibility.py`: 2685 passed.
+- Frontend: `WinbackPanel.test.tsx` (6), `AnalyticsModule.test.tsx` (6), `moduleRegistry.test.ts` (6) passed; `tsc --noEmit -p tsconfig.app.json` clean.
+- Not run: the full backend suite, a live AI call, a real email send (tests replace the mail call and the gateway call), a run against real payment data.
+
+## How to verify
+1. As Super Admin, turn on `analytics_console` and `winback` in Switches.
+2. Open Analytics, Win-back. Group sizes show with a time.
+3. Press "Draft with AI" for one group. The draft shows as "Draft". Check that no email left (mail log empty).
+4. Edit if needed, press "Submit for approval". A second staff member (permission `approvals.decide` and `notifications.manage`) approves it in Approvals. Only then do emails go.
+5. After the measure window, the same card shows messaged against holdout.
+
+## How to roll back
+Turn the `winback` switch off: routes close, pending approvals fail on approval, the send task stops. Rows stay for the record. To remove the feature, revert the two `[08 5]` commits; migration 0004 only adds tables and can be reversed with `migrate analytics 0003`.
+
+## Decisions needed from the owner
+See BLOCKED items 1 to 4.

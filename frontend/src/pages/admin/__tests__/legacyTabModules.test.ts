@@ -4,7 +4,7 @@ import { LEGACY_TAB_MODULES } from "../legacyTabModules";
 
 /** Moved AdminDashboard tabs and the permission each one needs (apps/core/rbac.py). */
 const EXPECTED: Record<string, string> = {
-  "analytics": "reports.view",
+  "analytics-legacy": "reports.view",
   "csv-import": "jobs.import",
   "media": "content.review",
   "overview": "reports.view",

@@ -8,6 +8,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
+from apps.payments.entitlements import RequiresFeature
 from rest_framework.throttling import UserRateThrottle
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -173,7 +174,9 @@ class ConversationViewSet(viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED,
         )
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'],
+            permission_classes=[IsAuthenticated, FeatureEnabled("rashid"),
+                                RequiresFeature("ai_credits", action="rashid_message")])
     def send_message(self, request, pk=None):
         """Send a message via REST API (alternative to WebSocket)"""
         conversation = self.get_object()
@@ -424,7 +427,7 @@ def get_usage_stats(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
+@permission_classes([IsAuthenticated, FeatureEnabled("rashid"), RequiresFeature("ai_credits", action="rashid_message")])
 def execute_tool_endpoint(request):
     """
     Execute a Rashid tool
@@ -457,7 +460,7 @@ def execute_tool_endpoint(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("rashid")])
+@permission_classes([IsAuthenticated, FeatureEnabled("rashid"), RequiresFeature("ai_credits", action="rashid_message")])
 def analyze_job(request, job_slug):
     """
     Analyze a job posting with Rashid AI.

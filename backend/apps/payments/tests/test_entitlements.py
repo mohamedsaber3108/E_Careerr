@@ -231,5 +231,5 @@ def test_my_entitlements_endpoint(world):
     assert r.status_code == 200
     snap = r.json()["data"]["subjects"][0]
     assert snap["plan"] == "individual-free"
-    assert {x["key"] for x in snap["features"]} == {"cv_tailor", "match_explanation", "job_alerts"}
+    assert {"cv_tailor", "match_explanation", "job_alerts"} <= {x["key"] for x in snap["features"]}
     assert APIClient().get("/api/v1/payments/entitlements/me/").status_code in (401, 403)

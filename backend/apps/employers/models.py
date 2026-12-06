@@ -263,6 +263,10 @@ class JobApplication(models.Model):
         ]
     )
 
+    # Set once, the first time the status leaves 'applied' (employer response time, spec 04 task 4).
+    # Rows from before this field stay empty: there is no earlier timestamp to recover.
+    first_response_at = models.DateTimeField(null=True, blank=True)
+
     # Responses to custom form fields (keyed by field id)
     custom_form_responses = models.JSONField(
         default=dict,
@@ -275,6 +279,15 @@ class JobApplication(models.Model):
         unique_together = ('user', 'job')
         verbose_name = 'Job Application'
         verbose_name_plural = 'Job Applications'
+
+    def save(self, *args, **kwargs):
+        if self.pk and self.status != 'applied' and self.first_response_at is None:
+            from django.utils import timezone
+
+            self.first_response_at = timezone.now()
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = list(kwargs['update_fields']) + ['first_response_at']
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.user.email} → {self.job.title}"

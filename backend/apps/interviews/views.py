@@ -9,6 +9,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from apps.core.flags import FeatureEnabled
+from apps.payments.entitlements import RequiresFeature, RequiresFeatureFor
 from django.db import models
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -54,10 +55,21 @@ class InterviewViewSet(viewsets.ModelViewSet):
     # action by hand with as_view({...}), which would skip it.
     VOICE_ACTIONS = {"voice_answer", "question_audio"}
 
+    @staticmethod
+    def _start_specs(request):
+        """Spec 07 task 3: a text session uses interview_practice_text, a voice session uses voice_interviews."""
+        voice = str((request.data or {}).get("mode", "text")).lower() == "voice"
+        return [("voice_interviews", 1)] if voice else [("interview_practice_text", 1)]
+
     def get_permissions(self):
         perms = super().get_permissions()
-        if getattr(self, "action", None) in self.VOICE_ACTIONS:
+        action_name = getattr(self, "action", None)
+        if action_name in self.VOICE_ACTIONS:
             perms.append(FeatureEnabled("voice")())
+        if action_name == "start":
+            perms.append(RequiresFeatureFor(self._start_specs)())
+        elif action_name == "voice_answer":
+            perms.append(RequiresFeature("ai_credits", action="voice_interview_minute")())
         return perms
 
     def get_queryset(self):
@@ -532,7 +544,7 @@ def get_interview_stats(request):
 # ── Coding Interview endpoints ──
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresFeature("coding_practice", cost=1)])
 def generate_coding_problem(request):
     """Generate a coding interview problem."""
     from .coding_service import CodingInterviewService

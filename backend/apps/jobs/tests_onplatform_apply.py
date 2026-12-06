@@ -170,7 +170,7 @@ def test_native_quick_apply_kill_switch_refuses_with_no_row(candidate_client, co
 
     job = make_job(company, "killswitch-op")
     make_posting(employer, company, job, "published")
-    FeatureFlag.objects.create(key="native_quick_apply", label="Quick Apply", is_enabled=False)
+    FeatureFlag.objects.update_or_create(key="native_quick_apply", defaults={"label": "Quick Apply", "is_enabled": False})
     clear_cache("native_quick_apply")
     resp = submit(candidate_client, job)
     assert resp.status_code == 403
