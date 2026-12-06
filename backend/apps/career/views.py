@@ -19,7 +19,7 @@ from rest_framework.views import APIView
 from apps.career.scoring_engine import ScoringEngine
 from apps.career.models import TalentScore, CareerProfile, CareerUserSkill, CareerLearning, InterviewSession, CareerBrain
 from apps.jobs.models import Job
-from apps.payments.entitlements import RequiresFeatures
+from apps.payments.entitlements import RequiresFeatures, RequiresMinLevel
 from apps.career.serializers import (
     TalentScoreSerializer,
     ScoreBreakdownSerializer,
@@ -81,7 +81,7 @@ def get_talent_scores(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresMinLevel("talent_score", "full")])
 def get_score_breakdown(request, dimension: str):
     """
     Get detailed breakdown for a specific score dimension.
@@ -272,7 +272,7 @@ def recalculate_scores(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresMinLevel("talent_score", "full")])
 def get_all_scores_with_actions(request):
     """
     Get all scores with recommended actions.
@@ -378,7 +378,7 @@ class ScoreBreakdownViewSet(APIView):
     Actions:
     - GET: Get detailed breakdown for a dimension
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full")]
     
     def get(self, request, dimension=None):
         """Get breakdown for a specific dimension."""
