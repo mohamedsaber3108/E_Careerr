@@ -46,7 +46,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://jobs.smartrecruiters.com/*"],
+      "matches": ["https://jobs.smartrecruiters.com/oneclick-ui/*", "https://jobs.smartrecruiters.com/*/*"],
       "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
       "run_at": "document_idle"
     },

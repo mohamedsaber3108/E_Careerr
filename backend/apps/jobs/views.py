@@ -847,6 +847,15 @@ class ApplyClickConfirmView(APIView):
             return Response({"success": False, "data": None, "message": "No recent Apply click matches this page.",
                              "errors": {"code": "no_matching_click"}}, status=status.HTTP_404_NOT_FOUND)
         if not result["already"]:
+            try:
+                from apps.events.emitter import emit
+                from apps.events.types import JOB_APPLY_CONFIRMED
+
+                emit(event_type=JOB_APPLY_CONFIRMED, category="job", user=request.user, target_type="job",
+                     target_id=result["job_slug"],
+                     data={"click_id": result["click_id"], "host": host, "source": "extension"})
+            except Exception:
+                pass  # a lost analytics event must not undo the confirmation
             record(request=request, actor=request.user, action="jobs.apply_click.confirm",
                    target=f"apply_click:{result['click_id']}", result="allowed", status_code=200,
                    reason="extension saw the ATS confirmation page", after={"host": host})

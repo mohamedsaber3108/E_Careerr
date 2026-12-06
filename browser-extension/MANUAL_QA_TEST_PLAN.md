@@ -76,3 +76,12 @@
 | T6.2 | Open My Applications | The job shows "Confirmed on the employer site" |
 | T6.3 | Reload the confirmation page | No second application, no second banner |
 | T6.4 | Check the network tab | Only the page host is sent, never form content. Markers come from fixtures and must be confirmed on a live submission per ATS |
+
+### T7 - Workable, SmartRecruiters, Teamtailor application forms
+
+| Step | Action | Expected |
+|------|--------|----------|
+| T7.1 | Open the public application form with the token connected | Name, email, phone and LinkedIn/portfolio pre-filled only where the E-Career profile has a value |
+| T7.2 | Look at the CV upload | A blue note says to attach the CV yourself; the file input is untouched |
+| T7.3 | Check captcha, password and consent boxes | Never touched; the form is never submitted |
+| T7.4 | Selectors for phone and LinkedIn come from fixtures; confirm them on a live form of each ATS |

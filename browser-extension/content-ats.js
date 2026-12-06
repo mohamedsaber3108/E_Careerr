@@ -44,6 +44,7 @@ async function main() {
     document,
     globalThis.EcareerAtsSelectors.SELECTORS[ats].selectors,
     profile,
+    "E-Career: attach your CV here yourself.",
   );
   if (filled.length > 0) showBanner(filled.length);
 }

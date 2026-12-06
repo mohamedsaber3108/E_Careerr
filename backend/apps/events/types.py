@@ -18,6 +18,7 @@ JOB_APPLIED = "job_applied"
 JOB_DISMISSED = "job_dismissed"
 JOB_SHARED = "job_shared"
 JOB_REPORTED = "job_reported"
+JOB_APPLY_CONFIRMED = "job_apply_confirmed"  # the browser extension saw the ATS confirmation page
 
 # Search Events
 SEARCH_PERFORMED = "search_performed"

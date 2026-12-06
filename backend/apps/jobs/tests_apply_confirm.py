@@ -49,6 +49,10 @@ def test_confirms_click_and_tracks_application_audited():
     click.refresh_from_db()
     assert click.outcome == "finished"
     assert AuditEvent.objects.filter(action="jobs.apply_click.confirm", actor=user).count() == 1
+    from apps.events.models import EventLog
+
+    ev = EventLog.objects.get(event_type="job_apply_confirmed", user=user)
+    assert ev.target_id == job.slug and ev.data["click_id"] == click.pk and ev.data["host"] == HOST
 
 
 def test_idempotent_second_call_makes_no_second_application_or_audit_row():
@@ -58,6 +62,9 @@ def test_idempotent_second_call_makes_no_second_application_or_audit_row():
     assert r.status_code == 200 and r.json()["data"]["already"] is True
     assert JobApplication.objects.filter(user=user, job=job).count() == 1
     assert AuditEvent.objects.filter(action="jobs.apply_click.confirm").count() == 1
+    from apps.events.models import EventLog
+
+    assert EventLog.objects.filter(event_type="job_apply_confirmed").count() == 1
 
 
 def test_upgrades_a_self_reported_application_to_confirmed():

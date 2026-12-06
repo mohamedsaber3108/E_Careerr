@@ -737,6 +737,13 @@ class ExtensionProfileView(APIView):
             'last_name': user.last_name,
             'email': user.email,
         }
+        # Only what the account really has; the extension never invents these.
+        for key, attrs in (("phone", ("phone", "phone_number")), ("linkedin_url", ("linkedin_url",))):
+            for attr in attrs:
+                val = getattr(user, attr, "") or ""
+                if val:
+                    profile_data[key] = str(val)
+                    break
         try:
             cp = user.career_profile
             profile_data.update({
