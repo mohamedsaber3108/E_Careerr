@@ -18,6 +18,7 @@ from apps.jobs.filters import JobFilter
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.flags import FeatureEnabled
+from rest_framework.decorators import permission_classes
 from apps.core.pagination import StandardPagination
 from apps.events.emitter import emit
 from apps.events.types import (
@@ -37,7 +38,7 @@ logger = logging.getLogger(__name__)
 class JobSaveView(APIView):
     """POST /api/v1/jobs/<slug>/save/ — Save a job for the authenticated user."""
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("saved_jobs")]
     
     def post(self, request, slug):
         try:
@@ -84,7 +85,7 @@ class JobSaveView(APIView):
 class JobUnsaveView(APIView):
     """POST /api/v1/jobs/<slug>/unsave/ — Unsave a job for the authenticated user."""
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("saved_jobs")]
     
     def post(self, request, slug):
         try:
@@ -334,7 +335,7 @@ class SourceListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [_sources_manage_permission()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
@@ -401,7 +402,7 @@ class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             return [_sources_manage_permission()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -455,7 +456,7 @@ class TagListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def perform_create(self, serializer):
         from apps.core.utils import make_unique_slug
@@ -491,7 +492,7 @@ class TagDetailView(generics.RetrieveDestroyAPIView):
     def get_permissions(self):
         if self.request.method == "DELETE":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -553,7 +554,7 @@ class JobListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("job_search")()]
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
@@ -612,7 +613,7 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("job_search")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -653,7 +654,7 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
 class JobApplyView(APIView):
     """POST /api/v1/jobs/<slug>/apply/ — Track the apply click; return where Apply goes (verified employer URL first)."""
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("direct_apply_link")]
 
     def post(self, request, slug):
         try:
@@ -714,7 +715,7 @@ class SimilarJobsView(generics.ListAPIView):
     """GET /api/v1/jobs/<slug>/similar/ — Get similar jobs."""
 
     serializer_class = JobListSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
     pagination_class = None
 
     def list(self, request, *args, **kwargs):
@@ -757,7 +758,7 @@ class SimilarJobsView(generics.ListAPIView):
 class JobApplyFollowupView(APIView):
     """POST /api/v1/jobs/<slug>/apply-followup/ {click_id, finished}: the answer to "Did you finish applying?"."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("direct_apply_link")]
 
     def post(self, request, slug):
         from apps.jobs.apply_tracking import answer_followup
@@ -982,6 +983,7 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated, FeatureEnabled("match_explanation")])
 def match_explanation(request, job_id):
     """Explain why this job matches the user (F4)"""
     job = get_object_or_404(Job, id=job_id)

@@ -7,6 +7,7 @@ the individual to toggle it — so no one could ever be discovered. This endpoin
 gives the owner (and only the owner) read + update control over their own flag.
 """
 from rest_framework.decorators import api_view, permission_classes
+from apps.core.flags import FeatureEnabled
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -14,7 +15,7 @@ from .models import CareerProfile
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("profile_visibility_boost")])
 def discoverability(request):
     """GET/PATCH the caller's own talent-pool discoverability consent."""
     profile, _ = CareerProfile.objects.get_or_create(user=request.user)

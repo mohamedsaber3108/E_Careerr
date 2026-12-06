@@ -8,6 +8,7 @@ import logging
 from django.db import models
 from django.utils import timezone
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -31,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 @api_view(['GET', 'PUT'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def notification_preferences(request):
     """
     Get or update notification preferences for the authenticated user.
@@ -67,7 +68,7 @@ def notification_preferences(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def user_notifications(request):
     """
     Get or create notifications for the authenticated user.
@@ -115,7 +116,7 @@ def user_notifications(request):
 
 
 @api_view(['GET', 'PUT', 'DELETE'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def user_notification_detail(request, notification_id):
     """
     Get, update, or delete a specific notification.
@@ -166,7 +167,7 @@ def user_notification_detail(request, notification_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def bulk_update_notifications(request):
     """
     Bulk update notification status.
@@ -199,7 +200,7 @@ def bulk_update_notifications(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def mark_all_as_read(request):
     """
     Mark all notifications as read.
@@ -226,7 +227,7 @@ def mark_all_as_read(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def get_notification_summary(request):
     """
     Get notification summary with counts.
@@ -263,7 +264,7 @@ def get_notification_summary(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def get_notification_batches(request):
     """
     Get notification batches for the authenticated user.
@@ -283,6 +284,7 @@ def get_notification_batches(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def get_digest_settings(request):
     """
     Get digest settings (public endpoint for demo).
@@ -298,7 +300,7 @@ def get_digest_settings(request):
 
 
 @api_view(['PUT'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def update_digest_settings(request):
     """
     Update digest settings for the authenticated user.

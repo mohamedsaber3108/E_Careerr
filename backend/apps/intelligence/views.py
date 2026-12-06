@@ -272,7 +272,7 @@ def skill_neighborhood(request, skill_name):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("career_graph")])
 def role_skills_graph(request, role_title):
     """Get skills graph for a role title."""
     from .knowledge_graph import get_knowledge_graph_service
@@ -288,7 +288,7 @@ def role_skills_graph(request, role_title):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("career_graph")])
 def career_path_graph(request, role_title):
     """Get career progression paths from a role."""
     from .knowledge_graph import get_knowledge_graph_service
@@ -305,7 +305,7 @@ def career_path_graph(request, role_title):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("skills_explorer")])
 def user_skill_gaps(request):
     """Get skill gaps between user and a target role."""
     from .knowledge_graph import get_knowledge_graph_service

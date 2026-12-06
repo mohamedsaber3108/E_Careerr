@@ -32,7 +32,7 @@ logger = structlog.get_logger()
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("talent_score")])
 def get_talent_scores(request):
     """
     Get all talent scores for the authenticated user.
@@ -82,7 +82,7 @@ def get_talent_scores(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, RequiresMinLevel("talent_score", "full")])
+@permission_classes([IsAuthenticated, RequiresMinLevel("talent_score", "full"), FeatureEnabled("talent_score")])
 def get_score_breakdown(request, dimension: str):
     """
     Get detailed breakdown for a specific score dimension.
@@ -152,7 +152,7 @@ def get_score_breakdown(request, dimension: str):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("talent_score")])
 def get_score_trends(request):
     """
     Get score trends over time.
@@ -242,7 +242,7 @@ def get_score_trends(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("talent_score")])
 def recalculate_scores(request):
     """
     Trigger recalculation of all talent scores.
@@ -273,7 +273,7 @@ def recalculate_scores(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, RequiresMinLevel("talent_score", "full")])
+@permission_classes([IsAuthenticated, RequiresMinLevel("talent_score", "full"), FeatureEnabled("talent_score")])
 def get_all_scores_with_actions(request):
     """
     Get all scores with recommended actions.
@@ -330,7 +330,7 @@ class TalentScoreViewSet(APIView):
     - GET: Retrieve all scores
     - POST: Trigger recalculation
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("talent_score")]
 
     def get(self, request):
         """Get all talent scores."""
@@ -379,7 +379,7 @@ class ScoreBreakdownViewSet(APIView):
     Actions:
     - GET: Get detailed breakdown for a dimension
     """
-    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full")]
+    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full"), FeatureEnabled("talent_score")]
     
     def get(self, request, dimension=None):
         """Get breakdown for a specific dimension."""
@@ -399,7 +399,7 @@ class ScoreTrendsViewSet(APIView):
     Actions:
     - GET: Get historical trends
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("talent_score")]
     
     def get(self, request):
         """Get score trends."""
@@ -416,7 +416,7 @@ class CareerBrainView(APIView):
     - GET: Get career brain data
     - POST: Update career brain data
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_brain")]
     
     def get(self, request):
         """Get career brain for the authenticated user."""
@@ -476,7 +476,7 @@ def get_profile_completeness(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("career_report")])
 def recalculate_profile_completeness(request):
     """
     Recalculate and update profile completeness score.
@@ -512,7 +512,7 @@ def recalculate_profile_completeness(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("skills_explorer")])
 def get_skill_gap_analysis(request):
     """
     Get skill gap analysis for the authenticated user.
@@ -560,7 +560,7 @@ def ats_score(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("match_score")])
 def match_breakdown(request, job_id):
     """GET /api/v1/career/jobs/{job_id}/match-breakdown/"""
     from apps.profiles.services import matching_service
@@ -584,7 +584,7 @@ def match_breakdown(request, job_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor"))])
+@permission_classes([IsAuthenticated, RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor")), FeatureEnabled("cv_tailor")])
 def job_tailor(request, job_id):
     """POST /api/v1/career/jobs/{job_id}/tailor/ — before/after ATS scoring."""
     from apps.career.cv_tailor_service import cv_tailor_service

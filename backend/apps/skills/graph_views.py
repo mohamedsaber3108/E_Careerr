@@ -6,6 +6,7 @@ This module contains the Django REST Framework views for the skill knowledge gra
 
 import logging
 from rest_framework.views import APIView
+from apps.core.flags import FeatureEnabled
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from drf_spectacular.utils import extend_schema
@@ -19,7 +20,7 @@ logger = logging.getLogger(__name__)
 class RelatedSkillsView(APIView):
     """GET /api/v1/graph/skills/<id>/related/ — Get related skills."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("career_graph")]
     
     def get(self, request, skill_id, *args, **kwargs):
         """Get skills related to the given skill."""
@@ -37,7 +38,7 @@ class RelatedSkillsView(APIView):
 class SkillPathView(APIView):
     """GET /api/v1/graph/skills/<id>/path/<to_id>/ — Get paths between skills."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("career_graph")]
     
     def get(self, request, skill_id, to_skill_id, *args, **kwargs):
         """Get paths between two skills."""
@@ -55,7 +56,7 @@ class SkillPathView(APIView):
 class SkillDistanceView(APIView):
     """GET /api/v1/graph/skills/<id>/distance/<to_id>/ — Get distance between skills."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("career_graph")]
     
     def get(self, request, skill_id, to_skill_id, *args, **kwargs):
         """Get shortest path distance between two skills."""
@@ -77,7 +78,7 @@ class SkillDistanceView(APIView):
 class SkillHierarchyView(APIView):
     """GET /api/v1/graph/skills/<id>/hierarchy/ — Get skill hierarchy."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("career_graph")]
     
     def get(self, request, skill_id, *args, **kwargs):
         """Get the full hierarchy path for a skill."""
@@ -95,7 +96,7 @@ class SkillHierarchyView(APIView):
 class OccupationSkillsView(APIView):
     """GET /api/v1/graph/occupations/<id>/skills/ — Get skills for an occupation."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("career_graph")]
     
     def get(self, request, occupation_id, *args, **kwargs):
         """Get all skills required for an occupation."""
@@ -113,7 +114,7 @@ class OccupationSkillsView(APIView):
 class CareerPathsView(APIView):
     """GET /api/v1/graph/occupations/<id>/career-paths/ — Get career paths."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("career_graph")]
     
     def get(self, request, occupation_id, *args, **kwargs):
         """Get all career paths from an occupation."""
