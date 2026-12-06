@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/hooks/use-auth";
 import { SlidersHorizontal, X, ArrowUpDown, SearchX, Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -119,6 +120,17 @@ export default function Jobs() {
   const [searchText, setSearchText] = useState(q);
 
   const { isSaved, save, remove } = useSavedJobs();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const routeLocation = useLocation();
+  /** Signed-out visitors go to sign-in and come back; the save endpoint is never called for them. */
+  const toggleSave = (id: number | string) => {
+    if (!user) {
+      navigate("/login", { state: { from: `${routeLocation.pathname}${routeLocation.search}` } });
+      return;
+    }
+    return isSaved(id) ? remove(id) : save(Number(id));
+  };
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -304,7 +316,7 @@ export default function Jobs() {
                     <JobCard
                       job={job}
                       isSaved={isSaved(job.id)}
-                      onToggleSave={(id) => (isSaved(id) ? remove(id) : save(Number(id)))}
+                      onToggleSave={toggleSave}
                     />
                   </JobCardMotion>
                 ))}

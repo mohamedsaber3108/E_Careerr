@@ -1,4 +1,5 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/hooks/use-auth";
 import { useRef, useEffect, useState } from "react";
 import {
   MapPin, Clock, Bookmark, BookmarkCheck,
@@ -194,7 +195,7 @@ function LegitimacyWarning({ job, isAr }: any) {
   );
 }
 
-function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: any) {
+function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick, signedIn }: any) {
   const t = detailCopyFor(isAr);
   const company = job.company;
   const source = job.source;
@@ -208,7 +209,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
           <DirectApplyText isVerified={linkMode.kind === "external"} onPlatform={linkMode.kind === "on_platform"} isAr={isAr} className="mb-2" />
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
-            href={mode.kind === "external" ? mode.href : ""}
+            href={mode.kind === "external" && signedIn ? mode.href : ""}
             canApplyDirect={job.can_apply_direct}
             onClick={mode.kind === "on_platform" || mode.kind === "external" ? onApplyClick : undefined}
             disabled={mode.kind === "expired" || mode.kind === "unverified"}
@@ -296,6 +297,15 @@ export default function JobDetail() {
   const [submittingApplication, setSubmittingApplication] = useState(false);
   const [applicationResult, setApplicationResult] = useState<{ status: string; message: string } | null>(null);
   const { isSaved, save, remove } = useSavedJobs();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const routeLocation = useLocation();
+  /** Signed-out visitors go to sign-in and come back here; auth-only endpoints are never called for them. */
+  const requireSignIn = () => navigate("/login", { state: { from: `${routeLocation.pathname}${routeLocation.search}` } });
+  const toggleSave = (jobId: number | string, isSavedNow: boolean) => {
+    if (!user) return requireSignIn();
+    return isSavedNow ? remove(jobId) : save(Number(jobId));
+  };
   const { lang } = useTheme();
   const isAr = lang === "ar";
   const t = detailCopyFor(isAr);
@@ -390,6 +400,7 @@ export default function JobDetail() {
   // on_platform opens the form here; external is a plain link to the verified
   // employer URL, and the click is only logged (the link itself opens it).
   const handleApplyClick = () => {
+    if (!user) return requireSignIn();
     track("apply_clicked", { job_id: String(job.id), mode: mode.kind });
     if (mode.kind === "on_platform") {
       setShowApplicationModal(true);
@@ -449,7 +460,7 @@ export default function JobDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="min-w-0 break-words lg:col-span-2 space-y-8">
             <JobHeader job={job} isAr={isAr} reduced={reduced} expired={expired} />
-            <ApplyFollowUp slug={job.slug} isAr={isAr} />
+            {user && <ApplyFollowUp slug={job.slug} isAr={isAr} />}
             {job.new_job_page ? (
               <JobPageV2 job={job as any} isAr={isAr} verifiedLabel={verifiedCheckedLabel(job, isAr)} onQuickApply={() => setShowApplicationModal(true)} />
             ) : (
@@ -490,7 +501,7 @@ export default function JobDetail() {
                     <div className="space-y-3">
                       {similarJobs.map((sJob, i) => (
                         <JobCardMotion key={sJob.id} index={i} staggerLimit={3}>
-                          <JobCard job={sJob} isSaved={isSaved(sJob.id)} onToggleSave={(jid) => (isSaved(jid) ? remove(jid) : save(Number(jid)))} />
+                          <JobCard job={sJob} isSaved={isSaved(sJob.id)} onToggleSave={(jid) => toggleSave(jid, isSaved(jid))} />
                         </JobCardMotion>
                       ))}
                     </div>
@@ -501,23 +512,33 @@ export default function JobDetail() {
           </div>
           <div className="space-y-4">
             <SidebarCard job={job} expired={expired} saved={saved} isAr={isAr}
-              onToggleSave={() => (saved ? remove(job.id) : save(job.id))}
+              onToggleSave={() => toggleSave(job.id, saved)}
               onApplyClick={handleApplyClick}
+              signedIn={!!user}
             />
 
             {/* Phase 5.1: Enhanced Match Score Card */}
             {/* v2 shows fit and tailoring in the main column instead */}
             {!job.new_job_page && (
               <>
-                <MatchScoreCard jobId={job.uuid} matchScore={job.match_score} isAr={isAr} />
+                {user && <MatchScoreCard jobId={job.uuid} matchScore={job.match_score} isAr={isAr} />}
 
                 {/* Phase 5.2: Resume Tailoring */}
-                <TailorResumePanel jobId={job.uuid} jobTitle={job.title} isAr={isAr} />
+                {user ? (
+                  <TailorResumePanel jobId={job.uuid} jobTitle={job.title} isAr={isAr} />
+                ) : (
+                  <Card>
+                    <CardContent className="p-5 space-y-3">
+                      <p className="text-caption text-muted-foreground">{t.tailorSignIn}</p>
+                      <Button variant="outline" className="w-full rounded-xl" onClick={requireSignIn}>{t.tailorSignInButton}</Button>
+                    </CardContent>
+                  </Card>
+                )}
               </>
             )}
 
             {/* Phase 5.3: Quick Apply */}
-            {(job as any).ats_platform && applyHref(job) && (
+            {user && (job as any).ats_platform && applyHref(job) && (
               <QuickApplyPanel
                 jobId={job.uuid}
                 jobTitle={job.title}
@@ -528,7 +549,7 @@ export default function JobDetail() {
             )}
 
             {/* Phase 5.5: Insider Connections */}
-            {job.company?.id && (
+            {user && job.company?.id && (
               <InsiderConnectionsCard
                 companyId={job.company.id}
                 companyName={job.company.name}
@@ -551,12 +572,12 @@ export default function JobDetail() {
         <div className="flex gap-2 max-w-lg mx-auto">
           <Button variant="outline" size="icon" className="shrink-0 h-11 w-11 rounded-xl press-feedback"
             aria-label={saved ? t.saved : t.save}
-            onClick={() => (saved ? remove(job.id) : save(job.id))}>
+            onClick={() => toggleSave(job.id, saved)}>
             {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
           </Button>
           <div className="flex-1">
             <ApplyNowButton
-              href={mode.kind === "external" ? mode.href : ""}
+              href={mode.kind === "external" && user ? mode.href : ""}
               canApplyDirect={job.can_apply_direct}
               onClick={mode.kind === "on_platform" || mode.kind === "external" ? handleApplyClick : undefined}
               disabled={mode.kind === "expired" || mode.kind === "unverified"}

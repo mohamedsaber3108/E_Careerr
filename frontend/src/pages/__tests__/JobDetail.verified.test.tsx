@@ -20,6 +20,7 @@ vi.mock("@/services/jobs", () => ({
 vi.mock("@/hooks/use-saved-jobs", () => ({
   useSavedJobs: () => ({ isSaved: () => false, save: vi.fn(), remove: vi.fn() }),
 }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ isAuthenticated: true, user: { id: 1 } }) }));
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: "en", dir: "ltr" }) }));
 vi.mock("@/hooks/use-seo", () => ({
   usePageMeta: vi.fn(),

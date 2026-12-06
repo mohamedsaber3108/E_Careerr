@@ -94,7 +94,9 @@
     "applyTo": "Apply to",
     "close": "Close",
     "cancel": "Cancel",
-    "submitApplication": "Submit Application"
+    "submitApplication": "Submit Application",
+    "tailorSignIn": "Sign in to tailor your CV for this job.",
+    "tailorSignInButton": "Sign in to tailor your CV"
   },
   "profile": {
     "title": "My Profile",

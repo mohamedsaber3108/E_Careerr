@@ -94,7 +94,9 @@
     "applyTo": "تقديم طلب",
     "close": "إغلاق",
     "cancel": "إلغاء",
-    "submitApplication": "إرسال الطلب"
+    "submitApplication": "إرسال الطلب",
+    "tailorSignIn": "سجّل الدخول لتخصيص سيرتك الذاتية لهذه الوظيفة.",
+    "tailorSignInButton": "سجّل الدخول لتخصيص السيرة"
   },
   "profile": {
     "title": "ملفي الشخصي",
