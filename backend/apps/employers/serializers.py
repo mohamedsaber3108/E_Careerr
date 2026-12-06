@@ -66,6 +66,11 @@ class EmployerProfileWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("This company is not active.")
         return value
 
+    def update(self, instance, validated_data):
+        """The company is fixed once the profile exists; moving to another company would hand over its data."""
+        validated_data.pop('company', None)
+        return super().update(instance, validated_data)
+
 
 class JobPostingListSerializer(serializers.ModelSerializer):
     """Serializer for listing job postings"""
