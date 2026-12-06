@@ -8,6 +8,7 @@ import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
 import { getRecommendations, RecommendedJob } from "@/services/recommendations";
+import { formatNumber } from "@/lib/format";
 
 // Match score badge component
 function MatchBadge({ score }: { score: number }) {
@@ -80,7 +81,7 @@ function RecommendationCard({
         {/* Salary */}
         {(salary_min || salary_max) && (
           <div className="text-sm text-muted-foreground mb-3">
-            {salary_min?.toLocaleString()} - {salary_max?.toLocaleString()} EGP
+            {formatNumber(salary_min, isAr)} - {formatNumber(salary_max, isAr)} {isAr ? "ج.م" : "EGP"}
           </div>
         )}
 

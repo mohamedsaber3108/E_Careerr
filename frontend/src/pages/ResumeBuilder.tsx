@@ -25,6 +25,7 @@ import { apiRequest, apiRequestBlob, downloadBlob } from '@/services/client';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { formatDate, formatTime } from "@/lib/format";
 
 interface Experience {
   id: string;
@@ -92,7 +93,7 @@ function generateId() {
 export default function ResumeBuilder() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const previewRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
   const [mobileTab, setMobileTab] = useState('edit');
@@ -310,7 +311,7 @@ export default function ResumeBuilder() {
                     >
                       <p className="truncate">{r.title || t("resumeBuilder.untitled")}</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">
-                        {new Date(r.updated_at).toLocaleDateString()}
+                        {formatDate(r.updated_at, i18n.language)}
                       </p>
                     </div>
                   ))}
@@ -802,7 +803,7 @@ export default function ResumeBuilder() {
           {isSaving && <span className="text-xs text-muted-foreground">{t("resumeBuilder.saving")}</span>}
           {!isSaving && lastSaved && (
             <span className="text-xs text-muted-foreground">
-              {t("resumeBuilder.saved", { time: lastSaved.toLocaleTimeString() })}
+              {t("resumeBuilder.saved", { time: formatTime(lastSaved, i18n.language) })}
             </span>
           )}
         </div>

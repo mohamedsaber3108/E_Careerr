@@ -31,6 +31,7 @@ import {
   type CandidateRanking,
   type JobPosting,
 } from '@/services/employer';
+import { formatDate } from "@/lib/format";
 
 // Score dimension configuration. Bar color uses semantic-token CLASSES (not raw
 // hex) so it themes across light/dark/night. "Overall" gets the brand color;
@@ -136,7 +137,7 @@ function RankingCard({ ranking }: { ranking: CandidateRanking }) {
 }
 
 const TalentSearch: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [newPoolName, setNewPoolName] = useState('');
@@ -274,7 +275,7 @@ const TalentSearch: React.FC = () => {
                         <p className="text-sm text-muted-foreground line-clamp-2">{pool.description}</p>
                       )}
                       <p className="text-xs text-muted-foreground mt-2">
-                        {t("talentUi.created", { date: new Date(pool.created_at).toLocaleDateString() })}
+                        {t("talentUi.created", { date: formatDate(pool.created_at, i18n.language) })}
                       </p>
                     </div>
                   ))}

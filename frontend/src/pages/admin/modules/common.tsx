@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/services/client";
 import { useTheme } from "@/hooks/use-theme";
+import { formatDateTime } from "@/lib/format";
 
 export function useIsAr() {
   return useTheme().lang === "ar";
@@ -114,5 +115,5 @@ export function ReasonDialog({
 }
 
 export function when(iso: string | null | undefined): string {
-  return iso ? new Date(iso).toLocaleString() : "—";
+  return iso ? formatDateTime(iso) : "—";
 }

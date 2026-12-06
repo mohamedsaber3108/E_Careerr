@@ -15,6 +15,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { fetchJobs, type Job } from "@/services/jobs";
 import { adminDeleteJob, adminPublishJob, adminArchiveJob } from "@/services/admin";
 import { useToast } from "@/hooks/use-toast";
+import { formatDate } from "@/lib/format";
 
 const columnHelper = createColumnHelper<Job>();
 
@@ -126,7 +127,7 @@ export function AdminJobsTable() {
       ),
       cell: ({ getValue }) => (
         <span className="hidden sm:inline text-muted-foreground">
-          {new Date(getValue()).toLocaleDateString()}
+          {formatDate(getValue(), isAr)}
         </span>
       ),
     }),

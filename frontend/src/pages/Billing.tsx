@@ -22,6 +22,7 @@ import {
   listPackages, checkout, listTransactions, formatMoney,
   type Package, type TransactionRow,
 } from "@/services/billing";
+import { formatDate } from "@/lib/format";
 
 const STATUS_BANNER: Record<string, { icon: typeof CheckCircle2; cls: string; en: string; ar: string }> = {
   success: { icon: CheckCircle2, cls: "text-success border-success/30 bg-success/10", en: "Payment successful — your plan is active.", ar: "تم الدفع بنجاح — باقتك مفعّلة." },
@@ -150,7 +151,7 @@ export default function Billing() {
                 >
                   <CreditCard className="h-4 w-4" />
                   {p.price_amount === 0 ? (isAr ? "تفعيل مجاني" : "Activate free") : (isAr ? "اشترِ الآن" : "Buy now")}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Button>
               </CardContent>
             </Card>
@@ -191,7 +192,7 @@ export default function Billing() {
                           {t.status}
                         </span>
                       </td>
-                      <td className="p-3 text-caption text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</td>
+                      <td className="p-3 text-caption text-muted-foreground">{formatDate(t.created_at, isAr)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -12,9 +12,10 @@ import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion
 import { intelligenceApi } from "@/services/intelligence";
 import { usePageMeta } from "@/hooks/use-seo";
 import { authFetch } from "@/services/client";
+import { formatNumber } from "@/lib/format";
 
 export default function IntelligenceDashboard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   usePageMeta(t("intel.title"));
 
   const [health, setHealth] = useState<any>(null);
@@ -51,7 +52,7 @@ export default function IntelligenceDashboard() {
         <div className="flex items-center gap-3">
           <Link to="/admin">
             <Button variant="ghost" size="icon" aria-label={t("intel.back")}>
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
@@ -100,7 +101,7 @@ export default function IntelligenceDashboard() {
             <Card>
               <CardContent className="p-5 text-center">
                 <BarChart3 className="h-5 w-5 mx-auto mb-2 text-primary" />
-                <p className="text-2xl font-bold">{metrics.total_jobs?.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{formatNumber(metrics.total_jobs, i18n.language)}</p>
                 <p className="text-xs text-muted-foreground">{t("intel.activeJobs")}</p>
                 <Badge variant="secondary" className="mt-1 text-xs">{t("intel.thisWeek", { n: metrics.jobs_added_7d })}</Badge>
               </CardContent>
@@ -110,7 +111,7 @@ export default function IntelligenceDashboard() {
             <Card>
               <CardContent className="p-5 text-center">
                 <Building2 className="h-5 w-5 mx-auto mb-2 text-primary" />
-                <p className="text-2xl font-bold">{metrics.total_companies?.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{formatNumber(metrics.total_companies, i18n.language)}</p>
                 <p className="text-xs text-muted-foreground">{t("intel.companies")}</p>
                 <Badge variant="secondary" className="mt-1 text-xs">{t("intel.thisMonth", { n: metrics.new_companies_30d })}</Badge>
               </CardContent>
@@ -120,7 +121,7 @@ export default function IntelligenceDashboard() {
             <Card>
               <CardContent className="p-5 text-center">
                 <Globe className="h-5 w-5 mx-auto mb-2 text-primary" />
-                <p className="text-2xl font-bold">{metrics.total_users?.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{formatNumber(metrics.total_users, i18n.language)}</p>
                 <p className="text-xs text-muted-foreground">{t("intel.activeUsers")}</p>
                 <Badge variant="secondary" className="mt-1 text-xs">{t("intel.thisMonth", { n: metrics.new_users_30d })}</Badge>
               </CardContent>

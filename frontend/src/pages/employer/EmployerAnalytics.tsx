@@ -129,9 +129,9 @@ export default function EmployerAnalytics() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke={cGrid} vertical={false} />
-                <XAxis dataKey="date" tick={{ fill: cMuted, fontSize: 11 }} axisLine={{ stroke: cGrid }} tickLine={false} minTickGap={24} />
-                <YAxis allowDecimals={false} tick={{ fill: cMuted, fontSize: 12 }} axisLine={false} tickLine={false} width={28} />
-                <Tooltip formatter={(v) => [v, isAr ? "متقدمون" : "Applications"]} />
+                <XAxis reversed={isAr} dataKey="date" tick={{ fill: cMuted, fontSize: 11 }} axisLine={{ stroke: cGrid }} tickLine={false} minTickGap={24} />
+                <YAxis orientation={isAr ? "right" : "left"} allowDecimals={false} tick={{ fill: cMuted, fontSize: 12 }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip wrapperStyle={{ direction: isAr ? "rtl" : "ltr" }} formatter={(v) => [v, isAr ? "متقدمون" : "Applications"]} />
                 <Line type="monotone" dataKey="count" stroke={cPrimary} strokeWidth={2.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>

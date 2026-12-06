@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { forwardRef } from 'react';
+import { formatDate as fmtDate } from "@/lib/format";
 
 interface Experience {
   id: string;
@@ -60,10 +61,10 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
     const { personal_info, summary, experience, education, skills, projects, certifications, languages } = data;
 
     const formatDate = (date: string, current: boolean) => {
-      if (current) return 'Present';
+      if (current) return t("resumePreview3.present");
       if (!date) return '';
       const d = new Date(date);
-      return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      return fmtDate(d, undefined, { month: 'short', year: 'numeric' });
     };
 
     const hasContent = summary || experience.length > 0 || education.length > 0 ||
@@ -116,7 +117,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                       <span className="font-semibold">{exp.title || t("resumePreview2.position")}</span>
                       {exp.company && <span className="text-muted-foreground"> {t("resumePreview2.at")} {exp.company}</span>}
                     </div>
-                    <span className="text-muted-foreground text-[10px] whitespace-nowrap ml-2">
+                    <span className="text-muted-foreground text-[10px] whitespace-nowrap ms-2">
                       {formatDate(exp.start_date, false)} — {formatDate(exp.end_date, exp.current)}
                     </span>
                   </div>
@@ -143,7 +144,7 @@ const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                       <span className="font-semibold">{edu.degree || t("resumePreview2.degree")}</span>
                       {edu.field && <span className="text-muted-foreground"> {t("resumePreview2.in")} {edu.field}</span>}
                     </div>
-                    <span className="text-muted-foreground text-[10px] whitespace-nowrap ml-2">
+                    <span className="text-muted-foreground text-[10px] whitespace-nowrap ms-2">
                       {formatDate(edu.start_date, false)} — {formatDate(edu.end_date, edu.current)}
                     </span>
                   </div>

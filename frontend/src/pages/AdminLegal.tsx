@@ -27,6 +27,7 @@ import {
   type CookieCategoryDef, type PrivacyRequest, type LegalEntityPublic,
   type ProcessorRecordRow,
 } from "@/services/legal";
+import { formatDate } from "@/lib/format";
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
@@ -190,7 +191,7 @@ function CookieCategoriesPanel() {
 }
 
 function DsrQueuePanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [rows, setRows] = useState<PrivacyRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -222,7 +223,7 @@ function DsrQueuePanel() {
               <p className="font-medium">{r.request_type} <span className="text-caption text-muted-foreground">({r.jurisdiction})</span></p>
               <div className="mt-1 flex items-center gap-2">
                 <StatusBadge status={r.status} />
-                {r.due_at && <span className="text-caption text-muted-foreground">{t("adminLegal.due", { date: new Date(r.due_at).toLocaleDateString() })}</span>}
+                {r.due_at && <span className="text-caption text-muted-foreground">{t("adminLegal.due", { date: formatDate(r.due_at, i18n.language) })}</span>}
               </div>
               {r.details && <p className="text-caption text-muted-foreground mt-1 max-w-md">{r.details}</p>}
             </div>

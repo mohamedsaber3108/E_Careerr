@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/hooks/use-theme";
 import { useToast } from "@/hooks/use-toast";
+import { formatDate } from "@/lib/format";
 
 const MAX_CV_BYTES = 10 * 1024 * 1024; // 10MB
 const CV_ACCEPT = ".pdf,.doc,.docx,.txt";
@@ -277,7 +278,7 @@ function CVUploadTab({ profile, isAr, dragActive, uploading, onDrag, onDrop, onF
               <p className="text-body font-medium text-foreground">{isAr ? "تم رفع السيرة الذاتية" : "CV Uploaded"}</p>
               {profile.cv_uploaded_at && (
                 <p className="text-caption text-muted-foreground">
-                  {isAr ? "بتاريخ " : "Uploaded on "}{new Date(profile.cv_uploaded_at).toLocaleDateString()}
+                  {isAr ? "بتاريخ " : "Uploaded on "}{formatDate(profile.cv_uploaded_at, isAr)}
                 </p>
               )}
               <p className="text-caption text-muted-foreground mt-0.5">

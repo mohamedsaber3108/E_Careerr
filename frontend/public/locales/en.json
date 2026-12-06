@@ -708,5 +708,8 @@
       "degree": "Degree",
       "in": "in",
       "gpa": "GPA"
+  },
+  "resumePreview3": {
+      "present": "Present"
   }
 }

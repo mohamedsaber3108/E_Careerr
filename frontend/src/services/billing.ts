@@ -1,13 +1,10 @@
 import { apiRequest } from "@/services/client";
+import { formatCurrency } from "@/lib/format";
 
 /** Money is minor units (piastres/cents). Format for display. */
 export function formatMoney(minor: number, currency: string): string {
   const major = (minor || 0) / 100;
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(major);
-  } catch {
-    return `${major.toFixed(2)} ${currency}`;
-  }
+  return formatCurrency(major, currency);
 }
 
 export interface Package {
