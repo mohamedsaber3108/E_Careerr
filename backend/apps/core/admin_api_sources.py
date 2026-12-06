@@ -1101,3 +1101,61 @@ class SourceFromUrlView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(source_row(s), status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Coverage by country and region group (cached 10 minutes, counts only)
+# ---------------------------------------------------------------------------
+
+class CoverageView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.scraper.coverage import get_coverage
+
+        return _ok(get_coverage(refresh=request.query_params.get("refresh") == "1"))
+
+
+# ---------------------------------------------------------------------------
+# Company merge: candidates (read) and merge (audited; the old row is kept with merged_into set)
+# ---------------------------------------------------------------------------
+
+class MergeCandidatesView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.jobs.company_merge import find_candidates
+
+        rows = find_candidates()[:100]
+        return _ok({"results": [{"keep": _co(r["keep"]), "duplicate": _co(r["duplicate"]), "reasons": r["reasons"],
+                                 "keep_jobs": r["keep_jobs"], "duplicate_jobs": r["duplicate_jobs"]} for r in rows]})
+
+
+class CompanyMergeView(APIView):
+    """POST {duplicate, keep, reason}: moves the duplicate's jobs, tenants and aliases to `keep` and sets
+    `merged_into` on the duplicate. Nothing is deleted. Audit action: sources.company_merge."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request):
+        from apps.jobs.company_merge import MergeRefused, merge
+        from apps.jobs.models import Company
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        body = _body(request)
+        dupe = Company.objects.filter(uuid=str(body.get("duplicate") or "")).first() if body.get("duplicate") else None
+        keep = Company.objects.filter(uuid=str(body.get("keep") or "")).first() if body.get("keep") else None
+        if dupe is None or keep is None:
+            return _fail("Choose two companies.", "not_found", status.HTTP_404_NOT_FOUND)
+        try:
+            with transaction.atomic():
+                moved = merge(dupe, keep)
+                record_strict(request=request, action="sources.company_merge", target=f"company:{moved['duplicate']}",
+                              status_code=200, reason=reason[:500], after=moved)
+        except MergeRefused as exc:
+            return _fail(exc.message, exc.code, status.HTTP_409_CONFLICT)
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({"kept": _co(keep), "merged": _co(dupe), "jobs_moved": len(moved["job_ids"])})

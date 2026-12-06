@@ -47,6 +47,10 @@ class Company(UUIDModel):
 
     name = models.CharField(max_length=200, db_index=True)
     slug = models.SlugField(max_length=220, unique=True, db_index=True)
+    merged_into = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="merged_duplicates",
+        help_text="Set when staff merged this duplicate into another Company (spec 03); the row is kept, never deleted",
+    )
     org_type = models.CharField(
         max_length=20, choices=ORG_TYPE_CHOICES, default="business", db_index=True,
         help_text="Organization kind — reuses the same hiring/team/billing stack for all audiences",
