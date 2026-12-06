@@ -239,6 +239,39 @@ def is_blocked_domain(domain: str) -> bool:
         blocked = _normalize_host(raw)
         if not blocked:
             continue
-        if host == blocked or host.endswith("." + blocked):
+        if blocked.endswith(".*"):
+            if _matches_brand(host, blocked[:-2]):
+                return True
+        elif host == blocked or host.endswith("." + blocked):
             return True
     return False
+
+
+_SECOND_LEVEL = {"com", "co", "net", "org"}
+
+
+def _matches_brand(host: str, brand: str) -> bool:
+    """True for ``brand.<public suffix>`` and any subdomain of it, for an entry written ``brand.*``.
+
+    Covers country domains such as indeed.com.eg, indeed.ae, indeed.co.uk and m.indeed.com.eg. The suffix is
+    either one two-letter country code or ``com``/``net``/``org``, or ``com``/``co``/``net``/``org`` followed by a
+    country code. That keeps ``indeed.example.com`` and ``monster.energy`` out.
+    """
+    labels = host.split(".")
+    brand_labels = brand.split(".")
+    n = len(brand_labels)
+    for i in range(len(labels) - n):
+        if labels[i:i + n] != brand_labels:
+            continue
+        rest = labels[i + n:]
+        if len(rest) == 1 and (rest[0] in ("com", "net", "org") or (len(rest[0]) == 2 and rest[0].isalpha())):
+            return True
+        if len(rest) == 2 and rest[0] in _SECOND_LEVEL and len(rest[1]) == 2 and rest[1].isalpha():
+            return True
+    return False
+
+
+def clear_blocked_cache() -> None:
+    """Forget the cached blocklist (called after an admin adds or removes an entry)."""
+    global _blocked_cache, _blocked_cache_ts
+    _blocked_cache, _blocked_cache_ts = None, 0
