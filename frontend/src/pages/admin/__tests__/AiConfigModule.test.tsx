@@ -138,6 +138,42 @@ describe("AiConfigModule", () => {
     expect(document.body.innerHTML).not.toMatch(/sk-/);
   });
 
+  it("shows cost and calls per product area and per task route for 1, 7 and 30 days", async () => {
+    mocks.getAiUsage.mockImplementation(async (days: number) => ({
+      days, month_spend_usd: "1", by_feature: [], by_day: [], by_user: [], status: [],
+      by_area: [
+        { area: "rashid", calls: days * 2, cost_usd: "0.15", errors: 0 },
+        { area: "cover_letters", calls: 1, cost_usd: "0.03", errors: 1 },
+        { area: "admin_agent", calls: 1, cost_usd: "0.04", errors: 0 },
+      ],
+      by_task: [{ task: "chat", calls: 3, cost_usd: "0.18", errors: 1 }],
+      by_staff: [{ staff_id: 9, calls: 1, cost_usd: "0.04" }],
+    }));
+    wrap();
+    const area = await screen.findByTestId("usage-by-area");
+    await waitFor(() => expect(area).toHaveTextContent("Rashid14$0.1500"));
+    expect(area).toHaveTextContent("Cover letters");
+    expect(area).toHaveTextContent("Admin agent");
+    expect(screen.getByTestId("usage-by-task")).toHaveTextContent("Chat3$0.1800");
+    expect(screen.getByTestId("ai-usage-breakdown")).toHaveTextContent("#9 1 · $0.0400");
+    fireEvent.click(screen.getByRole("button", { name: "30 days" }));
+    await waitFor(() => expect(screen.getByTestId("usage-by-area")).toHaveTextContent("Rashid60"));
+    fireEvent.click(screen.getByRole("button", { name: "1 day" }));
+    await waitFor(() => expect(screen.getByTestId("usage-by-area")).toHaveTextContent("Rashid2$"));
+    expect(mocks.getAiUsage).toHaveBeenCalledWith(1);
+    expect(mocks.getAiUsage).toHaveBeenCalledWith(7);
+    expect(mocks.getAiUsage).toHaveBeenCalledWith(30);
+  });
+
+  it("shows the usage areas in Arabic", async () => {
+    mocks.lang = "ar";
+    mocks.getAiUsage.mockResolvedValue({ days: 7, month_spend_usd: "0", by_feature: [], by_day: [], by_user: [], status: [],
+      by_area: [{ area: "cv_tailor", calls: 2, cost_usd: "0.2", errors: 0 }], by_task: [] });
+    wrap();
+    expect(await screen.findByText("تحسين السيرة الذاتية")).toBeInTheDocument();
+    expect(screen.getByText("الاستخدام والتكلفة")).toBeInTheDocument();
+  });
+
   it("shows permission denied for a 403", async () => {
     mocks.getAiConfig.mockRejectedValue(new ApiError("no", 403, {}));
     wrap();

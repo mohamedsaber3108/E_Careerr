@@ -462,6 +462,17 @@ class AIBudgetDetailView(APIView):
 
 from apps.payments import ai_credits  # noqa: E402
 
+# Product areas for the usage dashboard: AIUsage.feature -> area. Anything not listed shows as "other".
+PRODUCT_AREAS = {
+    "rashid": {"rashid_agent", "rashid_chat", "rashid_kb", "rashid", "chat"},
+    "cv_tailor": {"cv_tailor", "cv_review", "cv_parsing", "job_matching", "tailor_resume"},
+    "cover_letters": {"cover_letter"},
+    "interviews": {"interview_prep", "interview_eval", "assessment_feedback", "voice"},
+    "job_summary": {"job_summary"},
+    "admin_agent": {"admin_agent"},
+}
+AREA_OF = {f: a for a, feats in PRODUCT_AREAS.items() for f in feats}
+
 
 class AIUsageView(APIView):
     permission_classes = _Perm.read
@@ -489,6 +500,21 @@ class AIUsageView(APIView):
             calls=Count("id"), tokens=Sum("tokens_in") + Sum("tokens_out"), cost_usd=Sum("cost_usd")
         ).order_by("-calls")[:20])
 
+        by_task = agg(qs.values("task").annotate(
+            calls=Count("id"), cost_usd=Sum("cost_usd"), errors=Count("id", filter=Q(ok=False))).order_by("task"))
+        areas: dict[str, dict] = {a: {"area": a, "calls": 0, "cost": Decimal("0"), "errors": 0}
+                                  for a in [*PRODUCT_AREAS, "other"]}
+        for r in qs.values("feature").annotate(calls=Count("id"), cost=Sum("cost_usd"),
+                                               errors=Count("id", filter=Q(ok=False))):
+            a = areas[AREA_OF.get(r["feature"], "other")]
+            a["calls"] += r["calls"]
+            a["cost"] += r["cost"] or 0
+            a["errors"] += r["errors"]
+        by_area = [{"area": a["area"], "calls": a["calls"], "errors": a["errors"], "cost_usd": str(a["cost"])}
+                   for a in areas.values()]
+        by_staff = agg(qs.exclude(staff__isnull=True).values("staff_id").annotate(
+            calls=Count("id"), cost_usd=Sum("cost_usd")).order_by("-calls")[:20])
+
         from apps.core.models import FeatureFlag
 
         day_ago = now - timedelta(hours=24)
@@ -507,6 +533,7 @@ class AIUsageView(APIView):
             })
         return _ok({
             "days": days, "by_feature": by_feature, "by_day": by_day, "by_user": by_user, "status": cards,
+            "by_task": by_task, "by_area": by_area, "by_staff": by_staff,
             "month_spend_usd": str(gw_budget.month_spend()),
             "credits": ai_credits.summary(),
         })

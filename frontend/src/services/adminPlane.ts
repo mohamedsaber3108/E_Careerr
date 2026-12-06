@@ -269,6 +269,12 @@ export interface AiUsage {
   by_feature: { feature: string; calls: number; tokens_in: number; tokens_out: number; cost_usd: string; errors: number }[];
   by_day: { day: string; calls: number; cost_usd: string }[];
   by_user: { user_id: number; calls: number; tokens: number; cost_usd: string }[];
+  /** per gateway task route (chat, fast, reasoning, embeddings, ...) */
+  by_task?: { task: string; calls: number; cost_usd: string; errors: number }[];
+  /** per product area (rashid, cv_tailor, cover_letters, interviews, job_summary, admin_agent, other) */
+  by_area?: { area: string; calls: number; cost_usd: string; errors: number }[];
+  /** admin-agent work, by staff member (never counted against customer credits) */
+  by_staff?: { staff_id: number; calls: number; cost_usd: string }[];
   status: {
     feature: string;
     enabled: boolean | null;

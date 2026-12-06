@@ -173,6 +173,82 @@ function RouteRow({ cfg, task, refresh }: { cfg: AiConfig; task: { key: string; 
   );
 }
 
+const AREA_LABELS: Record<string, { en: string; ar: string }> = {
+  rashid: { en: "Rashid", ar: "راشد" },
+  cv_tailor: { en: "CV tailor", ar: "تحسين السيرة الذاتية" },
+  cover_letters: { en: "Cover letters", ar: "خطابات التقديم" },
+  interviews: { en: "Interviews", ar: "المقابلات" },
+  job_summary: { en: "Job summary", ar: "ملخص الوظيفة" },
+  admin_agent: { en: "Admin agent", ar: "المساعد الإداري" },
+  other: { en: "Other", ar: "أخرى" },
+};
+const money = (v: string) => `$${Number(v || 0).toFixed(4)}`;
+
+/** Cost and calls per task route and per product area, for the last 1, 7 or 30 days (from AIUsage rows). */
+function UsageBreakdown({ cfg }: { cfg: AiConfig }) {
+  const isAr = useIsAr();
+  const [days, setDays] = useState(7);
+  const q = useQuery({ queryKey: ["admin", "ai-usage", days], queryFn: () => getAiUsage(days) });
+  const taskLabel = (k: string) => cfg.tasks.find((t) => t.key === k)?.label ?? (k || (isAr ? "غير محدد" : "unset"));
+  const table = (
+    title: string, rows: { key: string; label: string; calls: number; cost_usd: string; errors: number }[], testId: string,
+  ) => (
+    <div className="space-y-1" data-testid={testId}>
+      <h4 className="text-sm font-medium">{title}</h4>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-muted-foreground">
+            {[isAr ? "البند" : "Item", isAr ? "الطلبات" : "Calls", isAr ? "التكلفة" : "Cost", isAr ? "الأخطاء" : "Errors"].map((h) => (
+              <th key={h} className="p-2 text-start">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="border-t">
+              <td className="p-2">{r.label}</td><td className="p-2">{r.calls}</td>
+              <td className="p-2" dir="ltr">{money(r.cost_usd)}</td><td className="p-2">{r.errors}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <div className="space-y-3 rounded-lg border p-4" data-testid="ai-usage-breakdown">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">{isAr ? "الاستخدام والتكلفة" : "Usage and cost"}</h3>
+        <div role="group" aria-label={isAr ? "الفترة" : "Period"} className="flex gap-1">
+          {[1, 7, 30].map((d) => (
+            <Button key={d} size="sm" variant={d === days ? "default" : "outline"} aria-pressed={d === days} onClick={() => setDays(d)}>
+              {d === 1 ? (isAr ? "يوم" : "1 day") : isAr ? `${d} يومًا` : `${d} days`}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <StateBox loading={q.isLoading} error={q.error}>
+        {q.data && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {table(isAr ? "حسب المجال" : "By product area", (q.data.by_area ?? []).map((a) => ({
+              key: a.area, label: isAr ? AREA_LABELS[a.area]?.ar ?? a.area : AREA_LABELS[a.area]?.en ?? a.area,
+              calls: a.calls, cost_usd: a.cost_usd, errors: a.errors,
+            })), "usage-by-area")}
+            {table(isAr ? "حسب مسار المهمة" : "By task route", (q.data.by_task ?? []).map((t) => ({
+              key: t.task || "unset", label: taskLabel(t.task), calls: t.calls, cost_usd: t.cost_usd, errors: t.errors,
+            })), "usage-by-task")}
+            {(q.data.by_staff?.length ?? 0) > 0 && (
+              <p className="text-xs text-muted-foreground lg:col-span-2">
+                {isAr ? "عمل الموظفين عبر المساعد الإداري" : "Staff work through the admin agent"}:{" "}
+                {q.data.by_staff!.map((s) => `#${s.staff_id} ${s.calls} · ${money(s.cost_usd)}`).join(", ")}
+              </p>
+            )}
+          </div>
+        )}
+      </StateBox>
+    </div>
+  );
+}
+
 /** Live check of every task route: one row per task with the provider, model, latency and result. */
 function RouteTests({ cfg }: { cfg: AiConfig }) {
   const isAr = useIsAr();
@@ -389,6 +465,7 @@ export default function AiConfigModule() {
             )}
           </div>
         )}
+        {cfg && <UsageBreakdown cfg={cfg} />}
         <StateBox loading={usage.isLoading} error={usage.error} empty={(usage.data?.status.length ?? 0) === 0 && (usage.data?.by_feature.length ?? 0) === 0}
           emptyText={isAr ? "لا استخدام مسجّل بعد." : "No AI calls recorded yet."}>
           {usage.data && (
