@@ -132,12 +132,13 @@ def build() -> str:
           "2. Approve the prices in section 3. Each price needs one person to propose it and a second person to approve "
           "it. A price can have a start date; the old price applies until then. Current subscribers keep their price "
           "until renewal.",
-          "3. Switch on `entitlements_enforced`. From that moment the limits apply where a screen is connected to the plan "
-          "engine: for example a Free employer gets 1 job post and 1 seat, and a Free job seeker 3 CV tailorings a month. "
-          "Over the limit, the user sees an upgrade prompt with the plans and prices from section 3. "
-          "A grant to a user or company still lifts a limit for them. On this branch cover letters, the ATS check and "
-          "portfolio analysis are not yet connected to the engine (see audit/PHASE_07_REPORT.md), so their numbers "
-          "limit nobody until they are.",
+          "3. Switch on `entitlements_enforced`. From that moment the limits apply: for example a Free job seeker gets "
+          "3 cover letters, 5 ATS checks, 5 assisted applications, 1 stored CV and 1 career goal, and no portfolio "
+          "analysis; a Free employer gets 1 job post and 1 seat. Over a limit, the user sees an upgrade prompt with the "
+          "plans and prices from section 3. A grant to a user or company still lifts a limit for them. Every numeric "
+          "limit is connected to its screen except `profile_visibility_boost`, `featured_jobs` and `urgent_badge`, "
+          "which have no screen yet. Until you switch enforcement on, usage is already counted, so Pricing, "
+          "Subject entitlements shows how much each person has used and who would hit a limit.",
           "4. Switch on `checkout` (and `addon_checkout` for add-ons) once the payment gateway is ready. Until "
           "then no one pays, even with prices live.", "",
           "Features marked planned in section 2 stay switched off until they are built."]

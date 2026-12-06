@@ -7,6 +7,7 @@ from django.db import connection
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from apps.payments.entitlements import RequiresFeatureFor
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -293,8 +294,16 @@ def github_connections(request):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+def _portfolio_specs(request):
+    """Only creating an analysis is metered; listing is free. The AI credit weight is checked here and charged
+    by the AI gateway after the provider call."""
+    if request.method != "POST":
+        return []
+    return [("portfolio_analysis", 1), ("ai_credits", 0, "portfolio_review")]
+
+
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresFeatureFor(_portfolio_specs)])
 def portfolio_analyses(request):
     """Get or create portfolio analyses for authenticated user."""
     if request.method == 'GET':

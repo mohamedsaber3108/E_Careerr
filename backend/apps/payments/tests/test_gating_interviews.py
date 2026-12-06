@@ -20,13 +20,14 @@ def _start(client, mode):
     return client.post(START, {**BODY, "mode": mode}, format="json")
 
 
-def test_off_by_default_changes_nothing(auth_client, world):
+def test_off_by_default_refuses_nothing_even_when_the_allowance_is_used_up(auth_client, world):
+    """Off: nothing is blocked. Units are counted while the request works and given back when it fails."""
     before = {key: exhaust(world, key) for key in ("interview_practice_text", "voice_interviews", "coding_practice")}
     assert not refused(_start(auth_client, "text"))
     assert not refused(_start(auth_client, "voice"))
     assert not refused(auth_client.post(CODING, {}, format="json"))
     for key, value in before.items():
-        assert used(world, key) == value
+        assert used(world, key) >= value  # never below what was there; a successful start adds one
 
 
 def test_text_session_uses_the_text_allowance(auth_client, world):

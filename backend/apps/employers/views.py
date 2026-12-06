@@ -1431,7 +1431,7 @@ def insider_connections(request, company_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("assisted_apply")])
+@permission_classes([IsAuthenticated, FeatureEnabled("assisted_apply"), RequiresFeature("assisted_apply", cost=1)])
 def quick_apply_prepare(request, job_id):
     """
     Prepare application data from the user's CareerProfile for review.

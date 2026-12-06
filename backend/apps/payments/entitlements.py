@@ -400,15 +400,20 @@ def refund(subject, key: str, amount: int, period: date) -> None:
 def consume(subject, key: str, amount: int = 1) -> Resolved:
     """Check and count in one atomic step. Two requests at the limit cannot both pass.
 
-    The count is a single conditional UPDATE (`used <= limit - amount`), so it holds on any database, with or
-    without row locks: whoever loses the race updates zero rows and is refused. A request that later fails gives
-    its units back (middleware), so a failed operation does not use up the allowance.
+    Enforcement ON: a single conditional UPDATE (`used <= limit - amount`) takes the unit, so the check holds on any
+    database, with or without row locks; whoever loses the race updates zero rows and is refused.
+    Enforcement OFF: nothing is refused, but a metered limit feature is still counted, so the admin can see usage
+    before the switch is turned on. (`ai_credits` is counted by the AI gateway only, which skips it while OFF.)
+    A request that later fails gives its units back (middleware), so a failed operation does not use up the allowance.
     """
     subject = subject_of(subject)
     r = resolve(subject, key)
-    if not enforced():
+    on = enforced()
+    if not on and (r.type != "limit" or r.period == "none"):
+        return r  # a standing cap is counted from live rows (check with current=), not from a counter
+    feature = Feature.objects.filter(key=key).first()
+    if feature is None:
         return r
-    feature = Feature.objects.get(key=key)
     start = period_start(feature.period)
     with transaction.atomic():
         try:
@@ -420,12 +425,13 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
         rows = UsageCounter.objects.filter(subject_type=subject.type, subject_id=subject.id, feature=feature,
                                            period_start=start)
         row = rows.get()
-        reason = _allowed(r, amount, row.used)  # the readable refusals: switched off, not included, level
-        if reason:
-            _deny(subject, r, amount, row.used, reason)
+        if on:
+            reason = _allowed(r, amount, row.used)  # the readable refusals: switched off, not included, level
+            if reason:
+                _deny(subject, r, amount, row.used, reason)
         if r.type == "limit":
-            if r.value == -1:
-                rows.update(used=F("used") + amount)
+            if not on or r.value == -1:
+                rows.update(used=F("used") + amount)  # counting only: nothing is refused
             elif not rows.filter(used__lte=int(r.value) - amount).update(used=F("used") + amount):
                 _deny(subject, r, amount, rows.get().used, "limit_reached")  # lost the race for the last unit
             taken = _taken.get()
@@ -605,3 +611,16 @@ def RequiresMinLevel(key: str, level: str):
 
     _RequiresMinLevel.__name__ = f"RequiresMinLevel[{key}>={level}]"
     return _RequiresMinLevel
+
+
+@contextmanager
+def standing_cap(user, key: str, count):
+    """Hold the subject, check a standing cap against `count()` (live rows) and let the caller create the row.
+
+    For caps that are counted from what exists (stored CVs, career goals): the check and the create share one
+    lock, so two parallel requests cannot both take the last slot. Refuses with 402 only when enforcement is ON.
+    """
+    subject = pick_subject(user, key)
+    with hold(subject):
+        check(subject, key, current=count())
+        yield

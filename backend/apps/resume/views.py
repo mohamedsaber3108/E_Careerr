@@ -104,6 +104,14 @@ def get_resume(request, resume_id):
 
 
 def _create_resume(request):
+    """Create a resume, within the plan's cap on stored CVs (`cv_profiles`): count, check and create under one lock."""
+    from apps.payments import entitlements as ent
+
+    with ent.standing_cap(request.user, "cv_profiles", lambda: Resume.objects.filter(user=request.user).count()):
+        return _create_resume_row(request)
+
+
+def _create_resume_row(request):
     """
     Create a new resume for the authenticated user.
     """
