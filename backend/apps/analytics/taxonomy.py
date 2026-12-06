@@ -55,6 +55,7 @@ EVENTS: dict[str, EventSpec] = {
     "cv_tailored": _spec("ai", FUNCTIONAL, [], ["job_id"], "job_id"),
     "rashid_message_sent": _spec("ai", FUNCTIONAL, [], ["surface"]),
     "interview_started": _spec("ai", FUNCTIONAL, [], ["mode"]),
+    "upgrade_clicked": _spec("user", ANALYTICS, ["feature"], [], "feature"),
     "upgrade_viewed": _spec("user", ANALYTICS, ["feature"], ["reason"], "feature"),
     "onboarding_step_completed": _spec("user", FUNCTIONAL, ["step"], ["total_steps"], "step"),
 }

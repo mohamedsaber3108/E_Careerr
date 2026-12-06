@@ -70,6 +70,9 @@ def generate_cover_letter(request, job_id):
         version=version
     )
 
+    from apps.analytics import product_events
+
+    product_events.cover_letter_generated(request.user, job, version, request)
     return Response({
         'id': str(cover_letter.uuid),
         'content': cover_letter.content,

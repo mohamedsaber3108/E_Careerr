@@ -12,6 +12,7 @@ import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RequireAdmin, RequireEmployer } from "@/components/RequireRole";
+import { PageViewTracker } from "@/components/PageViewTracker";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Loader2 } from "lucide-react";
 
@@ -243,6 +244,7 @@ function AppContent() {
           <Toaster />
           <Sonner />
           <BrowserRouter>
+            <PageViewTracker />
             <AnimatedRoutes />
             {/* Global widgets are isolated so a failure in any one of them can
                 never take down the whole app / every route. Each degrades to

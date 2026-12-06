@@ -590,6 +590,9 @@ def job_tailor(request, job_id):
     try:
         job = Job.objects.get(uuid=job_id)
         result = cv_tailor_service.tailor_for_job(request.user, job)
+        from apps.analytics import product_events
+
+        product_events.cv_tailored(request.user, job, request)
         return Response({'success': True, 'data': result, 'message': '', 'errors': None})
     except Job.DoesNotExist:
         return Response(

@@ -61,7 +61,7 @@ def test_candidate_numbers_and_days_clamp():
     u = User.objects.create_user(email="c1@example.test", password=None, role="jobseeker")
     EventLog.objects.create(event_type="job_viewed", category="job", user=u)
     EventLog.objects.create(event_type="job_viewed", category="job", user=u)
-    EventLog.objects.create(event_type="apply_clicked", category="job", user=u)
+    EventLog.objects.create(event_type="job_applied", category="job", user=u, data={"source": "job_apply_view"})
     r = _client().get(BASE + "dashboards/candidate/?days=99999")
     assert r.status_code == 200
     d = r.json()["data"]

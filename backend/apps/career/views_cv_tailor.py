@@ -12,4 +12,7 @@ from .cv_tailor_service import cv_tailor_service
 def cv_tailor_suggestions(request, job_id):
     job = get_object_or_404(Job, uuid=job_id)
     result = cv_tailor_service.analyze(request.user, job)
+    from apps.analytics import product_events
+
+    product_events.cv_tailored(request.user, job, request)
     return Response(result)

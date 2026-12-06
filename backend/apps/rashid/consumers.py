@@ -140,6 +140,11 @@ class RashidConsumer(AsyncWebsocketConsumer):
                 rashid_service.generate_response
             )(self.conversation, user_message)
 
+            from apps.analytics import product_events
+
+            await database_sync_to_async(product_events.rashid_message)(
+                self.user, str(self.conversation.pk), user_message, "ws")
+
             # Send response
             await self.send(text_data=json.dumps({
                 'type': 'message',

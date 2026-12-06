@@ -83,3 +83,10 @@ GOAL_COMPLETED = "goal_completed"
 # Career Brain Events
 CAREER_BRAIN_UPDATED = "career_brain_updated"
 CAREER_BRAIN_CONFIDENCE_UPDATED = "career_brain_confidence_updated"
+
+# Product funnel events added with spec 08 coverage (ids and enums only in their data)
+FIRST_LOGIN = "first_login"
+PROFILE_COMPLETED = "profile_completed"
+COVER_LETTER_GENERATED = "cover_letter_generated"
+CV_TAILORED = "cv_tailored"
+UPGRADE_PROMPT_SHOWN = "upgrade_prompt_shown"

@@ -90,7 +90,7 @@ export function UpgradePrompt() {
         <DialogFooter>
           <Button variant="outline" onClick={() => setInfo(null)}>{t("upgrade.close")}</Button>
           <Button asChild>
-            <Link to="/pricing" onClick={() => setInfo(null)}>{t("upgrade.viewPlans")}</Link>
+            <Link to="/pricing" onClick={() => { track("upgrade_clicked", { feature: info.feature }); setInfo(null); }}>{t("upgrade.viewPlans")}</Link>
           </Button>
         </DialogFooter>
       </DialogContent>

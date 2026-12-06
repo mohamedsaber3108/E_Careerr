@@ -22,6 +22,21 @@ from typing import Any
 logger = structlog.get_logger()
 
 
+# Person-identifying or free-text keys never reach the event log, whatever a caller passes (spec 08 R2.1).
+PII_KEYS = frozenset({
+    "email", "candidate_email", "invitee_email", "candidate_name", "first_name", "last_name", "full_name", "name",
+    "phone", "message", "text", "content", "cv_text", "resume_text", "filename", "note", "password", "token",
+})
+
+
+def scrub_event_data(data):
+    """A copy of `data` without PII keys (nested dicts too)."""
+    if not isinstance(data, dict):
+        return data or {}
+    return {k: scrub_event_data(v) if isinstance(v, dict) else v
+            for k, v in data.items() if str(k).lower() not in PII_KEYS}
+
+
 def emit(
     event_type: str,
     category: str = "user",
@@ -57,7 +72,7 @@ def emit(
         user_id=user_id,
         target_type=target_type,
         target_id=target_id,
-        data=data or {},
+        data=scrub_event_data(data),
         session_id=session_id,
         ip_address=ip_address,
         user_agent=user_agent,
@@ -103,7 +118,7 @@ def emit_sync(
         user_id=user_id,
         target_type=target_type,
         target_id=target_id,
-        data=data or {},
+        data=scrub_event_data(data),
         session_id=session_id,
         ip_address=ip_address,
         user_agent=user_agent,

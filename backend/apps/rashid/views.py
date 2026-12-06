@@ -193,7 +193,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
                 user=request.user,
                 target_type="conversation",
                 target_id=str(conversation.id),
-                data={"message": message},
+                data={"chars": len(message)},  # the text itself is never stored in events
                 request=request,
             )
         except Exception:

@@ -195,3 +195,22 @@ def test_user_a_never_sees_user_b_events_and_cannot_open_b_conversation():
     assert b_nothing is True
     assert stolen is False and code == 4403
     assert not RashidConversation.objects.filter(user=a, id=b_conv.id).exists()
+
+
+def test_a_socket_message_emits_ai_message_sent_without_the_text():
+    from apps.events.models import EventLog
+
+    user = _user("ws-ev@example.test")
+
+    async def go():
+        comm = _comm(user)
+        assert (await comm.connect())[0] is True
+        await comm.receive_json_from()
+        await comm.send_json_to({"type": "message", "message": "call me on 0100 555 1234"})
+        await comm.receive_json_from()
+        await comm.receive_json_from()
+        await comm.disconnect()
+
+    async_to_sync(go)()
+    ev = EventLog.objects.get(event_type="ai_message_sent", user=user)
+    assert ev.data == {"chars": 24, "channel": "ws"} and "0100" not in repr(ev.data)
