@@ -287,10 +287,6 @@ def test_job_posting_update_ignores_company_employer_and_status(companies):
     assert posting.status == "draft"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "EmployerProfileWriteSerializer (apps/employers/serializers.py) lists 'company' as writable, so an "
-    "employer can PATCH /employer/profile/<id>/ with another company's id and move their profile there, "
-    "taking over that company's postings, pools and applicants. Fix: make company read-only on update."))
 def test_employer_profile_update_ignores_company_id(companies):
     (co_a, _ua, pa, ca), (co_b, _ub, pb, _cb) = companies
     r = ca.patch(f"/api/v1/employer/profile/{pa.pk}/", {"job_title": "CTO", "company": co_b.pk, "company_id": co_b.pk,
@@ -347,3 +343,79 @@ def test_cover_letter_and_conversation_updates_ignore_owner(cands):
     ca.patch(f"/api/v1/rashid/conversations/{conv.pk}/", {"title": "t", "user": b.pk, "user_id": b.pk}, format="json")
     conv.refresh_from_db()
     assert conv.user_id == a.pk
+
+
+def test_employer_profile_update_ignores_company_when_other_fields_change(companies):
+    (co_a, _ua, pa, ca), (co_b, _ub, pb, _cb) = companies
+    r = ca.put(f"/api/v1/employer/profile/{pa.pk}/", {"company": co_b.pk, "job_title": "CEO", "phone": "123"},
+               format="json")
+    assert r.status_code in (200, 400)
+    pa.refresh_from_db()
+    assert pa.company_id == co_a.pk
+    if r.status_code == 200:
+        assert pa.job_title == "CEO"
+
+
+# ── public and admin-adjacent endpoints ───────────────────────────────────────
+
+def test_cms_public_read_serves_published_content_only(cands):
+    from apps.core.models import FeatureFlag
+
+    FeatureFlag.objects.update_or_create(key="cms_console", defaults={"label": "x", "is_enabled": True})
+    admin = User.objects.create_user(email="p11-cms-admin@example.test", password=None, role="admin")
+    created = _client(admin).post("/api/v1/admin-api/cms/blocks/", {
+        "page": "p11page", "key": "hero", "content_en": {"title": "DRAFT SECRET"}, "content_ar": {"title": "مسودة"},
+    }, format="json")
+    assert created.status_code == 201, created.content
+    _a, _b, ca, _cb = cands
+    for client in (APIClient(), ca):
+        r = client.get("/api/v1/core/cms/blocks/?page=p11page")
+        assert r.status_code == 200
+        assert r.json()["data"]["blocks"] == {}
+        assert "DRAFT SECRET" not in r.content.decode()
+    # a candidate cannot use the admin CMS API
+    assert ca.get("/api/v1/admin-api/cms/blocks/").status_code in REFUSED
+    assert ca.post("/api/v1/admin-api/cms/blocks/", {"page": "p11page", "key": "k"}, format="json").status_code in REFUSED
+
+
+def test_onboarding_wizard_state_is_private_to_the_user(cands):
+    from apps.career.models import OnboardingProgress
+    from apps.core.models import FeatureFlag
+    from apps.career import onboarding_service
+
+    FeatureFlag.objects.update_or_create(key=onboarding_service.WIZARD_FLAG,
+                                         defaults={"label": "wizard", "is_enabled": True})
+    a, b, ca, cb = cands
+    OnboardingProgress.objects.update_or_create(user=a, defaults={"steps_completed": ["goals", "portfolio"]})
+    assert ca.get("/api/v1/career/onboarding/wizard/").json()["data"]["steps_completed"] == ["goals", "portfolio"]
+    assert cb.get("/api/v1/career/onboarding/wizard/").json()["data"]["steps_completed"] == []
+    # a user id in the body of a write is ignored: B's write never lands on A
+    from apps.career.models import CareerProfile
+
+    cb.put("/api/v1/career/onboarding/goals/", {"role": "Hacker", "user": a.pk, "user_id": a.pk}, format="json")
+    assert "Hacker" not in str(CareerProfile.objects.filter(user=a).values_list("target_roles", flat=True))
+
+
+def test_analytics_events_cannot_be_attributed_to_another_user(cands):
+    from apps.events.models import EventLog as Event
+
+    a, b, ca, cb = cands
+    before = Event.objects.count()
+    r = cb.post("/api/v1/analytics/events/", {"events": [
+        {"name": "not_a_real_event", "properties": {"user": a.pk, "user_id": a.pk}}]}, format="json")
+    assert r.status_code == 400
+    assert Event.objects.count() == before
+    assert APIClient().post("/api/v1/analytics/events/", {"events": "nope"}, format="json").status_code == 400
+    assert not Event.objects.filter(user=a).exists()
+
+
+def test_rashid_memory_delete_all_is_scoped_and_anonymous_is_refused(cands):
+    from apps.rashid.models import RashidMemory
+
+    a, b, ca, cb = cands
+    RashidMemory.objects.create(user=a, kind="goal", text="a-goal")
+    RashidMemory.objects.create(user=b, kind="goal", text="b-goal")
+    assert APIClient().get("/api/v1/rashid/memory/").status_code in (401, 403)
+    assert [m["text"] for m in ca.get("/api/v1/rashid/memory/").json()["data"]["items"]] == ["a-goal"]
+    assert cb.delete("/api/v1/rashid/memory/").json()["data"]["deleted"] == 1
+    assert RashidMemory.objects.filter(user=a).count() == 1
