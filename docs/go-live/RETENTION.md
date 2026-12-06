@@ -31,6 +31,7 @@ A user under an active legal hold is never touched by the sweep or by erasure.
 | Consent, policy acceptance, cookie consent, privacy requests | kept as evidence; IP address, user agent and free text removed at erasure | `gdpr_data` (anonymise) | owner/counsel: period |
 | Audit events, financial audit log | kept for security and accounting; actor link only | not deleted | owner/counsel: period |
 | Notifications, email log, AI usage logs | removed or anonymised at erasure; no age-based purge | `gdpr_data` | owner decision: add an age limit if wanted |
+| Contact form messages (name, email, message) | kept as a staff notification until staff resolve it; no age-based purge yet | `core.AdminNotification` (body), support mailbox | owner decision: set a period and add it to the sweep. Not linked to a user account, so account erasure does not reach it |
 | Backups | per the backup schedule | operations | owner: backups age out on their own schedule, erased data can reappear on restore: re-run erasure after any restore (it is idempotent) |
 | Error tracking (GlitchTip) | per the host's own setting | external | BLOCKED: host not chosen yet |
 

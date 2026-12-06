@@ -31,3 +31,18 @@ Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
 
 ## Deploy safety: required environment (AUDIT 13)
 The startup check fails only on a missing or empty required name (`SECRET_KEY`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEY`, `ALLOWED_HOSTS`) or a known development placeholder `SECRET_KEY`. A `SECRET_KEY` under 32 characters is WEAK: a logged warning and a Django system check warning (`core.W001`), never an error. Mock providers are still refused. `python manage.py preflight_env` (read-only, names only) prints OK, MISSING or WEAK per name and exits 1 on MISSING or a mock provider; run it in the deploy block before restarting gunicorn.
+
+## Public marketing pages (AUDIT 13)
+Pages: `/`, `/features`, `/for-individuals`, `/for-businesses`, `/pricing`, `/about`, `/contact`, `/legal`.
+- **Metadata:** `frontend/src/lib/public-seo.ts` holds a unique title and description per page in English and Arabic. `frontend/src/hooks/use-public-seo.ts` sets title, description, canonical (`https://jobs.usamif.com`), hreflang en/ar/x-default (`?lang=en`, `?lang=ar`, which the theme provider now honours), Open Graph, Twitter tags, and the Organization JSON-LD on `/` only. Everything is removed on unmount.
+- **Accessibility:** skip-to-content link and focusable `<main>` in `Layout`, labelled `<nav>` landmarks (navbar, mobile menu, four footer groups), one `h1` per page with `h2` section headings, labelled search input, decorative SVG and typewriter text hidden from assistive tech. Visible focus already existed (`:focus-visible` ring). Contrast: token pairs checked at AA in `PublicPagesContrast.test.ts` (light and dark); jsdom cannot judge rendered colours.
+- **Contact form:** it was a mailto link only. New `POST /api/v1/core/contact/` (`backend/apps/core/contact.py`): validation, 5 per hour per IP, honeypot, mail to support with Reply-To, a staff notification (category users) so nothing is lost if mail fails, an audit row without the message text. The page posts to it and falls back to a prefilled mailto on failure.
+- **Tests:** `PublicPagesA11y.test.tsx` runs axe (WCAG 2 A and AA, best practice) plus metadata, landmark, skip-link, image-alt and one-h1 checks on all 8 pages in en and ar (66 tests); `ContactForm.test.tsx`; backend `tests_contact.py` (18).
+
+### Fake or unbacked content found and fixed
+1. `HeroSection` showed a hard-coded "10+ countries" metric. Removed (no API backs it).
+2. `HeroAssistant` showed a static "ONLINE / متصل" status badge. Removed (Rasheed can be off when no AI key is set).
+3. `FeatureShowcase` promised "Chat 24/7". Reworded to "any time".
+4. `Contact` promised "we usually reply within one business day". Removed (no SLA exists).
+5. Old Index page description said "thousands of jobs". Replaced by the new description with no numbers.
+No testimonials, user counts or "coming soon" text were found on these pages. The home page job, source and industry counts come from the landing API and show a dash when unknown.
