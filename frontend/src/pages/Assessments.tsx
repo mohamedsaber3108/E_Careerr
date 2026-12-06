@@ -191,7 +191,7 @@ export default function AssessmentsPage() {
                         disabled={!answers[currentQ]}
                       >
                         {isAr ? 'التالي' : 'Next'}
-                        <ChevronRight className="h-4 w-4 ms-1" />
+                        <ChevronRight className="rtl:rotate-180 h-4 w-4 ms-1" />
                       </Button>
                     ) : (
                       <Button

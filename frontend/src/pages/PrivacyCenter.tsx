@@ -192,7 +192,7 @@ export default function PrivacyCenter() {
           </CardHeader>
           <CardContent className="space-y-3">
             <Button onClick={handleExport} disabled={exportLoading}>
-              {exportLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {exportLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {isAr ? "طلب تصدير البيانات" : "Request data export"}
             </Button>
             {exportStatus && (
@@ -299,7 +299,7 @@ export default function PrivacyCenter() {
               value={dsrDetails} onChange={(e) => setDsrDetails(e.target.value)} rows={3}
             />
             <Button onClick={submitDsr} disabled={submittingDsr}>
-              {submittingDsr && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {submittingDsr && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {isAr ? "تقديم الطلب" : "Submit request"}
             </Button>
 
@@ -346,7 +346,7 @@ export default function PrivacyCenter() {
             ) : (
               <div className="flex gap-2">
                 <Button variant="destructive" onClick={handleRequestDeletion} disabled={deletionLoading}>
-                  {deletionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {deletionLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                   {isAr ? "تأكيد الحذف" : "Confirm deletion"}
                 </Button>
                 <Button variant="ghost" onClick={() => setConfirmDeletion(false)}>{isAr ? "إلغاء" : "Cancel"}</Button>

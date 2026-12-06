@@ -506,7 +506,7 @@ export default function InterviewPractice() {
               value={targetRole}
               onChange={(e) => setTargetRole(e.target.value)}
               placeholder={isAr ? 'مثال: مهندس برمجيات' : 'e.g., Software Engineer'}
-              className={isAr ? 'text-right' : ''}
+              
             />
           </div>
 
@@ -592,13 +592,13 @@ export default function InterviewPractice() {
           >
             {isProcessing ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                <Loader2 className="w-5 h-5 animate-spin me-2" />
                 {isAr ? 'جاري البدء...' : 'Starting...'}
               </>
             ) : (
               <>
                 {isAr ? 'ابدأ المقابلة' : 'Start Interview'}
-                <ChevronRight className="w-5 h-5 mr-2" />
+                <ChevronRight className="rtl:rotate-180 w-5 h-5 me-2" />
               </>
             )}
           </Button>
@@ -725,7 +725,7 @@ export default function InterviewPractice() {
                     }
                   }}
                 >
-                  <Volume2 className="w-4 h-4 mr-2" />
+                  <Volume2 className="w-4 h-4 me-2" />
                   {isAr ? 'استمع للسؤال' : 'Listen to Question'}
                 </Button>
               </div>
@@ -739,7 +739,7 @@ export default function InterviewPractice() {
                     : 'Type your answer here...'}
                   className={cn(
                     'min-h-[200px] resize-y',
-                    isAr ? 'text-right' : ''
+                    'text-start'
                   )}
                 />
                 <div className="mt-4 flex justify-end">
@@ -750,13 +750,13 @@ export default function InterviewPractice() {
                   >
                     {isProcessing ? (
                       <>
-                        <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                        <Loader2 className="w-5 h-5 animate-spin me-2" />
                         {isAr ? 'جاري التقييم...' : 'Evaluating...'}
                       </>
                     ) : (
                       <>
                         {isAr ? 'إرسال الإجابة' : 'Submit Answer'}
-                        <ChevronRight className="w-5 h-5 mr-2" />
+                        <ChevronRight className="rtl:rotate-180 w-5 h-5 me-2" />
                       </>
                     )}
                   </Button>

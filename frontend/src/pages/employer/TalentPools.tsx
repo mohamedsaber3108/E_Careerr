@@ -197,9 +197,9 @@ export default function TalentPools() {
             {pools!.map((p: TalentPool) => (
               <div key={p.id} className="surface-card overflow-hidden">
                 <div className="p-5 flex items-center justify-between gap-3">
-                  <button className="flex items-center gap-3 min-w-0 text-left flex-1"
+                  <button className="flex items-center gap-3 min-w-0 text-start flex-1"
                     onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
-                    {expanded === p.id ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
+                    {expanded === p.id ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="rtl:rotate-180 h-4 w-4 text-muted-foreground shrink-0" />}
                     <span className="min-w-0">
                       <span className="flex items-center gap-2">
                         <span className="text-body-lg font-medium text-foreground truncate">{p.name}</span>

@@ -264,7 +264,7 @@ export default function CodingPractice() {
                       value={topic}
                       onChange={(e) => setTopic(e.target.value)}
                       placeholder={isAr ? 'مثال: المصفوفات، الأشجار، البرمجة الديناميكية' : 'e.g., arrays, trees, dynamic programming'}
-                      className={isAr ? 'text-right' : ''}
+                      
                     />
                   </div>
 

@@ -304,7 +304,7 @@ function CVUploadTab({ profile, isAr, dragActive, uploading, onDrag, onDrop, onF
         <input type="file" accept={CV_ACCEPT} onChange={onFileSelect} className="hidden" id="cv-upload" disabled={uploading} />
         <Button asChild disabled={uploading}>
           <label htmlFor="cv-upload" className="cursor-pointer">
-            {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {uploading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {uploading ? (isAr ? "جارٍ الرفع..." : "Uploading...") : (isAr ? "تصفّح الملفات" : "Browse Files")}
           </label>
         </Button>
@@ -379,7 +379,7 @@ function SkillsTab({ profile, isAr }: { profile: UserProfile; isAr: boolean }) {
       </div>
 
       <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-        {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {mutation.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {isAr ? "حفظ المهارات" : "Save Skills"}
       </Button>
     </div>
@@ -483,7 +483,7 @@ function PreferencesTab({ profile, isAr }: { profile: UserProfile; isAr: boolean
       </div>
 
       <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-        {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {mutation.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {isAr ? "حفظ التفضيلات" : "Save Preferences"}
       </Button>
     </div>
