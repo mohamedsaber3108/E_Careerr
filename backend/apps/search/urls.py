@@ -14,6 +14,7 @@ from apps.search.views import (
     SimilarJobsView,
     TrainRecommendationModelView,
 )
+from apps.search.grouped_views import GroupedJobsView
 
 urlpatterns = [
     # Main search endpoint
@@ -31,5 +32,6 @@ urlpatterns = [
     # Recommendation endpoints
     path("recommendations/", JobRecommendationsView.as_view(), name="search-recommendations"),
     path("similar-jobs/<str:job_uuid>/", SimilarJobsView.as_view(), name="search-similar-jobs"),
+    path("grouped/", GroupedJobsView.as_view(), name="search-grouped"),
     path("train-recommendation-model/", TrainRecommendationModelView.as_view(), name="train-recommendation-model"),
 ]

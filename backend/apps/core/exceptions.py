@@ -55,6 +55,10 @@ def custom_exception_handler(exc, context):
         if response.data.get("detail"):
             message = str(response.data["detail"])
 
+    # Entitlement refusals (apps/payments/entitlements.py) carry a structured body with upgrade options.
+    if getattr(exc, "errors_payload", None):
+        errors = exc.errors_payload
+
     response.data = {
         "success": False,
         "data": None,
