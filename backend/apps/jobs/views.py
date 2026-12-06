@@ -17,6 +17,7 @@ from apps.jobs.serializers import (
 from apps.jobs.filters import JobFilter
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
+from apps.core.flags import FeatureEnabled
 from apps.core.pagination import StandardPagination
 from apps.events.emitter import emit
 from apps.events.types import (
@@ -121,7 +122,7 @@ class JobUnsaveView(APIView):
 class JobAskRashidView(APIView):
     """GET /api/v1/jobs/<slug>/ask-rashid/ — Get Rashid's analysis of this job (Phase 2B integration)."""
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("rashid")]
     
     def get(self, request, slug):
         try:
@@ -190,7 +191,7 @@ class CompanyListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -217,7 +218,7 @@ class CompanyDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
