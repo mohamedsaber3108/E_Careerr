@@ -13,6 +13,7 @@ import { apiRequest } from "@/services/client";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { Bell, User, Shield, Loader2, ChevronRight, Eye } from "lucide-react";
+import { ExtensionConnectCard } from "@/components/ExtensionConnectCard";
 
 export default function Settings() {
   const { lang } = useTheme();
@@ -156,6 +157,8 @@ export default function Settings() {
               </Button>
             </CardContent>
           </Card>
+
+          <ExtensionConnectCard isAr={isAr} />
 
           {/* Notification Settings — delegate to the dedicated, fully-wired page
               instead of duplicating toggles that could drift out of sync. */}

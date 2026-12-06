@@ -236,5 +236,22 @@
     "no": "No",
     "error": "We could not save your answer. Try again.",
     "saved": "Saved."
+  },
+  "extensionConnect": {
+    "title": "Browser extension",
+    "desc": "Pre-fill job application forms and track your applications. You still submit every application yourself.",
+    "connected": "Connected",
+    "disconnected": "Not connected",
+    "connect": "Connect browser extension",
+    "connecting": "Connecting…",
+    "reconnect": "Connect again",
+    "revoke": "Revoke access",
+    "notInstalled": "The extension is not installed in this browser. Install it, then reload this page.",
+    "failed": "Could not connect. Try again.",
+    "revoked": "Access revoked. The extension can no longer use your account.",
+    "lastUsed": "Last used {{when}}",
+    "never": "never",
+    "fallback": "You can also paste a key in the extension popup. Keys you made by hand are listed and revoked here too.",
+    "hint": "Connecting gives the extension a key that can only read your profile and track applications. You can revoke it here at any time."
   }
 }

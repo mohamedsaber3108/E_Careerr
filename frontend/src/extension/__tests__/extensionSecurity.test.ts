@@ -97,15 +97,25 @@ describe("scripts", () => {
     expect(read("background.js")).toMatch(/credentials: "omit"/);
   });
 
-  it("content scripts only message the worker with fixed message types", () => {
-    for (const f of contentScripts) {
+  it("ATS content scripts only message the worker with fixed message types and have no page messaging", () => {
+    for (const f of contentScripts.filter((x) => x !== "content-site.js")) {
       const src = read(f);
       for (const m of src.matchAll(/sendMessage\(\s*\{\s*type:\s*"([^"]+)"/g)) {
         expect(["ecareer:profile", "ecareer:confirm"]).toContain(m[1]);
       }
       expect(src).not.toMatch(/window\.addEventListener\(\s*["']message|postMessage|onMessageExternal/);
     }
-    expect(read("content-site.js")).not.toMatch(/sendMessage|storage|postMessage/);
+  });
+
+  it("the site bridge relays only same-window, same-origin messages of three known types, to the production origin", () => {
+    const src = read("content-site.js");
+    expect(src).toContain('const SITE_ORIGIN = "https://jobs.usamif.com"');
+    expect(src).toContain("event.source !== window || event.origin !== SITE_ORIGIN");
+    expect(src).toContain("hasOwnProperty.call(TYPES, data.type)");
+    expect(src).not.toMatch(/postMessage\([^)]*,\s*["']\*["']/); // never a wildcard target
+    expect(src).not.toMatch(/chrome\.storage|eck_token|ExtToken|\.token\b/); // the page never gets the key
+    expect([...new Set([...src.matchAll(/"(ecareer:[a-z]+)"/g)].map((m) => m[1]))].sort()).toEqual(
+      ["ecareer:connect", "ecareer:disconnect", "ecareer:exchange", "ecareer:result", "ecareer:status"]);
   });
 });
 
@@ -119,7 +129,11 @@ async function loadWorker() {
   g.importScripts = () => { g.EcareerAtsConfirm = atsConfirm; };
   g.chrome = {
     runtime: { id: "ext-id", onMessage: { addListener: (fn: typeof listener) => { listener = fn; } } },
-    storage: { local: { get: async (k: string) => ({ [k]: store[k] }), remove: async (k: string) => { delete store[k]; } } },
+    storage: { local: {
+      get: async (k: string) => ({ [k]: store[k] }),
+      set: async (o: Record<string, unknown>) => { Object.assign(store, o); },
+      remove: async (k: string) => { delete store[k]; },
+    } },
   };
   g.fetch = fetchMock;
   new Function(read("background.js"))();
@@ -129,6 +143,59 @@ async function loadWorker() {
   }) };
 }
 const tabSender = (url: string, id = "ext-id") => ({ id, tab: { id: 1 }, url });
+
+describe("service worker: one-click connect", () => {
+  const site = (url = "https://jobs.usamif.com/app/settings") => tabSender(url);
+  const CODE = "ecc_" + "a".repeat(32);
+
+  it("swaps a one-time code for the key, stores it, and never returns it to the page", async () => {
+    const w = await loadWorker();
+    delete w.store.eck_token;
+    w.fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: { token: "eck_new_key" } }) } as any);
+    const res = await w.send({ type: "ecareer:exchange", code: CODE }, site());
+    expect(res).toEqual({ ok: true });
+    expect(w.store.eck_token).toBe("eck_new_key");
+    const [url, init] = w.fetchMock.mock.calls[0] as unknown as [string, any];
+    expect(url).toBe("https://jobs.usamif.com/api/v1/auth/extension-connect/exchange/");
+    expect(init.credentials).toBe("omit");
+    expect(JSON.parse(init.body)).toEqual({ code: CODE });
+    expect(init.headers.Authorization).toBeUndefined();
+  });
+
+  it("keeps the old key when the code is refused", async () => {
+    const w = await loadWorker();
+    w.fetchMock.mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({}) } as any);
+    expect(await w.send({ type: "ecareer:exchange", code: CODE }, site())).toEqual({ ok: false, reason: "invalid_code" });
+    expect(w.store.eck_token).toBe("eck_secret");
+  });
+
+  it.each(["", "eck_secret", "ecc_short", 5, null, "ecc_" + "a".repeat(200)])("rejects a malformed code %s without calling the API", async (code) => {
+    const w = await loadWorker();
+    expect(await w.send({ type: "ecareer:exchange", code }, site())).toEqual({ ok: false, reason: "bad_code" });
+    expect(w.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("status says connected or not, and disconnect forgets the key", async () => {
+    const w = await loadWorker();
+    expect(await w.send({ type: "ecareer:status" }, site())).toEqual({ ok: true, connected: true });
+    expect(await w.send({ type: "ecareer:disconnect" }, site())).toEqual({ ok: true });
+    expect(w.store.eck_token).toBeUndefined();
+    expect(await w.send({ type: "ecareer:status" }, site())).toEqual({ ok: true, connected: false });
+  });
+
+  it.each([
+    ["an ATS page asking to exchange", { type: "ecareer:exchange", code: CODE }, tabSender("https://boards.greenhouse.io/x")],
+    ["the site asking for the profile", { type: "ecareer:profile" }, tabSender("https://jobs.usamif.com/app/settings")],
+    ["a look-alike site", { type: "ecareer:exchange", code: CODE }, tabSender("https://jobs.usamif.com.evil.io/")],
+    ["the site over http", { type: "ecareer:exchange", code: CODE }, tabSender("http://jobs.usamif.com/")],
+    ["another extension", { type: "ecareer:exchange", code: CODE }, tabSender("https://jobs.usamif.com/", "other-ext")],
+  ])("ignores %s", async (_n, msg, sender) => {
+    const w = await loadWorker();
+    expect(await w.send(msg, sender)).toBe("ignored");
+    expect(w.fetchMock).not.toHaveBeenCalled();
+    expect(w.store.eck_token).toBe("eck_secret");
+  });
+});
 
 describe("service worker sender checks", () => {
   it("answers a profile request from this extension on an ATS page, with the token only in the header", async () => {
