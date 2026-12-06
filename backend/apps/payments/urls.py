@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, admin_views, mpgs_views, admin_pricing, entitlement_views, promotion_views, admin_promotions
+from . import views, admin_views, mpgs_views, admin_pricing, entitlement_views, promotion_views, admin_promotions, catalogue_views
 
 app_name = "payments"
 
@@ -11,6 +11,7 @@ urlpatterns = [
     path("orders/<str:reference>/", views.OrderStatusView.as_view(), name="order-status"),
     path("transactions/", views.transaction_history, name="transactions"),
     path("wallet/", views.wallet_view, name="wallet"),
+    path("catalogue/", catalogue_views.PublicCatalogueView.as_view(), name="catalogue"),
     path("promotions/preview/", promotion_views.PreviewView.as_view(), name="promotion-preview"),
     path("trials/start/", promotion_views.TrialStartView.as_view(), name="trial-start"),
     path("student-verification/", promotion_views.StudentVerificationView.as_view(), name="student-verification"),
