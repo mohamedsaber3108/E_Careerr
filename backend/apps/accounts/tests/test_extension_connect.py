@@ -129,3 +129,20 @@ def test_code_issue_is_rate_limited():
     _, c = _user("c10@example.com")
     codes = [c.post(CODE).status_code for _ in range(11)]
     assert codes[:10] == [200] * 10 and codes[10] == 429
+
+
+@pytest.mark.parametrize("failure", ["set_ignored", "set_raises"])
+def test_no_code_is_handed_out_when_the_cache_cannot_keep_it(failure):
+    from unittest.mock import MagicMock
+
+    user, c = _user("c11@example.com")
+    broken = MagicMock()
+    broken.get.return_value = None  # a cache that ignores errors: nothing comes back
+    if failure == "set_raises":
+        broken.set.side_effect = ConnectionError("redis down")
+    # Only the connect module sees the broken cache; the request throttle keeps the working one.
+    with patch("apps.accounts.extension_connect.cache", broken):
+        r = c.post(CODE)
+    assert r.status_code == 503 and r.json()["errors"]["code"] == "temporarily_unavailable"
+    assert not AuditEvent.objects.filter(action="accounts.extension_connect.code").exists()
+    assert c.post(CODE).status_code == 200  # back to normal once the cache works

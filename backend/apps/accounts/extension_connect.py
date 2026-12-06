@@ -32,10 +32,17 @@ def _key(code: str) -> str:
     return _PREFIX + hashlib.sha256(code.encode()).hexdigest()
 
 
-def issue_code(user) -> str:
+def issue_code(user) -> str | None:
+    """A new code, or None when the cache did not keep it (for example Redis is down and the cache ignores errors).
+    A code that cannot be exchanged must never be handed out, so the write is read back."""
     code = "ecc_" + secrets.token_urlsafe(24)
-    cache.set(_key(code), user.pk, CODE_TTL_SECONDS)
-    return code
+    key = _key(code)
+    try:
+        cache.set(key, user.pk, CODE_TTL_SECONDS)
+        stored = cache.get(key) == user.pk
+    except Exception:
+        stored = False
+    return code if stored else None
 
 
 def claim_code(code: str):
@@ -71,6 +78,9 @@ class ExtensionConnectCodeView(APIView):
 
     def post(self, request):
         code = issue_code(request.user)
+        if code is None:
+            return Response({"success": False, "data": None, "message": "Connecting is not available right now. Try again in a minute.",
+                             "errors": {"code": "temporarily_unavailable"}}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         record(request=request, actor=request.user, action="accounts.extension_connect.code",
                target=f"user:{request.user.pk}", result="allowed", status_code=200,
                reason="one-time code issued for the browser extension")
