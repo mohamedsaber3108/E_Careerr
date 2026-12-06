@@ -48,12 +48,38 @@ def validate_condition(cond, depth: int = 0) -> str | None:
     return None
 
 
+# Arabic (MSA and colloquial) words mapped to the English keywords staff write in rule conditions, so a rule
+# written once fires for Arabic messages too. Keys are compared after knowledge.normalise.
+ARABIC_KEYWORDS = {
+    "سلوك": "behavioural behavioral",
+    "ستار": "STAR",
+    "موقف": "tell me about a time",
+    "احكي لي عن مره": "tell me about a time",
+    "حدثني عن مره": "tell me about a time",
+    "راتب": "salary",
+    "مرتب": "salary",
+    "سيره ذاتيه": "cv",
+    "سي في": "cv",
+    "مقابله": "interview",
+    "انترفيو": "interview",
+}
+
+
+def rule_text(message: str) -> str:
+    """The message as rules see it: the original text plus the English keywords of any Arabic terms in it."""
+    from apps.rashid.brain.knowledge import normalise
+
+    norm = normalise(message or "")
+    extra = [en for ar, en in ARABIC_KEYWORDS.items() if ar in norm]
+    return (message or "") + (" " + " ".join(dict.fromkeys(extra)) if extra else "")
+
+
 def build_state(user, message: str = "", language: str = "en", mode: str = "general", **override) -> dict:
     """The facts rules are judged on. Counts and flags only; no CV text, no message history."""
     state = {
         "user": {"role": getattr(user, "role", "") or "", "has_cv": False, "has_profile": False,
                  "onboarding_complete": False, "has_target_role": False, "skills_count": 0, "message_count": 0},
-        "message": {"language": language, "text": message or ""},
+        "message": {"language": language, "text": rule_text(message)},
         "conversation": {"mode": mode},
     }
     if user is not None and getattr(user, "pk", None):

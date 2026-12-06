@@ -25,12 +25,16 @@ KB_LABEL_EN = "Answer from the knowledge base: the AI model is not available rig
 FALLBACK_LABELS = (FALLBACK_LABEL_AR, FALLBACK_LABEL_EN, KB_LABEL_AR, KB_LABEL_EN)
 
 
-def _has_arabic(text: str) -> bool:
-    return any("\u0600" <= ch <= "\u06FF" for ch in (text or ""))
+def _has_arabic(text: str, ui_language: str = "") -> bool:
+    """True when Rashid should answer in Arabic (see brain/language.py: message language, then the UI)."""
+    from .brain.language import detect
+
+    return detect(text, ui_language) == "ar"
 
 
-def fallback_label(user_message: str) -> str:
-    return FALLBACK_LABEL_AR if _has_arabic(user_message) else FALLBACK_LABEL_EN
+def fallback_label(user_message: str, language: str = "") -> str:
+    ar = language == "ar" if language else _has_arabic(user_message)
+    return FALLBACK_LABEL_AR if ar else FALLBACK_LABEL_EN
 
 
 def strip_fallback_label(text: str) -> str:
@@ -267,7 +271,7 @@ class RashidService:
         usage.tokens_used += tokens_used
         usage.save()
 
-    def generate_response(self, conversation, user_message):
+    def generate_response(self, conversation, user_message, ui_language: str = ""):
         """
         Generate Rashid's response to user message
         
@@ -281,8 +285,11 @@ class RashidService:
         start_time = time.time()
         
         # Check token limit
+        from .brain.language import detect, text as fixed_text
+
+        lang = detect(user_message, ui_language)
         if not self.check_token_limit(conversation.user):
-            return "عذراً، استنفدت الحد اليومي للرسائل. حاول تاني بكرة."
+            return fixed_text("daily_limit", lang)
         
         # Save user message
         user_msg = RashidMessage.objects.create(
@@ -297,8 +304,11 @@ class RashidService:
             user=conversation.user,
             conversation=conversation
         )
-        turn = brain_compose(conversation.user, user_message, conversation.mode)
-        system_prompt += turn.prompt_extra
+        turn = brain_compose(conversation.user, user_message, conversation.mode, language=lang)
+        from .brain.language import reply_directive
+
+        # last, so it overrides any stored dialect setting: Arabic (any dialect) in, clear Arabic out
+        system_prompt += turn.prompt_extra + reply_directive(lang)
         conversation_history = self.get_conversation_history(conversation)
         
         # Build messages for Bedrock
@@ -322,40 +332,40 @@ class RashidService:
         try:
             if self._ai_limit_reached():
                 # Spec 01b: a used-up AI budget gives the no-model answer with an "AI limit reached" note.
-                response = self._limit_reply(conversation, user_message, brain_on)
+                response = self._limit_reply(conversation, user_message, brain_on, lang)
             elif bedrock_service.is_available and not (brain_on and not brain.model_configured()):
                 try:
                     from apps.intelligence.untrusted import guard_output
 
                     # the fixed instructions only: the reply may quote the user's own profile and the cited guides
                     response = guard_output(self._invoke_bedrock(system_prompt, messages, user=conversation.user),
-                                            self.instructions_text(), "ar" if _has_arabic(user_message) else "en")
+                                            self.instructions_text(), lang)
                     served_by_model = True
                     response = turn.with_sources(response)
                 except Exception as exc:
                     from apps.intelligence.gateway import AIBudgetExceeded
 
                     if isinstance(exc, AIBudgetExceeded):
-                        response = self._limit_reply(conversation, user_message, brain_on)
+                        response = self._limit_reply(conversation, user_message, brain_on, lang)
                     elif not brain_on:
                         raise
                     else:
                         logger.exception("Rashid model call failed; answering from the knowledge base")
-                        response = self._kb_reply(conversation, user_message)
+                        response = self._kb_reply(conversation, user_message, lang)
             elif brain_on:
-                response = self._kb_reply(conversation, user_message)
+                response = self._kb_reply(conversation, user_message, lang)
             else:
                 # Fallback when the AI model is not available. It is labelled,
                 # so it is never shown as if Rashid had answered (CAR-019).
-                response = fallback_label(user_message) + self._get_fallback_response(user_message)
+                response = fallback_label(user_message, lang) + self._get_fallback_response(user_message, lang)
 
         except Exception as e:
             logger.error(f"Bedrock error: {e}")
             # Check if circuit breaker is open
             if "circuit breaker" in str(e).lower():
-                response = "عذراً، الخادم مزدحم حالياً. حاول تاني بعد شوية."
+                response = fixed_text("server_busy", lang)
             else:
-                response = "عذراً، حصل خطأ تقني. جرب تاني بعد شوية."
+                response = fixed_text("technical_error", lang)
 
         # Calculate latency
         latency_ms = int((time.time() - start_time) * 1000)
@@ -383,24 +393,27 @@ class RashidService:
         
         return response
 
-    def reply_safely(self, conversation, user_message):
+    def reply_safely(self, conversation, user_message, ui_language: str = ""):
         """generate_response that never raises: the chat WebSocket and REST always get a useful answer.
 
         With no model, or any failure, the answer comes from the knowledge base and rules with an EN/AR note
         that the AI model is off (Rashid brain on), or the labelled fixed reply (brain off). Never a 500.
         """
+        from .brain.language import detect
+
+        lang = detect(user_message, ui_language)
         try:
-            return self.generate_response(conversation, user_message)
+            return self.generate_response(conversation, user_message, ui_language)
         except Exception:
             logger.exception("Rashid reply failed; answering without the model")
         try:
             if brain.brain_enabled(conversation.user):
-                text = self._kb_reply(conversation, user_message)
+                text = self._kb_reply(conversation, user_message, lang)
             else:
-                text = fallback_label(user_message) + self._get_fallback_response(user_message)
+                text = fallback_label(user_message, lang) + self._get_fallback_response(user_message, lang)
         except Exception:
             logger.exception("Rashid knowledge reply failed too")
-            text = (KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN).strip()
+            text = (KB_LABEL_AR if lang == "ar" else KB_LABEL_EN).strip()
         try:
             RashidMessage.objects.create(conversation=conversation, role="assistant", content=text, tokens_used=0)
         except Exception:
@@ -416,18 +429,19 @@ class RashidService:
         except Exception:
             return False
 
-    def _limit_reply(self, conversation, user_message, brain_on: bool) -> str:
+    def _limit_reply(self, conversation, user_message, brain_on: bool, lang: str = "") -> str:
         from apps.intelligence.gateway.budget import LIMIT_NOTE
 
-        ar = _has_arabic(user_message)
-        note = LIMIT_NOTE["ar" if ar else "en"]
+        lang = lang or ("ar" if _has_arabic(user_message) else "en")
+        note = LIMIT_NOTE[lang]
         if brain_on:
-            return note + brain.offline_answer(conversation.user, user_message, conversation.mode)
-        return note + self._get_fallback_response(user_message)
+            return note + brain.offline_answer(conversation.user, user_message, conversation.mode, language=lang)
+        return note + self._get_fallback_response(user_message, lang)
 
-    def _kb_reply(self, conversation, user_message):
-        label = KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN
-        return label + brain.offline_answer(conversation.user, user_message, conversation.mode)
+    def _kb_reply(self, conversation, user_message, lang: str = ""):
+        lang = lang or ("ar" if _has_arabic(user_message) else "en")
+        label = KB_LABEL_AR if lang == "ar" else KB_LABEL_EN
+        return label + brain.offline_answer(conversation.user, user_message, conversation.mode, language=lang)
 
     def _invoke_bedrock(self, system_prompt, messages, user=None):
         """Invoke Bedrock via the pydantic-ai tool-calling agent, falling
@@ -470,10 +484,14 @@ class RashidService:
 
         agent = get_rashid_agent()
 
+        from .brain.language import detect
+
         deps = PlatformDeps(
             user_id=user.id if user else None,
             user_email=user.email if user else "",
             user_name=getattr(user, "full_name", "") if user else "",
+            # the agent's own instructions in the user's language (Arabic replies in clear MSA)
+            language=detect(messages[-1]["content"] if messages else ""),
         )
 
         history = []
@@ -569,24 +587,24 @@ class RashidService:
         )
         return response.strip()
 
-    def _get_fallback_response(self, user_message):
+    def _get_fallback_response(self, user_message, lang: str = ""):
         """Fallback response when Bedrock is not available"""
         # Simple pattern matching for common queries
-        user_lower = user_message.lower()
-        
-        if any(word in user_lower for word in ['أهلاً', 'مرحبا', 'السلام', 'hi', 'hello']):
-            return "أهلاً بيك! أنا رشيد، مستشارك المهني. إزاي أقدر أساعدك النهاردة؟"
-        
-        if any(word in user_lower for word in ['سيرة', 'cv', 'resume', 'الذاتية']):
-            return "أقدر أساعدك في تحسين سيرتك الذاتية. ارفعها وهأعملك مراجعة مفصلة."
-        
-        if any(word in user_lower for word in ['مقابلة', 'interview', 'انترفيو']):
-            return "التحضير للمقابلة مهم جداً. قولي نوع الوظيفة والشركة وهأديك نصايح مخصصة."
-        
-        if any(word in user_lower for word in ['وظيفة', 'job', 'شغل']):
-            return "أقدر أساعدك تلاقي وظيفة مناسبة. قولي مجالك وخبراتك."
-        
-        return "أنا هنا لمساعدتك في أي سؤال مهني. قولي إيه اللي تشتغل عليه؟"
+        from .brain.knowledge import normalise
+        from .brain.language import detect, text as fixed_text
+
+        lang = lang or detect(user_message)
+        user_lower = normalise(user_message)
+        topics = (
+            ("fallback_greeting", ['اهلا', 'مرحبا', 'السلام', 'hi', 'hello']),
+            ("fallback_cv", ['سيره', 'cv', 'resume', 'الذاتيه', 'سي في']),
+            ("fallback_interview", ['مقابله', 'interview', 'انترفيو']),
+            ("fallback_job", ['وظيفه', 'job', 'شغل', 'عمل']),
+        )
+        for key, words in topics:
+            if any(word in user_lower for word in words):
+                return fixed_text(key, lang)
+        return fixed_text("fallback_general", lang)
 
     def create_or_get_profile(self, user):
         """Get or create Rashid profile for user"""
@@ -612,14 +630,13 @@ class RashidService:
         )
         return conversation
 
-    def get_greeting(self, user):
-        """Get personalized greeting based on user profile"""
+    def get_greeting(self, user, language: str = "ar"):
+        """Personalised greeting in the UI language (Arabic by default, as before)."""
+        from .brain.language import text as fixed_text
+
         profile = self.create_or_get_profile(user)
-        
-        if profile.onboarding_complete:
-            return f"أهلاً بيك تاني! إزاي أقدر أساعدك النهاردة؟"
-        else:
-            return "أهلاً! أنا رشيد، مستشارك المهني. خليني أعرفك أكتر عشان أقدر أساعدك بشكل أفضل. إيه هي وظيفتك الحالية أو مجالك؟"
+        return fixed_text("greeting_returning" if profile.onboarding_complete else "greeting_new",
+                          "en" if (language or "")[:2] == "en" else "ar")
 
 
 # Singleton instance

@@ -133,7 +133,7 @@ async def test_websocket_sends_the_safe_reply(settings, monkeypatch):
     monkeypatch.setattr(RashidConsumer, "get_message_count", one)
     monkeypatch.setattr("apps.rashid.consumers.consume_user", lambda *a, **k: None)
     monkeypatch.setattr("apps.rashid.consumers.rashid_service.reply_safely",
-                        lambda conv, msg: KB_LABEL_EN + "Here is what our guides say: one page.")
+                        lambda conv, msg, ui_language="": KB_LABEL_EN + "Here is what our guides say: one page.")
     monkeypatch.setattr("apps.rashid.consumers.rashid_service.generate_response",
                         lambda *a: (_ for _ in ()).throw(AssertionError("must not be called directly")))
     comm = WebsocketCommunicator(RashidConsumer.as_asgi(), "/ws/rashid/")

@@ -109,9 +109,10 @@ export default function RashidChat() {
        return "ws://localhost:8000";
      };
      const wsBase = deriveWsBase();
+     // lang: the greeting language; replies follow the language of each message (UI language breaks ties)
      const wsUrl = conversationId
-       ? `${wsBase}/ws/rashid/${conversationId}/`
-       : `${wsBase}/ws/rashid/`;
+       ? `${wsBase}/ws/rashid/${conversationId}/?lang=${lang}`
+       : `${wsBase}/ws/rashid/?lang=${lang}`;
 
      // Creating the socket can throw synchronously (mixed content, bad URL).
      // Guard it so the page degrades to REST instead of hitting the error boundary.
@@ -319,6 +320,7 @@ export default function RashidChat() {
          JSON.stringify({
            type: 'message',
            message,
+           language: lang,
          })
        );
 
@@ -340,7 +342,7 @@ export default function RashidChat() {
          headers: {
            'Content-Type': 'application/json',
          },
-         body: JSON.stringify({ message }),
+         body: JSON.stringify({ message, language: lang }),
        })
          .then((res) => res.json())
          .then((data) => {
@@ -361,7 +363,7 @@ export default function RashidChat() {
      }
 
      inputRef.current?.focus();
-   }, [inputMessage, useWebSocket, wsRef.current, connectionStatus, conversationId]);
+   }, [inputMessage, useWebSocket, wsRef.current, connectionStatus, conversationId, lang]);
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {

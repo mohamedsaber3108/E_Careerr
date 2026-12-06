@@ -38,7 +38,8 @@ def execute_tool(tool_name: str, context: Dict[str, Any]) -> str:
     # Identity always comes from the signed-in user, never from the request body: a caller (or a prompt-injected
     # model) cannot point a tool at another person's data by sending user_id / email / owner.
     args = {k: v for k, v in context.items() if k not in IDENTITY_KEYS}
-    tool_ctx = ToolContext(user_id=user_id, user_name=user_name, args=args)
+    language = "ar" if str(args.pop("language", "") or "")[:2] == "ar" else "en"
+    tool_ctx = ToolContext(user_id=user_id, user_name=user_name, language=language, args=args)
 
     result = TOOL_REGISTRY.execute(tool_name, tool_ctx)
     return result.with_trailer()

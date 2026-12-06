@@ -126,6 +126,20 @@ class ToolRegistry:
         the `requires_auth` check can never be silently skipped by a new
         call site.
         """
+        return self._localise(self._execute(name, ctx), ctx)
+
+    @staticmethod
+    def _localise(result: ToolResult, ctx: ToolContext) -> ToolResult:
+        """Fixed tool messages in the caller's language (Arabic and English at equal quality)."""
+        if (ctx.language or "")[:2] == "ar":
+            from apps.intelligence.tool_messages import arabic
+
+            ar = arabic(result.text)
+            if ar is not None:
+                result.text = ar
+        return result
+
+    def _execute(self, name: str, ctx: ToolContext) -> ToolResult:
         tool = self.get(name)
         if tool is None:
             return ToolResult(text=f"Tool '{name}' not found.")

@@ -21,32 +21,68 @@ logger = structlog.get_logger()
 
 CHUNK_CHARS = 700
 MIN_SCORE = 0.08
-_AR_DIACRITICS = re.compile(r"[\u064B-\u0652\u0640]")
+# Arabic normalisation (equal-quality Arabic retrieval): diacritics, superscript alef and tatweel go; alef forms,
+# alef maqsura, ta marbuta, hamza seats, Persian ya/kaf and Arabic-Indic digits fold to one form.
+_AR_DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]")
+_AR_FOLD = str.maketrans({
+    "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ی": "ي", "ئ": "ي", "ة": "ه", "ؤ": "و", "ک": "ك",
+    "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+    "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+})
 _TOKEN = re.compile(r"\w+", re.UNICODE)
-_STOP = {
+_AR_PREFIXES = ("وال", "بال", "كال", "فال", "لل", "ال")  # a bare "و" is too often part of the word
+# A final "ي" is often part of an adjective (يومي, فوري), so it is only dropped after a plural ending (اتي).
+_AR_PRONOUNS = ("هما", "ها", "هم", "كم", "نا", "ك")
+_AR_PLURALS = ("اتي", "ات", "ين", "ون")
+_STOP_RAW = {
     "the", "a", "an", "of", "to", "in", "and", "or", "is", "are", "for", "on", "with", "how", "what", "my", "i",
     "be", "should", "do", "does", "can", "you", "your", "it", "that", "this", "at", "by", "if", "me", "who", "why",
     "when", "where", "which", "was", "were", "will", "would", "could", "about", "from", "as", "so", "than", "then",
-    "في", "من", "على", "الى", "إلى", "عن", "ما", "هو", "هي", "و", "ان", "إن", "ده", "دي", "ايه", "إيه", "انا", "أنا",
+    # Modern Standard Arabic
+    "في", "من", "على", "الى", "إلى", "عن", "ما", "هو", "هي", "و", "ان", "إن", "انا", "أنا", "هل", "كيف", "ماذا",
+    "لماذا", "متى", "اين", "أين", "كم", "مع", "او", "أو", "ثم", "هذا", "هذه", "ذلك", "تلك", "التي", "الذي", "كان",
+    "يكون", "عند", "كل", "اي", "أي", "انت", "أنت", "نحن", "لي", "لك", "لا", "نعم", "قد", "لقد", "يمكن", "يمكنني",
+    # Egyptian and Gulf colloquial question and filler words
+    "ده", "دي", "ايه", "إيه", "ازاي", "إزاي", "ليه", "فين", "امتى", "إمتى", "عايز", "عاوز", "عايزة", "ممكن", "كده",
+    "مش", "بس", "اللي", "يا", "وش", "شو", "شلون", "ليش", "ابغى", "أبغى", "ابي", "أبي", "ودي", "وشلون", "كيفية",
 }
 
 
 def normalise(text: str) -> str:
     text = _AR_DIACRITICS.sub("", (text or "").lower())
-    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه")):
-        text = text.replace(a, b)
-    return text
+    return text.translate(_AR_FOLD)
+
+
+_STOP = {normalise(w) for w in _STOP_RAW}
+
+
+def _ar_stem(t: str) -> str:
+    """Light Arabic stem: one leading article, then one pronoun ending, then one plural ending, keeping 3+ letters.
+    The same stem runs on documents and questions, so "مهاراتي", "المهارات" and "مهارات" meet."""
+    for p in _AR_PREFIXES:
+        if t.startswith(p) and len(t) - len(p) >= 3:
+            t = t[len(p):]
+            break
+    for group in (_AR_PRONOUNS, _AR_PLURALS):
+        for suf in group:
+            if t.endswith(suf) and len(t) - len(suf) >= 3:
+                t = t[: -len(suf)]
+                break
+    return t
 
 
 def _stem(t: str) -> str:
+    if not t.isascii():
+        return _ar_stem(t)
     for suffix in ("ing", "es", "s"):
-        if t.isascii() and t.endswith(suffix) and len(t) - len(suffix) >= 3:
+        if t.endswith(suffix) and len(t) - len(suffix) >= 3:
             return t[: -len(suffix)]
     return t
 
 
 def tokens(text: str) -> list[str]:
-    return [_stem(t) for t in _TOKEN.findall(normalise(text)) if t not in _STOP and len(t) > 1]
+    return [s for s in (_stem(t) for t in _TOKEN.findall(normalise(text)) if t not in _STOP and len(t) > 1)
+            if s not in _STOP]
 
 
 _INJECTION = re.compile(
