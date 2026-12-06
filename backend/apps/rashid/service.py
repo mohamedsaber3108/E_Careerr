@@ -312,16 +312,24 @@ class RashidService:
         served_by_model = False
         brain_on = brain.brain_enabled(conversation.user)
         try:
-            if bedrock_service.is_available and not (brain_on and not brain.model_configured()):
+            if self._ai_limit_reached():
+                # Spec 01b: a used-up AI budget gives the no-model answer with an "AI limit reached" note.
+                response = self._limit_reply(conversation, user_message, brain_on)
+            elif bedrock_service.is_available and not (brain_on and not brain.model_configured()):
                 try:
                     response = self._invoke_bedrock(system_prompt, messages, user=conversation.user)
                     served_by_model = True
                     response = turn.with_sources(response)
-                except Exception:
-                    if not brain_on:
+                except Exception as exc:
+                    from apps.intelligence.gateway import AIBudgetExceeded
+
+                    if isinstance(exc, AIBudgetExceeded):
+                        response = self._limit_reply(conversation, user_message, brain_on)
+                    elif not brain_on:
                         raise
-                    logger.exception("Rashid model call failed; answering from the knowledge base")
-                    response = self._kb_reply(conversation, user_message)
+                    else:
+                        logger.exception("Rashid model call failed; answering from the knowledge base")
+                        response = self._kb_reply(conversation, user_message)
             elif brain_on:
                 response = self._kb_reply(conversation, user_message)
             else:
@@ -362,6 +370,48 @@ class RashidService:
             self.record_token_usage(conversation.user, total_tokens)
         
         return response
+
+    def reply_safely(self, conversation, user_message):
+        """generate_response that never raises: the chat WebSocket and REST always get a useful answer.
+
+        With no model, or any failure, the answer comes from the knowledge base and rules with an EN/AR note
+        that the AI model is off (Rashid brain on), or the labelled fixed reply (brain off). Never a 500.
+        """
+        try:
+            return self.generate_response(conversation, user_message)
+        except Exception:
+            logger.exception("Rashid reply failed; answering without the model")
+        try:
+            if brain.brain_enabled(conversation.user):
+                text = self._kb_reply(conversation, user_message)
+            else:
+                text = fallback_label(user_message) + self._get_fallback_response(user_message)
+        except Exception:
+            logger.exception("Rashid knowledge reply failed too")
+            text = (KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN).strip()
+        try:
+            RashidMessage.objects.create(conversation=conversation, role="assistant", content=text, tokens_used=0)
+        except Exception:
+            logger.warning("Could not store the fallback reply", exc_info=True)
+        return text
+
+    @staticmethod
+    def _ai_limit_reached() -> bool:
+        from apps.intelligence.gateway import budget
+
+        try:
+            return budget.reached("rashid_agent") or budget.reached("rashid_chat")
+        except Exception:
+            return False
+
+    def _limit_reply(self, conversation, user_message, brain_on: bool) -> str:
+        from apps.intelligence.gateway.budget import LIMIT_NOTE
+
+        ar = _has_arabic(user_message)
+        note = LIMIT_NOTE["ar" if ar else "en"]
+        if brain_on:
+            return note + brain.offline_answer(conversation.user, user_message, conversation.mode)
+        return note + self._get_fallback_response(user_message)
 
     def _kb_reply(self, conversation, user_message):
         label = KB_LABEL_AR if _has_arabic(user_message) else KB_LABEL_EN
@@ -423,19 +473,26 @@ class RashidService:
 
         last_msg = messages[-1]["content"] if messages else ""
 
+        from apps.intelligence.gateway.agent_usage import acting_for, record_run
+
+        user_id = user.id if user else None
+        started = time.time()
         loop = asyncio.new_event_loop()
         try:
-            result = loop.run_until_complete(
-                agent.run(
-                    last_msg,
-                    deps=deps,
-                    message_history=history if history else None,
-                    instructions=system_prompt,
+            with acting_for(user_id=user_id):  # the agent's usage rows carry this user
+                result = loop.run_until_complete(
+                    agent.run(
+                        last_msg,
+                        deps=deps,
+                        message_history=history if history else None,
+                        instructions=system_prompt,
+                    )
                 )
-            )
         finally:
             loop.close()
 
+        record_run(agent, result, task="chat", feature="rashid_agent", user_id=user_id,
+                   latency_ms=int((time.time() - started) * 1000))
         self._track_agent_usage(result, user)
         return result.output.strip()
 

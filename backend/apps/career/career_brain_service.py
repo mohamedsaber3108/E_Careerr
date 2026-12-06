@@ -306,7 +306,8 @@ class CareerBrainService:
             response = self.bedrock.invoke_model(
                 prompt=prompt,
                 max_tokens=500,
-                temperature=0.3
+                temperature=0.3,
+                operation="career_brain",
             )
             
             # Parse JSON from response

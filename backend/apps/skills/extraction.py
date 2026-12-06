@@ -143,7 +143,8 @@ Return ONLY the JSON array, no additional text."""
                 prompt=prompt,
                 system_prompt=system_prompt,
                 max_tokens=4000,
-                temperature=0.2
+                temperature=0.2,
+                operation="skill_extraction",
             )
             
             # Extract JSON from response

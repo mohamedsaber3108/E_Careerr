@@ -42,7 +42,8 @@ Format as bullet points."""
         try:
             from apps.intelligence.career_ai import career_ai_service as bedrock_service
             result = bedrock_service.invoke_model(
-                prompt=prompt, max_tokens=500, temperature=0.5
+                prompt=prompt, max_tokens=500, temperature=0.5,
+                operation="cv_tailor",
             )
             content = result if isinstance(result, str) else result.get("text", "")
         except Exception as e:

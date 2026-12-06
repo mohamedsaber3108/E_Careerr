@@ -72,7 +72,8 @@ Return ONLY valid JSON, no other text."""
             response = self.bedrock.invoke_model(
                 prompt=prompt,
                 max_tokens=2000,
-                temperature=0.7
+                temperature=0.7,
+                operation="interview_prep",
             )
             
             # Parse JSON from response
@@ -127,7 +128,8 @@ Return ONLY valid JSON, no other text."""
             response = self.bedrock.invoke_model(
                 prompt=prompt,
                 max_tokens=1500,
-                temperature=0.5
+                temperature=0.5,
+                operation="interview_eval",
             )
             
             evaluation = self._parse_evaluation_json(response)

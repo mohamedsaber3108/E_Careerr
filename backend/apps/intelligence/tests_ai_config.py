@@ -246,3 +246,35 @@ def test_test_every_route_returns_latency_and_result_per_task_and_is_audited(mon
     assert c.post(BASE + "credentials/test/", {"task": "nope"}, format="json").status_code == 400
     assert AuditEvent.objects.filter(action="ai.route.test").count() == 2
     assert CANARY not in r.content.decode()
+
+
+@pytest.mark.django_db
+def test_usage_by_task_route_product_area_and_staff_for_1_7_30_days():
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    c, root = _root()
+    rows = [("chat", "rashid_agent", "0.10"), ("chat", "rashid_chat", "0.05"), ("reasoning", "cv_parsing", "0.20"),
+            ("chat", "cover_letter", "0.03"), ("fast", "interview_prep", "0.01"), ("fast", "job_summary", "0.02"),
+            ("fast", "admin_agent", "0.04"), ("fast", "winback_draft", "0.06")]
+    for task, feat, cost in rows:
+        AIUsage.objects.create(task=task, feature=feat, provider="bedrock", model_id="m", cost_usd=Decimal(cost),
+                               staff=root if feat == "admin_agent" else None)
+    old = AIUsage.objects.create(task="chat", feature="rashid_agent", provider="bedrock", cost_usd=Decimal("9"))
+    AIUsage.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=10))
+
+    def get(days):
+        return c.get(BASE + f"usage/?days={days}").json()["data"]
+
+    d1, d30 = get(1), get(30)
+    area = {a["area"]: a for a in d1["by_area"]}
+    assert set(area) == {"rashid", "cv_tailor", "cover_letters", "interviews", "job_summary", "admin_agent", "other"}
+    assert area["rashid"]["calls"] == 2 and Decimal(area["rashid"]["cost_usd"]) == Decimal("0.15")
+    assert area["other"]["calls"] == 1 and area["admin_agent"]["calls"] == 1
+    task = {t["task"]: t for t in d1["by_task"]}
+    assert task["fast"]["calls"] == 4 and Decimal(task["reasoning"]["cost_usd"]) == Decimal("0.2")
+    assert [(s["staff_id"], s["calls"], Decimal(s["cost_usd"])) for s in d1["by_staff"]] == [(root.pk, 1, Decimal("0.04"))]
+    assert {a["area"]: a["calls"] for a in d30["by_area"]}["rashid"] == 3  # the 10-day-old row counts in 30 days
+    assert {a["area"]: a["calls"] for a in get(7)["by_area"]}["rashid"] == 2

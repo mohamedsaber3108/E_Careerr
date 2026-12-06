@@ -448,7 +448,7 @@ def send_weekly_career_digest():
             user_skills = [s.skill.name for s in user.career_profile.career_user_skills.all()[:10]] if hasattr(user.career_profile, 'career_user_skills') else []
             tip_prompt = f"Give 1 short career tip (max 2 sentences) for someone with skills: {', '.join(user_skills) or 'entry-level'}."
             try:
-                tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7)
+                tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7, operation="email_tip")
                 tip = tip_result if isinstance(tip_result, str) else "Keep learning and applying to jobs regularly!"
             except Exception:
                 tip = "Keep learning and applying to jobs regularly!"

@@ -112,7 +112,7 @@ class RashidConsumer(AsyncWebsocketConsumer):
         # Generate response
         try:
             response = await database_sync_to_async(
-                rashid_service.generate_response
+                rashid_service.reply_safely
             )(self.conversation, user_message)
 
             # Send response

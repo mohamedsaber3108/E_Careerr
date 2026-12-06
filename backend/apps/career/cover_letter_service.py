@@ -56,7 +56,8 @@ class CoverLetterService:
                     "Write in first person. Be specific, genuine, and compelling. "
                     "Reference the candidate's actual experience and the job's specific requirements. "
                     + COVER_LETTER_CONTACT_RULE
-                )
+                ),
+                operation="cover_letter",
             )
 
             # Parse response

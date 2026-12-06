@@ -80,17 +80,7 @@ def _alert(route: ResolvedRoute, err: Exception) -> None:
 def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
     task = task_for(request)
     feature = feature or request.operation or "unknown"
-    try:
-        budget.check(feature)
-    except AIBudgetExceeded as e:
-        try:
-            from apps.core.admin_notifications import raise_notification
-
-            raise_notification(category="ai", severity="high", title="AI budget reached: calls are paused",
-                               body=str(e), dedupe_key=f"ai:budget:{e.scope}", entity_ref=f"budget:{e.scope}")
-        except Exception:
-            pass
-        raise
+    budget.check(feature)  # raises AIBudgetExceeded at a used-up hard stop; alerts once per threshold
 
     from apps.payments import ai_credits
 

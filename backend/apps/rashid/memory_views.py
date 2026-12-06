@@ -1,7 +1,7 @@
 """
 The user's view of what Rashid remembers (spec 05 task 4). Only the owner can read or delete a note.
 
-GET    /rashid/memory/        {items: [{id, kind, text, created_at}]}
+GET    /rashid/memory/        {items: [{id, kind, text, created_at, in_use}], max_age_days}
 DELETE /rashid/memory/<id>/   forget one note
 DELETE /rashid/memory/        forget everything
 """
@@ -17,9 +17,13 @@ class MemoryListView(APIView):
     permission_classes = [IsAuthenticated, FeatureEnabled("rashid")]
 
     def get(self, request):
+        from apps.rashid.brain import memory
+
+        cut = memory.cutoff()
         items = RashidMemory.objects.filter(user=request.user)
-        return _ok({"items": [{"id": m.pk, "kind": m.kind, "text": m.text, "created_at": m.created_at.isoformat()}
-                              for m in items]})
+        return _ok({"items": [{"id": m.pk, "kind": m.kind, "text": m.text, "created_at": m.created_at.isoformat(),
+                               "in_use": m.created_at >= cut} for m in items],
+                    "max_age_days": memory.max_age_days()})
 
     def delete(self, request):
         n, _ = RashidMemory.objects.filter(user=request.user).delete()

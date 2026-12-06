@@ -11,7 +11,7 @@ POST   /admin-api/ai-config/credentials/test/   {routes: true} or {task}: live c
 POST   /admin-api/ai-config/routes/             {task, credential_id, model_id, ..., is_active, reason}
 PUT    /admin-api/ai-config/routes/<id>/        partial
 DELETE /admin-api/ai-config/routes/<id>/        {reason}
-PUT    /admin-api/ai-config/budgets/            {scope, feature_key?, monthly_limit_usd, hard_stop, reason}
+PUT    /admin-api/ai-config/budgets/            {scope, feature_key?, monthly_limit_usd, daily_limit_usd?, hard_stop, reason}
 DELETE /admin-api/ai-config/budgets/<id>/       {reason}
 GET    /admin-api/ai-config/usage/?days=30      per feature, per day, per user, status cards
 
@@ -73,6 +73,8 @@ def _budget_row(b: AIBudget) -> dict:
         "id": b.pk, "scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": str(b.monthly_limit_usd),
         "hard_stop": b.hard_stop, "spent_usd": str(spent),
         "remaining_usd": str(max(Decimal("0"), b.monthly_limit_usd - spent)),
+        "daily_limit_usd": None if b.daily_limit_usd is None else f"{Decimal(b.daily_limit_usd):.2f}",
+        "spent_today_usd": str(gw_budget.day_spend(None if b.scope == "global" else b.feature_key)),
     }
 
 
@@ -423,6 +425,14 @@ class AIBudgetView(APIView):
         if err or limit is None:
             return _fail(err or "monthly_limit_usd is required.", "bad_limit", status.HTTP_400_BAD_REQUEST,
                          "monthly_limit_usd")
+        daily = None
+        if body.get("daily_limit_usd") not in (None, ""):
+            daily, err = _num(body, "daily_limit_usd", Decimal, 0, 10_000_000)
+            if err:
+                return _fail(err, "bad_limit", status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
+            if daily is not None and daily > limit:
+                return _fail("The daily limit cannot be above the monthly limit.", "bad_limit",
+                             status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
         hard = body.get("hard_stop", True)
         if not isinstance(hard, bool):
             return _fail("hard_stop must be true or false.", "bad_hard_stop", status.HTTP_400_BAD_REQUEST, "hard_stop")
@@ -431,7 +441,8 @@ class AIBudgetView(APIView):
                 existing = AIBudget.objects.filter(scope=scope, feature_key=key).first()
                 before = _budget_row(existing) if existing else None
                 b, _ = AIBudget.objects.update_or_create(scope=scope, feature_key=key,
-                                                         defaults={"monthly_limit_usd": limit, "hard_stop": hard})
+                                                         defaults={"monthly_limit_usd": limit, "daily_limit_usd": daily,
+                                                                   "hard_stop": hard})
                 _audited(request=request, action="ai.budget.set", target=f"ai-budget:{scope}:{key}", result="allowed",
                          status_code=200, reason=_reason(body)[:500], before=before, after=_budget_row(b))
         except _AuditWriteFailed:
@@ -462,6 +473,18 @@ class AIBudgetDetailView(APIView):
 
 from apps.payments import ai_credits  # noqa: E402
 
+# Product areas for the usage dashboard: AIUsage.feature -> area. Anything not listed shows as "other".
+PRODUCT_AREAS = {
+    "rashid": {"rashid_agent", "rashid_chat", "rashid_kb", "rashid", "chat", "rashid_proactive"},
+    "cv_tailor": {"cv_tailor", "cv_review", "cv_parsing", "job_matching", "tailor_resume", "career_brain",
+                  "linkedin_optimizer"},
+    "cover_letters": {"cover_letter"},
+    "interviews": {"interview_prep", "interview_eval", "assessment_feedback", "voice"},
+    "job_summary": {"job_summary"},
+    "admin_agent": {"admin_agent"},
+}
+AREA_OF = {f: a for a, feats in PRODUCT_AREAS.items() for f in feats}
+
 
 class AIUsageView(APIView):
     permission_classes = _Perm.read
@@ -489,6 +512,21 @@ class AIUsageView(APIView):
             calls=Count("id"), tokens=Sum("tokens_in") + Sum("tokens_out"), cost_usd=Sum("cost_usd")
         ).order_by("-calls")[:20])
 
+        by_task = agg(qs.values("task").annotate(
+            calls=Count("id"), cost_usd=Sum("cost_usd"), errors=Count("id", filter=Q(ok=False))).order_by("task"))
+        areas: dict[str, dict] = {a: {"area": a, "calls": 0, "cost": Decimal("0"), "errors": 0}
+                                  for a in [*PRODUCT_AREAS, "other"]}
+        for r in qs.values("feature").annotate(calls=Count("id"), cost=Sum("cost_usd"),
+                                               errors=Count("id", filter=Q(ok=False))):
+            a = areas[AREA_OF.get(r["feature"], "other")]
+            a["calls"] += r["calls"]
+            a["cost"] += r["cost"] or 0
+            a["errors"] += r["errors"]
+        by_area = [{"area": a["area"], "calls": a["calls"], "errors": a["errors"], "cost_usd": str(a["cost"])}
+                   for a in areas.values()]
+        by_staff = agg(qs.exclude(staff__isnull=True).values("staff_id").annotate(
+            calls=Count("id"), cost_usd=Sum("cost_usd")).order_by("-calls")[:20])
+
         from apps.core.models import FeatureFlag
 
         day_ago = now - timedelta(hours=24)
@@ -507,6 +545,7 @@ class AIUsageView(APIView):
             })
         return _ok({
             "days": days, "by_feature": by_feature, "by_day": by_day, "by_user": by_user, "status": cards,
+            "by_task": by_task, "by_area": by_area, "by_staff": by_staff,
             "month_spend_usd": str(gw_budget.month_spend()),
             "credits": ai_credits.summary(),
         })

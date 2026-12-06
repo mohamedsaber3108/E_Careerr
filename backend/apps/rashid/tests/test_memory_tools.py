@@ -114,3 +114,48 @@ def test_agent_exposes_the_new_tools():
 
     names = set(get_rashid_agent()._function_toolset.tools)
     assert {"schedule_interview_practice", "set_job_alert", "remember_about_user"} <= names
+
+
+@pytest.mark.django_db
+def test_memory_never_stores_contacts_or_cv_text(settings):
+    from apps.career.models import CareerProfile
+
+    u = _user("mem-pii@example.test")
+    m = memory.remember(u, "goal", "Call me on +20 100 123 4567 or sara.ali@example.com, ID 29801011234567")
+    assert "example.com" not in m.text and "123 4567" not in m.text and "29801011234567" not in m.text
+    cv = ("Senior data analyst at Acme Corp since 2019 building dashboards in Power BI for the finance team "
+          "and automating monthly reporting with Python")
+    CareerProfile.objects.update_or_create(user=u, defaults={"cv_parsed_data": {"text": cv}})
+    u.refresh_from_db()
+    with pytest.raises(memory.MemoryError_):
+        memory.remember(u, "progress", "Senior data analyst at Acme Corp since 2019 building dashboards in Power BI")
+    assert memory.remember(u, "goal", "Move into a lead analyst role next year").pk
+
+
+@pytest.mark.django_db
+def test_old_and_deleted_memory_is_never_used(settings):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    _on = FeatureFlag.objects.update_or_create
+    _on(key="rashid_brain", defaults={"label": "b", "is_enabled": True})
+    cache.clear()
+    u = _user("mem-age@example.test")
+    old = memory.remember(u, "goal", "An old goal from last year")
+    RashidMemory.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=181))
+    fresh = memory.remember(u, "goal", "A fresh goal")
+    gone = memory.remember(u, "advice", "Advice the user deleted")
+    gone.delete()
+    used = [m.pk for m in memory.recent(u)]
+    assert used == [fresh.pk]
+    block = memory.memory_block(u)
+    assert "fresh goal" in block and "old goal" not in block and "deleted" not in block
+    settings.RASHID_MEMORY_MAX_AGE_DAYS = 365
+    assert {m.pk for m in memory.recent(u)} == {old.pk, fresh.pk}
+    settings.RASHID_MEMORY_MAX_AGE_DAYS = 180
+    c = APIClient()
+    c.force_authenticate(u)
+    data = c.get("/api/v1/rashid/memory/").json()["data"]
+    assert data["max_age_days"] == 180
+    assert {i["text"]: i["in_use"] for i in data["items"]} == {"A fresh goal": True, "An old goal from last year": False}

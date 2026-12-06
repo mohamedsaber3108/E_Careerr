@@ -271,6 +271,8 @@ class AIBudget(models.Model):
     scope = models.CharField(max_length=10, choices=SCOPES)
     feature_key = models.CharField(max_length=60, blank=True)
     monthly_limit_usd = models.DecimalField(max_digits=10, decimal_places=2)
+    # Optional limit for one calendar day (UTC). Empty: no daily limit, alerts use the monthly limit's daily share.
+    daily_limit_usd = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     hard_stop = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -288,6 +290,11 @@ class AIUsage(models.Model):
     task = models.CharField(max_length=20, blank=True)
     feature = models.CharField(max_length=60, blank=True, db_index=True)
     user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # The staff member a call was made for (admin agent). Kept apart from `user` so staff work never
+    # counts against a customer's AI credits or per-user cost.
+    staff = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     provider = models.CharField(max_length=20)

@@ -191,6 +191,21 @@ Return ONLY valid JSON, no other text."""
         ))
 
         import json
+
+        meta = getattr(response, "metadata", None) or {}
+        if meta.get("is_fallback"):
+            # No model, a used-up budget or an outage (go-live rule 2): never overwrite a good earlier parse with
+            # an error. A first upload keeps its text so the profile can still be edited by hand.
+            from apps.career.models import CareerProfile
+
+            profile = CareerProfile.objects.filter(user_id=user_id).first()
+            if profile is None or not profile.cv_parsed_data:
+                _update_career_profile(user_id, {"raw_text": doc_result.text[:3000], "parse_error": True,
+                                                 "ai_unavailable": True})
+            reason = "budget_reached" if meta.get("budget_exceeded") else "ai_unavailable"
+            logger.info("cv_analysis_skipped", user_id=user_id, reason=reason)
+            return {"error": reason}
+
         try:
             content = response.content.strip()
             if content.startswith("```"):

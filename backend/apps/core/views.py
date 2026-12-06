@@ -349,6 +349,7 @@ def portfolio_analyses(request):
                     system_prompt="You are a technical portfolio reviewer. Return valid JSON only.",
                     max_tokens=1500,
                     temperature=0.3,
+                    operation="portfolio_review",
                 )
                 import json
                 try:

@@ -166,11 +166,12 @@ class Passage:
     as_of: str
     text: str
     score: float
+    source_key: str = ""  # the record a built document came from, e.g. "company:<uuid>"
 
     def citation(self) -> dict:
         return {"document_id": self.document_id, "title": self.title, "collection": self.collection,
                 "version": self.version, "source_label": self.source_label, "source_url": self.source_url,
-                "as_of": self.as_of}
+                "as_of": self.as_of, "source_key": self.source_key}
 
 
 def _cosine(a, b) -> float:
@@ -226,7 +227,8 @@ def search(query: str, *, language: str = "", kinds: list[str] | None = None, li
         out.append(Passage(
             chunk_id=chunk.pk, document_id=d.pk, title=d.title, collection=d.collection.kind, version=d.version,
             language=d.language, source_label=d.source_label, source_url=d.source_url,
-            as_of=d.as_of.isoformat() if d.as_of else "", text=chunk.text, score=round(score, 4)))
+            as_of=d.as_of.isoformat() if d.as_of else "", text=chunk.text, score=round(score, 4),
+            source_key=d.source_key))
         if len(out) >= limit:
             break
     return out

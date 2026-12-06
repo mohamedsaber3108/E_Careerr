@@ -9,12 +9,13 @@ from django.core.cache import cache
 logger = logging.getLogger(__name__)
 
 
-def record(*, route, task: str, feature: str, user_id: int | None, response=None, error: str = "") -> None:
+def record(*, route, task: str, feature: str, user_id: int | None, response=None, error: str = "",
+           staff_id: int | None = None) -> None:
     try:
         from apps.intelligence.models import AIUsage
 
         AIUsage.objects.create(
-            task=task[:20], feature=(feature or "")[:60], user_id=user_id, provider=route.provider,
+            task=task[:20], feature=(feature or "")[:60], user_id=user_id, staff_id=staff_id, provider=route.provider,
             source=route.source, model_id=(route.model_id or "")[:200],
             tokens_in=getattr(response, "tokens_in", 0) or 0, tokens_out=getattr(response, "tokens_out", 0) or 0,
             cost_usd=Decimal(str(round(getattr(response, "cost_usd", 0) or 0, 6))),

@@ -94,13 +94,13 @@ def format_match_score(user_id: int, job_id: str) -> str:
     return TOOL_REGISTRY.execute("get_match_score", ctx).with_trailer()
 
 
-def get_bedrock_model(model_alias: str = "sonnet"):
+def get_bedrock_model(model_alias: str = "sonnet", feature: str = "agent"):
     """Model for a Pydantic AI agent, resolved by the AI gateway (kept under this name for old callers)."""
     if model_alias.startswith("bedrock:"):
         return model_alias
     from apps.intelligence.gateway.agent_model import build_agent_model
 
-    return build_agent_model("fast" if model_alias == "haiku" else "chat", model_alias, feature="agent")
+    return build_agent_model("fast" if model_alias == "haiku" else "chat", model_alias, feature=feature)
 
 
 def _build_rashid_model():

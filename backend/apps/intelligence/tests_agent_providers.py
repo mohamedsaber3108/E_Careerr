@@ -226,3 +226,47 @@ def test_cached_rashid_and_admin_agents_rebuild_when_the_route_changes(monkeypat
     chat.credential.api_key = "sk-ROTATED0123456789abcdefgh"
     chat.credential.save()
     assert rashid_agent.get_rashid_agent() is not second_r
+
+
+@pytest.mark.django_db
+def test_agent_usage_rows_carry_the_user_or_the_staff_member(monkeypatch):
+    from django.contrib.auth import get_user_model
+
+    from apps.intelligence.gateway.agent_usage import acting_for
+
+    User = get_user_model()
+    seeker = User.objects.create_user(email="seeker-u@example.test", password=None, role="jobseeker")
+    staff = User.objects.create_user(email="staff-u@example.test", password=None, role="admin")
+    _route("openai_compat")
+    _wire(monkeypatch, OPENAI)
+    with acting_for(user_id=seeker.pk):
+        async_to_sync(_agent(agent_model.build_agent_model("chat", "sonnet", feature="rashid_agent")).run)("x")
+    rows = AIUsage.objects.filter(feature="rashid_agent")
+    assert rows.count() == 2 and set(rows.values_list("user_id", flat=True)) == {seeker.pk}
+    assert set(rows.values_list("staff_id", flat=True)) == {None}
+    _wire(monkeypatch, OPENAI)
+    with acting_for(staff_id=staff.pk):
+        async_to_sync(_agent(agent_model.build_agent_model("chat", "sonnet", feature="admin_agent")).run)("x")
+    admin_rows = AIUsage.objects.filter(feature="admin_agent")
+    assert set(admin_rows.values_list("staff_id", flat=True)) == {staff.pk}
+    assert set(admin_rows.values_list("user_id", flat=True)) == {None}  # staff work never hits customer credit
+
+
+@pytest.mark.django_db
+def test_bedrock_agent_runs_write_one_row_with_tokens_and_skip_the_http_model():
+    from types import SimpleNamespace
+
+    from django.contrib.auth import get_user_model
+
+    from apps.intelligence.gateway.agent_usage import record_run
+    from pydantic_ai.models.function import FunctionModel
+
+    u = get_user_model().objects.create_user(email="bed-u@example.test", password=None, role="jobseeker")
+    usage = SimpleNamespace(input_tokens=1000, output_tokens=500)
+    bedrock_agent = SimpleNamespace(model=SimpleNamespace(model_name="us.anthropic.claude-sonnet"))
+    record_run(bedrock_agent, SimpleNamespace(usage=lambda: usage), task="chat", feature="rashid_agent", user_id=u.pk)
+    row = AIUsage.objects.get()
+    assert (row.user_id, row.provider, row.tokens_in, row.tokens_out, row.task) == (u.pk, "bedrock", 1000, 500, "chat")
+    http_agent = SimpleNamespace(model=FunctionModel(lambda m, i: None))
+    record_run(http_agent, SimpleNamespace(usage=usage), task="chat", feature="rashid_agent", user_id=u.pk)
+    assert AIUsage.objects.count() == 1  # the HTTP model already recorded its own rows
