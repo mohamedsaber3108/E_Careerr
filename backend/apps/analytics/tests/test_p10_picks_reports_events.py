@@ -150,7 +150,7 @@ def test_upgrade_viewed_is_a_client_event_with_no_free_text():
         taxonomy.validate_event("upgrade_viewed", {"feature": "x", "email": "a@b.c"})
 
 
-def test_every_required_event_is_emitted_from_its_place_and_only_known_gaps_remain():
+def test_every_required_event_is_emitted_from_its_place_and_no_gap_remains():
     root = Path(__file__).resolve().parents[4]
     if not (root / "frontend" / "src").exists():
         pytest.skip("frontend sources not in this checkout")
@@ -181,3 +181,26 @@ def test_order_events_fire_once_each_and_carry_no_payment_data():
     names = [c.kwargs["event_type"] for c in emit.call_args_list]
     assert names == [signals.CHECKOUT_STARTED, signals.PAYMENT_SUCCEEDED]
     assert all(set(c.kwargs["data"]) == {"platform"} for c in emit.call_args_list)
+
+
+def test_dismiss_stores_feedback_emits_event_and_validates(user):
+    from apps.users.models import RecommendationFeedback
+
+    job = _job("d1", ["python"])
+    c = APIClient()
+    assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": str(job.pk)}, format="json").status_code in (401, 403)
+    c.force_authenticate(user)
+    assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": "nope"}, format="json").status_code == 404
+    with mock.patch("apps.analytics.views_dismiss.emit") as emit:
+        r = c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": str(job.pk)}, format="json")
+    assert r.status_code == 200
+    assert RecommendationFeedback.objects.filter(user=user, job=job, signal="dismiss").count() == 1
+    assert emit.call_args.kwargs["event_type"] == "job_dismissed"
+
+
+def test_dismiss_switch_off_refuses(user):
+    FeatureFlag.objects.update_or_create(key="recommendation_dismiss", defaults={"label": "d", "is_enabled": False})
+    cache.clear()
+    c = APIClient()
+    c.force_authenticate(user)
+    assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": "x"}, format="json").status_code == 403

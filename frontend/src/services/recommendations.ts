@@ -83,4 +83,7 @@ const recommendationsService = {
   getSimilarJobs,
 };
 
+export const dismissRecommendation = (jobId: string) =>
+  apiRequest<{ dismissed: boolean }>('/analytics/recommendation-dismiss/', { method: 'POST', body: { job_id: jobId } });
+
 export default recommendationsService;
