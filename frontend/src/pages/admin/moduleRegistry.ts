@@ -122,5 +122,9 @@ export const MODULES: AdminModuleDef[] = [
     id: "cms", labelEn: "Content (CMS)", labelAr: "إدارة المحتوى", permission: "content.review",
     flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
   },
+  {
+    id: "direct-apply", labelEn: "Direct apply", labelAr: "التقديم المباشر", permission: "jobs.moderate",
+    healthPath: "/admin-api/apply-link-policy/", load: () => import("./modules/DirectApplyModule"),
+  },
   ...LEGACY_TAB_MODULES,
 ];
