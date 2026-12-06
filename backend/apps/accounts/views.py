@@ -6,6 +6,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.template.loader import render_to_string
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -100,6 +101,32 @@ class RegisterView(APIView):
             )
 
 
+def _audit_failed_login(request, errors) -> None:
+    """One audit row per failed sign-in. Holds no password or token: the email is hashed and masked."""
+    import hashlib
+
+    from apps.core import audit
+    from apps.core.exports import mask_email
+
+    try:
+        raw = request.data.get("email") if hasattr(request.data, "get") else None
+        email = raw.strip().lower() if isinstance(raw, str) else ""
+        digest = hashlib.sha256(email.encode()).hexdigest()[:16] if email else ""
+        fields = sorted(errors.keys()) if hasattr(errors, "keys") else []
+        audit.record(
+            request=request,
+            actor=None,
+            action="failed login /api/v1/auth/login/",
+            target=f"login:{digest}" if digest else "",
+            result="denied",
+            status_code=400,
+            reason=("invalid: " + ",".join(str(f) for f in fields))[:500],
+            after={"email": mask_email(email)} if email else None,
+        )
+    except Exception:  # auditing must never change the sign-in answer
+        logger.exception("failed_login_audit_error")
+
+
 @extend_schema(tags=["Auth"])
 class LoginView(APIView):
     """POST /api/v1/auth/login/ — Login with email + password, receive JWT tokens."""
@@ -113,7 +140,11 @@ class LoginView(APIView):
     )
     def post(self, request):
         serializer = LoginSerializer(data=request.data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except ValidationError as exc:
+            _audit_failed_login(request, exc.detail)
+            raise
         user = serializer.validated_data["user"]
 
         # Carry an anonymous visitor's cookie-consent choice forward onto
