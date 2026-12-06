@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 from apps.career.scoring_engine import ScoringEngine
 from apps.career.models import TalentScore, CareerProfile, CareerUserSkill, CareerLearning, InterviewSession, CareerBrain
 from apps.jobs.models import Job
+from apps.payments.entitlements import RequiresFeatures
 from apps.career.serializers import (
     TalentScoreSerializer,
     ScoreBreakdownSerializer,
@@ -582,7 +583,7 @@ def match_breakdown(request, job_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor"))])
 def job_tailor(request, job_id):
     """POST /api/v1/career/jobs/{job_id}/tailor/ — before/after ATS scoring."""
     from apps.career.cv_tailor_service import cv_tailor_service
