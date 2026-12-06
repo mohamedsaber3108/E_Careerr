@@ -229,3 +229,12 @@ export interface MergeCandidate {
 export const listMergeCandidates = () => apiRequest<{ results: MergeCandidate[] }>(`${S}/identity/merge-candidates/`);
 export const mergeCompanies = (duplicate: string, keep: string, reason: string) =>
   apiRequest<{ jobs_moved: number }>(`${S}/identity/merge/`, { method: "POST", body: { duplicate, keep, reason } });
+
+export interface QualityStatus {
+  counts: { state: string; count: number; visible: boolean }[];
+  total: number;
+  switch_on: boolean;
+  reverify_on: boolean;
+  last_sweep: { at: string | null; status: string; seconds: number | null; runs: number; error: string } | null;
+}
+export const getQualityStatus = () => apiRequest<QualityStatus>(`${S}/quality/`);

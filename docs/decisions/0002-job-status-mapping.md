@@ -45,3 +45,10 @@ so non-visible states never expose an Apply action.
 - `pending_review` and `stale` now have writers, all behind the switch `job_quality_sweep` (read with default off; no flag row means off). Neither is in the visible or active sets, and adding a writer for the remaining new value (`broken_link`) still needs a new decision.
 - Freshness sweep rule: a visible, scraped job (no employer posting) whose `updated_at` is older than `JOB_STALE_AFTER_DAYS` (default 30) and whose source has had a successful run after that time. A source that is down or never ran never hides its jobs. Every re-sighting bumps `updated_at` (`mark_reseen`), which is what "last seen" means. The state before the sweep is kept in `field_provenance["_stale_prior_state"]`; no new field or migration.
 - No frontend change: the frontend does not reference `quality_state` values, and public payloads expose only a derived active/inactive status.
+
+## Cadence (added with the job quality engine)
+
+The states are recomputed on a schedule, not only at ingestion. The full state-to-task map with file and line, the beat
+schedule and the states with no recurring transition is in `audit/JOB_QUALITY_STATE_MAP.md`. The freshness ladder
+(`probably_active` after 14 days unseen, `stale` after 30, `expired` after 30 more) runs in `sweep_stale_jobs` behind
+the switch `job_quality_sweep` (default off).

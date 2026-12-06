@@ -166,6 +166,7 @@ urlpatterns = [
     path("scraping/coverage/", src_api.CoverageView.as_view(), name="scraping-coverage"),
     path("scraping/identity/merge-candidates/", src_api.MergeCandidatesView.as_view(), name="scraping-merge-candidates"),
     path("scraping/identity/merge/", src_api.CompanyMergeView.as_view(), name="scraping-company-merge"),
+    path("scraping/quality/", src_api.QualityStatusView.as_view(), name="scraping-quality"),
     path("scraping/quotas/", src_api.QuotaView.as_view(), name="scraping-quotas"),
     path("scraping/queue/", src_api.QueueView.as_view(), name="scraping-queue"),
     path("scraping/runs/", src_api.RunHistoryView.as_view(), name="scraping-runs"),

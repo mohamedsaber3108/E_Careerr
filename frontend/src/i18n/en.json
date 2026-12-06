@@ -244,5 +244,22 @@
     "effect": "Jobs, source links and aliases move to the kept company. Nothing is deleted.",
     "reasons": { "same_domain": "Same website", "same_board_slug": "Same job board name" },
     "errors": { "has_related_data": "The duplicate still has employer data or claims, so it cannot be merged here.", "generic": "The merge was refused." }
+  },
+  "adminQuality": {
+    "title": "Job states",
+    "visible": "visible to users",
+    "hidden": "hidden",
+    "total": "All jobs",
+    "lastSweep": "Last freshness sweep",
+    "never": "has not run",
+    "failed": "failed",
+    "switchOff": "The freshness sweep is switched off. Counts are live; nothing is moved automatically.",
+    "reverifyOff": "Apply-link re-checks are switched off.",
+    "state": {
+      "active": "Active", "probably_active": "Probably active", "direct_verified": "Direct link verified",
+      "needs_verification": "Needs verification", "pending_review": "Pending review", "stale": "Stale",
+      "expired": "Expired", "archived": "Archived", "broken": "Broken link", "duplicate": "Duplicate",
+      "rejected": "Rejected", "broken_link": "Broken link (reserved)"
+    }
   }
 }

@@ -1162,3 +1162,37 @@ class CompanyMergeView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok({"kept": _co(keep), "merged": _co(dupe), "jobs_moved": len(moved["job_ids"])})
+
+
+# ---------------------------------------------------------------------------
+# Job quality: counts per state and the last sweep (read-only; shown even while the switch is off)
+# ---------------------------------------------------------------------------
+
+QUALITY_STATES = ("active", "probably_active", "direct_verified", "needs_verification", "pending_review", "stale",
+                  "expired", "archived", "broken", "duplicate", "rejected", "broken_link")
+
+
+class QualityStatusView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from django.conf import settings
+        from django.db.models import Count
+
+        from apps.core.flags import is_enabled
+        from apps.core.models import PipelineHealth
+        from apps.jobs.models import Job
+
+        raw = {r["quality_state"]: r["n"] for r in Job.objects.order_by().values("quality_state").annotate(n=Count("id"))}
+        counts = [{"state": s, "count": raw.pop(s, 0), "visible": s in Job.QUALITY_VISIBLE_STATES} for s in QUALITY_STATES]
+        counts += [{"state": s, "count": n, "visible": s in Job.QUALITY_VISIBLE_STATES} for s, n in sorted(raw.items())]
+        last = PipelineHealth.objects.filter(task_name="job_quality_sweep").first()
+        return _ok({
+            "counts": counts,
+            "total": sum(c["count"] for c in counts),
+            "switch_on": is_enabled("job_quality_sweep", default=False),
+            "reverify_on": bool(getattr(settings, "VERIFICATION_REVERIFY_ENABLED", False)),
+            "last_sweep": None if last is None else {
+                "at": last.last_run_at, "status": last.last_status, "seconds": last.last_duration,
+                "runs": last.run_count, "error": (last.last_error or "")[:200]},
+        })

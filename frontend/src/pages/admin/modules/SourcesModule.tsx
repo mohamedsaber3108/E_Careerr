@@ -9,6 +9,7 @@ import SourcesCoverage from "./SourcesCoverage";
 import SourcesAnalytics from "./SourcesAnalytics";
 import SourcesHealth from "./SourcesHealth";
 import SourcesIdentity from "./SourcesIdentity";
+import SourcesQuality from "./SourcesQuality";
 import SourcesMerge from "./SourcesMerge";
 import SourcesPendingReview from "./SourcesPendingReview";
 import SourcesOps from "./SourcesOps";
@@ -57,7 +58,7 @@ export default function SourcesModule() {
       </div>
       {tab === "sources" && <SourcesRegistry />}
       {tab === "queue" && <SourcesOps />}
-      {tab === "analytics" && <><SourcesCoverage /><SourcesAnalytics /><SourcesHealth /></>}
+      {tab === "analytics" && <><SourcesQuality /><SourcesCoverage /><SourcesAnalytics /><SourcesHealth /></>}
       {tab === "identity" && <><SourcesIdentity /><SourcesMerge /><SourcesPendingReview /></>}
       <ReasonDialog
         open={stopping}

@@ -22,6 +22,14 @@ PROVENANCE_KEY = "_reverify"
 STRIKE_LIMIT = 2
 
 
+def _strike_limit() -> int:
+    """Consecutive failed checks before a job is demoted to broken (setting VERIFICATION_REVERIFY_STRIKES, default 2)."""
+    try:
+        return max(int(getattr(settings, "VERIFICATION_REVERIFY_STRIKES", STRIKE_LIMIT) or STRIKE_LIMIT), 1)
+    except (TypeError, ValueError):
+        return STRIKE_LIMIT
+
+
 def notify_admins_reverify_summary(summary: dict) -> None:
     """Hook: one aggregated message per run. No admin notification model exists
     on this branch, so it logs; replace the body to deliver elsewhere."""
@@ -92,7 +100,7 @@ def run_reverification(engine=None) -> dict:
 
         strikes = _failures(job) + 1
         _set_failures(job, strikes)
-        if strikes >= STRIKE_LIMIT:
+        if strikes >= _strike_limit():
             job.quality_state = "broken"
             job.apply_url_verified = False
             summary["demoted"] += 1
