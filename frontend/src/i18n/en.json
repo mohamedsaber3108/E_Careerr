@@ -107,6 +107,26 @@
     "oneTime": "one time",
     "noOptions": "Plans that include this are not available yet."
   },
+  "pricingCatalogue": {
+    "unlimited": "Unlimited",
+    "included": "Included",
+    "perMonthCount": "{{count}} per month",
+    "perYearCount": "{{count}} per year",
+    "perMonth": "per month",
+    "perQuarter": "per quarter",
+    "perYear": "per year",
+    "oneTime": "one time",
+    "level": {"basic": "Basic", "full": "Full", "full_export": "Full with export", "weekly": "Weekly", "daily": "Daily", "instant": "Instant"},
+    "requestQuote": "Request a quote",
+    "choosePlan": "Choose this plan",
+    "forIndividuals": "For job seekers",
+    "forEmployers": "For employers",
+    "yourUsage": "Your plan and usage",
+    "usageOf": "{{used}} of {{limit}} used",
+    "notEnforced": "Plan limits are not applied yet. Nothing is blocked.",
+    "noPlanData": "No plan details to show yet.",
+    "comparePlans": "Compare plans"
+  },
   "onboardingWizard": {
       "title": "Set up your career profile",
       "subtitle": "Four short steps, then your first report.",

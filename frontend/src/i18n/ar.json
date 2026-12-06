@@ -107,6 +107,26 @@
     "oneTime": "مرة واحدة",
     "noOptions": "الباقات التي تتضمن هذه الميزة غير متاحة بعد."
   },
+  "pricingCatalogue": {
+    "unlimited": "غير محدود",
+    "included": "مشمول",
+    "perMonthCount": "{{count}} شهريًا",
+    "perYearCount": "{{count}} سنويًا",
+    "perMonth": "شهريًا",
+    "perQuarter": "كل ثلاثة أشهر",
+    "perYear": "سنويًا",
+    "oneTime": "مرة واحدة",
+    "level": {"basic": "أساسي", "full": "كامل", "full_export": "كامل مع التصدير", "weekly": "أسبوعي", "daily": "يومي", "instant": "فوري"},
+    "requestQuote": "اطلب عرض سعر",
+    "choosePlan": "اختر هذه الباقة",
+    "forIndividuals": "للباحثين عن عمل",
+    "forEmployers": "لأصحاب العمل",
+    "yourUsage": "باقتك واستخدامك",
+    "usageOf": "تم استخدام {{used}} من {{limit}}",
+    "notEnforced": "حدود الباقات غير مطبّقة بعد. لا يُمنع أحد.",
+    "noPlanData": "لا توجد تفاصيل باقة لعرضها بعد.",
+    "comparePlans": "قارن الباقات"
+  },
   "onboardingWizard": {
       "title": "جهّز ملفك المهني",
       "subtitle": "أربع خطوات قصيرة ثم تقريرك الأول.",

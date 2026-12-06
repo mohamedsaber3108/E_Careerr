@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
 import {
   listPackages, checkout, listTransactions, formatMoney,
   type Package, type TransactionRow,
@@ -93,6 +94,8 @@ export default function Billing() {
           {isAr ? banner.ar : banner.en}
         </div>
       )}
+
+      <PlanUsagePanel subject="user" />
 
       {/* Legal disclosure — shown before any purchase, per directive: recurring
           billing/cancellation/refund terms must be disclosed before checkout. */}

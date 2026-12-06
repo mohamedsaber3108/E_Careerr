@@ -19,14 +19,14 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.core.models import FeatureFlag, SubscriptionPlan
-from apps.payments.models import Feature, Package, Plan, PlanFeature, PlanPrice, PricingSetting
+from apps.payments.catalogue_labels import LABELS_AR
+from apps.payments.models import Feature, Package, Plan, PlanFeature, PlanPrice, PricingSetting, Promotion
 
 DEFAULT_FILE = Path(__file__).resolve().parents[5] / "docs" / "kiro-plan" / "pricing" / "pricing_catalog.yaml"
 
 # Catalogue plan slug -> legacy core.SubscriptionPlan name (linked only when that plan exists).
 LEGACY_NAMES = {"employer-starter": "Starter", "employer-growth": "Growth", "employer-scale": "Scale"}
 
-LABELS_AR = {}  # Arabic feature labels are admin data; the seed leaves them blank rather than invent copy.
 
 
 def _label(key: str) -> str:
@@ -46,21 +46,28 @@ class Command(BaseCommand):
             raise CommandError(f"Catalogue file not found: {path}")
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         force = opts["force"]
-        stats = {"features": 0, "plans": 0, "cells": 0, "prices": 0, "skipped_plans": 0}
+        stats = {"features": 0, "plans": 0, "cells": 0, "prices": 0, "skipped_plans": 0, "promotions": 0}
         with transaction.atomic():
             audiences = self._audiences(data)
             features = self._features(data, audiences, force, stats)
             for slug, spec in (data.get("plans") or {}).items():
                 self._plan(slug, spec, features, force, stats)
             self._settings(data, force)
+            self._promotions(data, force, stats)
             FeatureFlag.objects.get_or_create(
                 key="entitlements_enforced",
                 defaults={"label": "Enforce plan limits", "is_enabled": False, "category": "payments",
                           "description": "When on, plan limits from the pricing catalogue are enforced server-side."},
             )
+            FeatureFlag.objects.get_or_create(
+                key="promotions",
+                defaults={"label": "Coupons, trials, referrals and student prices", "is_enabled": False,
+                          "category": "payments",
+                          "description": "When on, customers can use coupons, start trials, refer friends and verify as students."},
+            )
         self.stdout.write(self.style.SUCCESS(
             "Catalogue: {features} features, {plans} plans, {cells} matrix cells, {prices} prices (inactive) "
-            "created; {skipped_plans} admin-edited plans skipped.".format(**stats)))
+            "and {promotions} promotions (inactive) created; {skipped_plans} admin-edited plans skipped.".format(**stats)))
 
     @staticmethod
     def _audiences(data) -> dict[str, str]:
@@ -80,13 +87,19 @@ class Command(BaseCommand):
                 "enum_values": item.get("values", []),
                 "audience": audiences.get(key, "both"),
                 "label_en": _label(key),
+                "label_ar": LABELS_AR.get(key, ""),
                 "legacy_field": (item.get("maps_to") or "").replace("SubscriptionPlan.", ""),
             }
             obj, created = Feature.objects.get_or_create(key=key, defaults=defaults)
             if created:
                 stats["features"] += 1
-            elif force:
+            elif not obj.label_ar and LABELS_AR.get(key):
+                obj.label_ar = LABELS_AR[key]  # fill a blank Arabic label only, never overwrite one
+                obj.save(update_fields=["label_ar", "updated_at"])
+            if not created and force:
                 for k, v in defaults.items():
+                    if k == "label_ar" and obj.label_ar:
+                        continue  # an Arabic label already there stays, even with --force
                     setattr(obj, k, v)
                 obj.save()
             out[key] = obj
@@ -138,3 +151,40 @@ class Command(BaseCommand):
             if force and not created:
                 row.value_json = value
                 row.save()
+
+    def _promotions(self, data, force, stats):
+        """Promotions from the catalogue, ALWAYS inactive. An admin switches them on (with a second approver).
+
+        `bundle` entries are not loaded here: a bundle needs add-on packages that do not exist yet.
+        The referral entry becomes the `referral_program` setting, disabled.
+        """
+        for item in data.get("promotions") or []:
+            if item.get("referral"):
+                reward = item.get("reward") or {}
+                value = {"enabled": False, "reward_plan": reward.get("plan", "individual-pro"),
+                         "reward_months": int(reward.get("months", 1)), "both_sides": bool(item.get("both_sides", True)),
+                         "yearly_cap_months": int(item.get("yearly_cap_months", 12))}
+                row, created = PricingSetting.objects.get_or_create(key="referral_program", defaults={"value_json": value})
+                if force and not created:
+                    value["enabled"] = bool(row.value_json.get("enabled", False))  # --force never switches it on
+                    row.value_json = value
+                    row.save()
+                continue
+            kind = {"percent": "percent", "fixed": "fixed", "trial": "trial", "free_addon": "free_addon"}.get(item.get("type"))
+            if kind is None or not item.get("code"):
+                continue
+            plan = Plan.objects.filter(slug=item["plan"]).first() if item.get("plan") else None
+            fields = {
+                "kind": kind, "value": int(item.get("days") if kind == "trial" else item.get("value", 0) or 0),
+                "audience": item.get("audience", ""), "plan": plan, "months": int(item.get("months", 0)),
+                "max_redemptions": int(item.get("max_redemptions", 0)), "per_user_limit": int(item.get("per_user", 1)),
+                "requires": item.get("requires", ""), "addon_slug": item.get("addon", ""),
+                "needs_payment_method": bool(item.get("card_required", False)),
+            }
+            promo, created = Promotion.objects.get_or_create(code=item["code"], defaults={**fields, "is_active": False})
+            if created:
+                stats["promotions"] += 1
+            elif force:
+                for k, v in fields.items():
+                    setattr(promo, k, v)
+                promo.save()  # is_active is left exactly as the admin set it
