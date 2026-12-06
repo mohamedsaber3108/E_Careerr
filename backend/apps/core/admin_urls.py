@@ -172,6 +172,10 @@ urlpatterns = [
     path("scraping/analytics/", src_api.AnalyticsView.as_view(), name="scraping-analytics"),
     path("scraping/backfill/", src_api.BackfillView.as_view(), name="scraping-backfill"),
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
+    path("scraping/identity/conflicts/", src_api.IdentityConflictListView.as_view(), name="scraping-identity-conflicts"),
+    path("scraping/identity/conflicts/<uuid:conflict_uuid>/resolve/", src_api.IdentityConflictResolveView.as_view(), name="scraping-identity-resolve"),
+    path("scraping/identity/aliases/", src_api.CompanyAliasView.as_view(), name="scraping-identity-aliases"),
+    path("scraping/source-health/", src_api.SourceHealthView.as_view(), name="scraping-source-health"),
 
     # 04-candidate-company-admin task 5: CMS
     path("cms/blocks/", cms_api.BlockListCreateView.as_view(), name="cms-blocks"),

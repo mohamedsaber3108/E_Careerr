@@ -747,3 +747,177 @@ class AnalyticsView(APIView):
                 min_avg=Avg("salary_min"), max_avg=Avg("salary_max"), with_salary=Count("id")),
             "funnel": funnel,
         })
+
+
+# ---------------------------------------------------------------------------
+# Task 9: company identity review queue (aliases, conflicts)
+# ---------------------------------------------------------------------------
+
+def _co(c) -> dict:
+    return {"uuid": str(c.uuid), "name": c.name, "slug": c.slug, "domain": c.domain}
+
+
+def _conflict_row(c) -> dict:
+    return {"uuid": str(c.uuid), "company": _co(c.company), "other_company": _co(c.other_company),
+            "platform": c.platform, "tenant_slug": c.tenant_slug, "reason": c.reason, "evidence": c.evidence,
+            "status": c.status, "created_at": c.created_at, "resolved_at": c.resolved_at,
+            "resolved_note": c.resolved_note}
+
+
+class IdentityConflictListView(APIView):
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from apps.jobs.models import CompanyIdentityConflict
+
+        qs = CompanyIdentityConflict.objects.select_related("company", "other_company").order_by("-created_at")
+        st = request.query_params.get("status", "open")
+        if st != "all":
+            qs = qs.filter(status=st)
+        page = _page(request)
+        rows = qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE,
+                    "results": [_conflict_row(c) for c in rows]})
+
+
+class IdentityConflictResolveView(APIView):
+    """link: the rival Company's name and domain become aliases of the kept one (future ingestion and dedup
+    treat them as one employer). reassign: the tenant is re-pointed at the rival Company. dismiss: no change.
+    Jobs already stored keep their Company row; nothing is deleted or merged in place."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.manage")]
+
+    def post(self, request, conflict_uuid):
+        from apps.jobs.company_resolution import normalize_domain, normalize_name_key
+        from apps.jobs.models import CompanyAlias, CompanyIdentityConflict, CompanyResolutionIdentity
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        action = str(_body(request).get("action") or "")
+        if action not in ("link", "reassign", "dismiss"):
+            return _fail("Choose link, reassign or dismiss.", "bad_action", status.HTTP_400_BAD_REQUEST, "action")
+        try:
+            with transaction.atomic():
+                c = (CompanyIdentityConflict.objects.select_for_update().select_related("company", "other_company")
+                     .filter(uuid=conflict_uuid).first())
+                if c is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                if c.status != "open":
+                    return _fail("Already handled.", "already_handled", status.HTTP_409_CONFLICT)
+                if action == "link":
+                    key = normalize_name_key(c.other_company.name)
+                    if key:
+                        CompanyAlias.objects.get_or_create(kind="name", value=key, defaults={"company": c.company})
+                    dom = normalize_domain(c.other_company.domain)
+                    if dom and dom != normalize_domain(c.company.domain):
+                        CompanyAlias.objects.get_or_create(kind="domain", value=dom, defaults={"company": c.company})
+                    c.status = "linked"
+                elif action == "reassign":
+                    if not (c.platform and c.tenant_slug):
+                        return _fail("This conflict has no tenant to reassign.", "no_tenant",
+                                     status.HTTP_400_BAD_REQUEST)
+                    CompanyResolutionIdentity.objects.filter(platform=c.platform, tenant_slug=c.tenant_slug) \
+                        .update(company=c.other_company, matched_by="admin")
+                    c.status = "reassigned"
+                else:
+                    c.status = "dismissed"
+                c.resolved_at, c.resolved_note = timezone.now(), reason[:300]
+                c.save(update_fields=["status", "resolved_at", "resolved_note", "updated_at"])
+                record_strict(request=request, action=f"sources.identity_{action}", target=f"identity_conflict:{c.uuid}",
+                              status_code=200, reason=reason[:500],
+                              after={"company": str(c.company.uuid), "other": str(c.other_company.uuid)})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(_conflict_row(c))
+
+
+class CompanyAliasView(APIView):
+    """GET ?company=<uuid> lists aliases; POST {company, kind, value, reason} adds one."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [GATE(), rbac.HasAdminPermission("sources.manage")()]
+        return super().get_permissions()
+
+    @staticmethod
+    def _row(a) -> dict:
+        return {"uuid": str(a.uuid), "kind": a.kind, "value": a.value, "company": _co(a.company), "note": a.note}
+
+    def get(self, request):
+        from apps.jobs.models import CompanyAlias
+
+        qs = CompanyAlias.objects.select_related("company").order_by("-created_at")
+        if request.query_params.get("company"):
+            qs = qs.filter(company__uuid=request.query_params["company"])
+        return _ok({"results": [self._row(a) for a in qs[:200]]})
+
+    def post(self, request):
+        from apps.jobs.company_resolution import normalize_domain, normalize_name_key
+        from apps.jobs.models import Company, CompanyAlias
+
+        reason = _reason(request)
+        if not reason:
+            return _no_reason()
+        body = _body(request)
+        kind = str(body.get("kind") or "")
+        raw = str(body.get("value") or "")
+        value = normalize_domain(raw) if kind == "domain" else normalize_name_key(raw) if kind == "name" else ""
+        company = Company.objects.filter(uuid=str(body.get("company") or "")).first() if body.get("company") else None
+        if not value or company is None:
+            return _fail("Choose a company, a kind (name or domain) and a value.", "validation_error",
+                         status.HTTP_400_BAD_REQUEST)
+        if CompanyAlias.objects.filter(kind=kind, value=value).exists():
+            return _fail("This alias already exists.", "duplicate", status.HTTP_409_CONFLICT, "value")
+        try:
+            with transaction.atomic():
+                a = CompanyAlias.objects.create(company=company, kind=kind, value=value, note=reason[:300])
+                record_strict(request=request, action="sources.alias_add", target=f"company_alias:{a.uuid}",
+                              status_code=201, reason=reason[:500], after={"kind": kind, "value": value})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(self._row(a), status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Task 10: per-source health cards (freshness, yield, verified-link rate)
+# ---------------------------------------------------------------------------
+
+class SourceHealthView(APIView):
+    """One row per non-archived source for the last `days` days (1-90, default 7)."""
+
+    permission_classes = [GATE, rbac.HasAdminPermission("sources.view")]
+
+    def get(self, request):
+        from datetime import timedelta
+
+        from django.db.models import Count, Q, Sum
+
+        from apps.jobs.models import Source
+        from apps.scraper.models import ScraperRun
+
+        try:
+            days = min(max(int(request.query_params.get("days", 7)), 1), 90)
+        except ValueError:
+            days = 7
+        now = timezone.now()
+        agg = {r["source_id"]: r for r in ScraperRun.objects.filter(started_at__gte=now - timedelta(days=days))
+               .values("source_id").annotate(runs=Count("id"), failed=Count("id", filter=Q(errors__gt=0)),
+                                             fetched=Sum("fetched"), created=Sum("created"),
+                                             cand=Sum("direct_apply_candidates"), ver=Sum("direct_apply_verified"))}
+        out = []
+        for s in Source.objects.filter(archived_at__isnull=True).order_by("name")[:500]:
+            a = agg.get(s.pk, {})
+            runs, cand = a.get("runs") or 0, a.get("cand") or 0
+            out.append({
+                "uuid": str(s.uuid), "name": s.name, "status": _source_status(s),
+                "freshness_hours": round((now - s.last_success_at).total_seconds() / 3600, 1)
+                if s.last_success_at else None,
+                "runs": runs, "failed_runs": a.get("failed") or 0,
+                "fetched": a.get("fetched") or 0, "new_jobs": a.get("created") or 0,
+                "yield_per_run": round((a.get("created") or 0) / runs, 1) if runs else None,
+                "verified_link_rate": round((a.get("ver") or 0) / cand, 4) if cand else None,
+            })
+        return _ok({"days": days, "results": out})
