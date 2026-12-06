@@ -47,6 +47,7 @@ def test_vat_line_written_at_payment_and_sums_to_the_total():
 
 
 def test_no_vat_line_without_rate_when_switched_off_or_exclusive():
+    PricingSetting.objects.filter(key="vat").delete()  # payments 0009 seeds one; test the no-setting case
     _order, inv = _paid(5000)
     assert inv.items.count() == 1  # no setting: no VAT
     _vat(rate_percent=14, active=False)
@@ -77,3 +78,12 @@ def test_receipt_sent_once_and_only_when_switched_on(settings):
         assert invoices.send_receipt(order) is False
         assert send.call_count == 1
     assert FinancialAuditLog.objects.filter(action="receipt.sent", entity_ref=order.reference).count() == 1
+
+
+def test_p02_admin_vat_format_is_honoured():
+    """The P02 pricing admin stores display_mode and audience_override; an exclusive audience gets no VAT line."""
+    _vat(rate_percent=14, display_mode="inclusive", audience_override={"individual": "inclusive", "employer": "exclusive"})
+    _o1, inv1 = _paid(11400)
+    assert inv1.items.filter(description__startswith="VAT ").count() == 1
+    _o2, inv2 = _paid(11400, audience="employer")
+    assert inv2.items.count() == 1

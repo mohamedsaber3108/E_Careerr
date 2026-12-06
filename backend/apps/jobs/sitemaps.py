@@ -6,6 +6,17 @@ from django.contrib.sitemaps import Sitemap
 from apps.jobs.models import Job, Company
 
 
+def sitemap_jobs():
+    """Jobs listed in a sitemap: visible, not expired, with a verified employer link (one rule for
+    JobSitemap and apps.core.seo). quality_state is authoritative for visibility, not the legacy status."""
+    return (
+        Job.objects.visible()
+        .filter(is_expired=False, apply_url_verified=True)
+        .exclude(direct_apply_url__isnull=True)
+        .exclude(direct_apply_url="")
+    )
+
+
 class StaticPagesSitemap(Sitemap):
     """Sitemap for static pages."""
     
@@ -31,16 +42,8 @@ class JobSitemap(Sitemap):
     protocol = "https"
     
     def items(self):
-        # quality_state is authoritative for visibility, not the legacy
-        # status field (status is stale/write-once-rejected - see
-        # Job.objects.visible() and apps/jobs/views.py for the same fix).
-        # Only jobs a visitor can actually apply to through a verified employer link.
-        return (
-            Job.objects.visible()
-            .filter(is_expired=False, apply_url_verified=True)
-            .exclude(direct_apply_url__isnull=True)
-            .exclude(direct_apply_url="")
-        )
+        # Only jobs a visitor can actually apply to through a verified employer link (sitemap_jobs).
+        return sitemap_jobs()
     
     def lastmod(self, obj):
         return obj.updated_at if hasattr(obj, 'updated_at') else obj.created_at

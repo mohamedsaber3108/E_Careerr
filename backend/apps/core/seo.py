@@ -39,11 +39,11 @@ def robots_txt(request):
 def _build_sitemap() -> str:
     from xml.sax.saxutils import escape
 
-    from apps.jobs.models import Job
+    from apps.jobs.sitemaps import sitemap_jobs
 
     base = _base()
     urls = [f"{base}{p}" for p in PUBLIC_PAGES]
-    jobs = Job.objects.visible().filter(is_expired=False).order_by("-updated_at").values_list("slug", flat=True)
+    jobs = sitemap_jobs().order_by("-updated_at").values_list("slug", flat=True)
     urls += [f"{base}/jobs/{slug}" for slug in jobs[:MAX_JOB_URLS] if slug]
     body = "".join(f"<url><loc>{escape(u)}</loc></url>" for u in urls)
     return ('<?xml version="1.0" encoding="UTF-8"?>'

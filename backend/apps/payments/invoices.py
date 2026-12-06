@@ -47,7 +47,12 @@ def vat_setting() -> dict:
 
 def _includes(audience: str, setting: dict) -> bool:
     key = "companies_price_includes_vat" if audience == "employer" else "individuals_price_includes_vat"
-    return bool(setting.get(key, True))
+    if key in setting:
+        return bool(setting[key])
+    # P02 admin format (payments 0009 seed): display_mode plus a per-audience override, "inclusive" or "exclusive".
+    aud = "employer" if audience == "employer" else "individual"
+    mode = (setting.get("audience_override") or {}).get(aud) or setting.get("display_mode") or "inclusive"
+    return mode != "exclusive"
 
 
 def price_includes_vat(order: Order, setting: dict | None = None) -> bool:

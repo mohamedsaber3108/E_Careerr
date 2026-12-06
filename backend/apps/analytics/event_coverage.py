@@ -18,7 +18,7 @@ COVERAGE = [
     ("interview_session", "interview_started", "client", "frontend/src/pages/InterviewPractice.tsx",
      "track('interview_started'"),
     ("upgrade_view", "upgrade_viewed", "client", "frontend/src/components/UpgradePrompt.tsx", 'track("upgrade_viewed"'),
-    ("checkout_start", "checkout_started", "server", "backend/apps/analytics/signals.py", "CHECKOUT_STARTED"),
+    ("checkout_start", "checkout_started", "server", "backend/apps/payments/funnel.py", 'emit_funnel("checkout_started"'),
     ("payment_success", "payment_succeeded", "server", "backend/apps/analytics/signals.py", "PAYMENT_SUCCEEDED"),
 ]
 

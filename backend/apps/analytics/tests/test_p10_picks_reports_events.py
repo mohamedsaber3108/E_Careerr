@@ -124,13 +124,17 @@ def test_order_events_fire_once_each_and_carry_no_payment_data():
     u = User.objects.create_user(email="o@example.test", password=None)
     pkg = Package.objects.create(name="Pro", slug="pro-m", audience="individual", price_amount=9900,
                                  interval="month")
+    from apps.legal.models import CookieConsent
+
+    CookieConsent.objects.create(user=u, categories={"analytics": True})
     with mock.patch("apps.events.emitter.emit") as emit:
         order = Order.objects.create(user=u, package=pkg, subtotal=100, total=100)
         order.status = "paid"
         order.save(update_fields=["status"])
         order.save(update_fields=["status"])  # already paid: no second event
     names = [c.kwargs["event_type"] for c in emit.call_args_list]
-    assert names == [signals.CHECKOUT_STARTED, signals.PAYMENT_SUCCEEDED]
+    # checkout_started comes from the checkout view (payments.funnel), not from Order create
+    assert names == [signals.PAYMENT_SUCCEEDED]
     assert all(set(c.kwargs["data"]) == {"platform"} for c in emit.call_args_list)
 
 
