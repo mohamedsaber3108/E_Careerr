@@ -106,6 +106,33 @@ describe("AiConfigModule", () => {
     expect(mocks.createAiCredential.mock.calls[1][0].provider).toBe("openai_compat");
   });
 
+  it("testing a saved key shows provider, model, latency and result, and never a key", async () => {
+    mocks.testAiCredential.mockResolvedValue({ ok: true, latency_ms: 87, model: "m1", provider: "openai_compat", error: "" });
+    wrap();
+    await screen.findByText("…wxyz");
+    fireEvent.change(screen.getByLabelText("Main test model"), { target: { value: "m1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    const status = await screen.findByText(/Connection works/);
+    expect(status).toHaveTextContent("openai_compat · m1 · 87 ms");
+    expect(mocks.testAiCredential).toHaveBeenCalledWith({ credential_id: 1, model_id: "m1" });
+    expect(document.body.innerHTML).not.toMatch(/sk-/);
+  });
+
+  it("a saved new key is cleared from the form and never shown", async () => {
+    mocks.createAiCredential.mockResolvedValue({ id: 2 });
+    wrap();
+    await screen.findByText("…wxyz");
+    fireEvent.click(screen.getByRole("button", { name: "Add a provider", exact: false } as any));
+    fireEvent.change(await screen.findByLabelText("Label"), { target: { value: "Backup" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-typed-secret-987654" } });
+    fireEvent.change(screen.getByLabelText("Model for the test"), { target: { value: "m1" } });
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "new vendor" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
+    await waitFor(() => expect(mocks.createAiCredential).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByLabelText("API key")).toBeNull());  // form closed after save
+    expect(document.body.innerHTML).not.toMatch(/sk-typed-secret/);
+  });
+
   it("turning the gateway on needs a reason", async () => {
     mocks.setAiEnabled.mockResolvedValue({ enabled: true });
     wrap();
