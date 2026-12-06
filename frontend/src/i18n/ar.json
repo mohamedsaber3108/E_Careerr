@@ -398,5 +398,32 @@
     "loadErrorBody": "تحقق من اتصالك وحاول مرة أخرى.",
     "retry": "حاول مرة أخرى",
     "directOnlyNote": "تُعرض فقط الوظائف التي لها رابط موثّق لصفحة التقديم لدى هذه الشركة."
+  },
+  "candidateDashboard": {
+    "strengthTitle": "قوة الملف",
+    "strengthComplete": "مكتمل",
+    "nextSteps": "الخطوات التالية",
+    "allDone": "ملفك يحتوي كل ما نستخدمه لترشيحك.",
+    "improve": "حسّن ملفك",
+    "loadError": "تعذّر التحميل. حاول مرة أخرى.",
+    "retry": "حاول مرة أخرى",
+    "section_cv": "ارفع سيرتك الذاتية",
+    "section_skills": "أضف 5 مهارات على الأقل",
+    "section_experience": "أضف سنوات خبرتك",
+    "section_education": "أضف مؤهلاتك الدراسية",
+    "section_preferences": "حدّد أهدافك: الوظائف والمواقع المستهدفة",
+    "section_portfolio": "أضف رابط أعمالك",
+    "section_languages": "أضف اللغات التي تتحدثها",
+    "appsTitle": "طلباتك",
+    "appsApplied": "تقدّمت",
+    "appsInterview": "مقابلة",
+    "appsOffer": "عرض",
+    "appsEmpty": "لا توجد طلبات مسجّلة بعد. قدّم على وظيفة وسنتابعها هنا.",
+    "appsFind": "ابحث عن وظائف",
+    "seeAll": "عرض الكل",
+    "startTitle": "ابدأ من هنا: ارفع سيرتك الذاتية",
+    "startBody": "نقرأ سيرتك لنعرف مهاراتك ونرشّح لك الوظائف ونخصّص طلباتك.",
+    "startCta": "ارفع السيرة الذاتية",
+    "startWizard": "الإعداد في 4 خطوات"
   }
 }
