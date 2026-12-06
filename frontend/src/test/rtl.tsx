@@ -67,3 +67,41 @@ export async function expectArabicHeading() {
   });
   expect(document.documentElement.dir === "rtl" || document.body.dir === "rtl").toBe(true);
 }
+
+/**
+ * 375px check. jsdom has no layout engine, so this is a static check on the
+ * rendered DOM: no element may carry an unprefixed fixed width (w-[Npx],
+ * min-w-[Npx], w-N tailwind scale or inline px width) above 375px.
+ */
+export const MOBILE_WIDTH = 375;
+
+export function setViewport(width: number) {
+  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: width });
+}
+
+export function fixedWidthViolations(root: HTMLElement, max = MOBILE_WIDTH): string[] {
+  const out: string[] = [];
+  const arbitrary = /^(?:min-)?w-\[(\d+(?:\.\d+)?)px\]$/;
+  const scale = /^(?:min-)?w-(\d+(?:\.\d+)?)$/;
+  root.querySelectorAll<HTMLElement>("*").forEach((el) => {
+    // Decorative aria-hidden layers (glow blobs) are clipped by their overflow-hidden parent.
+    if (el.closest("[aria-hidden=true], [aria-hidden]")) return;
+    const cls = typeof el.className === "string" ? el.className : "";
+    for (const token of cls.split(/\s+/).filter(Boolean)) {
+      let px: number | null = null;
+      const a = arbitrary.exec(token);
+      const s = scale.exec(token);
+      if (a) px = Number(a[1]);
+      else if (s) px = Number(s[1]) * 4;
+      if (px !== null && px > max) out.push(`${el.tagName.toLowerCase()}.${token}`);
+    }
+    const w = el.style?.width ?? "";
+    const m = /^(\d+(?:\.\d+)?)px$/.exec(w);
+    if (m && Number(m[1]) > max) out.push(`${el.tagName.toLowerCase()}[style.width=${w}]`);
+  });
+  return out;
+}
+
+export function expectFits375(root: HTMLElement) {
+  expect(fixedWidthViolations(root)).toEqual([]);
+}
