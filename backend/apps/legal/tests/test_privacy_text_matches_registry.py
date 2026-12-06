@@ -89,3 +89,39 @@ def test_the_arabic_texts_carry_the_same_facts(marker):
 def test_arabic_does_not_claim_stripe_or_a_running_cleanup():
     assert "Stripe" not in AR
     assert "غير مفعّلة بعد" in AR
+
+
+# ------------------------------------------------------------------ browser extension section (P04 store listing)
+
+
+@pytest.mark.parametrize("fact", [
+    "## Browser extension (E-Career Autofill)",
+    "never submits a form",                      # never submits, clicks, answers, uploads
+    "only to jobs.usamif.com",                   # the only server it talks to
+    "host name of the employer site",            # what the apply confirmation carries
+    "It never reads what you type",
+    "access key, in the extension's local storage only",
+    "hash of the key",
+    "no data is sold, shared with third parties",
+    "Disconnect in the extension popup",
+])
+def test_privacy_page_states_what_the_extension_reads_sends_and_stores(fact):
+    assert fact in PRIVACY, fact
+
+
+def test_privacy_page_names_the_nine_supported_systems():
+    for ats in ("Greenhouse", "Lever", "Ashby", "Workable", "SmartRecruiters", "Teamtailor", "Recruitee", "Workday", "iCIMS"):
+        assert ats in PRIVACY, ats
+
+
+@pytest.mark.parametrize("marker", ["إضافة المتصفح (E-Career Autofill)", "jobs.usamif.com", "boards.greenhouse.io", "لا ترسل نموذجاً",
+                                    "لا تُباع أي بيانات", "قطع الاتصال", "iCIMS"])
+def test_arabic_privacy_page_has_the_extension_section(marker):
+    assert marker in norm(sl.AR_TRANSLATIONS["privacy"]), marker
+
+
+def test_extension_section_makes_no_claim_the_store_listing_does_not():
+    low = PRIVACY.lower()
+    for claim in ("click id", "browsing history is collected", "tracks your browsing"):
+        assert claim not in low
+    assert "no form content, files, page text or browsing history is sent" in low

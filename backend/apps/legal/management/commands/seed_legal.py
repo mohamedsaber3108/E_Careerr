@@ -142,6 +142,29 @@ Our privacy contact (once configured) will be shown in the [Legal Center](/legal
 - We do not sell personal data to third parties.
 - We do not use AI to make a final hiring decision — see [AI Use & Rasheed Disclosure](/legal/ai-disclosure).
 
+## Browser extension (E-Career Autofill)
+
+The optional E-Career Autofill extension (Chrome and Edge) helps you fill job application forms on nine
+employer application systems: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor, Recruitee,
+Workday and iCIMS. What it does with data, as built:
+
+- **What it reads**: your E-Career profile from jobs.usamif.com (name, email, current role and company,
+  location, portfolio link, and phone and LinkedIn link when your profile has them). It is held in memory
+  while the form is filled and is not saved by the extension. On the employer site it reads only the page
+  address and the headings of the "application submitted" page. It never reads what you type.
+- **What it fills**: only the basic fields above, only where your profile has a value and the field is
+  empty. It never submits a form, clicks for you, answers questions, uploads files, or touches login,
+  password, captcha or consent boxes.
+- **What it sends**: only to jobs.usamif.com, over HTTPS: its access key, a one-time connect code when you
+  press Connect, and the host name of the employer site (for example boards.greenhouse.io) when the
+  "application submitted" page appears. E-Career matches that to the job you pressed Apply on, so the
+  application shows as confirmed in your tracker. No form content, files, page text or browsing history is sent.
+- **What it stores on your device**: the access key, in the extension's local storage only. It is removed
+  when you disconnect, revoke access or uninstall. E-Career keeps only a hash of the key.
+- **Sharing**: no data is sold, shared with third parties, used for advertising, or used to judge
+  creditworthiness.
+- **Your control**: Connect and Revoke in Settings on E-Career, and Disconnect in the extension popup.
+
 ## 4. Legal bases / your rights
 
 Depending on your jurisdiction, you may have rights to access, correct, delete, restrict, or export
@@ -717,6 +740,29 @@ GitHub أو أدوات أخرى نحتفظ ببيانات الربط، ورمو�
 
 لا نستخدم أدوات تتبع تحليلات أو إعلانات من طرف ثالث. لا نبيع بياناتك الشخصية لأي طرف ثالث. لا نستخدم
 الذكاء الاصطناعي لاتخاذ قرار توظيف نهائي.
+
+## إضافة المتصفح (E-Career Autofill)
+
+تساعدك إضافة E-Career Autofill الاختيارية (Chrome وEdge) على ملء نماذج التقديم في تسعة أنظمة تقديم
+لدى أصحاب العمل: Greenhouse وLever وAshby وWorkable وSmartRecruiters وTeamtailor وRecruitee وWorkday
+وiCIMS. وهذا ما تفعله ببياناتك كما هي مبنية:
+
+- **ما تقرأه**: ملفك على E-Career من jobs.usamif.com (الاسم والبريد الإلكتروني والمنصب والشركة الحالية
+  والموقع ورابط الأعمال، والهاتف ورابط LinkedIn إن وُجدا في ملفك). يُحتفظ به في الذاكرة أثناء ملء
+  النموذج ولا تحفظه الإضافة. وفي موقع صاحب العمل تقرأ فقط عنوان الصفحة وعناوين صفحة «تم إرسال
+  الطلب». ولا تقرأ أبداً ما تكتبه.
+- **ما تملؤه**: الحقول الأساسية أعلاه فقط، وفقط عند وجود قيمة في ملفك وكون الحقل فارغاً. لا ترسل
+  نموذجاً ولا تضغط نيابةً عنك ولا تجيب عن الأسئلة ولا ترفع ملفات ولا تلمس حقول تسجيل الدخول أو كلمة
+  المرور أو الكابتشا أو الموافقات.
+- **ما ترسله**: إلى jobs.usamif.com فقط وعبر HTTPS: مفتاح الوصول الخاص بها، ورمز اتصال لمرة واحدة عند
+  الضغط على «اتصال»، واسم موقع صاحب العمل (مثل boards.greenhouse.io) عند ظهور صفحة «تم إرسال الطلب».
+  تطابق E-Career ذلك مع الوظيفة التي ضغطت عليها «قدّم»، فيظهر الطلب مؤكداً في متابعة طلباتك. لا يُرسل
+  محتوى النماذج ولا الملفات ولا نص الصفحات ولا سجل التصفح.
+- **ما تخزّنه على جهازك**: مفتاح الوصول فقط، في التخزين المحلي للإضافة. يُحذف عند قطع الاتصال أو
+  إلغاء الصلاحية أو إزالة الإضافة. وتحتفظ E-Career بقيمة مجزّأة (hash) من المفتاح فقط.
+- **المشاركة**: لا تُباع أي بيانات ولا تُشارَك مع أطراف ثالثة ولا تُستخدم للإعلانات أو لتقييم الجدارة
+  الائتمانية.
+- **تحكمك**: «اتصال» و«إلغاء الصلاحية» من الإعدادات في E-Career، و«قطع الاتصال» من نافذة الإضافة.
 
 ## 4. حقوقك
 

@@ -19,6 +19,21 @@ be covered by the text, retention numbers and sub-processors must match the code
 | 7 | Sub-processors and AI disclosure | Mentioned "Transcribe/Polly" only loosely | Names Amazon Bedrock, Amazon Transcribe and Amazon Polly and what each does |
 | 8 | Privacy Center (in-app) | Export and deletion cards said nothing about contents, the 30-day file life or what is kept | Added factual descriptions, EN and AR |
 
+## Browser extension section (added)
+
+`/legal/privacy` (EN and AR) now has a "Browser extension (E-Career Autofill)" section written from the data-use disclosure in
+`browser-extension/STORE_LISTING.md` on `ecareer/p04-direct-apply`:
+- What it reads: profile fields from jobs.usamif.com; on employer sites only the page address and the headings of the confirmation page.
+- What it fills, and that it never submits, clicks, answers, uploads or touches login, captcha or consent boxes.
+- What it sends: access key, one-time connect code and the employer site's host name, to jobs.usamif.com only.
+- What it stores: the access key in local extension storage (E-Career keeps a hash).
+- No sale or sharing, and how to revoke.
+
+The store listing says the extension sends the **host name only** (`background.js` posts `{ host }`), not a click id. The page
+therefore says E-Career matches the host to the job the user pressed Apply on, and does not claim a click id is sent. The store
+listing requires the policy page to carry this section before submission: it does once the new privacy version is activated (see
+the note below).
+
 Correct and left alone: no card data stored; no third-party analytics or ad trackers; talent pool is opt-in; AI does not make
 hiring decisions; interview audio is deleted after transcription (`interviews/voice_service.py`).
 
