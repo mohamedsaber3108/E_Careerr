@@ -98,3 +98,11 @@ def test_stub_scan_report_lists_alexbank_as_blocked_not_live():
     doc = (go_live.REPO_ROOT / "docs" / "go-live" / "STUB_SCAN.md").read_text(encoding="utf-8")
     rows = [l for l in doc.splitlines() if "alexbank_provider" in l and "AlexBankNotImplemented" in l]
     assert rows and all("BLOCKED" in l for l in rows)
+
+
+def test_package_grid_never_lists_addons(buyer):
+    _u, c = buyer
+    payload = c.get("/api/v1/payments/packages/").json()["data"]
+    items = payload["results"] if isinstance(payload, dict) and "results" in payload else payload
+    slugs = [p["slug"] for p in items]
+    assert "not-addon" in slugs and "addon-interview-pack" not in slugs

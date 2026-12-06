@@ -31,7 +31,7 @@ class PaymentsEnabled(BasePermission):
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Package, Order, Payment, WebhookEvent
+from .models import Package, Order, Payment, PricingSetting, WebhookEvent
 from . import promotions, services
 from .providers import get_provider, ProviderError
 from .providers.base import blocked_reason
@@ -44,6 +44,14 @@ class PackageListView(generics.ListAPIView):
 
     def get_queryset(self):
         qs = Package.objects.filter(is_active=True)
+        # Add-ons are bought from their own place, never from the plan grid, even when active.
+        # P02 marks one with an AddonSpec row (reverse name `addon_spec`); the PricingSetting `addons` map
+        # does the same for slugs defined there.
+        if any(f.name == "addon_spec" for f in Package._meta.get_fields()):
+            qs = qs.filter(addon_spec__isnull=True)
+        row = PricingSetting.objects.filter(key="addons").first()
+        if row and isinstance(row.value_json, dict) and row.value_json:
+            qs = qs.exclude(slug__in=list(row.value_json))
         audience = self.request.query_params.get("audience")
         if audience:
             qs = qs.filter(audience=audience)

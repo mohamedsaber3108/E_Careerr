@@ -33,8 +33,13 @@ class AddonError(Exception):
 
 
 def definition(package: Package) -> dict | None:
-    row = PricingSetting.objects.filter(key="addons").first()
-    data = (row.value_json or {}).get(package.slug) if row else None
+    # P02's AddonSpec (reverse name `addon_spec`) is the source of truth once it exists; the setting is the fallback.
+    spec = getattr(package, "addon_spec", None)
+    if spec is not None:
+        data = {"grants": spec.grants_json, "duration_days": spec.duration_days}
+    else:
+        row = PricingSetting.objects.filter(key="addons").first()
+        data = (row.value_json or {}).get(package.slug) if row else None
     if not isinstance(data, dict):
         return None
     grants = data.get("grants")
