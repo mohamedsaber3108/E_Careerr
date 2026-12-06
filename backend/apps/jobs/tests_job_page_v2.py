@@ -36,7 +36,7 @@ def test_new_job_page_follows_the_flag_and_counts_open_roles():
     company = Company.objects.create(name="Acme", slug="acme-v2b")
     _job("v2-b1", company)
     _job("v2-b2", company)
-    FeatureFlag.objects.create(key="new_job_page", label="New job page", is_enabled=True)
+    FeatureFlag.objects.update_or_create(key="new_job_page", defaults={"label": "New job page", "is_enabled": True})
     body = _get("v2-b1")
     assert body["new_job_page"] is True
     assert body["company_open_roles"] == 2

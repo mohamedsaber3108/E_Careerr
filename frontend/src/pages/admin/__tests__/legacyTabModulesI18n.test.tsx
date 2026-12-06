@@ -34,7 +34,7 @@ import AdminSearchModule from "../modules/AdminSearchModule";
 import CopilotModule from "../modules/CopilotModule";
 import CsvImportModule from "../modules/CsvImportModule";
 import JobsModule from "../modules/JobsModule";
-import AnalyticsModule from "../modules/AnalyticsModule";
+import AnalyticsModule from "../modules/LegacyAnalyticsModule";
 import OverviewModule from "../modules/OverviewModule";
 
 const CASES: Array<[string, () => JSX.Element, string, string]> = [

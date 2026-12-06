@@ -14,7 +14,20 @@ WANTED = ["new_job_page", "native_quick_apply", "onboarding_wizard", "scraper_co
 def test_seed_flags_exist_and_are_off():
     rows = {f.key: f.is_enabled for f in FeatureFlag.objects.filter(key__in=WANTED)}
     assert set(rows) == set(WANTED)
-    assert not any(rows.values())
+    # Every new feature starts OFF; native_quick_apply is live today (code default True) and stays ON.
+    assert {k for k, on in rows.items() if on} == {"native_quick_apply"}
+
+
+def test_seeding_changes_no_behaviour():
+    """Each seeded state equals what the code does when the row is missing."""
+    from apps.core import flags
+
+    for key in WANTED:
+        seeded = FeatureFlag.objects.get(key=key).is_enabled
+        FeatureFlag.objects.filter(key=key).delete()
+        flags_default = key == "native_quick_apply"  # the only one read with default=True
+        assert seeded == flags_default, key
+    assert flags.is_enabled("native_quick_apply") is True  # no row: live behaviour
 
 
 def test_seed_does_not_touch_existing_rows():

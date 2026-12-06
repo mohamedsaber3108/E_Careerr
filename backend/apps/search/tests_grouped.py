@@ -57,7 +57,7 @@ def test_off_by_default_and_needs_sign_in(user):
 
 
 def test_jobs_land_in_the_right_group_once(user):
-    FeatureFlag.objects.create(key="new_job_page", label="New job page", is_enabled=True)
+    FeatureFlag.objects.update_or_create(key="new_job_page", defaults={"label": "New job page", "is_enabled": True})
     _job("ready-1", "Backend Developer", ["python", "django"])
     _job("ready-unverified", "Backend Dev 2", ["python", "django"], verified=False)  # no Apply, not "ready"
     _job("near-1", "API Developer", ["python", "kafka"])
@@ -77,6 +77,6 @@ def test_jobs_land_in_the_right_group_once(user):
 
 def test_signed_in_user_without_profile_gets_empty_groups():
     u = get_user_model().objects.create_user(email="n@example.com", password="pw-12345-Ok")
-    FeatureFlag.objects.create(key="new_job_page", label="New job page", is_enabled=True)
+    FeatureFlag.objects.update_or_create(key="new_job_page", defaults={"label": "New job page", "is_enabled": True})
     data = _data(_client(u).get("/api/v1/search/grouped/"))
     assert data["profile_ready"] is False
