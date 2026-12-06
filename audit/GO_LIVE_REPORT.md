@@ -84,7 +84,7 @@ Tests: `backend/apps/core/tests_go_live_kill_switches.py` (off => 403 `feature_d
 
 1. Kill switches: no open gap for user features. `api_access` (public OpenAPI docs) is accepted without one. Some switches guard a whole view family, so one key can also cover neighbouring routes: `interview_practice_text` covers the interview sessions except the voice actions (`voice`), `job_search` covers job list/detail and search, `employer_branding` covers the employer profile and registration.
 2. `entitlements_enforced` is OFF, so package values in the catalogue do not yet limit anything.
-3. Gate tests `tests_go_live_registry.py` and `tests_go_live_no_stubs.py` stay `xfail(strict=False)`. The frontend stub scan is now clean (the four "Soon" hits are removed). The backend scan still lists the AlexBank provider (5 real stubs: live bank call not wired) and one abstract-style `_Transition.apply`, see `docs/go-live/STUB_SCAN.md`. The gate cannot be flipped to strict until those are resolved or the owner approves an exemption. The registry gate depends on the catalogue and was not flipped either.
+3. Gates: `tests_go_live_registry.py` and both `tests_go_live_no_stubs.py` gates are strict. The only allowed backend stubs are the AlexBank live calls and its mock (`BLOCKED_STUBS`, owner input: the Alex Bank API contract below). Fixing them means removing the entries.
 
 ## Owner inputs (BLOCKED or OFF-pending-owner)
 
@@ -100,7 +100,7 @@ Tests: `backend/apps/core/tests_go_live_kill_switches.py` (off => 403 `feature_d
 
 ## Go-live decision
 
-Not ready to flip the strict gates. Open items: the owner inputs above, and the backend stub hits.
+Gates are strict and green. Open items: the owner inputs above (the BLOCKED entries stay until then).
 
 ## Flag keys to seed ON
 

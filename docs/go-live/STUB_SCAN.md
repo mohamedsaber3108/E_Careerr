@@ -2,27 +2,29 @@
 
 Scanner: `backend/apps/core/go_live.py` (`scan_backend_stubs`, `scan_frontend_stubs`).
 Gate tests: `backend/apps/core/tests_go_live_no_stubs.py` (`test_no_stubs_in_backend_production_code`,
-`test_no_stubs_in_frontend_production_code`). Both are `xfail(strict=False)`. The owner removes the xfail mark at the gate.
+`test_no_stubs_in_frontend_production_code`). Both are strict.
 Scanned on base `7c3a59b` plus this branch. Tests, migrations and abstract methods are excluded.
 
 Run `pytest backend/apps/core/tests_go_live_no_stubs.py -rx` to see the live hit list.
 
-## Backend hits (6)
+## Backend hits: gate is strict
 
-| # | File:line | Kind | Verdict | Action |
+Both gate tests in `backend/apps/core/tests_go_live_no_stubs.py` are strict. The scanner result must equal the explicit
+list `BLOCKED_STUBS` in `backend/apps/core/go_live.py`. A new stub fails the build. A BLOCKED entry whose code was fixed
+also fails (the counts must match), so the entry has to be removed with the fix. With the AlexBank entries removed the
+gate fails (tested).
+
+| # | File | Kind | Count | Owner input needed (see `audit/GO_LIVE_REPORT.md`, "Owner inputs") |
 |---|---|---|---|---|
-| 1 | `backend/apps/core/admin_api_sources.py:280` | `raise NotImplementedError` in `_Transition.apply` | Template-method base class. Every subclass overrides `apply`. Not reachable. | Mark `apply` as `@abstractmethod` or give the base a real default. Spec 03 owns this file. |
-| 2 | `backend/apps/payments/providers/alexbank_provider.py:182` | `raise AlexBankNotImplemented` (create_payment, live) | Real stub: live bank call not wired. | BLOCKED: needs the bank's API contract and credentials (spec 07). Gateway stays off (`PAYMENTS_ENABLED`). |
-| 3 | `.../alexbank_provider.py:189` | `raise AlexBankNotImplemented` (verify) | Same. | Same. |
-| 4 | `.../alexbank_provider.py:195` | `raise AlexBankNotImplemented` (refund) | Same. | Same. |
-| 5 | `.../alexbank_provider.py:201` | `raise AlexBankNotImplemented` (parse_webhook) | Same. | Same. Needs the callback payload and signature spec. |
-| 6 | `.../alexbank_provider.py:207` | `class AlexBankMockProvider` | Test double. Cannot be selected in production: `get_provider("alexbank_mock")` raises `ProviderError` when `DEBUG` is off, and `startup_checks.assert_no_mock_providers_in_production` rejects `ALEXBANK_ALLOW_MOCK`. | Covered by the passing test `test_mock_payment_provider_refuses_to_run_in_production`. Move the class under a tests-only module when the live provider lands. |
+| 1 | `backend/apps/payments/providers/alexbank_provider.py` | `raise AlexBankNotImplemented` in create_payment, verify_payment, refund_payment, parse_webhook | 4 | Alex Bank API contract (create, verify, refund, webhook payload and signature) and merchant credentials. Gateway stays off (`PAYMENTS_ENABLED`). |
+| 2 | same file | `class AlexBankMockProvider` (test double) | 1 | Same contract: the live provider replaces it. It cannot run in production: `get_provider("alexbank_mock")` raises `ProviderError` when `DEBUG` is off, `startup_checks.assert_no_mock_providers_in_production` rejects `ALEXBANK_ALLOW_MOCK`; test `test_mock_payment_provider_refuses_to_run_in_production`. |
+
+Fixed in P06: `_Transition` (`admin_api_sources.py`) and `_VersionAction` (`admin_api_cms.py`) were template-method base
+classes that raised `NotImplementedError`. Both are now `abc.ABC` with `@abstractmethod`; a subclass without the method
+cannot be instantiated (tested).
 
 Excluded on purpose (they detect TODO text in user data, they are not stubs): `backend/apps/interviews/coding_service.py`
-(flags TODO in a candidate's code) and `backend/apps/legal/readiness_service.py` (finds placeholders in legal documents).
-The list is `MARKER_DETECTORS` in `go_live.py`.
-
-No TODO, FIXME or "coming soon" text was found in other backend production code.
+and `backend/apps/legal/readiness_service.py`. The list is `MARKER_DETECTORS` in `go_live.py`.
 
 ## Frontend hits (4) - FIXED in P06 (badges removed, gate is strict)
 

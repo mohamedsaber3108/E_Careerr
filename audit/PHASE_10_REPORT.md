@@ -9,7 +9,8 @@ Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
 - Kill switches (default ON, no row needed): `companies_directory`, `cover_letters`, `resume_builder`, `ats_score`, `career_goals`; Rashid uses the existing `rashid` switch (added to the job ask-rashid view).
 - Round 2: every other live user feature got a default-ON switch (see the seed list at the end of `audit/GO_LIVE_REPORT.md`).
 - `audit/GO_LIVE_REPORT.md` (feature sweep, blocked items), `docs/go-live/PRODUCTION_CHECKLIST.md`.
-- Frontend no-stubs gate now passes and is strict. Backend no-stubs and registry gates stay xfail (AlexBank provider stubs; catalogue mapping).
+- All three gates are strict: frontend no-stubs, backend no-stubs (only the explicit `BLOCKED_STUBS` list in `backend/apps/core/go_live.py`: AlexBank live calls and its mock, with owner input) and the registry gate (inventory gaps closed: admin analytics, CMS and candidate routes, 5 beat tasks, 3 extension ATS scripts).
+- `_Transition` and `_VersionAction` are abstract base classes (`abc.ABC`, `@abstractmethod`).
 
 ## Tests run
 - Backend: `tests_cms.py`, `tests_go_live_kill_switches.py`, `tests_flags_enforced.py`: 77 passed. Then kill switches, no_stubs, registry, `test_route_permissions.py`, `career/tests/test_api.py`: 3429 passed, 2 xfailed (backend stubs, registry), 1 xpassed (frontend stubs, now strict). `makemigrations --check`: no changes.
