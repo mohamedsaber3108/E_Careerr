@@ -122,7 +122,18 @@ Our privacy contact (once configured) will be shown in the [Legal Center](/legal
 - **Payment data**: order/payment records (amount, currency, status) — **we never receive or store
   your card number, CVV, or other raw card data**; see [Payment & Card Security Policy](/legal/payment-security).
 - **Cookies**: see our [Cookie Policy](/legal/cookies).
-- **Usage/event data**: pages viewed, actions taken, for product analytics and security.
+- **Usage/event data**: pages viewed and actions taken, for product analytics and security. Each event can
+  carry your IP address, browser user agent and a session identifier. Consent and cookie-choice records
+  also keep the IP address (and user agent) of the moment you chose.
+- **Rasheed (AI assistant) data**: your chat messages (stored encrypted), the memory items Rasheed keeps so
+  it can help you later, your Rasheed profile and story bank, and daily usage counts. Messages are sent to
+  AWS Bedrock to produce replies (see [Sub-processor Disclosure](/legal/subprocessors)).
+- **Documents and saved items**: cover letters you generate, saved jobs, job alerts, job match scores,
+  notifications, and a log of the emails we send you (recipient, subject, whether it was opened).
+- **Connected tools**: your GitHub connection and portfolio analysis if you connect them, and browser
+  extension tokens (stored as a hash, never the token itself).
+- **Contact form**: the name, email address and message you send from the Contact page. They are emailed to
+  our support mailbox and also kept as a staff notification in the platform.
 
 ## 3. What we do NOT currently do
 
@@ -144,9 +155,22 @@ only see profiles of candidates who opted in to the Talent Pool for the relevant
 
 ## 6. Retention
 
-See the retention matrix maintained in our Admin Legal Control Plane and summarized here. Several
-categories (e.g. interview transcripts) do not yet have a legally-confirmed retention period and are
-marked "REQUIRES LEGAL REVIEW" until one is set.
+What the platform does today, stated as facts:
+
+- **Data export files** are removed 30 days after they are ready.
+- **Deleted accounts**: after the 30-day grace period your personal data is deleted or anonymised (what
+  exactly is listed in [Your Data Rights](/legal/data-rights)). Contact form messages sent from your account
+  email address are deleted with it.
+- **Apply clicks, analytics events, export request records and contact messages** have an automatic
+  cleanup built into the platform, with planned periods of 365 days (apply clicks, analytics events and
+  contact messages) and 90 days (export request records). **This cleanup is not switched on yet**, so until
+  it is, these records are kept.
+- **Orders, invoices and payment records** are kept for accounting, with no personal details attached after
+  an account is deleted. The statutory period is **REQUIRES LEGAL REVIEW**.
+
+See the retention matrix maintained in our Admin Legal Control Plane. Several categories (e.g. interview
+transcripts) do not yet have a legally-confirmed retention period and are marked "REQUIRES LEGAL REVIEW"
+until one is set.
 
 ## 7. International transfers
 
@@ -245,11 +269,13 @@ flows redirect to a payment provider's own hosted payment page.
 
 ## How checkout actually works today
 
-- Our active payment integration (Stripe) uses **provider-hosted Checkout** — you enter your card
-  details directly on the provider's own page, never on a USAM-controlled form.
-- A second provider integration (AlexBank) exists in our codebase but is **not live** — it is a
+- Payments are **switched off at present**; no payment is taken on the platform today.
+- The checkout being prepared uses the **hosted checkout page of the Mastercard Payment Gateway
+  (MPGS)** — you would enter your card details directly on the gateway's own page, never on a
+  USAM-controlled form.
+- A direct Alex Bank provider integration exists in our codebase but is **not live** — it is a
   scaffold that deliberately raises an error instead of ever processing a real payment, so it cannot
-  accidentally take money in production. We do not claim AlexBank payments are available until this
+  accidentally take money in production. We do not claim Alex Bank payments are available until this
   changes.
 - We do not use raw `<input>` card number/CVV fields anywhere on the platform.
 
@@ -336,7 +362,8 @@ interview or hire.
 
 ## Interview practice (voice/text)
 
-If you use voice interview practice, your audio is transcribed and then the raw audio file is deleted.
+If you use voice interview practice, your audio is transcribed (Amazon Transcribe) and then the raw audio
+file is deleted; spoken questions are produced with Amazon Polly. Both run through AWS.
 The transcript text is kept to show you feedback and history; see the retention matrix for how long.
 
 ## What AI does NOT do here
@@ -408,6 +435,13 @@ All of the following are available self-service from the [Privacy Center](/app/p
 - **Delete** — request account deletion. We apply a 30-day grace period (so an accidental or
   compromised-account deletion request can be cancelled) before deletion actually executes; you can
   cancel the pending deletion at any time during that window from the Privacy Center.
+  When it executes: your profile, CV files, cover letters, resumes, interview practice, Rashid chats and
+  memory, saved jobs, alerts, notifications, connected tools and earlier export files are **deleted**;
+  your job applications stay as a count and status for the employer but your CV copy and form answers are
+  removed; analytics and email-log records lose their link to you and your IP address; consent records are
+  kept as proof with the IP address removed; orders and invoices are kept with no personal details attached.
+  Contact form messages sent from your account email address are deleted too. The copy of a contact
+  message that was emailed to our support mailbox is outside the platform and is removed on request.
 - **Withdraw consent** — turn off Talent Pool visibility or marketing emails at any time; each is
   tracked as its own independent, append-only consent record, never bundled with your Terms
   acceptance.
@@ -441,14 +475,20 @@ category or an installed client library alone.
 
 - **Amazon Web Services (AWS)** — cloud infrastructure and AI model-hosting substrate: object storage
   for CVs/media/interview audio, the Bedrock model-serving path used by the Rasheed assistant and
-  related AI features, Transcribe/Polly for voice interview practice, and Secrets Manager for
-  credential storage.
-- **Stripe, Inc.** — our live, hosted payment checkout provider. See [Payment & Card Security
-  Policy](/legal/payment-security) for how this integration actually works.
+  related AI features (Amazon Bedrock), Amazon Transcribe (speech to text) and Amazon Polly (text to
+  speech) for voice interview practice, and Secrets Manager for credential storage.
+- **Payment gateway** — payment checkout is **not switched on yet**, so no payment provider receives
+  personal data today. The integration being prepared is a hosted checkout page of the Mastercard Payment
+  Gateway (MPGS) with Alex Bank. See [Payment & Card Security Policy](/legal/payment-security).
+- **Email provider** — the emails we send (account, alerts, digests, replies to the contact form) go
+  through an SMTP email provider set in the server configuration. **The provider is not named in this
+  version** and is listed here once confirmed.
 - **Typesense** — search indexing. Deployed as a self-hosted container by default in this platform's
   infrastructure; it is only a true third-party sub-processor if a deployment is configured to point
   at Typesense Cloud instead of a self-managed instance.
-- **Sentry** — backend error tracking (server-side only; not a browser/user-facing tracker).
+- **Error tracking** — the platform can send server-side errors to a Sentry-compatible service, only when
+  the operator configures one. No provider has been chosen yet (GlitchTip is planned), so none receives
+  data today.
 
 ## What this page does not claim
 
@@ -664,7 +704,14 @@ AR_TRANSLATIONS = {
 بيانات الحساب، بيانات الملف الشخصي والسيرة الذاتية، بيانات التقديم، بيانات قائمة المواهب (فقط عند
 الاختيار الطوعي)، بيانات تمارين المقابلات (يُحذف التسجيل الصوتي بعد تحويله إلى نص، ويُحتفظ بالنص)،
 بيانات الدفع (**لا نستقبل أو نخزّن أبداً رقم البطاقة أو رمز التحقق CVV** — راجع [سياسة أمان الدفع
-والبطاقات](/legal/payment-security))، ملفات تعريف الارتباط، وبيانات الاستخدام.
+والبطاقات](/legal/payment-security))، ملفات تعريف الارتباط، وبيانات الاستخدام (قد يحمل كل حدث عنوان
+IP ونوع المتصفح ومعرّف الجلسة، وتحتفظ سجلات الموافقة واختيارات ملفات تعريف الارتباط بعنوان IP لحظة
+اختيارك). كما نجمع بيانات رشيد: رسائلك (مخزّنة مشفّرة) وعناصر الذاكرة وملفك لدى رشيد وعدّادات
+الاستخدام اليومية، وتُرسل الرسائل إلى AWS Bedrock لتوليد الردود. ونحتفظ برسائل التقديم التي تولّدها،
+والوظائف المحفوظة، وتنبيهات الوظائف، والإشعارات، وسجلاً بالرسائل الإلكترونية المرسلة إليك. وإن ربطت
+GitHub أو أدوات أخرى نحتفظ ببيانات الربط، ورموز إضافة المتصفح مخزّنة كقيمة مجزّأة (hash). وعند استخدام
+نموذج "اتصل بنا" نحتفظ بالاسم والبريد الإلكتروني والرسالة، وتُرسل إلى صندوق الدعم وتُحفظ أيضاً كإشعار
+للموظفين داخل المنصة.
 
 ## 3. ما لا نقوم به حالياً
 
@@ -682,7 +729,15 @@ AR_TRANSLATIONS = {
 
 ## 6. الاحتفاظ بالبيانات
 
-عدة فئات (مثل نصوص المقابلات) لا تملك فترة احتفاظ مؤكدة قانونياً بعد، وتبقى موسومة "تتطلب مراجعة
+ما تفعله المنصة اليوم: تُحذف **ملفات تصدير البيانات** بعد 30 يوماً من جاهزيتها. وعند **حذف الحساب**،
+بعد فترة السماح (30 يوماً)، تُحذف بياناتك الشخصية أو تُجهَّل (التفاصيل في صفحة "حقوقك في البيانات")،
+وتُحذف معها رسائل نموذج "اتصل بنا" المرسلة من بريد حسابك. توجد في المنصة عملية تنظيف تلقائية
+**لنقرات التقديم وأحداث التحليلات وسجلات طلبات التصدير ورسائل التواصل** بفترات مخططة: 365 يوماً (نقرات
+التقديم والأحداث والرسائل) و90 يوماً (سجلات طلبات التصدير)، لكن **هذه العملية غير مفعّلة بعد**، فتبقى
+هذه السجلات إلى حين تفعيلها. تُحفظ **الطلبات والفواتير** لأغراض المحاسبة دون أي بيانات شخصية بعد حذف
+الحساب، ومدتها النظامية **تتطلب مراجعة قانونية**.
+
+عدة فئات أخرى (مثل نصوص المقابلات) لا تملك فترة احتفاظ مؤكدة قانونياً بعد، وتبقى موسومة "تتطلب مراجعة
 قانونية" حتى تُحدَّد.
 
 ## 7. النقل الدولي للبيانات
@@ -762,9 +817,10 @@ AR_TRANSLATIONS = {
 
 ## كيف يعمل الدفع فعلياً اليوم
 
-- تكامل الدفع النشط (Stripe) يستخدم **صفحة دفع مُستضافة من المزوّد** — تُدخل تفاصيل بطاقتك مباشرة على
-  صفحة المزوّد، لا على نموذج تتحكم به USAM.
-- تكامل ثانٍ (AlexBank) موجود في الكود لكنه **غير مُفعَّل** — وهو هيكل أولي يرفض عمداً معالجة أي دفعة
+- الدفع **متوقف حالياً**؛ لا تُجرى أي عملية دفع على المنصة اليوم.
+- الدفع الجاري تجهيزه يستخدم **صفحة الدفع المُستضافة في بوابة Mastercard (MPGS)** — تُدخل تفاصيل بطاقتك
+  مباشرة على صفحة البوابة، لا على نموذج تتحكم به USAM.
+- تكامل مباشر مع Alex Bank موجود في الكود لكنه **غير مُفعَّل** — وهو هيكل أولي يرفض عمداً معالجة أي دفعة
   حقيقية.
 
 ## أمان الإشعارات الفورية (Webhook)
@@ -826,7 +882,8 @@ AR_TRANSLATIONS = {
 
 ## تمارين المقابلات (صوت/نص)
 
-عند استخدام تمارين المقابلة الصوتية، يُحوَّل صوتك إلى نص ثم يُحذف الملف الصوتي الأصلي.
+عند استخدام تمارين المقابلة الصوتية، يُحوَّل صوتك إلى نص (Amazon Transcribe) ثم يُحذف الملف الصوتي
+الأصلي، وتُنتَج الأسئلة المنطوقة عبر Amazon Polly. وكلاهما يعمل عبر AWS.
 
 ## ما لا يفعله الذكاء الاصطناعي هنا
 
@@ -864,7 +921,12 @@ AR_TRANSLATIONS = {
 ## ما يمكنك فعله اليوم مباشرة
 
 من [مركز الخصوصية](/app/privacy-center): **الوصول** لطلب تصدير بياناتك، **التصحيح** في الإعدادات،
-**الحذف** مع فترة سماح 30 يوماً قابلة للإلغاء، **سحب الموافقة** لقائمة المواهب أو التسويق، **الاعتراض**
+**الحذف** مع فترة سماح 30 يوماً قابلة للإلغاء (عند التنفيذ تُحذف ملفاتك الشخصية والسير الذاتية ورسائل
+التقديم ومحادثات رشيد وذاكرته والوظائف المحفوظة والتنبيهات والإشعارات والأدوات المرتبطة وملفات التصدير
+السابقة؛ وتبقى طلبات التقديم كعدد وحالة لصاحب العمل بعد إزالة نسخة سيرتك وإجاباتك؛ وتفقد سجلات
+التحليلات والبريد ارتباطها بك وبعنوان IP؛ وتُحفظ سجلات الموافقة كإثبات بعد إزالة عنوان IP؛ وتُحفظ
+الطلبات والفواتير دون بيانات شخصية؛ وتُحذف رسائل "اتصل بنا" المرسلة من بريد حسابك، أما نسخة الرسالة في
+صندوق الدعم فتُحذف عند الطلب)، **سحب الموافقة** لقائمة المواهب أو التسويق، **الاعتراض**
 عبر طلب رسمي (DSR) يُتابَع حتى حالة نهائية.
 
 ## تتبع حالة الطلب
@@ -882,9 +944,13 @@ AR_TRANSLATIONS = {
 
 ## المعالجون الفرعيون الحاليون
 
-**Amazon Web Services (AWS)** — بنية تحتية سحابية واستضافة نماذج الذكاء الاصطناعي. **Stripe, Inc.** —
-مزوّد الدفع المُستضاف النشط. **Typesense** — فهرسة البحث (مُستضافة ذاتياً افتراضياً). **Sentry** —
-تتبع أخطاء الخادم فقط.
+**Amazon Web Services (AWS)** — بنية تحتية سحابية وتخزين الملفات واستضافة نماذج الذكاء الاصطناعي
+(Amazon Bedrock) وتحويل الصوت إلى نص (Amazon Transcribe) ونص إلى صوت (Amazon Polly) لتمارين المقابلة
+الصوتية. **بوابة الدفع** — الدفع غير مفعّل بعد فلا يستلم أي مزوّد دفع بيانات شخصية اليوم؛ والتكامل
+الجاري تجهيزه هو صفحة دفع مُستضافة في بوابة Mastercard (MPGS) مع Alex Bank. **مزوّد البريد الإلكتروني** —
+تُرسل رسائلنا عبر مزوّد SMTP محدد في إعدادات الخادم، **ولم يُذكر اسمه في هذه النسخة**. **Typesense** —
+فهرسة البحث (مُستضافة ذاتياً افتراضياً). **تتبع الأخطاء** — يمكن للمنصة إرسال أخطاء الخادم إلى خدمة
+متوافقة مع Sentry عند إعدادها فقط؛ لم يُختر مزوّد بعد (GlitchTip مخطط)، فلا يتلقى أحد بيانات اليوم.
 
 ## ما لا تزعمه هذه الصفحة
 
@@ -1368,15 +1434,26 @@ class Command(BaseCommand):
                       "left NULL — there is no direct USAM-Anthropic DPA to confirm or deny.",
             ),
             dict(
-                name="Stripe, Inc.",
-                purpose="Payment processing via Stripe-hosted Checkout. Card data is "
-                        "entered directly on Stripe's hosted page and never transits USAM's "
+                name="Mastercard Payment Gateway (MPGS) with Alex Bank",
+                purpose="Hosted Checkout for card payments (apps/payments/mpgs_*). Payments are "
+                        "switched OFF (PAYMENTS_ENABLED=false) until the owner supplies the bank "
+                        "contract and credentials, so no personal data reaches the gateway today. "
+                        "Card data is entered on the gateway's hosted page and never transits USAM's "
                         "servers.",
                 data_categories="Order/payment metadata (amount, currency, reference) — "
                                 "no card/PAN/CVV data",
-                country="United States (Stripe's registered jurisdiction)",
-                notes="processor_type=external_processor — a genuine separate legal entity "
-                      "receiving data under its own terms.",
+                country="REQUIRES LEGAL REVIEW / CONFIGURATION (gateway region not confirmed)",
+                notes="processor_type=external_processor — NOT live yet. Listed so the register "
+                      "is ready when payments are enabled.",
+            ),
+            dict(
+                name="SMTP email provider (not yet named)",
+                purpose="Delivery of account, alert, digest and contact-reply emails through the "
+                        "SMTP host set in the server environment (EMAIL_HOST).",
+                data_categories="Recipient address, subject and body of emails sent to users",
+                country="Depends on the configured provider",
+                notes="processor_type=external_processor. The provider name must be confirmed "
+                      "from the live server configuration; dpa_signed left NULL.",
             ),
             dict(
                 name="Typesense",
@@ -1396,7 +1473,9 @@ class Command(BaseCommand):
             dict(
                 name="Sentry",
                 purpose="Backend error tracking and performance monitoring "
-                        "(sentry-sdk, server-side only — not a browser-loaded tracker).",
+                        "(sentry-sdk, server-side only — not a browser-loaded tracker). Active "
+                        "only when SENTRY_DSN is set; no provider (Sentry or GlitchTip) has been "
+                        "chosen yet, so nothing is sent today.",
                 data_categories="Error stack traces, request metadata; PII scrubbing "
                                 "behavior depends on Sentry project configuration",
                 country="Depends on configured Sentry region/plan",
@@ -1407,7 +1486,7 @@ class Command(BaseCommand):
         for data in processors:
             ProcessorRecord.objects.get_or_create(name=data["name"], defaults=data)
         self.stdout.write(
-            "Processor register seeded (AWS, Stripe, Typesense, Sentry — confirmed by code). "
+            "Processor register seeded (AWS, MPGS/Alex Bank, SMTP email, Typesense, Sentry — confirmed by code). "
             "contract_reference/dpa_signed left unset for legal to confirm."
         )
         self.stdout.write("Retention matrix seeded.")
