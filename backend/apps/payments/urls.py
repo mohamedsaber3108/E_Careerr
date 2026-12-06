@@ -53,6 +53,8 @@ urlpatterns = [
     path("admin/pricing/promotions/", admin_promotions.PromotionListCreateView.as_view(), name="pricing-promotions"),
     path("admin/pricing/promotions/<uuid:uuid>/", admin_promotions.PromotionDetailView.as_view(),
          name="pricing-promotion"),
+    path("admin/pricing/promotions/<uuid:uuid>/margin/", admin_promotions.PromotionMarginView.as_view(),
+         name="pricing-promotion-margin"),
     path("admin/pricing/student-verifications/", admin_promotions.StudentVerificationListView.as_view(),
          name="pricing-students"),
     path("admin/pricing/student-verifications/<uuid:uuid>/decide/",

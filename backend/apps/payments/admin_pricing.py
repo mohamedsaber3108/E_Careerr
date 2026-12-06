@@ -28,7 +28,7 @@ from .catalogue_suggested import ADMIN_SOURCE
 from .models import (Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
 PERM = "pricing.manage"
-SETTING_KEYS = ("ai_credit_weights", "vat")
+SETTING_KEYS = ("ai_credit_weights", "vat", "max_discount_percent")
 VAT_MODES = ("inclusive", "exclusive")
 VAT_AUDIENCES = ("individual", "employer")
 SEGMENT_PREFIXES = ("audience:", "plan:")
@@ -536,6 +536,8 @@ class SettingsView(APIView):
         return _perms(self.request)
 
     def get(self, request):
+        from .promotion_margin import max_discount_percent
+        max_discount_percent()  # creates the row with its default on first read
         rows = {s.key: s.value_json for s in PricingSetting.objects.filter(key__in=SETTING_KEYS)}
         flag = FeatureFlag.objects.filter(key=ent.ENFORCE_FLAG).first()
         return _ok({"settings": rows, "enforcement_flag": {"key": ent.ENFORCE_FLAG,
@@ -548,10 +550,15 @@ class SettingsView(APIView):
             reason = _reason(body)
             key, value = body.get("key"), body.get("value")
             if key not in SETTING_KEYS or not isinstance(value, dict):
-                raise _Bad("key must be ai_credit_weights or vat, value an object.", "bad_setting", "key")
+                raise _Bad("key must be ai_credit_weights, vat or max_discount_percent, value an object.", "bad_setting", "key")
             if key == "ai_credit_weights":
                 if not value or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in value.values()):
                     raise _Bad("Every weight is a whole number, 0 or more.", "bad_setting", "value")
+            elif key == "max_discount_percent":
+                pct = value.get("percent")
+                if isinstance(pct, bool) or not isinstance(pct, int) or not 0 <= pct <= 100:
+                    raise _Bad("percent is a whole number between 0 and 100.", "bad_setting", "value")
+                value = {"percent": pct}
             else:
                 rate = value.get("rate_percent")
                 if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0 <= rate <= 100:
