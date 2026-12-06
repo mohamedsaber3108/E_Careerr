@@ -12,6 +12,7 @@ from datetime import datetime, timezone as dt_tz
 import pytest
 from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -284,3 +285,36 @@ def test_billing_month_start_is_cairo_midnight_and_the_zone_is_a_setting(monkeyp
     assert start.astimezone(dt_tz.utc).isoformat() == "2026-12-31T22:00:00+00:00"
     with override_settings(BILLING_TIME_ZONE="UTC"):
         assert ent.period_start("month").isoformat() == "2026-12-01"
+
+
+# ---- the refund middleware is cheap
+
+def test_the_refund_middleware_runs_no_query_when_nothing_was_consumed(django_assert_num_queries):
+    from django.http import HttpResponse
+    from django.test import RequestFactory
+
+    from apps.payments.entitlement_refund import RefundOnFailureMiddleware
+
+    for status in (200, 400, 500):
+        mw = RefundOnFailureMiddleware(lambda request, s=status: HttpResponse(status=s))
+        with django_assert_num_queries(0):
+            assert mw(RequestFactory().get("/x/")).status_code == status
+
+    def boom(request):
+        raise RuntimeError("x")
+
+    with django_assert_num_queries(0):
+        with pytest.raises(RuntimeError):
+            RefundOnFailureMiddleware(boom)(RequestFactory().get("/x/"))
+    assert ent._taken.get() is None  # the request-scoped list does not leak out of the request
+
+
+@override_settings(ROOT_URLCONF="apps.payments.tests.quota_urls")
+def test_a_request_that_consumed_something_refunds_with_one_update(person, django_assert_num_queries):
+    c = APIClient()
+    c.force_authenticate(person)
+    c.post("/q/ok/")  # warm caches (flags, plan)
+    with CaptureQueriesContext(connection) as q:
+        assert c.post("/q/invalid/").status_code == 400
+    updates = [x["sql"] for x in q.captured_queries if x["sql"].startswith("UPDATE") and "payments_usagecounter" in x["sql"]]
+    assert len(updates) == 2  # one to take the unit, one to give it back

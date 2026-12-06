@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 from apps.core import approvals
 from apps.core.models import AuditEvent
 from apps.payments import catalogue_suggested as s
+from apps.payments import price_schedule
 from apps.payments import entitlements as ent
 from apps.payments.models import (AddonSpec, Bundle, Feature, Grant, Package, Plan, PlanFeature, PlanPrice,
                                   PricingSetting, Subscription)
@@ -241,9 +242,11 @@ def test_grandfathering_switch_on_price_versions():
     v2 = go(True)
     sub.refresh_from_db()
     assert sub.price_id == old.pk and sub.price_version == 1  # kept their price
+    assert price_schedule.renewal_price(sub).pk == old.pk  # and keeps it at renewal
     v3 = go(False)
     sub.refresh_from_db()
-    assert sub.price.version == v3 == v2 + 1 and sub.price_version == v3
+    assert sub.price_id == old.pk and sub.price_version == 1  # nobody is moved at activation: they keep it until renewal
+    assert price_schedule.renewal_price(sub).version == v3 == v2 + 1  # grandfathering off: the renewal charges the new one
     r = c.post(f"{BASE}plans/{plan.uuid}/prices/", {"interval": "month", "amount": 1, "reason": "p",
                                                      "grandfather_existing": "yes"}, format="json")
     assert r.status_code == 400

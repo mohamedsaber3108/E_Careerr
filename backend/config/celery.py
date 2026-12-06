@@ -168,6 +168,11 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.expire_trials',
         'schedule': crontab(hour=1, minute=30),  # 1:30 AM daily
     },
+    # Spec 07: switch on approved prices whose effective date has come.
+    'activate-scheduled-prices': {
+        'task': 'apps.payments.price_schedule.activate_due_prices',
+        'schedule': crontab(minute='*/5'),
+    },
     # Spec 07 R4: delete student evidence files 90 days after a rejection or expiry (no-op while promotions are off).
     'purge-student-evidence': {
         'task': 'apps.payments.student_evidence.purge_student_evidence',

@@ -282,7 +282,7 @@ def upgrade_options(subject: Subject, key: str, current) -> list[dict]:
         if better:
             prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
                       for p in pf.plan.prices.filter(is_active=True)]
-            out.append({"plan": pf.plan.slug, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
+            out.append({"plan": pf.plan.slug, "audience": audience, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
                         "value": pf.value_json, "prices": prices})
     return out
 
