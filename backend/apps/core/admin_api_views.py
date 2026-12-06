@@ -1462,11 +1462,21 @@ class AdminCopilotChatView(APIView):
                 if isinstance(request.data.get("context"), dict) else "",
             )
 
+            from apps.core.models import ApprovalRequest
+
+            last_approval = ApprovalRequest.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
             loop = asyncio.new_event_loop()
             try:
                 result = loop.run_until_complete(agent.run(message, deps=deps))
             finally:
                 loop.close()
+            # The approval requests this run filed, so the panel can link them (spec 05 R7.1).
+            approvals = [
+                {"id": a.pk, "summary": a.summary, "status": a.status, "risk": a.risk}
+                for a in ApprovalRequest.objects.filter(
+                    pk__gt=last_approval, requested_by=request.user, action__startswith="admin_agent."
+                ).order_by("pk")[:10]
+            ]
 
             try:
                 from apps.events.emitter import emit
@@ -1503,6 +1513,7 @@ class AdminCopilotChatView(APIView):
             return Response({
                 "response": result.output,
                 "agent": "admin_copilot",
+                "approvals": approvals,
             })
 
         except ImportError:

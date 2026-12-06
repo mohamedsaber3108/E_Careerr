@@ -252,6 +252,16 @@ export interface AiTestResult {
   provider: string;
   error: string;
 }
+export interface AiRouteTestResult {
+  route_id: number;
+  task: string;
+  provider: string;
+  model: string;
+  fallback: string;
+  ok: boolean | null; // null: cannot be tested here (voice needs audio)
+  latency_ms: number;
+  error: string;
+}
 export interface AiUsage {
   days: number;
   month_spend_usd: string;
@@ -282,6 +292,9 @@ export const deleteAiCredential = (id: number, reason: string) =>
   apiRequest<{ id: number }>(`${AI}/credentials/${id}/`, { method: "DELETE", body: { reason } });
 export const testAiCredential = (body: Record<string, unknown>) =>
   apiRequest<AiTestResult>(`${AI}/credentials/test/`, { method: "POST", body });
+/** "Test the key" for every active task route (or one): latency and result per route. */
+export const testAiRoutes = (task?: string) =>
+  apiRequest<{ results: AiRouteTestResult[] }>(`${AI}/credentials/test/`, { method: "POST", body: task ? { task } : { routes: true } });
 export const saveAiRoute = (id: number | null, body: Record<string, unknown>) =>
   id
     ? apiRequest<AiRoute>(`${AI}/routes/${id}/`, { method: "PUT", body })

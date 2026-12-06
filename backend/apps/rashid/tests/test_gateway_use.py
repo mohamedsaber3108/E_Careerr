@@ -22,8 +22,8 @@ def test_rashid_package_has_no_direct_ai_sdk_or_key():
     assert hits == []
 
 
-def test_non_bedrock_route_skips_the_bedrock_only_agent(monkeypatch):
-    route = ResolvedRoute(provider="openai_compat", model_id="m", source="db")
+def test_unsupported_provider_route_uses_the_plain_gateway_call(monkeypatch):
+    route = ResolvedRoute(provider="mystery", model_id="m", source="db")
     monkeypatch.setattr(gateway, "enabled", lambda: True)
     monkeypatch.setattr(gateway, "resolve", lambda task: route)
     svc = RashidService()
@@ -34,6 +34,27 @@ def test_non_bedrock_route_skips_the_bedrock_only_agent(monkeypatch):
     agent.assert_not_called()
     raw.assert_called_once()
     assert raw.call_args.args[2] == "u"
+
+
+@pytest.mark.parametrize("provider", ["bedrock", "anthropic", "openai_compat", "google"])
+def test_every_supported_provider_keeps_the_tool_calling_agent(monkeypatch, provider):
+    route = ResolvedRoute(provider=provider, model_id="m", source="db")
+    monkeypatch.setattr(gateway, "enabled", lambda: True)
+    monkeypatch.setattr(gateway, "resolve", lambda task: route)
+    svc = RashidService()
+    with patch.object(svc, "_invoke_via_agent", return_value="agent") as agent:
+        assert svc._invoke_bedrock("sys", [{"role": "user", "content": "hi"}], user=None) == "agent"
+    agent.assert_called_once()
+
+
+def test_chat_text_is_redacted_before_any_model(monkeypatch):
+    monkeypatch.setattr(gateway, "enabled", lambda: False)
+    svc = RashidService()
+    cv = "Sara sara.ali@example.com +20 100 123 4567 ID 29801011234567 Python"
+    with patch.object(svc, "_invoke_via_agent", return_value="ok") as agent:
+        svc._invoke_bedrock("sys", [{"role": "user", "content": cv}], user=None)
+    sent = agent.call_args.args[1][0]["content"]
+    assert "example.com" not in sent and "29801011234567" not in sent and "Python" in sent
 
 
 def test_bedrock_or_unconfigured_route_keeps_the_agent(monkeypatch):
