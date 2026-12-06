@@ -9,6 +9,7 @@ from django.conf.urls.static import static
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from apps.core.permissions import StaffDocsAccess
 from apps.core.views import HealthCheckView, DetailedHealthCheckView
+from apps.core.readiness import ReadinessView
 from apps.jobs.sitemaps import sitemaps as job_sitemaps
 
 urlpatterns = [
@@ -18,6 +19,7 @@ urlpatterns = [
     # Health check
     path("health/", HealthCheckView.as_view(), name="health-check"),
     path("health/detailed/", DetailedHealthCheckView.as_view(), name="health-check-detailed"),
+    path("health/ready/", ReadinessView.as_view(), name="health-ready"),
 
     # API v1
     path("api/v1/", include([

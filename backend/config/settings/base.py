@@ -94,6 +94,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # AUDIT 13: first, so every response (even a 403 from a later layer) carries X-Request-ID.
+    "apps.core.request_id.RequestIdMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # CAR-ADM-03: early, so 403s from CORS, Common and CSRF still pass through it.
     "apps.core.audit.AuditMiddleware",
@@ -599,7 +601,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {
         "verbose": {
-            "format": "[{asctime}] {levelname} {name} {message}",
+            "format": "[{asctime}] {levelname} [{request_id}] {name} {message}",
             "style": "{",
         },
         "json": {
@@ -617,14 +619,19 @@ LOGGING = {
             "style": "{",
         },
     },
+    "filters": {
+        "request_id": {"()": "apps.core.request_id.RequestIdFilter"},
+    },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": "verbose",
+            "filters": ["request_id"],
         },
         "json_console": {
             "class": "logging.StreamHandler",
             "formatter": "json",
+            "filters": ["request_id"],
         },
         "file": {
             "class": "logging.handlers.RotatingFileHandler",
@@ -632,6 +639,7 @@ LOGGING = {
             "maxBytes": 1024 * 1024 * 5,  # 5 MB
             "backupCount": 3,
             "formatter": "verbose",
+            "filters": ["request_id"],
         },
     },
     "root": {
