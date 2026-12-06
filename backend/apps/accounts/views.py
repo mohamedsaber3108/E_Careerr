@@ -34,10 +34,14 @@ from apps.events.types import (
     USER_REGISTERED, USER_LOGGED_IN, USER_LOGGED_OUT, USER_PROFILE_UPDATED
 )
 
+from apps.core.throttles import FailClosedAnonRateThrottle  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 
-class AuthRateThrottle(AnonRateThrottle):
+class AuthRateThrottle(FailClosedAnonRateThrottle):
+    """Auth endpoints: 429 with Retry-After when the cache is unreachable (apps/core/throttles.py)."""
+
     scope = "auth"
 
 

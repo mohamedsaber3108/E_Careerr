@@ -589,6 +589,9 @@ CACHES = {
         'TIMEOUT': 300,  # 5 minutes default
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            # A Redis outage must not turn normal pages into 500s: reads miss, writes are skipped.
+            # Auth throttles fail closed on their own (apps/core/throttles.py).
+            'IGNORE_EXCEPTIONS': True,
         }
     }
 }
