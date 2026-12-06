@@ -41,3 +41,19 @@ The `placeholder="..."` attribute of form inputs is normal UI and is not flagged
 
 - Fake or hard-coded data returns need the feature-by-feature sweep.
 - Only `frontend/src` is scanned. The scan does not decide whether a hit sits on a routed page; all four above are on the public landing page.
+
+## How to keep the gate green
+
+Three strict tests guard the go-live gate. When your PR makes one fail, fix the cause in the same PR.
+
+1. **New route, beat task, extension script, AI task or notification type.** Add one line to `backend/apps/core/go_live_rules.py` (api prefix, frontend route, beat task name, extension file, AI task or notification type, with the owning feature key). Then run, from `backend/`:
+
+   ```
+   python manage.py go_live_inventory --write
+   python manage.py go_live_inventory --check
+   ```
+
+   `--write` regenerates `docs/go-live/feature_inventory.json` (commit it, never hand edit the surface lists). `--check` exits non-zero and prints every unmapped surface, or a stale inventory file. `tests_go_live_registry.py` calls the same mapping, so the test and the command agree.
+2. **New feature key.** Add the entry (label, kind) to `docs/go-live/feature_inventory.json` first, add its catalogue row, then add rules that point at it. The command refuses a rule whose key has no inventory entry.
+3. **New stub** (`NotImplementedError`, TODO, "coming soon", mock class). Remove it. The only allowed backend stubs are the AlexBank entries in `BLOCKED_STUBS` (`backend/apps/core/go_live.py`); fixing them means deleting the entry in the same PR. Frontend: no marker text in `frontend/src`.
+4. **After merging several branches** the same route may be added twice or an inventory conflict may appear: resolve `go_live_rules.py`, run `--write`, then `--check`.

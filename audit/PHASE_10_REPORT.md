@@ -19,3 +19,6 @@ Branch `ecareer/p06-golive-landing`, base `b8ff18d`. Migrations: none.
 
 ## Seed for the Lead (ON)
 `companies_directory`, `cover_letters`, `resume_builder`, `ats_score`, `career_goals`.
+
+## Keeping the registry gate green
+`python manage.py go_live_inventory --check` (and `--write`) regenerate and verify `docs/go-live/feature_inventory.json` from the live URL resolver, beat schedule, extension scripts, AI tasks and notification types. The mapping lives in one file, `backend/apps/core/go_live_rules.py`; the strict registry test calls the same mapping. Unmapped surfaces are listed and fail the check. See "How to keep the gate green" in `docs/go-live/STUB_SCAN.md`.
