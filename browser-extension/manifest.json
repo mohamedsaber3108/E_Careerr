@@ -7,7 +7,11 @@
   "host_permissions": [
     "https://boards.greenhouse.io/*",
     "https://jobs.lever.co/*",
-    "https://jobs.ashbyhq.com/*"
+    "https://jobs.ashbyhq.com/*",
+    "https://apply.workable.com/*",
+    "https://jobs.smartrecruiters.com/*",
+    "https://*.teamtailor.com/*",
+    "https://*.recruitee.com/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -31,6 +35,26 @@
     {
       "matches": ["https://jobs.ashbyhq.com/*"],
       "js": ["content-ashby.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://apply.workable.com/*/j/*"],
+      "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://jobs.smartrecruiters.com/*"],
+      "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.teamtailor.com/jobs/*"],
+      "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.recruitee.com/o/*"],
+      "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
       "run_at": "document_idle"
     }
   ],
