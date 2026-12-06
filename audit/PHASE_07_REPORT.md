@@ -12,7 +12,7 @@ is active. This file supersedes the P02 version on dev (same structure, updated 
 
 ## Count
 
-**Done 10 / 14. Not done 1. Blocked 3.**
+**Done 11 / 14. Blocked 3.**
 
 | # | Task | State | Evidence (commits) | Tests that prove it |
 |---|---|---|---|---|
@@ -25,17 +25,20 @@ is active. This file supersedes the P02 version on dev (same structure, updated 
 | 6 | Grants console | Done | dev: P02 | `test_admin_pricing.py` (grants), `test_p02_dual_approval.py` |
 | 7 | Coupons, promotions, bundles, trials, referrals, students | Done (all inactive) | dev: `479d39a`, `3d576a0`, `45a374d`, `31bf89e`; P09 `5c06229` | `test_promotion_rules.py`, `test_trials_students_referrals.py`, `test_p02_coupon_margin.py`, `test_p09_trial_restart.py` |
 | 8 | Live gateway, sandbox end to end, webhook signature and idempotency, server-side verification | **Blocked** (owner) | Built and tested without a live gateway: MPGS session and Retrieve-Order confirm (dev), webhook state machine P09 `ce64acc`, AlexBank blocked from checkout `ce93e25`, no-stubs gate `9dd9ac1`, sandbox flow with a test-only gateway `2321ca0` | `test_mpgs_*.py`, `test_p09_billing_webhooks.py`, `test_p09_sandbox_end_to_end.py`, `tests_go_live_blocked_stubs.py` |
-| 9 | Invoices with VAT, receipts, renewals, reminders, cancel at period end, refunds with approval | **Not done** (one gap) | P09 `a3545bc`, `8098f7c` (VAT and invoice document EN/AR), `a8f953d` (subscriptions), `830ca8f` (renewal grace), `0c5c389` (invoice access), `be8edea` (refund cap), `8b3cb44` (two-person refunds) | `test_p09_invoices_receipts.py`, `test_p09_vat_invoice_document.py`, `test_p09_billing_grace.py`, `test_p09_reconciliation_reminders.py`, `test_refund_authorization.py`, `test_p09_finance_admin.py` |
+| 9 | Invoices with VAT, receipts, renewals, reminders, cancel at period end, refunds with approval | Done | P09 `4936a0a` (cancel at period end), `a3545bc`, `8098f7c` (VAT and invoice document EN/AR), `a8f953d` (subscriptions), `830ca8f` (renewal grace), `0c5c389` (invoice access), `be8edea` (refund cap), `8b3cb44` (two-person refunds) | `test_p09_invoices_receipts.py`, `test_p09_vat_invoice_document.py`, `test_p09_billing_grace.py`, `test_p09_reconciliation_reminders.py`, `test_refund_authorization.py`, `test_p09_finance_admin.py`, `test_p09_cancel_at_period_end.py`, `CancelAtPeriodEnd.test.tsx` |
 | 10 | Daily reconciliation and critical notifications | Done (switch OFF) | P09 `a3545bc`, `8b3cb44` | `test_p09_reconciliation_reminders.py`, `test_p09_finance_admin.py`, `test_reconciliation.py` |
 | 11 | Transaction center and finance dashboard | Done | P09 `ce93e25`, `1c63b86`, `8b3cb44`, `a9de6f4` | `test_p09_transaction_center.py`, `test_p09_funnel_events.py`, `PaymentsUiA11y.test.tsx` |
 | 12 | Public pricing page and billing pages from catalogue data, AR/EN | Done | dev: `20de652`, `e12e7ad`, `3c6e101`; P09 `c290273`, `9d33974`, `a9de6f4` | `Pricing.test.tsx`, `PricingCatalogue.test.tsx`, `BillingPaymentsDisabled.test.tsx`, `EmployerBillingP09.test.tsx`, `PaymentsUiA11y.test.tsx` |
 | 13 | Playwright payment journey and the owner's production smoke payment | **Blocked** (owner, sandbox) | The same journey runs as a backend test against a test-only gateway (P09 `2321ca0`). No Playwright payment spec: it needs a sandbox merchant to pay | `test_p09_sandbox_end_to_end.py::test_full_money_flow_against_a_fake_gateway` |
 
-### Task 9 gap
+### Task 9: cancel at period end
 
-Cancel at period end has no endpoint. The field `Subscription.cancel_at_period_end` is honoured: renewal reminders
-skip it and the grace job expires it at the period end without grace. But a customer or a billing role cannot set it.
-Needed: one owner-only endpoint and a button on the billing pages. Everything else in task 9 is done.
+`GET/POST /api/v1/payments/subscription/cancel-at-period-end/` (`scope=company` for a company plan). The subscriber
+(or the company owner or admin) sets or undoes `cancel_at_period_end`; others get 403, no live subscription gives 409.
+Each real change writes one FinancialAuditLog row (`subscription.cancel_at_period_end` or `subscription.cancel_undone`);
+repeating the same request changes nothing. No refund and no access change before the period end: the renewal
+reminder skips the plan and the grace job ends it at the period end without grace. Billing and EmployerBilling show
+the end date with a confirm (EN/AR) that says access continues until then.
 
 ## Owner items (exact)
 
