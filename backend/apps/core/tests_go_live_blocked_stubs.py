@@ -1,4 +1,4 @@
-"""Spec 10 final gate prep: the BLOCKED_STUBS allow-list and the comment-line rule of the frontend scan."""
+"""Spec 10 final gate prep: the BLOCKED_STUB_REASONS allow-list and the comment-line rule of the frontend scan."""
 import pytest
 
 from apps.core import go_live
@@ -7,8 +7,8 @@ pytestmark = pytest.mark.skipif(not go_live.repo_files_available(), reason="repo
 
 
 def test_every_blocked_stub_names_an_owner_item_and_still_matches():
-    assert go_live.BLOCKED_STUBS
-    for key, reason in go_live.BLOCKED_STUBS.items():
+    assert go_live.BLOCKED_STUB_REASONS
+    for key, reason in go_live.BLOCKED_STUB_REASONS.items():
         assert len(reason) > 40 and ("BLOCKED on owner" in reason or "Test-only" in reason), key
     assert go_live.unused_blocked_stubs() == []  # a fixed stub must be removed from the list
 

@@ -16,7 +16,7 @@ gate fails (tested).
 
 | # | File | Kind | Count | Owner input needed (see `audit/GO_LIVE_REPORT.md`, "Owner inputs") |
 |---|---|---|---|---|
-| 1 | `backend/apps/payments/providers/alexbank_provider.py` | `raise AlexBankNotImplemented` in create_payment, verify_payment, refund_payment, parse_webhook | 4 | Alex Bank API contract (create, verify, refund, webhook payload and signature) and merchant credentials. Gateway stays off (`PAYMENTS_ENABLED`). |
+| 1 | `backend/apps/payments/providers/alexbank_provider.py` | `raise AlexBankNotImplemented` in create_payment, verify_payment, refund_payment, parse_webhook | 4 | BLOCKED, not a live stub. Alex Bank API contract (create, verify, refund, webhook payload and signature) and merchant credentials. Gateway stays off (`PAYMENTS_ENABLED`). |
 | 2 | same file | `class AlexBankMockProvider` (test double) | 1 | Same contract: the live provider replaces it. It cannot run in production: `get_provider("alexbank_mock")` raises `ProviderError` when `DEBUG` is off, `startup_checks.assert_no_mock_providers_in_production` rejects `ALEXBANK_ALLOW_MOCK`; test `test_mock_payment_provider_refuses_to_run_in_production`. |
 
 Fixed in P06: `_Transition` (`admin_api_sources.py`) and `_VersionAction` (`admin_api_cms.py`) were template-method base

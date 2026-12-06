@@ -7,7 +7,8 @@ Read-only tooling used by ``tests_go_live_*.py``. It never runs in a request pat
 - ``catalogue_keys`` returns the feature catalogue keys when the catalogue exists on this
   branch (``apps.payments`` ``Feature`` model, or ``pricing_catalog.yaml``), else ``None``.
 - ``scan_backend_stubs`` and ``scan_frontend_stubs`` find stubs on production paths; ``BLOCKED_STUBS``
-  lists the known owner-blocked ones, which the backend gate allows.
+  lists the known owner-blocked ones with their allowed count (the strict gate), and
+  ``BLOCKED_STUB_REASONS`` names the owner item for each blocked line.
 """
 from __future__ import annotations
 
@@ -264,7 +265,7 @@ def _abstract_method_ranges(tree: ast.AST) -> set[int]:
 # (see each reason). The gate passes with these listed and fails on any other hit. Keyed by
 # (path, kind, text that must appear on the line), so a moved line still matches and a new stub does not.
 # Every entry names the exact owner item that unblocks it; tests check each entry still matches a real hit.
-BLOCKED_STUBS: dict[tuple[str, str, str], str] = {
+BLOCKED_STUB_REASONS: dict[tuple[str, str, str], str] = {
     ("backend/apps/payments/providers/alexbank_provider.py", "not-implemented", "raise AlexBankNotImplemented("):
         "BLOCKED on owner: Bank of Alexandria API documents (request/response, signing, 3-D Secure, webhook and "
         "settlement spec) placed in docs/payments/gateway/, plus merchant credentials in AWS Secrets Manager. "
@@ -277,27 +278,27 @@ BLOCKED_STUBS: dict[tuple[str, str, str], str] = {
 
 
 def _blocked_reason(hit: "Hit") -> str:
-    for (path, kind, needle), reason in BLOCKED_STUBS.items():
+    for (path, kind, needle), reason in BLOCKED_STUB_REASONS.items():
         if hit.path == path and hit.kind == kind and needle in hit.text:
             return reason
     return ""
 
 
 def blocked_stub_hits() -> list[tuple["Hit", str]]:
-    """Hits allowed by BLOCKED_STUBS, with their owner item."""
+    """Hits allowed by BLOCKED_STUB_REASONS, with their owner item."""
     return [(h, r) for h in _raw_backend_stubs() if (r := _blocked_reason(h))]
 
 
 def unused_blocked_stubs() -> list[tuple[str, str, str]]:
-    """BLOCKED_STUBS keys that no longer match any hit (stale entries must be removed)."""
+    """BLOCKED_STUB_REASONS keys that no longer match any hit (stale entries must be removed)."""
     raw = _raw_backend_stubs()
-    return [k for k in BLOCKED_STUBS
+    return [k for k in BLOCKED_STUB_REASONS
             if not any(h.path == k[0] and h.kind == k[1] and k[2] in h.text for h in raw)]
 
 
 def scan_backend_stubs() -> list[Hit]:
-    """Every stub on a production path that is NOT listed in BLOCKED_STUBS."""
-    return [h for h in _raw_backend_stubs() if not _blocked_reason(h)]
+    """Every stub on a production path, blocked ones included; the gate subtracts BLOCKED_STUBS counts."""
+    return _raw_backend_stubs()
 
 
 def _raw_backend_stubs() -> list[Hit]:
