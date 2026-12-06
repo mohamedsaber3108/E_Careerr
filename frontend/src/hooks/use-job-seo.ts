@@ -62,8 +62,10 @@ export function useJobDetailSeo(job: Job | null, isAr: boolean) {
     const url = jobPageUrl(origin, job.slug);
     const description = metaDescription(job);
     const title = `${job.title} at ${job.company_name}`;
+    // Structured data only for jobs with a verified employer apply link (same rule as lib/apply-url.ts).
+    const verified = job.apply_url_verified === true && !!job.direct_apply_url;
     const undo: Restore[] = [
-      jsonLd("job-jsonld", buildJobPostingJsonLd(job, origin)),
+      ...(verified ? [jsonLd("job-jsonld", buildJobPostingJsonLd(job, origin))] : []),
       link("canonical", url),
       link("alternate", url, "en"),
       link("alternate", url, "ar"),

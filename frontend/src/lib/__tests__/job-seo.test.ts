@@ -13,7 +13,7 @@ const job = (over: Record<string, unknown> = {}) =>
     company: { name: "Acme", slug: "acme", website: "https://acme.example" },
     location: "Cairo", location_type: "onsite", employment_type: "full_time",
     description: "Build APIs.\n\nWork with a small team.", posted_at: "2026-11-01T00:00:00Z", deadline: "2026-12-31",
-    source_url: BOARD, direct_apply_url: "https://acme.example/careers/7", can_apply_direct: true,
+    source_url: BOARD, direct_apply_url: "https://acme.example/careers/7", apply_url_verified: true, can_apply_direct: true,
     ...over,
   }) as unknown as Job;
 
