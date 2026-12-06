@@ -457,5 +457,53 @@
     "timelineEmpty": "No events found.",
     "timelineFailed": "Could not load the timeline.",
     "close": "Close"
+  },
+  "adminBlocklist": {
+    "title": "Blocked job sites",
+    "intro": "Apply links on these sites are never accepted: they are job aggregators, not the employer. A name ending in .* blocks every country version of that site.",
+    "search": "Search domains",
+    "category": "Category",
+    "filterCategory": "Filter by category",
+    "allCategories": "All categories",
+    "status": "Status",
+    "allStates": "All",
+    "active": "Blocked",
+    "inactive": "Switched off",
+    "domain": "Domain",
+    "note": "Note",
+    "lastChange": "Last change",
+    "wildcard": "all countries",
+    "empty": "No domains match.",
+    "page": "Page {{page}} of {{pages}}",
+    "previous": "Previous",
+    "next": "Next",
+    "addTitle": "Block a domain",
+    "domainHelp": "For example example.com, or example.* for every country version",
+    "noteLabel": "Note",
+    "reasonLabel": "Reason for the audit log",
+    "add": "Block domain",
+    "added": "Domain added.",
+    "deactivate": "Switch off",
+    "activate": "Switch on",
+    "deactivateTitle": "Stop blocking {{domain}}",
+    "activateTitle": "Block {{domain}} again",
+    "deactivateEffect": "Apply links on this site will be accepted again. The entry is kept and can be switched on again.",
+    "activateEffect": "Apply links on this site will be rejected again.",
+    "actions": { "add": "Added", "deactivate": "Switched off", "activate": "Switched on" },
+    "by": "by {{who}}",
+    "categories": {
+      "Job aggregator": "Job aggregator", "Regional aggregator": "Regional aggregator",
+      "Classifieds with job listings": "Classifieds with jobs", "Professional network": "Professional network",
+      "Social media": "Social media", "Other": "Other"
+    },
+    "errors": {
+      "ats_conflict": "Refused: this would block the employer job platform {{host}}, which would reject real employer links.",
+      "duplicate": "This domain is already blocked.",
+      "inactive_exists": "This domain is listed but switched off. Switch it on from the list instead.",
+      "bad_domain": "Enter a company domain such as example.com, or a brand such as example.*",
+      "bad_category": "Choose one of the categories.",
+      "reason_required": "A reason is required.",
+      "generic": "The change was refused."
+    }
   }
 }

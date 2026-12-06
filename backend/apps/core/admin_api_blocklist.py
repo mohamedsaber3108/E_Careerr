@@ -24,10 +24,43 @@ _ENTRY = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24}
 PAGE_SIZE = 100
 
 
-def _row(b) -> dict:
-    return {"uuid": str(b.uuid), "domain": b.domain, "reason": b.reason, "is_active": b.is_active,
-            "wildcard": b.domain.endswith(".*"), "added_by": getattr(b.added_by, "email", "") or "",
-            "created_at": b.created_at}
+CATEGORIES = ("Job aggregator", "Regional aggregator", "Classifieds with job listings", "Professional network",
+              "Social media")
+OTHER = "Other"
+
+
+def split_reason(reason: str) -> tuple[str, str]:
+    """(category, note) from the stored reason. New rows are "<category>: <note>"; older rows start with the
+    category ("Job aggregator (Master Resource Directive)"); anything else is "Other"."""
+    text = (reason or "").strip()
+    for cat in CATEGORIES:
+        if text.lower().startswith(cat.lower()):
+            rest = text[len(cat):].lstrip(" :-")
+            return cat, rest
+    return OTHER, text
+
+
+def _last_changes(domains: list[str]) -> dict:
+    """Newest blocklist audit row per domain: who changed it, when, why. One query for the whole page."""
+    from apps.core.models import AuditEvent
+
+    out: dict = {}
+    rows = (AuditEvent.objects.filter(action__startswith="blocklist.", target__in=[f"blocked_domain:{d}" for d in domains])
+            .order_by("-created_at").values("target", "action", "actor_email", "created_at", "reason"))
+    for r in rows:
+        out.setdefault(r["target"].removeprefix("blocked_domain:"), r)
+    return out
+
+
+def _row(b, last: dict | None = None) -> dict:
+    cat, note = split_reason(b.reason)
+    last = (last or {}).get(b.domain) or {}
+    return {"uuid": str(b.uuid), "domain": b.domain, "reason": b.reason, "category": cat, "note": note,
+            "is_active": b.is_active, "wildcard": b.domain.endswith(".*"),
+            "added_by": getattr(b.added_by, "email", "") or "", "created_at": b.created_at,
+            "last_action": (last.get("action") or "").removeprefix("blocklist."),
+            "last_by": last.get("actor_email") or "", "last_at": last.get("created_at"),
+            "last_reason": last.get("reason") or ""}
 
 
 def _ats_conflict(entry: str) -> str:
@@ -65,12 +98,28 @@ class BlockedDomainListCreateView(APIView):
         q = (request.query_params.get("q") or "").strip().lower()
         if q:
             qs = qs.filter(domain__icontains=q)
+        cat = (request.query_params.get("category") or "").strip()
+        if cat == OTHER:
+            for known in CATEGORIES:
+                qs = qs.exclude(reason__istartswith=known)
+        elif cat in CATEGORIES:
+            qs = qs.filter(reason__istartswith=cat)
+        state = request.query_params.get("active")
+        if state in ("0", "1"):
+            qs = qs.filter(is_active=state == "1")
         try:
             page = max(int(request.query_params.get("page", 1)), 1)
         except ValueError:
             page = 1
-        return _ok({"count": qs.count(), "page": page, "page_size": PAGE_SIZE,
-                    "results": [_row(b) for b in qs[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]]})
+        size = PAGE_SIZE
+        try:
+            size = min(max(int(request.query_params.get("page_size", PAGE_SIZE)), 1), PAGE_SIZE)
+        except ValueError:
+            pass
+        rows = list(qs[(page - 1) * size: page * size])
+        last = _last_changes([b.domain for b in rows])
+        return _ok({"count": qs.count(), "page": page, "page_size": size, "categories": [*CATEGORIES, OTHER],
+                    "results": [_row(b, last) for b in rows]})
 
     def post(self, request):
         from apps.verification.models import BlockedDomain, _normalize_host, clear_blocked_cache
@@ -79,6 +128,10 @@ class BlockedDomainListCreateView(APIView):
         reason = str(body.get("reason") or "").strip()
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        category, note = str(body.get("category") or "").strip(), str(body.get("note") or "").strip()
+        if category and category not in (*CATEGORIES, OTHER):
+            return _fail("Choose one of the listed categories.", "bad_category", status.HTTP_400_BAD_REQUEST, "category")
+        stored = f"{category}: {note or reason}" if category else reason
         raw = str(body.get("domain") or "").strip().lower()
         entry = _normalize_host(raw)
         if not _ENTRY.match(entry):
@@ -97,14 +150,14 @@ class BlockedDomainListCreateView(APIView):
                          status.HTTP_409_CONFLICT, "domain")
         try:
             with transaction.atomic():
-                b = BlockedDomain.objects.create(domain=entry, reason=reason[:1000], is_active=True,
+                b = BlockedDomain.objects.create(domain=entry, reason=stored[:1000], is_active=True,
                                                  added_by=request.user if request.user.is_authenticated else None)
                 record_strict(request=request, action="blocklist.add", target=f"blocked_domain:{entry}",
-                              status_code=201, reason=reason[:500], after={"domain": entry})
+                              status_code=201, reason=reason[:500], after={"domain": entry, "category": category or OTHER})
         except _AuditWriteFailed:
             return _audit_down()
         clear_blocked_cache()
-        return _ok(_row(b), status.HTTP_201_CREATED)
+        return _ok(_row(b, _last_changes([b.domain])), status.HTTP_201_CREATED)
 
 
 class _SetActive(APIView):
@@ -142,7 +195,7 @@ class _SetActive(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         clear_blocked_cache()
-        return _ok(_row(b))
+        return _ok(_row(b, _last_changes([b.domain])))
 
 
 class BlockedDomainDeactivateView(_SetActive):

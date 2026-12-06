@@ -457,5 +457,53 @@
     "timelineEmpty": "لا توجد أحداث.",
     "timelineFailed": "تعذّر تحميل الجدول الزمني.",
     "close": "إغلاق"
+  },
+  "adminBlocklist": {
+    "title": "مواقع وظائف محظورة",
+    "intro": "لا تُقبل روابط التقديم على هذه المواقع لأنها مواقع تجميع وظائف وليست جهة العمل. الاسم المنتهي بـ .* يحظر كل نسخ الموقع في الدول.",
+    "search": "بحث في النطاقات",
+    "category": "الفئة",
+    "filterCategory": "تصفية حسب الفئة",
+    "allCategories": "كل الفئات",
+    "status": "الحالة",
+    "allStates": "الكل",
+    "active": "محظور",
+    "inactive": "متوقف",
+    "domain": "النطاق",
+    "note": "ملاحظة",
+    "lastChange": "آخر تغيير",
+    "wildcard": "كل الدول",
+    "empty": "لا توجد نطاقات مطابقة.",
+    "page": "صفحة {{page}} من {{pages}}",
+    "previous": "السابق",
+    "next": "التالي",
+    "addTitle": "حظر نطاق",
+    "domainHelp": "مثل example.com أو example.* لكل نسخ الموقع في الدول",
+    "noteLabel": "ملاحظة",
+    "reasonLabel": "السبب لسجل التدقيق",
+    "add": "حظر النطاق",
+    "added": "تمت إضافة النطاق.",
+    "deactivate": "إيقاف الحظر",
+    "activate": "تشغيل الحظر",
+    "deactivateTitle": "إيقاف حظر {{domain}}",
+    "activateTitle": "إعادة حظر {{domain}}",
+    "deactivateEffect": "ستُقبل روابط التقديم على هذا الموقع مرة أخرى. يبقى السجل ويمكن تشغيل الحظر لاحقًا.",
+    "activateEffect": "سترفض روابط التقديم على هذا الموقع مرة أخرى.",
+    "actions": { "add": "أُضيف", "deactivate": "أُوقف", "activate": "شُغّل" },
+    "by": "بواسطة {{who}}",
+    "categories": {
+      "Job aggregator": "مجمّع وظائف", "Regional aggregator": "مجمّع وظائف إقليمي",
+      "Classifieds with job listings": "إعلانات مبوبة بها وظائف", "Professional network": "شبكة مهنية",
+      "Social media": "وسائل التواصل", "Other": "أخرى"
+    },
+    "errors": {
+      "ats_conflict": "تم الرفض: هذا سيحظر منصة التوظيف الخاصة بجهات العمل {{host}} وسيرفض روابط حقيقية.",
+      "duplicate": "هذا النطاق محظور بالفعل.",
+      "inactive_exists": "هذا النطاق مدرج لكنه متوقف. شغّله من القائمة بدل إضافته.",
+      "bad_domain": "أدخل نطاق شركة مثل example.com أو علامة مثل example.*",
+      "bad_category": "اختر إحدى الفئات.",
+      "reason_required": "السبب مطلوب.",
+      "generic": "رُفض التغيير."
+    }
   }
 }
