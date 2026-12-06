@@ -142,3 +142,49 @@ def test_connection(*, provider: str, model_id: str, api_key: str = "", base_url
                 "provider": provider, "error": scrub(type(e).__name__, (api_key,))}
     return {"ok": True, "latency_ms": int((time.time() - start) * 1000), "model": model_id,
             "provider": provider, "error": ""}
+
+
+def test_routes(task: str = "") -> list[dict]:
+    """Live check of every active route (or the one task): [{task, provider, model, ok, latency_ms, error, fallback}].
+
+    Text tasks make one tiny completion, embeddings make one real embedding (and check the vector size), voice
+    routes are listed as not testable because a check needs audio. The key never appears in a result.
+    """
+    from apps.intelligence.models import AIModelRoute
+
+    qs = AIModelRoute.objects.select_related("credential", "fallback_route__credential").filter(is_active=True)
+    if task:
+        qs = qs.filter(task=task)
+    out = []
+    for r in qs.order_by("task"):
+        cred = r.credential
+        row = {"route_id": r.pk, "task": r.task, "provider": cred.provider, "model": r.model_id,
+               "fallback": (r.fallback_route.model_id if r.fallback_route_id else "")}
+        if r.task in ("voice_stt", "voice_tts"):
+            out.append({**row, "ok": None, "latency_ms": 0, "error": "Needs audio, so it cannot be tested here."})
+            continue
+        if r.task == "embeddings":
+            from .embeddings import expected_dimensions
+
+            route = ResolvedRoute(provider=cred.provider, model_id=r.model_id, source="db", base_url=cred.base_url,
+                                  api_key=cred.api_key or "", task="embeddings", timeout_s=r.timeout_s, retries=0)
+            start = time.time()
+            try:
+                from . import embeddings as emb
+
+                if cred.provider == "bedrock":
+                    vectors, _ = emb._bedrock(route, ["ok"], "search_query")
+                elif cred.provider == "openai_compat":
+                    vectors, _ = emb._openai(route, ["ok"])
+                else:
+                    raise AIProviderError(f"Provider {cred.provider} cannot make embeddings here.")
+                dims = len(vectors[0])
+                err = "" if dims == expected_dimensions() else f"Vector size {dims}, the index stores {expected_dimensions()}."
+            except AIProviderError as e:
+                err = scrub(e, (cred.api_key or "",))
+            out.append({**row, "ok": not err, "latency_ms": int((time.time() - start) * 1000), "error": err})
+            continue
+        res = test_connection(provider=cred.provider, model_id=r.model_id, api_key=cred.api_key or "",
+                              base_url=cred.base_url, timeout_s=r.timeout_s)
+        out.append({**row, "ok": res["ok"], "latency_ms": res["latency_ms"], "error": res["error"]})
+    return out
