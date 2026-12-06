@@ -54,8 +54,8 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/ai-costs/", load: () => import("./modules/AiCenterModule"),
   },
   {
-    id: "system-health", labelEn: "System health", labelAr: "صحة النظام", permission: "system.health",
-    healthPath: "/admin-api/system-health/", load: () => import("./modules/SystemHealthModule"),
+    id: "system-health-legacy", labelEn: "System health (classic)", labelAr: "صحة النظام (العرض القديم)", permission: "system.health",
+    healthPath: "/admin-api/system-health/", load: () => import("./modules/LegacySystemHealthModule"),
   },
   {
     id: "scraping", labelEn: "Scraping", labelAr: "الجمع", permission: "sources.manage",
