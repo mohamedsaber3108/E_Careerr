@@ -11,6 +11,8 @@ class CompanySerializer(serializers.ModelSerializer):
         fields = [
             "id", "uuid", "name", "slug", "logo_url", "snippet",
             "about", "industry", "website", "is_active", "created_at",
+            # additive (company page): size and the admin verification badge
+            "size", "is_verified",
         ]
         read_only_fields = ["id", "uuid", "created_at"]
 

@@ -43,6 +43,8 @@ export default function OnboardingWizard() {
   const [index, setIndex] = useState(0);
   const [state, setState] = useState<WizardState | null>(null);
   const [off, setOff] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [parsing, setParsing] = useState(false);
@@ -67,10 +69,15 @@ export default function OnboardingWizard() {
       const s = await onboardingWizard.getState();
       if (!alive.current) return null;
       setState(s);
+      setLoadError(false);
       return s;
     } catch (e) {
+      if (!alive.current) return null;
       if (e instanceof ApiError && e.status === 403) setOff(true);
+      else setLoadError(true);
       return null;
+    } finally {
+      if (alive.current) setLoading(false);
     }
   }, []);
 
@@ -186,8 +193,30 @@ export default function OnboardingWizard() {
       <PageHeader title={t.title} subtitle={t.subtitle} />
       {off ? (
         <p role="status">{t.flagOff}</p>
+      ) : loading ? (
+        <p role="status" className="text-muted-foreground">{t.loading}</p>
+      ) : loadError ? (
+        <div className="mx-auto max-w-2xl space-y-3">
+          <p role="alert" className="text-destructive">{t.loadStateFailed}</p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setLoading(true);
+              void load().then((s) => {
+                if (!s) return;
+                setRole(s.goals.role);
+                setCountry(s.goals.country);
+                setSalary(s.goals.salary_min != null ? String(s.goals.salary_min) : "");
+                setRemote(s.goals.open_to_remote);
+                setPortfolio(s.goals.portfolio_url);
+              });
+            }}
+          >
+            {t.retry}
+          </Button>
+        </div>
       ) : (
-        <div className="mx-auto max-w-2xl space-y-6">
+        <div className="mx-auto w-full min-w-0 max-w-2xl space-y-6">
           <nav aria-label={fmt(t.stepOf, { n: index + 1, total: STEPS.length })}>
             <ol className="flex flex-wrap gap-2 text-caption">
               {labels.map((label, i) => (
@@ -223,7 +252,7 @@ export default function OnboardingWizard() {
               {busy && !parsing && <p role="status">{t.cvUploading}</p>}
               {parsing && <p role="status">{t.cvParsing}</p>}
               {!busy && cvStatus === "done" && <p role="status">{t.cvDone}</p>}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button onClick={() => void advance("cv_upload")} disabled={busy}>
                   {cvStatus === "done" ? t.next : t.cvSkip}
                 </Button>
@@ -246,7 +275,7 @@ export default function OnboardingWizard() {
                 <p>{t.skillsEmpty}</p>
               )}
               <p className="text-caption text-muted-foreground">{t.skillsHelp}</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setIndex(0)}>
                   {t.back}
                 </Button>
@@ -296,7 +325,7 @@ export default function OnboardingWizard() {
                   onChange={(e) => setPortfolio(e.target.value)}
                 />
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setIndex(1)} disabled={busy}>
                   {t.back}
                 </Button>
@@ -354,7 +383,7 @@ export default function OnboardingWizard() {
                     ) : (
                       <ul className="space-y-3">
                         {report.jobs.map((j) => (
-                          <li key={j.job_id} className="rounded-md border p-3">
+                          <li key={j.job_id} className="min-w-0 break-words rounded-md border p-3">
                             <Link to={`/app/jobs/${j.job_id}`} className="font-medium">
                               {j.job_title}
                             </Link>

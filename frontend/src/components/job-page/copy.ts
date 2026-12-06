@@ -21,3 +21,10 @@ export function listCopyFor(isAr: boolean): JobsListCopy {
 export function fill(text: string, values: Record<string, string | number>): string {
   return text.replace(/\{\{(\w+)\}\}/g, (_, k) => String(values[k] ?? ""));
 }
+
+/** Classic job detail page strings, under `jobDetail`. */
+export type JobDetailCopy = typeof en.jobDetail;
+
+export function detailCopyFor(isAr: boolean): JobDetailCopy {
+  return (isAr ? ar.jobDetail : en.jobDetail) as JobDetailCopy;
+}

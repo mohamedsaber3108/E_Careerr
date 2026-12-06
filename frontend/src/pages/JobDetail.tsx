@@ -1,4 +1,5 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/hooks/use-auth";
 import { useRef, useEffect, useState } from "react";
 import {
   MapPin, Clock, Bookmark, BookmarkCheck,
@@ -19,7 +20,9 @@ import { ReadingProgress, SectionReveal, JobCardMotion } from "@/components/moti
 import { fetchJobBySlug, fetchSimilarJobs, logApplyClick, submitApplication } from "@/services/jobs";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
-import { useJobStructuredData, usePageMeta, useBreadcrumbStructuredData } from "@/hooks/use-seo";
+import { usePageMeta, useBreadcrumbStructuredData } from "@/hooks/use-seo";
+import { useJobDetailSeo } from "@/hooks/use-job-seo";
+import { metaDescription } from "@/lib/job-seo";
 import { AskRashidCard } from "@/components/rashid/AskRashidButton";
 import { DirectApplyBadge, DirectApplyText } from "@/components/DirectApplyBadge";
 import DynamicFormFields, { validateDynamicFields } from "@/components/application/DynamicFormFields";
@@ -35,26 +38,27 @@ import { deadlineLabel } from "@/lib/job-dates";
 import { track } from "@/lib/track";
 import { formatDistanceToNow } from "date-fns";
 import type { Job } from "@/services/jobs";
+import { detailCopyFor } from "@/components/job-page/copy";
 
 /** O19-8.3: a submit error in the page language; known server codes get their own text. */
 function applyErrorText(err: unknown, isAr: boolean): string {
+  const t = detailCopyFor(isAr);
   const code = err instanceof ApiError ? (err.data as { errors?: { code?: string } } | undefined)?.errors?.code : undefined;
   const status = err instanceof ApiError ? err.status : 0;
   if (code === "on_platform_apply_not_offered") {
-    return isAr
-      ? "لا تقبل هذه الوظيفة الطلبات عبر E-Career. قدّم من صفحة صاحب العمل."
-      : "This job does not take applications on E-Career. Apply on the employer page.";
+    return t.applyNotOffered;
   }
   if (status === 401) {
-    return isAr ? "سجّل الدخول أولًا لتقديم الطلب." : "Please sign in to apply.";
+    return t.pleaseSignInTo;
   }
   if (status === 400 && err instanceof ApiError && /already applied/i.test(err.message)) {
-    return isAr ? "لقد قدّمت على هذه الوظيفة من قبل." : "You have already applied to this job.";
+    return t.youHaveAlreadyApplied;
   }
-  return isAr ? "تعذّر إرسال الطلب. حاول مرة أخرى." : "Failed to submit application. Please try again.";
+  return t.failedToSubmitApplication;
 }
 
 function JobHeader({ job, isAr, reduced, expired }: any) {
+  const t = detailCopyFor(isAr);
   const company = job.company;
   const locationClass = `location-${job.location_type}`;
   const checked = verifiedCheckedLabel(job, isAr);
@@ -68,6 +72,9 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
             layoutId={reduced ? undefined : `job-${job.id}-logo`}
             src={company?.logo_url || job.company_logo}
             alt={company?.name || job.company_name}
+            width={64}
+            height={64}
+            decoding="async"
             className="h-16 w-16 rounded-xl shadow-sm"
             loading="lazy"
             transition={{ type: "spring", stiffness: 300, damping: 26 }}
@@ -110,7 +117,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
         <Badge variant="outline" className="rounded-lg px-3 py-1">{job.industry}</Badge>
         {expired && (
           <Badge variant="destructive" className="rounded-lg px-3 py-1">
-            {isAr ? "ربما انتهت صلاحيته" : "May have expired"}
+            {t.mayHaveExpired}
           </Badge>
         )}
       </div>
@@ -119,27 +126,28 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
 }
 
 function OverviewGrid({ job, isAr }: any) {
+  const t = detailCopyFor(isAr);
   const items = [
     {
       icon: DollarSign,
-      label: isAr ? "الراتب" : "Salary",
+      label: t.salary,
       value:
         job.salary_display ||
         (job.salary_min && job.salary_max
           ? `${job.salary_min.toLocaleString()}–${job.salary_max.toLocaleString()} ${job.salary_currency ?? ""}`
-          : isAr ? "غير معلن" : "Not disclosed"),
+          : t.notDisclosed),
     },
-    { icon: Briefcase, label: isAr ? "الخبرة" : "Experience", value: job.experience_level },
-    { icon: MapPin, label: isAr ? "النوع" : "Type", value: job.location_type },
+    { icon: Briefcase, label: t.experience, value: job.experience_level },
+    { icon: MapPin, label: t.type, value: job.location_type },
     {
       icon: Calendar,
-      label: isAr ? "تاريخ النشر" : "Posted",
+      label: t.posted,
       value: job.posted_ago || formatDistanceToNow(new Date(job.posted_at), { addSuffix: true }),
     },
   ];
   // O19-8.4: show the deadline in the overview too (also on phones), in the page language.
   const deadline = deadlineLabel(job.deadline, isAr);
-  if (deadline) items.push({ icon: Clock, label: isAr ? "آخر موعد" : "Deadline", value: deadline });
+  if (deadline) items.push({ icon: Clock, label: t.deadline, value: deadline });
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -157,6 +165,7 @@ function OverviewGrid({ job, isAr }: any) {
 
 // Phase 1C: Legitimacy Warning Component
 function LegitimacyWarning({ job, isAr }: any) {
+  const t = detailCopyFor(isAr);
   if (!job.legitimacy_score || job.legitimacy_score >= 0.5) return null;
   
   return (
@@ -165,12 +174,10 @@ function LegitimacyWarning({ job, isAr }: any) {
         <AlertTriangle className="h-5 w-5 text-warning shrink-0 mt-0.5" />
         <div>
           <h4 className="text-body font-medium text-warning-foreground">
-            {isAr ? "تحذير" : "Warning"}
+            {t.warning}
           </h4>
           <p className="text-caption text-warning-foreground/80 mt-1">
-            {isAr 
-              ? "تم وضع علامة على هذه الوظيفة لوجود مشاكل محتملة. يرجى التحقق قبل التقديم."
-              : "This job has been flagged for potential issues. Please verify before applying."}
+            {t.legitimacyBody}
           </p>
           {job.legitimacy_flags?.length > 0 && (
             <ul className="mt-2 text-caption text-warning-foreground/80">
@@ -188,7 +195,8 @@ function LegitimacyWarning({ job, isAr }: any) {
   );
 }
 
-function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: any) {
+function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick, signedIn }: any) {
+  const t = detailCopyFor(isAr);
   const company = job.company;
   const source = job.source;
   const checked = verifiedCheckedLabel(job, isAr);
@@ -201,24 +209,24 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
           <DirectApplyText isVerified={linkMode.kind === "external"} onPlatform={linkMode.kind === "on_platform"} isAr={isAr} className="mb-2" />
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
-            href={mode.kind === "external" ? mode.href : ""}
+            href={mode.kind === "external" && signedIn ? mode.href : ""}
             canApplyDirect={job.can_apply_direct}
             review={{ slug: job.slug, uuid: job.uuid, title: job.title, assistedApply: job.assisted_apply }}
             onClick={mode.kind === "on_platform" || mode.kind === "external" ? onApplyClick : undefined}
             disabled={mode.kind === "expired" || mode.kind === "unverified"}
-            disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت صلاحية الإعلان" : "Listing Expired") : (isAr ? "لم نتحقق من رابط التقديم بعد" : "Apply link not verified yet")}
+            disabledLabel={mode.kind === "expired" ? (t.listingExpired) : (t.applyLinkNotVerified)}
             className="w-full"
           />
           <div className="flex gap-2">
             <Button variant="outline" className="flex-1 rounded-xl press-feedback" onClick={onToggleSave}>
               {saved ? <BookmarkCheck className="h-4 w-4 me-1.5 text-primary" /> : <Bookmark className="h-4 w-4 me-1.5" />}
-              {saved ? (isAr ? "تم الحفظ" : "Saved") : (isAr ? "حفظ" : "Save")}
+              {saved ? (t.saved) : (t.save)}
             </Button>
             <Button
               variant="outline"
               size="icon"
               className="rounded-xl press-feedback shrink-0"
-              aria-label={isAr ? "مشاركة" : "Share"}
+              aria-label={t.share}
             >
               <Share2 className="h-4 w-4" />
             </Button>
@@ -227,7 +235,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
           <div className="text-caption text-muted-foreground space-y-2">
             <p className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
-              {isAr ? "نُشرت" : "Posted"} {formatDistanceToNow(new Date(job.posted_at), { addSuffix: true })}
+              {t.posted2} {formatDistanceToNow(new Date(job.posted_at), { addSuffix: true })}
             </p>
             {job.deadline && (
               <p className="flex items-center gap-1.5">
@@ -238,7 +246,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
             {source && (
               <p className="flex items-center gap-1.5">
                 <Globe className="h-3.5 w-3.5" />
-                {isAr ? "المصدر:" : "Source:"} {source.name}
+                {t.source} {source.name}
               </p>
             )}
           </div>
@@ -249,7 +257,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
         <Card className="mt-4">
           <CardContent className="p-5">
             <div className="flex items-center gap-3 mb-3">
-              {company.logo_url && <img src={company.logo_url} alt={company.name} className="h-10 w-10 rounded-lg" />}
+              {company.logo_url && <img src={company.logo_url} alt={company.name} width={40} height={40} loading="lazy" decoding="async" className="h-10 w-10 rounded-lg" />}
               <div>
                 <h3 className="text-body font-medium">{company.name}</h3>
                 <p className="text-caption text-muted-foreground">{company.industry}</p>
@@ -259,7 +267,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick }: 
             <div className="flex gap-2 mt-3">
               <Button variant="outline" size="sm" className="flex-1 rounded-lg press-feedback text-caption" asChild>
                 <Link to={`/app/companies/${company.slug}`}>
-                  <Building2 className="h-3 w-3 me-1" /> {isAr ? "عرض الشركة" : "View Company"}
+                  <Building2 className="h-3 w-3 me-1" /> {t.viewCompany}
                 </Link>
               </Button>
               {company.website && (
@@ -282,31 +290,48 @@ export default function JobDetail() {
   const [job, setJob] = useState<Job | null>(null);
   const [similarJobs, setSimilarJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [showApplicationModal, setShowApplicationModal] = useState(false);
   const [applicationValues, setApplicationValues] = useState<Record<string, any>>({});
   const [applicationErrors, setApplicationErrors] = useState<Record<string, string>>({});
   const [submittingApplication, setSubmittingApplication] = useState(false);
   const [applicationResult, setApplicationResult] = useState<{ status: string; message: string } | null>(null);
   const { isSaved, save, remove } = useSavedJobs();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const routeLocation = useLocation();
+  /** Signed-out visitors go to sign-in and come back here; auth-only endpoints are never called for them. */
+  const requireSignIn = () => navigate("/login", { state: { from: `${routeLocation.pathname}${routeLocation.search}` } });
+  const toggleSave = (jobId: number | string, isSavedNow: boolean) => {
+    if (!user) return requireSignIn();
+    return isSavedNow ? remove(jobId) : save(Number(jobId));
+  };
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  const t = detailCopyFor(isAr);
   const reduced = useReducedMotion();
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
+    setLoadFailed(false);
     fetchJobBySlug(id, isAr ? "ar" : "en")
       .then((data) => {
         setJob(data);
         track("job_viewed", { job_id: String(data.id) });
         fetchSimilarJobs(id).then(setSimilarJobs).catch(() => {});
       })
-      .catch(() => setJob(null))
+      .catch((err: unknown) => {
+        setJob(null);
+        // 404 means the listing is gone; anything else is a failed request the user can retry.
+        setLoadFailed(!(err instanceof ApiError && err.status === 404));
+      })
       .finally(() => setLoading(false));
-  }, [id, isAr]);
+  }, [id, isAr, reloadKey]);
 
-  useJobStructuredData(job);
+  useJobDetailSeo(job, isAr);
   useBreadcrumbStructuredData(
     job
       ? [
@@ -317,15 +342,34 @@ export default function JobDetail() {
       : []
   );
   usePageMeta(
-    job ? `${job.title} at ${job.company_name}` : "Job not found",
-    job?.description?.substring(0, 155)
+    job ? `${job.title} at ${job.company_name}` : t.jobNotFound,
+    job ? metaDescription(job) : undefined
   );
 
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center py-20">
+        <div className="flex items-center justify-center py-20" role="status" aria-live="polite">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <span className="sr-only">{t.loading}</span>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!job && loadFailed) {
+    return (
+      <Layout>
+        <div className="container py-16 max-w-4xl flex flex-col items-center text-center" role="alert">
+          <h1 className="text-heading-3 mb-1">{t.loadErrorTitle}</h1>
+          <p className="text-body text-muted-foreground mb-4 max-w-sm">{t.loadErrorBody}</p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="rounded-xl border px-4 py-2 text-body hover:bg-surface-2"
+          >
+            {t.retry}
+          </button>
         </div>
       </Layout>
     );
@@ -337,9 +381,9 @@ export default function JobDetail() {
         <div className="container py-8 max-w-4xl">
           <EmptyState
             icon={Briefcase}
-            title={isAr ? "الوظيفة غير موجودة" : "Job not found"}
-            description={isAr ? "ربما تم إزالة هذا الإعلان" : "This listing may have been removed"}
-            actionLabel={isAr ? "تصفح الوظائف" : "Browse all jobs"}
+            title={t.jobNotFound}
+            description={t.thisListingMayHave}
+            actionLabel={t.browseAllJobs}
             actionHref="/app/jobs"
           />
         </div>
@@ -357,6 +401,7 @@ export default function JobDetail() {
   // on_platform opens the form here; external is a plain link to the verified
   // employer URL, and the click is only logged (the link itself opens it).
   const handleApplyClick = () => {
+    if (!user) return requireSignIn();
     track("apply_clicked", { job_id: String(job.id), mode: mode.kind });
     if (mode.kind === "on_platform") {
       setShowApplicationModal(true);
@@ -386,8 +431,8 @@ export default function JobDetail() {
       setApplicationResult({
         status: result.status,
         message: result.status === "rejected"
-          ? (isAr ? "أُرسل طلبك، لكنه لم يستوفِ شروط الفرز لدى صاحب العمل." : "Your application was submitted but did not meet the screening criteria.")
-          : (isAr ? "أُرسل طلبك إلى صاحب العمل بنجاح." : "Your application has been submitted successfully!"),
+          ? t.screenedOut
+          : (t.yourApplicationHasBeen),
       });
     } catch (err: unknown) {
       setApplicationErrors({ _form: applyErrorText(err, isAr) });
@@ -402,21 +447,21 @@ export default function JobDetail() {
       <div className="border-b bg-surface-1">
         <div className="container py-3 max-w-5xl">
           <nav className="hidden md:flex items-center gap-1.5 text-caption text-muted-foreground">
-            <Link to="/" className="hover:text-foreground transition-colors">{isAr ? "الرئيسية" : "Home"}</Link>
+            <Link to="/" className="hover:text-foreground transition-colors">{t.home}</Link>
             <span className="opacity-40">/</span>
-            <Link to="/app/jobs" className="hover:text-foreground transition-colors">{isAr ? "الوظائف" : "Jobs"}</Link>
+            <Link to="/app/jobs" className="hover:text-foreground transition-colors">{t.jobs}</Link>
             <span className="opacity-40">/</span>
             <span className="text-foreground truncate max-w-[300px]">{job.title}</span>
           </nav>
-          <BackButton fallback="/app/jobs" className="md:hidden" label={isAr ? "العودة للوظائف" : "Back to jobs"} />
+          <BackButton fallback="/app/jobs" className="md:hidden" label={t.backToJobs2} />
         </div>
       </div>
 
       <div ref={contentRef} className="container py-8 max-w-5xl">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-8">
+          <div className="min-w-0 break-words lg:col-span-2 space-y-8">
             <JobHeader job={job} isAr={isAr} reduced={reduced} expired={expired} />
-            <ApplyFollowUp slug={job.slug} isAr={isAr} />
+            {user && <ApplyFollowUp slug={job.slug} isAr={isAr} />}
             {job.new_job_page ? (
               <JobPageV2 job={job as any} isAr={isAr} verifiedLabel={verifiedCheckedLabel(job, isAr)} onQuickApply={() => setShowApplicationModal(true)} />
             ) : (
@@ -425,7 +470,7 @@ export default function JobDetail() {
             <Separator />
             <SectionReveal delay={0.05}>
               <section>
-                <h2 className="text-heading-3 mb-4">{isAr ? "الوصف" : "Description"}</h2>
+                <h2 className="text-heading-3 mb-4">{t.description2}</h2>
                 <p className="text-body leading-[1.8] text-foreground/80 whitespace-pre-line">{job.description}</p>
               </section>
             </SectionReveal>
@@ -436,7 +481,7 @@ export default function JobDetail() {
                 <Separator />
                 <SectionReveal delay={0.05}>
                   <section>
-                    <h2 className="text-heading-3 mb-4">{isAr ? "المهارات" : "Skills"}</h2>
+                    <h2 className="text-heading-3 mb-4">{t.skills}</h2>
                     <div className="flex flex-wrap gap-2">
                       {tags.map((tag) => (
                         <Badge key={tag.id} variant="secondary" className="rounded-lg px-3 py-1.5 text-body font-normal">
@@ -453,11 +498,11 @@ export default function JobDetail() {
                 <Separator />
                 <SectionReveal delay={0.08}>
                   <section>
-                    <h2 className="text-heading-3 mb-4">{isAr ? "وظائف مشابهة" : "Similar Jobs"}</h2>
+                    <h2 className="text-heading-3 mb-4">{t.similarJobs}</h2>
                     <div className="space-y-3">
                       {similarJobs.map((sJob, i) => (
                         <JobCardMotion key={sJob.id} index={i} staggerLimit={3}>
-                          <JobCard job={sJob} isSaved={isSaved(sJob.id)} onToggleSave={(jid) => (isSaved(jid) ? remove(jid) : save(Number(jid)))} />
+                          <JobCard job={sJob} isSaved={isSaved(sJob.id)} onToggleSave={(jid) => toggleSave(jid, isSaved(jid))} />
                         </JobCardMotion>
                       ))}
                     </div>
@@ -468,23 +513,33 @@ export default function JobDetail() {
           </div>
           <div className="space-y-4">
             <SidebarCard job={job} expired={expired} saved={saved} isAr={isAr}
-              onToggleSave={() => (saved ? remove(job.id) : save(job.id))}
+              onToggleSave={() => toggleSave(job.id, saved)}
               onApplyClick={handleApplyClick}
+              signedIn={!!user}
             />
 
             {/* Phase 5.1: Enhanced Match Score Card */}
             {/* v2 shows fit and tailoring in the main column instead */}
             {!job.new_job_page && (
               <>
-                <MatchScoreCard jobId={job.uuid} matchScore={job.match_score} isAr={isAr} />
+                {user && <MatchScoreCard jobId={job.uuid} matchScore={job.match_score} isAr={isAr} />}
 
                 {/* Phase 5.2: Resume Tailoring */}
-                <TailorResumePanel jobId={job.uuid} jobTitle={job.title} isAr={isAr} />
+                {user ? (
+                  <TailorResumePanel jobId={job.uuid} jobTitle={job.title} isAr={isAr} />
+                ) : (
+                  <Card>
+                    <CardContent className="p-5 space-y-3">
+                      <p className="text-caption text-muted-foreground">{t.tailorSignIn}</p>
+                      <Button variant="outline" className="w-full rounded-xl" onClick={requireSignIn}>{t.tailorSignInButton}</Button>
+                    </CardContent>
+                  </Card>
+                )}
               </>
             )}
 
             {/* Phase 5.3: Quick Apply */}
-            {(job as any).ats_platform && applyHref(job) && (
+            {user && (job as any).ats_platform && applyHref(job) && (
               <QuickApplyPanel
                 jobId={job.uuid}
                 jobTitle={job.title}
@@ -495,7 +550,7 @@ export default function JobDetail() {
             )}
 
             {/* Phase 5.5: Insider Connections */}
-            {job.company?.id && (
+            {user && job.company?.id && (
               <InsiderConnectionsCard
                 companyId={job.company.id}
                 companyName={job.company.name}
@@ -517,17 +572,18 @@ export default function JobDetail() {
       <div className="lg:hidden fixed bottom-0 inset-x-0 border-t bg-card/95 glass p-3 z-40">
         <div className="flex gap-2 max-w-lg mx-auto">
           <Button variant="outline" size="icon" className="shrink-0 h-11 w-11 rounded-xl press-feedback"
-            onClick={() => (saved ? remove(job.id) : save(job.id))}>
+            aria-label={saved ? t.saved : t.save}
+            onClick={() => toggleSave(job.id, saved)}>
             {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
           </Button>
           <div className="flex-1">
             <ApplyNowButton
-              href={mode.kind === "external" ? mode.href : ""}
+              href={mode.kind === "external" && user ? mode.href : ""}
               canApplyDirect={job.can_apply_direct}
             review={{ slug: job.slug, uuid: job.uuid, title: job.title, assistedApply: job.assisted_apply }}
               onClick={mode.kind === "on_platform" || mode.kind === "external" ? handleApplyClick : undefined}
               disabled={mode.kind === "expired" || mode.kind === "unverified"}
-              disabledLabel={mode.kind === "expired" ? (isAr ? "انتهت" : "Expired") : (isAr ? "لم يُتحقَّق بعد" : "Not verified yet")}
+              disabledLabel={mode.kind === "expired" ? (t.expired) : (t.notVerifiedYet)}
               size="compact"
               className="w-full"
             />
@@ -542,9 +598,10 @@ export default function JobDetail() {
           <div className="bg-card rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-card border-b p-4 flex items-center justify-between rounded-t-2xl">
               <h2 className="text-heading-3 font-semibold">
-                {isAr ? "تقديم طلب" : "Apply to"} {job.title}
+                {t.applyTo} {job.title}
               </h2>
               <button
+                aria-label={t.close}
                 onClick={() => {
                   setShowApplicationModal(false);
                   setApplicationResult(null);
@@ -573,7 +630,7 @@ export default function JobDetail() {
                     }}
                     className="rounded-xl"
                   >
-                    {isAr ? "إغلاق" : "Close"}
+                    {t.close}
                   </Button>
                 </div>
               ) : (
@@ -603,22 +660,10 @@ export default function JobDetail() {
                       application, not only inside the global Privacy Policy
                       (continuation pass, closes a real disclosure gap). */}
                   <p className="text-caption text-muted-foreground">
-                    {isAr ? (
-                      <>
-                        بتقديمك لهذا الطلب، تُشارَك بياناتك مع صاحب العمل لهذه الوظيفة فقط. راجع{" "}
-                        <a href="/legal/candidate-privacy" target="_blank" rel="noopener noreferrer" className="link-underline text-primary">
-                          إشعار خصوصية المتقدمين
-                        </a>.
-                      </>
-                    ) : (
-                      <>
-                        By submitting this application, your data is shared with this job's employer
-                        only. See our{" "}
-                        <a href="/legal/candidate-privacy" target="_blank" rel="noopener noreferrer" className="link-underline text-primary">
-                          Candidate Privacy Notice
-                        </a>.
-                      </>
-                    )}
+                    {t.privacyBefore}{" "}
+                    <a href="/legal/candidate-privacy" target="_blank" rel="noopener noreferrer" className="link-underline text-primary">
+                      {t.privacyLink}
+                    </a>.
                   </p>
 
                   <div className="flex gap-3 pt-2">
@@ -627,7 +672,7 @@ export default function JobDetail() {
                       className="flex-1 rounded-xl"
                       onClick={() => setShowApplicationModal(false)}
                     >
-                      {isAr ? "إلغاء" : "Cancel"}
+                      {t.cancel}
                     </Button>
                     <Button
                       className="flex-1 rounded-xl"
@@ -637,7 +682,7 @@ export default function JobDetail() {
                       {submittingApplication ? (
                         <Loader2 className="h-4 w-4 animate-spin me-2" />
                       ) : null}
-                      {isAr ? "إرسال الطلب" : "Submit Application"}
+                      {t.submitApplication}
                     </Button>
                   </div>
                 </div>

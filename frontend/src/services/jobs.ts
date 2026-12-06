@@ -1,6 +1,9 @@
 import { apiRequest } from "./client";
+import type { UpgradeInfo } from "@/components/UpgradePrompt";
 
 export interface Company {
+  size?: string;
+  is_verified?: boolean;
   id: number;
   uuid: string;
   name: string;
@@ -159,6 +162,12 @@ export interface FetchJobsParams {
   seniority?: string;
   employment_type?: string;
   company?: string;
+  /** ISO country code; the server matches English and Arabic names and main cities. */
+  country?: string;
+  /** Days since posted (1, 7, 30). */
+  posted_within?: number;
+  /** Only jobs that pass the Apply gate (Job.can_apply_direct) on the server. */
+  direct_only?: boolean;
   page?: number;
   page_size?: number;
   ordering?: string;
@@ -309,4 +318,35 @@ export interface PendingApplyClick {
 export async function fetchPendingApplyClicks(): Promise<PendingApplyClick[]> {
   const res = await apiRequest<PendingApplyClick[] | { data?: PendingApplyClick[] }>("/jobs/apply-clicks/pending/");
   return Array.isArray(res) ? res : res?.data ?? [];
+}
+
+/**
+ * Product rule 4: today's explained picks (GET /analytics/daily-picks/, apps/analytics/daily_picks.py).
+ * While the daily_picks switch is off the server answers 403 feature_disabled. `entitled` is false when the plan lacks it,
+ * and `upgrade` then carries the same body other gated features answer with 402.
+ */
+export interface DailyPick {
+  job_id: string;
+  slug: string;
+  title: string;
+  company: string;
+  location: string;
+  day: string;
+  score: number;
+  reasons: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  /** Always true: the server picks only jobs with a verified, open employer link. */
+  can_apply_direct: boolean;
+}
+
+export interface DailyPicks {
+  profile_ready: boolean;
+  entitled: boolean;
+  upgrade: UpgradeInfo | null;
+  picks: DailyPick[];
+}
+
+export async function fetchDailyPicks(): Promise<DailyPicks> {
+  return apiRequest<DailyPicks>("/analytics/daily-picks/");
 }

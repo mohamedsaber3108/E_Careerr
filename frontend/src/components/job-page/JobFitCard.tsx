@@ -63,12 +63,12 @@ export function JobFitCard({ jobUuid, isAr, signedIn, matchScore, fitSkills }: P
   });
   const score = data?.overall_score ?? matchScore;
   return (
-    <Card aria-labelledby="job-fit-title">
+    <Card role="region" aria-labelledby="job-fit-title">
       <CardContent className="p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="job-fit-title" className="text-heading-3">{t.fitTitle}</h2>
           {typeof score === "number" && (
-            <span className="text-2xl font-bold" aria-label={`${Math.round(score)}%`}>{Math.round(score)}%</span>
+            <span className="text-2xl font-bold">{Math.round(score)}%</span>
           )}
         </div>
         {!signedIn && <p className="text-caption text-muted-foreground">{t.fitSignIn}</p>}
