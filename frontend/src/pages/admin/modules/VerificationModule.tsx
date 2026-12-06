@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/services/client";
+import { useIsAr } from "./common";
 
 export default function VerificationTab() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -17,6 +18,7 @@ export default function VerificationTab() {
   const [overrideReason, setOverrideReason] = useState("");
   const [overriding, setOverriding] = useState(false);
   const { toast } = useToast();
+  const isAr = useIsAr();
 
   const handleSearch = async () => {
     if (searchTerm.length < 2) return;
@@ -52,12 +54,12 @@ export default function VerificationTab() {
         method: "PATCH",
         body: { trust_score: Number(overrideScore), reason: overrideReason },
       });
-      toast({ title: "Override applied successfully" });
+      toast({ title: isAr ? "تم تطبيق التعديل بنجاح" : "Override applied successfully" });
       loadVerification(selectedJobUuid);
       setOverrideScore("");
       setOverrideReason("");
     } catch {
-      toast({ title: "Override failed", variant: "destructive" });
+      toast({ title: isAr ? "فشل التعديل" : "Override failed", variant: "destructive" });
     } finally {
       setOverriding(false);
     }
@@ -67,21 +69,21 @@ export default function VerificationTab() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <ShieldCheck className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Verification Center</h2>
+        <h2 className="text-heading-3">{isAr ? "مركز التحقق" : "Verification Center"}</h2>
       </div>
 
       <Card><CardContent className="p-5 space-y-4">
-        <h3 className="text-body font-medium">Search Jobs for Verification</h3>
+        <h3 className="text-body font-medium">{isAr ? "البحث عن وظائف للتحقق" : "Search Jobs for Verification"}</h3>
         <div className="flex gap-2 max-w-lg">
           <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search job titles..."
+            placeholder={isAr ? "ابحث في عناوين الوظائف..." : "Search job titles..."}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
             className="rounded-xl"
           />
           <Button onClick={handleSearch} disabled={searching || searchTerm.length < 2}>
-            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
+            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : isAr ? "بحث" : "Search"}
           </Button>
         </div>
         {jobResults.length > 0 && (
@@ -92,7 +94,7 @@ export default function VerificationTab() {
                   <p className="text-caption font-medium">{job.label}</p>
                   <p className="text-[10px] text-muted-foreground">{job.detail}</p>
                 </div>
-                <Button variant="outline" size="sm">Check Verification</Button>
+                <Button variant="outline" size="sm">{isAr ? "فحص التحقق" : "Check Verification"}</Button>
               </div>
             ))}
           </div>
@@ -104,11 +106,11 @@ export default function VerificationTab() {
       )}
       {verification && !verLoading && (
         <Card><CardContent className="p-5 space-y-4">
-          <h3 className="text-body font-medium">Verification Details</h3>
+          <h3 className="text-body font-medium">{isAr ? "تفاصيل التحقق" : "Verification Details"}</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             {verification.trust_score != null && (
               <div>
-                <p className="text-[10px] text-muted-foreground">Trust Score</p>
+                <p className="text-[10px] text-muted-foreground">{isAr ? "درجة الثقة" : "Trust Score"}</p>
                 <p className="text-heading-2 mt-1">{verification.trust_score}</p>
               </div>
             )}
@@ -121,23 +123,23 @@ export default function VerificationTab() {
           </div>
 
           <div className="border-t pt-4 space-y-3">
-            <h4 className="text-caption font-medium">Override Trust Score</h4>
+            <h4 className="text-caption font-medium">{isAr ? "تعديل درجة الثقة" : "Override Trust Score"}</h4>
             <div className="flex gap-2 max-w-lg">
               <Input
                 type="number"
                 value={overrideScore}
                 onChange={(e) => setOverrideScore(e.target.value)}
-                placeholder="New score (0-100)"
+                placeholder={isAr ? "الدرجة الجديدة (0-100)" : "New score (0-100)"}
                 className="rounded-xl w-40"
               />
               <Input
                 value={overrideReason}
                 onChange={(e) => setOverrideReason(e.target.value)}
-                placeholder="Reason for override"
+                placeholder={isAr ? "سبب التعديل" : "Reason for override"}
                 className="rounded-xl flex-1"
               />
               <Button onClick={handleOverride} disabled={overriding || !overrideScore || !overrideReason}>
-                {overriding ? <Loader2 className="h-4 w-4 animate-spin" /> : "Override"}
+                {overriding ? <Loader2 className="h-4 w-4 animate-spin" /> : isAr ? "تعديل" : "Override"}
               </Button>
             </div>
           </div>

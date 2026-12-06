@@ -5,12 +5,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/services/client";
+import { useIsAr } from "./common";
 
 export default function AdminSearchTab() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const isAr = useIsAr();
 
   const handleSearch = async () => {
     if (query.length < 2) return;
@@ -30,18 +32,18 @@ export default function AdminSearchTab() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Search className="h-5 w-5 text-primary" />
-        <h2 className="text-heading-3">Global Search</h2>
+        <h2 className="text-heading-3">{isAr ? "البحث الشامل" : "Global Search"}</h2>
       </div>
       <div className="flex gap-2 max-w-lg">
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search users, companies, jobs..."
+          placeholder={isAr ? "ابحث في المستخدمين والشركات والوظائف..." : "Search users, companies, jobs..."}
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
           className="rounded-xl"
         />
         <Button onClick={handleSearch} disabled={loading || query.length < 2}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : isAr ? "بحث" : "Search"}
         </Button>
       </div>
       {searched && (
@@ -63,7 +65,7 @@ export default function AdminSearchTab() {
             ))}
           </div>
         ) : (
-          <p className="text-muted-foreground">No results found for &quot;{query}&quot;</p>
+          <p className="text-muted-foreground">{isAr ? `لا توجد نتائج لـ «${query}»` : `No results found for "${query}"`}</p>
         )
       )}
     </div>
