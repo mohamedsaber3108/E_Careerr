@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from apps.core import go_live_rules
+
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_DIR.parent
 INVENTORY_PATH = REPO_ROOT / "docs" / "go-live" / "feature_inventory.json"
@@ -124,29 +126,46 @@ def owner_of_list(inv: dict, kind: str, value: str) -> str | None:
     return None
 
 
-def unmapped_api_routes(inv: dict) -> list[str]:
-    return [r for r in live_api_routes() if map_value(inv, "api", r) is None]
+# The mapping itself lives in go_live_rules.py (one file). The inventory argument is kept for callers but the
+# rules decide: the registry test and the go_live_inventory command therefore always agree.
 
 
-def unmapped_frontend_routes(inv: dict) -> list[str]:
-    return [r for r in frontend_routes() if map_value(inv, "frontend", r) is None]
+def unmapped_api_routes(inv: dict | None = None) -> list[str]:
+    return [r for r in live_api_routes() if go_live_rules.map_surface("api", r) is None]
 
 
-def unmapped_beat_tasks(inv: dict) -> list[str]:
-    return [t for t in beat_tasks() if owner_of_list(inv, "beat", t) is None]
+def unmapped_frontend_routes(inv: dict | None = None) -> list[str]:
+    return [r for r in frontend_routes() if go_live_rules.map_surface("frontend", r) is None]
 
 
-def unmapped_notification_types(inv: dict) -> list[str]:
-    return [t for t in notification_types() if owner_of_list(inv, "notifications", t) is None]
+def unmapped_beat_tasks(inv: dict | None = None) -> list[str]:
+    return [t for t in beat_tasks() if go_live_rules.map_surface("beat", t) is None]
 
 
-def unmapped_ai_tasks(inv: dict) -> list[str]:
-    infra = set(inv.get("ai_tasks_infra", []))
-    return [t for t in ai_task_names() if t not in infra and owner_of_list(inv, "ai_tasks", t) is None]
+def unmapped_notification_types(inv: dict | None = None) -> list[str]:
+    return [t for t in notification_types() if go_live_rules.map_surface("notifications", t) is None]
 
 
-def unmapped_extension_files(inv: dict) -> list[str]:
-    return [f for f in extension_files() if owner_of_list(inv, "extension", f) is None]
+def unmapped_ai_tasks(inv: dict | None = None) -> list[str]:
+    infra = set(go_live_rules.INFRA_AI_TASKS)
+    return [t for t in ai_task_names() if t not in infra and go_live_rules.map_surface("ai_tasks", t) is None]
+
+
+def unmapped_extension_files(inv: dict | None = None) -> list[str]:
+    return [f for f in extension_files() if go_live_rules.map_surface("extension", f) is None]
+
+
+def unmapped_all() -> dict[str, list[str]]:
+    """Every live surface no rule covers, by kind. Empty dict when the gate is green."""
+    gaps = {
+        "api": unmapped_api_routes(),
+        "frontend": unmapped_frontend_routes(),
+        "beat": unmapped_beat_tasks(),
+        "notifications": unmapped_notification_types(),
+        "ai_tasks": unmapped_ai_tasks(),
+        "extension": unmapped_extension_files(),
+    }
+    return {k: v for k, v in gaps.items() if v}
 
 
 # ---------------------------------------------------------------- catalogue

@@ -35,17 +35,53 @@ def test_inventory_has_no_dead_references(inv):
 
 
 def test_every_surface_maps_to_a_catalogue_feature(inv):
-    gaps = {
-        "api_routes": go_live.unmapped_api_routes(inv),
-        "frontend_routes": go_live.unmapped_frontend_routes(inv),
-        "beat_tasks": go_live.unmapped_beat_tasks(inv),
-        "notification_types": go_live.unmapped_notification_types(inv),
-        "ai_tasks": go_live.unmapped_ai_tasks(inv),
-        "extension_files": go_live.unmapped_extension_files(inv),
-        "inventory_features_missing_from_catalogue": go_live.inventory_not_in_catalogue(inv, go_live.catalogue_keys()),
-    }
+    """Strict. Same mapping as `manage.py go_live_inventory --check` (apps/core/go_live_rules.py)."""
+    gaps = go_live.unmapped_all()
+    gaps["inventory_features_missing_from_catalogue"] = go_live.inventory_not_in_catalogue(inv, go_live.catalogue_keys())
     gaps = {k: v for k, v in gaps.items() if v}
-    assert not gaps, gaps
+    assert not gaps, f"{gaps}\nAdd a rule in backend/apps/core/go_live_rules.py, then run: python manage.py go_live_inventory --write"
+
+
+def test_inventory_file_is_generated_from_the_rules(inv):
+    from apps.core.management.commands.go_live_inventory import build_inventory, render
+
+    new, unknown = build_inventory(inv)
+    assert not unknown, unknown
+    assert render(new) == go_live.INVENTORY_PATH.read_text(encoding="utf-8"), "run go_live_inventory --write"
+
+
+def test_command_check_passes_on_a_green_tree():
+    from django.core.management import call_command
+
+    call_command("go_live_inventory", "--check")
+
+
+def test_command_check_fails_and_lists_an_unmapped_surface(monkeypatch):
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    real = go_live.beat_tasks()
+    monkeypatch.setattr(go_live, "beat_tasks", lambda: real + ["apps.new.tasks.brand_new"])
+    monkeypatch.setattr(go_live, "live_api_routes", lambda: ["api/v1/brand-new/thing/"])
+    with pytest.raises(CommandError) as exc:
+        call_command("go_live_inventory", "--check")
+    msg = str(exc.value)
+    assert "UNMAPPED beat" in msg and "UNMAPPED api" in msg
+
+
+def test_registry_test_and_command_use_the_same_mapping(monkeypatch):
+    monkeypatch.setattr(go_live, "live_api_routes", lambda: ["api/v1/brand-new/thing/"])
+    assert go_live.unmapped_all()["api"] == ["api/v1/brand-new/thing/"]
+    from apps.core import go_live_rules
+
+    monkeypatch.setattr(go_live_rules, "RULES", {**go_live_rules.RULES, "api": go_live_rules.RULES["api"] + [("api/v1/brand-new/", "job_search")]})
+    assert "api" not in go_live.unmapped_all()
+
+
+def test_every_rule_key_exists_in_the_inventory(inv):
+    from apps.core import go_live_rules
+
+    assert go_live_rules.rule_keys() <= {e["key"] for e in go_live.all_entries(inv)}
 
 
 @pytest.mark.django_db
