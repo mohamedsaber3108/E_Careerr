@@ -78,6 +78,7 @@ Data migrations already create: the `FeatureFlag` rows for the switches code rea
 Run each once on a new box. The order matters: packages before the pricing catalogue (the catalogue links to the packages and legacy plans that exist).
 
 ```
+python manage.py seed_core
 python manage.py seed_role_templates
 python manage.py seed_legal
 python manage.py seed_packages
@@ -89,7 +90,7 @@ python manage.py seed_approved_ats
 python manage.py seed_beat_schedule
 ```
 
-Do not run on staging or production: `seed_data` (demo accounts and jobs; `--reset` deletes data), `seed_jobs` (fake jobs; `--clear` deletes), `seed_core` (see the table).
+Do not run on staging or production: `seed_data` (demo accounts and jobs; `--reset` deletes data), `seed_jobs` (fake jobs; `--clear` deletes).
 
 ## 6. Start services and first super admin with MFA
 
@@ -140,7 +141,7 @@ systemctl is-active usam daphne-usam celery-usam celery-beat-usam
 | `seed_learning_resources` | yes | yes (get_or_create) | yes | |
 | `seed_approved_ats` | yes | yes (get_or_create) | yes | `--dry-run` shows what would be created. |
 | `seed_beat_schedule` | yes (no new rows) | no: it rewrites task, schedule and enabled of the three rows it owns (`scrape-all-sources`, `verify-apply-urls`, `expire-old-jobs`) | yes if nobody changed those three in the admin | Redundant with `config/celery.py`: beat copies that static schedule into the database at start. Pass `--disable` to create them switched off. |
-| `seed_core` | no, and it does not run | no: `update_or_create` would reset `is_enabled` on its flags | no | Imports `core.models`, which does not resolve, so it fails with ModuleNotFoundError. Its flag keys are not read by any code. Needs an owner decision: fix or remove. |
+| `seed_core` | yes | yes (get_or_create for flags; rules are looked up by name and never changed) | yes | Fixed: it used a wrong import path and `update_or_create`. Six of its eight flag keys (`ai_interview_voice`, `search_semantic`, `ai_career_brain`, `employer_ai_ranking`, `github_integration`, `rule_engine`) are read by no code; the other two (`notification_center`, `portfolio_analysis`) are read with default ON, which matches the seeded value. Removing the command is an owner decision. Covered by `apps/core/tests_seed_core.py`. |
 | `seed_data` | no | no | **never** | Demo data. `--reset` deletes jobs, companies, sources, tags, all feature flags and non-superuser users. |
 | `seed_jobs` | no (creates new jobs each run) | n/a | **never** | Fake jobs. `--clear` deletes seeded jobs. |
 

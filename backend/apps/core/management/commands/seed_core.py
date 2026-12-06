@@ -5,8 +5,8 @@ Management command to seed core data (feature flags and rules).
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core.models import FeatureFlag, Rule
-from core.seed_data import get_feature_flags, get_rules
+from apps.core.models import FeatureFlag, Rule
+from apps.core.seed_data import get_feature_flags, get_rules
 
 
 class Command(BaseCommand):
@@ -55,16 +55,17 @@ class Command(BaseCommand):
         updated_count = 0
         
         for flag_data in feature_flags:
-            flag, created = FeatureFlag.objects.update_or_create(
+            # get_or_create: an existing row (an admin may have switched it) is never touched.
+            flag, created = FeatureFlag.objects.get_or_create(
                 key=flag_data['key'],
-                defaults=flag_data
+                defaults={k: v for k, v in flag_data.items() if k != 'key'},
             )
             if created:
                 created_count += 1
                 self.stdout.write(f'  Created: {flag.label}')
             else:
                 updated_count += 1
-                self.stdout.write(f'  Updated: {flag.label}')
+                self.stdout.write(f'  Exists, left as is: {flag.label}')
         
         self.stdout.write(
             self.style.SUCCESS(
@@ -81,16 +82,14 @@ class Command(BaseCommand):
         updated_count = 0
         
         for rule_data in rules:
-            rule, created = Rule.objects.update_or_create(
-                name=rule_data['name'],
-                defaults=rule_data
-            )
-            if created:
-                created_count += 1
-                self.stdout.write(f'  Created: {rule.name}')
-            else:
+            # Rule.name is not unique, so look it up first rather than risk a MultipleObjectsReturned.
+            if Rule.objects.filter(name=rule_data['name']).exists():
                 updated_count += 1
-                self.stdout.write(f'  Updated: {rule.name}')
+                self.stdout.write(f"  Exists, left as is: {rule_data['name']}")
+            else:
+                Rule.objects.create(**rule_data)
+                created_count += 1
+                self.stdout.write(f"  Created: {rule_data['name']}")
         
         self.stdout.write(
             self.style.SUCCESS(

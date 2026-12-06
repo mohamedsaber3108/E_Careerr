@@ -21,9 +21,10 @@ from apps.core.tests_flag_seeds import WANTED  # the seeded-switch table: every 
 pytestmark = [pytest.mark.slow]
 
 # Production seeds in dependency order. Names only: see docs/SETUP_FRESH.md for what each does and if it is safe to re-run.
-# Left out on purpose: seed_data and seed_jobs (demo data, have a delete option), seed_core (imports "core.models",
-# which does not resolve, so it fails with ModuleNotFoundError; its flag keys are also not read by any code).
+# Left out on purpose: seed_data and seed_jobs (demo data, have a delete option).
+# seed_core only adds missing rows; most of its flag keys are read by no code (see docs/SETUP_FRESH.md).
 SEED_ORDER = [
+    ("seed_core", {}),
     ("seed_role_templates", {}),
     ("seed_legal", {}),
     ("seed_packages", {}),
