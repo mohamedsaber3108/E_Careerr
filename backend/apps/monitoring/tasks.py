@@ -51,6 +51,16 @@ def run_synthetic_checks():
     return summary
 
 
+@shared_task(name='apps.monitoring.tasks.send_security_summary')
+def send_security_summary():
+    """One digest of the security detection rules (spec 09 task 5). Off by default."""
+    if not getattr(settings, 'MONITORING_SECURITY_SUMMARY_ENABLED', False):
+        return {'skipped': True}
+    from . import security_summary
+
+    return security_summary.run_summary()
+
+
 @shared_task(name='apps.monitoring.tasks.sample_direct_links')
 def sample_direct_links():
     """Daily GET sample of verified direct apply URLs; alert below threshold."""
