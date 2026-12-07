@@ -77,6 +77,9 @@ def _execute_activate(req) -> dict:
     if model == "referral":
         PricingSetting.objects.update_or_create(key="referral_program", defaults={"value_json": req.payload["value"]})
         return {"model": model}
+    if model == "coupon_batch":
+        n = Coupon.objects.filter(batch=req.payload["batch"]).update(active=True)
+        return {"model": model, "batch": req.payload["batch"], "switched_on": n}
     uuid = req.payload["uuid"]
     if model == "coupon":
         Coupon.objects.filter(uuid=uuid).update(active=True)
@@ -88,6 +91,20 @@ def _execute_activate(req) -> dict:
 approvals.register(approvals.ApprovalAction(
     key="pricing.promotion_activate", request_permission=PERM, approve_permission=PERM,
     execute=_execute_activate, risk="high"))
+
+
+def _execute_referral_reward(req) -> dict:
+    """Runs on the second person's approval. A referral rewarded meanwhile is not rewarded again."""
+    try:
+        status_, ref = promotions.manual_reward_referral(req.payload["referral"], approved=True)
+    except promotions.PromotionError as e:
+        return {"referral": req.payload["referral"], "not_rewarded": e.reason}
+    return {"referral": str(ref.pk), "status": status_}
+
+
+approvals.register(approvals.ApprovalAction(
+    key="pricing.referral_reward", request_permission=PERM, approve_permission=PERM,
+    execute=_execute_referral_reward, risk="high"))
 
 
 def _request_activation(request, model: str, obj, code: str, reason: str):

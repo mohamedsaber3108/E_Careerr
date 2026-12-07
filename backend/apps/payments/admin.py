@@ -11,6 +11,7 @@ Feature, PlanFeature and Grant are registered by the entitlements task, not here
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -317,17 +318,17 @@ class CouponAdmin(ModelAdmin):
     list_display = ("code", "discount_text", "state", "uses", "max_redemptions", "start_at", "expires_at")
     list_filter = ("active", ("discount_type", ChoicesDropdownFilter), "first_purchase_only", "stackable",
                    ("expires_at", RangeDateFilter))
-    search_fields = ("code",)
+    search_fields = ("code", "batch")
     filter_horizontal = ("packages",)
-    actions = ["deactivate_coupons", "request_activation_coupons"]
-    readonly_fields = ("times_redeemed", "used_now", "final_price_preview")
+    actions = ["deactivate_coupons", "request_activation_coupons", "generate_codes_from"]
+    readonly_fields = ("times_redeemed", "used_now", "final_price_preview", "batch")
     ordering = ("-created_at",)
 
     def get_fieldsets(self, request, obj=None):
         return [(_("Coupon"), {"fields": ("code", "discount_type", "value", "active")}),
                 (_("Rules"), {"fields": ("start_at", "expires_at", "max_redemptions", "per_user_limit", "min_amount",
                                          "first_purchase_only", "stackable", "audience", "packages")}),
-                (_("Use"), {"fields": ("times_redeemed", "used_now")}),
+                (_("Use"), {"fields": ("times_redeemed", "used_now", "batch")}),
                 (_("Final price preview"), {"fields": ("final_price_preview",)})]
 
     @display(description=_("Discount"))
@@ -377,6 +378,15 @@ class CouponAdmin(ModelAdmin):
             return
         n = queryset.update(active=False)
         messages.success(request, _("%(n)s coupon(s) switched off.") % {"n": n})
+
+    @admin.action(description=_("Generate a batch of codes from this coupon (select one)"))
+    def generate_codes_from(self, request, queryset):
+        if _deny(request, "pricing.manage"):
+            return None
+        if queryset.count() != 1:
+            messages.error(request, _("Select exactly one template coupon."))
+            return None
+        return redirect(f"{reverse('admin:payments_coupon_generate')}?template={queryset.first().uuid}")
 
     @admin.action(description=_("Ask to switch on selected coupons (second approver)"))
     def request_activation_coupons(self, request, queryset):
@@ -744,11 +754,20 @@ class ReferralAdmin(ModelAdmin):
     search_fields = ("referrer__email", "referee__email")
     list_select_related = ("referrer", "referee", "qualifying_order")
     raw_id_fields = ("referrer", "referee", "qualifying_order")
-    actions = ["reject_referrals"]
+    actions = ["reject_referrals", "reward_referral"]
 
     @display(description=_("Status"), label=_labels("pending", "rewarded", "rejected"))
     def status_badge(self, obj):
         return obj.status
+
+    @admin.action(description=_("Reward a missed referral (select one)"))
+    def reward_referral(self, request, queryset):
+        if _deny(request, "pricing.manage"):
+            return None
+        if queryset.count() != 1:
+            messages.error(request, _("Select exactly one referral."))
+            return None
+        return redirect(reverse("admin:payments_referral_reward", args=[queryset.first().pk]))
 
     @admin.action(description=_("Reject selected pending referrals (abuse)"))
     def reject_referrals(self, request, queryset):
@@ -986,3 +1005,4 @@ _register_core_subscriptions()
 
 # Plan x feature matrix and grants pages.
 from . import admin_matrix  # noqa: E402,F401
+from . import admin_coupons  # noqa: E402,F401
