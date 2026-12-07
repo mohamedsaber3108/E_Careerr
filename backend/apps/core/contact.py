@@ -2,7 +2,7 @@
 
 Anyone can send a message from the Contact page. The endpoint
 - validates every field (lengths, e-mail, a fixed topic list, no line breaks in short fields),
-- is throttled per IP (5 per hour),
+- is throttled per trusted client IP (5 per hour) and per sender address hash (3 per hour),
 - ignores bots that fill the hidden `website` field (answers 200 and sends nothing),
 - sends the message to the support mailbox through Django's configured e-mail backend, with the sender as Reply-To,
 - raises a staff notification (category `users`) that holds the message, so it is never lost when e-mail is down,
@@ -21,7 +21,7 @@ from django.core.mail import EmailMessage
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.core import audit
@@ -41,8 +41,25 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 class ContactThrottle(AnonRateThrottle):
+    """5 per hour per client IP. `get_ident` reads the trusted client address: with REST_FRAMEWORK NUM_PROXIES set
+    (production settings, one proxy) it takes the address the proxy appended, not whatever the caller put in
+    X-Forwarded-For, so a new header value per request does not get a new bucket."""
+
     scope = "contact"
     rate = "5/hour"
+
+
+class ContactSenderThrottle(SimpleRateThrottle):
+    """3 per hour per sender e-mail address (hash), whatever the IP, so one address cannot be flooded from many IPs."""
+
+    scope = "contact_sender"
+    rate = "3/hour"
+
+    def get_cache_key(self, request, view):
+        email = request.data.get("email") if hasattr(request.data, "get") else None
+        if not isinstance(email, str) or not email.strip():
+            return None  # the serializer rejects it; nothing to key on
+        return self.cache_format % {"scope": self.scope, "ident": sender_hash(email)}
 
 
 class ContactSerializer(serializers.Serializer):
@@ -88,7 +105,7 @@ def support_recipient() -> str:
 class ContactView(APIView):
     permission_classes = [AllowAny]
     authentication_classes: list = []
-    throttle_classes = [ContactThrottle]
+    throttle_classes = [ContactThrottle, ContactSenderThrottle]
 
     def post(self, request):
         ser = ContactSerializer(data=request.data)

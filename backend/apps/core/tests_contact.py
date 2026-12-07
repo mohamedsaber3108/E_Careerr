@@ -67,8 +67,24 @@ def test_the_honeypot_looks_successful_but_sends_nothing():
 
 
 def test_it_is_throttled_per_client():
-    codes = [post().status_code for _ in range(7)]
+    codes = [post({**GOOD, "email": f"p{i}@example.test"}).status_code for i in range(7)]
     assert codes[:5] == [202] * 5 and codes[5:] == [429, 429]
+
+
+def test_a_spoofed_forwarded_for_header_does_not_get_a_new_bucket(settings):
+    # production sets NUM_PROXIES = 1: only the address the one proxy appended counts.
+    settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "NUM_PROXIES": 1}
+    codes = [post({**GOOD, "email": f"s{i}@example.test"},
+                  HTTP_X_FORWARDED_FOR=f"10.9.9.{i}, 203.0.113.7").status_code for i in range(7)]
+    assert codes[:5] == [202] * 5 and codes[5:] == [429, 429]
+
+
+def test_one_sender_address_is_throttled_across_many_ips():
+    codes = [post(HTTP_X_FORWARDED_FOR=f"198.51.100.{i}", REMOTE_ADDR=f"198.51.100.{i}").status_code for i in range(5)]
+    assert codes[:3] == [202] * 3 and codes[3:] == [429, 429]
+    # the sender is matched case-insensitively
+    assert post({**GOOD, "email": "MONA@example.test"}, REMOTE_ADDR="198.51.100.99").status_code == 429
+    assert post({**GOOD, "email": "other@example.test"}, REMOTE_ADDR="198.51.100.99").status_code == 202
 
 
 def test_a_mail_failure_still_reaches_staff(monkeypatch):
