@@ -96,7 +96,10 @@
     "cancel": "Cancel",
     "submitApplication": "Submit Application",
     "tailorSignIn": "Sign in to tailor your CV for this job.",
-    "tailorSignInButton": "Sign in to tailor your CV"
+    "tailorSignInButton": "Sign in to tailor your CV",
+    "posted2": "Posted",
+    "backToJobs2": "Back to jobs",
+    "description2": "Description"
   },
   "profile": {
     "title": "My Profile",
@@ -396,7 +399,7 @@
     "lead": "Lead",
     "jobsFoundOne": "1 job found",
     "jobsFoundMany": "{{count}} jobs found",
-    "sortBy": "Sort by",
+    "sortBy": "Sort jobs",
     "sortLatest": "Latest",
     "sortSalaryHigh": "Salary (High)",
     "sortSalaryLow": "Salary (Low)",
@@ -412,7 +415,6 @@
     "groupsLoading": "Finding jobs picked for you...",
     "groupsError": "We could not load your picked jobs.",
     "groupsRetry": "Try again",
-    "sortBy": "Sort jobs",
     "country": "Country",
     "allCountries": "All countries",
     "EG": "Egypt",
@@ -698,7 +700,8 @@
     "empty": "No picks today. Check back tomorrow, or add skills to your profile.",
     "match": "{{score}}% match",
     "upgrade": "Daily picks are part of a paid plan.",
-    "seePlans": "See plans"
+    "seePlans": "See plans",
+    "apply": "View job"
   },
   "companyPage": {
     "notFoundTitle": "Company not found",

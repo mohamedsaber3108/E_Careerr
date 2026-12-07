@@ -96,7 +96,10 @@
     "cancel": "Cancel",
     "submitApplication": "Submit Application",
     "tailorSignIn": "Sign in to tailor your CV for this job.",
-    "tailorSignInButton": "Sign in to tailor your CV"
+    "tailorSignInButton": "Sign in to tailor your CV",
+    "postedAgo": "Posted",
+    "backToJobsLabel": "Back to jobs",
+    "descriptionTitle": "Description"
   },
   "profile": {
     "title": "My Profile",
@@ -1307,7 +1310,8 @@
     "match": "{{score}}% match",
     "apply": "View job",
     "upgrade": "Daily picks are part of a paid plan.",
-    "seePlans": "See plans"
+    "seePlans": "See plans",
+    "loading": "Loading today's picks"
   },
   "companyPage": {
     "notFoundTitle": "Company not found",
@@ -1476,7 +1480,8 @@
     "startTitle": "Start here: upload your CV",
     "startBody": "We read your CV to find your skills, match you to jobs and tailor your applications.",
     "startCta": "Upload CV",
-    "startWizard": "Set up in 4 steps"
+    "startWizard": "Set up in 4 steps",
+    "loading": "Loading"
   },
   "roleGuard": {
     "employerOnly": "That page is for employer accounts. We took you to your dashboard.",
@@ -1497,6 +1502,7 @@
     "stagesLabel": "Applicants by stage",
     "noJobsTitle": "Post your first job",
     "noJobsBody": "Published jobs get a verified apply link and appear to matching candidates.",
-    "postFirst": "Post your first job"
+    "postFirst": "Post your first job",
+    "verifyNoteLabel": "Verification details (optional)"
   }
 }
