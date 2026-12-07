@@ -26,7 +26,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.rashid.brain import knowledge
 from apps.rashid.models import KnowledgeCollection, KnowledgeDocument
@@ -34,6 +34,7 @@ from apps.rashid.models import KnowledgeCollection, KnowledgeDocument
 FLAG_KEY = "rashid_kb_builder"
 KINDS = ("skills_taxonomy", "salary_data", "company_facts", "platform_help")
 RETIRED = "retired"
+SAMPLE_LIMIT = 50  # records per collection for a build started from an HTTP request; a full build is a task or command
 LEGAL_EXCERPT_CHARS = 1500
 ESTIMATE_EN = "Estimate based on job postings; actual pay varies."
 ESTIMATE_AR = "تقدير مبني على إعلانات الوظائف، والراتب الفعلي قد يختلف."
@@ -71,6 +72,13 @@ def _hash(card: Card) -> str:
 def _lines(*pairs) -> str:
     """'Label: value' lines for the values that exist. Empty values are left out, never filled in."""
     return "\n".join(f"{k}: {v}" for k, v in pairs if v not in (None, "", []))
+
+
+def _money(currency: str, value, with_currency: bool = True) -> str:
+    """'EGP 30,000', or '' when the value is missing (a null percentile never aborts a build)."""
+    if value is None:
+        return ""
+    return f"{currency} {value:,.0f}" if with_currency else f"{value:,.0f}"
 
 
 def _abs_url(url: str) -> str:
@@ -114,20 +122,20 @@ def salary_cards(limit: int | None = None):
         level = r.get_experience_level_display()
         as_of = r.data_last_updated.date() if r.data_last_updated else None
         ref = f"MarketRate {r.uuid} ({r.sample_size} postings)"
+        p25, p50, p75, p90 = (_money(r.currency, v) for v in
+                              (r.percentile_25, r.percentile_50, r.percentile_75, r.percentile_90))
+        p25_75 = f"{p25} to {_money(r.currency, r.percentile_75, False)}" if p25 and p75 else ""
+        ar_range = f"{p25} - {_money(r.currency, r.percentile_75, False)}" if p25 and p75 else ""
         en = (f"{ESTIMATE_EN}\n" + _lines(
             ("Role", r.role), ("Location", r.location), ("Experience", level),
-            ("Median (estimate)", f"{r.currency} {r.percentile_50:,.0f}"),
-            ("25th to 75th percentile (estimate)", f"{r.currency} {r.percentile_25:,.0f} to {r.percentile_75:,.0f}"),
-            ("90th percentile (estimate)", f"{r.currency} {r.percentile_90:,.0f}"),
-            ("Based on", f"{r.sample_size} job postings"),
+            ("Median (estimate)", p50), ("25th to 75th percentile (estimate)", p25_75),
+            ("90th percentile (estimate)", p90), ("Based on", f"{r.sample_size} job postings"),
         ))
         yield Card(f"market_rate:{r.uuid}", "en", f"Salary estimate: {r.role}, {r.location}, {r.experience_level}",
                    en, ref, "", as_of)
         ar = (f"{ESTIMATE_AR}\n" + _lines(
             ("الوظيفة", r.role), ("المكان", r.location), ("الخبرة", level),
-            ("الوسيط (تقدير)", f"{r.currency} {r.percentile_50:,.0f}"),
-            ("من المئين 25 إلى 75 (تقدير)", f"{r.currency} {r.percentile_25:,.0f} - {r.percentile_75:,.0f}"),
-            ("المئين 90 (تقدير)", f"{r.currency} {r.percentile_90:,.0f}"),
+            ("الوسيط (تقدير)", p50), ("من المئين 25 إلى 75 (تقدير)", ar_range), ("المئين 90 (تقدير)", p90),
             ("عدد الإعلانات", r.sample_size),
         ))
         yield Card(f"market_rate:{r.uuid}", "ar", f"تقدير راتب: {r.role}، {r.location}", ar, ref, "", as_of)
@@ -261,7 +269,11 @@ def build(kinds=None, *, user=None, limit: int | None = None) -> dict:
                     res.skipped["empty"] = res.skipped.get("empty", 0) + 1
                     continue
                 seen.add((card.source_key, card.language))
-                _upsert(col, card, user, res)
+                try:
+                    with transaction.atomic():  # a savepoint: a concurrent build's unique-constraint clash skips one card
+                        _upsert(col, card, user, res)
+                except IntegrityError:
+                    res.skipped["conflict"] = res.skipped.get("conflict", 0) + 1
             if not limit:  # a partial run must not retire what it did not look at
                 stale = KnowledgeDocument.objects.filter(collection=col).exclude(source_key="")
                 for doc in stale:
