@@ -1,0 +1,51 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+    {% if intro %}<p class="text-sm text-base-600 dark:text-base-300">{{ intro }}</p>{% endif %}
+
+    {% if overall %}
+        <div class="flex items-center gap-3">
+            <span class="font-semibold">{% translate "Overall" %}:</span> {{ overall }}
+            {% for label, value in facts %}<span class="text-sm ms-4">{{ label }}: <strong>{{ value }}</strong></span>{% endfor %}
+        </div>
+    {% endif %}
+
+    {% if approval_rows is not None and filters %}{% include "admin/core/ops_approvals_block.html" %}{% endif %}
+    {% if notification_rows is not None and filters %}{% include "admin/core/ops_notifications_block.html" %}{% endif %}
+
+    {% for section in sections %}
+        {% component "unfold/components/card.html" with title=section.title %}
+            {% if section.table.rows %}
+                {% component "unfold/components/table.html" with table=section.table card_included=1 striped=1 %}{% endcomponent %}
+            {% else %}
+                <p class="text-sm text-base-500">{{ section.empty|default:_("Nothing to show.") }}</p>
+            {% endif %}
+            {% if section.extra %}
+                <div class="mt-4">
+                    {% component "unfold/components/table.html" with table=section.extra card_included=1 striped=1 %}{% endcomponent %}
+                </div>
+            {% endif %}
+        {% endcomponent %}
+    {% endfor %}
+
+    {% for item in page_forms %}
+        {% component "unfold/components/card.html" with title=item.title %}
+            <form method="post" class="flex flex-col" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="{{ item.key }}">
+                {% if item.form.non_field_errors %}{% include "unfold/helpers/form_errors.html" with errors=item.form.non_field_errors %}{% endif %}
+                {% for field in item.form %}
+                    {% include "unfold/helpers/field.html" with field=field %}
+                {% endfor %}
+                <div class="mt-2">
+                    {% component "unfold/components/button.html" with submit=1 variant="primary" %}{% translate "Save" %}{% endcomponent %}
+                </div>
+            </form>
+        {% endcomponent %}
+    {% endfor %}
+</div>
+{% endblock %}
