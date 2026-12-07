@@ -12,6 +12,7 @@ reused here, not copied. Stop all flips the global `scraping` switch that every 
 from __future__ import annotations
 
 import logging
+import uuid
 from urllib.parse import urlsplit
 
 from croniter import croniter
@@ -1109,14 +1110,25 @@ class SourceFromUrlView(APIView):
             source_slug = _unique_slug(ser.validated_data["name"])
         from apps.scraper.models import SourceProposal
 
-        proposal = (SourceProposal.objects.filter(uuid=str(body["proposal"])).first()
-                    if body.get("proposal") else None)
+        proposal = None
+        if body.get("proposal"):
+            try:
+                proposal_uuid = uuid.UUID(str(body["proposal"]))
+            except ValueError:
+                return _fail("Not a valid proposal id.", "bad_proposal", status.HTTP_400_BAD_REQUEST, "proposal")
+            proposal = SourceProposal.objects.filter(uuid=proposal_uuid).first()
         if proposal is not None and proposal.status != "open":
             return _fail("This proposal was already handled.", "already_handled", status.HTTP_409_CONFLICT)
+        # The robots.txt request is a network call: it runs before the transaction, never inside it.
+        class _Probe:  # check_robots only needs .url and writable robots fields
+            url = source_url
+
+        robots_allowed = compliance.check_robots(_Probe(), save=False)
         try:
             with transaction.atomic():
-                s = Source.objects.create(slug=source_slug, type="scraper", is_active=False, **ser.validated_data)
-                compliance.check_robots(s)
+                s = Source.objects.create(slug=source_slug, type="scraper", is_active=False,
+                                          robots_allowed=robots_allowed, robots_checked_at=timezone.now(),
+                                          **ser.validated_data)
                 record_strict(request=request, action="sources.create_from_url", target=f"source:{s.uuid}",
                               status_code=201, reason=reason[:500],
                               after={"name": s.name, "url": s.url, "ats_platform": platform, "from": url})
