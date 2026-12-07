@@ -1806,7 +1806,7 @@ msgstr "هذه الصفحة متوقفة أو يفشل فحص صحتها. حاو
 
 #: apps/intelligence/admin.py:189 apps/intelligence/templates/admin/intelligence/ai_config.html:32
 msgid "OK"
-msgstr "سليم"
+msgstr "جيد"
 
 #: apps/intelligence/admin.py:189 apps/intelligence/templates/admin/intelligence/ai_config.html:19
 #: apps/intelligence/templates/admin/intelligence/ai_config.html:29
@@ -6322,15 +6322,15 @@ msgstr "الحد اليومي بالدولار"
 
 #: apps/core/admin_catalogue_ids.py:520
 msgid "Daily pick"
-msgstr "الحد اليومي للرموز"
+msgstr "الاختيار اليومي"
 
 #: apps/core/admin_catalogue_ids.py:521
 msgid "Daily picks"
-msgstr "الاختيار اليومي"
+msgstr "الاختيارات اليومية"
 
 #: apps/core/admin_catalogue_ids.py:522
 msgid "Daily token limit"
-msgstr "الاختيارات اليومية"
+msgstr "الحد اليومي للرموز"
 
 #: apps/core/admin_catalogue_ids.py:524 apps/core/templates/admin/core/export_job.html:13
 msgid "Data"
@@ -8310,7 +8310,7 @@ msgstr "الوظائف التي اجتاز رابط تقديمها بوابة ا
 
 #: apps/core/admin_catalogue_ids.py:1058
 msgid "Junior"
-msgstr "مبتدئ متقدم"
+msgstr "مبتدئ"
 
 #: apps/core/admin_catalogue_ids.py:1059
 msgid "Junior (0-2 years)"
@@ -9427,7 +9427,7 @@ msgstr "المهن"
 
 #: apps/core/admin_catalogue_ids.py:1351
 msgid "Ok"
-msgstr "سليم"
+msgstr "جيد"
 
 #: apps/core/admin_catalogue_ids.py:1352
 msgid "On activation, current subscribers keep the price they signed up at. Off: they move to this version."
@@ -14050,15 +14050,15 @@ msgstr "الحد اليومي بالدولار"
 
 #: apps/core/admin_catalogue_ids.py:2582
 msgid "daily pick"
-msgstr "الحد اليومي للرموز"
+msgstr "الاختيار اليومي"
 
 #: apps/core/admin_catalogue_ids.py:2583
 msgid "daily picks"
-msgstr "الاختيار اليومي"
+msgstr "الاختيارات اليومية"
 
 #: apps/core/admin_catalogue_ids.py:2584
 msgid "daily token limit"
-msgstr "الاختيارات اليومية"
+msgstr "الحد اليومي للرموز"
 
 #: apps/core/admin_catalogue_ids.py:2585
 msgid "dashboards"
@@ -15682,7 +15682,7 @@ msgstr "مهنة"
 
 #: apps/core/admin_catalogue_ids.py:2993
 msgid "ok"
-msgstr "سليم"
+msgstr "جيد"
 
 #: apps/core/admin_catalogue_ids.py:2994
 msgid "onboarding complete"
@@ -18708,3 +18708,15 @@ msgstr "إدارة USAM Jobs"
 #: config/settings/base.py:464
 msgid "USAM Jobs"
 msgstr "USAM Jobs"
+
+#: config/admin_dashboard.py:157
+msgid "Development"
+msgstr "بيئة التطوير"
+
+#: config/admin_dashboard.py:158
+msgid "Staging"
+msgstr "بيئة التجربة"
+
+#: config/admin_dashboard.py:159
+msgid "Production"
+msgstr "بيئة الإنتاج"
