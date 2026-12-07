@@ -7,8 +7,8 @@
  */
 export const SITE_ORIGIN = "https://jobs.usamif.com";
 export const SITE_NAME = "USAM Jobs";
-export const OG_IMAGE = `${SITE_ORIGIN}/og-image.png`;
-export const LOGO_URL = `${SITE_ORIGIN}/logo-usam.png`;
+export const OG_IMAGE = `${SITE_ORIGIN}/og-image-v2.png`;
+export const LOGO_URL = `${SITE_ORIGIN}/icons/icon-512.png?v=2`;
 
 export type SeoLang = "en" | "ar";
 export interface PageSeo {
