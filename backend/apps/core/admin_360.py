@@ -628,6 +628,6 @@ def saved_view_delete(request, view_uuid):
 
 register_admin_view("user-360/<int:user_id>/", user_360_view, name="user_360", permission="users.view")
 register_admin_view("company-360/<int:company_id>/", company_360_view, name="company_360", permission="employers.view")
-register_admin_view("saved-views/save/", saved_view_save, name="saved_view_save", permission="django_admin.access")
+register_admin_view("saved-views/save/", saved_view_save, name="saved_view_save", permission="*")
 register_admin_view("saved-views/<uuid:view_uuid>/delete/", saved_view_delete, name="saved_view_delete",
-                    permission="django_admin.access")
+                    permission="*")

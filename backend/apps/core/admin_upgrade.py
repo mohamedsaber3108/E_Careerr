@@ -342,18 +342,24 @@ class UpgradeMixin:
     def get_export_resource_class(self):  # older import-export API
         return self.get_export_resource_classes()[0]
 
+    # Governed export (spec 01 req 8): reason, preview count, step-up, async masked watermarked job,
+    # expiring link, approval above the threshold, audit (apps/core/admin_exports.py).
     def export_action(self, request, *args, **kwargs):
-        if request.method == "POST":
-            from apps.core import admin_stepup
+        from apps.core.admin_exports import governed_export
 
-            gate = admin_stepup.require(request, "bulk_export")
-            if gate is not None:
-                return gate
-        response = super().export_action(request, *args, **kwargs)
-        if request.method == "POST" and getattr(response, "status_code", 0) == 200 and \
-                response.get("Content-Disposition", ""):
-            self._audit(request, "admin.export", self.model._meta.label, reason="export from list")
-        return response
+        return governed_export(request, self)
+
+    def export_admin_action(self, request, queryset):
+        from apps.core.admin_exports import governed_export
+
+        return governed_export(request, self, queryset=queryset)
+
+    # Saved views dropdown on every list (S12-b, apps/core/admin_360.saved_views_context).
+    def changelist_view(self, request, extra_context=None):
+        from apps.core.admin_360 import saved_views_context
+
+        extra_context = {**(extra_context or {}), **saved_views_context(request, self.model)}
+        return super().changelist_view(request, extra_context)
 
     # secrets never shown
     def _hidden(self) -> set[str]:
@@ -516,7 +522,12 @@ def _guarded(view, permission):
 
     @wraps(view)
     def inner(request, *args, **kwargs):
-        if not _role_ok(request, permission):
+        if permission == "*":  # any staff user holding at least one admin permission
+            from apps.core.rbac import user_permissions
+
+            if not (request.user.is_staff and user_permissions(request.user)):
+                raise PermissionDenied
+        elif not _role_ok(request, permission):
             raise PermissionDenied
         return view(request, *args, **kwargs)
 

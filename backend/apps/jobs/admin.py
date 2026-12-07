@@ -72,7 +72,14 @@ class CompanyAdmin(ModelAdmin):
     """
     Enhanced Company admin with unfold styling.
     """
-    list_display = ["name", "industry", "is_active", "is_verified", "job_count", "created_at"]
+    list_display = ["name", "industry", "is_active", "is_verified", "job_count", "created_at", "company_360"]
+
+    @admin.display(description="360")
+    def company_360(self, obj):
+        from django.urls import reverse
+        from django.utils.html import format_html
+
+        return format_html("<a href=\"{}\">360</a>", reverse("admin:company_360", args=[obj.pk]))
     list_filter = ["industry", "is_active", "is_verified"]
     search_fields = ["name", "slug", "website", "domain"]
     ordering = ["name"]

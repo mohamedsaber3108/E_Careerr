@@ -72,11 +72,18 @@ class UserAdmin(ModelAdmin, BaseUserAdmin):
     inlines = [AdminNoteInline]
     readonly_fields = [
         "uuid", "created_at", "updated_at", "last_login", "deleted_at", "admin_roles_display", "mfa_badge",
+ "user_360",
     ]
+
+    @admin.display(description="360")
+    def user_360(self, obj):
+        from apps.core.admin_360 import link_for_user
+
+        return link_for_user(obj.pk) if obj.pk else ""
 
     fieldsets = (
         (_("Identity"), {
-            "fields": ("uuid", "email", "first_name", "last_name", "avatar")
+            "fields": ("uuid", "user_360", "email", "first_name", "last_name", "avatar")
         }),
         (_("Role & Status"), {
             "fields": ("role", "status", "is_active", "is_staff", "is_superuser", "admin_roles_display")

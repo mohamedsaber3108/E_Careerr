@@ -547,3 +547,4 @@ class PortfolioAnalysisAdmin(admin.ModelAdmin):
 # Admin pages from other modules (CMS, shell: bell, approvals, AI drawer, step-up, security, go-live).
 from . import admin_cms  # noqa: E402,F401
 from . import admin_shell  # noqa: E402,F401
+from . import admin_360, admin_exports  # noqa: E402,F401
