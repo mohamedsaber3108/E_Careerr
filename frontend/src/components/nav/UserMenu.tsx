@@ -78,7 +78,7 @@ export default function UserMenu({ user, isEmployer, isAr, reduced, items, signO
         ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={signOut} className="text-destructive cursor-pointer">
-          <LogOut className="h-3.5 w-3.5 me-2" />
+          <LogOut className="h-3.5 w-3.5 me-2 rtl:-scale-x-100" />
           {isAr ? "تسجيل الخروج" : "Sign out"}
         </DropdownMenuItem>
       </DropdownMenuContent>

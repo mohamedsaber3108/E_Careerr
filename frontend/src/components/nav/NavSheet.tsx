@@ -16,7 +16,7 @@ export default function NavSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={side} className="w-72 overflow-y-auto">
-        <SheetTitle className="sr-only">Navigation</SheetTitle>
+        <SheetTitle className="sr-only">{side === "left" ? "التنقل" : "Navigation"}</SheetTitle>  {/* left = Arabic */}
         {children}
       </SheetContent>
     </Sheet>
