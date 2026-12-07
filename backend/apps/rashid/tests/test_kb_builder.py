@@ -216,3 +216,86 @@ def test_command_and_admin_action_respect_the_switch_and_are_audited():
     rows = [d for col in listing.get("/api/v1/rashid/admin/knowledge/").json()["data"]["collections"]
             for d in col["documents"] if d["built"]]
     assert rows and rows[0]["source_key"].startswith("company:") and rows[0]["retired"] is False
+
+
+def _admin_client():
+    admin = User.objects.create_user(email="kb-build2@example.test", password=None, role="admin", is_superuser=True)
+    c = APIClient()
+    c.force_authenticate(admin)
+    return c
+
+
+@pytest.mark.django_db
+def test_the_endpoint_builds_only_a_sample_and_a_full_build_is_queued_as_a_task(monkeypatch):
+    from unittest.mock import patch
+
+    _flag(kb_builder.FLAG_KEY, True)
+    _company("Eps", True)
+    _company("Zeta", True)
+    monkeypatch.setattr(kb_builder, "SAMPLE_LIMIT", 1)
+    c = _admin_client()
+    url = "/api/v1/rashid/admin/knowledge/build/"
+    r = c.post(url, {"kinds": ["company_facts"], "reason": "sample"}, format="json")
+    assert r.status_code == 200 and r.json()["data"]["result"]["company_facts"]["created"] == 1
+    assert _docs("company_facts").exclude(source_key="").count() == 1
+    with patch("apps.rashid.tasks.build_knowledge_base.delay") as delay:
+        r = c.post(url, {"kinds": ["company_facts"], "reason": "all", "full": True}, format="json")
+    assert r.status_code == 200 and r.json()["data"]["result"] == {"queued": ["company_facts"]}
+    assert delay.called and _docs("company_facts").exclude(source_key="").count() == 1  # nothing built in the request
+
+
+@pytest.mark.django_db
+def test_the_task_builds_everything_when_the_switch_is_on_and_does_nothing_when_off():
+    from apps.rashid.tasks import build_knowledge_base
+
+    _company("Eta", True)
+    _company("Theta", True)
+    assert build_knowledge_base(["company_facts"]) == {"skipped": "feature_disabled"}
+    _flag(kb_builder.FLAG_KEY, True)
+    assert build_knowledge_base(["company_facts"], "nightly")["company_facts"]["created"] == 2
+    assert AuditEvent.objects.filter(action="rashid.kb.build").count() == 1
+
+
+@pytest.mark.django_db
+def test_a_concurrent_build_clash_skips_the_card_instead_of_a_500(monkeypatch):
+    from django.db import IntegrityError
+
+    _company("Iota", True)
+
+    def clash(*a, **k):
+        raise IntegrityError("duplicate key")
+
+    monkeypatch.setattr(knowledge, "create_document", clash)
+    out = kb_builder.build(["company_facts"])["company_facts"]
+    assert out["created"] == 0 and out["skipped"] == {"conflict": 1}
+
+
+@pytest.mark.django_db
+def test_a_missing_percentile_leaves_the_line_out_and_does_not_abort_the_kind():
+    card = None
+    rate = _rate()
+    rate.percentile_75 = None
+    rate.percentile_90 = None
+    from unittest.mock import patch
+
+    with patch("apps.salary.models.MarketRate.objects") as objs:
+        objs.order_by.return_value = [rate]
+        card = list(kb_builder.salary_cards())
+    assert len(card) == 2 and "Median (estimate): EGP 30,000" in card[0].content
+    assert "25th to 75th" not in card[0].content and "90th" not in card[0].content
+
+
+@pytest.mark.django_db
+def test_a_document_an_admin_switched_off_is_not_re_enabled_when_its_source_returns():
+    company = _company("Delta", True)
+    kb_builder.build(["company_facts"])
+    doc = _docs("company_facts").get()
+    knowledge.update_document(doc, is_active=False)  # the admin's switch
+    company.is_verified = False
+    company.save()
+    assert kb_builder.build(["company_facts"])["company_facts"]["retired"] == 0  # already off: not the builder's
+    company.is_verified = True
+    company.save()
+    kb_builder.build(["company_facts"])
+    doc.refresh_from_db()
+    assert doc.is_active is False

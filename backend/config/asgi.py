@@ -12,6 +12,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.development')
 django_asgi_app = get_asgi_application()
 
 from apps.accounts.ws_auth import JWTCookieAuthMiddleware
+from apps.interviews.routing import websocket_urlpatterns as interview_websocket_urlpatterns
 from apps.rashid.routing import websocket_urlpatterns
 
 application = ProtocolTypeRouter({
@@ -20,7 +21,7 @@ application = ProtocolTypeRouter({
         AuthMiddlewareStack(
             JWTCookieAuthMiddleware(
                 URLRouter(
-                    websocket_urlpatterns
+                    websocket_urlpatterns + interview_websocket_urlpatterns
                 )
             )
         )

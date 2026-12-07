@@ -248,12 +248,20 @@ class KnowledgeBuildView(APIView):
         kinds = body.get("kinds") or None
         if kinds is not None and (not isinstance(kinds, list) or any(k not in kb_builder.KINDS for k in kinds)):
             return _fail("kinds must be a list of: " + ", ".join(kb_builder.KINDS), "bad_kinds", 400, "kinds")
+        full = body.get("full") is True
         try:
             with transaction.atomic():
-                result = kb_builder.build(kinds, user=request.user)
+                if full:  # every record: too slow for a web request, so a background task does it
+                    result = {"queued": kinds or list(kb_builder.KINDS)}
+                else:  # a sample, so the request stays short
+                    result = kb_builder.build(kinds, user=request.user, limit=kb_builder.SAMPLE_LIMIT)
                 _audited(request=request, action="rashid.kb.build", target="kb:" + ",".join(result),
                          result="allowed", status_code=200, reason=str(body["reason"])[:500], before={},
                          after=result)
         except _AuditWriteFailed:
             return _audit_down()
+        if full:  # after the audit row is saved
+            from apps.rashid.tasks import build_knowledge_base
+
+            build_knowledge_base.delay(kinds, str(body["reason"])[:500])
         return _ok({"result": result})
