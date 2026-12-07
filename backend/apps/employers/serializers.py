@@ -35,14 +35,13 @@ class CompanyManageSerializer(serializers.ModelSerializer):
 class EmployerProfileSerializer(serializers.ModelSerializer):
     """Serializer for employer profile"""
     company = CompanySerializer(read_only=True)
-    company_id = serializers.IntegerField(write_only=True, required=False)
     user_email = serializers.EmailField(source='user.email', read_only=True)
     user_name = serializers.CharField(source='user.get_full_name', read_only=True)
     
     class Meta:
         model = EmployerProfile
         fields = [
-            'id', 'user_email', 'user_name', 'company', 'company_id',
+            'id', 'user_email', 'user_name', 'company',
             'job_title', 'phone', 'is_verified', 'verified_at',
             'verification_requested_at', 'verification_note',
             'created_at'
@@ -161,6 +160,10 @@ class JobPostingDetailSerializer(JobPostingListSerializer):
             'apply_url', 'apply_url_verified', 'rejected_reason',
             'custom_form_fields'
         ]
+        # Moderation results are set by the platform, never by the poster.
+        read_only_fields = list(getattr(JobPostingListSerializer.Meta, 'read_only_fields', [])) + [
+            'apply_url_verified', 'rejected_reason',
+        ]
 
 
 class JobPostingWriteSerializer(serializers.ModelSerializer):
@@ -181,6 +184,10 @@ class JobPostingWriteSerializer(serializers.ModelSerializer):
             'apply_url', 'apply_method', 'custom_form_fields'
         ]
         read_only_fields = ['id', 'uuid']
+        extra_kwargs = {
+            'salary_min': {'min_value': 0, 'max_value': 10**9},
+            'salary_max': {'min_value': 0, 'max_value': 10**9},
+        }
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -378,7 +385,9 @@ class CandidateRankingSerializer(serializers.ModelSerializer):
             'status',
             'ranked_at',
         ]
-        read_only_fields = ['id', 'ranked_at', 'user_name', 'user_email']
+        # The ranking row belongs to the employer that ran it and is about one candidate and one job; only
+        # CandidateRankingUpdateSerializer may change the review status.
+        read_only_fields = ['id', 'ranked_at', 'user_name', 'user_email', 'employer', 'user', 'job', 'status']
 
 
 class CandidateRankingUpdateSerializer(serializers.ModelSerializer):
@@ -413,7 +422,7 @@ class TalentDiscoverySerializer(serializers.ModelSerializer):
             'notes',
             'created_at',
         ]
-        read_only_fields = ['id', 'created_at', 'user_name', 'user_email']
+        read_only_fields = ['id', 'created_at', 'user_name', 'user_email', 'employer', 'user']
 
 
 class TalentDiscoveryCreateSerializer(serializers.ModelSerializer):

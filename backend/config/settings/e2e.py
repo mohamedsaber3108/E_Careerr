@@ -34,3 +34,8 @@ CHANNEL_LAYERS["default"]["CONFIG"]["hosts"] = ["redis://localhost:6380/0"]  # n
 # worker process needs to be started just to exercise the legal/privacy UI.
 CELERY_ALWAYS_EAGER = True
 CELERY_TASK_ALWAYS_EAGER = True
+
+# Journey specs (frontend/e2e/journey-*.spec.ts): no ClamAV daemon runs here, so the CV scan must not block the
+# upload, and the staff two-step rule is ON so the "admin without MFA is blocked" journey is real.
+CLAMAV_FAIL_CLOSED = False
+ADMIN_MFA_REQUIRED = True

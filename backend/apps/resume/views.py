@@ -156,6 +156,9 @@ def _create_resume_row(request):
             'success': True,
             'data': ResumeSerializer(resume).data,
         }, status=status.HTTP_201_CREATED)
+    except drf_serializers.ValidationError as e:
+        return Response({'success': False, 'error': 'Invalid input.', 'errors': e.detail},
+                        status=status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         logger.error("create_resume_failed: %s", e)
         return Response({
@@ -213,6 +216,9 @@ def update_resume(request, resume_id):
             'success': False,
             'error': 'Resume not found',
         }, status=status.HTTP_404_NOT_FOUND)
+    except drf_serializers.ValidationError as e:
+        return Response({'success': False, 'error': 'Invalid input.', 'errors': e.detail},
+                        status=status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         logger.error("update_resume_failed: %s", e)
         return Response({

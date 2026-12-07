@@ -76,9 +76,11 @@ class CareerProfileDetailView(APIView):
         serializer = CareerProfileUpdateSerializer(
             profile, data=request.data, partial=True
         )
-        if serializer.is_valid():
-            serializer.save()
-            profile.refresh_from_db()
+        if not serializer.is_valid():
+            return Response({'success': False, 'data': None, 'message': 'Invalid input.',
+                             'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        profile.refresh_from_db()
         out = CareerProfileSerializer(profile)
         return Response(_ok(out.data), status=status.HTTP_201_CREATED)
 
@@ -87,9 +89,11 @@ class CareerProfileDetailView(APIView):
         serializer = CareerProfileUpdateSerializer(
             profile, data=request.data, partial=True
         )
-        if serializer.is_valid():
-            serializer.save()
-            profile.refresh_from_db()
+        if not serializer.is_valid():
+            return Response({'success': False, 'data': None, 'message': 'Invalid input.',
+                             'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        profile.refresh_from_db()
         out = CareerProfileSerializer(profile)
         return Response(_ok(out.data))
 

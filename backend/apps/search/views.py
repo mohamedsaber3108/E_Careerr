@@ -40,8 +40,16 @@ def normalize_sort(sort_by, sort_order=None) -> str:
     return f"{index_field}:{direction if direction in ('asc', 'desc') else 'desc'}"
 
 
-@extend_schema(tags=["Search"])
+def _bounded_int(raw, *, default: int, low: int, high: int) -> int:
+    """A query-string integer clamped to [low, high]; anything that is not an integer gives the default."""
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, value))
 
+
+@extend_schema(tags=["Search"])
 class JobSearchView(APIView):
     """
     GET /api/v1/search/jobs/
@@ -100,9 +108,11 @@ class JobSearchView(APIView):
                 # Handle numeric fields
                 if field in ("salary_min", "salary_max"):
                     try:
-                        filters[field] = float(value)
+                        number = float(value)
                     except ValueError:
-                        pass
+                        continue
+                    if 0 <= number <= 10**9:  # also drops NaN and infinity
+                        filters[field] = number
                 else:
                     filters[field] = value
         
@@ -185,8 +195,8 @@ class JobRecommendationsView(APIView):
         - n_items: Number of items to consider (default: 20)
         """
         try:
-            n_recommendations = int(request.query_params.get("n_recommendations", 10))
-            n_items = int(request.query_params.get("n_items", 20))
+            n_recommendations = _bounded_int(request.query_params.get("n_recommendations"), default=10, low=1, high=100)
+            n_items = _bounded_int(request.query_params.get("n_items"), default=20, low=1, high=100)
             
             engine = get_recommendation_engine(request.user)
             recommendations = engine.get_recommendations(
@@ -229,7 +239,7 @@ class SimilarJobsView(APIView):
         - n_similar: Number of similar jobs (default: 5)
         """
         try:
-            n_similar = int(request.query_params.get("n_similar", 5))
+            n_similar = _bounded_int(request.query_params.get("n_similar"), default=5, low=1, high=50)
             
             engine = get_recommendation_engine(request.user)
             similar_jobs = engine.get_similar_jobs(job_uuid, n_similar=n_similar)

@@ -910,7 +910,7 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
         ).select_related('user', 'job')
     
     def get_serializer_class(self):
-        if self.action == 'update':
+        if self.action in ('update', 'partial_update'):
             return CandidateRankingUpdateSerializer
         return CandidateRankingSerializer
     

@@ -33,6 +33,12 @@ def generate_cover_letter(request, job_id):
 
     tone = request.data.get('tone', 'professional')
     regenerate = request.data.get('regenerate', False)
+    if tone not in ('professional', 'enthusiastic', 'formal'):
+        return Response({'success': False, 'error': 'tone must be professional, enthusiastic or formal.'},
+                        status=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(regenerate, bool):
+        return Response({'success': False, 'error': 'regenerate must be true or false.'},
+                        status=status.HTTP_400_BAD_REQUEST)
 
     # Check if user already has a cover letter for this job
     existing = CoverLetter.objects.filter(user=request.user, job=job).first()
