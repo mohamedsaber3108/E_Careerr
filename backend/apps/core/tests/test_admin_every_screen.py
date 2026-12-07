@@ -35,6 +35,7 @@ MODELS = sorted(admin.site._registry, key=lambda m: m._meta.label)
 LABELS = [m._meta.label for m in MODELS]
 DENIED = (302, 403)
 _n = [0]
+_PERMS: dict = {}
 
 
 # ── Fixtures: one row per model ───────────────────────────────────────────────
@@ -84,6 +85,10 @@ def _value(f, depth):
     return text[:ml] if ml else text
 
 
+# Values the generic builder cannot guess: allauth shows the provider's account name in __str__ and needs a real one.
+OVERRIDES = {"socialaccount.SocialAccount": {"provider": "google", "uid": "smoke-uid"}}
+
+
 def _row(model, depth=0):
     """Existing row or a new one made from the required fields. Raises when it cannot be built."""
     existing = model._default_manager.first()
@@ -101,6 +106,7 @@ def _row(model, depth=0):
             if not (f.unique and not f.has_default()):
                 continue
         values[f.name] = _value(f, depth)
+    values.update(OVERRIDES.get(model._meta.label, {}))
     with transaction.atomic():
         return model._default_manager.create(**values)
 
@@ -138,7 +144,18 @@ def world(django_db_setup, django_db_blocker):
 
 
 @pytest.fixture(autouse=True)
-def _settings():
+def _settings(world, monkeypatch):
+    # Roles are fixed for the whole module, and the sidebar asks for them once per model on every page (about 190
+    # lookups per request). Remember them per user so the run takes minutes, not hours; the answers are unchanged.
+    real, seen = rbac.user_permissions, _PERMS
+
+    def cached(user):
+        key = getattr(user, "pk", None)
+        if key not in seen:
+            seen[key] = real(user)
+        return seen[key]
+
+    monkeypatch.setattr(rbac, "user_permissions", cached)
     with override_settings(ADMIN_MFA_REQUIRED=False, STATICFILES_STORAGE=PLAIN_STATIC):
         yield
 
@@ -150,7 +167,12 @@ def _client(world, role):
 
 
 def _holds(world, role, code):
-    return code in rbac.user_permissions(world["users"][role]) if role in rbac.ROLE_BUNDLES else False
+    """The role holds the code AND may open the admin site at all (rbac.admin_site_has_permission, A-01: only roles
+    with django_admin.access get past the sign-in gate; every other role is sent to the login page)."""
+    if role not in rbac.ROLE_BUNDLES:
+        return False
+    perms = rbac.user_permissions(world["users"][role])
+    return code in perms and "django_admin.access" in perms
 
 
 def _app_overrides(ma, method):
@@ -190,7 +212,9 @@ def _filter_urls(model, ma, request_user_client, base):
             elif isinstance(f, models.BooleanField):
                 out.append(f"{name}__exact=1")
             elif isinstance(f, models.ForeignKey):
-                out.append(f"{name}__id__exact=1")
+                rel = f.related_model._default_manager.first()
+                if rel is not None:
+                    out.append(f"{name}__id__exact={rel.pk}")
             elif isinstance(f, (models.DateField, models.DateTimeField)):
                 out.append(f"{name}__gte=2000-01-01")
             continue
@@ -278,7 +302,8 @@ def test_custom_page(world, role, name):
             assert r.status_code in (200, 302), f"{role} {url} -> {r.status_code}"
         return
     if role != "_non_staff" and _holds(world, role, code):
-        assert r.status_code == 200, f"{role} {url} -> {r.status_code}, expected 200"
+        # 405: a POST-only endpoint (the shell copilot) opened for a role that holds its code
+        assert r.status_code in (200, 405), f"{role} {url} -> {r.status_code}, expected 200"
     else:
         assert r.status_code in DENIED, f"{role} {url} -> {r.status_code}, expected 403/302"
 

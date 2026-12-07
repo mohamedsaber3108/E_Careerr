@@ -253,6 +253,8 @@ ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_CONFIRM_EMAIL_ON_GET = True
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_UNIQUE_EMAIL = True
+# The user model has no username, so allauth's default display text is None and str(SocialAccount) raised in the admin.
+ACCOUNT_USER_DISPLAY = lambda user: user.email  # noqa: E731
 
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
