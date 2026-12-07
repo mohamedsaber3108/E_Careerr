@@ -316,3 +316,30 @@ def test_production_settings_refuse_a_placeholder_secret_key():
 def test_production_settings_load_with_everything_set():
     r = _boot_production({})
     assert "LOADED" in r.stdout, r.stderr[-600:]
+
+
+@pytest.mark.django_db
+def test_a_stale_beat_is_degraded_but_never_a_503(monkeypatch):
+    from apps.monitoring import heartbeat
+
+    heartbeat.beat(now=1.0)  # decades old: stale
+    ok = lambda: None  # noqa: E731
+    monkeypatch.setattr(readiness, "CHECKS", (("database", ok), ("cache", ok), ("celery_broker", ok), ("beat", readiness.check_beat)))
+    r = APIClient().get("/health/ready/")
+    assert r.status_code == 200
+    assert r.json()["data"]["status"] == "degraded"
+    assert r.json()["data"]["checks"]["beat"] == {"status": "error"}
+    heartbeat.beat()
+    assert APIClient().get("/health/ready/").json()["data"]["status"] == "ready"
+
+
+@pytest.mark.django_db
+def test_the_beat_check_is_part_of_the_default_checks_and_a_dead_database_is_still_the_only_503(monkeypatch):
+    assert "beat" in [n for n, _ in readiness.CHECKS]
+
+    def db_boom():
+        raise RuntimeError("down")
+
+    ok = lambda: None  # noqa: E731
+    monkeypatch.setattr(readiness, "CHECKS", (("database", db_boom), ("cache", ok), ("celery_broker", ok), ("beat", ok)))
+    assert APIClient().get("/health/ready/").status_code == 503

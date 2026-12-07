@@ -1,10 +1,10 @@
 """Readiness probe (AUDIT 13): GET /health/ready/.
 
 `/health/` stays a cheap liveness check. This one reports whether the dependencies answer: database, cache and the
-Celery broker. The public body has only a status word per dependency. Staff with the `system.health` admin permission also get the
+Celery broker, plus the Celery beat heartbeat. The public body has only a status word per dependency. Staff with the `system.health` admin permission also get the
 check latency and the exception CLASS name of a failure, never a message, host name, URL or secret.
 
-HTTP 503 when the database is down (the app cannot serve). A down cache or broker gives 200 with status "degraded",
+HTTP 503 when the database is down (the app cannot serve). A down cache or broker, or a stale beat, gives 200 with status "degraded",
 so a Redis blip does not take the web tier out of a load balancer.
 """
 from __future__ import annotations
@@ -42,7 +42,21 @@ def check_broker() -> None:
         conn.ensure_connection(max_retries=1, timeout=BROKER_TIMEOUT_SECONDS)
 
 
-CHECKS = (("database", check_database), ("cache", check_cache), ("celery_broker", check_broker))
+class StaleBeat(Exception):
+    """The Celery beat heartbeat is older than MONITORING_BEAT_STALE_SECONDS."""
+
+
+def check_beat() -> None:
+    # shortcut: a beat never seen ("unknown", fresh start or emptied cache) counts as ok, so a deploy is not flagged
+    # before the first minute tick. Tighten when the service start time is available.
+    from apps.monitoring.heartbeat import beat_status
+
+    if beat_status()["status"] == "stale":
+        raise StaleBeat("beat heartbeat is stale")
+
+
+# The beat check is not critical: a stale beat shows as "degraded" and never turns the probe into a 503.
+CHECKS = (("database", check_database), ("cache", check_cache), ("celery_broker", check_broker), ("beat", check_beat))
 
 
 def _is_staff(request, view) -> bool:
