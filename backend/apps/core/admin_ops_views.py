@@ -139,7 +139,11 @@ class ApprovalBulkDecideView(APIView):
                                  request=request)
                 done += 1
             except AuditWriteFailed:
-                return _audit_down()
+                # Earlier items are already decided and committed, so the caller gets the counts with the 503.
+                res = _audit_down()
+                res.data["data"] = {"action": kind, "requested": len(ids), "decided": done, "refused": refused,
+                                    "stopped": True}
+                return res
             except approvals.ApprovalError as e:
                 refused[e.code] = refused.get(e.code, 0) + 1
         return _ok({"action": kind, "requested": len(ids), "decided": done, "refused": refused})

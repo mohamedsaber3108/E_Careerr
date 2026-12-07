@@ -285,6 +285,27 @@ def test_bulk_counts_refusals_without_stopping():
     assert r.json()["data"]["decided"] == 1 and r.json()["data"]["refused"] == {"already_decided": 1}
 
 
+def test_bulk_audit_failure_returns_the_partial_counts_with_the_503():
+    _drafts(3)
+    ids = list(ApprovalRequest.objects.filter(action="job_summary.publish").order_by("pk").values_list("pk", flat=True))
+    real = approvals.decide
+    calls = []
+
+    def flaky(**kw):
+        calls.append(kw["approval_id"])
+        if len(calls) == 3:
+            raise approvals.AuditWriteFailed
+        return real(**kw)
+
+    with mock.patch("apps.core.approvals.decide", side_effect=flaky):
+        r = _client(_boss()).post(BULK, {"action": "job_summary.publish", "approve": True, "note": "okay",
+                                         "ids": ids}, format="json")
+    assert r.status_code == 503 and r.json()["errors"]["code"] == "audit_unavailable"
+    assert r.json()["data"] == {"action": "job_summary.publish", "requested": 3, "decided": 2, "refused": {},
+                                "stopped": True}
+    assert ApprovalRequest.objects.filter(action="job_summary.publish", status="executed").count() == 2
+
+
 def test_list_filters_by_type():
     _generate(_job())
     approvals.create_request(user=_boss(), action="export.large", payload={}, summary="x")
