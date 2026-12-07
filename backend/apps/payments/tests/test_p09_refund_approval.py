@@ -36,6 +36,33 @@ def test_two_stale_handles_approve_only_once():
     assert Refund.objects.filter(payment=pay).count() == 1
 
 
+@pytest.mark.django_db(transaction=True)
+def test_booking_failure_after_the_provider_refunded_leaves_a_traceable_processing_row():
+    pay, req, checker = _setup("orph", provider="stripe")
+    fake = mock.Mock()
+    fake.refund_payment.return_value = ProviderResult(ok=True, provider_reference="re_orph", status="succeeded",
+                                                      raw={})
+    with mock.patch("apps.payments.providers.get_provider", return_value=fake), \
+            mock.patch("apps.payments.services.post_transaction", side_effect=RuntimeError("ledger down")):
+        with pytest.raises(RuntimeError):
+            services.refund_payment(payment=pay, amount=2000, reason="orphan check")
+    row = Refund.objects.get(payment=pay)
+    assert fake.refund_payment.call_count == 1
+    assert row.status == Refund.Status.PROCESSING and row.provider_refund_id == "re_orph"
+    assert row.ledger_transaction_id is None
+
+
+def test_a_claimed_request_cannot_be_approved_or_rejected_again():
+    pay, req, checker = _setup("claim")
+    refund = services.begin_refund(payment=pay, amount=req.amount, reason="r")
+    RefundRequest.objects.filter(pk=req.pk).update(executed_refund=refund)  # an approval is mid-flight
+    req.refresh_from_db()
+    with pytest.raises(ValueError):
+        services.approve_refund_request(refund_request=req, approver=checker)
+    with pytest.raises(ValueError):
+        services.reject_refund_request(refund_request=req, approver=checker)
+
+
 def test_declined_refund_leaves_request_pending():
     pay, req, checker = _setup("decl", provider="stripe")
     fake = mock.Mock()
