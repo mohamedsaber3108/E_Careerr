@@ -129,8 +129,10 @@ If `usam` fails to start, run `journalctl -u usam -n 50 --no-pager`. A message a
 
 ## 4. Enrol staff MFA (right after migrate)
 
-1. Each staff user logs in and follows the enrolment dialog, saves the recovery codes.
-2. Test one login with a code, and one step-up action.
+The Django admin at `/admin/` is the only admin. The old React console (`/admin/console`) now redirects to `/admin/`.
+
+1. Each staff user opens `/admin/` and signs in with email and password. A staff account with no 2-step sign-in is sent to the enrolment page in the same flow: scan the QR code (or type the secret) in an authenticator app, enter the first 6-digit code, then save the recovery codes. They are shown once.
+2. Later sign-ins ask for the 6-digit code (or a recovery code) after the password. Test one sign-in with a code, and one step-up action.
 3. Reference: `audit/MFA_DEPLOY_NOTES.md` (in PR 79).
 
 Break-glass if all staff are locked out: set `ADMIN_MFA_REQUIRED=false` in the env, restart `usam`, enrol, then set it back. Or reset one account: `python manage.py reset_staff_mfa --email <address> --reason "<why>"`.
@@ -146,7 +148,7 @@ Replace the host. Each must pass before you call it done.
 | Login | log in as a normal candidate | success |
 | Job list | open `/jobs`, open one job | list and detail load |
 | Apply link | click Apply on a job | goes to the employer or ATS page, not an aggregator |
-| Admin console | log in as staff, open `/admin/console` | MFA prompt, modules load |
+| Admin | log in as staff at `/admin/`; also open `/admin/console` | 2-step code prompt, then the admin home; `/admin/console` lands on `/admin/` |
 | Old admin | open the existing admin dashboard | still works |
 | Docs locked | `curl -s -o /dev/null -w "%{http_code}" https://jobs.usamif.com/api/docs/` while logged out | 401, 403 or redirect, not 200 |
 | openapi | `curl -s -o /dev/null -w "%{http_code}" https://jobs.usamif.com/openapi.yaml` | 404 |

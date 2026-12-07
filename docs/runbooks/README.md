@@ -14,8 +14,8 @@ Everything here uses controls that exist today. Where a control does not exist y
 | [../RUNBOOK_TOP_FAILURES.md](../RUNBOOK_TOP_FAILURES.md) | gunicorn, daphne, Celery or beat, Redis, Postgres or the scraper stops: exact read-only checks per service |
 
 Where to look first, always:
-1. Console, **System health** panel (`/admin/console`): components, synthetic checks, open health and security alerts.
-2. Console, **Alerts**: the newest high and critical rows.
+1. Django admin (`/admin/`), **System health** page: components, synthetic checks, open health and security alerts.
+2. Django admin, **Alerts**: the newest high and critical rows.
 3. Server logs: `journalctl -u gunicorn -n 200` and `journalctl -u celery -n 200` (service names: check `systemctl list-units 'usam*'` on the server).
 
 Rule for every incident: change one thing at a time, write the time and the change in the incident note, and do not delete audit rows (they cannot be deleted by design).

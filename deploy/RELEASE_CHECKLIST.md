@@ -46,7 +46,7 @@ Release: `____`  Phase: `____`  Sha: `____`  Date: `____`  Operator: `____`
 - [ ] Site loads in English and Arabic, no console errors.
 - [ ] Candidate login, job list, job detail.
 - [ ] Apply goes to the employer or ATS page, never to an aggregator.
-- [ ] Staff login asks for the two-step code; `/admin/console` opens; **System health** panel is not red.
+- [ ] Staff login asks for the two-step code; `/admin/` opens (a new staff account is enrolled in the same sign-in flow); `/admin/console` redirects to `/admin/`; **System health** page is not red.
 - [ ] The phase-specific checks below.
 - [ ] If any check fails and cannot be fixed in 15 minutes: roll back (`DEPLOY_RUNBOOK.md` section 6).
 
@@ -69,7 +69,7 @@ Migration numbers are read from the code on `development` at 7c3a59b. Check them
 | Phase | What ships | Migrations (all additive) | Flags and env (default OFF unless noted) | Phase-specific smoke checks |
 |---|---|---|---|---|
 | 00 audit | Docs, discovery, one fix (F-001) | none | none | Health, login |
-| 01 admin foundation | Permission gate, custom roles, staff MFA with step-up, approvals, alerts, exports, kill switches, `/admin/console` | accounts 0006, 0007; core 0010 to 0015 | `FIELD_ENCRYPTION_KEY` (required), `MFA_PEPPER` (required), `ADMIN_MFA_REQUIRED` (ON in production), `EXPORT_ROOT` (creatable, not under media), 8 kill switches seeded ON, `checkout` OFF | **Enrol every staff account right after migrate**, step-up on a role change, export refused above the threshold without approval, a switch OFF returns 403 `feature_disabled` |
+| 01 admin foundation | Permission gate, custom roles, staff MFA with step-up, approvals, alerts, exports, kill switches, Django admin at `/admin/` (old `/admin/console` redirects there) | accounts 0006, 0007; core 0010 to 0015 | `FIELD_ENCRYPTION_KEY` (required), `MFA_PEPPER` (required), `ADMIN_MFA_REQUIRED` (ON in production), `EXPORT_ROOT` (creatable, not under media), 8 kill switches seeded ON, `checkout` OFF | **Enrol every staff account right after migrate**, step-up on a role change, export refused above the threshold without approval, a switch OFF returns 403 `feature_disabled` |
 | 01b AI model and key | One AI gateway, AI Model and API Key screen | intelligence 0002 | Gateway OFF until a Super Admin turns it on | Add key in console, press Test, key never shown again, gateway toggle audited |
 | 02 direct apply links | `can_apply_direct`, direct-apply report, posting-presence stage, employer resolver, status mapping, re-verification, metrics | jobs 0017 (more only if the phase adds them) | `VERIFICATION_POSTING_PRESENCE_ENABLED`, `SCRAPER_EMPLOYER_RESOLVER_ENABLED`, `VERIFICATION_REVERIFY_ENABLED` (+ `_STALE_HOURS`, `_BATCH_SIZE`) | Apply button only on jobs with a verified direct link; run `manage.py direct_apply_report` and compare with the baseline; a flag switched on one at a time, 1 hour apart |
 | 03 scraping expansion | Connectors, robots gate, JSON-LD, near-duplicate detection, board import | jobs 0018 | Source gate and per-source switches | One source `run_now`, jobs arrive, robots respected, no host above its limit |
