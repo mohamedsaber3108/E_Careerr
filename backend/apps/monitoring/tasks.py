@@ -63,9 +63,10 @@ def check_error_rate(now=None) -> dict:
 
 @shared_task(name='apps.monitoring.tasks.run_synthetic_checks')
 @single_instance("monitoring.synthetic", ttl=1800)  # worst case: every check times out (checks x timeout) plus the alert path
-def run_synthetic_checks():
-    """GET each own-site check, record it, notify only on state change."""
-    if not _enabled():
+def run_synthetic_checks(force: bool = False):
+    """GET each own-site check, record it, notify only on state change. `force` (the admin "Run now" action, M18.4)
+    runs the checks even while MONITORING_SYNTHETIC_ENABLED is off; it still only calls the site's own hosts."""
+    if not (force or _enabled()):
         return {'skipped': True}
     timeout = int(getattr(settings, 'MONITORING_SYNTHETIC_TIMEOUT', 10))
     summary = {}
@@ -173,3 +174,12 @@ def beat_heartbeat():
 
     heartbeat.beat()
     return {'ok': True}
+
+
+@shared_task(name='apps.monitoring.tasks.check_system_resources')
+@single_instance("monitoring.system_resources", ttl=300)
+def check_system_resources():
+    """CPU, memory and disk against their thresholds; raises or resolves the staff alerts (M19.1)."""
+    from . import system_resources
+
+    return {r['key']: r['value'] for r in system_resources.evaluate(raise_alerts=True)}

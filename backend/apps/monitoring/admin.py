@@ -5,19 +5,26 @@ Incidents (with their timeline, M-19.5), issues, restore drills, scan and test r
 synthetic checks (spec 09 task 1.1, M-18). Machine records (checks, test runs, scan reports, summaries) are
 read-only here; the upgrade layer (apps/core/admin_upgrade.py) adds role checks, audit rows and export.
 """
+from datetime import timedelta
+
 from django.contrib import admin
 from django.db import transaction
+from django.http import HttpResponseRedirect
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import ChoicesDropdownFilter, FieldTextFilter, RangeDateFilter, RangeDateTimeFilter
 from unfold.decorators import action, display
 
 from apps.core.admin_pages_ops import RoleInlineMixin
+from apps.core.admin_upgrade import _role_ok
 
 from . import incidents
 from .models import (
-    ErrorLog, HealthCheck, Incident, IncidentEntry, Issue, PerformanceMetric, RestoreDrill, ScanFinding, ScanReport,
-    SecuritySummaryRun, SyntheticCheckResult, TestFailure, TestFlake, TestRun, UptimeRecord,
+    ErrorLog, HealthCheck, Incident, IncidentEntry, Issue, MaintenanceWindow, OnCallContact, PerformanceMetric,
+    RestoreDrill, ScanFinding, ScanReport, SecuritySummaryRun, SyntheticCheckResult, TestFailure, TestFlake, TestRun, UptimeRecord,
 )
 
 SEVERITY_LABELS = {"critical": "danger", "high": "danger", "warning": "warning", "info": "info"}
@@ -169,16 +176,29 @@ class IncidentAdmin(ModelAdmin):
 # ── Issues ───────────────────────────────────────────────────────────────────
 @admin.register(Issue)
 class IssueAdmin(ModelAdmin):
-    list_display = ["id", "title", "show_severity", "show_status", "source", "assignee", "incident", "created_at"]
-    search_fields = ["title", "notes_en", "notes_ar", "report_text", "page_url"]
+    list_display = ["id", "title", "show_severity", "show_status", "source", "error_code", "affected_users",
+                    "show_known", "assignee", "incident_link", "last_seen_at"]
+    search_fields = ["title", "notes_en", "notes_ar", "report_text", "page_url", "error_code", "build_commit",
+                     "alert_key"]
     list_filter = [("status", ChoicesDropdownFilter), ("severity", ChoicesDropdownFilter),
-                   ("source", ChoicesDropdownFilter), ("created_at", RangeDateTimeFilter)]
+                   ("source", ChoicesDropdownFilter), "known_issue", ("created_at", RangeDateTimeFilter),
+                   ("last_seen_at", RangeDateTimeFilter)]
     list_filter_submit = True
     list_select_related = ["assignee", "incident"]
     date_hierarchy = "created_at"
     ordering = ["-created_at"]
     raw_id_fields = ["assignee", "incident"]
-    readonly_fields = ["source", "reporter", "page_url", "report_text", "created_at", "updated_at"]
+    readonly_fields = ["source", "reporter", "page_url", "report_text", "created_at", "updated_at", "first_seen_at",
+                       "incident_link"]
+    actions = ["mark_known_issue", "end_known_issue"]
+    fieldsets = (
+        (None, {"fields": ("title", "severity", "status", "source", "assignee", "incident", "incident_link")}),
+        (_("Where and when"), {"fields": ("page_url", "first_seen_at", "last_seen_at", "error_code", "build_commit")}),
+        (_("Impact"), {"fields": ("affected_users", "impact")}),
+        (_("Known issue"), {"fields": ("known_issue", "known_until", "alert_key")}),
+        (_("Notes and report"), {"fields": ("notes_en", "notes_ar", "reporter", "report_text", "created_at",
+                                            "updated_at")}),
+    )
 
     @display(description=_("Severity"), ordering="severity", label=SEVERITY_LABELS)
     def show_severity(self, obj):
@@ -188,10 +208,67 @@ class IssueAdmin(ModelAdmin):
     def show_status(self, obj):
         return obj.status
 
+    @display(description=_("Known issue"), boolean=True, ordering="known_issue")
+    def show_known(self, obj):
+        return obj.known_active
+
+    @display(description=_("Incident"))
+    def incident_link(self, obj):
+        if not obj.incident_id:
+            return "-"
+        try:
+            url = reverse("admin:monitoring_incident_change", args=[obj.incident_id])
+        except NoReverseMatch:
+            return str(obj.incident)
+        return format_html('<a href="{}">{}</a>', url, obj.incident)
+
     def save_model(self, request, obj, form, change):
         if not change:
             obj.source = "admin"
         super().save_model(request, obj, form, change)
+
+    @action(description=_("Mark as known issue (7 days, quiets its alerts)"))
+    def mark_known_issue(self, request, queryset):
+        until = timezone.now() + timedelta(days=7)
+        done = queryset.update(known_issue=True, known_until=until)
+        self.message_user(request, _("%(n)s issue(s) marked as known until %(d)s. An issue without an alert key "
+                                     "quiets nothing.") % {"n": done, "d": until.strftime("%Y-%m-%d")})
+
+    @action(description=_("End known issue"))
+    def end_known_issue(self, request, queryset):
+        done = queryset.update(known_issue=False, known_until=None)
+        self.message_user(request, _("%(n)s issue(s) are no longer known issues.") % {"n": done})
+
+
+@admin.register(MaintenanceWindow)
+class MaintenanceWindowAdmin(ModelAdmin):
+    """Planned maintenance. Alerts raised inside an active window are recorded but not e-mailed."""
+
+    list_display = ["name", "starts_at", "ends_at", "categories", "is_active", "show_now", "created_by"]
+    list_filter = ["is_active", ("starts_at", RangeDateTimeFilter)]
+    search_fields = ["name", "reason", "categories"]
+    readonly_fields = ["created_by", "created_at"]
+    ordering = ["-starts_at"]
+
+    @display(description=_("Running now"), boolean=True)
+    def show_now(self, obj):
+        now = timezone.now()
+        return bool(obj.is_active and obj.starts_at <= now < obj.ends_at)
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(OnCallContact)
+class OnCallContactAdmin(ModelAdmin):
+    """Who is e-mailed for a high or critical staff alert (besides its assignee)."""
+
+    list_display = ["name", "email", "is_active", "created_at"]
+    list_filter = ["is_active"]
+    search_fields = ["name", "email"]
+    readonly_fields = ["created_at"]
 
 
 @admin.register(RestoreDrill)
@@ -264,6 +341,28 @@ class SyntheticCheckResultAdmin(ReadOnlyModelAdmin):
     search_fields = ["name"]
     date_hierarchy = "checked_at"
     ordering = ["-checked_at", "-id"]
+    actions_list = ["run_now"]
+
+    def has_run_permission(self, request):
+        return _role_ok(request, "system.flags")
+
+    @action(description=_("Run the synthetic checks now"), permissions=["run"], url_path="run-now")
+    def run_now(self, request):
+        """M18.4: queue the existing synthetic-check task once, even while the schedule switch is off. Audited."""
+        from apps.core.audit import record_strict
+
+        from .tasks import run_synthetic_checks
+
+        try:
+            with transaction.atomic():
+                record_strict(request=request, action="monitoring.synthetic_run_now", target="synthetic:all",
+                              status_code=202, reason="admin run now")
+                run_synthetic_checks.delay(force=True)
+        except Exception:
+            self.message_user(request, _("The checks could not be queued."), level="error")
+        else:
+            self.message_user(request, _("The synthetic checks were queued. Refresh this list in a minute."))
+        return HttpResponseRedirect(reverse("admin:monitoring_syntheticcheckresult_changelist"))
 
 
 class TestFailureInline(RoleInlineMixin, TabularInline):

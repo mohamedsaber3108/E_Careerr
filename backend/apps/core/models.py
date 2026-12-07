@@ -845,6 +845,10 @@ class AdminNotification(models.Model):
     )
     notes = models.JSONField(default=list, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    # M17.2b: email delivery of high and critical alerts, and reopening
+    delivery_status = models.CharField(max_length=24, blank=True, default="")  # sent, failed, no_recipients, maintenance, known_issue
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    reopened_count = models.PositiveIntegerField(default=0)
 
     class Meta:
         db_table = "core_admin_notification"

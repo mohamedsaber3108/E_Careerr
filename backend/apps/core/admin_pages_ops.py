@@ -565,7 +565,8 @@ def approvals_page(request):
 class NotificationActionForm(forms.Form):
     notification = forms.IntegerField(widget=forms.HiddenInput)
     action = forms.ChoiceField(choices=[("ack", "ack"), ("assign", "assign"), ("snooze", "snooze"),
-                                        ("resolve", "resolve"), ("note", "note")])
+                                        ("resolve", "resolve"), ("reopen", "reopen"),
+                                        ("note", "note")])
     assignee_email = forms.EmailField(required=False)
     hours = forms.IntegerField(required=False, min_value=1, max_value=720)
     note = forms.CharField(required=False, max_length=500)
@@ -652,6 +653,21 @@ def _scraper_rows() -> list[list]:
     return rows
 
 
+def _resource_rows() -> list[list]:
+    """CPU, memory and disk now (M19.1). Opens or closes the threshold alerts as a side effect."""
+    from apps.monitoring import system_resources
+
+    try:
+        rows = system_resources.evaluate(raise_alerts=True)
+    except Exception:
+        logger.exception("ops_health_resources_failed")
+        return []
+    kind = {"ok": "good", "alert": "bad", "unknown": "info"}
+    text = {"ok": _("Normal"), "alert": _("Over the limit"), "unknown": _("Not available")}
+    return [[r["label"], "-" if r["value"] is None else f"{r['value']:.0f}%", f"{r['limit']:.0f}%",
+             _badge(text[r["status"]], kind[r["status"]])] for r in rows]
+
+
 def health_page(request):
     from apps.core.admin_api_health import SystemHealthSummaryView
     from apps.core.models import PipelineHealth
@@ -686,6 +702,9 @@ def health_page(request):
             "rows": [[p.task_name, _badge(p.last_status, "bad" if p.last_status == "failed" else "good"),
                       p.last_run_at.strftime("%Y-%m-%d %H:%M") if p.last_run_at else "-", p.run_count]
                      for p in PipelineHealth.objects.all()[:100]]}, "empty": _("No task has reported yet.")},
+        {"title": _("Server resources (CPU, memory, disk)"), "table": {
+            "headers": [_("Resource"), _("Use"), _("Alert at"), _("Status")], "rows": _resource_rows()},
+         "empty": _("The server resources could not be read.")},
         {"title": _("Certificates and backups"), "table": table(
             [c for c in checks if id(c) not in taken and not any(w in c["name"] for w in ("Celery",))])},
         {"title": _("Synthetic checks"), "table": {
