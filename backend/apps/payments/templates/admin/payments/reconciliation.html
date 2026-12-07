@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="usam-grid">
+  <div class="usam-card"><div class="label">{% translate "Matched" %}</div><div class="value">{{ data.matched }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Mismatches" %}</div><div class="value">{{ data.exception_count }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Daily check" %}</div>
+    <div class="value">{% if daily_job_on %}{% translate "On" %}{% else %}{% translate "Off" %}{% endif %}</div></div>
+</div>
+<p>
+  {% for t, n in counts %}<span class="usam-pill">{{ t }}: {{ n }}</span> {% endfor %}
+</p>
+<p class="usam-form">
+  <a class="usam-btn alt" href="?provider_verify=1">{% translate "Check against the gateway too" %}</a>
+  {% if can_export %}<a class="usam-btn" href="?export=csv">{% translate "Export CSV" %}</a>{% endif %}
+</p>
+<table class="usam-table">
+  <tr><th>{% translate "Type" %}</th><th>{% translate "Order" %}</th><th>{% translate "Payment" %}</th><th>{% translate "Ledger" %}</th><th>{% translate "Detail" %}</th></tr>
+  {% for e in data.exceptions %}
+  <tr><td>{{ e.type }}</td>
+    <td>{% if e.order %}<a href="{% url 'admin:payments_transactions' %}?q={{ e.order|urlencode }}">{{ e.order }}</a>{% endif %}</td>
+    <td>{% if e.payment %}<a href="{% url 'admin:payments_transactions' %}?q={{ e.payment|urlencode }}">{{ e.payment }}</a>{% endif %}</td>
+    <td>{{ e.ledger|default:"" }}</td><td>{{ e.detail }}</td></tr>
+  {% empty %}<tr><td colspan="5">{% translate "No mismatch. Orders, payments, ledger, refunds and grants agree." %}</td></tr>{% endfor %}
+</table>
+{% endblock %}
