@@ -359,7 +359,7 @@ class TagAdmin(ModelAdmin):
 
     @display(description=_("Jobs"))
     def job_count(self, obj):
-        return obj.job_tags.count()
+        return obj.jobs.count()
 
 
 @admin.register(JobTag)
