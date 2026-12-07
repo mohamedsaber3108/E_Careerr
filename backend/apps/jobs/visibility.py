@@ -39,6 +39,13 @@ def get_visible_job(raw):
     return public_visible_jobs().filter(uuid=uuid.UUID(text)).first()
 
 
+def is_publicly_visible(job) -> bool:
+    """The same rule as `public_visible_jobs()` for one loaded Job (no query). Used to set the search index's
+    is_visible field; a test pins the two together for every quality_state."""
+    return (getattr(job, "quality_state", None) in Job.QUALITY_VISIBLE_STATES
+            and not getattr(job, "is_expired", False))
+
+
 def public_visible_jobs():
     """Jobs shown by the public list: quality_state-visible and not expired."""
     return Job.objects.visible().exclude(is_expired=True)
