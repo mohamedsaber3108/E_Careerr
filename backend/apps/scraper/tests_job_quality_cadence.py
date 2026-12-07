@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from apps.core.models import FeatureFlag, PipelineHealth
 from apps.jobs.models import Company, Job, Source
 from apps.scraper import job_quality as jq
-from apps.scraper.task_lock import single_instance
+from apps.core import task_locks
 from apps.scraper.tasks import sweep_stale_jobs
 
 User = get_user_model()
@@ -159,12 +159,12 @@ def test_batch_cap_limits_each_step(company, source, settings):
 
 def test_only_one_sweep_runs_at_a_time_and_the_lock_is_released(company, source):
     _flag("job_quality_sweep")
-    with single_instance(jq.LOCK_NAME) as got:
-        assert got is True
-        assert sweep_stale_jobs() == {"skipped": "locked"}
-    assert "skipped" not in sweep_stale_jobs()
-    with single_instance("x") as a, single_instance("x") as b:
-        assert (a, b) == (True, False)
+    token = task_locks.acquire(jq.LOCK_NAME, 60)
+    assert token is not None
+    assert sweep_stale_jobs() == {"skipped": "locked"}
+    task_locks.release(jq.LOCK_NAME, token)
+    assert "skipped" not in sweep_stale_jobs()  # the sweep released its own lock
+    assert task_locks.acquire(jq.LOCK_NAME, 60) is not None
 
 
 def test_sweep_records_the_run_for_the_admin_screen(company, source):

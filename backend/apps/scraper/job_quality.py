@@ -23,6 +23,7 @@ from django.conf import settings
 from django.db.models import F, Q
 from django.utils import timezone
 
+from apps.core.task_locks import single_instance
 from apps.jobs.models import Job
 
 logger = logging.getLogger(__name__)
@@ -138,33 +139,35 @@ def recheck_broken(batch: int, engine=None) -> int:
 def run_sweep() -> dict:
     """The whole daily run. Returns counts per step; records the run in PipelineHealth."""
     from apps.core.flags import is_enabled
-    from apps.core.models import PipelineHealth
-    from apps.scraper.task_lock import single_instance
 
     if not is_enabled(FLAG, default=False):
         return {"skipped": "feature_disabled"}
+    return _locked_sweep()
+
+
+@single_instance(LOCK_NAME, ttl=3 * 3600, skip_value={"skipped": "locked"})
+def _locked_sweep() -> dict:
+    from apps.core.models import PipelineHealth
+
     batch = _setting("JOB_QUALITY_BATCH_SIZE", 500)
     started = timezone.now()
-    with single_instance(LOCK_NAME, ttl=3 * 3600) as got:
-        if not got:
-            return {"skipped": "locked"}
-        out = {"days": _setting("JOB_STALE_AFTER_DAYS", 30), "batch": batch}
-        try:
-            out["kept_canonicals"] = keep_canonicals(batch)
-            out["demoted"] = demote_unseen(batch)
-            out["stale"] = mark_stale(batch)
-            out["expired"] = expire_stale(batch)
-            out["duplicates_restored"] = restore_orphaned_duplicates(batch)
-            out["broken_restored"] = recheck_broken(batch)
-        except Exception as exc:
-            PipelineHealth.objects.update_or_create(task_name=HEALTH_NAME, defaults={
-                "last_run_at": started, "last_status": "failed", "last_error": str(exc)[:500]})
-            raise
-        duration = (timezone.now() - started).total_seconds()
-        row, created = PipelineHealth.objects.get_or_create(task_name=HEALTH_NAME, defaults={
-            "last_run_at": started, "last_status": "success", "last_duration": duration, "run_count": 1})
-        if not created:
-            row.last_run_at, row.last_status, row.last_duration, row.last_error = started, "success", duration, ""
-            row.run_count += 1
-            row.save()
-        return out
+    out = {"days": _setting("JOB_STALE_AFTER_DAYS", 30), "batch": batch}
+    try:
+        out["kept_canonicals"] = keep_canonicals(batch)
+        out["demoted"] = demote_unseen(batch)
+        out["stale"] = mark_stale(batch)
+        out["expired"] = expire_stale(batch)
+        out["duplicates_restored"] = restore_orphaned_duplicates(batch)
+        out["broken_restored"] = recheck_broken(batch)
+    except Exception as exc:
+        PipelineHealth.objects.update_or_create(task_name=HEALTH_NAME, defaults={
+            "last_run_at": started, "last_status": "failed", "last_error": str(exc)[:500]})
+        raise
+    duration = (timezone.now() - started).total_seconds()
+    row, created = PipelineHealth.objects.get_or_create(task_name=HEALTH_NAME, defaults={
+        "last_run_at": started, "last_status": "success", "last_duration": duration, "run_count": 1})
+    if not created:
+        row.last_run_at, row.last_status, row.last_duration, row.last_error = started, "success", duration, ""
+        row.run_count += 1
+        row.save()
+    return out
