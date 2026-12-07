@@ -148,6 +148,28 @@ def test_the_rest_of_the_queue_is_checked_by_the_next_runs(settings, company):
     assert sorted(seen) == sorted(j.pk for j in jobs) and len(seen) == 5
 
 
+def test_hosts_far_down_the_queue_are_not_starved_by_one_busy_host_at_the_top(settings, company):
+    settings.VERIFICATION_REVERIFY_BATCH_SIZE = 5
+    settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 2
+    [_job(company, host="busy.example", hours_ago=500 + i) for i in range(30)]
+    others = [_job(company, host=f"far{i}.example", hours_ago=30) for i in range(3)]
+    engine = FakeEngine()
+    _run(engine)
+    assert {o.pk for o in others} <= set(engine.calls) and len(engine.calls) == 5
+
+
+def test_a_shared_ats_board_gets_a_larger_share_than_an_ordinary_host(settings, company):
+    settings.VERIFICATION_REVERIFY_BATCH_SIZE = 50
+    settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 2
+    settings.VERIFICATION_REVERIFY_PER_ATS_HOST_PER_RUN = 12
+    [_job(company, host="boards.greenhouse.io", hours_ago=100 + i) for i in range(20)]
+    [_job(company, host="plain.example", hours_ago=100 + i) for i in range(20)]
+    engine = FakeEngine()
+    _run(engine)
+    hosts = [Job.objects.get(pk=pk).direct_apply_url.split("/")[2] for pk in engine.calls]
+    assert hosts.count("boards.greenhouse.io") == 12 and hosts.count("plain.example") == 2
+
+
 # ── time budget and overlap ────────────────────────────────────────────────────────────────────
 def test_run_stops_when_the_time_budget_is_used_up(settings, company):
     settings.VERIFICATION_REVERIFY_TIME_BUDGET_SECONDS = 35

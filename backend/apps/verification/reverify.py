@@ -37,6 +37,8 @@ RUN_HISTORY = 30
 LOCK_KEY = "verification:reverify:running"
 DEFAULT_TIME_BUDGET_SECONDS = 1500  # the task runs hourly; stay well inside the hour
 DEFAULT_PER_HOST_PER_RUN = 5
+DEFAULT_PER_ATS_HOST_PER_RUN = 40  # a shared ATS board holds many employers' jobs
+SCAN_FACTOR = 25  # rows looked at per batch slot when hosts are capped
 RECENT_VIEW_DAYS = 7
 
 
@@ -106,16 +108,35 @@ def select_stale_jobs(stale_hours: int, batch_size: int, per_host: int | None = 
     )
     if per_host is None:
         return list(qs[:batch_size])
+    ats_per_host = max(per_host, _int_setting("VERIFICATION_REVERIFY_PER_ATS_HOST_PER_RUN", DEFAULT_PER_ATS_HOST_PER_RUN))
     picked, per = [], {}
-    for job in qs[: batch_size * 4]:  # look a little further than the batch so a busy host does not empty it
+    # Keep scanning down the queue until the batch is full, so busy hosts at the top never starve the rest.
+    # shortcut: the scan stops after batch_size * SCAN_FACTOR rows; raise SCAN_FACTOR if one host holds more.
+    for job in _scan(qs, batch_size * SCAN_FACTOR):
         host = (urlsplit(job.direct_apply_url).hostname or "").lower()
-        if per.get(host, 0) >= per_host:
+        cap = ats_per_host if _is_shared_ats_host(host) else per_host
+        if per.get(host, 0) >= cap:
             continue
         per[host] = per.get(host, 0) + 1
         picked.append(job)
         if len(picked) >= batch_size:
             break
     return picked
+
+
+def _scan(qs, limit: int):
+    """Yield up to `limit` rows of the ordered queryset, fetched in chunks."""
+    for n, job in enumerate(qs.iterator(chunk_size=500)):
+        if n >= limit:
+            return
+        yield job
+
+
+def _is_shared_ats_host(host: str) -> bool:
+    """A job board shared by many employers (greenhouse.io, lever.co ...), not one employer's own site."""
+    from apps.scraper.pipeline.employer_resolver import ATS_HOSTS
+
+    return any(host == h or host.endswith("." + h) for h in ATS_HOSTS)
 
 
 def _failures(job) -> int:
