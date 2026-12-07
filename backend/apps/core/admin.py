@@ -160,10 +160,31 @@ class FeatureOverrideInline(RoleInlineMixin, TabularInline):
     verbose_name_plural = _("Overrides (the global switch stays the kill switch)")
 
 
+class FeatureFlagForm(forms.ModelForm):
+    """An empty list is a valid value for the user and region lists (the model has no blank=True)."""
+
+    class Meta:
+        model = FeatureFlag
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("enabled_for_users", "regions"):
+            if name in self.fields:
+                self.fields[name].required = False
+
+    def clean_enabled_for_users(self):
+        return self.cleaned_data.get("enabled_for_users") or []
+
+    def clean_regions(self):
+        return self.cleaned_data.get("regions") or []
+
+
 @admin.register(FeatureFlag)
 class FeatureFlagAdmin(UnfoldModelAdmin):
     """Admin for FeatureFlag model. The global switch is the kill switch; overrides narrow or widen one scope."""
 
+    form = FeatureFlagForm
     inlines = [FeatureOverrideInline]
     list_display = ['key', 'label', 'is_enabled', 'enabled_percentage', 'employer_only', 'override_count',
                     'expires_at', 'category']

@@ -303,11 +303,10 @@ def test_audit_and_activity_are_searchable_filterable_and_read_only(boss):
         url = _url(f"admin:{name}_changelist")
         assert c.get(url).status_code == 200
         assert c.get(url, {"q": "x"}).status_code == 200
-        assert c.get(url, {"created_at__range__gte_0": "2020-01-01"}).status_code == 200
+        assert c.get(url, {"created_at_from_0": "2020-01-01", "created_at_from_1": "00:00:00"}).status_code == 200
         assert c.get(_url(f"admin:{name}_add")).status_code == 403
     assert "x.y" in c.get(_url("admin:core_auditevent_changelist"), {"q": "x.y"}).content.decode()
-    assert c.get(_url("admin:core_auditevent_change", ), {}, follow=False).status_code in (404, 200) or True
-    r = c.post(_url("admin:core_auditevent_delete", ) if False else f"/admin/core/auditevent/{ev.pk}/delete/", {"post": "yes"})
+    r = c.post(f"/admin/core/auditevent/{ev.pk}/delete/", {"post": "yes"})
     assert r.status_code == 403 and AuditEvent.objects.filter(pk=ev.pk).exists()
 
 
@@ -354,7 +353,9 @@ def test_flag_override_needs_a_reason_and_is_audited(boss):
     r = c.post(url, _flag_post(flag, **{"overrides-0-reason": ""}))
     assert r.status_code == 200 and not FeatureOverride.objects.exists()
     r = c.post(url, _flag_post(flag))
-    assert r.status_code == 302, r.content[:2000]
+    ctx = r.context
+    errs = [ctx['adminform'].form.errors] + [f.errors for f in ctx['inline_admin_formsets'][0].formset.forms] if ctx else None
+    assert r.status_code == 302, errs
     o = FeatureOverride.objects.get()
     assert (o.scope_type, o.scope_id, o.reason, o.updated_by_id) == ("plan", "pro", "pilot", boss.pk)
     assert AuditEvent.objects.filter(action="flags.override.set", reason="pilot").exists()

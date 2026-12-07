@@ -9,7 +9,7 @@ from django.contrib import admin
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
-from unfold.contrib.filters.admin import ChoicesDropdownFilter, FieldTextFilter, RangeDateTimeFilter
+from unfold.contrib.filters.admin import ChoicesDropdownFilter, FieldTextFilter, RangeDateFilter, RangeDateTimeFilter
 from unfold.decorators import action, display
 
 from apps.core.admin_pages_ops import RoleInlineMixin
@@ -197,7 +197,7 @@ class IssueAdmin(ModelAdmin):
 @admin.register(RestoreDrill)
 class RestoreDrillAdmin(ModelAdmin):
     list_display = ["performed_on", "duration_minutes", "show_result", "recorded_by", "created_at"]
-    list_filter = [("result", ChoicesDropdownFilter), ("performed_on", RangeDateTimeFilter)]
+    list_filter = [("result", ChoicesDropdownFilter), ("performed_on", RangeDateFilter)]
     search_fields = ["notes"]
     readonly_fields = ["recorded_by", "created_at"]
     ordering = ["-performed_on", "-id"]
