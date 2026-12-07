@@ -119,3 +119,13 @@ def test_issues_tile_counts_open_issues_and_links_to_the_issue_center():
     Issue.objects.create(title="c", severity="critical", status="fixed")
     assert TILES["issues"][0] == "system.health"
     assert _tiles(boss)["issues"] == {"open": 2, "critical": 1, "module": "issues"}
+
+
+def test_revenue_tile_needs_finance_view_and_links_to_pricing():
+    boss = User.objects.create_user(email="home-boss6@example.test", password=None, is_superuser=True)
+    mod = User.objects.create_user(email="home-mod3@example.test", password=None)
+    AdminRoleAssignment.objects.create(user=mod, role="job_moderator")
+    assert TILES["revenue"][0] == "finance.view" and TILES["revenue"][2] == "pricing"
+    tile = _tiles(boss)["revenue"]
+    assert tile["module"] == "pricing" and tile["currency"] == "EGP" and tile["net_30d"] == 0
+    assert "revenue" not in _tiles(mod)

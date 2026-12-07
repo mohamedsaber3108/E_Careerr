@@ -89,6 +89,12 @@ def _issues():
     return {"open": open_qs.count(), "critical": open_qs.filter(severity="critical").count()}
 
 
+def _revenue():
+    from apps.payments.analytics import home_revenue_tile
+
+    return home_revenue_tile()
+
+
 # tile key -> (permission code, builder, console module that the tile links to)
 TILES = {
     "users": ("users.view", _users, "users"),
@@ -99,6 +105,7 @@ TILES = {
     "payments": ("finance.view", _payments, "pricing"),
     "approvals": ("approvals.decide", _approvals, "approvals"),
     "issues": ("system.health", _issues, "issues"),
+    "revenue": ("finance.view", _revenue, "pricing"),
 }
 
 

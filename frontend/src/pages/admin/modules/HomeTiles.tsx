@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Activity, Bell, Briefcase, Bug, ClipboardCheck, CreditCard, Database, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { Activity, Banknote, Bell, Briefcase, Bug, ClipboardCheck, CreditCard, Database, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { getHomeTiles, type HomeTiles } from "@/services/adminHome";
 import { num, useIsAr } from "./common";
@@ -37,6 +37,12 @@ const ROWS: Row[] = [
     body: (t, ar) => num(t.pending, ar) },
   { key: "issues", icon: Bug, title: ["Open issues", "المشكلات المفتوحة"],
     body: (t, ar) => num(t.open, ar), sub: (t, ar) => (ar ? `${num(t.critical, true)} حرج` : `${num(t.critical, false)} critical`) },
+  { key: "revenue", icon: Banknote, title: ["Net revenue, 30 days", "صافي الإيرادات خلال 30 يوماً"],
+    body: (t, ar) => `${num(Math.round(t.net_30d / 100), ar)} ${t.currency}`,
+    sub: (t, ar) => (t.reconciliation_alert_open
+      ? (ar ? "يوجد عدم تطابق مفتوح في التسوية" : "Open reconciliation mismatch")
+      : ar ? `${num(t.paid_orders_30d, true)} طلب مدفوع · ${num(t.active_subscriptions, true)} اشتراك نشط`
+        : `${num(t.paid_orders_30d, false)} paid orders · ${num(t.active_subscriptions, false)} active subscriptions`) },
 ];
 
 export function HomeTilesGrid() {

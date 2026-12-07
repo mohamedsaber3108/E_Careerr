@@ -10,6 +10,11 @@ export interface HomeTiles {
   payments?: { enabled: boolean; module: string; error?: boolean };
   approvals?: { pending: number; module: string; error?: boolean };
   issues?: { open: number; critical: number; module: string; error?: boolean };
+  revenue?: {
+    payments_enabled: boolean; currency: string; net_30d: number; gross_30d: number; refunded_30d: number;
+    paid_orders_30d: number; mrr: number; active_subscriptions: number; reconciliation_alert_open: boolean;
+    module: string; error?: boolean;
+  };
 }
 
 export const getHomeTiles = () => apiRequest<{ tiles: HomeTiles; generated_at: string }>("/admin-api/home/");
