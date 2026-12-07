@@ -150,6 +150,18 @@ def test_create_requires_note_reason_and_rejects_aggregator_and_duplicates(admin
         assert c.post(BASE + "from-url/", BODY, format="json").status_code == 409
 
 
+def test_connector_receives_the_validated_platform_slug_not_the_name(admin):
+    from apps.scraper.orchestrator import ScraperOrchestrator
+
+    with mock.patch("apps.scraper.compliance.check_robots", return_value=True):
+        assert _client(admin).post(BASE + "from-url/", BODY, format="json").status_code == 201
+    s = Source.objects.get(name="Acme Careers")
+    assert s.slug == "acme-lever"
+    with mock.patch("apps.scraper.ats.lever.fetch_lever_jobs", return_value=[]) as fetch:
+        ScraperOrchestrator().scrape_source_fetch_only(s)
+    fetch.assert_called_once_with("acme")
+
+
 def test_careers_page_without_ats_creates_a_page_source(admin):
     body = {k: v for k, v in BODY.items() if k not in ("platform", "slug")}
     with mock.patch("apps.scraper.compliance.check_robots", return_value=True):

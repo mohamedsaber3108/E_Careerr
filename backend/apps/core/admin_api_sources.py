@@ -1093,6 +1093,14 @@ class SourceFromUrlView(APIView):
             return _fail("Check the fields.", "validation_error", status.HTTP_400_BAD_REQUEST)
         if Source.objects.filter(url=source_url, archived_at__isnull=True).exists():
             return _fail("This source already exists.", "duplicate", status.HTTP_409_CONFLICT, "url")
+        # Connectors read the tenant from Source.slug minus "-<platform>", so a board source must carry the
+        # validated platform slug, not a name-derived one.
+        if platform:
+            source_slug = f"{slug}-{platform}"
+            if Source.objects.filter(slug=source_slug).exists():
+                return _fail("This source already exists.", "duplicate", status.HTTP_409_CONFLICT, "slug")
+        else:
+            source_slug = _unique_slug(ser.validated_data["name"])
         from apps.scraper.models import SourceProposal
 
         proposal = (SourceProposal.objects.filter(uuid=str(body["proposal"])).first()
@@ -1101,8 +1109,7 @@ class SourceFromUrlView(APIView):
             return _fail("This proposal was already handled.", "already_handled", status.HTTP_409_CONFLICT)
         try:
             with transaction.atomic():
-                s = Source.objects.create(slug=_unique_slug(ser.validated_data["name"]), type="scraper",
-                                          is_active=False, **ser.validated_data)
+                s = Source.objects.create(slug=source_slug, type="scraper", is_active=False, **ser.validated_data)
                 compliance.check_robots(s)
                 record_strict(request=request, action="sources.create_from_url", target=f"source:{s.uuid}",
                               status_code=201, reason=reason[:500],
