@@ -26,6 +26,11 @@ class CoreConfig(AppConfig):
 
         assert_no_mock_providers_in_production()
 
+        # Spec 09 task 2: error tracking, active only when SENTRY_DSN is set (web and Celery both run ready()).
+        from apps.core.error_tracking import init_error_tracking
+
+        init_error_tracking()
+
         # Spec 01 task 4: registers the cache-clearing signals for feature flags.
         from apps.core import flags  # noqa: F401
         from apps.core import exports  # noqa: F401  (registers the large-export approval action)

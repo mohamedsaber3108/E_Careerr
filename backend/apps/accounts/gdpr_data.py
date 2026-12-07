@@ -189,6 +189,10 @@ class ErasureError(Exception):
     """One or more categories could not be erased; the account row is left untouched so the task can be re-run."""
 
 
+class LegalHoldError(ErasureError):
+    """The user is under an active legal hold: nothing was erased."""
+
+
 def _model(label: str):
     try:
         return apps.get_model(label)
@@ -344,7 +348,12 @@ def erase_user_data(user, *, anonymise_user: bool = True) -> dict[str, int]:
 
     Each category runs in its own savepoint. If any fails, nothing about the account row changes and
     ErasureError names the failed categories, so the caller can mark the request failed and retry.
+    A user under an active legal hold is refused up front (LegalHoldError, nothing erased) for every caller.
     """
+    from apps.legal.models import LegalHold
+
+    if LegalHold.objects.filter(user=user, released_at__isnull=True).exists():
+        raise LegalHoldError("account is under an active legal hold")
     results: dict[str, int] = {}
     errors: list[str] = []
     account_email = user.email  # read before the account row is anonymised

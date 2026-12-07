@@ -319,6 +319,14 @@ class GDPRService:
         }
         
         try:
+            # A user under an active legal hold is never erased, and nothing is deleted before this is known.
+            from apps.legal.models import LegalHold
+
+            if LegalHold.objects.filter(user=self.user, released_at__isnull=True).exists():
+                from apps.accounts.gdpr_data import LegalHoldError
+
+                raise LegalHoldError("account is under an active legal hold")
+
             # Delete career profile
             try:
                 career_profile = CareerProfile.objects.get(user=self.user)

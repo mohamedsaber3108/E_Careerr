@@ -18,6 +18,10 @@ import "./index.css";
 // Kit motion tokens: copied unchanged from _shared/kit, do not edit.
 import "./styles/motion-tokens.css";
 // i18n is loaded as its own chunk from App (src/i18n/ready.ts); lazy pages wait for it.
+import { initErrorTracking } from "@/lib/error-tracking";
+
+// Off (no handlers, no network) unless VITE_SENTRY_DSN is set at build time.
+initErrorTracking();
 
 /**
  * Service-worker kill switch.

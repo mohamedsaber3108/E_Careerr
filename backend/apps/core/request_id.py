@@ -14,7 +14,7 @@ import uuid
 HEADER = "X-Request-ID"
 META_KEY = "HTTP_X_REQUEST_ID"
 MAX_LEN = 64
-_SAFE = re.compile(r"^[A-Za-z0-9._\-]{1,%d}$" % MAX_LEN)
+_SAFE = re.compile(r"[A-Za-z0-9._\-]{1,%d}" % MAX_LEN)  # used with fullmatch: `$` would accept a trailing newline
 
 _current: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 
@@ -25,7 +25,7 @@ def current_request_id() -> str:
 
 def clean_request_id(value: str | None) -> str | None:
     """The caller's id if it is safe to echo into headers and logs, else None."""
-    if value and _SAFE.match(value):
+    if value and _SAFE.fullmatch(value):
         return value
     return None
 

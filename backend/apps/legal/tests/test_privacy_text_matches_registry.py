@@ -68,7 +68,8 @@ def test_the_extra_stores_are_named():
 def test_retention_facts_match_the_code():
     assert str(retention.DEFAULT_APPLY_CLICK_DAYS) in PRIVACY and str(retention.DEFAULT_EVENT_LOG_DAYS) in PRIVACY
     assert str(retention.DEFAULT_CONTACT_DAYS) in PRIVACY and str(retention.DEFAULT_EXPORT_DAYS) in PRIVACY
-    assert "not switched on yet" in PRIVACY  # the sweep is behind the data_retention switch, OFF by default
+    assert "This cleanup is always on" in PRIVACY  # contact messages: purged whatever the switch says
+    assert "not switched on yet" in PRIVACY  # the rest of the sweep is behind the data_retention switch, OFF by default
     assert "30 days after they are ready" in PRIVACY  # accounts.tasks_gdpr: expires_at = completed + 30 days
     assert "30-day grace" in RIGHTS
 

@@ -241,6 +241,33 @@ def test_legal_hold_blocks_deletion(pair):
     assert victim.is_active and victim.email == "victim-zq41@example.test"
 
 
+def test_erase_user_data_itself_refuses_a_held_user_and_works_after_release(pair):
+    from apps.legal.models import LegalHold
+
+    victim, _ = pair
+    hold = LegalHold.objects.create(user=victim, reason="litigation")
+    for kwargs in ({}, {"anonymise_user": False}):  # the task path and the GDPRService path
+        with pytest.raises(gdpr_data.LegalHoldError):
+            gdpr_data.erase_user_data(victim, **kwargs)
+    victim.refresh_from_db()
+    assert victim.email == "victim-zq41@example.test"
+    hold.released_at = timezone.now()
+    hold.save()
+    gdpr_data.erase_user_data(victim)  # released: allowed
+
+
+def test_gdpr_service_delete_user_data_touches_nothing_for_a_held_user(pair):
+    from apps.core.gdpr_service import GDPRService
+    from apps.legal.models import LegalHold
+
+    victim, _ = pair
+    LegalHold.objects.create(user=victim, reason="litigation")
+    out = GDPRService(victim).delete_user_data()
+    assert out["errors"] and out["deleted_categories"] == {}
+    victim.refresh_from_db()
+    assert victim.is_active and victim.email == "victim-zq41@example.test"
+
+
 # ------------------------------------------------------------------ (2) export
 
 

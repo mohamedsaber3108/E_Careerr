@@ -51,27 +51,11 @@ class MonitoringService:
     
     def _init_sentry(self):
         """Initialize Sentry error tracking."""
-        sentry_sdk.init(
-            dsn=os.getenv('SENTRY_DSN'),
-            environment=self.environment,
-            release=self.release,
-            integrations=[
-                DjangoIntegration(),
-                CeleryIntegration(),
-                RedisIntegration(),
-            ],
-            # Set traces sample rate for performance monitoring
-            traces_sample_rate=float(os.getenv('SENTRY_TRACES_SAMPLE_RATE', '0.1')),
-            # Set profiles sample rate for profiling
-            profiles_sample_rate=float(os.getenv('SENTRY_PROFILES_SAMPLE_RATE', '0.1')),
-            # Send default PII (personally identifiable information)
-            send_default_pii=False,
-            # Include breadcrumbs
-            attach_stacktrace=True,
-            # Capture log messages
-            max_breadcrumbs=50,
-        )
-        
+        # One scrubbed init lives in apps.core.error_tracking (idempotent).
+        from apps.core.error_tracking import init_error_tracking
+
+        init_error_tracking()
+
         logger.info("sentry_initialized", sentry_dsn_set=True)
     
     def _init_structured_logging(self):

@@ -45,7 +45,8 @@ def env_status(lookup=None) -> dict[str, str]:
     """OK, MISSING or WEAK for each name in REQUIRED_PRODUCTION_ENV. Never returns or logs a value.
 
     MISSING: unset, empty, or a known development placeholder (SECRET_KEY).
-    WEAK: present but SECRET_KEY is shorter than 32 characters.
+    WEAK: present but SECRET_KEY is shorter than 32 characters or starts with ``django-insecure-``
+    (warning only for this release, because the live .env was not inspected; make it MISSING in a later release).
     ``lookup(name) -> str`` defaults to python-decouple's ``config`` (process environment, then the .env file that
     decouple itself loads), so a deployment that uses a .env file is judged the same way settings are.
     """
@@ -55,9 +56,9 @@ def env_status(lookup=None) -> dict[str, str]:
         value = str(lookup(name) or "").strip()
         if not value:
             out[name] = MISSING
-        elif name == "SECRET_KEY" and (value.lower() in _INSECURE_SECRET_KEYS or value.lower().startswith(_INSECURE_SECRET_PREFIXES)):
+        elif name == "SECRET_KEY" and value.lower() in _INSECURE_SECRET_KEYS:
             out[name] = MISSING
-        elif name == "SECRET_KEY" and len(value) < MIN_SECRET_KEY_LENGTH:
+        elif name == "SECRET_KEY" and (len(value) < MIN_SECRET_KEY_LENGTH or value.lower().startswith(_INSECURE_SECRET_PREFIXES)):
             out[name] = WEAK
         else:
             out[name] = OK
@@ -87,7 +88,7 @@ def assert_required_env_in_production(lookup=None) -> None:
     weak = [n for n, st in status.items() if st == WEAK]
     if weak:
         logging.getLogger(__name__).warning(
-            "Weak production environment: %s is set but shorter than %d characters. "
+            "Weak production environment: %s is set but weak (shorter than %d characters, or a django-insecure- value). "
             "Start continues; rotate it at the next maintenance window.",
             ", ".join(weak), MIN_SECRET_KEY_LENGTH,
         )

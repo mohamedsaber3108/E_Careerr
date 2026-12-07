@@ -1,7 +1,8 @@
 """Code-enforced data retention (docs/go-live/RETENTION.md).
 
-Runs daily from Celery beat (`apps.accounts.tasks_gdpr.enforce_data_retention`) behind the switch `data_retention`
-(default OFF). The periods are technical defaults, meant to be confirmed by the owner and counsel; each can be
+Runs daily from Celery beat (`apps.accounts.tasks_gdpr.enforce_data_retention`). Everything except contact messages
+is behind the switch `data_retention` (default OFF); contact messages are purged after CONTACT_RETENTION_DAYS
+whatever the switch says. The periods are technical defaults, meant to be confirmed by the owner and counsel; each can be
 overridden in Django settings (RETENTION_EXPORT_DAYS, RETENTION_APPLY_CLICK_DAYS, RETENTION_EVENT_LOG_DAYS,
 CONTACT_RETENTION_DAYS).
 
@@ -106,6 +107,16 @@ def purge_contact_messages(now, held) -> int:
         held_hashes = {sender_hash(e) for e in get_user_model().objects.filter(pk__in=held).values_list("email", flat=True)}
         qs = qs.exclude(entity_ref__in=[f"{CONTACT_REF_PREFIX}{h}" for h in held_hashes])
     return _delete_in_batches(qs)
+
+
+def enforce_contact_only(now=None) -> int:
+    """Contact message purge on its own. It runs every day whether or not the `data_retention` switch is on,
+    because the messages are public-form input kept only so staff can answer them. -1 when it failed."""
+    try:
+        return purge_contact_messages(now or timezone.now(), _held_user_ids())
+    except Exception:
+        logger.error("retention: contact_messages failed", exc_info=True)
+        return -1
 
 
 def enforce(now=None) -> dict:

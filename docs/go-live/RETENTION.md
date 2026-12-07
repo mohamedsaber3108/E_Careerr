@@ -11,7 +11,7 @@ dry-run by default). Tests: `tests_gdpr_lifecycle.py`, `tests_gdpr_retention.py`
 ## Switch
 
 `data_retention` (FeatureFlag row, **default OFF**, no row means off). While it is off the daily task
-`apps.accounts.tasks_gdpr.enforce_data_retention` (beat, 04:45) returns `{"enabled": false}` and removes nothing.
+`apps.accounts.tasks_gdpr.enforce_data_retention` (beat, 04:45) returns `{"enabled": false, "contact_messages": n}`: it removes nothing except old contact messages, which are purged whatever the switch says.
 The Lead seeds the row as OFF so the admin can see it: key `data_retention`, label "Data retention sweep",
 category `privacy`, `is_enabled=False`. Turning it on is an owner decision after the periods below are confirmed.
 A user under an active legal hold is never touched by the sweep or by erasure.
@@ -24,7 +24,7 @@ A user under an active legal hold is never touched by the sweep or by erasure.
 | Data export request rows | 90 days after the request (default; `RETENTION_EXPORT_DAYS`) | `retention.purge_exports`, behind `data_retention` | enforced when switch ON |
 | Apply clicks (`jobs.ApplyClick`) | 365 days (default; `RETENTION_APPLY_CLICK_DAYS`) | `retention.purge_apply_clicks`, behind `data_retention` | enforced when switch ON |
 | Analytics event log (`events.EventLog`) | 365 days (default; `RETENTION_EVENT_LOG_DAYS`) | `retention.purge_event_log`, behind `data_retention` | enforced when switch ON |
-| Contact form messages (name, email, message; staff notification with `entity_ref contact:<sender hash>`) | 365 days (`CONTACT_RETENTION_DAYS`, default 365; Lead ruling) | `retention.purge_contact_messages`, behind `data_retention` | enforced when switch ON |
+| Contact form messages (name, email, message; staff notification with `entity_ref contact:<sender hash>`) | 365 days (`CONTACT_RETENTION_DAYS`, default 365; Lead ruling) | `retention.purge_contact_messages` via `enforce_contact_only`, independent of `data_retention` | enforced daily, switch on or off (legal holds still respected) |
 | Account after a deletion request | 30-day grace period, then erased | `execute_due_account_deletions` (beat) then `process_account_deletion` | enforced |
 | All personal data of an erased account | removed at erasure, see the next section | `gdpr_data.erase_user_data` | enforced |
 | Interview transcripts, CV documents (policy rows) | per `RetentionPolicy` row, only when confirmed | `legal.retention_service` (dry-run unless executed) | needs owner/counsel: periods are not set |

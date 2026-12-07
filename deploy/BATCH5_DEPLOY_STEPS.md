@@ -67,7 +67,7 @@ Add to the service env file (names and defaults only; never paste values into ch
 
 Note for the last four rows: on the agent branches the code reads them with `getattr(settings, ...)` and a built-in default, and `backend/config/settings/base.py` had no line that reads them from the environment. The integrator is adding those reads. Before relying on a value, confirm it on the deployed sha: `grep -n "CONTACT_RETENTION_DAYS\|INTERVIEW_AUDIO" /var/www/usam/backend/config/settings/base.py`. With no match, the env value is ignored and the default applies. The defaults in the table are safe to leave.
 
-Still unset on purpose: `PAYMENTS_ENABLED`, the `MPGS_*` names, `ALEXBANK_*`, `SENTRY_DSN`, and every mock switch.
+Still unset on purpose: `PAYMENTS_ENABLED`, the `MPGS_*` names, `ALEXBANK_*`, `SENTRY_DSN`, `VITE_SENTRY_DSN`, and every mock switch. Error tracking is off while the two DSN names are unset. Optional names: `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_ERROR_SAMPLE_RATE`, `VITE_SENTRY_SAMPLE_RATE`, `GIT_SHA`.
 
 Check (names only, exit code ignored here; read the output):
 
