@@ -278,8 +278,11 @@ def refund_approval_threshold() -> int:
     return max(0, value)
 
 
-def refund_needs_second_approver(amount: int) -> bool:
-    return int(amount) > refund_approval_threshold()
+def refund_needs_second_approver(amount: int, payment: Payment | None = None) -> bool:
+    """With `payment`, the threshold is compared with what is already refunded on it plus this amount, so a payment
+    cannot be refunded in several single-person pieces that together pass the threshold."""
+    already = int(payment.amount) - refundable_amount(payment) if payment is not None else 0
+    return int(amount) + already > refund_approval_threshold()
 
 
 def request_refund(*, requester, payment: Payment, amount: int | None = None, reason: str = ""):

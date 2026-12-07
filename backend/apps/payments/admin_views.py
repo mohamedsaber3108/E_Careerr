@@ -210,7 +210,7 @@ def issue_refund(request):
         wanted = int(amount) if amount is not None else services.refundable_amount(payment)
     except (TypeError, ValueError):
         return Response({"success": False, "message": "Invalid refund amount"}, status=400)
-    if services.refund_needs_second_approver(wanted):
+    if services.refund_needs_second_approver(wanted, payment):
         # Above the threshold one person cannot move money: this becomes a request a DIFFERENT staff member approves.
         try:
             req = services.request_refund(requester=request.user, payment=payment, amount=wanted,
