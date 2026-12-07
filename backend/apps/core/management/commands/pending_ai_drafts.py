@@ -3,7 +3,7 @@
     python manage.py pending_ai_drafts
 
 Prints pending requests per AI-draft action, and how many job summaries exist that have no request yet
-(written before the approval rule; they join the queue lazily or with `backfill_summary_approvals`).
+(written before the approval rule; they join the queue with `backfill_summary_approvals`; a page view never queues them).
 """
 from django.core.management.base import BaseCommand
 from django.db.models import Count

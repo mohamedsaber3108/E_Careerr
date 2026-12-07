@@ -296,16 +296,24 @@ def _old_summary(slug="old-1"):
     return JobAISummary.objects.create(job=_job(slug=slug), language="en", summary="- Old text")
 
 
-def test_an_existing_summary_is_queued_lazily_once_when_a_visitor_asks():
+def test_a_job_page_read_never_queues_an_approval_request():
     old = _old_summary()
-    assert not ApprovalRequest.objects.filter(action="job_summary.publish").exists()  # nothing in a migration
     assert _public_summary("old-1") is None
-    req = ApprovalRequest.objects.get(action="job_summary.publish")
-    assert req.payload["summary_id"] == old.pk
-    _public_summary("old-1")
     cache.clear()
-    _public_summary("old-1")
-    assert ApprovalRequest.objects.filter(action="job_summary.publish").count() == 1
+    assert _public_summary("old-1") is None
+    assert not ApprovalRequest.objects.filter(action="job_summary.publish").exists()
+    _run("backfill_summary_approvals", "--apply")
+    assert ApprovalRequest.objects.get(action="job_summary.publish").payload["summary_id"] == old.pk
+
+
+def test_the_published_flag_is_cached_and_cleared_by_the_approval(django_assert_num_queries):
+    row = _generate(_job("pc-1"))
+    assert ai_drafts.is_summary_published(row.pk) is False
+    with django_assert_num_queries(0):
+        assert ai_drafts.is_summary_published(row.pk) is False
+    req = ApprovalRequest.objects.get(action="job_summary.publish")
+    approvals.decide(approval_id=req.pk, approver=_boss(), approve=True, note="checked")
+    assert ai_drafts.is_summary_published(row.pk) is True
 
 
 def test_a_rejected_summary_is_not_queued_again():
@@ -313,6 +321,7 @@ def test_a_rejected_summary_is_not_queued_again():
     ApprovalRequest.objects.create(action="job_summary.publish", summary="x", status="rejected",
                                    payload={"summary_id": old.pk}, expires_at=old.generated_at)
     _public_summary("old-2")
+    _run("backfill_summary_approvals", "--apply")
     assert ApprovalRequest.objects.filter(action="job_summary.publish").count() == 1
 
 
