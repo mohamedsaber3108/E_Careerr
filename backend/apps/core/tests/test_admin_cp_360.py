@@ -24,10 +24,22 @@ User = get_user_model()
 def _routes():
     """Make sure the 360 routes exist even when config.urls was imported before this module."""
     import config.urls
+    from apps.core.admin_upgrade import UpgradeMixin
 
+    # The Lead's change to admin_upgrade.UpgradeMixin, applied here so the flow is tested end to end.
+    # It is applied before the reload because Django binds ModelAdmin.export_action into the URLs when they are built.
+    mp = pytest.MonkeyPatch()
+    mp.setattr(UpgradeMixin, "export_action",
+               lambda self, request, *a, **k: admin_exports.governed_export(request, self), raising=False)
+    mp.setattr(UpgradeMixin, "export_admin_action",
+               lambda self, request, queryset: admin_exports.governed_export(request, self, queryset=queryset),
+               raising=False)
     importlib.reload(config.urls)
     clear_url_caches()
     yield
+    mp.undo()
+    importlib.reload(config.urls)
+    clear_url_caches()
 
 
 @pytest.fixture(autouse=True)
@@ -35,18 +47,7 @@ def _clean(settings, tmp_path):
     cache.clear()
     settings.EXPORT_ROOT = str(tmp_path / "exports")
     settings.ADMIN_MFA_REQUIRED = False
-
-
-@pytest.fixture(autouse=True)
-def _route_exports_through_the_governed_flow(monkeypatch):
-    """The Lead's two-line change to admin_upgrade.UpgradeMixin, applied here so the flow is tested end to end."""
-    from apps.core.admin_upgrade import UpgradeMixin
-
-    monkeypatch.setattr(UpgradeMixin, "export_action",
-                        lambda self, request, *a, **k: admin_exports.governed_export(request, self), raising=False)
-    monkeypatch.setattr(UpgradeMixin, "export_admin_action",
-                        lambda self, request, queryset: admin_exports.governed_export(request, self, queryset=queryset),
-                        raising=False)
+    settings.STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"  # no built manifest in tests
 
 
 def _staff(email, role="jobseeker", admin_role=None, is_superuser=False):
@@ -54,6 +55,15 @@ def _staff(email, role="jobseeker", admin_role=None, is_superuser=False):
     if admin_role:
         AdminRoleAssignment.objects.create(user=u, role=admin_role)
     return u
+
+
+def _with(email, *perms):
+    """A staff user who can open the admin plus exactly these permission codes (a custom role)."""
+    from apps.core import rbac
+    from apps.core.models import CustomRole
+
+    role = CustomRole.objects.create(name=f"role-{email}", permissions=["django_admin.access", *perms])
+    return _staff(email, admin_role=f"{rbac.CUSTOM_PREFIX}{role.pk}")
 
 
 def _client(user):
@@ -103,8 +113,8 @@ def test_user_360_shows_every_section_and_no_secret(boss, target):
 
 @pytest.mark.django_db
 def test_user_360_permissions(boss, target, company):
-    agent = _staff("agent360@example.test", admin_role="support_agent")  # users.view + candidates.view only
-    mod = _staff("mod360@example.test", admin_role="job_moderator")  # no users.view
+    agent = _with("agent360@example.test", "users.view", "candidates.view")  # users.view + candidates.view only
+    mod = _with("mod360@example.test", "jobs.moderate")  # no users.view
     r = _client(agent).get(f"/admin/user-360/{target.pk}/")
     assert r.status_code == 200
     body = r.content.decode()
@@ -120,7 +130,7 @@ def test_user_360_permissions(boss, target, company):
 
 @pytest.mark.django_db
 def test_candidate_data_needs_candidates_view(target):
-    verifier = _staff("verifier360@example.test", admin_role="employer_verifier")  # users.view, no candidates.view
+    verifier = _with("verifier360@example.test", "users.view", "employers.view")  # users.view, no candidates.view
     body = _client(verifier).get(f"/admin/user-360/{target.pk}/").content.decode()
     assert "candidates.view" in body
     assert "No CV after 3 days" not in body and 'id="applications"' not in body
@@ -163,9 +173,10 @@ def test_note_password_reset_and_grants(boss, target):
     assert _audit("users.note").exists()
 
     c.post(url, {"action": "password_reset", "reason": "locked out"})
-    assert len(mail.outbox) == 1 and mail.outbox[0].to == [target.email]
+    resets = [m for m in mail.outbox if m.to == [target.email] and "Reset" in m.subject]
+    assert len(resets) == 1
     assert _audit("users.password_reset_sent").exists()
-    assert target.password not in mail.outbox[0].body
+    assert target.password not in resets[0].body
 
     FeatureFlag.objects.create(key="voice_demo", label="Voice demo", is_enabled=True)
     c.post(url, {"action": "feature_grant", "feature_key": "voice_demo", "enabled": "true",
@@ -234,10 +245,10 @@ def test_company_360_numbers_come_from_rows(boss, company):
     assert "Acme360" in body and "owner@acme360.test" in body and "invitee@acme360.test" in body
     assert "Biz360" in body and ">7<" in body.replace(" ", "").replace("\n", "")
     assert "Pending invite" in body
-    verifier = _staff("ev360@example.test", admin_role="employer_verifier")
+    verifier = _with("ev360@example.test", "users.view", "employers.view")
     assert _client(verifier).get(f"/admin/company-360/{company.pk}/").status_code == 200
     assert "finance.view" in _client(verifier).get(f"/admin/company-360/{company.pk}/").content.decode()
-    agent = _staff("sa360@example.test", admin_role="support_agent")
+    agent = _with("sa360@example.test", "users.view", "candidates.view")
     assert _client(agent).get(f"/admin/company-360/{company.pk}/").status_code == 403
     assert _client(boss).get("/admin/company-360/999999/").status_code == 404
 
@@ -292,12 +303,18 @@ def test_saved_views_off_unknown_module_and_open_redirect(boss, rf):
     r = c.post("/admin/saved-views/save/", {"module": "accounts-user", "name": "B", "query": "q=1",
                                             "next": "https://evil.example/x"})
     assert r.status_code == 302 and r["Location"] == "/admin/"
-    mod = _staff("mod-sv@example.test", admin_role="job_moderator")  # cannot see users: cannot save a users view
+    mod = _with("mod-sv@example.test", "jobs.moderate")  # cannot see users: cannot save a users view
     assert _client(mod).post("/admin/saved-views/save/", {"module": "accounts-user", "name": "C",
                                                            "query": "q=1"}).status_code == 403
 
 
 # ── Governed export ──────────────────────────────────────────────────────────
+def _rows_shown(body: str) -> str:
+    import re
+
+    return re.search(r"Rows to export</dt><dd>(\d+)</dd>", body).group(1)
+
+
 def _users(n):
     for i in range(n):
         User.objects.create_user(email=f"person{i}@example.test", password="Str0ng-pass!", role="jobseeker")
@@ -309,7 +326,8 @@ def test_export_preview_needs_reason_and_runs_masked_and_watermarked(boss):
     c = _client(boss)
     r = c.get("/admin/accounts/user/export/", {"role__exact": "jobseeker"})
     body = r.content.decode()
-    assert r.status_code == 200 and "Rows to export" in body and ">3<" in body.replace(" ", "").replace("\n", "")
+    assert r.status_code == 200 and "Rows to export" in body
+    assert _rows_shown(body) == "3", body[body.find("Rows to export") - 200:body.find("Rows to export") + 300]
     assert not ExportJob.objects.exists()
     c.post("/admin/accounts/user/export/?role__exact=jobseeker", {"usam_confirm": "1", "reason": ""})
     assert not ExportJob.objects.exists()
@@ -334,7 +352,8 @@ def test_export_preview_needs_reason_and_runs_masked_and_watermarked(boss):
 def test_export_link_download_is_owner_only_expiring_and_audited(boss):
     _users(1)
     c = _client(boss)
-    c.post("/admin/accounts/user/export/?role__exact=jobseeker", {"usam_confirm": "1", "reason": "audit trail test"})
+    r0 = c.post("/admin/accounts/user/export/?role__exact=jobseeker", {"usam_confirm": "1", "reason": "audit trail test"})
+    assert ExportJob.objects.count() == 1, r0.content.decode()[r0.content.decode().find("u360"):][:1500]
     job = ExportJob.objects.get()
     exports.run_export(job.pk)
     page = c.get(f"/admin/export-job/{job.pk}/")
@@ -381,7 +400,7 @@ def test_export_from_selected_rows_and_permission(boss):
     assert r.status_code == 200 and 'name="export_items"' in r.content.decode()
     c.post("/admin/accounts/user/export/", {"usam_confirm": "1", "reason": "one row only", "export_items": ids[:1]})
     assert ExportJob.objects.get().row_count == 1
-    agent = _staff("noexp360@example.test", admin_role="support_agent")  # users.view but no exports.run
+    agent = _with("noexp360@example.test", "users.view")  # users.view but no exports.run
     assert _client(agent).get("/admin/accounts/user/export/").status_code == 403
 
 

@@ -396,7 +396,6 @@ def user_360_view(request, user_id: int):
             ok, message = _user_action(request, u, action, post)
         (messages.success if ok else messages.error)(request, message)
         return HttpResponseRedirect(reverse("admin:user_360", args=[u.pk]))
-    from apps.accounts import mfa
     from apps.core.admin_exports import needs_code
 
     sections = _user_sections(request, u)
