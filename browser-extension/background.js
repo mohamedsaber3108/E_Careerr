@@ -34,6 +34,12 @@ function senderKind(sender) {
   return null;
 }
 
+// Content scripts run on third-party ATS pages and can read chrome.storage.local by default. Keep the key where
+// only the worker and the popup (trusted contexts) can read it.
+if (chrome.storage.local.setAccessLevel) {
+  chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => {});
+}
+
 async function callApi(path, init) {
   const { eck_token: token } = await chrome.storage.local.get("eck_token");
   if (!token) return { ok: false, reason: "not_connected" };
@@ -43,8 +49,9 @@ async function callApi(path, init) {
     cache: "no-store",
     headers: { ...(init.headers || {}), Authorization: `ExtToken ${token}` },
   });
-  if (res.status === 401 || res.status === 403) {
-    await chrome.storage.local.remove("eck_token"); // revoked or expired on the site: forget it
+  if (res.status === 401) {
+    // Only 401 means the key is revoked or expired. A 403 (missing scope, a plan or gate reason) keeps a valid key.
+    await chrome.storage.local.remove("eck_token");
     return { ok: false, reason: "token_invalid" };
   }
   if (!res.ok) return { ok: false, reason: `http_${res.status}` };
