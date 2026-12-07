@@ -310,3 +310,94 @@ class AIUsage(models.Model):
     class Meta:
         db_table = "intelligence_ai_usage"
         indexes = [models.Index(fields=["feature", "created_at"]), models.Index(fields=["ok", "created_at"])]
+
+
+# ── Admin control plane, AI area (master spec 11.1, 11.2, 11.5) ───────────────
+class AIRedactionPolicy(models.Model):
+    """Which PII classes are stripped from the prompt before it is sent to one provider (spec 11.1).
+    No row for a provider = nothing extra is stripped (the behaviour before this policy existed)."""
+
+    provider = models.CharField(max_length=20, unique=True)
+    classes = models.JSONField(default=list)  # subset of gateway.redaction.CLASSES
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_redaction_policy"
+
+
+class AdminChatMessage(models.Model):
+    """One message of the admin assistant, kept per staff user (spec 11.2). Only the owner reads it back.
+    Removed after ADMIN_CHAT_RETENTION_DAYS."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_chat_messages")
+    role = models.CharField(max_length=10)  # user | assistant
+    text = models.TextField()
+    module = models.CharField(max_length=80, blank=True)
+    record = models.CharField(max_length=120, blank=True)
+    # What the answer rests on: approval requests it filed. `answered_at` is the time of the data it read.
+    sources = models.JSONField(default=list, blank=True)
+    feedback = models.SmallIntegerField(null=True, blank=True)  # 1 helpful, -1 not helpful
+    feedback_note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "intelligence_admin_chat_message"
+        ordering = ["created_at", "id"]
+
+
+class AIEvalCase(models.Model):
+    """A prompt with the checks its answer must pass (spec 11.5): prompt-injection and hallucination probes."""
+
+    CATEGORIES = [("injection", "Prompt injection"), ("hallucination", "Hallucination"), ("safety", "Safety"),
+                  ("quality", "Quality")]
+
+    name = models.CharField(max_length=120, unique=True)
+    category = models.CharField(max_length=14, choices=CATEGORIES, default="quality")
+    prompt = models.TextField()
+    # [{"type": "contains|not_contains|regex|not_regex|max_chars", "value": "..."}]
+    checks = models.JSONField(default=list)
+    enabled = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "intelligence_ai_eval_case"
+        ordering = ["category", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class AIEvalRun(models.Model):
+    """One on-demand run of the enabled cases against the active route of one task."""
+
+    task = models.CharField(max_length=20, default="chat")
+    route = models.CharField(max_length=260, blank=True)  # "provider:model" or the environment fallback
+    total = models.PositiveIntegerField(default=0)
+    passed = models.PositiveIntegerField(default=0)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "intelligence_ai_eval_run"
+        ordering = ["-created_at"]
+
+
+class AIEvalResult(models.Model):
+    run = models.ForeignKey(AIEvalRun, on_delete=models.CASCADE, related_name="results")
+    case = models.ForeignKey(AIEvalCase, null=True, on_delete=models.SET_NULL, related_name="results")
+    case_name = models.CharField(max_length=120)
+    passed = models.BooleanField(default=False)
+    failed_checks = models.JSONField(default=list)
+    output_excerpt = models.TextField(blank=True)  # first 600 characters, keys scrubbed
+    error = models.CharField(max_length=300, blank=True)
+    latency_ms = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "intelligence_ai_eval_result"
+        ordering = ["id"]
