@@ -7,7 +7,7 @@ This module defines the Django admin interface for the skill taxonomy.
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
-from apps.skills.models import Skill, SkillRelationship, Occupation, OccupationSkill, CareerPath, JobSkill
+from apps.skills.models import Skill, SkillRelationship, Occupation, OccupationSkill, CareerPath
 
 
 @admin.register(Skill)
@@ -277,15 +277,3 @@ class CareerPathAdmin(ModelAdmin):
         }),
     )
 
-
-@admin.register(JobSkill)
-class JobSkillAdmin(ModelAdmin):
-    """Skills extracted for a job, with how important they are and where they came from."""
-
-    list_display = ["job", "skill", "importance", "level", "source", "created_at"]
-    list_filter = ["level", "source", "created_at"]
-    list_select_related = ["job", "skill"]
-    date_hierarchy = "created_at"
-    ordering = ["-created_at"]
-    search_fields = ["job__title", "skill__name"]
-    raw_id_fields = ["job", "skill"]
