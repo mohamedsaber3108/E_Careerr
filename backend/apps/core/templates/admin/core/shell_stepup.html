@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="max-w-lg mx-auto">
+    {% component "unfold/components/card.html" with title=title %}
+        <p class="mb-4">
+            {% if action_label %}{% blocktranslate with what=action_label %}"{{ what }}" is a sensitive action.{% endblocktranslate %}{% endif %}
+            {% blocktranslate with n=minutes %}Confirm it is you. After this you can repeat sensitive actions for {{ n }} minutes.{% endblocktranslate %}
+        </p>
+        {% if error %}<p class="mb-4 text-red-600" role="alert">{{ error }}</p>{% endif %}
+        <form method="post" action="{% url 'admin:usam_stepup' %}" autocomplete="off">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            <input type="hidden" name="action" value="{{ action }}">
+            <input type="hidden" name="replay" value="{{ replay }}">
+            <fieldset class="mb-4">
+                <label class="mr-4"><input type="radio" name="method" value="password" checked> {% translate "Password" %}</label>
+                {% if has_device %}<label><input type="radio" name="method" value="code"> {% translate "Two-step code" %}</label>{% endif %}
+            </fieldset>
+            <label for="usam-stepup-secret" class="block mb-1">{% translate "Password or code" %}</label>
+            <input id="usam-stepup-secret" type="password" name="secret" required autofocus
+                   class="border border-base-200 rounded-default px-3 py-2 w-full mb-4 dark:bg-base-900 dark:border-base-700"
+                   autocomplete="current-password">
+            {% component "unfold/components/button.html" with submit=1 variant="primary" %}{% translate "Confirm" %}{% endcomponent %}
+        </form>
+    {% endcomponent %}
+</div>
+{% endblock %}
