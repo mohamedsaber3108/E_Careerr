@@ -148,7 +148,7 @@ def refundable_amount(payment: Payment) -> int:
 
 @db_transaction.atomic
 def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None,
-                   provider_already_refunded: bool = False):
+                   provider_already_refunded: bool = False, provider_refund_id: str = ""):
     """Issue a refund: provider refund → ledger REVERSAL → status → audit.
 
     - `amount` in minor units; defaults to the full payment amount.
@@ -175,7 +175,8 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
 
     refund = Refund.objects.create(
         payment=payment, amount=refund_amount, currency=currency,
-        reason=reason, status=Refund.Status.PROCESSING,
+        reason=reason, status=Refund.Status.PROCESSING, provider=payment.provider or "",
+        provider_refund_id=provider_refund_id or "",
     )
 
     # Attempt the provider refund (skip for zero-provider/free flows).
@@ -186,6 +187,8 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
                 provider_reference=payment.provider_reference, amount=refund_amount,
             )
             refund.provider_reference = result.provider_reference
+            if result.ok:
+                refund.provider_refund_id = result.provider_reference or ""
             refund.status = Refund.Status.SUCCEEDED if result.ok else Refund.Status.FAILED
         except ProviderError as e:
             refund.status = Refund.Status.FAILED
@@ -221,7 +224,7 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
         )
         refund.ledger_transaction = txn
 
-    refund.save(update_fields=["provider_reference", "status", "ledger_transaction"])
+    refund.save(update_fields=["provider_reference", "provider_refund_id", "status", "ledger_transaction"])
 
     # Status transitions: full refund flips payment+order to refunded.
     is_full_refund = refund_amount == left and refundable_amount(payment) == 0

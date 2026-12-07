@@ -272,6 +272,7 @@ class AlexBankMockProvider(PaymentProvider):
             raise AlexBankTransportError(f"Mock: invalid webhook body: {e}") from e
         return {
             "event_id": payload.get("event_id", "mock-event"),
+            "refund_id": payload.get("refund_id", ""),
             "event_type": payload.get("event_type", "payment.captured"),
             "provider_reference": payload.get("provider_reference", ""),
             "status": payload.get("status", AlexBankState.CAPTURED),

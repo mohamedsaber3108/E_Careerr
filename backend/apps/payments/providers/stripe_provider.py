@@ -89,6 +89,7 @@ class StripeProvider(PaymentProvider):
         # this payment, not just any amount for the right provider_reference.
         return {
             "event_id": event["id"],
+            "refund_id": obj.get("id", "") if str(event["type"]).startswith("refund.") else "",
             "event_type": event["type"],
             "provider_reference": obj.get("id", ""),
             "status": obj.get("payment_status") or obj.get("status", ""),

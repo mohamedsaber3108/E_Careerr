@@ -78,11 +78,31 @@ def _apply_failed(payment: Payment) -> tuple[str, str]:
     return "processed", ""
 
 
+def _is_echo(payment: Payment, refund_id: str, amount) -> bool:
+    """True when the event reports a refund we already hold (our own refund echoed back by the gateway).
+
+    By the gateway's refund id when the event has one; otherwise by an equal-amount PROCESSING/SUCCEEDED refund
+    of the same payment (a second identical partial refund made at the gateway itself is then not re-booked).
+    """
+    from .models import Refund
+
+    if refund_id:
+        return Refund.objects.filter(provider=payment.provider or "", provider_refund_id=refund_id).exists()
+    if amount is None:
+        return False
+    return Refund.objects.filter(payment=payment, amount=int(amount),
+                                 status__in=[Refund.Status.PROCESSING, Refund.Status.SUCCEEDED]).exists()
+
+
 def _apply_refunded(event: dict, payment: Payment) -> tuple[str, str]:
     if payment.status == Payment.Status.SUCCEEDED:
         amount = event.get("amount")
+        refund_id = event.get("refund_id") or ""
+        if _is_echo(payment, refund_id, amount):
+            return "ignored", "refund already recorded"
         services.refund_payment(payment=payment, amount=int(amount) if amount is not None else None,
-                                reason="refunded at the provider", provider_already_refunded=True)
+                                reason="refunded at the provider", provider_already_refunded=True,
+                                provider_refund_id=refund_id)
     elif payment.status in OPEN or payment.status == Payment.Status.FAILED:
         FinancialAuditLog.objects.get_or_create(
             action=REFUND_BEFORE_PAID, entity_type="Payment", entity_ref=payment.reference,
