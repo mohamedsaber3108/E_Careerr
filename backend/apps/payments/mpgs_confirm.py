@@ -1,7 +1,7 @@
 """
 MPGS P2a: confirm an order with the gateway. Retrieve Order is the only proof.
-The browser's resultIndicator is only a pre-check, never proof. No Return page
-or webhook is wired here yet; they will call confirm_order.
+The browser's resultIndicator is only a pre-check, never proof. The notification
+receiver (mpgs_webhook.py) calls confirm_order; the Return page will too.
 
 Review state (no migration): a captured payment that does not match is moved to
 Payment.Status.PROCESSING and a FinancialAuditLog "payment.review" is written.
