@@ -7,6 +7,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/services/client";
 import { downloadBlob } from "@/services/client";
 import { exportAuditCsv, fetchAuditEvents, type AuditEvent, type AuditFilters, type AuditPage } from "@/services/audit";
+import { formatDateTime } from "@/lib/format";
 
 /**
  * O19-11.3 / CAR-ADM-03: read-only audit log screen on GET /admin-api/audit/.
@@ -145,7 +146,7 @@ export function AdminAuditLog({ target }: { target?: string } = {}) {
   const resultVariant = (r: string) => (r === "allowed" ? "secondary" : r === "denied" ? "destructive" : "outline");
   const when = (iso: string) => {
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(isAr ? "ar-EG" : "en-GB");
+    return Number.isNaN(d.getTime()) ? iso : formatDateTime(d, isAr);
   };
 
   return (

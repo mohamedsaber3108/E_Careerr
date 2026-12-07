@@ -141,19 +141,19 @@ export default function NotificationPreferences() {
                 value={preference?.alert_frequency || 'instant'}
                 onValueChange={(value) => handleUpdate('alert_frequency', value)}
               >
-                <div className="flex items-center space-x-2 mb-2">
+                <div className="flex items-center gap-2 mb-2">
                   <RadioGroupItem value="instant" id="instant" />
                   <Label htmlFor="instant">{t("notifPrefsUi.instant")}</Label>
                 </div>
-                <div className="flex items-center space-x-2 mb-2">
+                <div className="flex items-center gap-2 mb-2">
                   <RadioGroupItem value="daily" id="daily" />
                   <Label htmlFor="daily">{t("notifPrefsUi.daily")}</Label>
                 </div>
-                <div className="flex items-center space-x-2 mb-2">
+                <div className="flex items-center gap-2 mb-2">
                   <RadioGroupItem value="weekly" id="weekly" />
                   <Label htmlFor="weekly">{t("notifPrefsUi.weekly")}</Label>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center gap-2">
                   <RadioGroupItem value="never" id="never" />
                   <Label htmlFor="never">{t("notifPrefsUi.never")}</Label>
                 </div>

@@ -56,6 +56,70 @@ All colors are HSL CSS variables with three themes (`:root` light, `.dark`,
 | `bg-amber-50 dark:bg-amber-950` | `bg-warning/10` (+ `text-warning` for text) |
 | `text-emerald-500` | `text-success` |
 
+### Contrast (WCAG 2.2, checked in CI)
+
+`src/test/contrast.test.ts` parses the theme variables in `src/index.css`
+(`:root` = light, `.dark`, `.night`), pairs each foreground with the background
+it sits on, and fails below **4.5:1 for text** (1.4.3) and **3:1 for form-control
+borders, focus rings and status icons** (1.4.11). Change a token and the test
+tells you. Ratios today (light / dark / night):
+
+```
+kind pair                                                 light      dark       night      use
+text foreground on background                             16.44      16.13      16.16      body text on page
+text card-foreground on card                              17.43      14.91      15.50      text on cards
+text popover-foreground on popover                        17.43      14.42      15.08      text in popovers/menus
+text muted-foreground on background                       5.77       8.47       7.52       secondary text on page
+text muted-foreground on card                             6.12       7.83       7.21       secondary text on cards
+text muted-foreground on muted                            5.30       6.25       5.91       secondary text on muted fill
+text primary-foreground on primary                        12.70      7.83       9.90       primary button label
+text primary on background                                11.98      7.87       9.92       link / brand text on page
+text primary on card                                      12.70      7.27       9.51       link / brand text on card
+text primary-hover on background                          8.64       10.14      11.27      link hover on page
+text secondary-foreground on secondary                    9.69       9.60       9.54       secondary button label
+text accent-foreground on accent                          11.17      10.50      10.38      accent / hover row text
+text brand-green-foreground on brand-green                4.54       4.54       4.54       .btn-green label
+text brand-green-foreground on brand-green-hover          5.87       5.87       5.87       .btn-green hover label
+text brand-green-hover on brand-green-soft                5.18       5.18       5.18       green chip text
+text signal-foreground on signal                          7.82       10.07      10.49      signal badge label
+text destructive-foreground on destructive                5.84       5.08       4.77       destructive button label
+text success-foreground on success                        5.57       7.42       6.66       success fill label
+text signal-foreground on warning                         4.72       9.36       9.61       solid bg-warning label (text-signal-foreground)
+text info-foreground on info                              5.58       7.95       8.12       info fill label
+text destructive on background                            5.51       5.03       4.94       error text on page
+text success on background                                5.26       7.35       6.90       success text on page
+text info on background                                   5.27       7.99       8.13       info text on page
+text destructive on destructive/10                        4.65       4.59       4.57       text-destructive on bg-destructive/10
+text success on success/10                                4.59       6.36       6.12       text-success on bg-success/10
+text info on info/10                                      4.59       6.84       7.10       text-info on bg-info/10
+text warning-foreground on warning/10                     15.99      9.86       10.06      text-warning-foreground on bg-warning/10
+text primary on primary/10                                10.00      6.76       8.51       text-primary on bg-primary/10
+text sidebar-foreground on sidebar-background             12.09      14.83      14.76      console sidebar text
+text sidebar-primary-foreground on sidebar-primary        12.70      8.52       10.13      active sidebar item
+text sidebar-accent-foreground on sidebar-accent          11.05      12.90      13.36      hovered sidebar item
+text location-remote-text on location-remote-bg           4.63       8.74       8.99       remote badge
+text location-hybrid-text on location-hybrid-bg           6.11       8.85       9.00       hybrid badge
+text location-onsite-text on location-onsite-bg           4.78       8.16       8.29       on-site badge
+ui   input on background                                  3.00       3.29       3.21       form control border on page
+ui   input on card                                        3.19       3.04       3.08       form control border on card
+ui   ring on background                                   11.98      9.91       10.56      focus ring on page
+ui   ring on card                                         12.70      9.16       10.13      focus ring on card
+ui   primary on background                                11.98      7.87       9.92       primary icon / underline
+ui   destructive on background                            5.51       5.03       4.94       error icon / border
+ui   success on background                                5.26       7.35       6.90       success icon / border
+ui   info on background                                   5.27       7.99       8.13       info icon / border
+ui   warning on background                                3.10       9.27       9.18       warning icon / border
+deco border on background                                 1.31       1.76       1.50       decorative hairline, not asserted
+deco border-subtle on background                          1.17       1.32       1.23       decorative hairline, not asserted
+```
+
+Rules that come out of it:
+
+- `text-destructive`, `text-success`, `text-info` are safe on the page and on their own `bg-*/10` tint in all three themes. Use them for text.
+- `text-warning-foreground` is the warning **text** colour (dark amber in light, light amber in dark/night) for `bg-warning/10..15` badges and alerts. A **solid** `bg-warning` fill takes `text-signal-foreground`. Do not use plain `text-warning` for text; it is for icons and borders (3:1).
+- Form-control borders use `border-input` (3:1). `border-border` / `border-subtle` are decorative hairlines between surfaces and are reported, not asserted.
+- Dark and night put dark text on the solid destructive and success fills (`destructive-foreground`, `success-foreground`), because both the fill and its text colour must clear 4.5:1 against the dark canvas.
+
 ## 3. Typography
 
 Three families, loaded once in `index.css`:

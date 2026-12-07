@@ -186,7 +186,7 @@ export default function Contact() {
                 {fieldErrors.message && <p id="c-message-err" className="mt-1 text-caption text-destructive">{fieldErrors.message[0]}</p>}
               </div>
               <Button type="submit" size="lg" disabled={state === "sending"} className="w-full gap-2 rounded-xl">
-                <Send className="h-4 w-4" /> {state === "sending" ? (isAr ? "جارٍ الإرسال…" : "Sending…") : (isAr ? "إرسال" : "Send message")}
+                <Send className="h-4 w-4 rtl:-scale-x-100" /> {state === "sending" ? (isAr ? "جارٍ الإرسال…" : "Sending…") : (isAr ? "إرسال" : "Send message")}
               </Button>
             </form>
           </div>

@@ -103,7 +103,7 @@ async function switchToArabic(page: import("@playwright/test").Page) {
 }
 
 async function switchToEnglish(page: import("@playwright/test").Page) {
-  await switchLocale(page, /switch language to english/i);
+  await switchLocale(page, /switch language to english|التبديل إلى الإنجليزية/i);
 }
 
 test.describe("Arabic / RTL — real browser rendering", () => {

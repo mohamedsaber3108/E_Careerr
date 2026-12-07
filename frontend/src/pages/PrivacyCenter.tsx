@@ -23,6 +23,7 @@ import {
   openPrivacyRequest, listPrivacyRequests,
   type ConsentPurpose, type MarketingPreference, type PrivacyRequest,
 } from "@/services/legal";
+import { formatDate } from "@/lib/format";
 
 const DSR_TYPES: { key: string; en: string; ar: string }[] = [
   { key: "access", en: "Access my data", ar: "الوصول إلى بياناتي" },
@@ -314,7 +315,7 @@ export default function PrivacyCenter() {
                     <div className="flex items-center gap-2">
                       <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="font-medium">{r.request_type}</span>
-                      <span className="text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
+                      <span className="text-muted-foreground">{formatDate(r.created_at, isAr)}</span>
                     </div>
                     <Badge variant={r.status === "completed" ? "success" : r.status === "rejected" ? "destructive" : "soft"}>
                       {r.status}
@@ -341,7 +342,7 @@ export default function PrivacyCenter() {
               <div className="flex items-center justify-between rounded-xl border border-destructive/30 p-3">
                 <p className="text-body">
                   {isAr ? "مجدول للحذف في: " : "Scheduled for: "}
-                  {deletionStatus.scheduled_for && new Date(deletionStatus.scheduled_for).toLocaleDateString()}
+                  {deletionStatus.scheduled_for && formatDate(deletionStatus.scheduled_for, isAr)}
                 </p>
                 <Button variant="outline" onClick={handleCancelDeletion} disabled={deletionLoading} className="gap-1.5">
                   <Ban className="h-3.5 w-3.5" /> {isAr ? "إلغاء" : "Cancel"}

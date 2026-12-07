@@ -9,6 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, AlertCircle, Info, X } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetchAdminAlerts, type AdminAlert } from "@/services/admin";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ function severityStyle(sev: string): { row: string; icon: typeof AlertTriangle; 
 }
 
 export function AdminAlertsBanner() {
+  const { t } = useTranslation();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const { data: alerts = [] } = useQuery({
     queryKey: ["admin-alerts"],
@@ -55,7 +57,7 @@ export function AdminAlertsBanner() {
             <button
               onClick={() => setDismissed((prev) => new Set(prev).add(key))}
               className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-foreground/10 hover:text-foreground transition-colors"
-              aria-label="Dismiss"
+              aria-label={t("adminUi.dismiss")}
             >
               <X className="h-4 w-4" />
             </button>

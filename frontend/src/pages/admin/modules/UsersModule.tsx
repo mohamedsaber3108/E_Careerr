@@ -205,6 +205,14 @@ export default function UsersModule() {
           <option value="email">{word("email", isAr)}</option>
         </select>
         <Button type="submit">{isAr ? "بحث" : "Search"}</Button>
+        <Button type="button" variant="outline" onClick={saveView}>{isAr ? "حفظ العرض" : "Save view"}</Button>
+        {Object.keys(views).length > 0 && (
+          <select aria-label={isAr ? "العروض المحفوظة" : "saved views"} className="rounded-md border bg-background px-2 py-2 text-sm" value=""
+            onChange={(e) => { const v = views[e.target.value]; if (v) { setFilters(v); setApplied(v); setPage(1); } }}>
+            <option value="">{isAr ? "العروض المحفوظة" : "Saved views"}</option>
+            {Object.keys(views).map((n) => <option key={n}>{n}</option>)}
+          </select>
+        )}
       </form>
       <SavedViewsBar module="users" params={{ ...applied }} onApply={applyView} />
 

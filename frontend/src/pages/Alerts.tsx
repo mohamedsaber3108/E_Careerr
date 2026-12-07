@@ -27,7 +27,7 @@ export default function Alerts() {
     if (!keyword.trim()) return;
     const result = await addAlert(keyword.trim(), workMode || undefined, industry || undefined, frequency);
     if (result?.error) {
-      toast({ title: "Error", description: "Failed to create alert.", variant: "destructive" });
+      toast({ title: isAr ? "خطأ" : "Error", description: isAr ? "تعذّر إنشاء التنبيه." : "Failed to create alert.", variant: "destructive" });
     } else {
       toast({ title: isAr ? "تم إنشاء التنبيه" : "Alert created", description: `"${keyword}" jobs will notify you.` });
       setKeyword(""); setWorkMode(""); setIndustry("");

@@ -54,7 +54,7 @@ function Overrides({ flag }: { flag: FlagRow }) {
             {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
           </select>
         ) : (
-          <Input aria-label="scope id" className="h-8 w-40" value={scopeId} onChange={(e) => setScopeId(e.target.value)}
+          <Input aria-label={isAr ? "معرّف النطاق" : "scope id"} className="h-8 w-40" value={scopeId} onChange={(e) => setScopeId(e.target.value)}
             placeholder={scope === "user" ? "user id" : scope === "company" ? "company id" : "plan key"} />
         )}
         <label className="flex items-center gap-1 text-sm">
@@ -114,7 +114,7 @@ export default function SwitchesModule() {
                     {isAr ? "الاستثناءات" : "Overrides"}
                   </Button>
                   <Switch
-                    aria-label={`${f.key} main switch`}
+                    aria-label={isAr ? `المفتاح الرئيسي: ${f.key}` : `${f.key} main switch`}
                     checked={f.is_enabled}
                     disabled={toggle.isPending}
                     onCheckedChange={(on) => setConfirm({ flag: f, on })}

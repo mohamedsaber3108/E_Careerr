@@ -149,7 +149,7 @@ export function FeaturedCarousel({ jobs }: FeaturedCarouselProps) {
                 size="icon"
                 className={`h-9 w-9 rounded-full transition-opacity ${!canScrollLeft ? "opacity-30 pointer-events-none" : ""}`}
                 onClick={() => scroll("left")}
-                aria-label="Scroll left"
+                aria-label={isAr ? "تمرير لليسار" : "Scroll left"}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -158,7 +158,7 @@ export function FeaturedCarousel({ jobs }: FeaturedCarouselProps) {
                 size="icon"
                 className={`h-9 w-9 rounded-full transition-opacity ${!canScrollRight ? "opacity-30 pointer-events-none" : ""}`}
                 onClick={() => scroll("right")}
-                aria-label="Scroll right"
+                aria-label={isAr ? "تمرير لليمين" : "Scroll right"}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>

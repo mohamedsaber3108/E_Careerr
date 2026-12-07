@@ -130,7 +130,7 @@ function GraphCard({
 }) {
   const chip =
     tone === "warning"
-      ? "bg-warning/10 text-warning border-warning/20"
+      ? "bg-warning/10 text-warning-foreground border-warning/20"
       : tone === "primary"
       ? "bg-primary/10 text-primary border-primary/20"
       : "bg-secondary/40 text-secondary-foreground border-border";

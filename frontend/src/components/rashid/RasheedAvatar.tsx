@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "framer-motion";
 
 /**
@@ -47,6 +48,7 @@ export function RasheedAvatar({
   ring = true,
   className = "",
 }: RasheedAvatarProps) {
+  const { t } = useTranslation();
   const reduced = useReducedMotion();
   const thinking = expression === "thinking";
   const greeting = expression === "greeting";
@@ -77,7 +79,7 @@ export function RasheedAvatar({
         animate={reduced ? undefined : { y: [0, -1, 0] }}
         transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
         role="img"
-        aria-label="Rasheed, AI career coach"
+        aria-label={t("mascot.rasheed")}
       >
         <defs>
           <radialGradient id="ra-bg" cx="0.5" cy="0.3" r="0.85">

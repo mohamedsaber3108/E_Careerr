@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useAnimations, Environment, ContactShadows } from "@react-three/drei";
@@ -301,11 +302,12 @@ interface RasheedAvatar3DProps {
 }
 
 export function RasheedAvatar3D({ className = "", frame = "bust" }: RasheedAvatar3DProps) {
+  const { t } = useTranslation();
   const camPos: [number, number, number] = frame === "full" ? [0, 0.9, 3.2] : [0, 1.5, 1.9];
   const target: [number, number, number] = frame === "full" ? [0, 0.9, 0] : [0, 1.45, 0];
 
   return (
-    <div className={`relative h-full w-full ${className}`} aria-label="Rasheed 3D career coach">
+    <div className={`relative h-full w-full ${className}`} aria-label={t("mascot.rasheed3d")}>
       <Canvas
         shadows
         dpr={[1, 1.8]}

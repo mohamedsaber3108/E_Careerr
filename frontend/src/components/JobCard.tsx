@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Job } from "@/services/jobs";
 import { formatDistanceToNow } from "date-fns";
 import { MOTION } from "@/lib/motion-tokens";
+import { formatNumber } from "@/lib/format";
 
 interface JobCardProps {
   job: Job;
@@ -29,7 +30,7 @@ function formatPostedAgo(postedAt?: string): string {
 }
 
 export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const expired = isExpired(job);
   const reduced = useReducedMotion();
   const locationClass = `location-${job.location_type}`;
@@ -37,9 +38,9 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
   // Use salary_display from API if available, otherwise format locally
   const salaryLabel = job.salary_display ||
     (job.salary_min && job.salary_max
-      ? `${job.salary_min.toLocaleString()}–${job.salary_max.toLocaleString()} ${job.salary_currency ?? ""}`
+      ? `${formatNumber(job.salary_min, i18n.language)}–${formatNumber(job.salary_max, i18n.language)} ${job.salary_currency ?? ""}`
       : job.salary_min
-      ? `From ${job.salary_min.toLocaleString()} ${job.salary_currency ?? ""}`
+      ? `From ${formatNumber(job.salary_min, i18n.language)} ${job.salary_currency ?? ""}`
       : null);
 
   // Use posted_ago from API if available, otherwise format locally (guard invalid dates).
@@ -124,7 +125,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
                 e.preventDefault();
                 onToggleSave(job.id);
               }}
-              aria-label={isSaved ? "Unsave job" : "Save job"}
+              aria-label={isSaved ? t("jobCardAria.unsave") : t("jobCardAria.save")}
             >
               {isSaved
                 ? <BookmarkCheck className="h-4 w-4 text-primary" />

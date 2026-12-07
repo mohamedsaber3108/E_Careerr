@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 import { ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, XCircle, Eye, History, Trash2, MoreHorizontal, Loader2 } from "lucide-react";
-import { ReasonDialog, num, whenDate } from "@/pages/admin/modules/common";
+import { ReasonDialog, num } from "@/pages/admin/modules/common";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -16,6 +16,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { fetchJobs, type Job } from "@/services/jobs";
 import { adminDeleteJob, adminPublishJob, adminArchiveJob, adminBulkModerateJobs } from "@/services/admin";
 import { useToast } from "@/hooks/use-toast";
+import { formatDate } from "@/lib/format";
 
 const columnHelper = createColumnHelper<Job>();
 
@@ -148,7 +149,7 @@ export function AdminJobsTable({ search = "", onHistory }: { search?: string; on
       ),
       cell: ({ getValue }) => (
         <span className="hidden sm:inline text-muted-foreground">
-          {whenDate(getValue(), isAr)}
+          {formatDate(getValue(), isAr)}
         </span>
       ),
     }),

@@ -102,7 +102,7 @@ export default function AdminConsole() {
   const landing = visible.find((m) => m.id === "overview") ?? visible[0];
   if (!module && landing) return <Navigate to={`/admin/console/${landing.id}`} replace />;
 
-  const envClass = me.data?.environment === "production" ? "bg-destructive text-destructive-foreground" : "bg-warning text-warning-foreground";
+  const envClass = me.data?.environment === "production" ? "bg-destructive text-destructive-foreground" : "bg-warning text-signal-foreground";
 
   return (
     <div className="flex min-h-screen bg-background text-foreground" dir={isAr ? "rtl" : "ltr"}>

@@ -97,7 +97,7 @@ export function ApplyAssistPanel({ job, isAr, signedIn, onQuickApply }: Props) {
             rel="noopener noreferrer"
             onClick={() => { logApplyClick(job.slug, state === "ready" ? "assisted" : "external").catch(() => {}); }}
           >
-            {t.assistOpen}<ExternalLink className="h-4 w-4" aria-hidden="true" />
+            {t.assistOpen}<ExternalLink className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
           </a>
         </Button>
       </CardContent>

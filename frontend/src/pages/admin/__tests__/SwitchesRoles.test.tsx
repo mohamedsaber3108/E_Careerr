@@ -76,7 +76,7 @@ describe("main switch", () => {
   it("names the effect in Arabic", async () => {
     mocks.lang = "ar";
     wrap(<SwitchesModule />);
-    fireEvent.click(await screen.findByRole("switch", { name: "rashid main switch" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "المفتاح الرئيسي: rashid" }));
     expect(await screen.findByText(/يوقف «Rashid assistant» لجميع المستخدمين فوراً/)).toBeInTheDocument();
   });
 });

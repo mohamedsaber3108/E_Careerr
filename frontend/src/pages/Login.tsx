@@ -158,8 +158,8 @@ export default function Login() {
         return;
       }
       toast({
-        title: mode === "login" ? "Login failed" : "Registration failed",
-        description: err?.message ?? "Please check your details and try again.",
+        title: mode === "login" ? (isAr ? "فشل تسجيل الدخول" : "Login failed") : (isAr ? "فشل إنشاء الحساب" : "Registration failed"),
+        description: err?.message ?? (isAr ? "يرجى التحقق من بياناتك والمحاولة مرة أخرى." : "Please check your details and try again."),
         variant: "destructive",
       });
     } finally {
@@ -369,14 +369,14 @@ export default function Login() {
                 />
                 <button
                   type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {mode === "login" && (
-                <div className="text-right mt-1">
+                <div className="text-end mt-1">
                   <Link to="/reset-password" className="text-xs text-primary hover:underline">
                     {isAr ? "نسيت كلمة المرور؟" : "Forgot password?"}
                   </Link>

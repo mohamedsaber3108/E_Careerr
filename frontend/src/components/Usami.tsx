@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -79,6 +80,7 @@ const blink: Variants = {
 };
 
 export function Usami({ mood = "idle", size = 200, className = "" }: UsamiProps) {
+  const { t } = useTranslation();
   const reduced = useReducedMotion();
   const colors = useUsamiColors();
   const { dir } = useTheme();
@@ -132,7 +134,7 @@ export function Usami({ mood = "idle", size = 200, className = "" }: UsamiProps)
       className={`select-none ${className}`}
       style={{ transform: `scaleX(${flipX})` }}
       role="img"
-      aria-label="Usami career guide mascot"
+      aria-label={t("mascot.usami")}
     >
       {/* ── Body: rounded shield/arrow shape ── */}
       <motion.g

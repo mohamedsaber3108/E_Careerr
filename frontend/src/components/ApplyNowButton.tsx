@@ -130,7 +130,7 @@ function ApplyNowPlain({
         )}
       >
         {label}
-        {!asButton && <ExternalLink className="h-4 w-4" />}
+        {!asButton && <ExternalLink className="h-4 w-4 rtl:-scale-x-100" />}
       </Tag>
     );
   }
@@ -186,7 +186,7 @@ function ApplyNowPlain({
         }}
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
       >
-        {!asButton && <ExternalLink className="h-4 w-4" />}
+        {!asButton && <ExternalLink className="h-4 w-4 rtl:-scale-x-100" />}
       </motion.span>
 
       {/* Bottom progress accent line — "progress bar" motif */}

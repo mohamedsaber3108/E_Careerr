@@ -15,8 +15,14 @@ const themeLabels: Record<Theme, string> = {
   night: "Night",
 };
 
+const themeLabelsAr: Record<Theme, string> = {
+  light: "فاتح",
+  dark: "داكن",
+  night: "ليلي",
+};
+
 export function ThemeToggle() {
-  const { theme, cycleTheme } = useTheme();
+  const { theme, cycleTheme, lang } = useTheme();
   const Icon = themeIcons[theme];
 
   return (
@@ -27,7 +33,7 @@ export function ThemeToggle() {
           size="icon"
           onClick={(e) => cycleTheme(e)}
           className="press-feedback"
-          aria-label={`Switch theme. Current: ${themeLabels[theme]}`}
+          aria-label={lang === "ar" ? `تبديل السمة. الحالية: ${themeLabelsAr[theme]}` : `Switch theme. Current: ${themeLabels[theme]}`}
         >
           <Icon className="h-4 w-4" />
         </Button>
@@ -65,13 +71,13 @@ export function LangToggle({ onToggled }: LangToggleProps = {}) {
           size="sm"
           onClick={handleClick}
           className="press-feedback gap-1 text-xs font-medium"
-          aria-label={`Switch language to ${lang === "en" ? "Arabic" : "English"}`}
+          aria-label={lang === "en" ? "Switch language to Arabic" : "التبديل إلى الإنجليزية"}
         >
           <Languages className="h-3.5 w-3.5" />
           {lang === "en" ? "عربي" : "EN"}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{lang === "en" ? "Switch to Arabic" : "Switch to English"}</TooltipContent>
+      <TooltipContent>{lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}</TooltipContent>
     </Tooltip>
   );
 }

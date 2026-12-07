@@ -119,11 +119,11 @@ export default function PromotionsTab() {
         </StateBox>
         <div className="flex flex-wrap items-end gap-2 border-t pt-3">
           <Input aria-label="coupon code" className="h-8 w-36" placeholder={isAr ? "الرمز" : "Code"} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />
-          <select aria-label="coupon type" className="rounded-md border bg-background px-2 py-1 text-sm" value={draft.discount_type} onChange={(e) => setDraft({ ...draft, discount_type: e.target.value })}>
+          <select aria-label={isAr ? "نوع القسيمة" : "coupon type"} className="rounded-md border bg-background px-2 py-1 text-sm" value={draft.discount_type} onChange={(e) => setDraft({ ...draft, discount_type: e.target.value })}>
             <option value="percent">%</option><option value="fixed">{isAr ? "مبلغ ثابت (قرش)" : "fixed (piastres)"}</option>
           </select>
-          <Input aria-label="coupon value" className="h-8 w-24" type="number" min={1} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
-          <Input aria-label="per user" className="h-8 w-20" type="number" min={0} value={draft.per_user_limit} onChange={(e) => setDraft({ ...draft, per_user_limit: e.target.value })} />
+          <Input aria-label={isAr ? "قيمة القسيمة" : "coupon value"} className="h-8 w-24" type="number" min={1} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
+          <Input aria-label={isAr ? "الحد لكل مستخدم" : "per user"} className="h-8 w-20" type="number" min={0} value={draft.per_user_limit} onChange={(e) => setDraft({ ...draft, per_user_limit: e.target.value })} />
           <Input aria-label="max redemptions" className="h-8 w-28" type="number" min={0} placeholder={isAr ? "الحد الكلي" : "Total cap"} value={draft.max_redemptions} onChange={(e) => setDraft({ ...draft, max_redemptions: e.target.value })} />
           <Button size="sm" disabled={!validDraft} onClick={() => setPending({ kind: "newCoupon" })}>{isAr ? "إنشاء كوبون" : "Create coupon"}</Button>
         </div>
@@ -181,14 +181,14 @@ export default function PromotionsTab() {
           {referral.data && (
             <div className="flex flex-wrap items-end gap-3 text-sm">
               <label className="flex items-center gap-1">
-                <Switch aria-label="referral enabled" checked={prog.enabled} onCheckedChange={(v) => setProgram({ ...program, enabled: v })} />
+                <Switch aria-label={isAr ? "تفعيل الإحالة" : "referral enabled"} checked={prog.enabled} onCheckedChange={(v) => setProgram({ ...program, enabled: v })} />
                 {isAr ? "مفعّل" : "Enabled"}
               </label>
               <label className="flex items-center gap-1">{isAr ? "أشهر المكافأة" : "Reward months"}
-                <Input aria-label="reward months" className="h-8 w-20" type="number" min={1} max={12} value={String(prog.reward_months)} onChange={(e) => setProgram({ ...program, reward_months: Number(e.target.value) })} />
+                <Input aria-label={isAr ? "أشهر المكافأة" : "reward months"} className="h-8 w-20" type="number" min={1} max={12} value={String(prog.reward_months)} onChange={(e) => setProgram({ ...program, reward_months: Number(e.target.value) })} />
               </label>
               <label className="flex items-center gap-1">{isAr ? "الحد السنوي بالأشهر" : "Yearly cap (months)"}
-                <Input aria-label="yearly cap" className="h-8 w-20" type="number" min={1} value={String(prog.yearly_cap_months)} onChange={(e) => setProgram({ ...program, yearly_cap_months: Number(e.target.value) })} />
+                <Input aria-label={isAr ? "الحد السنوي" : "yearly cap"} className="h-8 w-20" type="number" min={1} value={String(prog.yearly_cap_months)} onChange={(e) => setProgram({ ...program, yearly_cap_months: Number(e.target.value) })} />
               </label>
               <Button size="sm" disabled={Object.keys(program).length === 0} onClick={() => setPending({ kind: "referral", value: prog })}>{isAr ? "حفظ" : "Save"}</Button>
             </div>

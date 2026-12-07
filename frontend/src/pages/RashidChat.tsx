@@ -461,7 +461,7 @@ export default function RashidChat() {
         <aside
           className={cn(
             'w-64 bg-card border-e flex flex-col transition-all duration-300',
-            showSidebar ? 'translate-x-0' : '-translate-x-full absolute'
+            showSidebar ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full absolute'
           )}
           dir={dir}
         >
@@ -489,7 +489,7 @@ export default function RashidChat() {
                 <ChevronDown className="h-4 w-4" />
               </button>
               {showModeSelect && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-card border rounded-lg shadow-lg z-10">
+                <div className="absolute top-full start-0 end-0 mt-1 bg-card border rounded-lg shadow-lg z-10">
                   {MODES.map((mode) => (
                     <button
                       key={mode.value}
@@ -680,7 +680,7 @@ export default function RashidChat() {
                 size="icon"
                 className="h-12 w-12 rounded-xl"
               >
-                <Send className="h-5 w-5" />
+                <Send className="h-5 w-5 rtl:-scale-x-100" />
               </Button>
             </div>
           </div>

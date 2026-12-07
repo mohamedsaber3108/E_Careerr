@@ -10,6 +10,7 @@ import {
   BookOpen, Target, ChevronRight, Star, BarChart3,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { formatDate } from "@/lib/format";
 
 interface AssessmentTemplate {
   id: number;
@@ -334,9 +335,9 @@ export default function AssessmentsPage() {
                     <CardContent className="py-4">
                       <div className="flex items-center justify-between">
                         <div>
-                          <h4 className="font-medium">{a.assessment?.title || `Assessment #${a.id}`}</h4>
+                          <h4 className="font-medium">{a.assessment?.title || (isAr ? `التقييم رقم ${a.id}` : `Assessment #${a.id}`)}</h4>
                           <p className="text-sm text-muted-foreground">
-                            {new Date(a.started_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
+                            {formatDate(a.started_at, isAr, {
                               year: 'numeric', month: 'short', day: 'numeric',
                             })}
                             {a.assessment?.skill_area && ` · ${a.assessment.skill_area}`}
@@ -408,7 +409,7 @@ export default function AssessmentsPage() {
                       </div>
                       <p className="text-xs text-muted-foreground mt-3">
                         {isAr ? 'حصلت عليها' : 'Earned'}{' '}
-                        {new Date(badge.earned_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
+                        {formatDate(badge.earned_at, isAr, {
                           year: 'numeric', month: 'short', day: 'numeric',
                         })}
                       </p>

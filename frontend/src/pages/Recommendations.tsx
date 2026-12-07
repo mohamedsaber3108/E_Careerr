@@ -8,6 +8,7 @@ import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
 import { dismissRecommendation, getRecommendations, RecommendedJob } from "@/services/recommendations";
+import { formatNumber } from "@/lib/format";
 
 // Match score badge component
 function MatchBadge({ score }: { score: number }) {
@@ -84,7 +85,7 @@ function RecommendationCard({
         {/* Salary */}
         {(salary_min || salary_max) && (
           <div className="text-sm text-muted-foreground mb-3">
-            {salary_min?.toLocaleString()} - {salary_max?.toLocaleString()} EGP
+            {formatNumber(salary_min, isAr)} - {formatNumber(salary_max, isAr)} {isAr ? "ج.م" : "EGP"}
           </div>
         )}
 
@@ -126,7 +127,7 @@ function RecommendationCard({
         {/* Actions */}
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
-            {expanded ? "Hide breakdown" : "View breakdown"}
+            {expanded ? (isAr ? "إخفاء التفاصيل" : "Hide breakdown") : (isAr ? "عرض التفاصيل" : "View breakdown")}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => { setDismissed(true); void dismissRecommendation(String(job_id)).catch(() => setDismissed(false)); }}>
             {isArCard ? "إخفاء" : "Dismiss"}
