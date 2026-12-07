@@ -45,8 +45,10 @@ def test_robots_txt_is_served_and_blocks_private_paths():
 def test_sitemap_lists_public_pages_and_only_visible_jobs():
     from tests.factories import JobFactory
 
-    visible = JobFactory(quality_state="active", slug="p11-visible-job")
-    hidden = JobFactory(quality_state="expired", slug="p11-hidden-job") if _has_state("expired") else None
+    # The sitemap lists only jobs with a verified employer link (apps.jobs.sitemaps.sitemap_jobs).
+    verified = {"apply_url_verified": True, "direct_apply_url": "https://employer.example/careers/1"}
+    visible = JobFactory(quality_state="active", slug="p11-visible-job", **verified)
+    hidden = JobFactory(quality_state="expired", slug="p11-hidden-job", **verified) if _has_state("expired") else None
     r = APIClient().get("/sitemap.xml")
     assert r.status_code == 200 and r["Content-Type"].startswith("application/xml")
     xml = r.content.decode()
@@ -69,7 +71,8 @@ def test_sitemap_is_cached():
 
     c = APIClient()
     c.get("/sitemap.xml")
-    JobFactory(quality_state="active", slug="p11-added-after-cache")
+    JobFactory(quality_state="active", slug="p11-added-after-cache", apply_url_verified=True,
+               direct_apply_url="https://employer.example/careers/2")
     assert "p11-added-after-cache" not in c.get("/sitemap.xml").content.decode()
     cache.clear()
     assert "p11-added-after-cache" in c.get("/sitemap.xml").content.decode()

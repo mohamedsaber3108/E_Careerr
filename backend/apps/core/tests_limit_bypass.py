@@ -216,6 +216,7 @@ NOT_COVERED_HERE = {
     "mfa": "uses AuthRateThrottle, same class as register and login (covered)",
     "mpgs": "payment session, behind the checkout switch (off) and PAYMENTS_ENABLED",
     "cms": "admin CMS preview with throttle_classes = [] by design (staff only)",
+    "contact": "public contact form, 5 an hour per address (ContactThrottle); the 429 is tested in tests_contact.py",
     "interviews": "websocket-style burst scope on the interview API (covered by its own tests)",
 }
 

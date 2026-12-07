@@ -209,7 +209,7 @@ def test_job_posting_keeps_unicode_intact(employer):
 
 def test_job_posting_missing_null_and_empty_required_fields_are_400_not_500(employer):
     c = _client(employer)
-    for field in ("title", "description", "requirements", "location", "apply_url"):
+    for field in ("title", "description", "requirements", "location"):  # apply_url is optional: empty means quick apply (P04)
         for value in ("MISSING", None, ""):
             payload = {k: v for k, v in JOB_BASE.items() if k != field}
             if value != "MISSING":
@@ -237,13 +237,23 @@ def test_cover_letter_refuses_a_bad_tone_and_flag_with_400(person, monkeypatch):
 
 # ── contact ───────────────────────────────────────────────────────────────────
 
-def test_there_is_no_contact_form_api_to_test():
-    """The Contact page is a static page; the backend has no contact endpoint (no write API, so nothing to harden)."""
-    from django.urls import get_resolver
+def test_contact_form_missing_null_empty_and_oversized_input_is_400_not_500(monkeypatch):
+    """POST /api/v1/core/contact/ (public). Bad input is a 400 with field errors; it never reaches the mailer."""
+    from apps.core.contact import ContactThrottle
 
-    from apps.core.tests_mass_assignment import _walk
-
-    assert not [r for r, _p in _walk(get_resolver().url_patterns) if "contact" in r.lower() and r.startswith("api/")]
+    monkeypatch.setattr(ContactThrottle, "rate", "1000/hour")  # the 5 an hour limit is not the subject
+    base = {"name": "Sara Ali", "email": "sara@example.com", "topic": "general", "message": "Hello, a question please."}
+    c = APIClient()
+    for field in ("name", "email", "message"):
+        for value in ("MISSING", None, ""):
+            payload = {k: v for k, v in base.items() if k != field}
+            if value != "MISSING":
+                payload[field] = value
+            r = _send(c, "post", "/api/v1/core/contact/", payload)
+            assert r.status_code == 400, f"{field}={value!r}: {r.status_code}"
+    for payload in ({**base, "message": "x" * 5000}, {**base, "name": "a\nb"}, {**base, "topic": "nope"},
+                    {**base, "email": "not-an-email"}):
+        assert _send(c, "post", "/api/v1/core/contact/", payload).status_code == 400, payload
 
 
 # ── search q and paging ──────────────────────────────────────────────────────

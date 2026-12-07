@@ -72,6 +72,7 @@ STAFF_WORD_ALLOWED = {
     "jobs/template_views.py": "comment",
     "accounts/views_mfa.py": "returns an is_staff field in the status answer; no access decision",
     "core/mfa_admin_views.py": "rank check uses is_superuser; the view needs roles.manage, step-up and the MFA gate",
+    "payments/enforcement_guard.py": "only called from the flag toggle view, which needs system.flags, step-up and the MFA gate; is_superuser limits who may override",
     "core/readiness.py": "staff see check latency and the exception class name only; no access decision, no data",
 }
 
