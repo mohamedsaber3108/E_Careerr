@@ -60,9 +60,25 @@ def company_domains(company) -> set[str]:
         if not raw:
             continue
         host = host_of(raw) or host_of("https://" + raw)
-        if host:
+        if host and not _is_shared_host(host):
             out.add(host)
     return out
+
+
+# Hosts many unrelated people share: a company "website" here proves nothing about who owns a URL under it.
+SHARED_HOSTS = (
+    "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly", "linktr.ee",
+    "wixsite.com", "wordpress.com", "blogspot.com", "weebly.com", "github.io", "netlify.app", "vercel.app",
+    "herokuapp.com", "pages.dev", "web.app", "firebaseapp.com", "notion.site", "carrd.co", "sites.google.com",
+    "google.com", "facebook.com", "linkedin.com", "instagram.com", "x.com", "twitter.com",
+)
+
+
+def _is_shared_host(host: str) -> bool:
+    """An ATS board host, a link shortener, a free-hosting domain or a social site."""
+    from apps.scraper.pipeline.employer_resolver import ATS_HOSTS
+
+    return any(_under(host, d) for d in ATS_HOSTS + SHARED_HOSTS)
 
 
 def _ats_board_of_company(url: str, host: str, company) -> bool:
@@ -78,7 +94,7 @@ def _ats_board_of_company(url: str, host: str, company) -> bool:
     segments = [s for s in urlsplit(url).path.split("/") if s][:2]
     for piece in labels + segments:
         n = _norm(piece)
-        if n and any(n == t or n.startswith(t) for t in tokens):
+        if n and n in tokens:  # exact: board "acmeevil" is not company "Acme"
             return True
     return False
 
