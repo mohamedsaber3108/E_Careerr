@@ -4,16 +4,3493 @@ msgid ""
 msgstr ""
 "Project-Id-Version: E-Career admin 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 19:48+0000\n"
+"POT-Creation-Date: 2026-12-07 22:08+0000\n"
 "PO-Revision-Date: 2026-12-07 20:00+0000\n"
 "Last-Translator: E-Career team\n"
 "Language: ar\n"
 "Language-Team: ar <ar@li.org>\n"
-"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 <= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 "
+"<= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
+
+#: apps/accounts/managers.py:16
+msgid "Email address is required"
+msgstr "عنوان البريد الإلكتروني مطلوب"
+
+#: apps/accounts/mfa_admin_pages.py:28 apps/core/admin_pages_ops.py:176
+#: apps/core/templates/admin/core/ops_approvals_block.html:51
+msgid "Authenticator code"
+msgstr "رمز المصادقة"
+
+#: apps/accounts/mfa_admin_pages.py:54
+msgid "Too many wrong codes. Try again in 15 minutes."
+msgstr "عدد كبير من الرموز الخاطئة. حاول مرة أخرى بعد 15 دقيقة."
+
+#: apps/accounts/mfa_admin_pages.py:56
+msgid "That code was already used. Wait for the next code (up to 30 seconds)."
+msgstr "هذا الرمز مستخدم من قبل. انتظر الرمز التالي (حتى 30 ثانية)."
+
+#: apps/accounts/mfa_admin_pages.py:57
+msgid "That code is not right."
+msgstr "هذا الرمز غير صحيح."
+
+#: apps/accounts/mfa_admin_pages.py:76 templates/admin/mfa/code.html:11
+msgid "Two-step sign-in"
+msgstr "تسجيل الدخول بخطوتين"
+
+#: apps/accounts/mfa_admin_pages.py:90 templates/admin/mfa/enrol.html:11
+msgid "Set up two-step sign-in"
+msgstr "إعداد تسجيل الدخول بخطوتين"
+
+#: apps/accounts/mfa_admin_pages.py:104 templates/admin/mfa/recovery.html:6
+msgid "Save your recovery codes"
+msgstr "احفظ رموز الاسترداد"
+
+#: apps/analytics/admin.py:36
+#, python-format
+msgid "Write each rule as: field op value. Line: %(line)s"
+msgstr "اكتب كل قاعدة بالصيغة: الحقل العامل القيمة. السطر: %(line)s"
+
+#: apps/analytics/admin.py:52
+msgid "Match"
+msgstr "المطابقة"
+
+#: apps/analytics/admin.py:52
+msgid "All rules (AND)"
+msgstr "جميع القواعد (و)"
+
+#: apps/analytics/admin.py:52
+msgid "Any rule (OR)"
+msgstr "أي قاعدة (أو)"
+
+#: apps/analytics/admin.py:53 apps/analytics/admin.py:93 apps/payments/admin.py:328
+msgid "Rules"
+msgstr "القواعد"
+
+#: apps/analytics/admin.py:54
+msgid "One per line: field op value. Example: signed_up within 30"
+msgstr "قاعدة واحدة في كل سطر: الحقل العامل القيمة. مثال: signed_up within 30"
+
+#: apps/analytics/admin.py:55
+msgid "Exclusions"
+msgstr "الاستثناءات"
+
+#: apps/analytics/admin.py:56
+msgid "People matching these rules are removed from the result."
+msgstr "يُستبعد من النتيجة الأشخاص المطابقون لهذه القواعد."
+
+#: apps/analytics/admin.py:78
+#, python-format
+msgid "The rules are not valid (%(code)s, %(field)s)."
+msgstr "القواعد غير صالحة (%(code)s، %(field)s)."
+
+#: apps/analytics/admin.py:98
+msgid "Audience now"
+msgstr "الجمهور الآن"
+
+#: apps/analytics/admin.py:114
+msgid "Dashboards"
+msgstr "لوحات المعلومات"
+
+#: apps/analytics/admin.py:115
+msgid "Recipients (staff user ids, comma separated)"
+msgstr "المستلمون (معرّفات موظفين مفصولة بفواصل)"
+
+#: apps/analytics/admin.py:116
+msgid "Each must still hold the reports.view role when the report is sent."
+msgstr "يجب أن يظل كل منهم يملك صلاحية reports.view عند إرسال التقرير."
+
+#: apps/analytics/admin.py:135
+msgid "Recipients must be user ids."
+msgstr "يجب أن يكون المستلمون معرّفات مستخدمين."
+
+#: apps/analytics/admin.py:137
+#, python-format
+msgid "At most %(n)s recipients."
+msgstr "%(n)s مستلمين كحد أقصى."
+
+#: apps/analytics/admin.py:140
+msgid "A recipient cannot read reports."
+msgstr "لا يستطيع أحد المستلمين قراءة التقارير."
+
+#: apps/analytics/admin.py:182 apps/core/templates/admin/core/cms_preview.html:7
+msgid "Page"
+msgstr "الصفحة"
+
+#: apps/analytics/admin.py:186
+msgid "Open"
+msgstr "فتح"
+
+#: apps/analytics/admin_pages.py:62
+msgid "Candidate dashboard"
+msgstr "لوحة المرشحين"
+
+#: apps/analytics/admin_pages.py:62
+msgid "Company dashboard"
+msgstr "لوحة الشركات"
+
+#: apps/analytics/admin_pages.py:63
+msgid "Scraping dashboard"
+msgstr "لوحة جمع البيانات"
+
+#: apps/analytics/admin_pages.py:63
+msgid "Revenue dashboard"
+msgstr "لوحة الإيرادات"
+
+#: apps/analytics/admin_pages.py:79
+msgid "Data dictionary"
+msgstr "قاموس البيانات"
+
+#: apps/analytics/admin_pages.py:108 apps/analytics/admin_pages.py:160
+#: apps/analytics/admin_pages.py:231 apps/core/admin_cms.py:258
+msgid "The change was not saved because the audit log is unavailable."
+msgstr "لم يُحفظ التغيير لأن سجل التدقيق غير متاح."
+
+#: apps/analytics/admin_pages.py:110
+msgid "Segment saved."
+msgstr "تم حفظ الشريحة."
+
+#: apps/analytics/admin_pages.py:116
+msgid "Segment builder"
+msgstr "منشئ الشرائح"
+
+#: apps/analytics/admin_pages.py:132
+msgid "The AI service is not available right now. Nothing was drafted."
+msgstr "خدمة الذكاء الاصطناعي غير متاحة الآن. لم تُكتب أي مسودة."
+
+#: apps/analytics/admin_pages.py:133
+msgid "Win-back messages are reminders and help only. Remove any discount, price or offer."
+msgstr "رسائل الاستعادة تذكير ومساعدة فقط. احذف أي خصم أو سعر أو عرض."
+
+#: apps/analytics/admin_pages.py:134
+msgid "Do not put links or addresses in the text. The platform adds them."
+msgstr "لا تضع روابط أو عناوين في النص. تضيفها المنصة تلقائيًا."
+
+#: apps/analytics/admin_pages.py:135
+msgid "Unknown group."
+msgstr "مجموعة غير معروفة."
+
+#: apps/analytics/admin_pages.py:136
+msgid "The message could not be saved."
+msgstr "تعذر حفظ الرسالة."
+
+#: apps/analytics/admin_pages.py:148
+msgid "Groups counted again."
+msgstr "أُعيد عدّ المجموعات."
+
+#: apps/analytics/admin_pages.py:151
+msgid "Win-back is switched off. Turn on the 'winback' switch first."
+msgstr "ميزة الاستعادة متوقفة. فعّل مفتاح «winback» أولًا."
+
+#: apps/analytics/admin_pages.py:162
+msgid "Draft saved. Nothing is sent until a second person approves it."
+msgstr "تم حفظ المسودة. لن يُرسل شيء حتى يوافق عليها شخص ثانٍ."
+
+#: apps/analytics/admin_pages.py:171
+msgid "Win-back"
+msgstr "الاستعادة"
+
+#: apps/analytics/admin_pages.py:194
+msgid "Only a draft can be edited."
+msgstr "لا يمكن تعديل إلا المسودة."
+
+#: apps/analytics/admin_pages.py:203
+msgid "Draft saved."
+msgstr "تم حفظ المسودة."
+
+#: apps/analytics/admin_pages.py:206
+msgid "This draft was already submitted."
+msgstr "سبق إرسال هذه المسودة."
+
+#: apps/analytics/admin_pages.py:210
+msgid "Nobody can be messaged in this group right now."
+msgstr "لا يمكن مراسلة أحد في هذه المجموعة الآن."
+
+#: apps/analytics/admin_pages.py:218
+msgid "Sent to the approvals queue. A second person must approve it."
+msgstr "أُرسلت إلى قائمة الموافقات. يجب أن يوافق عليها شخص ثانٍ."
+
+#: apps/analytics/admin_pages.py:221
+msgid "This draft is not waiting for approval."
+msgstr "هذه المسودة لا تنتظر الموافقة."
+
+#: apps/analytics/admin_pages.py:225
+msgid "Decision recorded."
+msgstr "تم تسجيل القرار."
+
+#: apps/analytics/templates/admin/analytics/dashboard.html:7
+msgid "Period (days)"
+msgstr "الفترة (بالأيام)"
+
+#: apps/analytics/templates/admin/analytics/dashboard.html:9
+msgid "What each number means"
+msgstr "معنى كل رقم"
+
+#: apps/analytics/templates/admin/analytics/dashboard.html:10
+msgid "Calculated"
+msgstr "وقت الحساب"
+
+#: apps/analytics/templates/admin/analytics/dashboard.html:31
+msgid "Most frequent events"
+msgstr "الأحداث الأكثر تكرارًا"
+
+#: apps/analytics/templates/admin/analytics/dictionary.html:7
+#: apps/analytics/templates/admin/analytics/dictionary.html:17
+msgid "Dashboard"
+msgstr "لوحة المعلومات"
+
+#: apps/analytics/templates/admin/analytics/dictionary.html:9
+#: apps/payments/templates/admin/payments/finance_overview.html:14
+msgid "All"
+msgstr "الكل"
+
+#: apps/analytics/templates/admin/analytics/dictionary.html:12
+#: apps/core/templates/admin/core/cms_preview.html:12
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:11
+msgid "Show"
+msgstr "عرض"
+
+#: apps/analytics/templates/admin/analytics/dictionary.html:17
+msgid "Metric"
+msgstr "المؤشر"
+
+# | msgid "Date from"
+#: apps/analytics/templates/admin/analytics/dictionary.html:18
+#, fuzzy
+msgid "Computed from"
+msgstr "من تاريخ"
+
+#: apps/analytics/templates/admin/analytics/segment_builder.html:7
+msgid "Pick AND or OR for the rules, add exclusions, and check the audience size before you save."
+msgstr "اختر «و» أو «أو» للقواعد، وأضف الاستثناءات، وتحقق من حجم الجمهور قبل الحفظ."
+
+#: apps/analytics/templates/admin/analytics/segment_builder.html:8
+msgid "Saved segments"
+msgstr "الشرائح المحفوظة"
+
+#: apps/analytics/templates/admin/analytics/segment_builder.html:25 apps/payments/admin.py:286
+#: apps/payments/admin.py:411
+msgid "Audience"
+msgstr "الجمهور"
+
+#: apps/analytics/templates/admin/analytics/segment_builder.html:26
+msgid "counted"
+msgstr "محسوب"
+
+# | msgid "Hide counts"
+#: apps/analytics/templates/admin/analytics/segment_builder.html:30
+#, fuzzy
+msgid "Preview count"
+msgstr "إخفاء الأعداد"
+
+#: apps/analytics/templates/admin/analytics/segment_builder.html:31
+msgid "Save segment"
+msgstr "حفظ الشريحة"
+
+#: apps/analytics/templates/admin/analytics/segment_builder.html:36
+msgid "Fields"
+msgstr "الحقول"
+
+#: apps/analytics/templates/admin/analytics/segment_builder.html:42
+msgid "Saved"
+msgstr "محفوظ"
+
+#: apps/analytics/templates/admin/analytics/winback.html:7
+msgid ""
+"Win-back is switched off (the 'winback' switch). Groups can be counted, but no draft can be made "
+"and nothing is sent."
+msgstr "ميزة الاستعادة متوقفة (مفتاح «winback»). يمكن عدّ المجموعات لكن لا يمكن إنشاء مسودة ولا يُرسل شيء."
+
+#: apps/analytics/templates/admin/analytics/winback.html:11
+msgid "Rules in force"
+msgstr "القواعد المعمول بها"
+
+#: apps/analytics/templates/admin/analytics/winback.html:13
+#, python-format
+msgid "Frequency cap: at most %(n)s message(s) per person in %(d)s days, across all drafts."
+msgstr "حد التكرار: %(n)s رسالة كحد أقصى لكل شخص خلال %(d)s يومًا، عبر جميع المسودات."
+
+#: apps/analytics/templates/admin/analytics/winback.html:14
+#, python-format
+msgid "Holdout: %(p)s of each group is never messaged, so results can be compared."
+msgstr "مجموعة الضبط: لا تُرسل أي رسالة إلى %(p)s من كل مجموعة، لتتم مقارنة النتائج."
+
+#: apps/analytics/templates/admin/analytics/winback.html:15
+msgid ""
+"Opt-out: only people who agreed to marketing email are included, every email has an unsubscribe "
+"link, and consent is checked again at send time."
+msgstr ""
+"إلغاء الاشتراك: يُدرج فقط من وافقوا على البريد التسويقي، وفي كل رسالة رابط لإلغاء الاشتراك، "
+"ويُتحقق من الموافقة مرة أخرى وقت الإرسال."
+
+#: apps/analytics/templates/admin/analytics/winback.html:16
+#, python-format
+msgid ""
+"One draft reaches at most %(n)s people. Results are measured for %(settings.measure_days)s days "
+"after approval."
+msgstr ""
+"تصل المسودة الواحدة إلى %(n)s شخصًا كحد أقصى. تُقاس النتائج لمدة %(settings.measure_days)s يومًا "
+"بعد الموافقة."
+
+#: apps/analytics/templates/admin/analytics/winback.html:17
+msgid ""
+"The AI only writes a draft. A second staff member must approve it in the approvals queue before "
+"anything is sent."
+msgstr "يكتب الذكاء الاصطناعي مسودة فقط. يجب أن يوافق عليها موظف ثانٍ في قائمة الموافقات قبل إرسال أي شيء."
+
+# | msgid "Manage group"
+#: apps/analytics/templates/admin/analytics/winback.html:23
+#, fuzzy
+msgid "Lapsed groups"
+msgstr "إدارة المجموعة"
+
+# | msgid "Select action"
+#: apps/analytics/templates/admin/analytics/winback.html:25
+#, fuzzy
+msgid "Detect again"
+msgstr "اختيار إجراء"
+
+#: apps/analytics/templates/admin/analytics/winback.html:32
+msgid "can be messaged"
+msgstr "يمكن مراسلتهم"
+
+#: apps/analytics/templates/admin/analytics/winback.html:35
+msgid "Write AI draft"
+msgstr "كتابة مسودة بالذكاء الاصطناعي"
+
+#: apps/analytics/templates/admin/analytics/winback.html:41
+msgid "Counted"
+msgstr "وقت العدّ"
+
+#: apps/analytics/templates/admin/analytics/winback.html:45
+msgid "Drafts"
+msgstr "المسودات"
+
+#: apps/analytics/templates/admin/analytics/winback.html:55
+msgid "No drafts yet."
+msgstr "لا توجد مسودات بعد."
+
+#: apps/analytics/templates/admin/analytics/winback.html:57
+msgid "Targets"
+msgstr "المستهدفون"
+
+#: apps/analytics/templates/admin/analytics/winback.html:57
+msgid "Daily picks (read-only)"
+msgstr "الاختيارات اليومية (للقراءة فقط)"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:6
+msgid "All win-back drafts"
+msgstr "كل مسودات الاستعادة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:7 apps/payments/admin.py:186
+#: apps/payments/admin.py:337 apps/payments/admin.py:461
+msgid "State"
+msgstr "الحالة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:8
+msgid "Written by AI model"
+msgstr "كتبها نموذج الذكاء الاصطناعي"
+
+# | msgid "Object"
+#: apps/analytics/templates/admin/analytics/winback_draft.html:14
+#, fuzzy
+msgid "Subject"
+msgstr "الكائن"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:15 templates/admin/base_site.html:79
+msgid "Message"
+msgstr "الرسالة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:24
+#: apps/core/templates/admin/core/cms_block.html:74
+msgid "Save draft"
+msgstr "حفظ المسودة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:25
+msgid "Send for approval"
+msgstr "إرسال للموافقة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:33
+msgid "Approval"
+msgstr "الموافقة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:35
+msgid "You asked for this approval. A different staff member must decide it."
+msgstr "أنت من طلب هذه الموافقة. يجب أن يبتّ فيها موظف آخر."
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:37
+msgid "Reason (required for AI-written text)"
+msgstr "السبب (مطلوب للنص المكتوب بالذكاء الاصطناعي)"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:38
+msgid "Approve and send"
+msgstr "موافقة وإرسال"
+
+# | msgid "Object"
+#: apps/analytics/templates/admin/analytics/winback_draft.html:39
+#: apps/core/templates/admin/core/ops_approvals_block.html:54
+#: apps/payments/templates/admin/payments/transaction_center.html:98
+#, fuzzy
+msgid "Reject"
+msgstr "الكائن"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:46
+msgid "Results: messaged group against holdout"
+msgstr "النتائج: المجموعة المراسلة مقابل مجموعة الضبط"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:48 apps/core/admin_security.py:179
+msgid "Group"
+msgstr "المجموعة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:48
+msgid "People"
+msgstr "الأشخاص"
+
+# | msgid "Return to site"
+#: apps/analytics/templates/admin/analytics/winback_draft.html:48
+#, fuzzy
+msgid "Returned"
+msgstr "العودة إلى الموقع"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:48
+msgid "Rate"
+msgstr "النسبة"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:50
+msgid "Messaged"
+msgstr "تمت مراسلتهم"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:51
+msgid "Holdout"
+msgstr "مجموعة الضبط"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:54
+msgid "Delivered"
+msgstr "تم التسليم"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:54
+msgid "Skipped"
+msgstr "تم التخطي"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:54 apps/core/admin_pages_ops.py:665
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:32
+msgid "Failed"
+msgstr "فشل"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:55
+msgid "Lift (percentage points)"
+msgstr "الفرق (نقاط مئوية)"
+
+#: apps/analytics/templates/admin/analytics/winback_draft.html:55
+msgid "groups are too small to trust this number"
+msgstr "المجموعات أصغر من أن يُوثق بهذا الرقم"
+
+#: apps/core/admin.py:60 apps/core/admin_pages_ops.py:664 apps/core/admin_security.py:279
+#: apps/intelligence/admin.py:187 apps/intelligence/templates/admin/intelligence/ai_config.html:29
+#: apps/monitoring/admin.py:205
+msgid "Result"
+msgstr "النتيجة"
+
+#: apps/core/admin.py:91 apps/core/templates/admin/core/ops_approvals_block.html:12
+msgid "Risk"
+msgstr "المخاطرة"
+
+#: apps/core/admin.py:95 apps/core/admin.py:281 apps/core/admin.py:305 apps/core/admin_pages_ops.py:230
+#: apps/core/admin_pages_ops.py:412 apps/core/admin_pages_ops.py:643
+#: apps/core/templates/admin/core/cms_block.html:16
+#: apps/core/templates/admin/core/ops_approvals_block.html:3
+#: apps/core/templates/admin/core/ops_notifications_block.html:3 apps/monitoring/admin.py:118
+#: apps/monitoring/admin.py:187 apps/payments/admin.py:680 apps/payments/admin.py:700
+#: apps/payments/admin.py:749 apps/payments/admin.py:776 apps/payments/admin.py:913
+#: apps/payments/templates/admin/payments/grants.html:60
+#: apps/payments/templates/admin/payments/transaction_center.html:36
+#: apps/payments/templates/admin/payments/transaction_center.html:76
+#: apps/payments/templates/admin/payments/transaction_center.html:107
+msgid "Status"
+msgstr "الحالة"
+
+# | msgid "Select record"
+#: apps/core/admin.py:99 apps/core/templates/admin/core/ops_approvals_block.html:39
+#, fuzzy
+msgid "Affected records"
+msgstr "تحديد السجل"
+
+# | msgid "User permissions"
+#: apps/core/admin.py:114 apps/core/admin_pages_ops.py:219 apps/core/admin_pages_ops.py:410
+#: apps/core/admin_pages_ops.py:412
+#, fuzzy
+msgid "Permissions"
+msgstr "صلاحيات المستخدم"
+
+#: apps/core/admin.py:147 apps/intelligence/admin_pages.py:418 apps/payments/admin_matrix.py:155
+msgid "A reason is required."
+msgstr "السبب مطلوب."
+
+#: apps/core/admin.py:149
+#, python-format
+msgid "Use one of: %(a)s."
+msgstr "استخدم أحد الخيارات: %(a)s."
+
+#: apps/core/admin.py:159
+msgid "Override (user, company, plan or audience)"
+msgstr "تجاوز (مستخدم أو شركة أو باقة أو جمهور)"
+
+#: apps/core/admin.py:160
+msgid "Overrides (the global switch stays the kill switch)"
+msgstr "التجاوزات (يظل المفتاح العام هو مفتاح الإيقاف)"
+
+#: apps/core/admin.py:207
+msgid "Overrides"
+msgstr "التجاوزات"
+
+# | msgid "Revert"
+#: apps/core/admin.py:277 apps/core/templates/admin/core/ops_notifications_block.html:12
+#: apps/monitoring/admin.py:114 apps/monitoring/admin.py:183
+#, fuzzy
+msgid "Severity"
+msgstr "استرجاع"
+
+#: apps/core/admin.py:285 apps/monitoring/admin.py:151
+msgid "Acknowledge selected"
+msgstr "الإقرار بالمحدد"
+
+#: apps/core/admin.py:294
+#, python-format
+msgid "Acknowledged %(n)s alert(s)."
+msgstr "تم الإقرار بـ %(n)s تنبيه."
+
+#: apps/core/admin.py:316 apps/core/admin_pages_ops.py:654 apps/core/admin_pages_ops.py:657
+msgid "Last status"
+msgstr "آخر حالة"
+
+#: apps/core/admin.py:338 apps/core/admin_cms.py:98 apps/core/templates/admin/core/cms_block.html:17
+#: apps/core/templates/admin/core/cms_block.html:72
+#: apps/core/templates/admin/core/ops_approvals_block.html:36
+msgid "Note"
+msgstr "ملاحظة"
+
+#: apps/core/admin_cms.py:53
+#, python-format
+msgid "%(field)s is not valid JSON."
+msgstr "%(field)s ليس JSON صالحًا."
+
+#: apps/core/admin_cms.py:86
+msgid "Use a valid date and time."
+msgstr "استخدم تاريخًا ووقتًا صالحين."
+
+#: apps/core/admin_cms.py:94
+msgid "English content (JSON)"
+msgstr "المحتوى الإنجليزي (JSON)"
+
+#: apps/core/admin_cms.py:95
+msgid "A JSON object. Links must be safe (no javascript:, no open redirects)."
+msgstr "كائن JSON. يجب أن تكون الروابط آمنة (بدون javascript: وبدون إعادة توجيه مفتوحة)."
+
+#: apps/core/admin_cms.py:96
+msgid "Arabic content (JSON)"
+msgstr "المحتوى العربي (JSON)"
+
+#: apps/core/admin_cms.py:132
+msgid "Add content in at least one language."
+msgstr "أضف محتوى بلغة واحدة على الأقل."
+
+#: apps/core/admin_cms.py:150
+msgid "Live version"
+msgstr "النسخة المنشورة"
+
+#: apps/core/admin_cms.py:155
+msgid "Latest"
+msgstr "الأحدث"
+
+#: apps/core/admin_cms.py:160
+msgid "Content"
+msgstr "المحتوى"
+
+#: apps/core/admin_cms.py:163
+msgid "Open editor"
+msgstr "فتح المحرر"
+
+#: apps/core/admin_cms.py:213
+msgid "Enter a current authenticator code to confirm this change."
+msgstr "أدخل رمز المصادقة الحالي لتأكيد هذا التغيير."
+
+#: apps/core/admin_cms.py:226
+#, python-format
+msgid "Draft v%(n)s saved."
+msgstr "تم حفظ المسودة v%(n)s."
+
+#: apps/core/admin_cms.py:231
+msgid "Version not found."
+msgstr "النسخة غير موجودة."
+
+#: apps/core/admin_cms.py:242
+#, python-format
+msgid "Version v%(n)s is now %(s)s."
+msgstr "أصبحت النسخة v%(n)s الآن %(s)s."
+
+#: apps/core/admin_cms.py:247
+msgid "Give the version number to restore."
+msgstr "أدخل رقم النسخة المراد استعادتها."
+
+#: apps/core/admin_cms.py:252
+#, python-format
+msgid "Restored v%(old)s as v%(new)s."
+msgstr "تمت استعادة v%(old)s باسم v%(new)s."
+
+#: apps/core/admin_cms.py:254 apps/intelligence/admin_pages.py:430 apps/payments/admin_pages.py:301
+msgid "Unknown action."
+msgstr "إجراء غير معروف."
+
+# | msgid "Image preview"
+#: apps/core/admin_cms.py:378
+#, fuzzy
+msgid "Content preview"
+msgstr "معاينة الصورة"
+
+#: apps/core/admin_pages_ops.py:88
+msgid "The action was refused."
+msgstr "تم رفض الإجراء."
+
+# | msgid "Set up two-step sign-in"
+#: apps/core/admin_pages_ops.py:99
+#, fuzzy
+msgid "Set up two-step sign-in first."
+msgstr "إعداد تسجيل الدخول بخطوتين"
+
+#: apps/core/admin_pages_ops.py:104
+msgid "Enter your authenticator code to confirm this change."
+msgstr "أدخل رمز المصادقة لتأكيد هذا التغيير."
+
+# | msgid "That code is not right."
+#: apps/core/admin_pages_ops.py:107
+#, fuzzy
+msgid "The code was not accepted."
+msgstr "هذا الرمز غير صحيح."
+
+#: apps/core/admin_pages_ops.py:177
+msgid "Needed when two-step sign-in is on and you have not confirmed in the last minutes."
+msgstr "مطلوب عند تفعيل تسجيل الدخول بخطوتين وعدم تأكيدك خلال الدقائق الماضية."
+
+#: apps/core/admin_pages_ops.py:178 apps/core/admin_pages_ops.py:429 apps/core/admin_pages_ops.py:435
+#: apps/core/templates/admin/core/cms_block.html:43
+#: apps/core/templates/admin/core/ops_approvals_block.html:49 apps/payments/admin.py:147
+#: apps/payments/templates/admin/payments/grants.html:57
+#: apps/payments/templates/admin/payments/grants.html:78
+#: apps/payments/templates/admin/payments/transaction_center.html:65
+#: apps/payments/templates/admin/payments/transaction_center.html:76
+#: apps/payments/templates/admin/payments/transaction_center.html:89
+msgid "Reason"
+msgstr "السبب"
+
+#: apps/core/admin_pages_ops.py:196
+msgid "Who has this?"
+msgstr "من يملك هذا؟"
+
+#: apps/core/admin_pages_ops.py:202 apps/core/admin_pages_ops.py:420
+#: apps/core/templates/admin/core/cms_block.html:42
+msgid "Code"
+msgstr "الرمز"
+
+#: apps/core/admin_pages_ops.py:202
+msgid "Label (English)"
+msgstr "التسمية (بالإنجليزية)"
+
+#: apps/core/admin_pages_ops.py:202
+msgid "Label (Arabic)"
+msgstr "التسمية (بالعربية)"
+
+#: apps/core/admin_pages_ops.py:202
+msgid "Built-in roles"
+msgstr "الأدوار المدمجة"
+
+#: apps/core/admin_pages_ops.py:203 apps/core/admin_pages_ops.py:211
+msgid "Permission catalogue"
+msgstr "فهرس الصلاحيات"
+
+# | msgid "User permissions"
+#: apps/core/admin_pages_ops.py:206
+#, fuzzy
+msgid "Who has this permission"
+msgstr "صلاحيات المستخدم"
+
+#: apps/core/admin_pages_ops.py:207 apps/core/admin_pages_ops.py:425 apps/core/admin_pages_ops.py:429
+#: apps/core/admin_pages_ops.py:435 apps/intelligence/templates/admin/intelligence/ai_usage.html:46
+msgid "User"
+msgstr "المستخدم"
+
+#: apps/core/admin_pages_ops.py:207
+msgid "Through"
+msgstr "عبر"
+
+#: apps/core/admin_pages_ops.py:209
+msgid "Nobody holds this permission."
+msgstr "لا أحد يملك هذه الصلاحية."
+
+#: apps/core/admin_pages_ops.py:212
+msgid "Every action in the admin is checked against one permission code. Roles are bundles of codes."
+msgstr "يُفحص كل إجراء في لوحة الإدارة مقابل رمز صلاحية واحد. الأدوار مجموعات من هذه الرموز."
+
+#: apps/core/admin_pages_ops.py:217
+msgid "Role name"
+msgstr "اسم الدور"
+
+#: apps/core/admin_pages_ops.py:218
+msgid "Description"
+msgstr "الوصف"
+
+#: apps/core/admin_pages_ops.py:227 apps/core/admin_pages_ops.py:254 apps/core/admin_pages_ops.py:410
+#: apps/core/admin_pages_ops.py:429
+msgid "Role"
+msgstr "الدور"
+
+#: apps/core/admin_pages_ops.py:228
+msgid "New permission list (leave empty to keep)"
+msgstr "قائمة الصلاحيات الجديدة (اتركها فارغة للإبقاء على الحالية)"
+
+#: apps/core/admin_pages_ops.py:230 apps/core/admin_pages_ops.py:398
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:72
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:116
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:159
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:206
+#: apps/payments/templates/admin/payments/grants.html:71
+msgid "Active"
+msgstr "نشط"
+
+#: apps/core/admin_pages_ops.py:230 apps/core/admin_pages_ops.py:398
+msgid "Switched off"
+msgstr "متوقف"
+
+#: apps/core/admin_pages_ops.py:242
+msgid "Copy from"
+msgstr "نسخ من"
+
+#: apps/core/admin_pages_ops.py:243
+msgid "New role name"
+msgstr "اسم الدور الجديد"
+
+#: apps/core/admin_pages_ops.py:253 apps/core/admin_pages_ops.py:280
+msgid "User e-mail"
+msgstr "البريد الإلكتروني للمستخدم"
+
+#: apps/core/admin_pages_ops.py:255 apps/core/admin_pages_ops.py:282
+msgid "Expires at (optional)"
+msgstr "ينتهي في (اختياري)"
+
+#: apps/core/admin_pages_ops.py:269
+msgid "Assignment"
+msgstr "التعيين"
+
+#: apps/core/admin_pages_ops.py:281
+msgid "Permission to deny"
+msgstr "الصلاحية المراد حجبها"
+
+#: apps/core/admin_pages_ops.py:291
+msgid "Deny rule"
+msgstr "قاعدة الحجب"
+
+#: apps/core/admin_pages_ops.py:336 apps/core/admin_pages_ops.py:346
+msgid "No active user with this e-mail."
+msgstr "لا يوجد مستخدم نشط بهذا البريد الإلكتروني."
+
+#: apps/core/admin_pages_ops.py:382 apps/core/admin_pages_ops.py:565
+msgid "Saved."
+msgstr "تم الحفظ."
+
+#: apps/core/admin_pages_ops.py:409
+msgid "Built-in role templates"
+msgstr "قوالب الأدوار المدمجة"
+
+#: apps/core/admin_pages_ops.py:410
+msgid "Level"
+msgstr "المستوى"
+
+#: apps/core/admin_pages_ops.py:410
+msgid "Assigned"
+msgstr "المعيَّنون"
+
+#: apps/core/admin_pages_ops.py:410
+msgid "Includes"
+msgstr "يشمل"
+
+#: apps/core/admin_pages_ops.py:411
+msgid "Custom roles"
+msgstr "الأدوار المخصصة"
+
+#: apps/core/admin_pages_ops.py:412
+msgid "Name"
+msgstr "الاسم"
+
+#: apps/core/admin_pages_ops.py:412 apps/core/templates/admin/core/cms_block.html:16
+msgid "Version"
+msgstr "النسخة"
+
+#: apps/core/admin_pages_ops.py:412
+msgid "Holders"
+msgstr "الحاملون"
+
+#: apps/core/admin_pages_ops.py:412 apps/intelligence/templates/admin/intelligence/ai_config.html:72
+msgid "Updated"
+msgstr "آخر تحديث"
+
+#: apps/core/admin_pages_ops.py:413
+msgid "No custom roles yet."
+msgstr "لا توجد أدوار مخصصة بعد."
+
+#: apps/core/admin_pages_ops.py:419
+msgid "What this role can do"
+msgstr "ما يستطيع هذا الدور فعله"
+
+# | msgid "User permissions"
+#: apps/core/admin_pages_ops.py:420 apps/core/admin_pages_ops.py:435
+#, fuzzy
+msgid "Permission"
+msgstr "صلاحيات المستخدم"
+
+#: apps/core/admin_pages_ops.py:424
+msgid "Who holds this role"
+msgstr "من يملك هذا الدور"
+
+#: apps/core/admin_pages_ops.py:425 apps/core/admin_pages_ops.py:429 apps/core/admin_pages_ops.py:435
+#: apps/core/templates/admin/core/ops_approvals_block.html:34
+#: apps/payments/templates/admin/payments/grants.html:58
+msgid "Expires"
+msgstr "ينتهي"
+
+#: apps/core/admin_pages_ops.py:427
+msgid "Nobody holds this role."
+msgstr "لا أحد يملك هذا الدور."
+
+#: apps/core/admin_pages_ops.py:428
+msgid "Role assignments"
+msgstr "تعيينات الأدوار"
+
+#: apps/core/admin_pages_ops.py:429 apps/payments/templates/admin/payments/grants.html:59
+msgid "Given by"
+msgstr "منحه"
+
+#: apps/core/admin_pages_ops.py:430
+msgid "No assignments yet. Admin and Super Admin users hold their role without a row."
+msgstr "لا توجد تعيينات بعد. يملك مستخدمو المشرف والمشرف العام دورهم دون سجل."
+
+#: apps/core/admin_pages_ops.py:434
+msgid "Permission deny rules"
+msgstr "قواعد حجب الصلاحيات"
+
+#: apps/core/admin_pages_ops.py:438
+msgid "No deny rules."
+msgstr "لا توجد قواعد حجب."
+
+#: apps/core/admin_pages_ops.py:441
+msgid "Create a custom role"
+msgstr "إنشاء دور مخصص"
+
+# | msgid "Change reason"
+#: apps/core/admin_pages_ops.py:441
+#, fuzzy
+msgid "Change a role (new version)"
+msgstr "سبب التغيير"
+
+#: apps/core/admin_pages_ops.py:442
+msgid "Clone a role"
+msgstr "نسخ دور"
+
+#: apps/core/admin_pages_ops.py:442
+msgid "Give a role (optionally until a date)"
+msgstr "منح دور (حتى تاريخ اختياريًا)"
+
+#: apps/core/admin_pages_ops.py:443
+msgid "Take a role away"
+msgstr "سحب دور"
+
+#: apps/core/admin_pages_ops.py:443
+msgid "Deny one permission to one user"
+msgstr "حجب صلاحية واحدة عن مستخدم واحد"
+
+#: apps/core/admin_pages_ops.py:444
+msgid "Remove a deny rule"
+msgstr "إزالة قاعدة حجب"
+
+#: apps/core/admin_pages_ops.py:449 config/admin_dashboard.py:96
+msgid "Roles"
+msgstr "الأدوار"
+
+#: apps/core/admin_pages_ops.py:450
+msgid "Roles are made of permission codes. A role can only hold codes its creator holds."
+msgstr "تتكون الأدوار من رموز صلاحيات. لا يمكن أن يضم الدور إلا رموزًا يملكها منشئه."
+
+#: apps/core/admin_pages_ops.py:487
+msgid "The decision was not understood."
+msgstr "لم يُفهم القرار."
+
+#: apps/core/admin_pages_ops.py:497 apps/core/admin_stepup.py:271
+msgid "Decision saved."
+msgstr "تم حفظ القرار."
+
+#: apps/core/admin_pages_ops.py:499 apps/intelligence/admin_pages.py:432
+#: apps/payments/admin_matrix.py:31
+msgid "The change was not saved because the audit log could not be written. Try again."
+msgstr "لم يُحفظ التغيير لتعذر الكتابة في سجل التدقيق. حاول مرة أخرى."
+
+#: apps/core/admin_pages_ops.py:530
+msgid "Approvals"
+msgstr "الموافقات"
+
+#: apps/core/admin_pages_ops.py:533
+msgid "Sensitive actions wait here for a second person. You cannot approve your own request."
+msgstr "تنتظر الإجراءات الحساسة هنا شخصًا ثانيًا. لا يمكنك الموافقة على طلبك بنفسك."
+
+#: apps/core/admin_pages_ops.py:554
+msgid "The action was not understood."
+msgstr "لم يُفهم الإجراء."
+
+#: apps/core/admin_pages_ops.py:588 config/admin_dashboard.py:94
+msgid "Staff alerts"
+msgstr "تنبيهات الموظفين"
+
+#: apps/core/admin_pages_ops.py:594
+msgid "Repeated alerts with the same key are counted, not listed again."
+msgstr "التنبيهات المتكررة بالمفتاح نفسه تُعدّ ولا تُسرد مرة أخرى."
+
+#: apps/core/admin_pages_ops.py:643 apps/core/admin_pages_ops.py:664 apps/core/admin_security.py:278
+#: apps/core/admin_security.py:279
+msgid "Check"
+msgstr "الفحص"
+
+#: apps/core/admin_pages_ops.py:643
+msgid "Details"
+msgstr "التفاصيل"
+
+#: apps/core/admin_pages_ops.py:650
+msgid "Server, database and cache"
+msgstr "الخادم وقاعدة البيانات والذاكرة المؤقتة"
+
+#: apps/core/admin_pages_ops.py:651
+msgid "Celery workers and queues"
+msgstr "عمال Celery والطوابير"
+
+#: apps/core/admin_pages_ops.py:652
+msgid "Worker"
+msgstr "العامل"
+
+#: apps/core/admin_pages_ops.py:652
+msgid "Queues"
+msgstr "الطوابير"
+
+#: apps/core/admin_pages_ops.py:652
+msgid "Running tasks"
+msgstr "المهام الجارية"
+
+#: apps/core/admin_pages_ops.py:653
+msgid "No Celery worker answered."
+msgstr "لم يستجب أي عامل Celery."
+
+#: apps/core/admin_pages_ops.py:654
+msgid "Scraper workers"
+msgstr "عمال جمع البيانات"
+
+#: apps/core/admin_pages_ops.py:654 apps/intelligence/templates/admin/intelligence/ai_config.html:48
+#: apps/rashid/admin.py:324
+msgid "Source"
+msgstr "المصدر"
+
+#: apps/core/admin_pages_ops.py:654 apps/core/admin_pages_ops.py:657
+msgid "Last run"
+msgstr "آخر تشغيل"
+
+#: apps/core/admin_pages_ops.py:655
+msgid "No active source."
+msgstr "لا يوجد مصدر نشط."
+
+#: apps/core/admin_pages_ops.py:656
+msgid "Background tasks"
+msgstr "المهام الخلفية"
+
+#: apps/core/admin_pages_ops.py:657 apps/intelligence/templates/admin/intelligence/ai_config.html:28
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:48
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:157
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:185
+msgid "Task"
+msgstr "المهمة"
+
+#: apps/core/admin_pages_ops.py:657
+msgid "Runs"
+msgstr "مرات التشغيل"
+
+#: apps/core/admin_pages_ops.py:660
+msgid "No task has reported yet."
+msgstr "لم تُبلغ أي مهمة بعد."
+
+#: apps/core/admin_pages_ops.py:661
+msgid "Certificates and backups"
+msgstr "الشهادات والنسخ الاحتياطية"
+
+#: apps/core/admin_pages_ops.py:663
+msgid "Synthetic checks"
+msgstr "الفحوص الاصطناعية"
+
+#: apps/core/admin_pages_ops.py:664
+msgid "Status code"
+msgstr "رمز الحالة"
+
+#: apps/core/admin_pages_ops.py:664
+msgid "Latency (ms)"
+msgstr "زمن الاستجابة (مللي ثانية)"
+
+#: apps/core/admin_pages_ops.py:664
+msgid "Checked"
+msgstr "وقت الفحص"
+
+#: apps/core/admin_pages_ops.py:665
+msgid "Passed"
+msgstr "نجح"
+
+#: apps/core/admin_pages_ops.py:667
+msgid "No synthetic check result yet."
+msgstr "لا توجد نتيجة فحص اصطناعي بعد."
+
+# | msgid "System"
+#: apps/core/admin_pages_ops.py:669 config/admin_dashboard.py:95
+#, fuzzy
+msgid "System health"
+msgstr "النظام"
+
+#: apps/core/admin_pages_ops.py:671
+msgid "Open health and security alerts"
+msgstr "تنبيهات الصحة والأمان المفتوحة"
+
+#: apps/core/admin_pages_ops.py:672
+msgid "Error tracking configured"
+msgstr "تتبع الأخطاء مُعدّ"
+
+#: apps/core/admin_pages_ops.py:673 apps/intelligence/templates/admin/intelligence/ai_config.html:78
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:166
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:234
+msgid "Yes"
+msgstr "نعم"
+
+#: apps/core/admin_pages_ops.py:673 apps/intelligence/templates/admin/intelligence/ai_config.html:78
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:166
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:234
+msgid "No"
+msgstr "لا"
+
+#: apps/core/admin_pages_ops.py:674
+msgid "Read-only. The probes run now, on this page load."
+msgstr "للقراءة فقط. تعمل الفحوص الآن عند تحميل هذه الصفحة."
+
+#: apps/core/admin_security.py:34 apps/core/admin_security.py:36
+msgid "Brute-force sign-ins"
+msgstr "محاولات تسجيل دخول بالتخمين"
+
+#: apps/core/admin_security.py:34
+msgid "Many failed admin sign-ins from one address."
+msgstr "محاولات كثيرة فاشلة لتسجيل دخول الإدارة من عنوان واحد."
+
+#: apps/core/admin_security.py:36
+msgid "A staff two-step device was locked after wrong codes."
+msgstr "قُفل جهاز الخطوتين لأحد الموظفين بعد رموز خاطئة."
+
+#: apps/core/admin_security.py:37 apps/core/admin_security.py:39
+msgid "Privilege escalation"
+msgstr "رفع الصلاحيات"
+
+#: apps/core/admin_security.py:37
+msgid "One person or address was refused many times."
+msgstr "رُفض شخص أو عنوان واحد مرات كثيرة."
+
+#: apps/core/admin_security.py:39
+msgid "Roles granted or removed, two-step reset."
+msgstr "منح أدوار أو سحبها، أو إعادة ضبط الخطوتين."
+
+#: apps/core/admin_security.py:40
+msgid "Unusual exports"
+msgstr "عمليات تصدير غير معتادة"
+
+#: apps/core/admin_security.py:40
+msgid "One person asked for many data exports."
+msgstr "طلب شخص واحد عمليات تصدير بيانات كثيرة."
+
+#: apps/core/admin_security.py:42
+msgid "Coupon abuse"
+msgstr "إساءة استخدام القسائم"
+
+#: apps/core/admin_security.py:42
+msgid "Many failed coupon codes from one person or address."
+msgstr "رموز قسائم فاشلة كثيرة من شخص أو عنوان واحد."
+
+#: apps/core/admin_security.py:44
+msgid "Scraping egress"
+msgstr "حركة خروج جمع البيانات"
+
+#: apps/core/admin_security.py:44
+msgid "A source fetched far more pages than its own recent norm."
+msgstr "جلب مصدر صفحات أكثر بكثير من معدله الأخير."
+
+#: apps/core/admin_security.py:46 apps/core/admin_security.py:47
+msgid "Configuration changes"
+msgstr "تغييرات الإعدادات"
+
+#: apps/core/admin_security.py:46
+msgid "A global switch or override was changed."
+msgstr "تم تغيير مفتاح عام أو تجاوز."
+
+#: apps/core/admin_security.py:47
+msgid "Platform config or flags edited outside the flag screens."
+msgstr "عُدّلت إعدادات المنصة أو المفاتيح خارج شاشات المفاتيح."
+
+#: apps/core/admin_security.py:123
+msgid "Unknown"
+msgstr "غير معروف"
+
+#: apps/core/admin_security.py:126
+#, python-format
+msgid "Fired: %(n)s"
+msgstr "تم الإطلاق: %(n)s"
+
+#: apps/core/admin_security.py:128
+msgid "Quiet"
+msgstr "هادئ"
+
+#: apps/core/admin_security.py:160 apps/core/admin_security.py:163
+#: apps/payments/templates/admin/payments/matrix.html:32
+#: apps/payments/templates/admin/payments/matrix.html:42
+#: apps/payments/templates/admin/payments/reconciliation.html:10
+msgid "Off"
+msgstr "متوقف"
+
+#: apps/core/admin_security.py:160 apps/core/admin_security.py:164
+#, python-format
+msgid "%(n)s minutes"
+msgstr "%(n)s دقيقة"
+
+# | msgid "Two-step sign-in"
+#: apps/core/admin_security.py:163
+#, fuzzy
+msgid "Two-step sign-in for staff"
+msgstr "تسجيل الدخول بخطوتين"
+
+#: apps/core/admin_security.py:163 apps/payments/templates/admin/payments/matrix.html:32
+#: apps/payments/templates/admin/payments/matrix.html:41
+#: apps/payments/templates/admin/payments/reconciliation.html:10
+msgid "On"
+msgstr "يعمل"
+
+#: apps/core/admin_security.py:164
+msgid "Step-up window for sensitive actions"
+msgstr "مهلة التأكيد الإضافي للإجراءات الحساسة"
+
+#: apps/core/admin_security.py:165
+msgid "Idle sign-out"
+msgstr "الخروج عند الخمول"
+
+#: apps/core/admin_security.py:166
+msgid "Absolute sign-out"
+msgstr "الخروج المطلق"
+
+#: apps/core/admin_security.py:167
+msgid "Admin IP allowlist"
+msgstr "قائمة عناوين IP المسموحة للإدارة"
+
+#: apps/core/admin_security.py:168
+#, python-format
+msgid "%(n)s entries"
+msgstr "%(n)s إدخال"
+
+#: apps/core/admin_security.py:168
+msgid "Off (optional)"
+msgstr "متوقف (اختياري)"
+
+#: apps/core/admin_security.py:169
+msgid "Your address"
+msgstr "عنوانك"
+
+#: apps/core/admin_security.py:178
+msgid "Security centre"
+msgstr "مركز الأمان"
+
+#: apps/core/admin_security.py:179
+msgid "What it watches"
+msgstr "ما الذي يراقبه"
+
+#: apps/core/admin_security.py:179
+msgid "Threshold"
+msgstr "الحد"
+
+#: apps/core/admin_security.py:179
+msgid "Last 24 hours"
+msgstr "آخر 24 ساعة"
+
+#: apps/core/admin_security.py:181
+msgid "Setting"
+msgstr "الإعداد"
+
+#: apps/core/admin_security.py:181
+msgid "Value"
+msgstr "القيمة"
+
+#: apps/core/admin_security.py:203
+msgid "DEBUG is off"
+msgstr "وضع DEBUG متوقف"
+
+#: apps/core/admin_security.py:204
+msgid "DEBUG is on. Turn it off."
+msgstr "وضع DEBUG يعمل. أوقفه."
+
+#: apps/core/admin_security.py:204
+msgid "DEBUG is off."
+msgstr "وضع DEBUG متوقف."
+
+#: apps/core/admin_security.py:207
+msgid "Allowed hosts"
+msgstr "المضيفون المسموحون"
+
+#: apps/core/admin_security.py:208
+msgid "Set the real domain names in ALLOWED_HOSTS (no * and not only localhost)."
+msgstr "ضع أسماء النطاقات الحقيقية في ALLOWED_HOSTS (بدون * وليس localhost فقط)."
+
+#: apps/core/admin_security.py:209
+#, python-format
+msgid "%(n)s host name(s) set."
+msgstr "تم ضبط %(n)s اسم مضيف."
+
+#: apps/core/admin_security.py:211
+msgid "HTTPS redirect"
+msgstr "إعادة التوجيه إلى HTTPS"
+
+#: apps/core/admin_security.py:212
+msgid "HTTP is redirected to HTTPS."
+msgstr "تُعاد توجيه HTTP إلى HTTPS."
+
+#: apps/core/admin_security.py:212
+msgid "SECURE_SSL_REDIRECT is off."
+msgstr "SECURE_SSL_REDIRECT متوقف."
+
+#: apps/core/admin_security.py:214
+msgid "HSTS"
+msgstr "HSTS"
+
+#: apps/core/admin_security.py:215
+#, python-format
+msgid "HSTS lasts %(n)s seconds."
+msgstr "مدة HSTS هي %(n)s ثانية."
+
+#: apps/core/admin_security.py:215
+msgid "HSTS is off."
+msgstr "HSTS متوقف."
+
+#: apps/core/admin_security.py:217
+msgid "Secure cookies"
+msgstr "ملفات تعريف الارتباط الآمنة"
+
+#: apps/core/admin_security.py:218
+msgid "Session and CSRF cookies are HTTPS only."
+msgstr "ملفات الجلسة وCSRF تعمل عبر HTTPS فقط."
+
+#: apps/core/admin_security.py:219
+msgid "SESSION_COOKIE_SECURE and CSRF_COOKIE_SECURE must both be on."
+msgstr "يجب تفعيل SESSION_COOKIE_SECURE وCSRF_COOKIE_SECURE معًا."
+
+#: apps/core/admin_security.py:222
+#, python-format
+msgid "Setting %(name)s"
+msgstr "الإعداد %(name)s"
+
+#: apps/core/admin_security.py:224
+msgid "Set."
+msgstr "مضبوط."
+
+# | msgid "Select value"
+#: apps/core/admin_security.py:224
+#, fuzzy
+msgid "Weak value."
+msgstr "اختر قيمة"
+
+#: apps/core/admin_security.py:224
+msgid "Missing."
+msgstr "مفقود."
+
+#: apps/core/admin_security.py:226
+msgid "No mock providers"
+msgstr "لا مزودون تجريبيون"
+
+#: apps/core/admin_security.py:227
+#, python-format
+msgid "A mock switch is on: %(names)s"
+msgstr "مفتاح تجريبي مفعّل: %(names)s"
+
+#: apps/core/admin_security.py:228
+msgid "No mock switch is on."
+msgstr "لا يوجد مفتاح تجريبي مفعّل."
+
+#: apps/core/admin_security.py:232
+msgid "Celery beat"
+msgstr "Celery beat"
+
+#: apps/core/admin_security.py:234
+msgid "Backups"
+msgstr "النسخ الاحتياطية"
+
+#: apps/core/admin_security.py:235
+msgid "Restore drill"
+msgstr "تجربة الاستعادة"
+
+#: apps/core/admin_security.py:238
+msgid "Celery beat and backups"
+msgstr "Celery beat والنسخ الاحتياطية"
+
+#: apps/core/admin_security.py:238
+msgid "The health checks could not run."
+msgstr "تعذر تشغيل فحوص الصحة."
+
+#: apps/core/admin_security.py:243
+msgid "Error tracking"
+msgstr "تتبع الأخطاء"
+
+#: apps/core/admin_security.py:244
+msgid "Connected."
+msgstr "متصل."
+
+#: apps/core/admin_security.py:244
+msgid "SENTRY_DSN is set but the SDK is not started in this process."
+msgstr "تم ضبط SENTRY_DSN لكن حزمة SDK لم تبدأ في هذه العملية."
+
+#: apps/core/admin_security.py:245
+msgid "SENTRY_DSN is not set."
+msgstr "SENTRY_DSN غير مضبوط."
+
+# | msgid "Two-step sign-in"
+#: apps/core/admin_security.py:248
+#, fuzzy
+msgid "Two-step sign-in required"
+msgstr "تسجيل الدخول بخطوتين"
+
+#: apps/core/admin_security.py:249
+msgid "Required for all staff."
+msgstr "مطلوب لجميع الموظفين."
+
+#: apps/core/admin_security.py:249
+msgid "ADMIN_MFA_REQUIRED is off."
+msgstr "ADMIN_MFA_REQUIRED متوقف."
+
+#: apps/core/admin_security.py:278
+msgid "Pass"
+msgstr "نجاح"
+
+#: apps/core/admin_security.py:278
+msgid "Fail"
+msgstr "فشل"
+
+#: apps/core/admin_security.py:279 apps/payments/templates/admin/payments/reconciliation.html:20
+msgid "Detail"
+msgstr "التفصيل"
+
+#: apps/core/admin_security.py:282
+msgid "Go-live checks"
+msgstr "فحوص الإطلاق"
+
+#: apps/core/admin_shell.py:78
+msgid "Page unavailable"
+msgstr "الصفحة غير متاحة"
+
+#: apps/core/admin_shell.py:124
+msgid "The admin assistant is switched off."
+msgstr "مساعد الإدارة متوقف."
+
+#: apps/core/admin_shell.py:131
+msgid "Write a message first."
+msgstr "اكتب رسالة أولًا."
+
+#: apps/core/admin_shell.py:148
+msgid "The assistant could not answer."
+msgstr "تعذر على المساعد الإجابة."
+
+#: apps/core/admin_stepup.py:38
+msgid "Bulk data export"
+msgstr "تصدير بيانات بالجملة"
+
+#: apps/core/admin_stepup.py:39
+msgid "Role escalation"
+msgstr "رفع الأدوار"
+
+#: apps/core/admin_stepup.py:40
+msgid "Refund above the limit"
+msgstr "استرداد يتجاوز الحد"
+
+#: apps/core/admin_stepup.py:41
+msgid "Price change"
+msgstr "تغيير السعر"
+
+#: apps/core/admin_stepup.py:42
+msgid "Mass publish"
+msgstr "نشر جماعي"
+
+#: apps/core/admin_stepup.py:43
+msgid "Mass delete"
+msgstr "حذف جماعي"
+
+#: apps/core/admin_stepup.py:44
+msgid "Bulk action on many rows"
+msgstr "إجراء جماعي على صفوف كثيرة"
+
+#: apps/core/admin_stepup.py:45
+msgid "Heavy scraping configuration"
+msgstr "إعداد جمع بيانات مكثف"
+
+#: apps/core/admin_stepup.py:46
+msgid "Payment settings"
+msgstr "إعدادات الدفع"
+
+#: apps/core/admin_stepup.py:47
+msgid "AI key change"
+msgstr "تغيير مفتاح الذكاء الاصطناعي"
+
+# | msgid "Confirm and turn on"
+#: apps/core/admin_stepup.py:143
+#, fuzzy
+msgid "Confirm it is you"
+msgstr "تأكيد وتفعيل"
+
+# | msgid "Too many wrong codes. Try again in 15 minutes."
+#: apps/core/admin_stepup.py:182
+#, fuzzy
+msgid "Too many wrong entries. Try again in a few minutes."
+msgstr "عدد كبير من الرموز الخاطئة. حاول مرة أخرى بعد 15 دقيقة."
+
+#: apps/core/admin_stepup.py:183
+msgid "That did not match. Try again."
+msgstr "لم يتطابق. حاول مرة أخرى."
+
+#: apps/core/admin_stepup.py:195
+msgid "Confirmed"
+msgstr "تم التأكيد"
+
+#: apps/core/admin_stepup.py:197
+#, python-format
+msgid "Confirmed. You can repeat the action for the next %(n)s minutes."
+msgstr "تم التأكيد. يمكنك تكرار الإجراء خلال %(n)s دقيقة القادمة."
+
+# | msgid "Confirm and turn on"
+#: apps/core/admin_stepup.py:241
+#, fuzzy
+msgid "Confirm bulk action"
+msgstr "تأكيد وتفعيل"
+
+#: apps/core/admin_stepup.py:258 apps/payments/admin_matrix.py:289
+#, python-format
+msgid "Sent for approval by a second person (request %(id)s)."
+msgstr "أُرسل لموافقة شخص ثانٍ (الطلب %(id)s)."
+
+#: apps/core/templates/admin/core/cms_block.html:7
+msgid ""
+"Every edit is a new version. A person who is not the author reviews it, then a publisher "
+"publishes it with a two-step code. Rollback publishes a copy of an older version."
+msgstr ""
+"كل تعديل نسخة جديدة. يراجعها شخص غير كاتبها، ثم ينشرها ناشر برمز الخطوتين. التراجع ينشر نسخة من "
+"إصدار أقدم."
+
+#: apps/core/templates/admin/core/cms_block.html:8
+msgid "All blocks"
+msgstr "كل الكتل"
+
+#: apps/core/templates/admin/core/cms_block.html:12
+msgid "Versions"
+msgstr "النسخ"
+
+#: apps/core/templates/admin/core/cms_block.html:17
+msgid "Author"
+msgstr "الكاتب"
+
+#: apps/core/templates/admin/core/cms_block.html:18
+msgid "Goes live"
+msgstr "موعد النشر"
+
+# | msgid "More actions"
+#: apps/core/templates/admin/core/cms_block.html:18
+#, fuzzy
+msgid "Actions"
+msgstr "المزيد من الإجراءات"
+
+#: apps/core/templates/admin/core/cms_block.html:23
+msgid "live"
+msgstr "منشورة"
+
+#: apps/core/templates/admin/core/cms_block.html:24
+#: apps/core/templates/admin/core/ops_approvals_block.html:28
+msgid "AI draft"
+msgstr "مسودة ذكاء اصطناعي"
+
+#: apps/core/templates/admin/core/cms_block.html:33
+#: apps/core/templates/admin/core/ops_approvals_block.html:53
+#: apps/payments/templates/admin/payments/transaction_center.html:97
+msgid "Approve"
+msgstr "موافقة"
+
+#: apps/core/templates/admin/core/cms_block.html:37 apps/core/templates/admin/core/cms_block.html:73
+msgid "Schedule (optional)"
+msgstr "الجدولة (اختياري)"
+
+#: apps/core/templates/admin/core/cms_block.html:38
+msgid "Publish / schedule"
+msgstr "نشر / جدولة"
+
+#: apps/core/templates/admin/core/cms_block.html:40
+msgid "Restore this version"
+msgstr "استعادة هذه النسخة"
+
+# | msgid "Previous"
+#: apps/core/templates/admin/core/cms_block.html:56
+#, fuzzy
+msgid "Preview"
+msgstr "السابق"
+
+#: apps/core/templates/admin/core/cms_block.html:66
+msgid "New version (saved as a draft)"
+msgstr "نسخة جديدة (تُحفظ كمسودة)"
+
+#: apps/core/templates/admin/core/cms_preview.html:13
+msgid "Content blocks"
+msgstr "كتل المحتوى"
+
+#: apps/core/templates/admin/core/cms_preview.html:21
+#: apps/core/templates/admin/core/cms_preview.html:26
+msgid "Nothing is live on this page."
+msgstr "لا شيء منشور في هذه الصفحة."
+
+#: apps/core/templates/admin/core/cms_preview.html:32
+msgid "Scheduled to go live"
+msgstr "مجدولة للنشر"
+
+#: apps/core/templates/admin/core/cms_preview.html:36
+msgid "Nothing is scheduled."
+msgstr "لا شيء مجدول."
+
+#: apps/core/templates/admin/core/golive_checks.html:6
+msgid "Production settings"
+msgstr "إعدادات الإنتاج"
+
+#: apps/core/templates/admin/core/golive_checks.html:8
+#, python-format
+msgid "%(n)s check(s) fail. Fix them before go-live."
+msgstr "فشل %(n)s فحص. أصلحها قبل الإطلاق."
+
+#: apps/core/templates/admin/core/golive_checks.html:9
+#, python-format
+msgid "%(n)s check(s) need a look."
+msgstr "%(n)s فحص يحتاج إلى مراجعة."
+
+#: apps/core/templates/admin/core/golive_checks.html:10
+msgid "All checks pass."
+msgstr "نجحت جميع الفحوص."
+
+#: apps/core/templates/admin/core/golive_checks.html:16
+msgid "Feature completeness"
+msgstr "اكتمال الميزات"
+
+#: apps/core/templates/admin/core/golive_checks.html:18
+#, python-format
+msgid "%(n)s route(s), task(s) or file(s) not in the feature inventory"
+msgstr "%(n)s مسار أو مهمة أو ملف غير مدرج في قائمة الميزات"
+
+#: apps/core/templates/admin/core/golive_checks.html:19
+#, python-format
+msgid "%(n)s unfinished stub(s) in backend code"
+msgstr "%(n)s جزء غير مكتمل في كود الخلفية"
+
+#: apps/core/templates/admin/core/ops_approvals_block.html:7
+#: apps/core/templates/admin/core/ops_approvals_block.html:31
+#: apps/payments/templates/admin/payments/matrix.html:19
+#: apps/payments/templates/admin/payments/reconciliation.html:20
+msgid "Type"
+msgstr "النوع"
+
+#: apps/core/templates/admin/core/ops_approvals_block.html:17
+#: apps/payments/templates/admin/payments/transaction_center.html:9
+msgid "Search"
+msgstr "بحث"
+
+# | msgid "Apply Filters"
+#: apps/core/templates/admin/core/ops_approvals_block.html:19
+#: apps/core/templates/admin/core/ops_notifications_block.html:17
+#, fuzzy
+msgid "Filter"
+msgstr "تطبيق المرشحات"
+
+#: apps/core/templates/admin/core/ops_approvals_block.html:32
+#: apps/payments/templates/admin/payments/transaction_center.html:76
+#: apps/payments/templates/admin/payments/transaction_center.html:89
+msgid "Requested by"
+msgstr "طلبه"
+
+#: apps/core/templates/admin/core/ops_approvals_block.html:33
+msgid "Requested"
+msgstr "وقت الطلب"
+
+#: apps/core/templates/admin/core/ops_approvals_block.html:35
+msgid "Decided by"
+msgstr "قرره"
+
+#: apps/core/templates/admin/core/ops_approvals_block.html:57
+msgid "You asked for this, so someone else must decide it."
+msgstr "أنت من طلب هذا، لذا يجب أن يبتّ فيه شخص آخر."
+
+#: apps/core/templates/admin/core/ops_approvals_block.html:62
+msgid "No approval requests match."
+msgstr "لا توجد طلبات موافقة مطابقة."
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:7
+msgid "Category"
+msgstr "الفئة"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:31
+msgid "First seen"
+msgstr "أول ظهور"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:32
+msgid "Last seen"
+msgstr "آخر ظهور"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:33
+msgid "Assigned to"
+msgstr "مسند إلى"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:34
+msgid "Snoozed until"
+msgstr "مؤجل حتى"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:44
+msgid "Action"
+msgstr "الإجراء"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:46
+msgid "Acknowledge"
+msgstr "إقرار"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:47
+msgid "Assign"
+msgstr "إسناد"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:48
+msgid "Snooze"
+msgstr "تأجيل"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:49
+msgid "Resolve"
+msgstr "حل"
+
+# | msgid "Add new item"
+#: apps/core/templates/admin/core/ops_notifications_block.html:50
+#, fuzzy
+msgid "Add note"
+msgstr "إضافة عنصر جديد"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:52
+msgid "Assignee e-mail"
+msgstr "البريد الإلكتروني للمُسنَد إليه"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:54
+msgid "Snooze hours"
+msgstr "ساعات التأجيل"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:56
+msgid "Note (needed to resolve)"
+msgstr "ملاحظة (مطلوبة للحل)"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:58
+#: apps/payments/templates/admin/payments/finance_overview.html:19
+msgid "Apply"
+msgstr "تطبيق"
+
+#: apps/core/templates/admin/core/ops_notifications_block.html:64
+msgid "No alerts match."
+msgstr "لا توجد تنبيهات مطابقة."
+
+#: apps/core/templates/admin/core/ops_page.html:12
+msgid "Overall"
+msgstr "الإجمالي"
+
+#: apps/core/templates/admin/core/ops_page.html:25
+msgid "Nothing to show."
+msgstr "لا شيء للعرض."
+
+#: apps/core/templates/admin/core/ops_page.html:45
+msgid "Save"
+msgstr "حفظ"
+
+#: apps/core/templates/admin/core/security_centre.html:6
+msgid "Detection rules"
+msgstr "قواعد الكشف"
+
+#: apps/core/templates/admin/core/security_centre.html:7
+msgid "Detection could not run just now. The status below is unknown."
+msgstr "تعذر تشغيل الكشف الآن. الحالة أدناه غير معروفة."
+
+#: apps/core/templates/admin/core/security_centre.html:8
+#, python-format
+msgid ""
+"Rules read the audit log over the last %(h)s hours. One digest per run goes to the notifications "
+"list."
+msgstr "تقرأ القواعد سجل التدقيق خلال آخر %(h)s ساعة. يُرسل ملخص واحد لكل تشغيل إلى قائمة الإشعارات."
+
+#: apps/core/templates/admin/core/security_centre.html:11
+msgid "Open the audit log"
+msgstr "فتح سجل التدقيق"
+
+#: apps/core/templates/admin/core/security_centre.html:12
+msgid "Open notifications"
+msgstr "فتح الإشعارات"
+
+#: apps/core/templates/admin/core/security_centre.html:16
+msgid "Latest security summaries"
+msgstr "أحدث ملخصات الأمان"
+
+#: apps/core/templates/admin/core/security_centre.html:27
+msgid "No rule has fired yet. Nothing is sent when nothing fires."
+msgstr "لم تُطلق أي قاعدة بعد. لا يُرسل شيء عندما لا تُطلق قاعدة."
+
+#: apps/core/templates/admin/core/security_centre.html:31
+msgid "Access limits"
+msgstr "حدود الوصول"
+
+#: apps/core/templates/admin/core/security_centre.html:35
+msgid "Runbooks"
+msgstr "أدلة التشغيل"
+
+#: apps/core/templates/admin/core/security_centre.html:38
+msgid "The runbook files are not on this server (docs/runbooks)."
+msgstr "ملفات أدلة التشغيل غير موجودة على هذا الخادم (docs/runbooks)."
+
+#: apps/core/templates/admin/core/security_runbook.html:9
+msgid "Back to the security centre"
+msgstr "العودة إلى مركز الأمان"
+
+#: apps/core/templates/admin/core/shell_bulk_confirm.html:8
+#, python-format
+msgid "You are about to run \"%(what)s\" on %(n)s %(model)s."
+msgstr "أنت على وشك تنفيذ «%(what)s» على %(n)s من %(model)s."
+
+#: apps/core/templates/admin/core/shell_bulk_confirm.html:12
+#, python-format
+msgid "and others, %(n)s in total"
+msgstr "وغيرها، بإجمالي %(n)s"
+
+#: apps/core/templates/admin/core/shell_bulk_confirm.html:19
+msgid "Yes, run it"
+msgstr "نعم، نفّذه"
+
+#: apps/core/templates/admin/core/shell_bulk_confirm.html:20
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: apps/core/templates/admin/core/shell_replay.html:7
+msgid "Confirmed. Continue with the action you started."
+msgstr "تم التأكيد. تابع الإجراء الذي بدأته."
+
+#: apps/core/templates/admin/core/shell_replay.html:11
+msgid "Continue"
+msgstr "متابعة"
+
+#: apps/core/templates/admin/core/shell_stepup.html:8
+#, python-format
+msgid "\"%(what)s\" is a sensitive action."
+msgstr "«%(what)s» إجراء حساس."
+
+#: apps/core/templates/admin/core/shell_stepup.html:9
+#, python-format
+msgid "Confirm it is you. After this you can repeat sensitive actions for %(n)s minutes."
+msgstr "أكّد أنك أنت. بعد ذلك يمكنك تكرار الإجراءات الحساسة لمدة %(n)s دقيقة."
+
+#: apps/core/templates/admin/core/shell_stepup.html:18
+msgid "Password"
+msgstr "كلمة المرور"
+
+# | msgid "Two-step sign-in"
+#: apps/core/templates/admin/core/shell_stepup.html:19
+#, fuzzy
+msgid "Two-step code"
+msgstr "تسجيل الدخول بخطوتين"
+
+#: apps/core/templates/admin/core/shell_stepup.html:21
+msgid "Password or code"
+msgstr "كلمة المرور أو الرمز"
+
+#: apps/core/templates/admin/core/shell_stepup.html:25
+msgid "Confirm"
+msgstr "تأكيد"
+
+#: apps/core/templates/admin/core/shell_unavailable.html:7
+msgid "This page is switched off or its health check is failing. Try again later or ask a Super Admin."
+msgstr "هذه الصفحة متوقفة أو يفشل فحص صحتها. حاول لاحقًا أو اسأل المشرف العام."
+
+#: apps/intelligence/admin.py:189 apps/intelligence/templates/admin/intelligence/ai_config.html:32
+msgid "OK"
+msgstr "سليم"
+
+#: apps/intelligence/admin.py:189 apps/intelligence/templates/admin/intelligence/ai_config.html:19
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:29
+msgid "Error"
+msgstr "خطأ"
+
+#: apps/intelligence/admin_pages.py:71
+msgid "A number is required."
+msgstr "الرقم مطلوب."
+
+#: apps/intelligence/admin_pages.py:75
+msgid "Enter a valid number."
+msgstr "أدخل رقمًا صالحًا."
+
+#: apps/intelligence/admin_pages.py:77 apps/intelligence/admin_pages.py:87
+msgid "The number is out of range."
+msgstr "الرقم خارج النطاق."
+
+#: apps/intelligence/admin_pages.py:85
+msgid "Enter a whole number."
+msgstr "أدخل عددًا صحيحًا."
+
+#: apps/intelligence/admin_pages.py:135
+msgid "Server environment (Bedrock)"
+msgstr "بيئة الخادم (Bedrock)"
+
+#: apps/intelligence/admin_pages.py:170
+msgid "The AI gateway is now on."
+msgstr "بوابة الذكاء الاصطناعي تعمل الآن."
+
+#: apps/intelligence/admin_pages.py:170
+msgid "The AI gateway is now off."
+msgstr "بوابة الذكاء الاصطناعي متوقفة الآن."
+
+#: apps/intelligence/admin_pages.py:185 apps/intelligence/admin_pages.py:233
+msgid "This credential does not exist."
+msgstr "بيانات الاعتماد هذه غير موجودة."
+
+#: apps/intelligence/admin_pages.py:192 apps/intelligence/admin_pages.py:364
+msgid "Choose a provider."
+msgstr "اختر مزودًا."
+
+#: apps/intelligence/admin_pages.py:195
+msgid "A label of 1 to 80 characters is required."
+msgstr "التسمية مطلوبة وطولها من 1 إلى 80 حرفًا."
+
+#: apps/intelligence/admin_pages.py:197
+msgid "An API key is required for this provider."
+msgstr "مفتاح API مطلوب لهذا المزود."
+
+#: apps/intelligence/admin_pages.py:202
+msgid "Give a model id to test the key with, or tick 'save anyway'."
+msgstr "أدخل معرّف نموذج لاختبار المفتاح، أو حدد «احفظ على أي حال»."
+
+#: apps/intelligence/admin_pages.py:206
+msgid "The test call failed, so nothing was saved. Fix the key or tick 'save anyway'."
+msgstr "فشل استدعاء الاختبار فلم يُحفظ شيء. أصلح المفتاح أو حدد «احفظ على أي حال»."
+
+#: apps/intelligence/admin_pages.py:224
+msgid "Could not save. Try again."
+msgstr "تعذر الحفظ. حاول مرة أخرى."
+
+#: apps/intelligence/admin_pages.py:225
+msgid "Credential saved."
+msgstr "تم حفظ بيانات الاعتماد."
+
+#: apps/intelligence/admin_pages.py:235
+msgid "Remove the routes that use this credential first."
+msgstr "أزل المسارات التي تستخدم بيانات الاعتماد هذه أولًا."
+
+#: apps/intelligence/admin_pages.py:240
+msgid "Credential deleted."
+msgstr "تم حذف بيانات الاعتماد."
+
+#: apps/intelligence/admin_pages.py:254 apps/intelligence/admin_pages.py:378
+msgid "Choose a task."
+msgstr "اختر مهمة."
+
+#: apps/intelligence/admin_pages.py:257
+msgid "Choose a credential."
+msgstr "اختر بيانات اعتماد."
+
+#: apps/intelligence/admin_pages.py:260
+msgid "A model id is required."
+msgstr "معرّف النموذج مطلوب."
+
+#: apps/intelligence/admin_pages.py:280
+msgid "The fallback route is not valid."
+msgstr "مسار الاحتياط غير صالح."
+
+#: apps/intelligence/admin_pages.py:293
+msgid "Another route for this task is active. Try again."
+msgstr "يوجد مسار آخر نشط لهذه المهمة. حاول مرة أخرى."
+
+#: apps/intelligence/admin_pages.py:294
+msgid "Model route saved."
+msgstr "تم حفظ مسار النموذج."
+
+# | msgid "That code is not right."
+#: apps/intelligence/admin_pages.py:302
+#, fuzzy
+msgid "This route does not exist."
+msgstr "هذا الرمز غير صحيح."
+
+#: apps/intelligence/admin_pages.py:307
+msgid "Model route deleted."
+msgstr "تم حذف مسار النموذج."
+
+#: apps/intelligence/admin_pages.py:315
+msgid "Choose a budget scope."
+msgstr "اختر نطاق الميزانية."
+
+#: apps/intelligence/admin_pages.py:318
+msgid "A feature key is required for a feature budget."
+msgstr "مفتاح الميزة مطلوب لميزانية الميزة."
+
+#: apps/intelligence/admin_pages.py:325
+msgid "The daily limit cannot be above the monthly limit."
+msgstr "لا يمكن أن يتجاوز الحد اليومي الحد الشهري."
+
+#: apps/intelligence/admin_pages.py:334
+msgid "Budget saved."
+msgstr "تم حفظ الميزانية."
+
+# | msgid "This object doesn't have a change history."
+#: apps/intelligence/admin_pages.py:342
+#, fuzzy
+msgid "This budget does not exist."
+msgstr "ليس لهذا الكائن سجل تغييرات."
+
+#: apps/intelligence/admin_pages.py:347
+msgid "Budget deleted."
+msgstr "تم حذف الميزانية."
+
+#: apps/intelligence/admin_pages.py:357
+msgid "Give a model id to test."
+msgstr "أدخل معرّف نموذج للاختبار."
+
+#: apps/intelligence/admin_pages.py:371
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:13
+msgid "Connection works."
+msgstr "الاتصال يعمل."
+
+#: apps/intelligence/admin_pages.py:371
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:13
+msgid "The test call failed."
+msgstr "فشل استدعاء الاختبار."
+
+#: apps/intelligence/admin_pages.py:397
+msgid "AI Model & API Key"
+msgstr "نموذج الذكاء الاصطناعي ومفتاح API"
+
+#: apps/intelligence/admin_pages.py:416
+msgid "Confirm with your authenticator code first, then try again."
+msgstr "أكّد برمز المصادقة أولًا ثم حاول مرة أخرى."
+
+#: apps/intelligence/admin_pages.py:469
+msgid "AI usage and budgets"
+msgstr "استخدام الذكاء الاصطناعي والميزانيات"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_auth.html:2
+msgid "Reason (saved in the audit log)"
+msgstr "السبب (يُحفظ في سجل التدقيق)"
+
+# | msgid "Authenticator code"
+#: apps/intelligence/templates/admin/intelligence/_ai_auth.html:6
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:147
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:218
+#, fuzzy
+msgid "Authenticator code (if asked)"
+msgstr "رمز المصادقة"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:3
+msgid "Status of each AI feature"
+msgstr "حالة كل ميزة ذكاء اصطناعي"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:9
+msgid "No flag"
+msgstr "بلا مفتاح"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:10
+msgid "Enabled"
+msgstr "مفعّل"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:11
+msgid "Disabled"
+msgstr "معطّل"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:12
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:17
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:28
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:157
+msgid "Model"
+msgstr "النموذج"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:13
+msgid "Last success"
+msgstr "آخر نجاح"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:14
+msgid "Error rate, last 24 hours"
+msgstr "معدل الأخطاء آخر 24 ساعة"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:15
+msgid "calls"
+msgstr "استدعاء"
+
+#: apps/intelligence/templates/admin/intelligence/_ai_cards.html:20
+msgid "No AI calls have been recorded yet."
+msgstr "لم تُسجَّل أي استدعاءات ذكاء اصطناعي بعد."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:11
+msgid "Connection test"
+msgstr "اختبار الاتصال"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:16
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:28
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:71
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:137
+#: apps/payments/templates/admin/payments/transaction_center.html:107
+msgid "Provider"
+msgstr "المزود"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:18
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:29
+msgid "Latency"
+msgstr "زمن الاستجابة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:26
+msgid "Route check"
+msgstr "فحص المسار"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:40
+msgid "Active key source"
+msgstr "مصدر المفتاح النشط"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:42
+msgid "AI gateway"
+msgstr "بوابة الذكاء الاصطناعي"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:43
+msgid "On: admin keys and routes are used"
+msgstr "يعمل: تُستخدم مفاتيح ومسارات الإدارة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:44
+msgid "Off: the server environment is used"
+msgstr "متوقف: تُستخدم بيئة الخادم"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:45
+msgid "Environment access"
+msgstr "الوصول عبر البيئة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:48
+msgid "Provider and model"
+msgstr "المزود والنموذج"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:51
+msgid "Admin key"
+msgstr "مفتاح الإدارة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:51
+msgid "Environment fallback"
+msgstr "احتياط البيئة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:60
+msgid "Turn the gateway off"
+msgstr "إيقاف البوابة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:60
+msgid "Turn the gateway on"
+msgstr "تشغيل البوابة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:68
+msgid "Providers and API keys"
+msgstr "المزودون ومفاتيح API"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:69
+msgid "A key is write-only. It is never shown again; only the last 4 characters are kept for reference."
+msgstr "المفتاح للكتابة فقط. لا يُعرض مرة أخرى؛ يُحتفظ بآخر 4 أحرف فقط للإشارة."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:71
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:110
+msgid "Label"
+msgstr "التسمية"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:71
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:140
+msgid "Base URL"
+msgstr "الرابط الأساسي"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:72
+msgid "Key (last 4)"
+msgstr "المفتاح (آخر 4)"
+
+# | msgid "Change History"
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:73
+#, fuzzy
+msgid "Rotation history"
+msgstr "سجل التغييرات"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:86
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:172
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:240
+msgid "Delete"
+msgstr "حذف"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:91
+msgid "No provider credentials yet."
+msgstr "لا توجد بيانات اعتماد للمزودين بعد."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:95
+msgid "Add a credential or replace a key"
+msgstr "إضافة بيانات اعتماد أو استبدال مفتاح"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:99
+msgid "Existing credential (to replace its key)"
+msgstr "بيانات اعتماد موجودة (لاستبدال مفتاحها)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:101
+msgid "New credential"
+msgstr "بيانات اعتماد جديدة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:105
+msgid "Provider (new only)"
+msgstr "المزود (للجديد فقط)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:111
+msgid "Base URL (OpenAI-compatible)"
+msgstr "الرابط الأساسي (متوافق مع OpenAI)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:114
+msgid "API key (write-only)"
+msgstr "مفتاح API (للكتابة فقط)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:115
+msgid "Model id to test the key with"
+msgstr "معرّف النموذج لاختبار المفتاح"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:117
+msgid "Save anyway if the test fails"
+msgstr "احفظ على أي حال إذا فشل الاختبار"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:121
+msgid "Test and save"
+msgstr "اختبار وحفظ"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:127
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:149
+msgid "Test connection"
+msgstr "اختبار الاتصال"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:131
+msgid "Stored credential"
+msgstr "بيانات اعتماد محفوظة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:133
+msgid "Use the provider and key below"
+msgstr "استخدم المزود والمفتاح أدناه"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:141
+msgid "API key (optional, write-only)"
+msgstr "مفتاح API (اختياري، للكتابة فقط)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:142
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:189
+msgid "Model id"
+msgstr "معرّف النموذج"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:155
+msgid "Model per task"
+msgstr "النموذج لكل مهمة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:157
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:186
+msgid "Credential"
+msgstr "بيانات الاعتماد"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:158
+msgid "Temperature"
+msgstr "درجة الحرارة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:158
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:201
+msgid "Max tokens"
+msgstr "الحد الأقصى للرموز"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:158
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:202
+msgid "Timeout (s)"
+msgstr "المهلة (ثانية)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:159
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:203
+msgid "Retries"
+msgstr "إعادة المحاولة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:159
+msgid "Fallback"
+msgstr "الاحتياط"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:177
+msgid "No model routes yet. Until a task has an active route, the server environment is used."
+msgstr "لا توجد مسارات نماذج بعد. إلى أن يكون للمهمة مسار نشط تُستخدم بيئة الخادم."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:181
+msgid "Set a model for a task"
+msgstr "تعيين نموذج لمهمة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:190
+msgid "Fallback route"
+msgstr "مسار الاحتياط"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:194
+msgid "Route to replace (optional)"
+msgstr "المسار المراد استبداله (اختياري)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:195
+msgid "New route"
+msgstr "مسار جديد"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:200
+msgid "Temperature (0 to 2)"
+msgstr "درجة الحرارة (من 0 إلى 2)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:204
+msgid "Cost in per 1000 tokens (USD)"
+msgstr "تكلفة الإدخال لكل 1000 رمز (دولار)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:205
+msgid "Cost out per 1000 tokens (USD)"
+msgstr "تكلفة الإخراج لكل 1000 رمز (دولار)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:210
+msgid "Save route"
+msgstr "حفظ المسار"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:220
+msgid "Check every active route"
+msgstr "فحص كل مسار نشط"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:225
+msgid "Budgets"
+msgstr "الميزانيات"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:227
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:253
+msgid "Scope"
+msgstr "النطاق"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:227
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:30
+#: apps/payments/templates/admin/payments/matrix.html:18
+msgid "Feature"
+msgstr "الميزة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:227
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:258
+msgid "Monthly limit (USD)"
+msgstr "الحد الشهري (دولار)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:228
+msgid "Daily limit (USD)"
+msgstr "الحد اليومي (دولار)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:228
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:15
+msgid "Spent this month"
+msgstr "المنفق هذا الشهر"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:228
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:17
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:32
+msgid "Remaining"
+msgstr "المتبقي"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:229
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:18
+msgid "Hard stop"
+msgstr "إيقاف صارم"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:245
+msgid "No budgets set."
+msgstr "لا توجد ميزانيات محددة."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:249
+msgid "Set a budget"
+msgstr "تحديد ميزانية"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:254
+msgid "Global"
+msgstr "عام"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:254
+msgid "One feature"
+msgstr "ميزة واحدة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:256
+msgid "Feature key (feature scope)"
+msgstr "مفتاح الميزة (نطاق الميزة)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:259
+msgid "Daily limit (USD, optional)"
+msgstr "الحد اليومي (دولار، اختياري)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:260
+msgid "Hard stop when the limit is reached"
+msgstr "إيقاف صارم عند بلوغ الحد"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:264
+msgid "Save budget"
+msgstr "حفظ الميزانية"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html:267
+msgid "See usage per feature and per user"
+msgstr "عرض الاستخدام لكل ميزة ولكل مستخدم"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:10
+msgid "Days"
+msgstr "الأيام"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:12
+msgid "Every AI call (read-only list)"
+msgstr "كل استدعاءات الذكاء الاصطناعي (قائمة للقراءة فقط)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:17
+msgid "Global budget"
+msgstr "الميزانية العامة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:20
+msgid "No global budget is set."
+msgstr "لم تُحدد ميزانية عامة."
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:28
+msgid "Usage per feature"
+msgstr "الاستخدام لكل ميزة"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:30
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:46
+msgid "Calls"
+msgstr "الاستدعاءات"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:30
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:46
+msgid "Errors"
+msgstr "الأخطاء"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:31
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:47
+msgid "Tokens in"
+msgstr "رموز الإدخال"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:31
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:47
+msgid "Tokens out"
+msgstr "رموز الإخراج"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:31
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:47
+msgid "Cost (USD)"
+msgstr "التكلفة (دولار)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:32
+msgid "Monthly budget"
+msgstr "الميزانية الشهرية"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:38
+msgid "No AI calls in this period."
+msgstr "لا توجد استدعاءات ذكاء اصطناعي في هذه الفترة."
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:44
+msgid "Usage per user (top 25)"
+msgstr "الاستخدام لكل مستخدم (أعلى 25)"
+
+#: apps/intelligence/templates/admin/intelligence/ai_usage.html:52
+msgid "No per-user calls in this period."
+msgstr "لا توجد استدعاءات للمستخدمين في هذه الفترة."
+
+#: apps/monitoring/admin.py:109
+msgid "Handling"
+msgstr "المعالجة"
+
+#: apps/monitoring/admin.py:110
+msgid "Post-incident review"
+msgstr "مراجعة ما بعد الحادث"
+
+#: apps/monitoring/admin.py:157
+#, python-format
+msgid "Acknowledged %(n)s incident(s)."
+msgstr "تم الإقرار بـ %(n)s حادث."
+
+#: apps/monitoring/admin.py:159
+msgid "Resolve selected"
+msgstr "حل المحدد"
+
+#: apps/monitoring/admin.py:166
+#, python-format
+msgid "Resolved %(n)s incident(s)."
+msgstr "تم حل %(n)s حادث."
+
+#: apps/monitoring/admin.py:255
+msgid "Findings"
+msgstr "النتائج"
+
+#: apps/payments/admin.py:66
+#, python-format
+msgid "Decided in the admin by %(who)s"
+msgstr "تم البتّ في لوحة الإدارة بواسطة %(who)s"
+
+#: apps/payments/admin.py:73
+msgid "Your role cannot do this."
+msgstr "دورك لا يسمح بهذا."
+
+#: apps/payments/admin.py:85
+msgid "Price versions (propose a new one in Plan prices)"
+msgstr "نسخ الأسعار (اقترح نسخة جديدة في أسعار الباقات)"
+
+#: apps/payments/admin.py:99
+msgid "A paid plan needs an approved active price before it is public."
+msgstr "تحتاج الباقة المدفوعة إلى سعر نشط معتمد قبل أن تصبح عامة."
+
+#: apps/payments/admin.py:117
+msgid "Live price"
+msgstr "السعر الحالي"
+
+#: apps/payments/admin.py:133
+msgid "Clone selected plans (private copy with the same feature matrix)"
+msgstr "نسخ الباقات المحددة (نسخة خاصة بنفس مصفوفة الميزات)"
+
+#: apps/payments/admin.py:139
+#, python-format
+msgid "Created %(slug)s from %(src)s. Add its price in Plan prices."
+msgstr "تم إنشاء %(slug)s من %(src)s. أضف سعره في أسعار الباقات."
+
+# | msgid "Date from"
+#: apps/payments/admin.py:145
+#, fuzzy
+msgid "Effective from"
+msgstr "من تاريخ"
+
+#: apps/payments/admin.py:146
+msgid "Empty: the price applies as soon as the second approver accepts it. Otherwise a future date."
+msgstr "فارغ: يسري السعر فور موافقة المعتمد الثاني. وإلا فتاريخ مستقبلي."
+
+#: apps/payments/admin.py:156
+msgid "The amount is 0 or more."
+msgstr "المبلغ 0 أو أكثر."
+
+#: apps/payments/admin.py:182 apps/payments/admin.py:772
+#: apps/payments/templates/admin/payments/transaction_center.html:36
+#: apps/payments/templates/admin/payments/transaction_center.html:47
+#: apps/payments/templates/admin/payments/transaction_center.html:76
+#: apps/payments/templates/admin/payments/transaction_center.html:89
+msgid "Amount"
+msgstr "المبلغ"
+
+#: apps/payments/admin.py:212
+#, python-format
+msgid ""
+"Price version %(v)s proposed. It goes live after a second staff member approves approval request "
+"#%(id)s."
+msgstr "تم اقتراح نسخة السعر %(v)s. تصبح سارية بعد أن يوافق موظف ثانٍ على طلب الموافقة #%(id)s."
+
+#: apps/payments/admin.py:220
+msgid "New price (piastres)"
+msgstr "السعر الجديد (بالقروش)"
+
+#: apps/payments/admin.py:221
+msgid "A price change needs a second approver. The current price stays until then."
+msgstr "يحتاج تغيير السعر إلى معتمد ثانٍ. يبقى السعر الحالي حتى ذلك الحين."
+
+#: apps/payments/admin.py:222
+msgid "Reason for the price change"
+msgstr "سبب تغيير السعر"
+
+#: apps/payments/admin.py:232
+msgid "A reason is required for a price change."
+msgstr "السبب مطلوب لتغيير السعر."
+
+#: apps/payments/admin.py:246 apps/payments/admin.py:256 apps/payments/admin.py:567
+msgid "Price"
+msgstr "السعر"
+
+#: apps/payments/admin.py:266
+#, python-format
+msgid ""
+"Price change sent for approval (request #%(id)s). The package price stays %(p)s until a second "
+"staff member approves."
+msgstr "أُرسل تغيير السعر للموافقة (الطلب #%(id)s). يبقى سعر الباقة %(p)s حتى يوافق موظف ثانٍ."
+
+#: apps/payments/admin.py:270
+msgid "Clone selected packages (copy starts switched off)"
+msgstr "نسخ الحزم المحددة (تبدأ النسخة متوقفة)"
+
+#: apps/payments/admin.py:276
+#, python-format
+msgid "Created %(slug)s from %(src)s. It is switched off."
+msgstr "تم إنشاء %(slug)s من %(src)s. وهو متوقف."
+
+#: apps/payments/admin.py:282
+msgid "Both"
+msgstr "كلاهما"
+
+#: apps/payments/admin.py:282
+msgid "Individual"
+msgstr "فرد"
+
+#: apps/payments/admin.py:282
+msgid "Employer"
+msgstr "جهة توظيف"
+
+#: apps/payments/admin.py:300
+msgid "The value is 1 or more."
+msgstr "القيمة 1 أو أكثر."
+
+#: apps/payments/admin.py:302
+msgid "A percent is 1 to 100."
+msgstr "النسبة المئوية من 1 إلى 100."
+
+#: apps/payments/admin.py:305 apps/payments/admin.py:433
+msgid "The end must be after the start."
+msgstr "يجب أن تكون النهاية بعد البداية."
+
+#: apps/payments/admin.py:327 apps/payments/templates/admin/payments/transaction_center.html:28
+msgid "Coupon"
+msgstr "القسيمة"
+
+#: apps/payments/admin.py:330
+msgid "Use"
+msgstr "الاستخدام"
+
+# | msgid "Image preview"
+#: apps/payments/admin.py:331 apps/payments/admin.py:349
+#, fuzzy
+msgid "Final price preview"
+msgstr "معاينة الصورة"
+
+# | msgid "Hide counts"
+#: apps/payments/admin.py:333 apps/payments/admin.py:357 apps/payments/admin.py:403
+#: apps/payments/admin.py:496 apps/payments/templates/admin/payments/transaction_center.html:30
+#, fuzzy
+msgid "Discount"
+msgstr "إخفاء الأعداد"
+
+#: apps/payments/admin.py:341
+msgid "Redemptions counted"
+msgstr "الاستخدامات المحسوبة"
+
+#: apps/payments/admin.py:345 apps/payments/admin.py:474
+msgid "Redemptions counted now"
+msgstr "الاستخدامات المحسوبة الآن"
+
+#: apps/payments/admin.py:352
+msgid "Save the coupon to see the final price per package."
+msgstr "احفظ القسيمة لرؤية السعر النهائي لكل حزمة."
+
+#: apps/payments/admin.py:355
+msgid "No package matches the rules."
+msgstr "لا توجد حزمة تطابق القواعد."
+
+#: apps/payments/admin.py:357 apps/payments/templates/admin/payments/finance_overview.html:58
+#: apps/payments/templates/admin/payments/transaction_center.html:27
+#: apps/payments/templates/admin/payments/transaction_center.html:107
+msgid "Package"
+msgstr "الحزمة"
+
+#: apps/payments/admin.py:357 apps/payments/admin.py:496
+msgid "List price"
+msgstr "سعر القائمة"
+
+#: apps/payments/admin.py:357
+msgid "Final price"
+msgstr "السعر النهائي"
+
+#: apps/payments/admin.py:371
+#, python-format
+msgid "Switching on coupon %(code)s needs a second approver (request #%(id)s)."
+msgstr "تفعيل القسيمة %(code)s يحتاج إلى معتمد ثانٍ (الطلب #%(id)s)."
+
+#: apps/payments/admin.py:374
+msgid "Switch off selected coupons"
+msgstr "إيقاف القسائم المحددة"
+
+#: apps/payments/admin.py:379
+#, python-format
+msgid "%(n)s coupon(s) switched off."
+msgstr "تم إيقاف %(n)s قسيمة."
+
+#: apps/payments/admin.py:381
+msgid "Ask to switch on selected coupons (second approver)"
+msgstr "طلب تفعيل القسائم المحددة (معتمد ثانٍ)"
+
+#: apps/payments/admin.py:392 apps/payments/admin.py:526
+#, python-format
+msgid "%(code)s: approval request #%(id)s created."
+msgstr "%(code)s: تم إنشاء طلب الموافقة #%(id)s."
+
+#: apps/payments/admin.py:413
+msgid "Requires"
+msgstr "يتطلب"
+
+#: apps/payments/admin.py:428
+msgid "A percent is 0 to 100."
+msgstr "النسبة المئوية من 0 إلى 100."
+
+#: apps/payments/admin.py:430
+msgid "A trial needs a plan and a number of days (value)."
+msgstr "تحتاج التجربة إلى باقة وعدد أيام (القيمة)."
+
+#: apps/payments/admin.py:455
+msgid "Promotion"
+msgstr "العرض الترويجي"
+
+#: apps/payments/admin.py:457
+msgid "Limits and budget"
+msgstr "الحدود والميزانية"
+
+#: apps/payments/admin.py:459 apps/payments/admin.py:482
+msgid "Discount and margin per plan price"
+msgstr "الخصم والهامش لكل سعر باقة"
+
+#: apps/payments/admin.py:465
+msgid "Budget (spent or reserved / cap)"
+msgstr "الميزانية (المنفق أو المحجوز / الحد الأقصى)"
+
+#: apps/payments/admin.py:470
+msgid "Spent or reserved"
+msgstr "المنفق أو المحجوز"
+
+#: apps/payments/admin.py:478
+msgid "Uses"
+msgstr "مرات الاستخدام"
+
+#: apps/payments/admin.py:485
+msgid "Save the promotion to see what it does to each plan price."
+msgstr "احفظ العرض لرؤية أثره على كل سعر باقة."
+
+#: apps/payments/admin.py:493
+#, python-format
+msgid "Above the allowed maximum discount of %(m)s%%."
+msgstr "يتجاوز الحد الأقصى المسموح للخصم وهو %(m)s%%."
+
+#: apps/payments/admin.py:496
+msgid "Plan"
+msgstr "الباقة"
+
+#: apps/payments/admin.py:496
+msgid "After discount"
+msgstr "بعد الخصم"
+
+#: apps/payments/admin.py:497
+msgid "Net kept"
+msgstr "الصافي المتبقي"
+
+#: apps/payments/admin.py:507
+#, python-format
+msgid "Switching on promotion %(code)s needs a second approver (request #%(id)s)."
+msgstr "تفعيل العرض %(code)s يحتاج إلى معتمد ثانٍ (الطلب #%(id)s)."
+
+#: apps/payments/admin.py:510
+msgid "Switch off selected promotions"
+msgstr "إيقاف العروض المحددة"
+
+#: apps/payments/admin.py:514
+#, python-format
+msgid "%(n)s promotion(s) switched off."
+msgstr "تم إيقاف %(n)s عرض."
+
+#: apps/payments/admin.py:516
+msgid "Ask to switch on selected promotions (second approver)"
+msgstr "طلب تفعيل العروض المحددة (معتمد ثانٍ)"
+
+#: apps/payments/admin.py:537
+msgid "Counted against budget"
+msgstr "محسوب على الميزانية"
+
+#: apps/payments/admin.py:571
+msgid "Items"
+msgstr "العناصر"
+
+#: apps/payments/admin.py:580
+msgid "A bundle needs at least one package. It was left switched off."
+msgstr "تحتاج الحزمة المجمعة إلى باقة واحدة على الأقل. تُركت متوقفة."
+
+#: apps/payments/admin.py:600
+#, python-brace-format
+msgid "Give an object like {\"feature_key\": 5}."
+msgstr "أدخل كائنًا مثل {\"feature_key\": 5}."
+
+#: apps/payments/admin.py:604
+#, python-format
+msgid "Unknown feature: %(k)s."
+msgstr "ميزة غير معروفة: %(k)s."
+
+#: apps/payments/admin.py:606
+#, python-format
+msgid "%(k)s: a positive whole number."
+msgstr "%(k)s: عدد صحيح موجب."
+
+#: apps/payments/admin.py:662
+#, python-format
+msgid "Switching on the referral program needs a second approver (request #%(id)s)."
+msgstr "تفعيل برنامج الإحالة يحتاج إلى معتمد ثانٍ (الطلب #%(id)s)."
+
+#: apps/payments/admin.py:684
+msgid "End every trial whose period is over"
+msgstr "إنهاء كل تجربة انتهت مدتها"
+
+#: apps/payments/admin.py:688
+#, python-format
+msgid "%(n)s trial(s) ended."
+msgstr "تم إنهاء %(n)s تجربة."
+
+#: apps/payments/admin.py:704
+msgid "Evidence"
+msgstr "الدليل"
+
+#: apps/payments/admin.py:710
+msgid "Download (audited)"
+msgstr "تنزيل (مع تدقيق)"
+
+#: apps/payments/admin.py:722
+msgid "Decisions saved."
+msgstr "تم حفظ القرارات."
+
+#: apps/payments/admin.py:724
+msgid "Approve selected student verifications"
+msgstr "الموافقة على توثيقات الطلاب المحددة"
+
+#: apps/payments/admin.py:728
+msgid "Reject selected student verifications"
+msgstr "رفض توثيقات الطلاب المحددة"
+
+#: apps/payments/admin.py:753
+msgid "Reject selected pending referrals (abuse)"
+msgstr "رفض الإحالات المعلقة المحددة (إساءة استخدام)"
+
+#: apps/payments/admin.py:759
+#, python-format
+msgid "%(n)s referral(s) rejected."
+msgstr "تم رفض %(n)s إحالة."
+
+#: apps/payments/admin.py:791
+msgid "Approve and run the refund (a different person than the requester)"
+msgstr "الموافقة على الاسترداد وتنفيذه (شخص غير مقدّم الطلب)"
+
+#: apps/payments/admin.py:795
+msgid "Reject selected refund requests"
+msgstr "رفض طلبات الاسترداد المحددة"
+
+#: apps/payments/admin.py:835 apps/payments/admin.py:858 apps/payments/admin.py:873
+#: apps/payments/templates/admin/payments/transaction_center.html:45
+msgid "Timeline"
+msgstr "الجدول الزمني"
+
+#: apps/payments/admin_matrix.py:44
+msgid "Gating endpoints"
+msgstr "نقاط النهاية المقيّدة"
+
+#: apps/payments/admin_matrix.py:48 apps/payments/templates/admin/payments/matrix.html:21
+msgid "Global switch"
+msgstr "المفتاح العام"
+
+#: apps/payments/admin_matrix.py:147 apps/payments/templates/admin/payments/grants.html:8
+msgid "Plans and features"
+msgstr "الباقات والميزات"
+
+#: apps/payments/admin_matrix.py:162
+msgid "Feature not found."
+msgstr "الميزة غير موجودة."
+
+#: apps/payments/admin_matrix.py:170
+msgid "Switch saved."
+msgstr "تم حفظ المفتاح."
+
+#: apps/payments/admin_matrix.py:199
+#, python-format
+msgid "Matrix saved: %(n)d cells changed."
+msgstr "تم حفظ المصفوفة: تغيّرت %(n)d خلية."
+
+#: apps/payments/admin_matrix.py:260 apps/payments/templates/admin/payments/matrix.html:8
+msgid "Grants"
+msgstr "المنح"
+
+#: apps/payments/admin_matrix.py:280
+msgid "Grant revoked."
+msgstr "تم سحب المنحة."
+
+#: apps/payments/admin_matrix.py:295
+msgid "Grant saved."
+msgstr "تم حفظ المنحة."
+
+#: apps/payments/admin_pages.py:164
+msgid "Below the minimum amount"
+msgstr "أقل من الحد الأدنى للمبلغ"
+
+#: apps/payments/admin_pages.py:181
+#, python-format
+msgid "Unknown setting. Allowed: %(keys)s."
+msgstr "إعداد غير معروف. المسموح: %(keys)s."
+
+#: apps/payments/admin_pages.py:183
+msgid "The value must be a JSON object."
+msgstr "يجب أن تكون القيمة كائن JSON."
+
+#: apps/payments/admin_pages.py:186
+msgid "Every weight is a whole number, 0 or more."
+msgstr "كل وزن عدد صحيح، 0 أو أكثر."
+
+#: apps/payments/admin_pages.py:191
+msgid "percent is a whole number between 0 and 100."
+msgstr "percent عدد صحيح بين 0 و100."
+
+#: apps/payments/admin_pages.py:196
+msgid "threshold_minor is a whole number of piastres, 0 or more."
+msgstr "threshold_minor عدد صحيح من القروش، 0 أو أكثر."
+
+#: apps/payments/admin_pages.py:203
+msgid "rate_percent is between 0 and 100."
+msgstr "rate_percent بين 0 و100."
+
+#: apps/payments/admin_pages.py:271
+msgid "The amount is not a number."
+msgstr "المبلغ ليس رقمًا."
+
+#: apps/payments/admin_pages.py:273
+msgid "The amount must be above zero."
+msgstr "يجب أن يكون المبلغ أكبر من صفر."
+
+#: apps/payments/admin_pages.py:286
+msgid "Unknown payment."
+msgstr "دفعة غير معروفة."
+
+#: apps/payments/admin_pages.py:293
+#, python-format
+msgid "Refund request %(ref)s created. A different staff member must approve it."
+msgstr "تم إنشاء طلب الاسترداد %(ref)s. يجب أن يوافق عليه موظف آخر."
+
+#: apps/payments/admin_pages.py:298
+msgid "Unknown refund request."
+msgstr "طلب استرداد غير معروف."
+
+#: apps/payments/admin_pages.py:305
+msgid "The audit row could not be written. Nothing was changed."
+msgstr "تعذرت كتابة سجل التدقيق. لم يتغير شيء."
+
+#: apps/payments/admin_pages.py:316
+msgid "Decision must be approve or reject."
+msgstr "يجب أن يكون القرار موافقة أو رفضًا."
+
+#: apps/payments/admin_pages.py:318
+#, python-format
+msgid "Refund request %(ref)s: %(d)s."
+msgstr "طلب الاسترداد %(ref)s: %(d)s."
+
+#: apps/payments/admin_pages.py:332
+msgid "Transaction centre"
+msgstr "مركز المعاملات"
+
+#: apps/payments/admin_pages.py:353
+msgid "Finance overview"
+msgstr "نظرة عامة على المالية"
+
+#: apps/payments/admin_pages.py:392
+msgid "Reconciliation"
+msgstr "التسوية"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:7
+msgid "Period"
+msgstr "الفترة"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:9
+msgid "days"
+msgstr "أيام"
+
+# | msgid "Select currency"
+#: apps/payments/templates/admin/payments/finance_overview.html:12
+#, fuzzy
+msgid "Currency"
+msgstr "اختر العملة"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:23
+msgid "Gross revenue"
+msgstr "إجمالي الإيرادات"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:24
+msgid "Refunded"
+msgstr "المسترد"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:25
+msgid "Net revenue"
+msgstr "صافي الإيرادات"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:26
+msgid "MRR"
+msgstr "الإيراد الشهري المتكرر"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:27
+msgid "active subscriptions"
+msgstr "اشتراكات نشطة"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:27
+msgid "without a price (not counted)"
+msgstr "بلا سعر (غير محسوبة)"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:28
+msgid "ARPU"
+msgstr "متوسط الإيراد لكل مستخدم"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:29
+msgid "Churn"
+msgstr "معدل الفقد"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:31
+msgid "Coupon and promotion cost"
+msgstr "تكلفة القسائم والعروض"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:32
+msgid "Refund requests waiting"
+msgstr "طلبات استرداد منتظرة"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:33
+msgid "Open the transaction centre"
+msgstr "فتح مركز المعاملات"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:37
+msgid "Pricing to checkout to paid"
+msgstr "من التسعير إلى الدفع إلى السداد"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:39
+msgid "Stage"
+msgstr "المرحلة"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:39
+msgid "Count"
+msgstr "العدد"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:39
+msgid "Of the previous stage"
+msgstr "من المرحلة السابقة"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:45
+msgid "Conversion (paid / orders created)"
+msgstr "التحويل (مدفوع / طلبات منشأة)"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:45
+msgid "Pricing views are consent-gated browser events, so that count is a lower bound."
+msgstr "مشاهدات التسعير أحداث متصفح مشروطة بالموافقة، لذا فهذا العدد حد أدنى."
+
+#: apps/payments/templates/admin/payments/finance_overview.html:49
+#: apps/payments/templates/admin/payments/transaction_center.html:34
+msgid "Payments"
+msgstr "المدفوعات"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:50
+msgid "succeeded"
+msgstr "نجحت"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:50
+#: apps/payments/templates/admin/payments/finance_overview.html:52
+msgid "failed"
+msgstr "فشلت"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:51
+msgid "Webhooks"
+msgstr "خطافات الويب"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:51
+msgid "processed"
+msgstr "معالجة"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:56
+msgid "Revenue by package"
+msgstr "الإيرادات حسب الحزمة"
+
+# | msgid "Ordered list"
+#: apps/payments/templates/admin/payments/finance_overview.html:58
+#: apps/payments/templates/admin/payments/finance_overview.html:67
+#, fuzzy
+msgid "Orders"
+msgstr "قائمة مرقّمة"
+
+# | msgid "Revert"
+#: apps/payments/templates/admin/payments/finance_overview.html:58
+#: apps/payments/templates/admin/payments/finance_overview.html:67
+#, fuzzy
+msgid "Revenue"
+msgstr "استرجاع"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:60
+#: apps/payments/templates/admin/payments/finance_overview.html:69
+msgid "No paid orders in this period."
+msgstr "لا توجد طلبات مدفوعة في هذه الفترة."
+
+#: apps/payments/templates/admin/payments/finance_overview.html:65
+msgid "Revenue by product"
+msgstr "الإيرادات حسب المنتج"
+
+#: apps/payments/templates/admin/payments/finance_overview.html:67
+msgid "Product"
+msgstr "المنتج"
+
+#: apps/payments/templates/admin/payments/grants.html:7
+msgid ""
+"Give a plan, a feature value, extra limits or AI credits to one user, one company, a segment or "
+"everyone. Segment and everyone grants wait for a second person to approve."
+msgstr ""
+"امنح باقة أو قيمة ميزة أو حدودًا إضافية أو رصيد ذكاء اصطناعي لمستخدم أو شركة أو شريحة أو للجميع. "
+"منح الشريحة والجميع تنتظر موافقة شخص ثانٍ."
+
+#: apps/payments/templates/admin/payments/grants.html:13
+msgid "Give to"
+msgstr "المنح إلى"
+
+#: apps/payments/templates/admin/payments/grants.html:17
+msgid "User email or ID, or company ID or name"
+msgstr "بريد المستخدم أو معرّفه، أو معرّف الشركة أو اسمها"
+
+#: apps/payments/templates/admin/payments/grants.html:19
+msgid "Segment"
+msgstr "الشريحة"
+
+#: apps/payments/templates/admin/payments/grants.html:24
+#: apps/payments/templates/admin/payments/grants.html:56
+msgid "What"
+msgstr "ماذا"
+
+#: apps/payments/templates/admin/payments/grants.html:28
+msgid "Plan (for a plan grant)"
+msgstr "الباقة (لمنحة باقة)"
+
+#: apps/payments/templates/admin/payments/grants.html:33
+msgid "Feature (for a feature value or extra limit)"
+msgstr "الميزة (لقيمة ميزة أو حد إضافي)"
+
+#: apps/payments/templates/admin/payments/grants.html:38
+msgid "Value or amount"
+msgstr "القيمة أو المقدار"
+
+#: apps/payments/templates/admin/payments/grants.html:40
+msgid "Expires (optional)"
+msgstr "ينتهي (اختياري)"
+
+#: apps/payments/templates/admin/payments/grants.html:42
+#: apps/payments/templates/admin/payments/matrix.html:60
+#: apps/payments/templates/admin/payments/matrix.html:81
+msgid "Reason (required)"
+msgstr "السبب (مطلوب)"
+
+#: apps/payments/templates/admin/payments/grants.html:45
+msgid "Give"
+msgstr "منح"
+
+#: apps/payments/templates/admin/payments/grants.html:50
+msgid "Show all"
+msgstr "عرض الكل"
+
+#: apps/payments/templates/admin/payments/grants.html:50
+msgid "Show active only"
+msgstr "عرض النشط فقط"
+
+#: apps/payments/templates/admin/payments/grants.html:55
+msgid "To"
+msgstr "إلى"
+
+#: apps/payments/templates/admin/payments/grants.html:71
+msgid "Revoked"
+msgstr "مسحوبة"
+
+#: apps/payments/templates/admin/payments/grants.html:71
+msgid "Expired"
+msgstr "منتهية"
+
+#: apps/payments/templates/admin/payments/grants.html:79
+msgid "Revoke"
+msgstr "سحب"
+
+#: apps/payments/templates/admin/payments/grants.html:85
+msgid "No grants yet."
+msgstr "لا توجد منح بعد."
+
+#: apps/payments/templates/admin/payments/matrix.html:7
+msgid ""
+"Every catalogue feature against every plan. Empty means the plan does not include it. For limits:"
+" -1 is unlimited and 0 is not included."
+msgstr ""
+"كل ميزة في الفهرس مقابل كل باقة. الفارغ يعني أن الباقة لا تشملها. بالنسبة للحدود: -1 غير محدود و0"
+" غير مشمول."
+
+#: apps/payments/templates/admin/payments/matrix.html:20
+msgid "Gates these endpoints"
+msgstr "يقيّد نقاط النهاية هذه"
+
+# | msgid "Select record"
+#: apps/payments/templates/admin/payments/matrix.html:33
+#, fuzzy
+msgid "Switch record"
+msgstr "تحديد السجل"
+
+#: apps/payments/templates/admin/payments/matrix.html:34
+msgid "Turn off"
+msgstr "إيقاف"
+
+#: apps/payments/templates/admin/payments/matrix.html:34
+msgid "Turn on"
+msgstr "تشغيل"
+
+#: apps/payments/templates/admin/payments/matrix.html:62
+msgid "Save matrix"
+msgstr "حفظ المصفوفة"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:7
+msgid "Matched"
+msgstr "متطابق"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:8
+msgid "Mismatches"
+msgstr "حالات عدم التطابق"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:9
+msgid "Daily check"
+msgstr "الفحص اليومي"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:16
+msgid "Check against the gateway too"
+msgstr "التحقق من البوابة أيضًا"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:17
+msgid "Export CSV"
+msgstr "تصدير CSV"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:20
+#: apps/payments/templates/admin/payments/transaction_center.html:23
+#: apps/payments/templates/admin/payments/transaction_center.html:107
+msgid "Order"
+msgstr "الطلب"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:20
+#: apps/payments/templates/admin/payments/transaction_center.html:89
+msgid "Payment"
+msgstr "الدفعة"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:20
+msgid "Ledger"
+msgstr "دفتر الأستاذ"
+
+#: apps/payments/templates/admin/payments/reconciliation.html:26
+msgid "No mismatch. Orders, payments, ledger, refunds and grants agree."
+msgstr "لا عدم تطابق. الطلبات والمدفوعات والدفتر والمستردات والمنح متفقة."
+
+#: apps/payments/templates/admin/payments/transaction_center.html:8
+msgid "Order, payment, attempt, gateway reference, invoice or refund id"
+msgstr "معرّف الطلب أو الدفعة أو المحاولة أو مرجع البوابة أو الفاتورة أو الاسترداد"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:13
+msgid "Nothing matches this id."
+msgstr "لا شيء يطابق هذا المعرّف."
+
+#: apps/payments/templates/admin/payments/transaction_center.html:17
+msgid "Other matches"
+msgstr "نتائج أخرى مطابقة"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:25
+msgid "Customer"
+msgstr "العميل"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:29
+msgid "Total"
+msgstr "الإجمالي"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:36
+#: apps/payments/templates/admin/payments/transaction_center.html:47
+#: apps/payments/templates/admin/payments/transaction_center.html:76
+#: apps/payments/templates/admin/payments/transaction_center.html:89
+#: apps/payments/templates/admin/payments/transaction_center.html:107
+msgid "Reference"
+msgstr "المرجع"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:36
+msgid "Gateway"
+msgstr "البوابة"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:36
+msgid "Gateway reference"
+msgstr "مرجع البوابة"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:36
+msgid "Refundable"
+msgstr "القابل للاسترداد"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:47
+#: apps/payments/templates/admin/payments/transaction_center.html:107
+msgid "When"
+msgstr "الوقت"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:47
+msgid "Step"
+msgstr "الخطوة"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:47
+msgid "What happened"
+msgstr "ما حدث"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:57
+msgid "Ask for a refund"
+msgstr "طلب استرداد"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:58
+msgid "A refund is a request. A different staff member must approve it before any money moves."
+msgstr "الاسترداد طلب. يجب أن يوافق عليه موظف آخر قبل تحريك أي مبلغ."
+
+#: apps/payments/templates/admin/payments/transaction_center.html:64
+msgid "Amount (blank = all)"
+msgstr "المبلغ (فارغ = الكل)"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:66
+msgid "Request refund"
+msgstr "طلب الاسترداد"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:74
+msgid "Refund requests on this transaction"
+msgstr "طلبات الاسترداد على هذه المعاملة"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:87
+msgid "Refund requests waiting for a second person"
+msgstr "طلبات استرداد تنتظر شخصًا ثانيًا"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:100
+msgid "No refund request is waiting."
+msgstr "لا يوجد طلب استرداد منتظر."
+
+#: apps/payments/templates/admin/payments/transaction_center.html:105
+msgid "Latest payments"
+msgstr "أحدث المدفوعات"
+
+#: apps/payments/templates/admin/payments/transaction_center.html:111
+msgid "No payment yet."
+msgstr "لا توجد مدفوعات بعد."
+
+# | msgid "Comment"
+#: apps/rashid/admin.py:304
+#, fuzzy
+msgid "Documents"
+msgstr "تعليق"
+
+#: apps/rashid/admin.py:323 apps/rashid/admin.py:364
+msgid "Text"
+msgstr "النص"
+
+# | msgid "Record picture"
+#: apps/rashid/admin.py:325
+#, fuzzy
+msgid "Record"
+msgstr "صورة السجل"
+
+#: config/admin_dashboard.py:37
+msgid "Could not load"
+msgstr "تعذر التحميل"
+
+#: config/admin_dashboard.py:44
+msgid "Users"
+msgstr "المستخدمون"
+
+#: config/admin_dashboard.py:45
+#, python-format
+msgid "%(n)s joined in the last 7 days"
+msgstr "انضم %(n)s خلال آخر 7 أيام"
+
+#: config/admin_dashboard.py:46
+msgid "Jobs and direct-apply health"
+msgstr "صحة الوظائف والتقديم المباشر"
+
+#: config/admin_dashboard.py:48
+#, python-format
+msgid "%(ok)s with a verified direct link (%(pct)s%%)"
+msgstr "%(ok)s برابط مباشر موثّق (%(pct)s%%)"
+
+# | msgid "More actions"
+#: config/admin_dashboard.py:49
+#, fuzzy
+msgid "No active jobs"
+msgstr "المزيد من الإجراءات"
+
+#: config/admin_dashboard.py:51
+msgid "Pending approvals"
+msgstr "موافقات معلقة"
+
+#: config/admin_dashboard.py:52
+msgid "Waiting for a second person"
+msgstr "بانتظار شخص ثانٍ"
+
+#: config/admin_dashboard.py:54
+msgid "Sources health"
+msgstr "صحة المصادر"
+
+#: config/admin_dashboard.py:56
+#, python-format
+msgid "%(f)s failing, %(p)s paused"
+msgstr "%(f)s فاشل، %(p)s متوقف مؤقتًا"
+
+#: config/admin_dashboard.py:58
+msgid "Revenue, last 30 days (EGP)"
+msgstr "الإيرادات آخر 30 يومًا (جنيه)"
+
+#: config/admin_dashboard.py:60
+#, python-format
+msgid "%(o)s paid orders, %(s)s active subscriptions"
+msgstr "%(o)s طلب مدفوع، %(s)s اشتراك نشط"
+
+#: config/admin_dashboard.py:63
+msgid "Open staff alerts"
+msgstr "تنبيهات الموظفين المفتوحة"
+
+#: config/admin_dashboard.py:64 config/admin_dashboard.py:67
+#, python-format
+msgid "%(n)s critical"
+msgstr "%(n)s حرج"
+
+#: config/admin_dashboard.py:66
+msgid "Open issues"
+msgstr "المشكلات المفتوحة"
+
+#: config/admin_dashboard.py:69
+msgid "AI spend this month (USD)"
+msgstr "إنفاق الذكاء الاصطناعي هذا الشهر (دولار)"
+
+#: config/admin_dashboard.py:71
+#, python-format
+msgid "Budget %(b)s, today %(d)s"
+msgstr "الميزانية %(b)s، اليوم %(d)s"
+
+#: config/admin_dashboard.py:72
+#, python-format
+msgid "Today %(d)s"
+msgstr "اليوم %(d)s"
+
+#: config/admin_dashboard.py:78
+msgid "Open incidents"
+msgstr "الحوادث المفتوحة"
+
+#: config/admin_dashboard.py:79
+#, python-format
+msgid "%(n)s high or critical"
+msgstr "%(n)s عالٍ أو حرج"
+
+#: config/admin_dashboard.py:93
+msgid "Approvals queue"
+msgstr "قائمة الموافقات"
+
+#: config/admin_dashboard.py:97
+msgid "Audit log"
+msgstr "سجل التدقيق"
+
+#: config/settings/base.py:465
+msgid "Admin"
+msgstr "الإدارة"
+
+#: templates/admin/base_site.html:46 templates/admin/base_site.html:49
+msgid "Notifications"
+msgstr "الإشعارات"
+
+#: templates/admin/base_site.html:53 templates/admin/base_site.html:56
+msgid "Approvals waiting"
+msgstr "موافقات منتظرة"
+
+#: templates/admin/base_site.html:58 templates/admin/base_site.html:60
+#: templates/admin/base_site.html:71 templates/admin/base_site.html:73
+msgid "AI assistant"
+msgstr "المساعد الذكي"
+
+#: templates/admin/base_site.html:74
+msgid "Close"
+msgstr "إغلاق"
+
+#: templates/admin/base_site.html:76
+msgid "The assistant only proposes. Nothing changes until a person approves it in the approvals list."
+msgstr "المساعد يقترح فقط. لا يتغير شيء حتى يوافق شخص في قائمة الموافقات."
+
+#: templates/admin/base_site.html:79
+msgid "Ask about this page or the platform"
+msgstr "اسأل عن هذه الصفحة أو المنصة"
+
+#: templates/admin/base_site.html:80
+msgid "Send"
+msgstr "إرسال"
+
+#: templates/admin/base_site.html:86
+msgid "Nothing new"
+msgstr "لا جديد"
+
+#: templates/admin/base_site.html:86
+msgid "Open all notifications"
+msgstr "فتح كل الإشعارات"
+
+#: templates/admin/base_site.html:87
+msgid "The assistant could not answer. Try again."
+msgstr "تعذر على المساعد الإجابة. حاول مرة أخرى."
+
+#: templates/admin/base_site.html:88
+msgid "Waiting for approval"
+msgstr "بانتظار الموافقة"
+
+#: templates/admin/health_monitor.html:113 templates/admin/scraper_dashboard.html:78
+msgid "Home"
+msgstr "الرئيسية"
+
+#: templates/admin/health_monitor.html:114
+msgid "Health Monitor"
+msgstr "مراقب الصحة"
+
+#: templates/admin/index.html:24
+msgid "Your roles show no dashboard figures. Use the menu to open the areas you can work in."
+msgstr "لا تعرض أدوارك أرقامًا للوحة المعلومات. استخدم القائمة لفتح المجالات التي يمكنك العمل فيها."
+
+#: templates/admin/mfa/code.html:12 templates/admin/mfa/enrol.html:12
+msgid "Django site admin"
+msgstr "إدارة موقع Django"
+
+#: templates/admin/mfa/code.html:20
+msgid "Enter the 6-digit code from your authenticator app, or a recovery code."
+msgstr "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو أحد رموز الاسترداد."
+
+#: templates/admin/mfa/code.html:30
+msgid "Verify"
+msgstr "تحقق"
+
+#: templates/admin/mfa/enrol.html:20
+msgid ""
+"Every staff account needs a second step. Scan this QR code with an authenticator app (Google "
+"Authenticator, Microsoft Authenticator, Authy or 1Password), then enter the 6-digit code it "
+"shows."
+msgstr ""
+"يحتاج كل حساب موظف إلى خطوة ثانية. امسح رمز الاستجابة السريعة هذا بتطبيق مصادقة (Google "
+"Authenticator أو Microsoft Authenticator أو Authy أو 1Password)، ثم أدخل الرمز المكوّن من 6 أرقام"
+" الذي يعرضه التطبيق."
+
+#: templates/admin/mfa/enrol.html:23
+msgid "QR code for your authenticator app"
+msgstr "رمز الاستجابة السريعة لتطبيق المصادقة"
+
+#: templates/admin/mfa/enrol.html:26
+msgid "Cannot scan? Enter this key in the app (time-based, 6 digits):"
+msgstr "لا يمكنك المسح؟ أدخل هذا المفتاح في التطبيق (قائم على الوقت، 6 أرقام):"
+
+#: templates/admin/mfa/enrol.html:37
+msgid "Confirm and turn on"
+msgstr "تأكيد وتفعيل"
+
+#: templates/admin/mfa/recovery.html:7
+msgid "Two-step sign-in is on"
+msgstr "تسجيل الدخول بخطوتين مفعّل"
+
+#: templates/admin/mfa/recovery.html:9
+msgid ""
+"Each recovery code works once, if you lose your phone. They are shown only now. Store them "
+"somewhere safe."
+msgstr "يعمل كل رمز استرداد مرة واحدة فقط، إذا فقدت هاتفك. تُعرض هذه الرموز الآن فقط. احفظها في مكان آمن."
+
+#: templates/admin/mfa/recovery.html:19
+msgid "I saved them, continue"
+msgstr "حفظتها، متابعة"
+
+#: templates/admin/scraper_dashboard.html:79
+msgid "Scraper Dashboard"
+msgstr "لوحة جامع البيانات"
 
 msgid "Select record"
 msgstr "تحديد السجل"
@@ -24,26 +3501,14 @@ msgstr "اختيار إجراء"
 msgid "Collapse"
 msgstr "طيّ"
 
-msgid "Name"
-msgstr "الاسم"
-
-msgid "Value"
-msgstr "القيمة"
-
 msgid "Default"
 msgstr "الافتراضي"
-
-msgid "Code"
-msgstr "الرمز"
 
 msgid "Reset to default"
 msgstr "إعادة الضبط إلى الافتراضي"
 
 msgid "From"
 msgstr "من"
-
-msgid "To"
-msgstr "إلى"
 
 msgid "Date from"
 msgstr "من تاريخ"
@@ -110,9 +3575,6 @@ msgstr "صلاحيات الكائن"
 
 msgid "Object"
 msgstr "الكائن"
-
-msgid "Group"
-msgstr "المجموعة"
 
 msgid "Group permissions"
 msgstr "صلاحيات المجموعة"
@@ -221,8 +3683,12 @@ msgid "Select action to run"
 msgstr "اختر الإجراء المراد تنفيذه"
 
 #, python-brace-format
-msgid "Raw passwords are not stored, so there is no way to see this user’s password, but you can change the password using <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">this form</a>."
-msgstr "لا تُخزَّن كلمات المرور الخام، لذلك لا يمكن عرض كلمة مرور هذا المستخدم، لكن يمكنك تغييرها باستخدام <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">هذا النموذج</a>."
+msgid ""
+"Raw passwords are not stored, so there is no way to see this user’s password, but you can change "
+"the password using <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">this form</a>."
+msgstr ""
+"لا تُخزَّن كلمات المرور الخام، لذلك لا يمكن عرض كلمة مرور هذا المستخدم، لكن يمكنك تغييرها "
+"باستخدام <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">هذا النموذج</a>."
 
 msgid "Select value"
 msgstr "اختر قيمة"
@@ -387,52 +3853,4 @@ msgstr "التاريخ"
 
 msgid "Select currency"
 msgstr "اختر العملة"
-
-msgid "Authenticator code"
-msgstr "رمز المصادقة"
-
-msgid "Two-step sign-in"
-msgstr "تسجيل الدخول بخطوتين"
-
-msgid "Set up two-step sign-in"
-msgstr "إعداد تسجيل الدخول بخطوتين"
-
-msgid "Two-step sign-in is on"
-msgstr "تسجيل الدخول بخطوتين مفعّل"
-
-msgid "Save your recovery codes"
-msgstr "احفظ رموز الاسترداد"
-
-msgid "Enter the 6-digit code from your authenticator app, or a recovery code."
-msgstr "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو أحد رموز الاسترداد."
-
-msgid "Verify"
-msgstr "تحقق"
-
-msgid "Every staff account needs a second step. Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy or 1Password), then enter the 6-digit code it shows."
-msgstr "يحتاج كل حساب موظف إلى خطوة ثانية. امسح رمز الاستجابة السريعة هذا بتطبيق مصادقة (Google Authenticator أو Microsoft Authenticator أو Authy أو 1Password)، ثم أدخل الرمز المكوّن من 6 أرقام الذي يعرضه التطبيق."
-
-msgid "QR code for your authenticator app"
-msgstr "رمز الاستجابة السريعة لتطبيق المصادقة"
-
-msgid "Cannot scan? Enter this key in the app (time-based, 6 digits):"
-msgstr "لا يمكنك المسح؟ أدخل هذا المفتاح في التطبيق (قائم على الوقت، 6 أرقام):"
-
-msgid "Confirm and turn on"
-msgstr "تأكيد وتفعيل"
-
-msgid "Each recovery code works once, if you lose your phone. They are shown only now. Store them somewhere safe."
-msgstr "يعمل كل رمز استرداد مرة واحدة فقط، إذا فقدت هاتفك. تُعرض هذه الرموز الآن فقط. احفظها في مكان آمن."
-
-msgid "I saved them, continue"
-msgstr "حفظتها، متابعة"
-
-msgid "Too many wrong codes. Try again in 15 minutes."
-msgstr "عدد كبير من الرموز الخاطئة. حاول مرة أخرى بعد 15 دقيقة."
-
-msgid "That code was already used. Wait for the next code (up to 30 seconds)."
-msgstr "هذا الرمز مستخدم من قبل. انتظر الرمز التالي (حتى 30 ثانية)."
-
-msgid "That code is not right."
-msgstr "هذا الرمز غير صحيح."
 
