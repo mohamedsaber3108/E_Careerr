@@ -39,6 +39,7 @@ from rest_framework.permissions import BasePermission
 
 from apps.core import flags
 
+from .catalogue_suggested import SUGGESTED_SOURCE
 from .models import AddonPurchase, Feature, Grant, Plan, PlanFeature, Subscription, UsageCounter
 
 ENFORCE_FLAG = "entitlements_enforced"
@@ -185,7 +186,18 @@ def _plan_value(plan, feature: Feature):
             return False if feature.type == "bool" else 0
         return None  # legacy rule: unset keys stay enabled
     row = PlanFeature.objects.filter(plan=plan, feature=feature).first()
+    if row is not None and row.source == SUGGESTED_SOURCE:
+        return _not_limited(feature)  # second guard: a value nobody approved never limits anyone
     return row.value_json if row else None
+
+
+def _not_limited(feature: Feature):
+    """What "no limit" means for each feature type."""
+    if feature.type == "limit" or feature.type == "number":
+        return -1
+    if feature.type == "enum":
+        return (feature.enum_values or [True])[-1]
+    return True
 
 
 def _default_for(feature: Feature):
@@ -346,6 +358,8 @@ def check(subject, key: str, amount: int = 1, current: int | None = None) -> Res
     """
     subject = subject_of(subject)
     r = resolve(subject, key)
+    if r.switched_off:
+        _deny(subject, r, amount, 0, "switched_off")  # an explicit OFF row blocks whatever enforcement says
     if not enforced():
         return r
     used_now = current if current is not None else (used(subject, key) if r.period != "none" else 0)
@@ -359,10 +373,10 @@ def check_level(subject, key: str, wanted: str) -> Resolved:
     """For enum features: refuse unless the plan's level is at least `wanted` (order = Feature.enum_values)."""
     subject = subject_of(subject)
     r = resolve(subject, key)
+    if r.switched_off:
+        _deny(subject, r, 1, 0, "switched_off")  # whatever enforcement says
     if not enforced():
         return r
-    if r.switched_off:
-        _deny(subject, r, 1, 0, "switched_off")
     values = list(Feature.objects.filter(key=key).values_list("enum_values", flat=True).first() or [])
     have = values.index(r.value) if r.value in values else -1
     need = values.index(wanted) if wanted in values else -1
@@ -412,6 +426,8 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
     """
     subject = subject_of(subject)
     r = resolve(subject, key)
+    if r.switched_off:
+        _deny(subject, r, amount, 0, "switched_off")  # refused before anything is counted
     on = enforced()
     if not on and (r.type != "limit" or r.period == "none"):
         return r  # a standing cap is counted from live rows (check with current=), not from a counter
@@ -472,18 +488,21 @@ def snapshot(subject, hide_unapproved: bool = False) -> dict:
     subject = subject_of(subject)
     plan = plan_for(subject)
     rows = []
-    hidden = set()
-    if hide_unapproved and isinstance(plan, Plan):
-        from .catalogue_suggested import SUGGESTED_SOURCE
-        hidden = set(PlanFeature.objects.filter(plan=plan, source=SUGGESTED_SOURCE).values_list("feature__key", flat=True))
+    unapproved = set()
+    if isinstance(plan, Plan):
+        unapproved = set(PlanFeature.objects.filter(plan=plan, source=SUGGESTED_SOURCE).values_list("feature__key", flat=True))
     for f in Feature.objects.filter(is_active=True).order_by("key"):
         r = resolve(subject, f.key)
-        if f.key in hidden and r.source == plan.slug:
+        waiting = f.key in unapproved and r.source == plan.slug
+        if waiting and hide_unapproved:
             continue
-        rows.append({"key": f.key, "type": f.type, "period": f.period, "label_en": f.label_en,
-                     "label_ar": f.label_ar, "value": r.value, "source": r.source,
-                     "used": used(subject, f.key) if f.period != "none" else None,
-                     "switched_off": r.switched_off})
+        row = {"key": f.key, "type": f.type, "period": f.period, "label_en": f.label_en,
+               "label_ar": f.label_ar, "value": r.value, "source": r.source,
+               "used": used(subject, f.key) if f.period != "none" else None,
+               "switched_off": r.switched_off}
+        if waiting:
+            row["unapproved"] = True  # staff only: customers never get this row
+        rows.append(row)
     return {"subject": {"type": subject.type, "id": subject.id},
             "plan": plan.slug if plan is not None else None, "enforced": enforced(), "features": rows}
 

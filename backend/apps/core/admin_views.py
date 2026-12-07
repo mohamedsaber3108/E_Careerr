@@ -42,6 +42,12 @@ class FeatureFlagDetailView(generics.RetrieveUpdateAPIView):
         return perms
 
     def update(self, request, *args, **kwargs):
+        # Plan limits stay off while a value in use is only a suggestion (apps/payments/enforcement_guard.py).
+        from apps.payments import enforcement_guard
+
+        blocked = enforcement_guard.check_request(request, self.get_object())
+        if blocked is not None:
+            return blocked
         try:
             return super().update(request, *args, **kwargs)
         except AuditWriteFailed:
@@ -60,6 +66,14 @@ class FeatureFlagDetailView(generics.RetrieveUpdateAPIView):
                 status_code=200, reason=str(self.request.data.get("reason") or "")[:500], before=before,
                 after={"is_enabled": obj.is_enabled},
             )
+            override = getattr(self.request, "enforcement_override", None)
+            if override:
+                record_strict(
+                    request=self.request, action="flags.enforcement.override", target=f"flag:{obj.key}",
+                    result="allowed", status_code=200, reason=str(self.request.data.get("reason") or "")[:500],
+                    before={"is_enabled": before["is_enabled"], "unapproved_plans": override},
+                    after={"is_enabled": True, "overrode": "unapproved plan values"},
+                )
 
 
 @extend_schema(tags=["Analytics"])

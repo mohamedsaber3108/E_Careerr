@@ -121,7 +121,7 @@ class PublicCatalogueView(APIView):
         signed_in = _signed_in(request)
         etag = None
         if not signed_in:
-            etag = '"' + hashlib.md5(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest() + '"'
+            etag = '"' + hashlib.md5(json.dumps(body, sort_keys=True, default=str).encode(), usedforsecurity=False).hexdigest() + '"'
             if request.META.get("HTTP_IF_NONE_MATCH") == etag:
                 resp = Response(status=304)
                 resp["ETag"], resp["Cache-Control"], resp["Vary"] = etag, PUBLIC_CACHE, "Authorization, Cookie"

@@ -12,8 +12,15 @@ from apps.payments import entitlements as ent
 from apps.payments.models import Feature, UsageCounter
 
 
-def seed_catalogue():
+def seed_catalogue(approve: bool = True):
+    """Seed the catalogue. By default the owner has approved the suggested values, so limits apply as the tests expect;
+    a value nobody approved never limits anyone (entitlements._plan_value)."""
     call_command("seed_pricing_catalog", verbosity=0)
+    if approve:
+        from apps.payments.catalogue_suggested import ADMIN_SOURCE, SUGGESTED_SOURCE
+        from apps.payments.models import PlanFeature
+
+        PlanFeature.objects.filter(source=SUGGESTED_SOURCE).update(source=ADMIN_SOURCE)
     cache.clear()
 
 

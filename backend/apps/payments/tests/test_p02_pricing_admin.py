@@ -301,7 +301,9 @@ def test_subject_search_and_snapshot_for_user_and_company():
     snap = c.get(f"{BASE}subject/user/{target.pk}/").json()["data"]
     assert snap["plan"] == "individual-free"
     row = {f["key"]: f for f in snap["features"]}["cover_letters"]
-    assert row["value"] == 3 and row["source"] == "individual-free" and row["used"] == 0
+    # cover_letters 3 is still a suggestion nobody approved, so it limits no one; staff are told so
+    assert row["value"] == -1 and row["source"] == "individual-free" and row["used"] == 0 and row["unapproved"] is True
+    assert {f["key"]: f for f in snap["features"]}["saved_jobs"].get("unapproved") is None
     assert c.get(f"{BASE}subject/company/{co.pk}/").json()["data"]["plan"] == "employer-free"
     anon = APIClient()
     assert anon.get(BASE + "subject-search/?type=user&q=needle").status_code in (401, 403)

@@ -38,7 +38,9 @@ def _ensure_core_accounts(platform_code: str, currency: str):
 
 
 def create_order(*, user, package: Package, company=None, coupon: Coupon | None = None) -> Order:
-    subtotal = int(package.price_amount)
+    from .price_schedule import checkout_price
+
+    subtotal = checkout_price(user, package)  # a renewing subscriber keeps a grandfathered price
     discount = coupon.discount_for(subtotal) if coupon else 0
     total = max(0, subtotal - discount)
     order = Order.objects.create(
