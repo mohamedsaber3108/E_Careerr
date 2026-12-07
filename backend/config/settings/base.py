@@ -424,6 +424,10 @@ EXPORT_MAX_PENDING = config("EXPORT_MAX_PENDING", default=3, cast=int)
 # Production turns it on in production.py (break-glass: ADMIN_MFA_REQUIRED=false in the env).
 ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=False, cast=bool)
 ADMIN_STEPUP_MINUTES = config("ADMIN_STEPUP_MINUTES", default=10, cast=int)
+# P01 (AUDIT 12.1 for staff): a staff sign-in ends after this long without an admin call, and at most this long
+# after it began, whatever the activity. 0 turns that limit off. Enforced in apps/accounts/admin_session.py.
+ADMIN_IDLE_TIMEOUT_MINUTES = config("ADMIN_IDLE_TIMEOUT_MINUTES", default=30, cast=int)
+ADMIN_ABSOLUTE_TIMEOUT_HOURS = config("ADMIN_ABSOLUTE_TIMEOUT_HOURS", default=12, cast=float)
 MFA_ISSUER = config("MFA_ISSUER", default="E-Career")
 # Key for the recovery-code hashes. Set it once, before staff enrol, and never change it. Empty: SECRET_KEY is used.
 MFA_PEPPER = config("MFA_PEPPER", default="")

@@ -48,6 +48,9 @@ class AuthRateThrottle(FailClosedAnonRateThrottle):
 
 def get_tokens_for_user(user, mfa=False):
     refresh = RefreshToken.for_user(user)
+    from apps.accounts import admin_session
+
+    admin_session.stamp(refresh)  # P01: the sign-in time, kept through every refresh
     if mfa:
         # Spec 01 task 2.1: set only after a TOTP or recovery code passed.
         refresh["mfa"] = True

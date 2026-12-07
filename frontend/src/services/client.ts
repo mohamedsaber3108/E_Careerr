@@ -183,8 +183,26 @@ async function fetchWithAuth(
   const token = auth ? getAccessToken() : null;
   let res = await makeRequest(token);
 
+  // P01: a staff sign-in that hit its idle or absolute limit, or was revoked (role change, MFA reset), is over.
+  // Refreshing the token cannot bring it back, so do not try: show the "signed out for safety" screen instead.
+  let sessionEnded = false;
+  if (res.status === 401 && auth) {
+    const code = await readErrorCode(res);
+    if (code === "admin_session_expired" || code === "session_revoked") {
+      let reason = "revoked";
+      try {
+        reason = (await res.clone().json())?.errors?.reason ?? reason;
+      } catch {
+        /* keep the default */
+      }
+      sessionEnded = true;
+      window.dispatchEvent(new CustomEvent("auth:session-ended", { detail: { reason } }));
+      window.dispatchEvent(new CustomEvent("auth:logout"));
+    }
+  }
+
   // Auto-refresh on 401
-  if (res.status === 401 && auth && (isCookieMode() ? hasSession() : getRefreshToken())) {
+  if (!sessionEnded && res.status === 401 && auth && (isCookieMode() ? hasSession() : getRefreshToken())) {
     if (isRefreshing) {
       // Wait for existing refresh
       const freshToken = await new Promise<string | null>((resolve) => {

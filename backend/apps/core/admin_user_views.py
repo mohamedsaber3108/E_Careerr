@@ -191,6 +191,9 @@ class _StateChange(APIView):
 
 
 def _revoke_sessions(u):
+    from apps.accounts.admin_session import revoke_user_sessions
+
+    revoke_user_sessions(u)  # P01: live access tokens stop at once too
     try:
         from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 

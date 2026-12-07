@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiRequest, apiRequestBlob } from "./client";
 
 /** CAR-ADM-03 / O19-11.3: read-only admin audit log (GET /admin-api/audit/, needs audit.view). */
 export interface AuditEvent {
@@ -39,4 +39,13 @@ export async function fetchAuditEvents(filters: AuditFilters = {}): Promise<Audi
     if (value !== undefined && value !== "") params[key] = value;
   }
   return apiRequest<AuditPage>("/admin-api/audit/", { params });
+}
+
+/** CSV of the log with the same filters (GET /admin-api/audit/export/): newest first, capped, and itself audited. */
+export async function exportAuditCsv(filters: AuditFilters = {}) {
+  const params: Record<string, string> = {};
+  for (const [key, value] of Object.entries(filters)) {
+    if (key !== "page" && value !== undefined && value !== "") params[key] = String(value);
+  }
+  return apiRequestBlob("/admin-api/audit/export/", { params });
 }

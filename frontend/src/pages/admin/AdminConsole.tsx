@@ -4,7 +4,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   Activity, BarChart3, Bell, Bot, Briefcase, Building2, ChevronLeft, ChevronRight, ClipboardCheck, CreditCard,
   Database, FileText, Image, KeyRound, Languages, LayoutGrid, Link2, Moon, Search, ShieldCheck, ToggleLeft, Upload,
-  UserCheck, Users, type LucideIcon,
+  TrendingUp, UserCheck, Users, type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   users: Users, companies: Building2, candidates: UserCheck, approvals: ClipboardCheck, notifications: Bell,
   "system-health": Activity, switches: ToggleLeft, roles: ShieldCheck, ai: KeyRound, "rashid-kb": Bot,
   "rashid-rules": Bot, pricing: CreditCard, exports: Upload, analytics: BarChart3, sources: Database,
-  cms: FileText, jobs: Briefcase, media: Image, audit: ShieldCheck, redirects: Link2,
+  cms: FileText, jobs: Briefcase, media: Image, audit: ShieldCheck, redirects: Link2, "search-trends": TrendingUp,
   "rashid-usage": Bot, "notification-center": Bell, "settings-hub": ToggleLeft, "companies-legacy": Building2, "packages-legacy": CreditCard,
 };
 
