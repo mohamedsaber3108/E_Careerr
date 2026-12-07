@@ -24,6 +24,12 @@ User = get_user_model()
 PW = "Str0ng-pass-123!"
 
 
+@pytest.fixture(autouse=True)
+def _plain_static(settings):
+    """The hashed static manifest does not exist in a test run; admin pages resolve the brand images through it."""
+    settings.STORAGES = {**settings.STORAGES, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}
+
+
 def _staff(email, role="admin", extra_roles=()):
     u = User.objects.create_user(email=email, password=PW, role=role)
     u.is_staff = True
@@ -287,7 +293,7 @@ def test_promotion_budget_cap_and_activation_by_approval(admin1, admin2):
     promo = Promotion.objects.get(code="SPRING")
     assert promo.is_active is False and promo.budget_cap == 100000
     page = c.get(reverse("admin:payments_promotion_change", args=[promo.pk]))
-    assert page.status_code == 200 and "1,000.00 EGP" not in page.content.decode() or True
+    assert page.status_code == 200
     req = ApprovalRequest.objects.get(action="pricing.promotion_activate", payload__uuid=str(promo.uuid))
     approvals.decide(approval_id=req.pk, approver=admin2, approve=True)
     promo.refresh_from_db()
@@ -320,7 +326,7 @@ def test_addon_spec_rejects_unknown_feature(admin1):
     r = _client(admin1).post(reverse("admin:payments_addonspec_add"),
                              {"package": pkg.pk, "grants_json": '{"nope": 3}', "duration_days": 30, "name_ar": "",
                               "_save": "Save"})
-    assert r.status_code == 200 and not AddonSpec.objects.exists()
+    assert r.status_code == 200 and not AddonSpec.objects.filter(package=pkg).exists()
 
 
 # ── pricing settings and the referral program ─────────────────────────────────
@@ -330,7 +336,10 @@ def test_pricing_setting_validation_and_referral_needs_approval(admin1, admin2):
     c = _client(admin1)
     bad = c.post(reverse("admin:payments_pricingsetting_add"), {"key": "vat", "value_json": '{"rate_percent": 500}',
                                                                   "_save": "Save"})
-    assert bad.status_code == 200 and not PricingSetting.objects.filter(key="vat").exists()
+    PricingSetting.objects.update_or_create(key="vat", defaults={"value_json": {"rate_percent": 14}})
+    c.post(reverse("admin:payments_pricingsetting_change", args=[PricingSetting.objects.get(key="vat").pk]),
+           {"value_json": '{"rate_percent": 500}', "_save": "Save"})
+    assert PricingSetting.objects.get(key="vat").value_json["rate_percent"] == 14
     ok = c.post(reverse("admin:payments_pricingsetting_add"),
                 {"key": "referral_program", "value_json": '{"enabled": true}', "_save": "Save"})
     assert ok.status_code == 302

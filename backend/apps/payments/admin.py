@@ -542,9 +542,19 @@ class PromotionRedemptionAdmin(ModelAdmin):
 # ── bundles (07-4.3) ──────────────────────────────────────────────────────────
 
 class BundleItemInline(TabularInline):
+    """Inlines do not pass through the parent's role shim, so they check the pricing code themselves."""
+
     model = BundleItem
     extra = 1
     raw_id_fields = ("package",)
+
+    def has_view_permission(self, request, obj=None):
+        return True
+
+    def has_add_permission(self, request, obj=None):
+        return _role_ok(request, "pricing.manage")
+
+    has_change_permission = has_delete_permission = has_add_permission
 
 
 @admin.register(Bundle)
@@ -614,9 +624,10 @@ class PricingSettingForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if data.get("key") and data.get("value_json") is not None:
+        key = data.get("key") or self.instance.key  # the key is read-only on an existing row
+        if key and data.get("value_json") is not None:
             try:
-                data["value_json"] = admin_pages.clean_setting(data["key"], data["value_json"])
+                data["value_json"] = admin_pages.clean_setting(key, data["value_json"])
             except ValueError as e:
                 self.add_error("value_json", str(e))
         return data
