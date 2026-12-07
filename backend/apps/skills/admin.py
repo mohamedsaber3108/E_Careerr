@@ -7,7 +7,7 @@ This module defines the Django admin interface for the skill taxonomy.
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
-from apps.skills.models import Skill, SkillRelationship, Occupation, OccupationSkill, CareerPath
+from apps.skills.models import Skill, SkillRelationship, Occupation, OccupationSkill, CareerPath, JobSkill
 
 
 @admin.register(Skill)
@@ -35,6 +35,7 @@ class SkillAdmin(ModelAdmin):
         "esco_uri",
         "onet_element_id",
     ]
+    date_hierarchy = "created_at"
     ordering = ["name"]
     list_select_related = ["parent"]
     autocomplete_fields = ["parent"]
@@ -93,6 +94,7 @@ class SkillRelationshipAdmin(ModelAdmin):
         "from_skill__name",
         "to_skill__name",
     ]
+    date_hierarchy = "created_at"
     ordering = ["from_skill__name"]
     list_select_related = ["from_skill", "to_skill"]
     autocomplete_fields = ["from_skill", "to_skill"]
@@ -143,6 +145,7 @@ class OccupationAdmin(ModelAdmin):
         "esco_uri",
         "onet_soc_code",
     ]
+    date_hierarchy = "created_at"
     ordering = ["name"]
     list_select_related = ["parent"]
     autocomplete_fields = ["parent"]
@@ -198,6 +201,7 @@ class OccupationSkillAdmin(ModelAdmin):
         "occupation__name",
         "skill__name",
     ]
+    date_hierarchy = "created_at"
     ordering = ["occupation__name", "skill__name"]
     list_select_related = ["occupation", "skill"]
     autocomplete_fields = ["occupation", "skill"]
@@ -244,6 +248,7 @@ class CareerPathAdmin(ModelAdmin):
         "from_occupation__name",
         "to_occupation__name",
     ]
+    date_hierarchy = "created_at"
     ordering = ["from_occupation__name"]
     list_select_related = ["from_occupation", "to_occupation"]
     autocomplete_fields = ["from_occupation", "to_occupation"]
@@ -271,3 +276,16 @@ class CareerPathAdmin(ModelAdmin):
             "classes": ("collapse",),
         }),
     )
+
+
+@admin.register(JobSkill)
+class JobSkillAdmin(ModelAdmin):
+    """Skills extracted for a job, with how important they are and where they came from."""
+
+    list_display = ["job", "skill", "importance", "level", "source", "created_at"]
+    list_filter = ["level", "source", "created_at"]
+    list_select_related = ["job", "skill"]
+    date_hierarchy = "created_at"
+    ordering = ["-created_at"]
+    search_fields = ["job__title", "skill__name"]
+    raw_id_fields = ["job", "skill"]
