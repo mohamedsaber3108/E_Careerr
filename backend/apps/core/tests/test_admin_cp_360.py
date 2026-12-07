@@ -340,7 +340,7 @@ def test_export_preview_needs_reason_and_runs_masked_and_watermarked(boss):
     exports.run_export(job.pk)  # the worker
     job.refresh_from_db()
     assert job.status == "done" and job.expires_at is not None
-    text = open(job.file_path, encoding="utf-8").read()
+    text = exports.read_export_bytes(job.file_path).decode("utf-8")
     first, header, *rows = list(csv.reader(text.splitlines()))
     assert first[0].startswith("# Confidential. Exported by boss360@example.test")
     assert f"export {job.pk}" in first[0]

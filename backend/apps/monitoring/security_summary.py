@@ -111,6 +111,9 @@ def rule_mass_export(qs) -> Finding | None:
     rows = (qs.filter(action="exports.request").values("actor_email")
             .annotate(n=Count("id")).filter(n__gte=limit))
     hot = Counter({r["actor_email"]: r["n"] for r in rows})
+    # unusual volume (rows or exports in 24 h) raised by apps/core/exports.py check_unusual_volume
+    for r in qs.filter(action="exports.volume_alert").values("actor_email").annotate(n=Count("id")):
+        hot[r["actor_email"]] += r["n"]
     if not hot:
         return None
     return Finding("mass_export", "high", sum(hot.values()), _top(hot, "export requests"))
@@ -303,7 +306,7 @@ def _rule_filters():
         "failed_login_ip": Q(action__startswith="failed login"),
         "denied_requests": Q(result="denied", action__startswith="denied "),
         "mfa_lock": Q(action="mfa.locked"),
-        "mass_export": Q(action="exports.request"),
+        "mass_export": Q(action__in=("exports.request", "exports.volume_alert")),
         "admin_role_change": (Q(action__in=("roles.grant", "roles.revoke", "mfa.reset"))
                               | Q(action__startswith="roles.custom.")) & Q(result="allowed"),
         "kill_switch": Q(result="allowed", action__in=("flags.global.set", "flags.override.set",
