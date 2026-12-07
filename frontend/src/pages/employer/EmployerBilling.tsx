@@ -13,7 +13,7 @@ import {
   Loader2, AlertCircle, RotateCcw, CheckCircle2, CreditCard,
 } from "lucide-react";
 import { getEmployerBilling } from "@/services/employer";
-import { listPackages, checkout, formatMoney, isPaymentsDisabled, type Package } from "@/services/billing";
+import { listPackages, listCompanyInvoices, openInvoiceDocument, checkout, formatMoney, formatBillingDate, isPaymentsDisabled, type Package } from "@/services/billing";
 import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/components/shells/AppShell";
@@ -26,6 +26,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
 import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
+import { CancelAtPeriodEnd } from "@/components/billing/CancelAtPeriodEnd";
 
 function UsageBar({ used, limit, label, isAr }: { used: number; limit: number; label: string; isAr: boolean }) {
   const unlimited = !limit;
@@ -70,7 +71,15 @@ export default function EmployerBilling() {
   });
 
   const { t: tr } = useTranslation();
-  const [payOff, setPayOff] = useState(false);
+  const [payOffAfterTry, setPayOff] = useState(false);
+  const invoicesQ = useQuery({
+    queryKey: ["employer-invoices"],
+    queryFn: listCompanyInvoices,
+    retry: false,
+    enabled: !billingQ.isError,
+  });
+  // Payments are switched off on the server: say so up front, and after a refused checkout.
+  const payOff = payOffAfterTry || invoicesQ.data?.payments_enabled === false;
   const checkoutMut = useMutation({
     mutationFn: (slug: string) => checkout(slug, "stripe"),
     onSuccess: (res) => {
@@ -101,6 +110,20 @@ export default function EmployerBilling() {
         <div className="page-shell flex items-center justify-center py-24" role="status" aria-live="polite">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
           <span className="sr-only">{isAr ? "جاري التحميل" : "Loading"}</span>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (billingQ.isError && (billingQ.error as { status?: number } | null)?.status === 403) {
+    return (
+      <AppShell>
+        <div className="page-shell flex flex-col items-center justify-center py-24 text-center" data-testid="billing-forbidden">
+          <div className="rounded-full bg-muted p-3 mb-4">
+            <AlertCircle className="h-6 w-6 text-muted-foreground" />
+          </div>
+          <h2 className="text-heading-2 mb-1">{tr("employerBilling.forbiddenTitle")}</h2>
+          <p className="text-body text-muted-foreground">{tr("employerBilling.forbiddenBody")}</p>
         </div>
       </AppShell>
     );
@@ -137,6 +160,8 @@ export default function EmployerBilling() {
 
         <PlanUsagePanel subject="company" />
 
+        <CancelAtPeriodEnd scope="company" />
+
         {/* Current plan */}
         <div className="surface-card p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
@@ -168,6 +193,50 @@ export default function EmployerBilling() {
         </div>
 
         <AddonShelf audience="employer" />
+        {/* Company invoices */}
+        <div className="surface-card mb-6" data-testid="company-invoices">
+          <div className="p-6 border-b">
+            <h2 className="section-heading mb-0">{tr("employerBilling.invoicesTitle")}</h2>
+          </div>
+          <div className="p-6">
+            {invoicesQ.isLoading ? (
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            ) : (invoicesQ.data?.invoices ?? []).length === 0 ? (
+              <p className="text-body text-muted-foreground">{tr("employerBilling.invoicesEmpty")}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-body">
+                  <thead className="border-b text-caption text-muted-foreground">
+                    <tr>
+                      <th className="p-2 text-start">{tr("employerBilling.invoiceRef")}</th>
+                      <th className="p-2 text-start">{tr("employerBilling.invoiceDate")}</th>
+                      <th className="p-2 text-start">{tr("employerBilling.invoiceStatus")}</th>
+                      <th className="p-2 text-end">{tr("employerBilling.invoiceTotal")}</th>
+                      <th className="p-2 text-end">{tr("employerBilling.invoiceOpen")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(invoicesQ.data?.invoices ?? []).map((inv) => (
+                      <tr key={inv.reference} className="border-b last:border-0">
+                        <td className="p-2 font-mono-data text-caption" dir="ltr">{inv.reference}</td>
+                        <td className="p-2 text-caption">{formatBillingDate(inv.issued_at || inv.created_at, lang)}</td>
+                        <td className="p-2 text-caption">{tr(`billingStatus.${inv.status}`, { defaultValue: inv.status })}</td>
+                        <td className="p-2 text-end font-mono-data">{formatMoney(inv.total, inv.currency, lang)}</td>
+                        <td className="p-2 text-end">
+                          <Button variant="outline" size="sm"
+                            onClick={() => void openInvoiceDocument(inv.reference, isAr ? "ar" : "en").catch(() =>
+                              toast({ title: tr("employerBilling.invoiceOpenFailed"), variant: "destructive" }))}>
+                            {tr("employerBilling.invoiceView")}
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Available employer packages */}
         <div className="surface-card">
@@ -213,7 +282,7 @@ export default function EmployerBilling() {
                     <h3 className="text-body-lg font-medium text-foreground">{p.name}</h3>
                     <p className="text-caption text-muted-foreground mt-1 flex-1">{p.description}</p>
                     <div className="mt-4">
-                      <span className="text-heading-3">{formatMoney(p.price_amount, p.currency)}</span>
+                      <span className="text-heading-3">{formatMoney(p.price_amount, p.currency, lang)}</span>
                       {p.interval !== "one_time" && (
                         <span className="text-caption text-muted-foreground">
                           {" / "}{p.interval === "month" ? (isAr ? "شهر" : "mo") : (isAr ? "سنة" : "yr")}

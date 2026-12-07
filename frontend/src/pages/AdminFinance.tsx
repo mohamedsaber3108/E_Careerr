@@ -20,6 +20,7 @@ import {
   getPlatformRegistry, getProviderHealth, getSellerStatus, type AiAnswer, type PlatformDef,
 } from "@/services/adminFinance";
 import { Sparkles, RotateCcw, ShieldCheck, ShieldAlert, Server } from "lucide-react";
+import { useTheme } from "@/hooks/use-theme";
 import { FinanceMetricsCard } from "@/components/admin/FinanceMetricsCard";
 import { TransactionTimeline } from "@/components/admin/TransactionTimeline";
 
@@ -108,7 +109,8 @@ export default function AdminFinance() {
   // Overview response is currency-mixed at platform level; display in EGP-major
   // only when a single currency dominates, else show raw with the reported code.
   const cur = o?.revenue_by_currency?.[0]?.currency || "EGP";
-  const money = (v: number) => formatMoney(v, cur);
+  const { lang } = useTheme();
+  const money = (v: number) => formatMoney(v, cur, lang);
 
   return (
     <AppShell>
@@ -206,6 +208,7 @@ export default function AdminFinance() {
               onChange={(e) => setAiQuestion(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") askAi(); }}
               placeholder={t("adminFinance.askPh")}
+              aria-label={t("adminFinance.askAi")}
               className="flex-1 min-w-[240px]"
             />
             <Button onClick={askAi} loading={aiBusy} className="gap-1.5">
@@ -333,8 +336,8 @@ export default function AdminFinance() {
                           {tx.coupon_code ? ` · ${t("adminFinanceP09.coupon")}: ${tx.coupon_code}` : ""}
                         </td>
                         <td className="p-3">{tx.package}</td>
-                        <td className="p-3 font-mono-data">{formatMoney(tx.amount, tx.currency)}</td>
-                        <td className="p-3">{tx.status}</td>
+                        <td className="p-3 font-mono-data">{formatMoney(tx.amount, tx.currency, lang)}</td>
+                        <td className="p-3">{t(`billingStatus.${tx.status}`, { defaultValue: tx.status })}</td>
                         <td className="p-3 text-caption text-muted-foreground">{tx.provider || "—"}</td>
                         <td className="p-3 text-end">
                           <Button variant="outline" size="sm" className="me-2"

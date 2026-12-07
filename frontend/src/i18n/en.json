@@ -466,7 +466,15 @@
     "seller_address": "Address",
     "notSet": "Not set",
     "sellerHint": "Set BILLING_SELLER_NAME, BILLING_SELLER_TAX_ID and BILLING_SELLER_ADDRESS in the server environment.",
-    "refundNeedsApproval": "Refund request created. A second staff member must approve it."
+    "refundNeedsApproval": "Refund request created. A second staff member must approve it.",
+    "kind_order": "Order",
+    "kind_payment": "Payment",
+    "kind_attempt": "Provider call",
+    "kind_ledger": "Ledger",
+    "kind_refund": "Refund",
+    "kind_refund_request": "Refund request",
+    "kind_invoice": "Invoice",
+    "kind_audit": "Audit"
   },
   "studentVerification": {
     "title": "Student discount",
@@ -1358,7 +1366,27 @@
     "thProvider": "Provider",
     "thAction": "Action",
     "refund": "Refund",
-    "noTxns": "No transactions yet."
+    "noTxns": "No transactions yet.",
+    "noProviderData": "No provider health data.",
+    "askAiPlaceholder": "e.g. Why did Career payments fail this month? / revenue this month",
+    "grossRevenue": "Gross revenue",
+    "netRevenue": "Net revenue",
+    "refunds": "Refunds",
+    "avgTransaction": "Avg transaction",
+    "paymentsSucceeded": "Payments succeeded",
+    "paymentsFailed": "Payments failed",
+    "successRate": "Success rate",
+    "paidTodayMonth": "Paid today / month",
+    "reconciliation": "Reconciliation",
+    "recentTransactions": "Recent transactions",
+    "colReference": "Reference",
+    "colPlatform": "Platform",
+    "colPackage": "Package",
+    "colAmount": "Amount",
+    "colStatus": "Status",
+    "colProvider": "Provider",
+    "colAction": "Action",
+    "noTransactions": "No transactions yet."
   },
   "adminLegal": {
     "updated": "Updated",
@@ -1430,5 +1458,45 @@
   },
   "resumePreview3": {
     "present": "Present"
+  },
+  "employerBilling": {
+    "forbiddenTitle": "Billing is for the company owner and admins",
+    "forbiddenBody": "Ask your company owner or an admin to see the plan, usage and invoices.",
+    "invoicesTitle": "Invoices",
+    "invoicesEmpty": "No invoices yet.",
+    "invoiceRef": "Invoice",
+    "invoiceDate": "Date",
+    "invoiceStatus": "Status",
+    "invoiceTotal": "Total",
+    "invoiceOpen": "Document",
+    "invoiceOpenFailed": "Could not open the invoice.",
+    "invoiceView": "View"
+  },
+  "billingStatus": {
+    "created": "Created",
+    "pending": "Pending",
+    "processing": "Processing",
+    "succeeded": "Succeeded",
+    "paid": "Paid",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "refunded": "Refunded",
+    "issued": "Issued",
+    "draft": "Draft",
+    "void": "Void"
+  },
+  "cancelAtPeriodEnd": {
+    "title": "Plan renewal",
+    "renews": "Your {{plan}} plan is active until {{date}}.",
+    "scheduled": "Your {{plan}} plan is set to end on {{date}}. You keep access until then.",
+    "cancel": "Cancel at period end",
+    "undo": "Keep my plan",
+    "confirmTitle": "Cancel at the end of this period?",
+    "confirmBody": "Your {{plan}} plan stays active until {{date}}. You keep full access until then, and nothing is refunded. You can undo this before that date.",
+    "confirm": "Cancel at period end",
+    "keep": "Keep my plan",
+    "doneCancel": "Your plan will end at the period end.",
+    "doneUndo": "Your plan will continue.",
+    "failed": "Could not change the plan. Please try again."
   }
 }

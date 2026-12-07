@@ -238,7 +238,15 @@
     "seller_address": "العنوان",
     "notSet": "غير محدد",
     "sellerHint": "اضبط BILLING_SELLER_NAME و BILLING_SELLER_TAX_ID و BILLING_SELLER_ADDRESS في بيئة الخادم.",
-    "refundNeedsApproval": "تم إنشاء طلب الاسترداد. يجب أن يوافق عليه موظف آخر."
+    "refundNeedsApproval": "تم إنشاء طلب الاسترداد. يجب أن يوافق عليه موظف آخر.",
+    "kind_order": "طلب",
+    "kind_payment": "دفعة",
+    "kind_attempt": "اتصال بالمزوّد",
+    "kind_ledger": "دفتر الأستاذ",
+    "kind_refund": "استرداد",
+    "kind_refund_request": "طلب استرداد",
+    "kind_invoice": "فاتورة",
+    "kind_audit": "تدقيق"
   },
   "studentVerification": {
     "title": "خصم الطلاب",
@@ -784,7 +792,27 @@
     "thProvider": "المزوّد",
     "thAction": "الإجراء",
     "refund": "استرداد",
-    "noTxns": "لا توجد معاملات بعد."
+    "noTxns": "لا توجد معاملات بعد.",
+    "noProviderData": "لا توجد بيانات عن حالة المزوّد.",
+    "askAiPlaceholder": "مثال: لماذا فشلت مدفوعات المهن هذا الشهر؟ / إيرادات هذا الشهر",
+    "grossRevenue": "إجمالي الإيرادات",
+    "netRevenue": "صافي الإيرادات",
+    "refunds": "المبالغ المستردة",
+    "avgTransaction": "متوسط المعاملة",
+    "paymentsSucceeded": "مدفوعات ناجحة",
+    "paymentsFailed": "مدفوعات فاشلة",
+    "successRate": "نسبة النجاح",
+    "paidTodayMonth": "مدفوع اليوم / الشهر",
+    "reconciliation": "المطابقة",
+    "recentTransactions": "أحدث المعاملات",
+    "colReference": "المرجع",
+    "colPlatform": "المنصة",
+    "colPackage": "الباقة",
+    "colAmount": "المبلغ",
+    "colStatus": "الحالة",
+    "colProvider": "المزوّد",
+    "colAction": "إجراء",
+    "noTransactions": "لا توجد معاملات بعد."
   },
   "adminLegal": {
     "updated": "تم التحديث",
@@ -856,5 +884,45 @@
   },
   "resumePreview3": {
     "present": "حتى الآن"
+  },
+  "employerBilling": {
+    "forbiddenTitle": "الفوترة متاحة لمالك الشركة والمشرفين فقط",
+    "forbiddenBody": "اطلب من مالك الشركة أو أحد المشرفين الاطلاع على الباقة والاستخدام والفواتير.",
+    "invoicesTitle": "الفواتير",
+    "invoicesEmpty": "لا توجد فواتير بعد.",
+    "invoiceRef": "الفاتورة",
+    "invoiceDate": "التاريخ",
+    "invoiceStatus": "الحالة",
+    "invoiceTotal": "الإجمالي",
+    "invoiceOpen": "المستند",
+    "invoiceOpenFailed": "تعذّر فتح الفاتورة.",
+    "invoiceView": "عرض"
+  },
+  "billingStatus": {
+    "created": "تم الإنشاء",
+    "pending": "قيد الانتظار",
+    "processing": "قيد المعالجة",
+    "succeeded": "ناجح",
+    "paid": "مدفوع",
+    "failed": "فشل",
+    "cancelled": "ملغى",
+    "refunded": "مسترد",
+    "issued": "صادرة",
+    "draft": "مسودة",
+    "void": "ملغاة"
+  },
+  "cancelAtPeriodEnd": {
+    "title": "تجديد الباقة",
+    "renews": "باقة {{plan}} فعّالة حتى {{date}}.",
+    "scheduled": "ستنتهي باقة {{plan}} في {{date}}. يبقى وصولك متاحاً حتى ذلك التاريخ.",
+    "cancel": "الإلغاء في نهاية الفترة",
+    "undo": "الإبقاء على باقتي",
+    "confirmTitle": "الإلغاء في نهاية هذه الفترة؟",
+    "confirmBody": "تبقى باقة {{plan}} فعّالة حتى {{date}}. يبقى وصولك كاملاً حتى ذلك التاريخ، ولن يُسترد أي مبلغ. يمكنك التراجع قبل هذا التاريخ.",
+    "confirm": "الإلغاء في نهاية الفترة",
+    "keep": "الإبقاء على باقتي",
+    "doneCancel": "ستنتهي باقتك في نهاية الفترة.",
+    "doneUndo": "ستستمر باقتك.",
+    "failed": "تعذّر تغيير الباقة. حاول مرة أخرى."
   }
 }
