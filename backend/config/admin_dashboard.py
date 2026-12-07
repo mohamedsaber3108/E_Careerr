@@ -82,20 +82,66 @@ def _cards(request, allowed: set[str]) -> list[dict]:
     return cards
 
 
+def _area_cards(groups: list[dict]) -> list[dict]:
+    """One card per area in AREAS order, built from sidebar_navigation(); an area with no visible item is left out."""
+    from apps.core.admin_upgrade import AREAS, _bilingual
+
+    by_title = {g["title"]: g for g in groups if g.get("separator")}
+    out = []
+    for key, en, ar, icon in AREAS:
+        group = by_title.get(_bilingual(en, ar))
+        if group and group["items"]:
+            out.append({"key": key, "title": group["title"], "icon": icon, "items": group["items"],
+                        "count": len(group["items"])})
+    return out
+
+
+def _quick_links(request, groups: list[dict]) -> list[dict]:
+    """Shortcuts shown only when the page is in the user's sidebar (so the role check is the same one)."""
+    from apps.core.admin_upgrade import _role_ok
+
+    visible = {i["link"] for g in groups for i in g["items"]}
+    allowed_tiles = {}
+    try:
+        from apps.core import rbac
+        from apps.core.admin_api_home import build_tiles
+
+        allowed_tiles = build_tiles(rbac.user_permissions(request.user))
+    except Exception:  # a failing tile must not take the home page down
+        allowed_tiles = {}
+
+    def count(key, field):
+        tile = allowed_tiles.get(key)
+        return None if not tile or tile.get("error") else tile.get(field)
+
+    spec = (
+        ("admin:ops_approvals", _("Approvals waiting"), "approval", count("approvals", "pending")),
+        ("admin:ops_notifications", _("Open alerts"), "notifications_active", count("alerts", "open")),
+        ("admin:golive_checks", _("Go-live checks"), "rocket_launch", None),
+        ("admin:security_centre", _("Security centre"), "shield", None),
+        ("admin:ai_config", _("AI model and API key"), "key", None),
+        ("admin:payments_finance", _("Finance overview"), "monitoring", None),
+        ("admin:scraper_operations", _("Scraper operations"), "conveyor_belt", None),
+    )
+    links = []
+    for name, title, icon, n in spec:
+        link = _link(name)
+        if link and link in visible:
+            links.append({"title": title, "icon": icon, "link": link, "count": n})
+    return links
+
+
 def dashboard_callback(request, context):
-    """Adds `cards` (KPIs with links) to the admin home context."""
+    """Adds `cards` (KPIs), `area_cards` (the eight areas) and `quick_links` to the admin home context."""
     from apps.core import rbac
+    from apps.core.admin_upgrade import sidebar_navigation
 
     allowed = rbac.user_permissions(request.user)
+    groups = sidebar_navigation(request)
     context.update({
         "cards": _cards(request, allowed),
-        "quick_links": [l for l in (
-            ("approvals.decide", _("Approvals queue"), _link("admin:ops_approvals")),
-            ("notifications.manage", _("Staff alerts"), _link("admin:ops_notifications")),
-            ("system.health", _("System health"), _link("admin:ops_health")),
-            ("roles.view", _("Roles"), _link("admin:ops_roles")),
-            ("audit.view", _("Audit log"), _link("admin:core_auditevent_changelist")),
-        ) if l[0] in allowed and l[2]],
+        "area_cards": _area_cards(groups),
+        "quick_links": _quick_links(request, groups),
     })
     return context
 
