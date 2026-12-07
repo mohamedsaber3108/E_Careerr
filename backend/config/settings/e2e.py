@@ -17,6 +17,11 @@ DATABASES = {
     }
 }
 
+# Payments for the browser e2e (frontend/e2e/payments-gating.spec.ts): switched on here only, with the DEBUG-only
+# test gateway standing in for the card gateway. Neither value exists in production settings.
+PAYMENTS_ENABLED = True
+PAYMENTS_E2E_GATEWAY = "alexbank_mock"
+
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "noreply@usam.dev"
 CORS_ALLOW_ALL_ORIGINS = True
