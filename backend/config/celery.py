@@ -196,6 +196,10 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.process_renewal_grace',
         'schedule': crontab(hour=4, minute=0),  # 4:00 AM daily
     },
+    'payments-dunning': {  # failed-renewal reminders; does nothing while the 'dunning' flag is off
+        'task': 'apps.payments.tasks.run_dunning',
+        'schedule': crontab(hour=4, minute=30),
+    },
     'payments-renewal-reminders': {
         'task': 'apps.payments.tasks.send_renewal_reminders',
         'schedule': crontab(hour=9, minute=0),  # 9:00 AM daily

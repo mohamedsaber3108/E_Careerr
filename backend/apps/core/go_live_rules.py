@@ -222,11 +222,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/app/employer/company", "employer_branding"),
         ("/app/employer/register", "employer_branding"),
         ("/app/employer/analytics", "analytics"),
-        ("/admin", "admin_users_security"),
-        ("/admin/console/:module?", "admin_users_security"),
-        ("/admin/intelligence", "admin_ai_control"),
-        ("/admin/finance", "admin_finance"),
-        ("/admin/legal", "admin_legal"),
+        ("/admin/*", "admin_users_security"),  # the Django admin (/admin/) is the only admin
         ("/login", "identity_account"),
         ("/reset-password", "identity_account"),
         ("/app/dashboard", "identity_account"),
@@ -346,7 +342,8 @@ PENDING_RULES: dict[str, list[tuple[str, str]]] = {
     "beat": [
         ("apps.payments.student_evidence.purge_student_evidence", "billing_checkout"),   # p02
         ("apps.scraper.tasks.sweep_stale_jobs", "admin_content_data"),                   # p03
-        ("apps.payments.tasks.process_renewal_grace", "billing_checkout"),               # p09
+        ("apps.payments.tasks.process_renewal_grace", "billing_checkout"),
+        ("apps.payments.tasks.run_dunning", "billing_checkout"),               # p09
         ("apps.payments.tasks.reconcile_daily", "billing_checkout"),                     # p09
         ("apps.payments.tasks.send_renewal_reminders", "billing_checkout"),              # p09
         ("apps.analytics.tasks.build_daily_picks", "daily_picks"),                       # p10
