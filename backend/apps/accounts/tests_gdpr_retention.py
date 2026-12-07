@@ -63,13 +63,13 @@ def world():
 
 
 def test_switch_defaults_off_and_nothing_is_removed(world):
-    assert enforce_data_retention() == {"enabled": False}
+    assert enforce_data_retention() == {"enabled": False, "contact_messages": 0}
     assert ApplyClick.objects.count() == 2 and EventLog.objects.count() == 2 and DataExportRequest.objects.count() == 2
 
 
 def test_switch_explicitly_off_removes_nothing(world):
     _on(False)
-    assert enforce_data_retention() == {"enabled": False}
+    assert enforce_data_retention() == {"enabled": False, "contact_messages": 0}
     assert ApplyClick.objects.count() == 2
 
 
@@ -143,8 +143,11 @@ def test_contact_messages_older_than_365_days_are_removed_when_the_switch_is_on(
     fresh = _contact_note("fresh@example.test", 30)
     other = AdminNotification.objects.create(category="health", severity="info", title="Other alert", dedupe_key="x:1", last_seen=timezone.now())
     AdminNotification.objects.filter(pk=other.pk).update(first_seen=timezone.now() - timedelta(days=900))
-    assert enforce_data_retention() == {"enabled": False}  # switch OFF: nothing removed
-    assert AdminNotification.objects.count() == 3
+    # switch OFF: old contact messages are still purged, nothing else is touched
+    assert enforce_data_retention() == {"enabled": False, "contact_messages": 1}
+    assert not AdminNotification.objects.filter(pk=old.pk).exists()
+    assert AdminNotification.objects.filter(pk=fresh.pk).exists() and AdminNotification.objects.filter(pk=other.pk).exists()
+    old = _contact_note("old2@example.test", 400)
     _on()
     result = enforce_data_retention()
     assert result["contact_messages"] == 1
@@ -173,6 +176,7 @@ def test_a_sender_under_legal_hold_keeps_their_contact_messages(world):
 
     _contact_note(world["user"].email, 500)
     LegalHold.objects.create(user=world["user"], reason="case")
+    assert enforce_data_retention()["contact_messages"] == 0  # switch off: the hold still protects
     _on()
     assert enforce_data_retention()["contact_messages"] == 0
     assert AdminNotification.objects.filter(entity_ref__startswith="contact:").count() == 1

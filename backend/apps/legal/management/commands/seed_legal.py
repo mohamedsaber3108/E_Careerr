@@ -184,10 +184,11 @@ What the platform does today, stated as facts:
 - **Deleted accounts**: after the 30-day grace period your personal data is deleted or anonymised (what
   exactly is listed in [Your Data Rights](/legal/data-rights)). Contact form messages sent from your account
   email address are deleted with it.
-- **Apply clicks, analytics events, export request records and contact messages** have an automatic
-  cleanup built into the platform, with planned periods of 365 days (apply clicks, analytics events and
-  contact messages) and 90 days (export request records). **This cleanup is not switched on yet**, so until
-  it is, these records are kept.
+- **Contact form messages** (the copy kept on the platform for our staff) are deleted automatically after
+  365 days. This cleanup is always on. The copy emailed to our support mailbox is outside the platform.
+- **Apply clicks, analytics events and export request records** have an automatic cleanup built into the
+  platform, with planned periods of 365 days (apply clicks and analytics events) and 90 days (export request
+  records). **This cleanup is not switched on yet**, so until it is, these records are kept.
 - **Orders, invoices and payment records** are kept for accounting, with no personal details attached after
   an account is deleted. The statutory period is **REQUIRES LEGAL REVIEW**.
 
@@ -777,9 +778,11 @@ GitHub أو أدوات أخرى نحتفظ ببيانات الربط، ورمو�
 
 ما تفعله المنصة اليوم: تُحذف **ملفات تصدير البيانات** بعد 30 يوماً من جاهزيتها. وعند **حذف الحساب**،
 بعد فترة السماح (30 يوماً)، تُحذف بياناتك الشخصية أو تُجهَّل (التفاصيل في صفحة "حقوقك في البيانات")،
-وتُحذف معها رسائل نموذج "اتصل بنا" المرسلة من بريد حسابك. توجد في المنصة عملية تنظيف تلقائية
-**لنقرات التقديم وأحداث التحليلات وسجلات طلبات التصدير ورسائل التواصل** بفترات مخططة: 365 يوماً (نقرات
-التقديم والأحداث والرسائل) و90 يوماً (سجلات طلبات التصدير)، لكن **هذه العملية غير مفعّلة بعد**، فتبقى
+وتُحذف معها رسائل نموذج "اتصل بنا" المرسلة من بريد حسابك. تُحذف **رسائل نموذج "اتصل بنا"** (النسخة
+المحفوظة على المنصة لفريقنا) تلقائياً بعد 365 يوماً، وهذه العملية مفعّلة دائماً، أما النسخة المرسلة إلى بريد
+الدعم فهي خارج المنصة. وتوجد في المنصة عملية تنظيف تلقائية
+**لنقرات التقديم وأحداث التحليلات وسجلات طلبات التصدير** بفترات مخططة: 365 يوماً (نقرات
+التقديم والأحداث) و90 يوماً (سجلات طلبات التصدير)، لكن **هذه العملية غير مفعّلة بعد**، فتبقى
 هذه السجلات إلى حين تفعيلها. تُحفظ **الطلبات والفواتير** لأغراض المحاسبة دون أي بيانات شخصية بعد حذف
 الحساب، ومدتها النظامية **تتطلب مراجعة قانونية**.
 

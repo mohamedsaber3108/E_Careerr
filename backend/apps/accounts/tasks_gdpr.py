@@ -218,9 +218,10 @@ def cleanup_expired_exports():
 
 @shared_task
 def enforce_data_retention():
-    """Daily retention sweep (Celery Beat). Does nothing unless the `data_retention` switch is ON (default OFF).
+    """Daily retention sweep (Celery Beat). Old contact messages are always purged. Everything else runs only when
+    the `data_retention` switch is ON (default OFF).
 
-    Removes old data exports, ApplyClick rows and EventLog rows (periods in apps/accounts/retention.py and
+    With the switch on, removes old data exports, ApplyClick rows and EventLog rows (periods in apps/accounts/retention.py and
     docs/go-live/RETENTION.md). Users under an active legal hold are skipped.
     """
     from apps.core.flags import is_enabled
@@ -228,7 +229,8 @@ def enforce_data_retention():
     from . import retention
 
     if not is_enabled(retention.FLAG, default=False):
-        return {"enabled": False}
+        # The switch governs everything else. Contact messages are purged regardless (CONTACT_RETENTION_DAYS).
+        return {"enabled": False, "contact_messages": retention.enforce_contact_only()}
     result = retention.enforce()
     logger.info("enforce_data_retention: %s", result)
     return {"enabled": True, **result}
