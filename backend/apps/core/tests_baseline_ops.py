@@ -170,11 +170,18 @@ def test_all_present_is_fine():
     startup_checks.assert_required_env_in_production(lambda n: GOOD[n])
 
 
-@pytest.mark.parametrize("secret", ["", "change-me-in-production-please", "django-insecure-abc123", "CHANGEME"])
+@pytest.mark.parametrize("secret", ["", "change-me-in-production-please", "CHANGEME"])
 def test_a_missing_or_placeholder_secret_key_is_missing(secret):
     env = dict(GOOD, SECRET_KEY=secret)
     assert startup_checks.missing_required_env(lambda n: env[n]) == ["SECRET_KEY"]
     assert startup_checks.env_status(lambda n: env[n])["SECRET_KEY"] == startup_checks.MISSING
+
+
+def test_a_django_insecure_secret_key_is_weak_not_missing_for_this_release():
+    env = dict(GOOD, SECRET_KEY="django-insecure-" + "x" * 40)
+    assert startup_checks.env_status(lambda n: env[n])["SECRET_KEY"] == startup_checks.WEAK
+    assert startup_checks.missing_required_env(lambda n: env[n]) == []
+    startup_checks.assert_required_env_in_production(lambda n: env[n])  # warns, does not raise
 
 
 def test_a_short_secret_key_is_weak_not_missing_and_does_not_stop_startup():
