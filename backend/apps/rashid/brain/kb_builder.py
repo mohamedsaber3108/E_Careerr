@@ -16,8 +16,9 @@ Collections
 Rebuild rules (idempotent)
 - The text is hashed. Same hash: nothing changes. New hash: a new document version (old text kept).
 - A document an admin switched off stays off; a rebuild never re-enables it.
-- A source that no longer qualifies (deleted skill, unverified company, unpublished block) has its document
-  retired: switched off and marked, so it comes back on its own if the source qualifies again.
+- A source that no longer qualifies (deleted skill, unverified company, unpublished block) has its ACTIVE document
+  retired: switched off and marked (source_hash = RETIRED), so it comes back on its own if the source qualifies
+  again. A document that was already off (an admin did it) is not marked, so it is never re-enabled.
 - Hand-written documents (no `source_key`) are never touched.
 """
 from __future__ import annotations
@@ -279,6 +280,8 @@ def build(kinds=None, *, user=None, limit: int | None = None) -> dict:
                 for doc in stale:
                     if (doc.source_key, doc.language) in seen or doc.source_hash == RETIRED:
                         continue
+                    if not doc.is_active:
+                        continue  # an admin switched it off: it carries no RETIRED marker, so it never comes back on
                     if not doc.source_key.startswith(PREFIXES[kind]):
                         continue
                     doc.is_active = False

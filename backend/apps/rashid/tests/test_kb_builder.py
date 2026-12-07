@@ -283,3 +283,19 @@ def test_a_missing_percentile_leaves_the_line_out_and_does_not_abort_the_kind():
         card = list(kb_builder.salary_cards())
     assert len(card) == 2 and "Median (estimate): EGP 30,000" in card[0].content
     assert "25th to 75th" not in card[0].content and "90th" not in card[0].content
+
+
+@pytest.mark.django_db
+def test_a_document_an_admin_switched_off_is_not_re_enabled_when_its_source_returns():
+    company = _company("Delta", True)
+    kb_builder.build(["company_facts"])
+    doc = _docs("company_facts").get()
+    knowledge.update_document(doc, is_active=False)  # the admin's switch
+    company.is_verified = False
+    company.save()
+    assert kb_builder.build(["company_facts"])["company_facts"]["retired"] == 0  # already off: not the builder's
+    company.is_verified = True
+    company.save()
+    kb_builder.build(["company_facts"])
+    doc.refresh_from_db()
+    assert doc.is_active is False
