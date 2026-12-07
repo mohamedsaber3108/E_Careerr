@@ -459,10 +459,16 @@ class StopAllView(APIView):
                               reason=reason[:500], before=before, after={"scraping_enabled": False})
         except _AuditWriteFailed:
             return _audit_down()
+        from apps.jobs.models import Source
+
+        # Runs queued before the switch flipped stay in the broker; each one re-reads the switch when it starts
+        # and does nothing (scrape_single_source). They are counted here so the console can say so.
+        queued = Source.objects.filter(last_run_status="queued").count()
         revoked = _revoke_running() if _body(request).get("terminate") is True else 0
         raise_notification(category="scraping", severity="critical", title="All scraping was stopped by an admin",
                            body=reason[:500], dedupe_key="scraping:stop_all", entity_ref="scraping")
-        return _ok({"scraping_enabled": False, "revoked_tasks": revoked, "terminated": revoked > 0})
+        return _ok({"scraping_enabled": False, "revoked_tasks": revoked, "terminated": revoked > 0,
+                    "queued_sources": queued, "queued_runs": "skipped_when_they_start"})
 
 
 def _revoke_running() -> int:
