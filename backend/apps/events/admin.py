@@ -32,7 +32,6 @@ class EventLogAdmin(admin.ModelAdmin):
         'event_type',
         'target_id',
         'user__email',
-        'user__username',
     ]
     
     readonly_fields = [

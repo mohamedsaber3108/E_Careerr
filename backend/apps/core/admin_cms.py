@@ -143,6 +143,12 @@ class CmsBlockAdmin(ModelAdmin):
     ordering = ["page", "key"]
     readonly_fields = ["created_by"]
 
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if obj is not None:  # the form drops these for an existing block (content is edited as versions)
+            fields = [f for f in fields if f not in ("content_en", "content_ar", "note")]
+        return fields
+
     def get_urls(self):
         return [path("<uuid:block_uuid>/editor/", self.admin_site.admin_view(self.editor),
                      name="core_cmsblock_editor")] + super().get_urls()
