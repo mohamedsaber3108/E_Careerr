@@ -46,7 +46,7 @@ def get_matching_jobs_for_user(user, since_hours=24, limit=5):
     matching_jobs = []
     
     # Get user preferences
-    preferred_locations = getattr(profile, 'preferred_locations', []) or []
+    preferred_locations = [str(loc) for loc in profile.desired_locations if loc]
     preferred_type = getattr(profile, 'preferred_type', None)
     saved_searches = getattr(profile, 'saved_searches', []) or []
     

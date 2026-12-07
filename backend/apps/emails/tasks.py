@@ -102,12 +102,13 @@ def send_job_alerts():
             
             # Filter jobs by user preferences
             matching_jobs = []
+            # CareerProfile keeps target_locations ([{city, country}]); desired_locations is its list of city names.
+            preferred = [str(loc).strip().lower() for loc in profile.desired_locations if loc and str(loc).strip()]
             
             for job in recent_jobs[:50]:  # Limit to 50 jobs per check
                 # Check location match
-                if profile.preferred_locations:
+                if preferred:
                     job_location = job.location.lower() if job.location else ''
-                    preferred = [loc.lower() for loc in profile.preferred_locations]
                     if not any(loc in job_location for loc in preferred):
                         continue
                 
