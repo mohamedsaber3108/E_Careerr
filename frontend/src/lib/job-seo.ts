@@ -46,12 +46,28 @@ function isoDate(value: string | undefined | null): string | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
+/** "at" and "in" for the title and description lines. Arabic uses one word for both. */
+const JOINERS = { en: { at: "at", in: "in" }, ar: { at: "في", in: "في" } };
+
+/** Page title line: "Title at Company" (Arabic: "Title في Company"). */
+export function jobTitleLine(job: Pick<SeoJob, "title" | "company_name">, isAr = false): string {
+  return job.company_name ? `${job.title} ${JOINERS[isAr ? "ar" : "en"].at} ${job.company_name}` : job.title;
+}
+
 /** Plain-text meta description of at most 155 characters. */
-export function metaDescription(job: Pick<SeoJob, "title" | "company_name" | "location" | "description">): string {
-  const head = [job.title, job.company_name && `at ${job.company_name}`, job.location && `in ${job.location}`].filter(Boolean).join(" ");
+export function metaDescription(job: Pick<SeoJob, "title" | "company_name" | "location" | "description">, isAr = false): string {
+  const w = JOINERS[isAr ? "ar" : "en"];
+  const head = [job.title, job.company_name && `${w.at} ${job.company_name}`, job.location && `${w.in} ${job.location}`].filter(Boolean).join(" ");
   const body = (job.description ?? "").replace(/\s+/g, " ").trim();
   const text = body ? `${head}. ${body}` : head;
   return text.length > 155 ? `${text.slice(0, 152).trimEnd()}...` : text;
+}
+
+/** True when the deadline is in the past. The API does not send is_expired, so the deadline is the only signal. */
+export function isJobExpired(job: { deadline?: string | null }, now: Date = new Date()): boolean {
+  if (!job.deadline) return false;
+  const d = new Date(job.deadline);
+  return !Number.isNaN(d.getTime()) && d < now;
 }
 
 /** schema.org JobPosting for one job. Keys without data are left out. */

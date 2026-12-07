@@ -1,6 +1,6 @@
 /** Audiences never mix: candidates are sent away from employer pages and employers from candidate-only pages. */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { RequireCandidate, RequireEmployer } from "../RequireRole";
 
@@ -34,23 +34,23 @@ describe("audience guards", () => {
     mocks.lang = "en";
   });
 
-  it("sends a candidate away from employer pages to the candidate home, with a message", () => {
+  it("sends a candidate away from employer pages to the candidate home, with a message", async () => {
     mocks.role = "user";
     renderAt("/app/employer/dashboard");
     expect(screen.queryByText("employer page")).toBeNull();
     expect(screen.getByText("candidate dashboard with daily picks")).toBeInTheDocument();
-    expect(mocks.toast).toHaveBeenCalledWith("That page is for employer accounts. We took you to your dashboard.", { id: "wrong-role" });
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("That page is for employer accounts. We took you to your dashboard.", { id: "wrong-role" }));
   });
 
-  it("sends an employer away from the CV builder and the candidate dashboard", () => {
+  it("sends an employer away from the CV builder and the candidate dashboard", async () => {
     mocks.role = "employer";
     renderAt("/app/resume");
     expect(screen.queryByText("cv builder")).toBeNull();
     expect(screen.getByText("employer page")).toBeInTheDocument();
-    expect(mocks.toast).toHaveBeenCalledWith("That page is for job seekers. We took you to your employer dashboard.", { id: "wrong-role" });
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("That page is for job seekers. We took you to your employer dashboard.", { id: "wrong-role" }));
   });
 
-  it("keeps each audience on its own pages", () => {
+  it("keeps each audience on its own pages", async () => {
     mocks.role = "jobseeker";
     const a = renderAt("/app/resume");
     expect(screen.getByText("cv builder")).toBeInTheDocument();
@@ -61,10 +61,10 @@ describe("audience guards", () => {
     expect(mocks.toast).not.toHaveBeenCalled();
   });
 
-  it("explains in Arabic", () => {
+  it("explains in Arabic", async () => {
     mocks.role = "employer";
     mocks.lang = "ar";
     renderAt("/app/dashboard");
-    expect(mocks.toast).toHaveBeenCalledWith("هذه الصفحة للباحثين عن عمل. نقلناك إلى لوحة صاحب العمل.", { id: "wrong-role" });
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("هذه الصفحة للباحثين عن عمل. نقلناك إلى لوحة صاحب العمل.", { id: "wrong-role" }));
   });
 });

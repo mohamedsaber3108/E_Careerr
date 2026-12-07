@@ -17,8 +17,9 @@ import { useCompanySeo } from "@/hooks/use-job-seo";
 import { ApiError } from "@/services/client";
 import { fetchCompanyBySlug, fetchJobs } from "@/services/jobs";
 import type { Company, Job } from "@/services/jobs";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
+// Named imports: the build ships only this block of each language file.
+import { companyPage as enBlock } from "@/i18n/en.json";
+import { companyPage as arBlock } from "@/i18n/ar.json";
 
 function fill(text: string, values: Record<string, string | number>) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, k) => String(values[k] ?? ""));
@@ -40,7 +41,7 @@ export default function CompanyProfile() {
   const { isSaved, save, remove } = useSavedJobs();
   const { lang } = useTheme();
   const isAr = lang === "ar";
-  const t = (isAr ? ar : en).companyPage;
+  const t = (isAr ? arBlock : enBlock);
 
   usePageMeta(company ? company.name : t.notFoundTitle, company?.snippet?.substring(0, 155));
   useCompanySeo(company);
@@ -106,7 +107,7 @@ export default function CompanyProfile() {
             title={t.notFoundTitle}
             description={t.notFoundBody}
             actionLabel={t.browseJobs}
-            actionHref="/app/jobs"
+            actionHref="/jobs"
           />
         </div>
       </Layout>

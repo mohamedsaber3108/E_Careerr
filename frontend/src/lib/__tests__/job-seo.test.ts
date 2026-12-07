@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { buildJobListJsonLd, buildJobPostingJsonLd, isAggregatorUrl, jobPageUrl, metaDescription } from "../job-seo";
+import { buildJobListJsonLd, buildJobPostingJsonLd, isAggregatorUrl, isJobExpired, jobPageUrl, jobTitleLine, metaDescription } from "../job-seo";
 import { useJobDetailSeo, useJobListSeo } from "@/hooks/use-job-seo";
 import type { Job } from "@/services/jobs";
 
@@ -12,7 +12,7 @@ const job = (over: Record<string, unknown> = {}) =>
     id: 7, slug: "backend-engineer", title: "Backend Engineer", company_name: "Acme",
     company: { name: "Acme", slug: "acme", website: "https://acme.example" },
     location: "Cairo", location_type: "onsite", employment_type: "full_time",
-    description: "Build APIs.\n\nWork with a small team.", posted_at: "2026-11-01T00:00:00Z", deadline: "2026-12-31",
+    description: "Build APIs.\n\nWork with a small team.", posted_at: "2026-11-01T00:00:00Z", deadline: "2999-12-31",
     source_url: BOARD, direct_apply_url: "https://acme.example/careers/7", apply_url_verified: true, can_apply_direct: true,
     ...over,
   }) as unknown as Job;
@@ -23,7 +23,7 @@ describe("JobPosting JSON-LD", () => {
     expect(ld["@type"]).toBe("JobPosting");
     expect(ld.title).toBe("Backend Engineer");
     expect(ld.datePosted).toBe("2026-11-01T00:00:00.000Z");
-    expect(ld.validThrough).toMatch(/^2026-12-31/);
+    expect(ld.validThrough).toMatch(/^2999-12-31/);
     expect(ld.hiringOrganization).toEqual({ "@type": "Organization", name: "Acme", sameAs: "https://acme.example" });
     expect(ld.jobLocation.address.addressLocality).toBe("Cairo");
     expect(ld.employmentType).toBe("FULL_TIME");
@@ -91,12 +91,23 @@ describe("head tags", () => {
     expect(document.head.querySelector('link[rel="canonical"]')!.getAttribute("href")).toBe(`${window.location.origin}/jobs/backend-engineer`);
     expect(document.head.querySelector('link[hreflang="en"]')).not.toBeNull();
     expect(document.head.querySelector('link[hreflang="ar"]')).not.toBeNull();
-    expect(document.head.querySelector('meta[property="og:title"]')!.getAttribute("content")).toBe("Backend Engineer at Acme");
-    expect(document.head.querySelector('meta[property="og:locale"]')!.getAttribute("content")).toBe("ar_AR");
+    expect(document.head.querySelector('meta[property="og:title"]')!.getAttribute("content")).toBe("Backend Engineer في Acme");
+    expect(document.head.querySelector('meta[property="og:locale"]')!.getAttribute("content")).toBe("ar_EG");
     unmount();
     expect(document.head.querySelector("script#job-jsonld")).toBeNull();
     expect(document.head.querySelector('link[hreflang="en"]')).toBeNull();
     expect(document.head.querySelector('link[rel="canonical"]')!.getAttribute("href")).toBe("https://jobs.usamif.com");
+  });
+
+  it("re-runs when the apply link becomes verified on the same job, and skips JSON-LD for a past deadline", () => {
+    const { rerender } = renderHook(({ j }) => useJobDetailSeo(j, false), {
+      initialProps: { j: job({ apply_url_verified: false, direct_apply_url: "https://acme.example/a" } as never) },
+    });
+    expect(document.head.querySelector("script#job-jsonld")).toBeNull();
+    rerender({ j: job({ apply_url_verified: true, direct_apply_url: "https://acme.example/a" } as never) });
+    expect(document.head.querySelector("script#job-jsonld")).not.toBeNull();
+    rerender({ j: job({ apply_url_verified: true, direct_apply_url: "https://acme.example/a", deadline: "2020-01-01T00:00:00Z" } as never) });
+    expect(document.head.querySelector("script#job-jsonld")).toBeNull();
   });
 
   it("writes the list ItemList only when there are jobs", () => {
@@ -106,5 +117,19 @@ describe("head tags", () => {
     expect(JSON.parse(document.head.querySelector("script#jobs-itemlist-jsonld")!.textContent!)["@type"]).toBe("ItemList");
     unmount();
     expect(document.head.querySelector("script#jobs-itemlist-jsonld")).toBeNull();
+  });
+
+  it("uses Arabic joiners on the Arabic page", () => {
+    expect(metaDescription(job({ description: "" }), true)).toBe("Backend Engineer في Acme في Cairo");
+    expect(jobTitleLine(job({}), true)).toBe("Backend Engineer في Acme");
+    expect(jobTitleLine(job({}))).toBe("Backend Engineer at Acme");
+  });
+
+  it("isJobExpired is true only for a deadline in the past", () => {
+    const now = new Date("2026-12-07T00:00:00Z");
+    expect(isJobExpired({ deadline: "2026-12-01T00:00:00Z" }, now)).toBe(true);
+    expect(isJobExpired({ deadline: "2026-12-30T00:00:00Z" }, now)).toBe(false);
+    expect(isJobExpired({ deadline: null }, now)).toBe(false);
+    expect(isJobExpired({ deadline: "garbage" }, now)).toBe(false);
   });
 });

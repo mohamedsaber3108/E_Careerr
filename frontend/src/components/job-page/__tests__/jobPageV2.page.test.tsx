@@ -81,6 +81,12 @@ describe("job page v2, product rule 2", () => {
     expect(screen.queryByTestId("job-excerpt")).toBeNull();
   });
 
+  it("a summary the API does not mark as AI is shown as the plain excerpt, never labelled AI", () => {
+    renderPage(false, { ai_summary: { text: "- Own settlements", is_ai: false } });
+    expect(screen.queryByText(/AI summary of the job description/)).toBeNull();
+    expect(screen.getByTestId("job-excerpt")).toBeInTheDocument();
+  });
+
   it("drafts a cover letter through the real endpoint and labels it a draft", async () => {
     mocks.generateCoverLetter.mockResolvedValue({ id: "c1", content: "Dear Acme team", tone: "professional" });
     renderPage();

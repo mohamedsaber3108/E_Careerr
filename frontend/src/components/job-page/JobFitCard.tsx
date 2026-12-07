@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { getMatchBreakdown } from "@/services/recommendations";
 import type { MatchBreakdown } from "@/services/recommendations";
@@ -73,9 +73,21 @@ export function JobFitCard({ jobUuid, isAr, signedIn, matchScore, fitSkills }: P
         </div>
         {!signedIn && <p className="text-caption text-muted-foreground">{t.fitSignIn}</p>}
         {signedIn && isLoading && (
-          <p className="flex items-center gap-2 text-caption text-muted-foreground" role="status">
-            <Loader2 className="h-4 w-4 animate-spin" />{t.fitLoading}
-          </p>
+          <div role="status" aria-busy="true" data-testid="job-fit-skeleton">
+            <span className="sr-only">{t.fitLoading}</span>
+            <div className="space-y-4" aria-hidden="true">
+              {[0, 1].map((g) => (
+                <div key={g} className="space-y-1.5">
+                  <Skeleton className="h-4 w-28" />
+                  <div className="flex flex-wrap gap-1.5">
+                    <Skeleton className="h-7 w-20 rounded-lg" />
+                    <Skeleton className="h-7 w-24 rounded-lg" />
+                    <Skeleton className="h-7 w-16 rounded-lg" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
         {signedIn && isError && <p className="text-caption text-muted-foreground">{t.fitUnavailable}</p>}
         {data && (

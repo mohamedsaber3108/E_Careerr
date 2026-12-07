@@ -5,15 +5,17 @@
  * Missing items become next-step links. A brand-new user (no CV) is guided to upload a CV first.
  */
 import { Link } from "react-router-dom";
-import { CheckCircle2, ClipboardList, FileUp, Target, Loader2 } from "lucide-react";
+import { CheckCircle2, ClipboardList, FileUp, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ProfileCompletion } from "@/services/profile";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
+// Named imports: the build ships only this block of each language file.
+import { candidateDashboard as enBlock } from "@/i18n/en.json";
+import { candidateDashboard as arBlock } from "@/i18n/ar.json";
 
-type Strings = typeof en.candidateDashboard;
-const copy = (isAr: boolean): Strings => (isAr ? ar : en).candidateDashboard;
+type Strings = typeof enBlock;
+const copy = (isAr: boolean): Strings => (isAr ? arBlock : enBlock);
 
 /** Where each completion section is fixed. Keys are the server's section keys. */
 const SECTION_LINKS: Record<string, string> = {
@@ -77,8 +79,16 @@ export function ProfileStrengthCard({ isAr, completion, loading, error, onRetry 
         {t.strengthTitle}
       </h2>
       {loading ? (
-        <div className="flex items-center justify-center py-6" role="status">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
+        <div role="status" aria-busy="true" data-testid="strength-skeleton">
+          <span className="sr-only">{t.loading}</span>
+          <div className="space-y-3" aria-hidden="true">
+            <Skeleton className="h-10 w-24" />
+            <Skeleton className="h-2 w-full" />
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="mt-4 h-9 w-full rounded-md" />
+          </div>
         </div>
       ) : error ? (
         <div role="alert" className="space-y-2 text-caption text-muted-foreground">
@@ -155,8 +165,13 @@ export function ApplicationsSummaryCard({ isAr, apps, loading, error, onRetry }:
         <Link to="/app/applications" className="text-caption text-primary link-underline">{t.seeAll}</Link>
       </div>
       {loading ? (
-        <div className="flex items-center justify-center py-6" role="status">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
+        <div role="status" aria-busy="true" data-testid="apps-skeleton">
+          <span className="sr-only">{t.loading}</span>
+          <div className="grid grid-cols-3 gap-3" aria-hidden="true">
+            <Skeleton className="h-[62px] rounded-xl" />
+            <Skeleton className="h-[62px] rounded-xl" />
+            <Skeleton className="h-[62px] rounded-xl" />
+          </div>
         </div>
       ) : error ? (
         <div role="alert" className="space-y-2 text-caption text-muted-foreground">

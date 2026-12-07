@@ -14,7 +14,8 @@ export function parentRoute(pathname: string): string {
   if (pathname.startsWith("/app/employer/")) return "/app/employer/dashboard";
   if (pathname.startsWith("/admin/")) return "/admin";
   if (pathname.startsWith("/legal/")) return "/legal";
-  if (/^\/(app\/)?jobs\/[^/]+/.test(pathname)) return "/app/jobs";
+  if (/^\/app\/jobs\/[^/]+/.test(pathname)) return "/app/jobs";
+  if (/^\/jobs\/[^/]+/.test(pathname)) return "/jobs";
   if (/^\/(app\/)?companies\/[^/]+/.test(pathname)) return "/app/companies";
   if (pathname.startsWith("/app/")) return "/app/dashboard";
   return "/";

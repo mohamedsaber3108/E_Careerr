@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 import { getEmployerBilling, getEmployerProfile, getEmployerStats, getJobPostings, requestVerification } from "@/services/employer";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
+// Named imports: the build ships only this block of each language file.
+import { employerDashboard as enBlock } from "@/i18n/en.json";
+import { employerDashboard as arBlock } from "@/i18n/ar.json";
 import { AppShell } from "@/components/shells/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
@@ -36,7 +37,7 @@ const statusBadgeClass: Record<string, string> = {
 export default function EmployerDashboard() {
   const { lang } = useTheme();
   const isAr = lang === "ar";
-  const d = (isAr ? ar : en).employerDashboard;
+  const d = (isAr ? arBlock : enBlock);
   const stageLabel: Record<(typeof STAGES)[number], string> = {
     applied: d.stageApplied, viewed: d.stageViewed, shortlisted: d.stageShortlisted, rejected: d.stageRejected,
   };
@@ -165,7 +166,7 @@ export default function EmployerDashboard() {
                   value={verifyNote}
                   onChange={(e) => setVerifyNote(e.target.value)}
                   rows={3}
-                  aria-label={isAr ? "معلومات تدعم التحقق (اختياري)" : "Verification details (optional)"}
+                  aria-label={d.verifyNoteLabel}
                   placeholder={isAr
                     ? "اختياري: نطاق الشركة، موقعها، أو أي دليل يدعم التحقق"
                     : "Optional: company domain, website, or any evidence to support verification"}

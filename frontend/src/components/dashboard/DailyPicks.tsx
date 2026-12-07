@@ -2,10 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/services/client";
 import { fetchDailyPicks } from "@/services/jobs";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
+// Named imports: the build ships only this block of each language file.
+import { dailyPicks as enBlock } from "@/i18n/en.json";
+import { dailyPicks as arBlock } from "@/i18n/ar.json";
 
 function fill(text: string, values: Record<string, string | number>) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, k) => String(values[k] ?? ""));
@@ -18,7 +20,7 @@ function fill(text: string, values: Record<string, string | number>) {
  * server; every pick has a verified direct apply link (can_apply_direct).
  */
 export function DailyPicks({ isAr }: { isAr: boolean }) {
-  const t = (isAr ? ar : en).dailyPicks;
+  const t = (isAr ? arBlock : enBlock);
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["daily-picks"],
     queryFn: fetchDailyPicks,
@@ -26,8 +28,26 @@ export function DailyPicks({ isAr }: { isAr: boolean }) {
     retry: false,
   });
 
-  // Nothing while loading (no flash for users without the switch), and nothing while the switch is off (403).
-  if (isLoading) return null;
+  // While loading, keep the section's space with a skeleton sized like the header and two pick cards, so the page
+  // below does not jump. Nothing at all while the switch is off (403).
+  if (isLoading) {
+    return (
+      <section className="surface-card mb-6" data-testid="daily-picks-skeleton" role="status" aria-busy="true">
+        <span className="sr-only">{t.loading}</span>
+        <div className="flex items-center gap-2 p-5 border-b border-border" aria-hidden="true">
+          <Skeleton className="h-4 w-4 rounded-full" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-4 w-64 max-w-full" />
+          </div>
+        </div>
+        <div className="grid gap-3 p-5 sm:grid-cols-2" aria-hidden="true">
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+        </div>
+      </section>
+    );
+  }
   if (isError && error instanceof ApiError && error.status === 403) return null;
 
   const plans = (data?.upgrade?.upgrade_options ?? [])

@@ -1,7 +1,7 @@
 import { Sun, Moon, Stars, Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme, Theme } from "@/hooks/use-theme";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { HoverTooltip } from "@/components/ui/hover-tooltip";
 
 const themeIcons: Record<Theme, React.ElementType> = {
   light: Sun,
@@ -26,20 +26,17 @@ export function ThemeToggle() {
   const Icon = themeIcons[theme];
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={(e) => cycleTheme(e)}
-          className="press-feedback"
-          aria-label={lang === "ar" ? `تبديل السمة. الحالية: ${themeLabelsAr[theme]}` : `Switch theme. Current: ${themeLabels[theme]}`}
-        >
-          <Icon className="h-4 w-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{themeLabels[theme]} mode</TooltipContent>
-    </Tooltip>
+    <HoverTooltip label={`${themeLabels[theme]} mode`}>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={(e) => cycleTheme(e)}
+        className="press-feedback"
+        aria-label={lang === "ar" ? `تبديل السمة. الحالية: ${themeLabelsAr[theme]}` : `Switch theme. Current: ${themeLabels[theme]}`}
+      >
+        <Icon className="h-4 w-4" />
+      </Button>
+    </HoverTooltip>
   );
 }
 
@@ -64,20 +61,17 @@ export function LangToggle({ onToggled }: LangToggleProps = {}) {
   };
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleClick}
-          className="press-feedback gap-1 text-xs font-medium"
-          aria-label={lang === "en" ? "Switch language to Arabic" : "التبديل إلى الإنجليزية"}
-        >
-          <Languages className="h-3.5 w-3.5" />
-          {lang === "en" ? "عربي" : "EN"}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}</TooltipContent>
-    </Tooltip>
+    <HoverTooltip label={lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={handleClick}
+        className="press-feedback gap-1 text-xs font-medium"
+        aria-label={lang === "en" ? "Switch language to Arabic" : "التبديل إلى الإنجليزية"}
+      >
+        <Languages className="h-3.5 w-3.5" />
+        {lang === "en" ? "عربي" : "EN"}
+      </Button>
+    </HoverTooltip>
   );
 }

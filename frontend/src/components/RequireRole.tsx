@@ -1,12 +1,9 @@
 import { useEffect } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import type { AppUser } from "@/services/auth";
 import { roleHome } from "@/lib/role-routing";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
 
 type Role = AppUser["role"];
 
@@ -20,11 +17,17 @@ interface RequireRoleProps {
 /** Sends a wrong-role user to their own home and says why, once, in the page language. */
 function WrongRoleRedirect({ to, audience }: { to: string; audience: RequireRoleProps["audience"] }) {
   const { lang } = useTheme();
-  const t = (lang === "ar" ? ar : en).roleGuard;
   useEffect(() => {
-    const message = audience === "employer" ? t.employerOnly : audience === "candidate" ? t.candidateOnly : t.notForYou;
-    toast(message, { id: "wrong-role" });
-  }, [audience, t]);
+    // The guard sits in the main chunk; the strings and the toast library load only when someone is redirected.
+    // Fire and forget: this component unmounts as soon as the redirect happens, the notice must still show.
+    Promise.all([import("./role-guard-copy"), import("sonner")]).then(
+      ([strings, sonner]) => {
+        const t = lang === "ar" ? strings.roleGuardCopy.ar : strings.roleGuardCopy.en;
+        const message = audience === "employer" ? t.employerOnly : audience === "candidate" ? t.candidateOnly : t.notForYou;
+        sonner.toast(message, { id: "wrong-role" });
+      },
+    );
+  }, [audience, lang]);
   return <Navigate to={to} replace state={{ wrongRole: audience ?? true }} />;
 }
 

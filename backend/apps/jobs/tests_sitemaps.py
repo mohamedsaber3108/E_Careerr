@@ -50,5 +50,5 @@ def test_static_pages_are_the_public_spa_routes():
 
     sm = StaticPagesSitemap()
     locs = [sm.location(i) for i in sm.items()]
-    assert "/pricing" in locs and "/about" in locs and all(loc.startswith("/") for loc in locs)
+    assert "/jobs" in locs and "/pricing" in locs and "/about" in locs and all(loc.startswith("/") for loc in locs)
     assert not any("/api/" in loc or "/app/" in loc for loc in locs)
