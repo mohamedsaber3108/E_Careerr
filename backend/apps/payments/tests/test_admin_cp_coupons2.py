@@ -68,8 +68,8 @@ def template():
     return c
 
 
-def _generate(client, template, **over):
-    data = {"template": str(template.uuid), "count": 20, "prefix": "sum", "length": 8, "reason": "summer campaign"}
+def _generate(client, tpl, **over):
+    data = {"template": str(tpl.uuid), "count": 20, "prefix": "sum", "length": 8, "reason": "summer campaign"}
     data.update(over)
     return client.post(reverse("admin:payments_coupon_generate"), data)
 
@@ -218,7 +218,8 @@ def test_batch_code_redeems_once_through_the_existing_service(admin1, admin2, te
     c = _client(admin1)
     _generate(c, template, count=2, prefix="")
     first = Coupon.objects.exclude(batch="").first()
-    Coupon.objects.filter(batch=first.batch).update(active=True)
+    Coupon.objects.filter(batch=first.batch).update(active=True, audience="", first_purchase_only=False,
+                                                    expires_at=None)
     pkg = Package.objects.get(slug="pro-cp2")
     u1 = User.objects.create_user(email="r1@example.com", password="x")
     u2 = User.objects.create_user(email="r2@example.com", password="x")
