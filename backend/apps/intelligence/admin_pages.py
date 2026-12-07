@@ -172,7 +172,9 @@ def _toggle_gateway(request, reason):
 
 
 def _test_result_for_form(request, provider, model, key, base_url):
-    return gateway.test_connection(provider=provider, model_id=model, api_key=key, base_url=base_url)
+    result = gateway.test_connection(provider=provider, model_id=model, api_key=key, base_url=base_url)
+    result["error"] = _clean(result.get("error", ""), key)
+    return result
 
 
 def _save_credential(request, reason, ctx):
