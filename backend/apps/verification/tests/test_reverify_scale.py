@@ -112,6 +112,17 @@ def test_batch_is_capped_and_ordered_apply_shown_then_views_then_oldest(settings
     assert out["checked"] == 4 and out["stopped_by"] == "batch_end"
 
 
+def test_view_ranking_uses_one_grouped_read_not_a_query_per_job(settings, company, django_assert_max_num_queries):
+    settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 100
+    jobs = [_job(company, hours_ago=100 + i) for i in range(15)]
+    _view(jobs[3], 2)
+    _view(jobs[9], 6)
+    EventLog.objects.create(event_type="job_viewed", category="job", target_type="job", target_id="not-a-uuid")
+    with django_assert_max_num_queries(3):  # grouped views read + candidate rows (+ nothing per job)
+        picked = reverify.select_stale_jobs(24, 10, 100)
+    assert [j.pk for j in picked][:2] == [jobs[9].pk, jobs[3].pk]
+
+
 def test_old_views_do_not_count_as_recent(settings, company):
     settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 100
     a = _job(company, hours_ago=100)

@@ -40,6 +40,7 @@ DEFAULT_PER_HOST_PER_RUN = 5
 DEFAULT_PER_ATS_HOST_PER_RUN = 40  # a shared ATS board holds many employers' jobs
 SCAN_FACTOR = 25  # rows looked at per batch slot when hosts are capped
 RECENT_VIEW_DAYS = 7
+HOT_JOBS = 500  # shortcut: only the 500 most viewed jobs rank by views; the rest tie at zero. Raise if needed.
 
 
 def _strike_limit() -> int:
@@ -83,18 +84,26 @@ def select_stale_jobs(stale_hours: int, batch_size: int, per_host: int | None = 
 
     Order: Apply button shown (verified direct link), then recent views, then the oldest check (never checked first).
     """
-    from django.db.models import Case, Count, IntegerField, OuterRef, Q, Subquery, Value, When
-    from django.db.models.functions import Cast, Coalesce
-    from django.db.models import CharField
+    from django.db.models import Case, Count, IntegerField, Q, Value, When
 
     from apps.events.models import EventLog
     from apps.events.types import JOB_VIEWED
 
     cutoff = timezone.now() - timedelta(hours=stale_hours)
     since = timezone.now() - timedelta(days=RECENT_VIEW_DAYS)
-    views = (EventLog.objects.filter(event_type=JOB_VIEWED, target_type="job", created_at__gte=since,
-                                     target_id=Cast(OuterRef("pk"), CharField()))
-             .order_by().values("target_id").annotate(n=Count("id")).values("n"))
+    # One grouped read of recent views (uses the event_type + created_at index), top HOT_JOBS only, instead of a
+    # correlated subquery evaluated for every due job.
+    hot = (EventLog.objects.filter(event_type=JOB_VIEWED, target_type="job", created_at__gte=since)
+           .order_by().values("target_id").annotate(n=Count("id")).order_by("-n")[:HOT_JOBS])
+    view_counts = {}
+    for row in hot:
+        try:
+            view_counts[int(row["target_id"])] = row["n"]
+        except ValueError:
+            continue
+    views_expr = (Case(*[When(pk=pk, then=Value(n)) for pk, n in view_counts.items()],
+                       default=Value(0), output_field=IntegerField())
+                  if view_counts else Value(0, output_field=IntegerField()))
     qs = (
         Job.objects.visible()
         .filter(is_expired=False)
@@ -102,7 +111,7 @@ def select_stale_jobs(stale_hours: int, batch_size: int, per_host: int | None = 
         .filter(Q(apply_url_checked_at__isnull=True) | Q(apply_url_checked_at__lt=cutoff))
         .annotate(
             _tier=Case(When(apply_url_verified=True, then=Value(0)), default=Value(1), output_field=IntegerField()),
-            _views=Coalesce(Subquery(views, output_field=IntegerField()), Value(0)),
+            _views=views_expr,
         )
         .order_by("_tier", F("_views").desc(), F("apply_url_checked_at").asc(nulls_first=True), "id")
     )
