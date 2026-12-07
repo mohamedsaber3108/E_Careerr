@@ -19,8 +19,8 @@ import { test, expect, type APIRequestContext, type Browser, type Page } from "@
  * Known gaps in the app that this spec works around, not hides:
  *  - Billing for an individual lists plan and transactions, not invoices (EmployerBilling has an invoice list), so
  *    the invoice and its 14% VAT line are read from the invoice API and the printable invoice page.
- *  - The finance console starts a refund (first admin); there is no screen yet for the second admin to approve, so
- *    the second admin approves with the API using their own sign-in.
+ *  - Refunds are started and approved with the admin API, each admin using their own sign-in; the Django admin at
+ *    /admin/ is the only admin screen and is covered by journey-admin-mfa and role-staff.
  */
 
 const API = process.env.E2E_API_URL ?? "http://localhost:8000/api/v1";
@@ -167,7 +167,7 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
     const printable = await request.get(`${API}/payments/invoices/${invoice!.reference}/?view=html&lang=en`, { headers: auth(token) });
     expect(await printable.text()).toContain("14%");
 
-    // 6. Finance console: the first admin starts the refund; above the threshold it needs a second admin.
+    // 6. Finance: the first admin starts the refund; above the threshold it needs a second admin.
     const maker = await staffPage(browser, request, MAKER);
     const checker = await staffPage(browser, request, CHECKER);
     try {
@@ -177,12 +177,13 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
       const paymentRef = rows.find((r) => r.provider_reference === providerRef)?.reference;
       expect(paymentRef, "the paid payment is in the finance list").toBeTruthy();
 
-      await maker.page.goto("/admin/finance");
-      const row = maker.page.locator("tr", { hasText: paymentRef! });
-      await expect(row).toBeVisible({ timeout: 15_000 });
-      maker.page.once("dialog", (d) => d.accept("e2e refund"));
-      await row.getByRole("button", { name: /^refund$/i }).click();
-      await expect(maker.page.getByText(/second staff member must approve/i)).toBeVisible({ timeout: 10_000 });
+      // The refund is started through the API (the old React finance screen is gone; the Django admin at /admin/
+      // lists payments read-only). Above the threshold it answers 202 and waits for a second staff member.
+      const started = await request.post(`${API}/payments/admin/refund/`, {
+        headers: auth(maker.token),
+        data: { payment_reference: paymentRef, reason: "e2e refund" },
+      });
+      expect(started.status()).toBe(202);
 
       const pending = unwrap<Array<{ reference: string; payment: string; status: string }>>(
         await (await request.get(`${API}/payments/admin/refund-requests/`, { headers: auth(maker.token) })).json(),
@@ -196,9 +197,11 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
       const other = await request.post(decide, { headers: auth(checker.token), data: { decision: "approve" } });
       expect(other.status()).toBe(200);
 
-      // The second admin sees the payment as refunded in the console.
-      await checker.page.goto("/admin/finance");
-      await expect(checker.page.locator("tr", { hasText: paymentRef! })).toContainText(/refunded/i, { timeout: 15_000 });
+      // The second admin sees the payment as refunded in the finance list.
+      const after = unwrap<Array<{ reference: string; status: string }>>(
+        await (await request.get(`${API}/payments/admin/transactions/`, { headers: auth(checker.token) })).json(),
+      );
+      expect(after.find((r) => r.reference === paymentRef)?.status).toMatch(/refunded/i);
     } finally {
       await maker.context.close();
       await checker.context.close();
