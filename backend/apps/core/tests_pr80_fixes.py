@@ -1,5 +1,6 @@
 """PR 80 judge fixes: step-up everywhere, fail-closed audit, denial rows, export safety, gated paths."""
 import csv
+import io
 import uuid
 from datetime import timedelta
 
@@ -275,8 +276,7 @@ def test_spreadsheet_formulas_in_exported_text_are_defused(django_capture_on_com
     with django_capture_on_commit_callbacks(execute=True):
         d = c.post(f"{ADMIN}exports/", {"kind": "jobs", "reason": "audit"}, format="json").json()["data"]
     job = ExportJob.objects.get(pk=d["id"])
-    with open(job.file_path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.reader(fh))
+    rows = list(csv.reader(io.StringIO(exports.read_export_bytes(job.file_path).decode("utf-8"), newline="")))
     titles = {r[1] for r in rows[2:]}
     assert {"'=HYPERLINK(\"http://evil.test\",\"click\")", "'+1+1", "'-2+3", "'@SUM(A1)", "Normal title"} <= titles
     assert not any(t[:1] in "=+-@" for t in titles)

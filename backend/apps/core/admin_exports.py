@@ -13,6 +13,7 @@ The changelist export action is routed here by `governed_export` (see the "Lead:
 from __future__ import annotations
 
 import hashlib
+import io
 import logging
 import os
 
@@ -37,6 +38,58 @@ KIND = "admin_model"
 MAX_ROWS = 100_000  # shortcut: pks are stored in the job row; past this a streaming query would be needed
 PHONE_HINTS = ("phone", "mobile", "whatsapp", "tel")
 HIDE_HINTS = ("address", "national_id", "passport", "birth", "ssn")
+
+
+# ── per-dataset permission (master spec 21.2) ────────────────────────────────
+# An export of a model needs ALL of: exports.run (ModelAdmin.has_export_permission), the model's view code
+# (codes_for(model)[0]) and, for sensitive datasets, one extra code:
+#   area payments (payments app, core.SubscriptionPlan/UserSubscription/CompanySubscription) -> finance.view
+#   area legal (legal app, accounts.DataExportRequest, accounts.AccountDeletionRequest)       -> support.tickets
+#   datasets that identify a person (accounts.User and the other apps below)                  -> users.manage
+# The same codes are checked again when the file is downloaded, so a revoked role cannot fetch an old file.
+PERSONAL_DATA_APPS = {
+    "accounts", "account", "users", "profiles", "resume", "career", "assessment", "interviews",
+    "outreach", "emails", "notifications", "rashid", "socialaccount",
+}
+PERSONAL_DATA_MODELS = {"jobs.BusinessContact", "core.GitHubConnection", "core.PortfolioAnalysis",
+                        "core.AdminUserNote", "core.UserSubscription"}
+
+
+def extra_export_code(model) -> str | None:
+    from apps.core.admin_upgrade import area_of
+
+    area = area_of(model)
+    if area == "payments":
+        return "finance.view"
+    if area == "legal":
+        return "support.tickets"
+    if model._meta.app_label in PERSONAL_DATA_APPS or model._meta.label in PERSONAL_DATA_MODELS:
+        return "users.manage"
+    return None
+
+
+def required_export_codes(model) -> list[str]:
+    from apps.core.admin_upgrade import codes_for
+
+    codes = ["exports.run", codes_for(model)[0]]
+    extra = extra_export_code(model)
+    if extra and extra not in codes:
+        codes.append(extra)
+    return codes
+
+
+def missing_export_codes(request, model) -> list[str]:
+    return [c for c in required_export_codes(model) if not _role_ok(request, c)]
+
+
+def _extra_codes_ok(request, job) -> bool:
+    label = (job.params or {}).get("model")
+    if job.kind != KIND or not label:
+        return True
+    try:
+        return not missing_export_codes(request, django_apps.get_model(label))
+    except LookupError:
+        return False
 
 
 # ── columns, masking, rows ───────────────────────────────────────────────────
@@ -129,6 +182,9 @@ def governed_export(request, ma, queryset=None):
     if not ma.has_export_permission(request):
         raise PermissionDenied
     model = ma.model
+    missing = missing_export_codes(request, model)
+    if missing:
+        raise PermissionDenied
     posted = request.method == "POST"
     selected = request.POST.getlist("export_items") if posted else []
     explicit = queryset is not None or bool(selected)  # chosen rows travel with the form, a filtered list does not
@@ -249,10 +305,14 @@ def export_download_view(request, job_id: int):
             "available": False, "expired": True, "mine": True, "can_revoke": False, "approval": job.approval,
             "link_minutes": exports.LINK_MAX_AGE // 60, "params_model": (job.params or {}).get("model", ""),
         }, status=410)
-    digest = hashlib.sha256()
-    with open(job.file_path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            digest.update(chunk)
+    if not _extra_codes_ok(request, job):
+        raise Http404
+    try:
+        plain = exports.read_export_bytes(job.file_path)  # decrypted only here (old plaintext files pass through)
+    except Exception:
+        logger.exception("export_unreadable job=%s", job.pk)
+        raise Http404
+    digest = hashlib.sha256(plain)
     try:
         with transaction.atomic():  # no audit row, no download
             record_strict(request=request, action="exports.download", target=f"export:{job.pk} {job.kind}",
@@ -261,7 +321,7 @@ def export_download_view(request, job_id: int):
     except AuditWriteFailed:
         messages.error(request, _("The download was not started because the audit log could not be written."))
         return HttpResponseRedirect(reverse("admin:export_job", args=[job.pk]))
-    return FileResponse(open(job.file_path, "rb"), as_attachment=True, filename=f"export-{job.pk}.csv",
+    return FileResponse(io.BytesIO(plain), as_attachment=True, filename=f"export-{job.pk}.csv",
                         content_type="text/csv")
 
 

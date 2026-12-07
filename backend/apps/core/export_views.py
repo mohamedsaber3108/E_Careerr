@@ -9,6 +9,8 @@ GET  /admin-api/exports/<id>/download/?token=...   owner only, audited
 """
 from __future__ import annotations
 
+import hashlib
+import io
 import os
 
 from django.db import transaction
@@ -123,10 +125,15 @@ class ExportDownloadView(APIView):
                 or not job.file_path or not os.path.exists(job.file_path):
             return _fail("This export has expired.", "expired", status.HTTP_410_GONE)
         try:
+            plain = exports.read_export_bytes(job.file_path)  # decrypted only here
+        except Exception:
+            return _fail("This export cannot be read.", "unreadable", status.HTTP_410_GONE)
+        try:
             with transaction.atomic():  # no audit row, no download
                 record_strict(request=request, action="exports.download", target=f"export:{job.pk} {job.kind}",
-                              result="allowed", status_code=200, reason=job.reason[:500])
+                              result="allowed", status_code=200, reason=job.reason[:500],
+                              after={"sha256": hashlib.sha256(plain).hexdigest(), "rows": job.row_count})
         except AuditWriteFailed:
             return _audit_down()
-        return FileResponse(open(job.file_path, "rb"), as_attachment=True, filename=f"export-{job.pk}.csv",
+        return FileResponse(io.BytesIO(plain), as_attachment=True, filename=f"export-{job.pk}.csv",
                             content_type="text/csv")

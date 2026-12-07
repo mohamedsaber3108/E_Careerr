@@ -1,5 +1,6 @@
 """Spec 01 tasks 2.3, 6 and 8: approvals, notifications, controlled exports."""
 import csv
+import io
 from datetime import timedelta
 
 import pytest
@@ -237,8 +238,7 @@ def test_large_export_waits_for_a_second_person(django_capture_on_commit_callbac
         assert cb.post(url, {"approve": True}, format="json").json()["data"]["status"] == "executed"
     job = ExportJob.objects.get(pk=d["id"])
     assert job.status == "done" and job.row_count >= 2
-    with open(job.file_path, newline="") as fh:
-        rows = list(csv.reader(fh))
+    rows = list(csv.reader(io.StringIO(exports.read_export_bytes(job.file_path).decode("utf-8"), newline="")))
     assert rows[1][0] == "id"
 
 
