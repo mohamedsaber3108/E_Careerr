@@ -226,7 +226,8 @@ AUTH_COOKIE_SECURE = config("AUTH_COOKIE_SECURE", default=True, cast=bool)
 AUTH_COOKIE_SAMESITE = "Lax"
 AUTH_COOKIE_DOMAIN = config("AUTH_COOKIE_DOMAIN", default="") or None
 # The refresh cookie is only sent to the auth endpoints.
-AUTH_COOKIE_REFRESH_PATH = "/api/v1/auth/"
+# Must cover /api/v1/auth/ (refresh, logout) and /api/v1/users/me/change-password/ (keeps the caller's session).
+AUTH_COOKIE_REFRESH_PATH = "/api/v1/"
 if AUTH_COOKIE_MODE:
     # Lets the Origin check pass for the web app's origin (API on another host or port).
     CSRF_TRUSTED_ORIGINS = [o for o in config("CORS_ALLOWED_ORIGINS", default="", cast=Csv()) if o.startswith("http")]
