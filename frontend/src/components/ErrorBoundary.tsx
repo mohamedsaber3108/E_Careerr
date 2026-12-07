@@ -2,6 +2,7 @@ import React, { Component, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
+import { captureError } from "@/lib/error-tracking";
 import { errorPageDir, errorPageText, getErrorPageLang } from "@/lib/error-pages";
 
 interface Props {
@@ -46,8 +47,8 @@ export class ErrorBoundary extends Component<Props, State> {
       this.props.onError(error, errorInfo);
     }
 
-    // Log to error tracking service (e.g., Sentry)
-    // logErrorToService(error, errorInfo);
+    // No-op unless VITE_SENTRY_DSN is set; the message and stack are scrubbed.
+    captureError(error);
   }
 
   handleReset = () => {

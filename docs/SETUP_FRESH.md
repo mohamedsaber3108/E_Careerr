@@ -28,7 +28,7 @@ Must stay off or unset on staging:
 - `PAYMENTS_ENABLED` stays false until the owner supplies gateway documents. `MPGS_*` names stay unset.
 - Mock switches: `ALEXBANK_ALLOW_MOCK`, `PAYMENTS_USE_MOCK`, `AI_USE_MOCK`, `EMAIL_USE_MOCK`, and any `PAYMENT_PROVIDER`, `AI_PROVIDER` value containing "mock". Production refuses to start with them.
 - `ADMIN_MFA_REQUIRED` defaults to true. Leave it.
-- `SENTRY_DSN` stays unset until the owner names the error-tracking host.
+- `SENTRY_DSN` (backend) and `VITE_SENTRY_DSN` (frontend build) stay unset until the owner names the error-tracking host. Unset means fully off. Optional names: `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_ERROR_SAMPLE_RATE`, `VITE_SENTRY_SAMPLE_RATE`, `GIT_SHA`. See `docs/decisions/error-tracking-sdk.md`.
 
 Check, then read the result (it prints OK, MISSING or WEAK per name, never values; exit code 1 on MISSING):
 

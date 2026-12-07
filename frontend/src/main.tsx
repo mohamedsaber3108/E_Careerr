@@ -13,6 +13,10 @@ import "./index.css";
 // Kit motion tokens: copied unchanged from _shared/kit, do not edit.
 import "./styles/motion-tokens.css";
 import '@/i18n/i18n';
+import { initErrorTracking } from "@/lib/error-tracking";
+
+// Off (no handlers, no network) unless VITE_SENTRY_DSN is set at build time.
+initErrorTracking();
 
 /**
  * Service-worker kill switch.
