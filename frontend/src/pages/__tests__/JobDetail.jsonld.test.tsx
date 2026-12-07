@@ -68,4 +68,16 @@ describe("JobDetail JobPosting JSON-LD", () => {
     // the canonical link is still set
     expect(document.head.querySelector('link[rel="canonical"]')).not.toBeNull();
   });
+
+  it("renders no JSON-LD once the deadline has passed, but keeps it for a future deadline", async () => {
+    mocks.fetchJobBySlug.mockResolvedValue(job({ apply_url_verified: true, direct_apply_url: EMPLOYER, can_apply_direct: true, deadline: "2020-01-01T00:00:00Z" }));
+    const first = renderPage();
+    await screen.findByRole("heading", { name: "Backend Engineer" });
+    expect(jsonLd()).toBeNull();
+    first.unmount();
+    mocks.fetchJobBySlug.mockResolvedValue(job({ apply_url_verified: true, direct_apply_url: EMPLOYER, can_apply_direct: true, deadline: "2999-01-01T00:00:00Z" }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Backend Engineer" });
+    expect(jsonLd()).not.toBeNull();
+  });
 });

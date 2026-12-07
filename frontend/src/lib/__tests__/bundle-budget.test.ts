@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore plain ESM build script without types (frontend/scripts/check-bundle-budget.mjs)
 import { checkBudget, staticClosure } from "../../../scripts/check-bundle-budget.mjs";
 

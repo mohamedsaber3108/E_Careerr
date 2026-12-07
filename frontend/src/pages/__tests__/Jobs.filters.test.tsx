@@ -65,6 +65,27 @@ describe("Jobs list filters", () => {
     await waitFor(() => expect(lastParams().direct_only).toBeUndefined());
   });
 
+  it("Clear all removes the search filters but keeps direct apply switched off", async () => {
+    renderAt("/app/jobs?country=SA&direct=0");
+    await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
+    fireEvent.click(screen.getAllByRole("button", { name: /Clear all/ })[0]);
+    await waitFor(() => expect(screen.getByTestId("url").textContent).not.toContain("country"));
+    expect(screen.getByTestId("url").textContent).toContain("direct=0");
+    await waitFor(() => expect(lastParams().direct_only).toBeUndefined());
+  });
+
+  it("keeps the sort order in the URL and sends it to the server", async () => {
+    renderAt("/app/jobs?sort=salary-high");
+    await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
+    expect(lastParams().ordering).toBe("-salary_max");
+  });
+
+  it("falls back to latest for an unknown sort value", async () => {
+    renderAt("/app/jobs?sort=bogus");
+    await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
+    expect(lastParams().ordering).toBe("-posted_at");
+  });
+
   it("ignores a posted value outside 1, 7 and 30", async () => {
     renderAt("/app/jobs?posted=999");
     await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());

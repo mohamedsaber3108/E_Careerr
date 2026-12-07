@@ -62,7 +62,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <Link
-                  to={`/app/jobs/${job.slug}`}
+                  to={`/jobs/${job.slug}`}
                   className="text-body-lg font-medium text-foreground hover:text-primary transition-colors duration-fast truncate"
                 >
                   <motion.span
@@ -77,7 +77,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
                 )}
               </div>
               <Link
-                to={`/app/companies/${job.company_slug}`}
+                to={`/companies/${job.company_slug}`}
                 className="text-body text-muted-foreground mt-0.5 hover:text-primary transition-colors block"
               >
                 {job.company_name}

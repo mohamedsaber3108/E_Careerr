@@ -166,7 +166,7 @@ export default function EmployerDashboard() {
                   value={verifyNote}
                   onChange={(e) => setVerifyNote(e.target.value)}
                   rows={3}
-                  aria-label={isAr ? "معلومات تدعم التحقق (اختياري)" : "Verification details (optional)"}
+                  aria-label={d.verifyNoteLabel}
                   placeholder={isAr
                     ? "اختياري: نطاق الشركة، موقعها، أو أي دليل يدعم التحقق"
                     : "Optional: company domain, website, or any evidence to support verification"}

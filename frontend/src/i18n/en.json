@@ -76,7 +76,7 @@
     "saved": "Saved",
     "save": "Save",
     "share": "Share",
-    "posted2": "Posted",
+    "postedAgo": "Posted",
     "source": "Source:",
     "viewCompany": "View Company",
     "jobNotFound": "Job not found",
@@ -85,8 +85,8 @@
     "yourApplicationHasBeen": "Your application has been submitted successfully!",
     "home": "Home",
     "jobs": "Jobs",
-    "backToJobs2": "Back to jobs",
-    "description2": "Description",
+    "backToJobsLabel": "Back to jobs",
+    "descriptionTitle": "Description",
     "skills": "Skills",
     "similarJobs": "Similar Jobs",
     "expired": "Expired",
@@ -365,6 +365,7 @@
     "directOnlyHint": "Only jobs with a verified link to the employer's own apply page."
   },
   "dailyPicks": {
+    "loading": "Loading today's picks",
     "title": "Today's picks",
     "subtitle": "Jobs you can apply to directly, chosen for your skills.",
     "profileNeeded": "Add your CV or skills to get daily picks.",
@@ -375,7 +376,6 @@
     "retry": "Try again",
     "empty": "No picks today. Check back tomorrow, or add skills to your profile.",
     "match": "{{score}}% match",
-    "apply": "View job",
     "upgrade": "Daily picks are part of a paid plan.",
     "seePlans": "See plans"
   },
@@ -400,6 +400,7 @@
     "directOnlyNote": "Only jobs with a verified link to this company's own apply page are listed."
   },
   "candidateDashboard": {
+    "loading": "Loading",
     "strengthTitle": "Profile strength",
     "strengthComplete": "Complete",
     "nextSteps": "Next steps",
@@ -432,6 +433,7 @@
     "notForYou": "That page is not available for your account. We took you to your dashboard."
   },
   "employerDashboard": {
+    "verifyNoteLabel": "Verification details (optional)",
     "new7": "New in 7 days",
     "seats": "Team seats",
     "seatsValue": "{{used}} of {{limit}}",

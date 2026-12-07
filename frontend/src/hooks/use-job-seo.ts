@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { Job } from "@/services/jobs";
-import { buildJobListJsonLd, buildJobPostingJsonLd, buildOrganizationJsonLd, jobPageUrl, metaDescription } from "@/lib/job-seo";
+import { buildJobListJsonLd, buildJobPostingJsonLd, buildOrganizationJsonLd, isJobExpired, jobPageUrl, jobTitleLine, metaDescription } from "@/lib/job-seo";
 
 type Restore = () => void;
 
@@ -60,10 +60,11 @@ export function useJobDetailSeo(job: Job | null, isAr: boolean) {
     if (!job) return;
     const origin = window.location.origin;
     const url = jobPageUrl(origin, job.slug);
-    const description = metaDescription(job);
-    const title = `${job.title} at ${job.company_name}`;
-    // Structured data only for jobs with a verified employer apply link (same rule as lib/apply-url.ts).
-    const verified = job.apply_url_verified === true && !!job.direct_apply_url;
+    const description = metaDescription(job, isAr);
+    const title = jobTitleLine(job, isAr);
+    // Structured data only for open jobs with a verified employer apply link (same rule as lib/apply-url.ts).
+    // An expired job or a deadline in the past would be flagged by search engines, so it gets no JobPosting.
+    const verified = job.apply_url_verified === true && !!job.direct_apply_url && !isJobExpired(job);
     const undo: Restore[] = [
       ...(verified ? [jsonLd("job-jsonld", buildJobPostingJsonLd(job, origin))] : []),
       link("canonical", url),
@@ -74,10 +75,10 @@ export function useJobDetailSeo(job: Job | null, isAr: boolean) {
       meta("property", "og:title", title),
       meta("property", "og:description", description),
       meta("property", "og:url", url),
-      meta("property", "og:locale", isAr ? "ar_AR" : "en_US"),
+      meta("property", "og:locale", isAr ? "ar_EG" : "en_US"),
     ];
     return () => undo.reverse().forEach((fn) => fn());
-  }, [job?.id, job?.slug, isAr]);
+  }, [job?.id, job?.slug, job?.apply_url_verified, job?.direct_apply_url, job?.deadline, isAr]);
 }
 
 /** Jobs list head: ItemList JSON-LD for the current page of results, plus canonical. */

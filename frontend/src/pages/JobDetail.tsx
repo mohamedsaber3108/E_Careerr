@@ -22,7 +22,7 @@ import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta, useBreadcrumbStructuredData } from "@/hooks/use-seo";
 import { useJobDetailSeo } from "@/hooks/use-job-seo";
-import { metaDescription } from "@/lib/job-seo";
+import { isJobExpired, jobTitleLine, metaDescription } from "@/lib/job-seo";
 import { AskRashidCard } from "@/components/rashid/AskRashidButton";
 import { DirectApplyBadge, DirectApplyText } from "@/components/DirectApplyBadge";
 import DynamicFormFields, { validateDynamicFields } from "@/components/application/DynamicFormFields";
@@ -90,7 +90,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
             </motion.span>
           </h1>
           <Link
-            to={`/app/companies/${company?.slug || job.company_slug}`}
+            to={`/companies/${company?.slug || job.company_slug}`}
             className="text-body-lg text-muted-foreground hover:text-primary transition-colors link-underline"
           >
             {company?.name || job.company_name}
@@ -209,7 +209,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick, si
           <DirectApplyText isVerified={linkMode.kind === "external"} onPlatform={linkMode.kind === "on_platform"} isAr={isAr} className="mb-2" />
           {checked && <p className="-mt-1 mb-2 text-caption text-muted-foreground">{checked}</p>}
           <ApplyNowButton
-            href={mode.kind === "external" && signedIn ? mode.href : ""}
+            href={mode.kind === "external" ? mode.href : ""}
             canApplyDirect={job.can_apply_direct}
             onClick={mode.kind === "on_platform" || mode.kind === "external" ? onApplyClick : undefined}
             disabled={mode.kind === "expired" || mode.kind === "unverified"}
@@ -234,7 +234,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick, si
           <div className="text-caption text-muted-foreground space-y-2">
             <p className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
-              {t.posted2} {formatDistanceToNow(new Date(job.posted_at), { addSuffix: true })}
+              {t.postedAgo} {formatDistanceToNow(new Date(job.posted_at), { addSuffix: true })}
             </p>
             {job.deadline && (
               <p className="flex items-center gap-1.5">
@@ -265,7 +265,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick, si
             <p className="text-caption text-muted-foreground leading-relaxed">{company.snippet}</p>
             <div className="flex gap-2 mt-3">
               <Button variant="outline" size="sm" className="flex-1 rounded-lg press-feedback text-caption" asChild>
-                <Link to={`/app/companies/${company.slug}`}>
+                <Link to={`/companies/${company.slug}`}>
                   <Building2 className="h-3 w-3 me-1" /> {t.viewCompany}
                 </Link>
               </Button>
@@ -335,14 +335,14 @@ export default function JobDetail() {
     job
       ? [
           { name: "Home", url: "/" },
-          { name: "Jobs", url: "/app/jobs" },
-          { name: job.title, url: `/app/jobs/${job.slug}` },
+          { name: "Jobs", url: "/jobs" },
+          { name: job.title, url: `/jobs/${job.slug}` },
         ]
       : []
   );
   usePageMeta(
-    job ? `${job.title} at ${job.company_name}` : t.jobNotFound,
-    job ? metaDescription(job) : undefined
+    job ? jobTitleLine(job, isAr) : t.jobNotFound,
+    job ? metaDescription(job, isAr) : undefined
   );
 
   if (loading) {
@@ -383,14 +383,14 @@ export default function JobDetail() {
             title={t.jobNotFound}
             description={t.thisListingMayHave}
             actionLabel={t.browseAllJobs}
-            actionHref="/app/jobs"
+            actionHref="/jobs"
           />
         </div>
       </Layout>
     );
   }
 
-  const expired = job.deadline ? new Date(job.deadline) < new Date() : false;
+  const expired = isJobExpired(job);
   const saved = isSaved(job.id);
   const tags = job.tags ?? [];
 
@@ -400,13 +400,15 @@ export default function JobDetail() {
   // on_platform opens the form here; external is a plain link to the verified
   // employer URL, and the click is only logged (the link itself opens it).
   const handleApplyClick = () => {
-    if (!user) return requireSignIn();
-    track("apply_clicked", { job_id: String(job.id), mode: mode.kind });
+    // The verified employer link is public: a signed-out click just follows it. Only the on-platform form and click logging need sign-in.
     if (mode.kind === "on_platform") {
+      if (!user) return requireSignIn();
+      track("apply_clicked", { job_id: String(job.id), mode: mode.kind });
       setShowApplicationModal(true);
       return;
     }
-    if (mode.kind === "external") {
+    track("apply_clicked", { job_id: String(job.id), mode: mode.kind });
+    if (mode.kind === "external" && user) {
       logApplyClick(job.slug).catch(() => {});
     }
   };
@@ -448,11 +450,11 @@ export default function JobDetail() {
           <nav className="hidden md:flex items-center gap-1.5 text-caption text-muted-foreground">
             <Link to="/" className="hover:text-foreground transition-colors">{t.home}</Link>
             <span className="opacity-40">/</span>
-            <Link to="/app/jobs" className="hover:text-foreground transition-colors">{t.jobs}</Link>
+            <Link to="/jobs" className="hover:text-foreground transition-colors">{t.jobs}</Link>
             <span className="opacity-40">/</span>
             <span className="text-foreground truncate max-w-[300px]">{job.title}</span>
           </nav>
-          <BackButton fallback="/app/jobs" className="md:hidden" label={t.backToJobs2} />
+          <BackButton fallback="/jobs" className="md:hidden" label={t.backToJobsLabel} />
         </div>
       </div>
 
@@ -469,7 +471,7 @@ export default function JobDetail() {
             <Separator />
             <SectionReveal delay={0.05}>
               <section>
-                <h2 className="text-heading-3 mb-4">{t.description2}</h2>
+                <h2 className="text-heading-3 mb-4">{t.descriptionTitle}</h2>
                 <p className="text-body leading-[1.8] text-foreground/80 whitespace-pre-line">{job.description}</p>
               </section>
             </SectionReveal>
@@ -577,7 +579,7 @@ export default function JobDetail() {
           </Button>
           <div className="flex-1">
             <ApplyNowButton
-              href={mode.kind === "external" && user ? mode.href : ""}
+              href={mode.kind === "external" ? mode.href : ""}
               canApplyDirect={job.can_apply_direct}
               onClick={mode.kind === "on_platform" || mode.kind === "external" ? handleApplyClick : undefined}
               disabled={mode.kind === "expired" || mode.kind === "unverified"}

@@ -8,7 +8,7 @@ import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RequireAdmin, RequireCandidate, RequireEmployer } from "@/components/RequireRole";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { Loader2 } from "lucide-react";
+import { RouteSkeleton } from "@/components/RouteSkeletons";
 
 // First-paint critical routes stay eager.
 import Index from "./pages/Index";
@@ -95,15 +95,6 @@ import { useAuth } from "@/hooks/use-auth";
 
 const queryClient = new QueryClient();
 
-function RouteFallback() {
-  return (
-    <div className="flex items-center justify-center py-32" role="status" aria-live="polite">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      <span className="sr-only">Loading…</span>
-    </div>
-  );
-}
-
 /** Wraps JobPostingForm for the edit route, passing the numeric job id from the URL. */
 function EditJobPosting() {
   const { id } = useParams<{ id: string }>();
@@ -111,11 +102,11 @@ function EditJobPosting() {
   return <JobPostingForm jobId={Number.isFinite(jobId) ? jobId : undefined} />;
 }
 
-function AnimatedRoutes() {
+export function AnimatedRoutes() {
   const location = useLocation();
   return (
     <RouteTransition>
-      <Suspense fallback={<RouteFallback />}>
+      <Suspense fallback={<RouteSkeleton />}>
       <Routes location={location}>
         {/* Public routes */}
         <Route path="/" element={<Index />} />
@@ -183,9 +174,10 @@ function AnimatedRoutes() {
         <Route path="/app/employer/analytics" element={<RequireEmployer><EmployerAnalytics /></RequireEmployer>} />
 
         {/* Legacy redirects */}
-        <Route path="/jobs" element={<RequireAuth><Jobs /></RequireAuth>} />
-        <Route path="/jobs/:id" element={<RequireAuth><JobDetail /></RequireAuth>} />
-        <Route path="/companies/:id" element={<RequireAuth><CompanyProfile /></RequireAuth>} />
+        {/* Public and indexable: crawlers and signed-out visitors see jobs and companies. Auth-only calls stay behind sign-in inside the pages. */}
+        <Route path="/jobs" element={<Jobs />} />
+        <Route path="/jobs/:id" element={<JobDetail />} />
+        <Route path="/companies/:id" element={<CompanyProfile />} />
         <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
         <Route path="/saved" element={<RequireAuth><SavedJobs /></RequireAuth>} />
         <Route path="/alerts" element={<RequireAuth><Alerts /></RequireAuth>} />

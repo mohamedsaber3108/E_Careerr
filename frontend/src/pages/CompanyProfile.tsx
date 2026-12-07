@@ -107,7 +107,7 @@ export default function CompanyProfile() {
             title={t.notFoundTitle}
             description={t.notFoundBody}
             actionLabel={t.browseJobs}
-            actionHref="/app/jobs"
+            actionHref="/jobs"
           />
         </div>
       </Layout>

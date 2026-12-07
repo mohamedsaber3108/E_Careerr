@@ -1,4 +1,4 @@
-/** Signed-out visitors: Apply, Save and Tailor go to sign-in with a return URL, and no auth-only call is made. */
+/** Signed-out visitors see the verified employer link; Save and Tailor go to sign-in with a return URL; no auth-only call is made. */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 
@@ -69,18 +69,29 @@ describe("JobDetail signed out", () => {
     mocks.fetchSimilarJobs.mockResolvedValue([]);
   });
 
-  it("makes no auth-only call on load, and shows no employer link or tailor panel", async () => {
+  it("makes no auth-only call on load, shows the verified employer link, and offers sign-in instead of the tailor panel", async () => {
     renderPage();
     await screen.findByRole("heading", { name: "Backend Engineer" });
     expect(authOnlyCalls()).toEqual([]);
     expect(mocks.tailor).not.toHaveBeenCalled();
     expect(mocks.logApplyClick).not.toHaveBeenCalled();
     expect(mocks.save).not.toHaveBeenCalled();
-    expect(document.querySelectorAll('a[href^="https://careers.example.com"]')).toHaveLength(0);
+    expect(document.querySelectorAll('a[href="https://careers.example.com/jobs/42"]').length).toBeGreaterThan(0);
     expect(screen.getAllByText("Sign in to tailor your CV for this job.").length).toBeGreaterThan(0);
   });
 
-  it("Apply opens sign-in with the return URL and does not log an apply click", async () => {
+  it("Apply follows the employer link and logs nothing while signed out", async () => {
+    renderPage();
+    await screen.findByRole("heading", { name: "Backend Engineer" });
+    const link = document.querySelector('a[href="https://careers.example.com/jobs/42"]') as HTMLAnchorElement;
+    fireEvent.click(link);
+    expect(screen.queryByTestId("login")).toBeNull();
+    expect(mocks.logApplyClick).not.toHaveBeenCalled();
+    expect(authOnlyCalls()).toEqual([]);
+  });
+
+  it("Apply on an on-platform job opens sign-in with the return URL", async () => {
+    mocks.fetchJobBySlug.mockResolvedValue({ ...JOB, on_platform_apply: true });
     renderPage();
     await screen.findByRole("heading", { name: "Backend Engineer" });
     fireEvent.click(screen.getAllByRole("button", { name: /Apply Now/ })[0]);

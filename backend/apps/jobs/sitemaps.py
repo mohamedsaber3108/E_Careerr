@@ -14,7 +14,7 @@ class StaticPagesSitemap(Sitemap):
     protocol = "https"
     
     # Public SPA pages (frontend/src/App.tsx). The old items were Django URL names that do not exist.
-    PATHS = ["/", "/features", "/for-individuals", "/for-businesses", "/pricing", "/about", "/contact", "/legal"]
+    PATHS = ["/", "/jobs", "/features", "/for-individuals", "/for-businesses", "/pricing", "/about", "/contact", "/legal"]
 
     def items(self):
         return self.PATHS

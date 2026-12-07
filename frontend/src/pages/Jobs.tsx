@@ -134,7 +134,6 @@ function FilterControls({
 
 export default function Jobs() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sort, setSort] = useState<SortOption>("latest");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -148,6 +147,9 @@ export default function Jobs() {
 
   usePageMeta(t.pageTitle, t.pageDescription);
 
+  // Sort lives in the URL so a shared link keeps its order. Unknown values fall back to latest.
+  const sortParam = searchParams.get("sort");
+  const sort: SortOption = sortParam === "salary-high" || sortParam === "salary-low" ? sortParam : "latest";
   const q = searchParams.get("q") || "";
   const locationType = searchParams.get("locationType") || "";
   const industry = searchParams.get("industry") || "";
@@ -187,7 +189,10 @@ export default function Jobs() {
 
   const clearFilters = () => {
     setSearchText("");
-    setSearchParams({});
+    // The "direct apply only" switch is a preference, not a search filter: clearing keeps it as the visitor set it.
+    const next = new URLSearchParams();
+    if (searchParams.get("direct") === "0") next.set("direct", "0");
+    setSearchParams(next);
   };
 
   // Keep the local field in sync when the query is changed externally
@@ -247,7 +252,7 @@ export default function Jobs() {
   ].filter(Boolean) as { key: string; label: string }[];
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
-  const hasFilters = !!(q || locationType || industry || experienceLevel || employmentType || country || postedWithin || !directOnly);
+  const hasFilters = !!(q || locationType || industry || experienceLevel || employmentType || country || postedWithin);
 
   return (
     <Layout>
@@ -333,7 +338,7 @@ export default function Jobs() {
               </p>
               <LazySelect
                 value={sort}
-                onValueChange={(v) => setSort(v as SortOption)}
+                onValueChange={(v) => setParam("sort", v === "latest" ? "" : v)}
                 triggerClassName="w-auto gap-1 text-caption border-0 bg-transparent"
                 ariaLabel={t.sortBy}
                 icon={<ArrowUpDown className="h-3 w-3" />}
@@ -384,7 +389,7 @@ export default function Jobs() {
                 title={t.emptyTitle}
                 description={t.emptyBody}
                 actionLabel={t.emptyAction}
-                actionHref="/app/jobs"
+                actionHref="/jobs"
               />
             )}
 

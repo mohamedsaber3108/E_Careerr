@@ -25,7 +25,8 @@ export function plainExcerpt(text: string | null | undefined, max = EXCERPT_CHAR
  */
 export function JobSummary({ summary, description, isAr }: Props) {
   const t = copyFor(isAr);
-  if (summary?.text) {
+  // Only a summary the API marks as AI is labelled as AI; anything else falls back to the plain excerpt.
+  if (summary?.text && summary.is_ai === true) {
     const lines = summary.text
       .split("\n")
       .map((l) => l.replace(/^[-*•]\s*/, "").trim())

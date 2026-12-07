@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/services/client";
 import { fetchDailyPicks } from "@/services/jobs";
 // Named imports: the build ships only this block of each language file.
@@ -27,8 +28,26 @@ export function DailyPicks({ isAr }: { isAr: boolean }) {
     retry: false,
   });
 
-  // Nothing while loading (no flash for users without the switch), and nothing while the switch is off (403).
-  if (isLoading) return null;
+  // While loading, keep the section's space with a skeleton sized like the header and two pick cards, so the page
+  // below does not jump. Nothing at all while the switch is off (403).
+  if (isLoading) {
+    return (
+      <section className="surface-card mb-6" data-testid="daily-picks-skeleton" role="status" aria-busy="true">
+        <span className="sr-only">{t.loading}</span>
+        <div className="flex items-center gap-2 p-5 border-b border-border" aria-hidden="true">
+          <Skeleton className="h-4 w-4 rounded-full" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-4 w-64 max-w-full" />
+          </div>
+        </div>
+        <div className="grid gap-3 p-5 sm:grid-cols-2" aria-hidden="true">
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+        </div>
+      </section>
+    );
+  }
   if (isError && error instanceof ApiError && error.status === 403) return null;
 
   const plans = (data?.upgrade?.upgrade_options ?? [])

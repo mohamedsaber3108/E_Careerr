@@ -104,7 +104,7 @@ describe("employer dashboard", () => {
     const { container } = renderPage();
     await screen.findByText("Backend Engineer");
     await screen.findByTestId("employer-seats");
-    if (lang === "ar") expect(screen.getByText("جدد خلال 7 أيام")).toBeInTheDocument();
+    if (lang === "ar") expect(screen.getByText("طلبات جديدة خلال 7 أيام")).toBeInTheDocument();
     const res = await axe.run(container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
     expect(res.violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 80)}`)).toEqual([]);
     expect(container.innerHTML).not.toMatch(/class="[^"]*\b(ml|mr|pl|pr|text-left|text-right)-/);

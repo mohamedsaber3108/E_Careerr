@@ -114,4 +114,13 @@ describe("Today's picks", () => {
     const res = await axe.run(container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
     expect(res.violations.map((v) => v.id)).toEqual([]);
   });
+
+  it.each([false, true])("reserves the section with a labelled skeleton while loading (isAr=%s)", async (isAr) => {
+    mocks.fetchDailyPicks.mockReturnValue(new Promise(() => {}));
+    wrap(isAr);
+    const sk = screen.getByTestId("daily-picks-skeleton");
+    expect(sk).toHaveAttribute("aria-busy", "true");
+    expect(sk).toHaveTextContent(isAr ? "جارٍ تحميل اختيارات اليوم" : "Loading today's picks");
+    expect(sk.querySelectorAll(".animate-pulse").length).toBeGreaterThanOrEqual(4);
+  });
 });
