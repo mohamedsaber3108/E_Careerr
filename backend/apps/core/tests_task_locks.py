@@ -89,6 +89,21 @@ GUARDED = [
 ]
 
 
+def test_release_on_redis_is_one_atomic_compare_and_delete_not_get_then_delete():
+    client = mock.MagicMock()
+    client.encode.return_value = b"enc"
+    fake = mock.MagicMock()
+    fake.client = client
+    fake.make_key.return_value = ":1:tasklock:v1:t.atomic"
+    with mock.patch.object(task_locks, "cache", fake):
+        task_locks.release("t.atomic", "tok")
+    redis = client.get_client.return_value
+    script, nkeys, key, arg = redis.eval.call_args.args
+    assert "get" in script and "del" in script and nkeys == 1 and key == ":1:tasklock:v1:t.atomic" and arg == b"enc"
+    fake.get.assert_not_called()
+    fake.delete.assert_not_called()
+
+
 @pytest.mark.parametrize("module,attr,lock,args", GUARDED)
 def test_scheduled_tasks_skip_when_another_instance_holds_the_lock(module, attr, lock, args):
     import importlib

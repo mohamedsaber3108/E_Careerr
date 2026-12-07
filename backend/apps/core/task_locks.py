@@ -26,9 +26,24 @@ def acquire(name: str, ttl: int) -> str | None:
     return token if cache.add(PREFIX + name, token, ttl) else None
 
 
+# Compare and delete in one step on the Redis server, so a lock that expired and was taken by another run
+# between our read and our delete is never removed by us.
+_RELEASE_LUA = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
+
+
 def release(name: str, token: str) -> None:
-    if cache.get(PREFIX + name) == token:
-        cache.delete(PREFIX + name)
+    key = PREFIX + name
+    client = getattr(cache, "client", None)  # django-redis
+    if client is not None and hasattr(client, "get_client"):
+        try:
+            client.get_client(write=True).eval(_RELEASE_LUA, 1, cache.make_key(key), client.encode(token))
+            return
+        except Exception:
+            logger.exception("task lock %s: atomic release failed, using get and delete", name)
+    # shortcut: other cache backends (the test cache) have no compare-and-delete; the get/delete gap is
+    # acceptable there because they are single-process. Production runs on Redis and takes the branch above.
+    if cache.get(key) == token:
+        cache.delete(key)
 
 
 def single_instance(name: str, ttl: int = 3600, key=None, skip_value=None):

@@ -62,7 +62,7 @@ def check_error_rate(now=None) -> dict:
 
 
 @shared_task(name='apps.monitoring.tasks.run_synthetic_checks')
-@single_instance("monitoring.synthetic", ttl=600)
+@single_instance("monitoring.synthetic", ttl=1800)  # worst case: every check times out (checks x timeout) plus the alert path
 def run_synthetic_checks():
     """GET each own-site check, record it, notify only on state change."""
     if not _enabled():

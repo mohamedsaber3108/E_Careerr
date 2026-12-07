@@ -16,7 +16,7 @@ def send_due_reports() -> int:
 
 
 @shared_task
-@single_instance("analytics.send_winback", ttl=3600, key=lambda draft_id, *a, **k: draft_id)
+@single_instance("analytics.send_winback", ttl=4 * 3600, key=lambda draft_id, *a, **k: draft_id)
 def send_winback(draft_id: int) -> dict:
     """Send an approved win-back draft (spec 08 task 5). Does nothing while the winback switch is off."""
     from apps.analytics import winback

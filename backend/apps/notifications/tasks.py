@@ -141,7 +141,7 @@ def _retry_later(notification_id: int) -> bool:
 
 
 @shared_task
-@single_instance("notifications.digest", ttl=3600)
+@single_instance("notifications.digest", ttl=4 * 3600)  # one mail per user: a large audience can take hours
 def send_notification_digest():
     """
     Send batched digest emails for users with daily/weekly frequency.
@@ -372,7 +372,7 @@ def _update_batch_counters(success: bool):
 
 
 @shared_task(name='apps.notifications.tasks.run_campaign_send')
-@single_instance("notifications.campaign_send", ttl=3600, key=lambda send_id, *a, **k: send_id)
+@single_instance("notifications.campaign_send", ttl=4 * 3600, key=lambda send_id, *a, **k: send_id)
 def run_campaign_send(send_id: int) -> dict:
     """Send the pending deliveries of one campaign (spec 08 task 5). No-op while `campaigns` is off."""
     from . import campaigns
