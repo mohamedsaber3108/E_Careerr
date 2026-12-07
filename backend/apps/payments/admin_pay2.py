@@ -5,7 +5,7 @@ Pages (all inside /admin/, sign-in and MFA come from admin_view):
   payments/source-codes/        the admin-managed list of order source codes          (pricing.manage)
   payments/funnel/              the payment funnel, stage by stage                    (finance.view)
   payments/dispute-new/         enter a dispute by hand                               (finance.manage)
-  payments/dispute/<ref>/       one dispute: evidence, won, ask for lost or accepted  (finance.view, actions finance.manage)
+  payments/dispute-detail/<ref>/ one dispute: evidence, won, ask for lost or accepted  (finance.view, actions finance.manage)
   payments/dunning/             the failed-renewal queue                              (finance.view)
   payments/entitlement-source/  which source gave each feature its value, per user    (finance.view)
   payments/voucher-assign/      give a generated coupon code to a user or a company   (pricing.manage)
@@ -395,7 +395,7 @@ class SourceCodeAdmin(ModelAdmin):
 register_admin_view("payments/source-codes/", source_codes, name="payments_source_codes", permission=PRICE)
 register_admin_view("payments/funnel/", funnel_page, name="payments_funnel", permission=VIEW)
 register_admin_view("payments/dispute-new/", dispute_new, name="payments_dispute_new", permission=MANAGE)
-register_admin_view("payments/dispute/<str:ref>/", dispute_page, name="payments_dispute_page", permission=VIEW)
+register_admin_view("payments/dispute-detail/<str:ref>/", dispute_page, name="payments_dispute_page", permission=VIEW)
 register_admin_view("payments/dunning/", dunning_queue, name="payments_dunning", permission=VIEW)
 register_admin_view("payments/entitlement-source/", entitlement_source_page, name="payments_entitlement_source",
                     permission=VIEW)
