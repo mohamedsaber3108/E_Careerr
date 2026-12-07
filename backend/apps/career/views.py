@@ -403,7 +403,7 @@ class ScoreTrendsViewSet(APIView):
     
     def get(self, request):
         """Get score trends."""
-        return get_score_trends(request)
+        return get_score_trends(request._request)
 
 
 class CareerBrainView(APIView):

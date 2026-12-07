@@ -78,7 +78,7 @@ class CareerGoalDetailView(APIView):
         """Get goal by ID, ensuring ownership."""
         try:
             return CareerGoal.objects.get(pk=pk, user=user)
-        except CareerGoal.DoesNotExist:
+        except (CareerGoal.DoesNotExist, ValueError):
             return None
     
     def get(self, request, pk):
@@ -164,7 +164,7 @@ class CareerGoalActionListCreateView(APIView):
         """Get goal by ID, ensuring ownership."""
         try:
             return CareerGoal.objects.get(pk=goal_id, user=user)
-        except CareerGoal.DoesNotExist:
+        except (CareerGoal.DoesNotExist, ValueError):
             return None
     
     def get(self, request, goal_id):
@@ -219,14 +219,14 @@ class CareerGoalActionDetailView(APIView):
         """Get goal by ID, ensuring ownership."""
         try:
             return CareerGoal.objects.get(pk=goal_id, user=user)
-        except CareerGoal.DoesNotExist:
+        except (CareerGoal.DoesNotExist, ValueError):
             return None
     
     def get_action(self, action_id: str, goal: CareerGoal) -> Optional[CareerGoalAction]:
         """Get action by ID, ensuring it belongs to the goal."""
         try:
             return CareerGoalAction.objects.get(pk=action_id, goal=goal)
-        except CareerGoalAction.DoesNotExist:
+        except (CareerGoalAction.DoesNotExist, ValueError):
             return None
     
     def get(self, request, goal_id, action_id):
@@ -339,7 +339,7 @@ class CareerGoalMilestoneView(APIView):
         """Add a new milestone to a goal."""
         try:
             goal = CareerGoal.objects.get(pk=goal_id, user=request.user)
-        except CareerGoal.DoesNotExist:
+        except (CareerGoal.DoesNotExist, ValueError):
             return Response(
                 {'error': 'Goal not found'},
                 status=status.HTTP_404_NOT_FOUND
@@ -387,7 +387,7 @@ class CareerGoalCompleteMilestoneView(APIView):
         """Mark a milestone as completed."""
         try:
             goal = CareerGoal.objects.get(pk=goal_id, user=request.user)
-        except CareerGoal.DoesNotExist:
+        except (CareerGoal.DoesNotExist, ValueError):
             return Response(
                 {'error': 'Goal not found'},
                 status=status.HTTP_404_NOT_FOUND
