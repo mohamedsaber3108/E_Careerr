@@ -499,6 +499,16 @@ CHANGE_DETECTION_API_KEY = config('CHANGE_DETECTION_API_KEY', default='')
 SCRAPLING_RUNNER_CMD = config('SCRAPLING_RUNNER_CMD', default='', cast=Csv())
 SCRAPLING_RUNNER_PYTHON = config('SCRAPLING_RUNNER_PYTHON', default='')
 
+# Optional tier-4 (AI extraction, ScrapeGraphAI) and tier-5 (agentic, Browser Use) runners
+# (apps/scraper/ai_runners.py, docs/decisions/0005-ai-scraping-runners.md). Empty command = feature off.
+# Each is the full command list, e.g. docker,run,--rm,-i,--network,none,usam-ai-extraction-runner:1
+# (tier 5 needs network: omit --network none). They are also behind the switches
+# scraper_tier4_ai and scraper_tier5_agentic, which default OFF.
+SCRAPER_TIER4_RUNNER_CMD = config('SCRAPER_TIER4_RUNNER_CMD', default='', cast=Csv())
+SCRAPER_TIER5_RUNNER_CMD = config('SCRAPER_TIER5_RUNNER_CMD', default='', cast=Csv())
+SCRAPER_TIER4_DAILY_QUOTA = config('SCRAPER_TIER4_DAILY_QUOTA', default=200, cast=int)
+SCRAPER_TIER5_DAILY_QUOTA = config('SCRAPER_TIER5_DAILY_QUOTA', default=20, cast=int)
+
 # O19-8.1 S2 politeness (apps/scraper/politeness.py): identified bot and a
 # minimum gap in seconds between two calls to the same host.
 SCRAPER_USER_AGENT = config('SCRAPER_USER_AGENT', default='E-Career-JobBot/1.0 (+https://jobs.usamif.com)')
