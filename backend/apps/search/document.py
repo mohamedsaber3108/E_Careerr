@@ -4,6 +4,8 @@ import time
 from datetime import datetime
 from typing import Any
 
+from apps.jobs.visibility import is_publicly_visible
+
 
 def job_to_search_document(job) -> dict[str, Any]:
     """Convert a Job model instance to a Typesense-ready document."""
@@ -27,6 +29,8 @@ def job_to_search_document(job) -> dict[str, Any]:
 
     doc: dict[str, Any] = {
         "id": str(job.id),
+        # Same rule as public_visible_jobs(); the engine filters on it so a page is not cut after paging.
+        "is_visible": is_publicly_visible(job),
         "title": job.title or "",
         "slug": job.slug or "",
         "description": (job.description or "")[:10000],

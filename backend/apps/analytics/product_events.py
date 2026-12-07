@@ -78,7 +78,22 @@ def cv_tailored(user, job, request=None) -> None:
     _emit(T.CV_TAILORED, "ai", user, "job", job.pk, {"source": "server"}, request)
 
 
+def job_dismissed(user, job, surface, request=None) -> None:
+    _emit(T.JOB_DISMISSED, "job", user, "job", job.pk, {"surface": str(surface)[:30]}, request)
+
+
+UPGRADE_EVENT_WINDOW = 3600  # one upgrade_prompt_shown per user and feature per hour
+
+
 def upgrade_prompt_shown(user, feature, reason, request=None) -> None:
+    # A client that retries a gated call must not write one event per retry.
+    from django.core.cache import cache
+
+    try:
+        if not cache.add(f"upgrade-prompt-event:{getattr(user, 'pk', '')}:{str(feature)[:60]}", 1, UPGRADE_EVENT_WINDOW):
+            return
+    except Exception:
+        logger.exception("upgrade prompt throttle failed")
     _emit(T.UPGRADE_PROMPT_SHOWN, "user", user, "feature", feature, {"reason": str(reason or "")[:30]}, request)
 
 

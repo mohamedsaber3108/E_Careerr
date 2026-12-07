@@ -12,8 +12,6 @@ from .cv_tailor_service import cv_tailor_service
 @permission_classes([IsAuthenticated, RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor")), FeatureEnabled("cv_tailor")])
 def cv_tailor_suggestions(request, job_id):
     job = get_object_or_404(Job, uuid=job_id)
+    # No cv_tailored event here: the tailor flow is counted once, by job_tailor in views.py.
     result = cv_tailor_service.analyze(request.user, job)
-    from apps.analytics import product_events
-
-    product_events.cv_tailored(request.user, job, request)
     return Response(result)

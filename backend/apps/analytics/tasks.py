@@ -15,9 +15,9 @@ def send_due_reports() -> int:
     return reports.run_due()
 
 
-@shared_task
-@single_instance("analytics.send_winback", ttl=3600, key=lambda draft_id, *a, **k: draft_id)
-def send_winback(draft_id: int) -> dict:
+@shared_task(bind=True, max_retries=24)  # a held lock is retried every 10 minutes for 4 hours (the lock TTL)
+@single_instance("analytics.send_winback", ttl=4 * 3600, key=lambda self, draft_id, *a, **k: draft_id, retry_in=600)
+def send_winback(self, draft_id: int) -> dict:
     """Send an approved win-back draft (spec 08 task 5). Does nothing while the winback switch is off."""
     from apps.analytics import winback
 

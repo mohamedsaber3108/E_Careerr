@@ -241,6 +241,8 @@ app.conf.beat_schedule.update({
     'monitoring-beat-heartbeat': {
         'task': 'apps.monitoring.tasks.beat_heartbeat',
         'schedule': crontab(minute='*'),
+        # A beat that outlives a dead worker must not pile up one message per minute in the queue.
+        'options': {'expires': 60},
     },
 })
 

@@ -118,7 +118,8 @@ class IssueDetailView(APIView):
                 i.assignee = user
         if "incident_id" in body:
             iid = body["incident_id"]
-            if iid is not None and not Incident.objects.filter(pk=iid).exists():
+            if iid is not None and (isinstance(iid, bool) or not isinstance(iid, int)
+                                    or not Incident.objects.filter(pk=iid).exists()):
                 return _fail("Unknown incident.", "bad_incident", status.HTTP_400_BAD_REQUEST, "incident_id")
             i.incident_id = iid
         i.save()

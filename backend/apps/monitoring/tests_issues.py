@@ -1,3 +1,5 @@
+from unittest import mock
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -76,6 +78,8 @@ def test_create_triage_assign_link_incident_all_audited():
     outsider = User.objects.create_user(email="out@example.test", password=None, role="jobseeker")
     assert c.patch(f"{ISSUES}{iid}/", {"assignee_id": outsider.pk}, format="json").status_code == 400
     assert c.patch(f"{ISSUES}{iid}/", {"incident_id": 9999}, format="json").status_code == 400
+    for bad in ("abc", "1; x", [1], {"a": 1}, True, 1.5):  # not an int: 400, never a 500
+        assert c.patch(f"{ISSUES}{iid}/", {"incident_id": bad}, format="json").status_code == 400, bad
     assert set(AuditEvent.objects.filter(action__startswith="issue.").values_list("action", flat=True)) == {
         "issue.create", "issue.update"}
     assert c.get(f"{ISSUES}?status=triaged").json()["data"]["issues"][0]["id"] == iid
@@ -137,6 +141,22 @@ def test_bad_reports_are_refused():
     with pytest.raises(test_history.ReportError):
         test_history.import_report(junit([("a", "t", "pass")]), "not-a-sha")
     assert TestRun.objects.count() == 0
+
+
+def test_doctype_is_refused_anywhere_in_the_file_and_in_utf16():
+    body = junit([("a", "t", "pass")])
+    late = b"<?xml version='1.0'?>" + b" " * 6000 + b'<!DOCTYPE x [<!ENTITY a "b">]>' + body
+    utf16 = '<?xml version="1.0" encoding="utf-16"?><!DOCTYPE x><testsuite/>'.encode("utf-16")
+    for data in (late, utf16, b"<!doctype x>" + body):
+        with pytest.raises(test_history.ReportError, match="not allowed"):
+            test_history.import_report(data, SHA)
+    assert TestRun.objects.count() == 0
+
+
+def test_any_parser_error_becomes_a_report_error():
+    with mock.patch("apps.monitoring.test_history.ET.fromstring", side_effect=RuntimeError("boom")):
+        with pytest.raises(test_history.ReportError, match="RuntimeError"):
+            test_history.import_report(junit([("a", "t", "pass")]), SHA)
 
 
 def test_management_command_and_history_api(tmp_path):

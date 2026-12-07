@@ -11,38 +11,47 @@ last run stopped, and a scrubbed row is never changed twice.
 
 A live run is an owner step: take a database backup first and say so with --confirm-backup.
 """
+import re
 from collections import Counter
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.db.models import TextField
+from django.db.models.functions import Cast
 
-from apps.events.emitter import PII_KEYS, scrub_event_data
+from apps.events.emitter import PII_KEYS, pii_keys_for, scrub_event_data
 from apps.events.models import EventLog
 
 
 def candidates():
     qs = EventLog.objects.all()
-    if connection.vendor == "postgresql":  # let the database skip clean rows (top-level keys)
-        qs = qs.filter(data__has_any_keys=sorted(PII_KEYS))
+    if connection.vendor == "postgresql":
+        # Let the database skip clean rows. The JSON text is searched for a quoted key name followed by a colon,
+        # so keys at any depth (nested dicts, dicts inside lists) are found; plan() makes the exact decision.
+        names = "|".join(re.escape(k) for k in sorted(PII_KEYS | {"name"}))
+        qs = qs.annotate(_text=Cast("data", TextField())).filter(_text__iregex=rf'"({names})"\s*:')
     return qs.order_by("pk")
 
 
-def _find_keys(data, found=None):
+def _find_keys(data, keys, found=None):
     found = set() if found is None else found
     if isinstance(data, dict):
         for k, v in data.items():
-            if str(k).lower() in PII_KEYS:
+            if str(k).lower() in keys:
                 found.add(str(k).lower())
-            _find_keys(v, found)
+            _find_keys(v, keys, found)
+    elif isinstance(data, (list, tuple)):
+        for v in data:
+            _find_keys(v, keys, found)
     return found
 
 
 def plan(row):
     """(new_data, removed_key_names) for a row that holds identifying keys, else None."""
-    keys = _find_keys(row.data)
+    keys = _find_keys(row.data, pii_keys_for(row.event_type))
     if not keys:
         return None
-    new = scrub_event_data(row.data)
+    new = scrub_event_data(row.data, row.event_type)
     if row.event_type == "ai_message_sent" and isinstance(row.data, dict) and "message" in row.data \
             and "chars" not in new:
         new["chars"] = len(str(row.data.get("message") or ""))
@@ -104,6 +113,9 @@ class Command(BaseCommand):
             with transaction.atomic():
                 EventLog.objects.bulk_update(updates, ["data"])
             changed += len(updates)
+        if not changed:  # nothing changed: no audit row
+            self.stdout.write("Scrubbed 0 rows (none).")
+            return
         from apps.core.audit import record
 
         record(action="events.scrub_pii", target="events_log", reason="management command scrub_event_pii",

@@ -3,15 +3,16 @@ Sitemap configuration for job listings.
 Generates sitemap.xml for search engine optimization.
 """
 from django.contrib.sitemaps import Sitemap
-from apps.jobs.models import Job, Company
+from apps.jobs.models import Company
+from apps.jobs.visibility import public_visible_jobs
 
 
 def sitemap_jobs():
     """Jobs listed in a sitemap: visible, not expired, with a verified employer link (one rule for
     JobSitemap and apps.core.seo). quality_state is authoritative for visibility, not the legacy status."""
     return (
-        Job.objects.visible()
-        .filter(is_expired=False, apply_url_verified=True)
+        public_visible_jobs()
+        .filter(apply_url_verified=True)
         .exclude(direct_apply_url__isnull=True)
         .exclude(direct_apply_url="")
     )

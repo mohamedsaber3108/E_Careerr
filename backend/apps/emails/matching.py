@@ -10,6 +10,7 @@ from datetime import timedelta
 import logging
 
 from apps.jobs.models import Job
+from apps.jobs.visibility import public_visible_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +36,7 @@ def get_matching_jobs_for_user(user, since_hours=24, limit=5):
     
     # Get jobs posted in the last N hours
     since = timezone.now() - timedelta(hours=since_hours)
-    jobs = Job.objects.filter(
-        status='active',
+    jobs = public_visible_jobs().filter(
         posted_at__gte=since
     ).select_related('company', 'source')
     
@@ -46,7 +46,7 @@ def get_matching_jobs_for_user(user, since_hours=24, limit=5):
     matching_jobs = []
     
     # Get user preferences
-    preferred_locations = getattr(profile, 'preferred_locations', []) or []
+    preferred_locations = [str(loc) for loc in profile.desired_locations if loc]
     preferred_type = getattr(profile, 'preferred_type', None)
     saved_searches = getattr(profile, 'saved_searches', []) or []
     
@@ -137,8 +137,7 @@ def get_weekly_job_summary(user):
     week_start = timezone.now() - timedelta(days=7)
     
     # Get all jobs posted this week
-    weekly_jobs = Job.objects.filter(
-        status='active',
+    weekly_jobs = public_visible_jobs().filter(
         posted_at__gte=week_start
     ).select_related('company')
     

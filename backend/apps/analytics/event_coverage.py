@@ -10,7 +10,7 @@ COVERAGE = [
     ("login", "user_logged_in", "server", "backend/apps/accounts/views.py", "USER_LOGGED_IN"),
     ("job_view", "job_viewed", "client", "frontend/src/pages/JobDetail.tsx", 'track("job_viewed"'),
     ("save", "job_saved", "server", "backend/apps/jobs/views.py", "JOB_SAVED"),
-    ("skip", "job_dismissed", "server", "backend/apps/analytics/views_dismiss.py", "JOB_DISMISSED"),
+    ("skip", "job_dismissed", "server", "backend/apps/analytics/product_events.py", "JOB_DISMISSED"),
     ("apply_click", "apply_clicked", "client", "frontend/src/pages/JobDetail.tsx", 'track("apply_clicked"'),
     ("apply_confirmed", "job_applied", "server", "backend/apps/jobs/views.py", '"source": "submit_application"'),
     ("cv_tailor", "cv_tailored", "client", "frontend/src/components/TailorResumePanel.tsx", 'track("cv_tailored"'),

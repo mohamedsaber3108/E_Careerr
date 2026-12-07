@@ -29,7 +29,7 @@ class SecuritySummaryListView(APIView):
     permission_classes = [rbac.HasAdminPermission("audit.view"), FeatureEnabled("security_console", default=False)]
 
     def get(self, request):
-        security_summary.backfill_from_notifications(HISTORY)
+        # Read only: old notifications are turned into runs by `manage.py backfill_security_summaries`.
         runs = SecuritySummaryRun.objects.all()[:HISTORY]
         return _ok({"summaries": [{
             "id": r.pk, "created_at": r.created_at.isoformat(), "severity": r.severity,

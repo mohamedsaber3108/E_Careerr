@@ -8,9 +8,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.flags import FeatureEnabled
-from apps.events.emitter import emit
-from apps.events.types import JOB_DISMISSED
-from apps.jobs.models import Job
+from apps.analytics import product_events
+from apps.jobs.visibility import get_visible_job
 from apps.users.feedback_service import record_feedback
 
 
@@ -19,17 +18,11 @@ class RecommendationDismissView(APIView):
 
     def post(self, request):
         job_id = request.data.get("job_id") if isinstance(request.data, dict) else None
-        try:
-            job = Job.objects.filter(pk=job_id).first() if job_id else None
-        except (ValueError, TypeError):
-            job = None
+        # A malformed id, an unknown id and a hidden job all answer 404, so the endpoint cannot be used to probe.
+        job = get_visible_job(job_id) if job_id else None
         if job is None:
             return Response({"success": False, "message": "Job not found."}, status=404)
         if not record_feedback(request.user.pk, job.pk, "dismiss"):
             return Response({"success": False, "message": "Could not save."}, status=500)
-        try:
-            emit(event_type=JOB_DISMISSED, category="job", user=request.user, target_type="job",
-                 target_id=str(job.pk), data={"surface": "recommendations"}, request=request)
-        except Exception:
-            pass
+        product_events.job_dismissed(request.user, job, "recommendations", request)  # honours the consent choice
         return Response({"success": True, "data": {"dismissed": True}})

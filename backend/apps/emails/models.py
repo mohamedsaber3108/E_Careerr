@@ -135,6 +135,10 @@ class EmailLog(models.Model):
     clicked_at = models.DateTimeField(null=True, blank=True)
     tracking_id = models.UUIDField(default=uuid.uuid4, unique=True)
     
+    # Kind of mail (template_type). The per-user send cap counts only optional kinds; rows from before this
+    # field existed stay empty and are not counted.
+    mail_type = models.CharField(max_length=50, blank=True, default='')
+
     # Error handling
     failed = models.BooleanField(default=False)
     error_message = models.TextField(blank=True)

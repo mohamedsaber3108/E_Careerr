@@ -62,7 +62,7 @@ def check_error_rate(now=None) -> dict:
 
 
 @shared_task(name='apps.monitoring.tasks.run_synthetic_checks')
-@single_instance("monitoring.synthetic", ttl=600)
+@single_instance("monitoring.synthetic", ttl=1800)  # worst case: every check times out (checks x timeout) plus the alert path
 def run_synthetic_checks():
     """GET each own-site check, record it, notify only on state change."""
     if not _enabled():
@@ -95,7 +95,9 @@ def run_synthetic_checks():
             synthetic.notify_ops(
                 f"Synthetic check FAILED: {name} ({url}) got {status}, "
                 f"expected {check['expected_status']}. {error}".strip())
-            incidents.auto_open_from_check(name, url, status, check['expected_status'], error or '')
+            # One incident per check: while it is open the failing runs add no further timeline lines.
+            if not incidents.is_open(f"synthetic:{name}"):
+                incidents.auto_open_from_check(name, url, status, check['expected_status'], error or '')
     check_error_rate()
     return summary
 

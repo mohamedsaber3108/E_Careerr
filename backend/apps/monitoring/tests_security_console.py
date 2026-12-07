@@ -60,15 +60,22 @@ def test_history_is_limited_to_30_newest_first():
     assert len(rows) == 30 and rows[0]["rules"][0]["count"] == 0
 
 
-def test_old_notifications_are_read_into_history():
+def test_old_notifications_are_read_into_history_by_the_command_not_by_get():
+    from django.core.management import call_command
+
     _flag("security_console")
     AdminNotification.objects.create(
         category="security", severity="high", title="Security summary", dedupe_key="security-summary:2026120100",
         entity_ref="security-summary",
         body="[high] mfa_lock (3)\n  - a@x.test: 3 lock(s)\n[warning] kill_switch (1)\n  - flags.override.set x by y: 1 change(s)")
-    d = _client()[0].get(SUMM).json()["data"]["summaries"]
+    c = _client()[0]
+    assert c.get(SUMM).json()["data"]["summaries"] == []  # a GET writes nothing
+    assert SecuritySummaryRun.objects.count() == 0
+    call_command("backfill_security_summaries")
+    call_command("backfill_security_summaries")  # again: no duplicate
+    d = c.get(SUMM).json()["data"]["summaries"]
     assert [(r["rule"], r["count"]) for r in d[0]["rules"]] == [("mfa_lock", 3), ("kill_switch", 1)]
-    assert len(_client("admin", "other@example.test")[0].get(SUMM).json()["data"]["summaries"]) == 1  # no duplicate
+    assert len(d) == 1
 
 
 def test_drill_down_returns_only_rows_of_that_rule_inside_the_window():

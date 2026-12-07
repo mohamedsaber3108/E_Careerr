@@ -91,6 +91,32 @@ class TypesenseSearchPlugin(SearchPlugin):
             logger.error("typesense_batch_error", error=str(e), collection=collection)
             raise
 
+    def ensure_field(self, collection: str, field: dict[str, Any]) -> bool:
+        """Add `field` to an existing collection if it is missing. Returns True when it was added."""
+        existing = {f["name"] for f in self.client.collections[collection].retrieve().get("fields", [])}
+        if field["name"] in existing:
+            return False
+        self.client.collections[collection].update({"fields": [field]})
+        return True
+
+    def update_documents_batch(
+        self, collection: str, documents: list[dict[str, Any]]
+    ) -> dict[str, int]:
+        """Partial update (id plus the changed fields) of documents that already exist. A document that is not
+        in the index is counted as `missing`, never created."""
+        if not documents:
+            return {"updated": 0, "missing": 0, "failed": 0}
+        results = self.client.collections[collection].documents.import_(documents, {"action": "update"})
+        out = {"updated": 0, "missing": 0, "failed": 0}
+        for r in results:
+            if r.get("success", True):
+                out["updated"] += 1
+            elif r.get("code") == 404:
+                out["missing"] += 1
+            else:
+                out["failed"] += 1
+        return out
+
     def delete_document(self, collection: str, document_id: str) -> None:
         try:
             self.client.collections[collection].documents[document_id].delete()

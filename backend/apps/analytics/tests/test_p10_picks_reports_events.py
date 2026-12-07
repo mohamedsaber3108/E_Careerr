@@ -146,11 +146,32 @@ def test_dismiss_stores_feedback_emits_event_and_validates(user):
     assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": str(job.pk)}, format="json").status_code in (401, 403)
     c.force_authenticate(user)
     assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": "nope"}, format="json").status_code == 404
-    with mock.patch("apps.analytics.views_dismiss.emit") as emit:
+    with mock.patch("apps.analytics.product_events.emit") as emit:
         r = c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": str(job.pk)}, format="json")
     assert r.status_code == 200
     assert RecommendationFeedback.objects.filter(user=user, job=job, signal="dismiss").count() == 1
     assert emit.call_args.kwargs["event_type"] == "job_dismissed"
+
+
+def test_dismiss_malformed_hidden_and_refused_consent(user):
+    from apps.legal.models import CookieConsent
+    from apps.users.models import RecommendationFeedback
+
+    job = _job("d2", ["python"])
+    hidden = _job("d3", ["python"])
+    Job.objects.filter(pk=hidden.pk).update(quality_state="rejected")
+    c = APIClient()
+    c.force_authenticate(user)
+    url = "/api/v1/analytics/recommendation-dismiss/"
+    for bad in ("not-a-uuid", "12abc", "9" * 40, str(hidden.pk), str(hidden.uuid), [1], {"a": 1}):
+        assert c.post(url, {"job_id": bad}, format="json").status_code == 404, bad
+    assert not RecommendationFeedback.objects.filter(user=user).exists()
+    # by uuid works, and a refusal of analytics stops the event but not the dismissal
+    CookieConsent.objects.create(user=user, action="reject_non_essential", categories={"analytics": False})
+    with mock.patch("apps.analytics.product_events.emit") as emit:
+        assert c.post(url, {"job_id": str(job.uuid)}, format="json").status_code == 200
+    emit.assert_not_called()
+    assert RecommendationFeedback.objects.filter(user=user, job=job).exists()
 
 
 def test_dismiss_switch_off_refuses(user):

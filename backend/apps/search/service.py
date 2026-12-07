@@ -30,6 +30,9 @@ _INDEX_CIRCUIT_COOLDOWN_SECONDS = 300
 
 JOBS_COLLECTION = "jobs"
 
+# True when the job is in the public list (apps.jobs.visibility). Every search filters on it.
+IS_VISIBLE_FIELD = {"name": "is_visible", "type": "bool", "optional": True}
+
 JOBS_SCHEMA = {
     "fields": [
         {"name": "id", "type": "string"},
@@ -55,6 +58,7 @@ JOBS_SCHEMA = {
         {"name": "tags", "type": "string[]", "facet": True, "optional": True},
         {"name": "industry", "type": "string", "facet": True, "optional": True},
         {"name": "ats_platform", "type": "string", "facet": True, "optional": True},
+        IS_VISIBLE_FIELD,
     ],
     "default_sorting_field": "posted_at_timestamp",
     "token_separators": ["-", "_"],
@@ -93,7 +97,8 @@ class SearchService:
     def _only_visible(response: SearchResponse) -> SearchResponse:
         """Drop hits the public job list would not show (hidden, expired, rejected, or removed since the index
         was written) and lower `total` by the same number, so the count matches the rows. The index is a copy:
-        the database decides. Totals beyond the current page stay the engine's estimate."""
+        the database decides. This is the second layer: the engine already filters on `is_visible` (see
+        `_enforce_visibility_filter`), so pages are full and this only catches rows that changed since indexing."""
         from apps.jobs.visibility import visible_ids
 
         shown = visible_ids(h.id for h in response.hits)
@@ -106,6 +111,7 @@ class SearchService:
 
     def search_jobs(self, query: SearchQuery) -> SearchResponse:
         self._enforce_trust_score_filter(query)
+        self._enforce_visibility_filter(query)
         plugin = self._get_plugin()
         try:
             return self._only_visible(plugin.search(JOBS_COLLECTION, query))
@@ -244,6 +250,14 @@ class SearchService:
         threshold = getattr(settings, "SEARCH_TRUST_SCORE_THRESHOLD", 0.4)
         if "trust_score" not in query.filters:
             query.filters["trust_score"] = (threshold, None)
+
+
+    @staticmethod
+    def _enforce_visibility_filter(query: SearchQuery) -> None:
+        """Only indexed jobs marked is_visible are returned, so the page is filled with visible rows. A client
+        value is overwritten. The Postgres fallback ignores this key (it reads only public_visible_jobs()).
+        Run `reindex_jobs_visibility --apply` once on an index built before the field existed."""
+        query.filters["is_visible"] = True
 
 
 _search_service: SearchService | None = None

@@ -675,9 +675,9 @@ def sweep_stale_jobs():
     return run_sweep()
 
 
-@shared_task
-@single_instance("scraper.scrape_source", ttl=3600, key=lambda source_id, *a, **k: source_id)
-def scrape_single_source(source_id: str):
+@shared_task(bind=True, max_retries=12)  # a held lock is retried every 5 minutes for an hour (the lock TTL)
+@single_instance("scraper.scrape_source", ttl=3600, key=lambda self, source_id, *a, **k: source_id, retry_in=300)
+def scrape_single_source(self, source_id: str):
     """
     Scrape a single source by ID.
     Useful for manual testing or on-demand scraping.
