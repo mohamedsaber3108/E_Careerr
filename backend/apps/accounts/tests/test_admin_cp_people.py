@@ -24,12 +24,20 @@ PEOPLE_APPS = ("accounts", "users", "profiles", "notifications", "emails", "outr
 NOT_REGISTERED = ("accounts.StaffMFA", "accounts.ExtensionToken")
 
 
+@pytest.fixture(autouse=True)
+def _plain_static():
+    from django.test import override_settings
+
+    with override_settings(STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage"):
+        yield
+
+
 def _staff(email, *, role="admin", superuser=False, assign=None):
     u = User.objects.create_user(email=email, password="Str0ng-pass-123!", role=role, first_name="A", last_name="B")
     u.is_staff, u.is_superuser = True, superuser
     u.save(update_fields=["is_staff", "is_superuser"])
-    if assign:
-        AdminRoleAssignment.objects.create(user=u, role=assign, granted_by=u)
+    for role_key in ([assign] if isinstance(assign, str) else (assign or [])):
+        AdminRoleAssignment.objects.create(user=u, role=role_key, granted_by=u)
     return u
 
 
@@ -46,8 +54,8 @@ def boss(db):
 
 @pytest.fixture
 def analyst(db):
-    """Holds reports.view only: no people-area code at all."""
-    return _staff("analyst@example.test", role="jobseeker", assign="analyst")
+    """May open the admin (django_admin.access) but holds no people-area code."""
+    return _staff("analyst@example.test", role="jobseeker", assign="tech_operator")
 
 
 @pytest.fixture
@@ -234,8 +242,8 @@ def test_user_filters_open_and_drop_off_flags_pick_the_right_people(boss):
     assert new_user.email in emails(plan="none")
     assert emails(role="jobseeker")
     assert emails(status="active", is_active__exact="1")
-    assert emails(date_joined__range__gte=(now - timedelta(days=1)).strftime("%Y-%m-%d"))
-    assert emails(last_login__range__lte=now.strftime("%Y-%m-%d"))
+    assert emails(date_joined__gte=(now - timedelta(days=1)).strftime("%Y-%m-%d"))
+    assert emails(last_login__lte=now.strftime("%Y-%m-%d"))
 
 
 @pytest.mark.django_db
@@ -442,7 +450,7 @@ def test_activation_is_blocked_for_unresolved_markers_and_empty_text(boss):
 
 @pytest.mark.django_db
 def test_a_reviewer_can_submit_but_not_approve_or_activate(person):
-    reviewer = _staff("rev@example.test", role="jobseeker", assign="content_reviewer")
+    reviewer = _staff("rev@example.test", role="jobseeker", assign=["content_reviewer", "tech_operator"])
     v = _version()
     c = _client(reviewer)
     _post_action(c, PolicyVersion, "submit_for_review", [v.pk])

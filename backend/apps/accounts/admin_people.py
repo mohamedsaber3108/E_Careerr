@@ -30,6 +30,44 @@ def action_reason(modeladmin, request, *, required: bool = True, limit: int = 50
     return text[:limit]
 
 
+class RoleInlineMixin:
+    """Inlines check real Django model permissions, which staff roles do not carry. Use the role codes instead.
+
+    view_code and manage_code default to the model's codes in apps/core/admin_upgrade.py. A read-only inline
+    sets can_edit = False.
+    """
+
+    view_code: str | None = None
+    manage_code: str | None = None
+    can_edit = True
+
+    def _codes(self):
+        from apps.core.admin_upgrade import codes_for
+
+        view, manage = codes_for(self.model)
+        return self.view_code or view, self.manage_code or manage
+
+    def has_view_permission(self, request, obj=None):
+        from apps.core.admin_upgrade import _role_ok
+
+        view, manage = self._codes()
+        return _role_ok(request, view) or _role_ok(request, manage)
+
+    def _may_edit(self, request):
+        from apps.core.admin_upgrade import _role_ok
+
+        return self.can_edit and _role_ok(request, self._codes()[1])
+
+    def has_add_permission(self, request, obj=None):
+        return self._may_edit(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self._may_edit(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._may_edit(request)
+
+
 # ── Filters ───────────────────────────────────────────────────────────────────
 class MfaStatusFilter(admin.SimpleListFilter):
     title = _("2-step sign-in")

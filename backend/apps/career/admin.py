@@ -9,6 +9,8 @@ read-only; the learning catalogue and goals can be edited.
 from django.contrib import admin
 from unfold.admin import ModelAdmin, TabularInline
 
+from apps.accounts.admin_people import RoleInlineMixin
+
 from .models import (
     CareerBrain,
     CareerGoal,
@@ -200,7 +202,7 @@ class CareerBrainAdmin(UserEmailMixin, ReadOnlyAdmin):
     search_fields = ['user__email']
 
 
-class CareerGoalActionInline(TabularInline):
+class CareerGoalActionInline(RoleInlineMixin, TabularInline):
     model = CareerGoalAction
     extra = 0
     fields = ('title', 'category', 'priority', 'status', 'due_date', 'completed_at')

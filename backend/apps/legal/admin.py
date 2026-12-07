@@ -19,7 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import RangeDateTimeFilter
 
-from apps.accounts.admin_people import ReasonActionForm, action_reason
+from apps.accounts.admin_people import ReasonActionForm, RoleInlineMixin, action_reason
 
 from . import services
 from .models import (
@@ -209,10 +209,13 @@ class CookieConsentAdmin(ModelAdmin):
                        "ip_address", "created_at")
 
 
-class PrivacyRequestEventInline(ReadOnlyMixin, TabularInline):
+class PrivacyRequestEventInline(RoleInlineMixin, TabularInline):
     """The history of a request, oldest first. Nobody edits it."""
 
     model = PrivacyRequestEvent
+    can_edit = False
+    view_code = "support.tickets"
+    manage_code = "support.tickets"
     extra = 0
     fields = ("created_at", "actor", "event_type", "note")
     readonly_fields = fields

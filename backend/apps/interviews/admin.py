@@ -6,6 +6,8 @@ The answer text is the person's own words: open a session only when supporting t
 from django.contrib import admin
 from unfold.admin import ModelAdmin, TabularInline
 
+from apps.accounts.admin_people import RoleInlineMixin
+
 from .models import InterviewQuestion, InterviewSession
 
 
@@ -20,8 +22,9 @@ class ReadOnlyMixin:
         return False
 
 
-class InterviewQuestionInline(ReadOnlyMixin, TabularInline):
+class InterviewQuestionInline(RoleInlineMixin, TabularInline):
     model = InterviewQuestion
+    can_edit = False
     extra = 0
     fields = ("question_index", "question_text", "score", "answered_at")
     readonly_fields = fields

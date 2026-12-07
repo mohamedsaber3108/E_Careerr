@@ -21,7 +21,7 @@ from unfold.contrib.filters.admin import RangeDateFilter
 from unfold.decorators import display
 
 from apps.accounts.admin_people import (
-    DropOffFilter, MfaStatusFilter, PlanFilter, ReasonActionForm, action_reason,
+    DropOffFilter, MfaStatusFilter, PlanFilter, ReasonActionForm, RoleInlineMixin, action_reason,
 )
 from apps.accounts.models import User
 from apps.core.models import AdminUserNote
@@ -30,7 +30,7 @@ from apps.accounts.models_gdpr import DataExportRequest, AccountDeletionRequest
 logger = logging.getLogger(__name__)
 
 
-class AdminNoteInline(TabularInline):
+class AdminNoteInline(RoleInlineMixin, TabularInline):
     """Internal notes on this person, newest first. Read-only here: notes are added with the "Add note" action."""
 
     model = AdminUserNote
@@ -39,17 +39,11 @@ class AdminNoteInline(TabularInline):
     fields = ("created_at", "author", "text")
     readonly_fields = fields
     can_delete = False
+    can_edit = False
+    view_code = "users.view"
+    manage_code = "users.manage"
     verbose_name = _("internal note")
     verbose_name_plural = _("internal notes")
-
-    def has_add_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(User)
