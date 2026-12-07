@@ -134,4 +134,10 @@ def sweep_critical_alerts() -> int:
         if open_incident(title=alert.title, severity="critical", source="alert",
                          dedupe_key=f"alert:{alert.dedupe_key}"[:200], detail=alert.body[:1000] or alert.title):
             n += 1
+    # An incident opened from an alert closes itself when that alert is no longer open and critical.
+    live = set(AdminNotification.objects.filter(severity="critical").exclude(status="resolved")
+               .values_list("dedupe_key", flat=True))
+    for inc in Incident.objects.filter(source="alert").exclude(status="resolved"):
+        if inc.dedupe_key.startswith("alert:") and inc.dedupe_key[6:] not in live:
+            resolve_for_key(inc.dedupe_key, "The alert was resolved")
     return n

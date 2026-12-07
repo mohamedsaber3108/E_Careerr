@@ -11,6 +11,7 @@ Everything here uses controls that exist today. Where a control does not exist y
 | [scraper-overload.md](scraper-overload.md) | Scrapers use too much CPU, memory, disk or hammer a host |
 | [ai-provider-outage.md](ai-provider-outage.md) | AI calls fail, time out or the bill spikes |
 | [credential-leak.md](credential-leak.md) | A key, password or token may have been exposed |
+| [../RUNBOOK_TOP_FAILURES.md](../RUNBOOK_TOP_FAILURES.md) | gunicorn, daphne, Celery or beat, Redis, Postgres or the scraper stops: exact read-only checks per service |
 
 Where to look first, always:
 1. Console, **System health** panel (`/admin/console`): components, synthetic checks, open health and security alerts.

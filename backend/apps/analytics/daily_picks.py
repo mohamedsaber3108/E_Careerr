@@ -136,12 +136,13 @@ def present(user, picks) -> list:
 
 
 def run_daily(day=None) -> int:
-    """Build picks for every active user with a career profile. Returns users who got picks."""
+    """Build picks for every active job seeker with a career profile (never employers or staff). Returns users who got picks."""
     if not enabled():
         return 0
     User = get_user_model()
     n = 0
-    for user in User.objects.filter(is_active=True, is_deleted=False, career_profile__isnull=False).iterator():
+    for user in User.objects.filter(is_active=True, is_deleted=False, role__in=("jobseeker", "user"),
+                            career_profile__isnull=False).iterator():
         try:
             if enabled(user) and build_for_user(user, day):  # per-user and per-company overrides apply
                 n += 1

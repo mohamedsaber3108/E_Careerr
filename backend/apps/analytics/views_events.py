@@ -78,7 +78,7 @@ class EventIngestView(APIView):
                 user=request.user,
                 target_type=spec.category if target_id else "",
                 target_id=target_id,
-                data=props,
+                data={**props, "origin": "client"},  # lets dashboards tell browser events from server ones
                 request=request,
             )
             accepted += 1

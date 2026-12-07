@@ -100,8 +100,20 @@ def check_restore_drill(today=None) -> dict:
             "message": f"Last drill {age} days ago ({last.get_result_display().lower()}, {last.duration_minutes} min)"}
 
 
+def check_beat(now=None) -> dict:
+    from . import heartbeat
+
+    r = heartbeat.beat_status(now)
+    if r["status"] == "unknown":
+        return {"name": "Celery beat", "status": "warning", "message": "No scheduler heartbeat seen yet."}
+    if r["status"] == "stale":
+        return {"name": "Celery beat", "status": "error",
+                "message": f"Scheduler silent for {r['age_seconds']} s (limit {r['limit_seconds']} s)."}
+    return {"name": "Celery beat", "status": "healthy", "message": f"Last beat {r['age_seconds']} s ago"}
+
+
 def all_checks() -> list:
     try:
-        return check_tls() + [check_backup(), check_restore_drill()]
+        return check_tls() + [check_backup(), check_restore_drill(), check_beat()]
     except Exception as exc:
         return [{"name": "TLS and backup checks", "status": "error", "message": str(exc)[:200]}]

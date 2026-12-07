@@ -178,6 +178,14 @@ class LoginView(APIView):
         except Exception:
             pass
 
+        # First sign-in of this account (must run before the sign-in event below is stored)
+        try:
+            from apps.analytics import product_events
+
+            product_events.first_login(user, request)
+        except Exception:
+            pass
+
         # Emit USER_LOGGED_IN event
         try:
             emit(

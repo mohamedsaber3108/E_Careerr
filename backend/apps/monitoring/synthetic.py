@@ -32,6 +32,33 @@ def notify_ops(summary: str) -> None:
     )
 
 
+def check_alert_key(name: str, url: str) -> str:
+    """The dedupe key of the FAILED alert of one check (same rule notify_ops applies to the summary text)."""
+    return "synthetic:" + hashlib.sha1(f"Synthetic check FAILED: {name} ({url})".encode()).hexdigest()[:24]
+
+
+def resolve_alert_key(dedupe_key: str) -> int:
+    """Resolve the open alert with this key. Returns how many rows were closed."""
+    from django.utils import timezone
+
+    from apps.core.models import AdminNotification
+
+    return AdminNotification.objects.filter(dedupe_key=dedupe_key).exclude(status="resolved").update(
+        status="resolved", resolved_at=timezone.now())
+
+
+def clear_alert(name: str, url: str) -> int:
+    return resolve_alert_key(check_alert_key(name, url))
+
+
+def raise_check_alert(dedupe_key: str, text: str, severity: str = "high") -> None:
+    from apps.core.admin_notifications import raise_notification
+
+    logger.warning("OPS NOTIFY: %s", text)
+    raise_notification(category="health", severity=severity, title=text[:200], body=text, dedupe_key=dedupe_key,
+                       entity_ref="synthetic")
+
+
 def own_hosts() -> set:
     hosts = {h.lstrip('.').lower() for h in settings.ALLOWED_HOSTS if h and h != '*'}
     front = urlparse(getattr(settings, 'FRONTEND_URL', '') or '').hostname

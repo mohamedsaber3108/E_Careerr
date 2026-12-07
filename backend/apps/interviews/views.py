@@ -260,6 +260,9 @@ class InterviewViewSet(viewsets.ModelViewSet):
                 'errors': {'detail': 'No questions generated.'},
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+        from apps.analytics import product_events
+
+        product_events.interview_started(request.user, session, request)
         return Response({
             'success': True,
             'data': {
@@ -369,7 +372,10 @@ class InterviewViewSet(viewsets.ModelViewSet):
         
         # Complete session
         result = interview_service.complete_session(session)
-        
+
+        from apps.analytics import product_events
+
+        product_events.interview_completed(request.user, session, result.get('overall_score'), request)
         return Response({
             'success': True,
             'data': {
