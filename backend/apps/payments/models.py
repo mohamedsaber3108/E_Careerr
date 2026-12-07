@@ -111,6 +111,7 @@ class Coupon(UUIDModel):
     first_purchase_only = models.BooleanField(default=False)
     min_amount = models.BigIntegerField(default=0, help_text="Minor units")
     stackable = models.BooleanField(default=False)
+    batch = models.CharField(max_length=40, blank=True, db_index=True, help_text="Set on batch-generated codes")
 
     class Meta:
         db_table = "payments_coupon"

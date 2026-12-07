@@ -454,9 +454,40 @@ def qualify_referral(order: Order) -> Referral | None:
             ref.status, ref.note = Referral.Status.REJECTED, "referrer yearly cap reached"
             ref.save(update_fields=["status", "note", "updated_at"])
             return ref
-        _reward(ref.referrer, plan, months, f"Referral reward for {ref.referee_id}")
-        if cfg["both_sides"]:
-            _reward(ref.referee, plan, months, "Referral welcome reward")
-        ref.status, ref.rewarded_at, ref.qualifying_order = Referral.Status.REWARDED, _now(), order
-        ref.save(update_fields=["status", "rewarded_at", "qualifying_order", "updated_at"])
+        _grant_referral_reward(ref, cfg, plan, order)
         return ref
+
+
+def _grant_referral_reward(ref: Referral, cfg: dict, plan: Plan, order: Order | None) -> None:
+    """The one place a referral reward is given: grants for both sides, then the referral is marked rewarded.
+
+    Callers hold the row lock on `ref` and have checked it is not yet rewarded."""
+    months = int(cfg["reward_months"])
+    _reward(ref.referrer, plan, months, f"Referral reward for {ref.referee_id}")
+    if cfg["both_sides"]:
+        _reward(ref.referee, plan, months, "Referral welcome reward")
+    ref.status, ref.rewarded_at, ref.qualifying_order = Referral.Status.REWARDED, _now(), order
+    ref.save(update_fields=["status", "rewarded_at", "qualifying_order", "updated_at"])
+
+
+def manual_reward_referral(referral_id, *, approved: bool = False) -> tuple[str, Referral]:
+    """Give a reward the automatic first-paid-order path missed. Never twice: a rewarded referral is refused.
+
+    Returns ("rewarded", ref), or ("needs_approval", ref) when the reward would pass the referrer's yearly cap and
+    `approved` is False (the caller then opens a two-person approval)."""
+    cfg = referral_settings()
+    with transaction.atomic():
+        ref = Referral.objects.select_for_update().get(pk=referral_id)
+        if ref.status == Referral.Status.REWARDED:
+            raise PromotionError("already_rewarded")
+        if ref.status == Referral.Status.REJECTED and not ref.note.startswith("referrer yearly cap"):
+            raise PromotionError("not_eligible")
+        plan = Plan.objects.filter(slug=cfg["reward_plan"], is_active=True).first()
+        if plan is None:
+            raise PromotionError("reward_plan_missing")
+        over_cap = _months_rewarded_to(ref.referrer, cfg) + int(cfg["reward_months"]) > int(cfg["yearly_cap_months"])
+        if over_cap and not approved:
+            return "needs_approval", ref
+        order = Order.objects.filter(user=ref.referee, status=Order.Status.PAID).order_by("created_at").first()
+        _grant_referral_reward(ref, cfg, plan, order)
+        return "rewarded", ref

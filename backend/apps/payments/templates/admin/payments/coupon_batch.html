@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full">
+  <div class="mb-6 border rounded-default p-4 border-base-200 dark:border-base-800 bg-white dark:bg-base-900 text-sm">
+    <p><strong>{% translate "Batch" %}:</strong> {{ batch }}</p>
+    <p><strong>{% translate "Codes" %}:</strong> {{ total }}</p>
+    <p><strong>{% translate "Switched on" %}:</strong> {{ active }}</p>
+    <p><strong>{% translate "Redeemed" %}:</strong> {{ redeemed }}</p>
+    {% if sample %}<p><strong>{% translate "Example code" %}:</strong> {{ sample.code }}</p>{% endif %}
+  </div>
+  <div class="flex flex-wrap gap-3">
+    {% if active < total %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="request_activation">
+      <button type="submit" class="bg-primary-600 text-white rounded-default px-4 py-2">{% translate "Ask to switch on the batch (second approver)" %}</button>
+    </form>
+    {% endif %}
+    {% if can_export %}<a class="underline px-4 py-2" href="{{ csv_url }}">{% translate "Download the codes (CSV)" %}</a>{% endif %}
+    <a class="underline px-4 py-2" href="{{ list_url }}">{% translate "Open in the coupon list" %}</a>
+  </div>
+</div>
+{% endblock %}

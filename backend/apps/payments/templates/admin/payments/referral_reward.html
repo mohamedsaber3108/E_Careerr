@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full">
+  <div class="mb-6 border rounded-default p-4 border-base-200 dark:border-base-800 bg-white dark:bg-base-900 text-sm">
+    <p><strong>{% translate "Referrer" %}:</strong> {{ ref.referrer.email }}</p>
+    <p><strong>{% translate "Referred user" %}:</strong> {{ ref.referee.email }}</p>
+    <p><strong>{% translate "Status" %}:</strong> {{ ref.status }}</p>
+    <p><strong>{% translate "Reward" %}:</strong> {{ cfg.reward_plan }} x {{ cfg.reward_months }} {% translate "month(s)" %}</p>
+    <p class="mt-2">{% blocktranslate %}The reward is given once only. If it passes the yearly cap for the referrer, a second approver must agree first.{% endblocktranslate %}</p>
+  </div>
+  {% if error %}<p class="mb-3 text-red-700">{{ error }}</p>{% endif %}
+  <form method="post" class="flex flex-wrap gap-3 items-end">
+    {% csrf_token %}
+    <label class="text-sm">{% translate "Reason (required)" %}<br>
+      <input type="text" name="reason" maxlength="300" required class="border rounded-default px-2 py-1 w-96"></label>
+    <button type="submit" class="bg-primary-600 text-white rounded-default px-4 py-2">{% translate "Give the reward" %}</button>
+    <a class="underline px-4 py-2" href="{{ back }}">{% translate "Back" %}</a>
+  </form>
+</div>
+{% endblock %}
