@@ -47,6 +47,7 @@ MODEL_LABELS_AR: dict[str, str] = {
     "core.PortfolioAnalysis": "تحليلات المحافظ المهنية",
     "core.Rule": "القواعد",
     "core.AuditEvent": "سجل التدقيق",
+    "core.AdminUserNote": "ملاحظات المستخدمين",
     "core.ActivityLog": "سجل النشاط",
     "core.ApprovalRequest": "طلبات الموافقة",
     "core.AdminRoleAssignment": "تعيينات أدوار الإدارة",

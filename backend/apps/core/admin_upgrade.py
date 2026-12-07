@@ -124,6 +124,18 @@ MODEL_CODES: dict[str, tuple[str, str]] = {
     "intelligence.AIBudget": ("ai.config", "ai.config"),
     "intelligence.AIGatewayConfig": ("ai.config", "ai.config"),
     "emails.EmailLog": ("notifications.manage", "notifications.manage"),
+    "core.AdminUserNote": ("users.view", "users.manage"),
+    "payments.StudentVerification": ("pricing.manage", "pricing.manage"),
+    "payments.Referral": ("pricing.manage", "pricing.manage"),
+    "payments.ReferralCode": ("pricing.manage", "pricing.manage"),
+    "payments.Subscription": ("finance.view", "pricing.manage"),
+    "payments.PromotionRedemption": ("pricing.manage", "pricing.manage"),
+    "payments.CouponRedemption": ("pricing.manage", "pricing.manage"),
+    "payments.Grant": ("pricing.manage", "pricing.manage"),
+    "rashid.KnowledgeCollection": ("content.review", "content.review"),
+    "rashid.KnowledgeDocument": ("content.review", "content.review"),
+    "rashid.KnowledgeDocumentVersion": ("content.review", "content.review"),
+    "rashid.KnowledgeChunk": ("content.review", "content.review"),
 }
 APP_CODES: dict[str, tuple[str, str]] = {
     "accounts": ("users.view", "users.manage"), "users": ("users.view", "users.manage"),
@@ -161,7 +173,7 @@ def codes_for(model) -> tuple[str, str]:
 # their own admin classes (payments/admin.py), which keep the pricing service rules.
 PAYMENTS_EDITABLE = {
     "Package", "Coupon", "Plan", "PlanPrice", "Feature", "PlanFeature", "Bundle", "BundleItem", "AddonSpec",
-    "PricingSetting", "Promotion", "ReferralCode",
+    "PricingSetting", "Promotion", "ReferralCode", "AddonSpec",
 }
 IMMUTABLE_MODELS = {
     "legal.PolicyAcceptance", "legal.ConsentRecord", "legal.CookieConsent", "legal.PrivacyRequestEvent",
@@ -174,7 +186,7 @@ IMMUTABLE_MODELS = {
 IMMUTABLE_MODELS |= {
     "monitoring.HealthCheck", "monitoring.PerformanceMetric", "monitoring.ErrorLog", "monitoring.UptimeRecord",
     "monitoring.SyntheticCheckResult", "monitoring.TestRun", "monitoring.TestFailure", "monitoring.ScanReport",
-    "monitoring.SecuritySummaryRun",
+    "monitoring.SecuritySummaryRun", "monitoring.ScanFinding", "monitoring.TestFlake", "core.ExportJob",
 }
 
 
@@ -331,6 +343,12 @@ class UpgradeMixin:
         return self.get_export_resource_classes()[0]
 
     def export_action(self, request, *args, **kwargs):
+        if request.method == "POST":
+            from apps.core import admin_stepup
+
+            gate = admin_stepup.require(request, "bulk_export")
+            if gate is not None:
+                return gate
         response = super().export_action(request, *args, **kwargs)
         if request.method == "POST" and getattr(response, "status_code", 0) == 200 and \
                 response.get("Content-Disposition", ""):
@@ -410,11 +428,32 @@ class UpgradeMixin:
         actions = super().get_actions(request)
         wrapped = {}
         for name, (func, action_name, desc) in actions.items():
-            if name == "delete_selected":  # audited per row in delete_queryset
-                wrapped[name] = (func, action_name, desc)
+            if name == "delete_selected":  # audited per row in delete_queryset; step-up before Django's confirm page
+                wrapped[name] = (_gated(func, action_name, True), action_name, desc)
                 continue
-            wrapped[name] = (_audited_action(func, action_name), action_name, desc)
+            wrapped[name] = (_gated(_audited_action(func, action_name), action_name, False), action_name, desc)
         return wrapped
+
+
+def _copy_action_attrs(src, dst):
+    for attr in ("short_description", "allowed_permissions", "icon", "variant", "attrs"):
+        if hasattr(src, attr):
+            setattr(dst, attr, getattr(src, attr))
+
+
+def _gated(func, name, is_delete):
+    """Bulk confirmation page and step-up (apps/core/admin_stepup.guard_bulk) before a bulk action runs."""
+    def run(modeladmin, request, queryset):
+        from apps.core import admin_stepup
+
+        gate = admin_stepup.guard_bulk(modeladmin, request, queryset, name, is_delete=is_delete)
+        if gate is not None:
+            return gate
+        return func(modeladmin, request, queryset)
+
+    run.__name__ = getattr(func, "__name__", name)
+    _copy_action_attrs(func, run)
+    return run
 
 
 def _audited_action(func, name):

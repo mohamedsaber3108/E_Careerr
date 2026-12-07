@@ -543,3 +543,7 @@ class PortfolioAnalysisAdmin(admin.ModelAdmin):
             analysis.save()
         self.message_user(request, f"Resynced {queryset.count()} analyses")
     resync_analyses.short_description = "Resync selected analyses"
+
+# Admin pages from other modules (CMS, shell: bell, approvals, AI drawer, step-up, security, go-live).
+from . import admin_cms  # noqa: E402,F401
+from . import admin_shell  # noqa: E402,F401

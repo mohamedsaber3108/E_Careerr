@@ -101,6 +101,7 @@ MIDDLEWARE = [
     "apps.core.audit.AuditMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "apps.core.admin_security.AdminIPAllowlistMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "apps.core.admin_locale.AdminLocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -439,6 +440,11 @@ EXPORT_MAX_PENDING = config("EXPORT_MAX_PENDING", default=3, cast=int)
 # Production turns it on in production.py (break-glass: ADMIN_MFA_REQUIRED=false in the env).
 ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=False, cast=bool)
 ADMIN_STEPUP_MINUTES = config("ADMIN_STEPUP_MINUTES", default=10, cast=int)
+# Optional: comma-separated addresses or networks allowed to open /admin/ (empty = no IP limit).
+ADMIN_IP_ALLOWLIST = config("ADMIN_IP_ALLOWLIST", default="")
+# Bulk actions above these row counts ask for step-up (password or two-step code).
+ADMIN_BULK_STEPUP_ROWS = config("ADMIN_BULK_STEPUP_ROWS", default=25, cast=int)
+ADMIN_BULK_DELETE_STEPUP_ROWS = config("ADMIN_BULK_DELETE_STEPUP_ROWS", default=5, cast=int)
 # P01 (AUDIT 12.1 for staff): a staff sign-in ends after this long without an admin call, and at most this long
 # after it began, whatever the activity. 0 turns that limit off. Enforced in apps/accounts/admin_session.py.
 ADMIN_IDLE_TIMEOUT_MINUTES = config("ADMIN_IDLE_TIMEOUT_MINUTES", default=30, cast=int)
