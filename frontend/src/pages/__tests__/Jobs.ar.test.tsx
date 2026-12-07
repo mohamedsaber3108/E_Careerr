@@ -53,7 +53,7 @@ describe("Jobs page (Arabic)", () => {
     mocks.fetchJobs.mockResolvedValue({ count: 0, results: [] });
     const { container } = renderJobs();
     await screen.findByText("لا توجد وظائف تطابق عوامل التصفية");
-    for (const name of ["نوع الموقع", "القطاع", "مستوى الخبرة", "ترتيب حسب"]) {
+    for (const name of ["نوع الموقع", "القطاع", "مستوى الخبرة", "ترتيب الوظائف"]) {
       expect(screen.getAllByRole("combobox", { name }).length).toBeGreaterThan(0);
     }
     expect(container.querySelector("div.flex-1.min-w-0")).not.toBeNull();
