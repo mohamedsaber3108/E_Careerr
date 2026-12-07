@@ -444,12 +444,18 @@ def _production_proxies(value):
     return subprocess.run([sys.executable, "-c", code], env=env, cwd=backend, capture_output=True, text=True)
 
 
-@pytest.mark.parametrize("value", [None, "", "x", "9", "-1"])
-def test_production_refuses_to_start_without_a_valid_num_proxies(value):
+@pytest.mark.parametrize("value", ["", "x", "9", "-1"])
+def test_production_refuses_to_start_with_an_invalid_num_proxies(value):
     r = _production_proxies(value)
-    # unset or out of range: our message; an empty or non-number value already stops in base.py's int cast
+    # out of range: our message; an empty or non-number value already stops in base.py's int cast
     assert r.returncode != 0
-    assert "NUM_PROXIES must be set" in r.stderr or "invalid literal for int()" in r.stderr
+    assert "NUM_PROXIES is set to an invalid value" in r.stderr or "invalid literal for int()" in r.stderr
+
+
+def test_production_starts_without_num_proxies_and_uses_one():
+    r = _production_proxies(None)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "1"
 
 
 @pytest.mark.parametrize("value", ["0", "1", "2"])

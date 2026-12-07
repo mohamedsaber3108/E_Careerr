@@ -32,14 +32,14 @@ except Exception as _exc:
     ) from _exc
 
 # ── Client address for request limits ────────────────────────────────────────
-# The number of reverse proxies in front of Django must be stated, not guessed: nginx alone is 1, Cloudflare
-# plus nginx is 2, none is 0. A wrong number puts many users in one limit bucket (too high a count of hops
-# trusts a caller-supplied address, too low a count uses the proxy's own address).
-_num_proxies = config("NUM_PROXIES", default="")
+# The number of reverse proxies in front of Django: nginx alone is 1 (the default when NUM_PROXIES is not set),
+# Cloudflare plus nginx is 2, none is 0. A value that is set but invalid still stops startup, because a wrong
+# number puts many users in one limit bucket or trusts a caller-supplied address.
+_num_proxies = config("NUM_PROXIES", default="1")
 if str(_num_proxies).strip() not in {"0", "1", "2", "3"}:
     raise ImproperlyConfigured(
-        "NUM_PROXIES must be set in the server environment to the number of reverse proxies in front of Django "
-        "(0, 1, 2 or 3): 1 behind nginx alone, 2 behind Cloudflare plus nginx. Production will not start without it."
+        "NUM_PROXIES is set to an invalid value. Use the number of reverse proxies in front of Django "
+        "(0, 1, 2 or 3): 1 behind nginx alone, 2 behind Cloudflare plus nginx, or leave it unset for 1."
     )
 REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies)  # noqa: F405
 
