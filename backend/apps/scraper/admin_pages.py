@@ -146,6 +146,17 @@ def _register_source_actions():
         _reg(key=key, area="source", title=title, permission=perm, load=_source_loader, label=_src(),
              run=src_call(view), danger=danger)
 
+    def test_run(request, obj, reason, extra):
+        out = call_view(api.SourceTestView, request, data={"reason": reason}, source_uuid=_uuid(obj))
+        if out.ok and isinstance(out.data, dict):
+            d = out.data
+            out.message = str(_("Test: robots allowed=%(r)s, jobs found=%(n)s %(e)s")) % {
+                "r": d.get("robots_allowed"), "n": d.get("jobs_found"), "e": d.get("error") or ""}
+        return out
+
+    _reg(key="source_test", area="source", title=_("Test sources (robots check and one dry fetch)"),
+         permission="sources.manage", load=_source_loader, label=_src(), run=test_run)
+
     def dl_load(ids):
         return list(ScraperDeadLetter.objects.select_related("source").filter(pk__in=[i for i in ids if i.isdigit()]))
 
@@ -417,6 +428,8 @@ def _action_view(area: str, fallback_url_name: str):
                         out = Outcome(False, str(_("Unexpected error. The change was not saved.")))
                     if out.ok:
                         done += 1
+                        if out.message:
+                            messages.info(request, f"{act.label(obj)}: {out.message}")
                     else:
                         failed += 1
                         messages.error(request, f"{act.label(obj)}: {out.message or out.code}")

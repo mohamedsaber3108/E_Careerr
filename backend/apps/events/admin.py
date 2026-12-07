@@ -53,11 +53,15 @@ class EventLogAdmin(admin.ModelAdmin):
     def user_link(self, obj):
         """Create a link to the user admin page."""
         if obj.user:
-            return format_html(
-                '<a href="/admin/users/user/{}/change/">{}</a>',
-                obj.user.id,
-                obj.user.email or obj.user.username
-            )
+            from django.urls import NoReverseMatch, reverse
+
+            label = obj.user.email or obj.user.username
+            meta = type(obj.user)._meta
+            try:
+                url = reverse(f"admin:{meta.app_label}_{meta.model_name}_change", args=[obj.user.pk])
+            except NoReverseMatch:
+                return label
+            return format_html('<a href="{}">{}</a>', url, label)
         return '-'
     
     user_link.short_description = 'User'

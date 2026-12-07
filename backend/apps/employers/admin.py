@@ -22,7 +22,14 @@ except ImportError:
         BLUE = "blue"
         PURPLE = "purple"
 
-from .models import EmployerProfile, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking, TalentDiscovery
+from django.utils.translation import gettext_lazy as _
+from unfold.admin import TabularInline
+from unfold.contrib.filters.admin import RangeDateTimeFilter
+
+from .models import (
+    EmployerProfile, EmployerTeamMember, JobPosting, JobApplication, KnockoutQuestion, CandidateRanking,
+    TalentDiscovery, TalentPool, TalentPoolCandidate,
+)
 
 
 @admin.register(EmployerProfile)
@@ -42,14 +49,17 @@ class EmployerProfileAdmin(ModelAdmin):
     ]
     list_filter = ['is_verified', 'company__industry', 'created_at']
     search_fields = ['user__email', 'company__name', 'job_title']
-    readonly_fields = ['created_at', 'verified_at', 'verified_by']
+    readonly_fields = ['created_at', 'is_verified', 'verified_at', 'verified_by', 'verification_requested_at',
+                       'verification_note', 'verification_rejected_at', 'verification_decision_note']
+    list_select_related = ['user', 'company']
     
     fieldsets = (
         ('User & Company', {
             'fields': ('user', 'company', 'job_title', 'phone')
         }),
         ('Verification', {
-            'fields': ('is_verified', 'verified_at', 'verified_by')
+            'fields': ('is_verified', 'verified_at', 'verified_by', 'verification_requested_at',
+                       'verification_note', 'verification_rejected_at', 'verification_decision_note')
         }),
         ('Timestamps', {
             'fields': ('created_at',),
@@ -57,51 +67,74 @@ class EmployerProfileAdmin(ModelAdmin):
         }),
     )
     
-    actions = ['approve_employers', 'reject_employers']
-    
-    @display(description='Email', ordering='user__email')
+    actions = ['approve_employers', 'reject_employers', 'revoke_employers']
+
+    @display(description=_('Email'), ordering='user__email')
     def user_email(self, obj):
         return obj.user.email
-    
-    @admin.action(description="Approve selected employers")
-    def approve_employers(self, request, queryset):
-        """Approve selected employers"""
-        from apps.core.models import ActivityLog
-        to_approve = queryset.filter(is_verified=False)
-        for emp in to_approve:
-            ActivityLog.objects.create(
-                user=request.user,
-                action="approve_employer",
-                target_type="EmployerProfile",
-                target_id=str(emp.pk),
-                metadata={"company": str(emp)},
-            )
-        count = to_approve.update(
-            is_verified=True,
-            verified_at=timezone.now(),
-            verified_by=request.user
-        )
-        self.message_user(request, f'{count} employer(s) approved.', messages.SUCCESS)
 
-    @admin.action(description="Reject/unverify selected employers")
+    @admin.action(description=_("Approve selected employers (with a reason)"), permissions=['change'])
+    def approve_employers(self, request, queryset):
+        from apps.scraper.admin_pages import action_redirect
+        return action_redirect(request, 'verification_approve', queryset.filter(is_verified=False))
+
+    @admin.action(description=_("Reject selected verification requests (with a reason)"), permissions=['change'])
     def reject_employers(self, request, queryset):
-        """Reject/unverify selected employers"""
-        from apps.core.models import ActivityLog
-        to_reject = queryset.filter(is_verified=True)
-        for emp in to_reject:
-            ActivityLog.objects.create(
-                user=request.user,
-                action="reject_employer",
-                target_type="EmployerProfile",
-                target_id=str(emp.pk),
-                metadata={"company": str(emp)},
-            )
-        count = to_reject.update(
-            is_verified=False,
-            verified_at=None,
-            verified_by=None
-        )
-        self.message_user(request, f'{count} employer(s) rejected.', messages.WARNING)
+        from apps.scraper.admin_pages import action_redirect
+        return action_redirect(request, 'verification_reject', queryset.filter(is_verified=False))
+
+    @admin.action(description=_("Revoke verification of selected employers (with a reason)"), permissions=['change'])
+    def revoke_employers(self, request, queryset):
+        from apps.scraper.admin_pages import action_redirect
+        return action_redirect(request, 'verification_revoke', queryset.filter(is_verified=True))
+
+
+@admin.register(EmployerTeamMember)
+class EmployerTeamMemberAdmin(ModelAdmin):
+    """Seats of an employer account. Company and candidate permissions never mix: this only edits the company seat."""
+    list_display = ['member', 'company', 'role', 'is_active', 'invited_at', 'accepted_at']
+    list_filter = ['role', 'is_active', ('invited_at', RangeDateTimeFilter)]
+    search_fields = ['user__email', 'invite_email', 'company__name']
+    list_select_related = ['user', 'company']
+    autocomplete_fields = ['company']
+    readonly_fields = ['user', 'invite_email', 'invited_by', 'invited_at', 'accepted_at']
+
+    @display(description=_('Member'))
+    def member(self, obj):
+        return obj.user.email if obj.user_id else (obj.invite_email or '-')
+
+
+class TalentPoolCandidateInline(TabularInline):
+    """Who is in the pool. Read-only: employer notes stay private to the employer and consent is never edited here."""
+    model = TalentPoolCandidate
+    extra = 0
+    can_delete = False
+    fields = ['user', 'source', 'rating', 'was_discoverable_at_creation']
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(TalentPool)
+class TalentPoolAdmin(ModelAdmin):
+    """Employer talent pools. Staff can only switch a pool off (is_active); content is the employer's."""
+    list_display = ['name', 'employer', 'is_active', 'candidate_total', 'created_at']
+    list_filter = ['is_active', ('created_at', RangeDateTimeFilter)]
+    search_fields = ['name', 'employer__company__name', 'employer__user__email']
+    list_select_related = ['employer__company', 'employer__user']
+    readonly_fields = ['uuid', 'employer', 'name', 'description', 'created_at', 'updated_at']
+    inlines = [TalentPoolCandidateInline]
+
+    @display(description=_('Candidates'))
+    def candidate_total(self, obj):
+        return obj.candidates.count()
+
+    def has_add_permission(self, request, *args):
+        return False
 
 
 @admin.register(JobPosting)
