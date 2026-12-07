@@ -5,8 +5,10 @@
  * Reads the Vite build manifest (build with --manifest) and checks the JavaScript a phone downloads first:
  *   - main chunk (the index.html entry): gzip <= MAIN_BUDGET_KB
  *   - each route's own chunk (lazy page module): gzip <= ROUTE_BUDGET_KB
- * It also prints the whole initial JS per route: entry + its static imports (modulepreload) + the route chunk
- * and the shared chunks only that route pulls in.
+ *   - each route's whole initial JS: entry + its static imports (modulepreload) + the route chunk and the
+ *     shared chunks only that route pulls in: gzip <= INITIAL_BUDGET_KB[route]
+ * Budgets are the sizes measured on 2026-12-06 plus 10 percent (docs/go-live/BUNDLE.md). Raise them only on
+ * purpose, with the reason in that file.
  *
  * Usage: node scripts/check-bundle-budget.mjs [distDir]   (default: dist)
  * Exit code 1 when a budget is exceeded, 2 when the manifest is missing.
@@ -15,8 +17,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
-export const MAIN_BUDGET_KB = 120;
-export const ROUTE_BUDGET_KB = 80;
+// Measured 2026-12-06: main 58.1, /jobs own chunk 6.5, / initial 172.1, /jobs initial 199.4 (KiB gzip -9).
+export const MAIN_BUDGET_KB = 64;
+export const ROUTE_BUDGET_KB = 7.2;
+export const INITIAL_BUDGET_KB = { "/": 189, "/jobs": 219 };
 
 /** Route path -> page module (manifest key). "/" is the landing page, which is part of the main chunk. */
 export const ROUTES = {
@@ -66,6 +70,9 @@ export function checkBudget(dist, sizeOf = (file) => gzipSize(dist, file)) {
     }
     if (!manifest[page] || initial.has(page) || initialFiles.has(manifest[page].file)) {
       routes.push({ path, routeKb: 0, totalKb: kb(initialBytes), eager: true });
+      if (INITIAL_BUDGET_KB[path] && kb(initialBytes) > INITIAL_BUDGET_KB[path]) {
+        failures.push(`route ${path} initial JS ${kb(initialBytes)} KB gzip > ${INITIAL_BUDGET_KB[path]} KB`);
+      }
       continue;
     }
     const routeBytes = sizeOf(manifest[page].file);
@@ -73,6 +80,10 @@ export function checkBudget(dist, sizeOf = (file) => gzipSize(dist, file)) {
     const extraBytes = extra.reduce((sum, k) => sum + sizeOf(manifest[k].file), 0);
     routes.push({ path, routeKb: kb(routeBytes), totalKb: kb(initialBytes + extraBytes), eager: false });
     if (kb(routeBytes) > ROUTE_BUDGET_KB) failures.push(`route ${path} chunk ${kb(routeBytes)} KB gzip > ${ROUTE_BUDGET_KB} KB`);
+    const total = kb(initialBytes + extraBytes);
+    if (INITIAL_BUDGET_KB[path] && total > INITIAL_BUDGET_KB[path]) {
+      failures.push(`route ${path} initial JS ${total} KB gzip > ${INITIAL_BUDGET_KB[path]} KB`);
+    }
   }
   return { mainKb: kb(mainBytes), initialKb: kb(initialBytes), routes, failures };
 }
@@ -89,7 +100,8 @@ if (isMain) {
   console.log(`initial JS (entry + preloads): ${result.initialKb} KB gzip`);
   for (const r of result.routes) {
     const own = r.eager ? "in main chunk" : `${r.routeKb} KB gzip (budget ${ROUTE_BUDGET_KB} KB)`;
-    console.log(`route ${r.path}: own chunk ${own}; total initial ${r.totalKb} KB gzip`);
+    const cap = INITIAL_BUDGET_KB[r.path] ? ` (budget ${INITIAL_BUDGET_KB[r.path]} KB)` : "";
+    console.log(`route ${r.path}: own chunk ${own}; total initial ${r.totalKb} KB gzip${cap}`);
   }
   if (result.failures.length) {
     console.error("Budget exceeded:\n  " + result.failures.join("\n  "));

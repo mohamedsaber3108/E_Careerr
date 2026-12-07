@@ -1,30 +1,35 @@
-import { useState, useCallback } from "react";
+import { lazy, useState, useCallback, Suspense } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useNavigate, Link } from "react-router-dom";
 import { ArrowRight, ArrowLeft, Laptop, Stethoscope, PenTool, DollarSign, GraduationCap, Wrench, Users, TrendingUp, MousePointerClick, Filter, Send, Building2 } from "lucide-react";
-import { StatsStrip, WhyUsamSection } from "@/components/landing/ScrollSections";
 import { honestCount } from "@/lib/landing-stats";
 import { HeroSection } from "@/components/landing/HeroSection";
-import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { AudienceProvider } from "@/components/landing/AudienceSwitcher";
 import { AudiencePathways } from "@/components/landing/AudiencePathways";
-import { ProductStory } from "@/components/landing/ProductStory";
 import { RasheedAvatar } from "@/components/rashid/RasheedAvatar";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/Layout";
-import { HowItWorks } from "@/components/HowItWorks";
-import { OnboardingFlow } from "@/components/landing/OnboardingFlow";
 import { QuickFilters } from "@/components/landing/QuickFilters";
-import { FeaturedCarousel } from "@/components/landing/FeaturedCarousel";
-import { CareerTracks } from "@/components/landing/CareerTracks";
-import { CompanySpotlight } from "@/components/landing/CompanySpotlight";
-import { SavedJobsTeaser } from "@/components/landing/SavedJobsTeaser";
-import { FaqSection } from "@/components/landing/FaqSection";
 import { ScrollReveal, StaggerContainer, StaggerItem, AnimatedCard, TextReveal, CountUp } from "@/components/motion";
 import { useLandingData } from "@/hooks/use-landing-data";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
+import { LazySection } from "@/components/landing/LazySection";
+
+// Above the fold (hero, audience pathways, quick filters) ships in the main chunk. Everything below the fold
+// and the anonymous onboarding overlay load right after first paint, each with a skeleton that keeps its space.
+const OnboardingFlow = lazy(() => import("@/components/landing/OnboardingFlow").then((m) => ({ default: m.OnboardingFlow })));
+const FeaturedCarousel = lazy(() => import("@/components/landing/FeaturedCarousel").then((m) => ({ default: m.FeaturedCarousel })));
+const HowItWorks = lazy(() => import("@/components/HowItWorks").then((m) => ({ default: m.HowItWorks })));
+const ProductStory = lazy(() => import("@/components/landing/ProductStory").then((m) => ({ default: m.ProductStory })));
+const FeatureShowcase = lazy(() => import("@/components/landing/FeatureShowcase").then((m) => ({ default: m.FeatureShowcase })));
+const CareerTracks = lazy(() => import("@/components/landing/CareerTracks").then((m) => ({ default: m.CareerTracks })));
+const CompanySpotlight = lazy(() => import("@/components/landing/CompanySpotlight").then((m) => ({ default: m.CompanySpotlight })));
+const SavedJobsTeaser = lazy(() => import("@/components/landing/SavedJobsTeaser").then((m) => ({ default: m.SavedJobsTeaser })));
+const StatsStrip = lazy(() => import("@/components/landing/ScrollSections").then((m) => ({ default: m.StatsStrip })));
+const WhyUsamSection = lazy(() => import("@/components/landing/ScrollSections").then((m) => ({ default: m.WhyUsamSection })));
+const FaqSection = lazy(() => import("@/components/landing/FaqSection").then((m) => ({ default: m.FaqSection })));
 import type { Industry } from "@/data/types";
 
 const categoryMeta: { label: string; labelAr: string; value: Industry; icon: React.ElementType }[] = [
@@ -113,7 +118,11 @@ export default function Index() {
           Only for anonymous visitors on the landing page. Authenticated
           onboarding is owned exclusively by <OnboardingWrapper> in App.tsx,
           so the two never render simultaneously. */}
-      {!isAuthenticated && <OnboardingFlow onComplete={handleOnboardingComplete} />}
+      {!isAuthenticated && (
+        <Suspense fallback={null}>
+          <OnboardingFlow onComplete={handleOnboardingComplete} />
+        </Suspense>
+      )}
       {/* ═══ HERO — centered editorial opener + product-proof panel ═══ */}
       <HeroSection
         query={query}
@@ -132,25 +141,27 @@ export default function Index() {
 
       {/* ═══ FEATURED JOBS CAROUSEL ═══ */}
       <section className="featured-jobs">
-        <FeaturedCarousel jobs={featuredJobs} />
+        <LazySection minHeight={360}><FeaturedCarousel jobs={featuredJobs} /></LazySection>
       </section>
 
       {/* ═══ HOW IT WORKS ═══ */}
       <section className="how-it-works section-band section-y">
         <div className="mx-auto max-w-[1120px] px-6">
-          <HowItWorks
-            steps={howItWorksSteps}
-            sectionTitle={isAr ? "كيف يعمل" : "How it works"}
-            sectionSubtitle={isAr ? "ثلاث خطوات بسيطة للوصول لوظيفتك" : "Three simple steps to your next role"}
-          />
+          <LazySection minHeight={280}>
+            <HowItWorks
+              steps={howItWorksSteps}
+              sectionTitle={isAr ? "كيف يعمل" : "How it works"}
+              sectionSubtitle={isAr ? "ثلاث خطوات بسيطة للوصول لوظيفتك" : "Three simple steps to your next role"}
+            />
+          </LazySection>
         </div>
       </section>
 
       {/* ═══ INTERACTIVE PRODUCT STORY — scroll-linked workflow demo ═══ */}
-      <ProductStory />
+      <LazySection minHeight={520}><ProductStory /></LazySection>
 
       {/* ═══ PLATFORM FEATURE SHOWCASE ═══ */}
-      <FeatureShowcase />
+      <LazySection minHeight={480}><FeatureShowcase /></LazySection>
 
       {/* ═══ EXPLORE ALL FEATURES ═══ */}
       <section className="pb-4">
@@ -166,7 +177,7 @@ export default function Index() {
       </section>
 
       {/* ═══ CAREER TRACKS ═══ */}
-      <CareerTracks />
+      <LazySection minHeight={360}><CareerTracks /></LazySection>
 
       {/* ═══ CATEGORIES ═══ */}
       <section className="section-band section-y">
@@ -208,12 +219,13 @@ export default function Index() {
       </section>
 
       {/* ═══ COMPANY SPOTLIGHT ═══ */}
-      <CompanySpotlight />
+      <LazySection minHeight={300}><CompanySpotlight /></LazySection>
 
       {/* ═══ SAVED JOBS + ALERTS TEASER ═══ */}
-      <SavedJobsTeaser />
+      <LazySection minHeight={300}><SavedJobsTeaser /></LazySection>
 
       {/* ═══ STATS ═══ */}
+      <LazySection minHeight={200}>
       <StatsStrip
         stats={[
           { n: shownJobs?.value ?? null, suffix: shownJobs?.suffix ?? "", label: isAr ? "فرصة متاحة" : "Opportunities", unknownLabel: isAr ? "مش متاح لسه" : "not available yet" },
@@ -223,12 +235,13 @@ export default function Index() {
         ]}
         reduced={reduced}
       />
+      </LazySection>
 
       {/* ═══ WHY USAM ═══ */}
-      <WhyUsamSection isAr={isAr} reduced={reduced} />
+      <LazySection minHeight={360}><WhyUsamSection isAr={isAr} reduced={reduced} /></LazySection>
 
       {/* ═══ FAQ ═══ */}
-      <FaqSection />
+      <LazySection minHeight={360}><FaqSection /></LazySection>
 
       {/* ═══ EMPLOYER CTA ═══ */}
       <section className="section-y">

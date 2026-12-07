@@ -4,8 +4,9 @@ import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/services/client";
 import { fetchDailyPicks } from "@/services/jobs";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
+// Named imports: the build ships only this block of each language file.
+import { dailyPicks as enBlock } from "@/i18n/en.json";
+import { dailyPicks as arBlock } from "@/i18n/ar.json";
 
 function fill(text: string, values: Record<string, string | number>) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, k) => String(values[k] ?? ""));
@@ -18,7 +19,7 @@ function fill(text: string, values: Record<string, string | number>) {
  * server; every pick has a verified direct apply link (can_apply_direct).
  */
 export function DailyPicks({ isAr }: { isAr: boolean }) {
-  const t = (isAr ? ar : en).dailyPicks;
+  const t = (isAr ? arBlock : enBlock);
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["daily-picks"],
     queryFn: fetchDailyPicks,

@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { SlidersHorizontal, X, ArrowUpDown, SearchX, Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+// Selects render their trigger at once; the dropdown code loads after first paint.
+import { LazySelect } from "@/components/ui/lazy-select";
+// The mobile filters drawer loads the first time the filters button is pressed.
+const FilterSheet = lazy(() => import("@/components/job-page/FilterSheet"));
 import { Layout } from "@/components/Layout";
 import { JobCard } from "@/components/JobCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -78,67 +80,53 @@ function FilterControls({
       </div>
       <div>
         <label id="filter-country-label" className="text-caption text-muted-foreground mb-1.5 block">{t.country}</label>
-        <Select value={country || "all"} onValueChange={(v) => setParam("country", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body" aria-labelledby="filter-country-label"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t.allCountries}</SelectItem>
-            {COUNTRY_CODES.map((c) => <SelectItem key={c} value={c}>{t[c]}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <LazySelect
+          value={country || "all"}
+          onValueChange={(v) => setParam("country", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-country-label"
+          options={[{ value: "all", label: t.allCountries }, ...COUNTRY_CODES.map((c) => ({ value: c, label: t[c] }))]}
+        />
       </div>
       <div>
         <label id="filter-posted-label" className="text-caption text-muted-foreground mb-1.5 block">{t.postedWithin}</label>
-        <Select value={postedWithin || "any"} onValueChange={(v) => setParam("posted", v === "any" ? "" : v)}>
-          <SelectTrigger className="text-body" aria-labelledby="filter-posted-label"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="any">{t.anyTime}</SelectItem>
-            <SelectItem value="1">{t.day1}</SelectItem>
-            <SelectItem value="7">{t.day7}</SelectItem>
-            <SelectItem value="30">{t.day30}</SelectItem>
-          </SelectContent>
-        </Select>
+        <LazySelect
+          value={postedWithin || "any"}
+          onValueChange={(v) => setParam("posted", v === "any" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-posted-label"
+          options={[{ value: "any", label: t.anyTime }, { value: "1", label: t.day1 }, { value: "7", label: t.day7 }, { value: "30", label: t.day30 }]}
+        />
       </div>
       <div>
         <label id="filter-loc-label" className="text-caption text-muted-foreground mb-1.5 block">{t.locationType}</label>
-        <Select value={locationType || "all"} onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body" aria-labelledby="filter-loc-label"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t.allTypes}</SelectItem>
-            <SelectItem value="remote">{t.remote}</SelectItem>
-            <SelectItem value="hybrid">{t.hybrid}</SelectItem>
-            <SelectItem value="onsite">{t.onsite}</SelectItem>
-          </SelectContent>
-        </Select>
+        <LazySelect
+          value={locationType || "all"}
+          onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-loc-label"
+          options={[{ value: "all", label: t.allTypes }, { value: "remote", label: t.remote }, { value: "hybrid", label: t.hybrid }, { value: "onsite", label: t.onsite }]}
+        />
       </div>
       <div>
         <label id="filter-industry-label" className="text-caption text-muted-foreground mb-1.5 block">{t.industry}</label>
-        <Select value={industry || "all"} onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body" aria-labelledby="filter-industry-label"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t.allIndustries}</SelectItem>
-            <SelectItem value="technology">{t.technology}</SelectItem>
-            <SelectItem value="finance">{t.finance}</SelectItem>
-            <SelectItem value="healthcare">{t.healthcare}</SelectItem>
-            <SelectItem value="education">{t.education}</SelectItem>
-            <SelectItem value="marketing">{t.marketing}</SelectItem>
-            <SelectItem value="engineering">{t.engineering}</SelectItem>
-            <SelectItem value="design">{t.design}</SelectItem>
-            <SelectItem value="sales">{t.sales}</SelectItem>
-          </SelectContent>
-        </Select>
+        <LazySelect
+          value={industry || "all"}
+          onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-industry-label"
+          options={[{ value: "all", label: t.allIndustries }, { value: "technology", label: t.technology }, { value: "finance", label: t.finance }, { value: "healthcare", label: t.healthcare }, { value: "education", label: t.education }, { value: "marketing", label: t.marketing }, { value: "engineering", label: t.engineering }, { value: "design", label: t.design }, { value: "sales", label: t.sales }]}
+        />
       </div>
       <div>
         <label id="filter-exp-label" className="text-caption text-muted-foreground mb-1.5 block">{t.experience}</label>
-        <Select value={experienceLevel || "all"} onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body" aria-labelledby="filter-exp-label"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t.allLevels}</SelectItem>
-            <SelectItem value="entry">{t.entry}</SelectItem>
-            <SelectItem value="mid">{t.mid}</SelectItem>
-            <SelectItem value="senior">{t.senior}</SelectItem>
-            <SelectItem value="lead">{t.lead}</SelectItem>
-          </SelectContent>
-        </Select>
+        <LazySelect
+          value={experienceLevel || "all"}
+          onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-exp-label"
+          options={[{ value: "all", label: t.allLevels }, { value: "entry", label: t.entry }, { value: "mid", label: t.mid }, { value: "senior", label: t.senior }, { value: "lead", label: t.lead }]}
+        />
       </div>
     </div>
   );
@@ -152,6 +140,8 @@ export default function Jobs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersUsed, setFiltersUsed] = useState(false);
   const { lang } = useTheme();
   const isAr = lang === "ar";
   const t = listCopyFor(isAr);
@@ -285,14 +275,20 @@ export default function Jobs() {
               className="ps-11 h-12 rounded-xl border-border/60 bg-card shadow-lg focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </SearchBarMotion>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t.filters} className="md:hidden h-12 w-12 rounded-xl shrink-0 bg-card shadow-lg">
-                <SlidersHorizontal className="h-4 w-4" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="rounded-t-2xl max-h-[70vh]">
-              <SheetTitle>{t.filters}</SheetTitle>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t.filters}
+            aria-haspopup="dialog"
+            aria-expanded={filtersOpen}
+            onClick={() => { setFiltersUsed(true); setFiltersOpen(true); }}
+            className="md:hidden h-12 w-12 rounded-xl shrink-0 bg-card shadow-lg"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </Button>
+          {filtersUsed && (
+            <Suspense fallback={null}>
+            <FilterSheet open={filtersOpen} onOpenChange={setFiltersOpen} title={t.filters}>
               <div className="mt-4">
                 <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} country={country} postedWithin={postedWithin} directOnly={directOnly} setParam={setParam} />
                 {hasFilters && (
@@ -301,8 +297,9 @@ export default function Jobs() {
                   </Button>
                 )}
               </div>
-            </SheetContent>
-          </Sheet>
+            </FilterSheet>
+            </Suspense>
+          )}
         </div>
 
         {activeFilters.length > 0 && (
@@ -334,17 +331,18 @@ export default function Jobs() {
               <p className="text-body text-muted-foreground">
                 {loading ? "..." : total === 1 ? t.jobsFoundOne : fill(t.jobsFoundMany, { count: total })}
               </p>
-              <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
-                <SelectTrigger aria-label={t.sortBy} className="w-auto gap-1 text-caption border-0 bg-transparent">
-                  <ArrowUpDown className="h-3 w-3" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="latest">{t.sortLatest}</SelectItem>
-                  <SelectItem value="salary-high">{t.sortSalaryHigh}</SelectItem>
-                  <SelectItem value="salary-low">{t.sortSalaryLow}</SelectItem>
-                </SelectContent>
-              </Select>
+              <LazySelect
+                value={sort}
+                onValueChange={(v) => setSort(v as SortOption)}
+                triggerClassName="w-auto gap-1 text-caption border-0 bg-transparent"
+                ariaLabel={t.sortBy}
+                icon={<ArrowUpDown className="h-3 w-3" />}
+                options={[
+                  { value: "latest", label: t.sortLatest },
+                  { value: "salary-high", label: t.sortSalaryHigh },
+                  { value: "salary-low", label: t.sortSalaryLow },
+                ]}
+              />
             </div>
 
             {loading ? (

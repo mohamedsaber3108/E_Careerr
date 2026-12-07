@@ -50,12 +50,16 @@ export default defineConfig({
         // helpers into it and makes the entry load it on first paint.
         manualChunks(id: string) {
           if (!id.includes("node_modules")) return undefined;
-          const dep = (names: string[]) => names.some((n) => id.includes(`/node_modules/${n}/`));
+          // Match the innermost package only, so a copy nested under another package (scheduler inside
+          // @react-three/fiber) is not pulled into a first-paint group.
+          const inner = id.slice(id.lastIndexOf("/node_modules/") + "/node_modules/".length);
+          if (id.slice(0, id.lastIndexOf("/node_modules/")).includes("/node_modules/")) return undefined;
+          const dep = (names: string[]) => names.some((n) => inner.startsWith(`${n}/`));
           if (dep(["react", "react-dom", "react-router", "react-router-dom", "scheduler", "@remix-run/router"])) return "vendor";
           if (dep(["@tanstack/react-query", "@tanstack/query-core"])) return "query";
           if (dep(["framer-motion", "motion-dom", "motion-utils"])) return "motion";
-          if (dep(["recharts", "victory-vendor", "d3-array", "d3-scale", "d3-shape", "d3-path", "d3-interpolate", "d3-color", "d3-format", "d3-time", "d3-time-format", "d3-ease", "d3-timer", "recharts-scale"])) return "charts";
-          if (id.includes("/node_modules/@radix-ui/") || dep(["sonner", "cmdk", "vaul", "class-variance-authority", "tailwind-merge"])) return "ui";
+          // No "ui" group: a single radix/cmdk/sonner bundle forced every widget (select, menus, command palette,
+          // scroll area) onto first paint. Left alone, rollup keeps each widget with the lazy page that uses it.
           return undefined;
         },
       },

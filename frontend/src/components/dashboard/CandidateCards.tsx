@@ -9,11 +9,12 @@ import { CheckCircle2, ClipboardList, FileUp, Target, Loader2 } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { ProfileCompletion } from "@/services/profile";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
+// Named imports: the build ships only this block of each language file.
+import { candidateDashboard as enBlock } from "@/i18n/en.json";
+import { candidateDashboard as arBlock } from "@/i18n/ar.json";
 
-type Strings = typeof en.candidateDashboard;
-const copy = (isAr: boolean): Strings => (isAr ? ar : en).candidateDashboard;
+type Strings = typeof enBlock;
+const copy = (isAr: boolean): Strings => (isAr ? arBlock : enBlock);
 
 /** Where each completion section is fixed. Keys are the server's section keys. */
 const SECTION_LINKS: Record<string, string> = {

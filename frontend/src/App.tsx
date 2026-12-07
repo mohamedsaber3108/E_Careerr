@@ -1,13 +1,8 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation, useParams } from "react-router-dom";
 import { RouteTransition } from "@/components/motion/RouteTransition";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { AuthProvider } from "@/hooks/use-auth";
-import { MfaDialogs } from "@/components/auth/MfaDialogs";
-import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -19,7 +14,19 @@ import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
 
 // Everything else is code-split so the initial bundle stays small.
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy as reactLazy, Suspense, useState, useEffect, type ComponentType } from "react";
+import { i18nReady } from "@/i18n/ready";
+
+/** React.lazy that also waits for i18n (its own chunk), so lazy pages always see an initialised i18n. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazy<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  return reactLazy(() => Promise.all([factory(), i18nReady]).then(([m]) => m));
+}
+// Global widgets that render nothing until an event or a toast: loaded after first paint, not in the main chunk.
+const Toaster = lazy(() => import("@/components/ui/toaster").then((m) => ({ default: m.Toaster })));
+const Sonner = lazy(() => import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })));
+const MfaDialogs = lazy(() => import("@/components/auth/MfaDialogs").then((m) => ({ default: m.MfaDialogs })));
+const UpgradePrompt = lazy(() => import("@/components/UpgradePrompt").then((m) => ({ default: m.UpgradePrompt })));
 const Login = lazy(() => import("./pages/Login"));
 const Jobs = lazy(() => import("./pages/Jobs"));
 const JobDetail = lazy(() => import("./pages/JobDetail"));
@@ -243,9 +250,11 @@ function AppContent() {
   return (
     <AuthProvider>
       <RasheedProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
+        <>
+          <Suspense fallback={null}>
+            <Toaster />
+            <Sonner />
+          </Suspense>
           <BrowserRouter>
             <AnimatedRoutes />
             {/* Global widgets are isolated so a failure in any one of them can
@@ -257,15 +266,15 @@ function AppContent() {
             {/* Cookie consent must never block login/auth — isolated so a
                 failure here can't take down the rest of the app either. */}
             <ErrorBoundary fallback={null}><CookieConsentBanner /></ErrorBoundary>
-            <ErrorBoundary fallback={null}><MfaDialogs /></ErrorBoundary>
-            <ErrorBoundary fallback={null}><UpgradePrompt /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><MfaDialogs /></Suspense></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><UpgradePrompt /></Suspense></ErrorBoundary>
           </BrowserRouter>
           {showRasheedCheck && (
             <Suspense fallback={null}>
               <RasheedGlbCheck />
             </Suspense>
           )}
-        </TooltipProvider>
+        </>
       </RasheedProvider>
     </AuthProvider>
   );

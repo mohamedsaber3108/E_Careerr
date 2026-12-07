@@ -6,23 +6,21 @@ import {
   Settings as SettingsIcon, PlusCircle, Search,
   LayoutDashboard, DollarSign, Award, Building2, Network, BarChart3, Compass,
 } from "lucide-react";
-import { NotificationBell } from "@/components/NotificationBell";
 import { Logo, LogoLockup } from "@/components/Logo";
 import { PublicNavMenu, MOBILE_PUBLIC_GROUPS, publicHref, publicState } from "@/components/PublicNavMenu";
-import { useState, useEffect } from "react";
-import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
+import { lazy, Suspense, useState, useEffect } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle, LangToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { UserMenuButton } from "@/components/nav/UserMenuButton";
+
+// Not needed at first paint for visitors: the account menu and bell (signed-in only) and the mobile drawer
+// (opened by a tap) load on demand. Each shows the same button while its code loads.
+const UserMenu = lazy(() => import("@/components/nav/UserMenu"));
+const NotificationBell = lazy(() => import("@/components/NotificationBell").then((m) => ({ default: m.NotificationBell })));
+const NavSheet = lazy(() => import("@/components/nav/NavSheet"));
 
 interface NavItem {
   to: string;
@@ -101,6 +99,8 @@ export function AuthNavbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  // The drawer code loads the first time the menu button is pressed, then stays mounted for its close animation.
+  const [sheetUsed, setSheetUsed] = useState(false);
   const [navQuery, setNavQuery] = useState("");
   const { lang } = useTheme();
   const { user, isAuthenticated, signOut } = useAuth();
@@ -205,63 +205,23 @@ export function AuthNavbar() {
             )}
             <LangToggle />
             <ThemeToggle />
-            {isAuthenticated && <NotificationBell />}
+            {isAuthenticated && (
+              <Suspense fallback={<span className="inline-block h-10 w-10" aria-hidden="true" />}>
+                <NotificationBell />
+              </Suspense>
+            )}
 
             {isAuthenticated && user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="ms-1 rounded-lg gap-2 h-9 px-2.5">
-                    <AnimatePresence>
-                      <motion.span
-                        className="hidden lg:flex items-center gap-1 text-caption font-medium text-foreground/70"
-                        initial={reduced ? {} : { opacity: 0, x: -8 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.3, delay: 0.1 }}
-                      >
-                        {user.name.split(" ")[0]}
-                        <CheckCircle2 className="h-3 w-3 text-success" />
-                      </motion.span>
-                    </AnimatePresence>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <div className="px-3 py-2.5">
-                    <div className="flex items-center gap-2 mb-1">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
-                      <p className="text-body font-medium truncate">{user.name}</p>
-                    </div>
-                    <p className="text-caption text-muted-foreground truncate ps-5.5">{user.email}</p>
-                  </div>
-                  <DropdownMenuSeparator />
-                  {/* Candidate personal profile — individual context only. An
-                      employer's profile/company management lives in the
-                      employer account menu items below (Company & Profile). */}
-                  {!isEmployer && (
-                    <>
-                      <DropdownMenuItem asChild>
-                        <Link to="/app/profile" className="cursor-pointer">
-                          <User className="h-3.5 w-3.5 me-2" />
-                          {isAr ? "الملف الشخصي" : "Profile"}
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                    </>
-                  )}
-                  {secondaryNav.map((item) => (
-                    <DropdownMenuItem key={item.to} asChild>
-                      <Link to={item.to} className="cursor-pointer">
-                        <item.icon className="h-3.5 w-3.5 me-2" />
-                        {isAr ? item.labelAr : item.label}
-                      </Link>
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={signOut} className="text-destructive cursor-pointer">
-                    <LogOut className="h-3.5 w-3.5 me-2" />
-                    {isAr ? "تسجيل الخروج" : "Sign out"}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Suspense fallback={<UserMenuButton name={user.name} />}>
+                <UserMenu
+                  user={user}
+                  isEmployer={isEmployer}
+                  isAr={isAr}
+                  reduced={reduced}
+                  items={secondaryNav}
+                  signOut={signOut}
+                />
+              </Suspense>
             ) : (
               <div className="flex items-center gap-1.5 ms-2">
                 <Button asChild variant="ghost" size="sm" className="rounded-full px-4 text-foreground/70 hover:text-foreground">
@@ -288,14 +248,20 @@ export function AuthNavbar() {
               <CheckCircle2 className="h-3 w-3 text-success -ms-2 -mt-3" />
             </div>
           )}
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu" className="h-9 w-9">
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side={isAr ? "left" : "right"} className="w-72 overflow-y-auto">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Open menu"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            className="h-9 w-9"
+            onClick={() => { setSheetUsed(true); setOpen(true); }}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          {sheetUsed && (
+          <Suspense fallback={null}>
+          <NavSheet open={open} onOpenChange={setOpen} side={isAr ? "left" : "right"}>
               <div className="flex items-center justify-between mt-2 mb-6">
                 <Logo className="h-7" />
                 {/* The Sheet's slide side flips with the language (left for
@@ -425,8 +391,9 @@ export function AuthNavbar() {
                   </Link>
                 )}
               </nav>
-            </SheetContent>
-          </Sheet>
+          </NavSheet>
+          </Suspense>
+          )}
         </div>
       </div>
     </header>

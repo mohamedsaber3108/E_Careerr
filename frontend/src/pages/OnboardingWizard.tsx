@@ -20,10 +20,11 @@ import {
   type WizardStep,
 } from "@/services/onboardingWizard";
 import { track } from "@/lib/track";
-import en from "@/i18n/en.json";
-import ar from "@/i18n/ar.json";
+// Named imports: the build ships only this block of each language file.
+import { onboardingWizard as enBlock } from "@/i18n/en.json";
+import { onboardingWizard as arBlock } from "@/i18n/ar.json";
 
-type Strings = typeof en.onboardingWizard;
+type Strings = typeof enBlock;
 
 const STEPS: WizardStep[] = ["cv_upload", "skills", "goals", "report"];
 const POLL_MS = 2000;
@@ -39,7 +40,7 @@ function isHttpUrl(value: string): boolean {
 
 export default function OnboardingWizard() {
   const { lang } = useTheme();
-  const t: Strings = (lang === "ar" ? ar : en).onboardingWizard;
+  const t: Strings = (lang === "ar" ? arBlock : enBlock);
   const [index, setIndex] = useState(0);
   const [state, setState] = useState<WizardState | null>(null);
   const [off, setOff] = useState(false);

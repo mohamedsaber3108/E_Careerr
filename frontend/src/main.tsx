@@ -17,7 +17,7 @@ import App from "./App.tsx";
 import "./index.css";
 // Kit motion tokens: copied unchanged from _shared/kit, do not edit.
 import "./styles/motion-tokens.css";
-import '@/i18n/i18n';
+// i18n is loaded as its own chunk from App (src/i18n/ready.ts); lazy pages wait for it.
 
 /**
  * Service-worker kill switch.
