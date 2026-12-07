@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-6">
+  <form method="get" class="flex flex-wrap items-end gap-3">
+    <label class="text-sm">{% translate "Page" %}<br>
+      <select name="page" class="border rounded-default px-2 py-1">
+        <option value="">-</option>
+        {% for p in pages %}<option value="{{ p }}" {% if p == page %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select></label>
+    <button class="border rounded-default px-3 py-2">{% translate "Show" %}</button>
+    <a class="text-primary-600 underline text-sm" href="{{ blocks_url }}">{% translate "Content blocks" %}</a>
+  </form>
+
+  {% if page %}
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="border rounded-default p-4 bg-white dark:bg-base-900">
+      <h2 class="font-semibold mb-2">English: {{ page }}</h2>
+      {% for key, text in live_en.items %}<h3 class="text-sm font-medium">{{ key }}</h3><pre dir="ltr" class="text-xs p-2 border rounded-default mb-3 overflow-x-auto">{{ text }}</pre>
+      {% empty %}<p class="text-sm">{% translate "Nothing is live on this page." %}</p>{% endfor %}
+    </div>
+    <div class="border rounded-default p-4 bg-white dark:bg-base-900">
+      <h2 class="font-semibold mb-2">العربية: {{ page }}</h2>
+      {% for key, text in live_ar.items %}<h3 class="text-sm font-medium">{{ key }}</h3><pre dir="rtl" class="text-xs p-2 border rounded-default mb-3 overflow-x-auto">{{ text }}</pre>
+      {% empty %}<p class="text-sm">{% translate "Nothing is live on this page." %}</p>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="border rounded-default p-4 bg-white dark:bg-base-900">
+    <h2 class="font-semibold mb-2">{% translate "Scheduled to go live" %}</h2>
+    <table class="w-full text-sm"><tbody>
+    {% for v in scheduled %}
+      <tr class="border-t border-base-200"><td class="p-2">{{ v.block }}</td><td class="p-2">v{{ v.number }}</td><td class="p-2">{{ v.publish_at|date:"Y-m-d H:i" }}</td></tr>
+    {% empty %}<tr><td class="p-2">{% translate "Nothing is scheduled." %}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</div>
+{% endblock %}

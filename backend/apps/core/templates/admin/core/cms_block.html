@@ -1,0 +1,78 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-6">
+  <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">
+    {% translate "Every edit is a new version. A person who is not the author reviews it, then a publisher publishes it with a two-step code. Rollback publishes a copy of an older version." %}
+    <a class="text-primary-600 underline" href="{{ list_url }}">{% translate "All blocks" %}</a>
+  </p>
+
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+    <h2 class="font-semibold mb-3">{% translate "Versions" %}</h2>
+    <div class="overflow-x-auto">
+    <table class="w-full text-sm" id="cms-versions">
+      <thead><tr>
+        <th class="p-2 text-start">{% translate "Version" %}</th><th class="p-2 text-start">{% translate "Status" %}</th>
+        <th class="p-2 text-start">{% translate "Note" %}</th><th class="p-2 text-start">{% translate "Author" %}</th>
+        <th class="p-2 text-start">{% translate "Goes live" %}</th><th class="p-2 text-start">{% translate "Actions" %}</th>
+      </tr></thead>
+      <tbody>
+      {% for v in versions %}
+        <tr class="border-t border-base-200 dark:border-base-800">
+          <td class="p-2"><a class="underline" href="?v={{ v.number }}">v{{ v.number }}</a>{% if live and live.pk == v.pk %} <strong>({% translate "live" %})</strong>{% endif %}</td>
+          <td class="p-2">{{ v.get_status_display }}{% if v.ai_generated %} <em>({% translate "AI draft" %})</em>{% endif %}</td>
+          <td class="p-2">{{ v.note }}</td>
+          <td class="p-2">{{ v.created_by.email|default:"-" }}</td>
+          <td class="p-2">{{ v.publish_at|date:"Y-m-d H:i"|default:"-" }}</td>
+          <td class="p-2">
+            <form method="post" class="flex flex-wrap items-end gap-2">
+              {% csrf_token %}
+              <input type="hidden" name="number" value="{{ v.number }}">
+              {% if v.status == "draft" %}
+                <button name="action" value="approve" class="border rounded-default px-2 py-1">{% translate "Approve" %}</button>
+              {% endif %}
+              {% if can_publish %}
+                {% if v.status != "published" %}
+                  <input type="datetime-local" name="publish_at" class="border rounded-default px-2 py-1" title="{% translate 'Schedule (optional)' %}">
+                  <button name="action" value="publish" class="border rounded-default px-2 py-1 bg-primary-600 text-white">{% translate "Publish / schedule" %}</button>
+                {% else %}
+                  <button name="action" value="rollback" class="border rounded-default px-2 py-1">{% translate "Restore this version" %}</button>
+                {% endif %}
+                {% if step_up_needed %}<input type="text" name="step_up_code" inputmode="numeric" autocomplete="one-time-code" size="8" placeholder="{% translate 'Code' %}" class="border rounded-default px-2 py-1">{% endif %}
+                <input type="text" name="reason" placeholder="{% translate 'Reason' %}" class="border rounded-default px-2 py-1">
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  {% if shown %}
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+    <h2 class="font-semibold mb-3">{% translate "Preview" %}: v{{ shown.number }} ({{ shown.get_status_display }})</h2>
+    <div class="grid gap-4 md:grid-cols-2">
+      <div><h3 class="text-sm font-medium mb-1">English</h3><pre dir="ltr" class="text-xs p-3 border rounded-default overflow-x-auto" id="preview-en">{{ shown_en }}</pre></div>
+      <div><h3 class="text-sm font-medium mb-1">العربية</h3><pre dir="rtl" class="text-xs p-3 border rounded-default overflow-x-auto" id="preview-ar">{{ shown_ar }}</pre></div>
+    </div>
+  </div>
+  {% endif %}
+
+  <form method="post" class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 space-y-3">
+    {% csrf_token %}
+    <h2 class="font-semibold">{% translate "New version (saved as a draft)" %}</h2>
+    <div class="grid gap-4 md:grid-cols-2">
+      <label class="text-sm">English (JSON)<textarea name="content_en" rows="10" dir="ltr" class="w-full border rounded-default p-2 font-mono text-xs">{{ initial_en }}</textarea></label>
+      <label class="text-sm">العربية (JSON)<textarea name="content_ar" rows="10" dir="ltr" class="w-full border rounded-default p-2 font-mono text-xs">{{ initial_ar }}</textarea></label>
+    </div>
+    <div class="flex flex-wrap items-end gap-3">
+      <label class="text-sm">{% translate "Note" %}<br><input type="text" name="note" maxlength="300" class="border rounded-default px-2 py-1"></label>
+      <label class="text-sm">{% translate "Schedule (optional)" %}<br><input type="datetime-local" name="publish_at" class="border rounded-default px-2 py-1"></label>
+      <button name="action" value="new_version" class="border rounded-default px-3 py-2 bg-primary-600 text-white">{% translate "Save draft" %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
