@@ -813,7 +813,7 @@ export default function ResumeBuilder() {
             {t("resumeBuilder.importCv")}
           </Button>
           <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
-            <SelectTrigger className="hidden md:flex w-32 h-8">
+            <SelectTrigger className="hidden md:flex w-32 h-8" aria-label="Template">
               <SelectValue placeholder={t("resumeBuilder.template")} />
             </SelectTrigger>
             <SelectContent>

@@ -396,6 +396,7 @@
     "lead": "قائد",
     "jobsFoundOne": "وظيفة واحدة",
     "jobsFoundMany": "{{count}} وظيفة",
+    "sortBy": "ترتيب حسب",
     "sortLatest": "الأحدث",
     "sortSalaryHigh": "الراتب (الأعلى)",
     "sortSalaryLow": "الراتب (الأقل)",

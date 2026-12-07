@@ -19,6 +19,7 @@ import { StateBox, word } from "./modules/common";
 import CopilotDock from "./modules/CopilotDock";
 import { ConnectionBanner, useConnection, useConsolePreferences } from "./consoleState";
 import type { ThemeChoice } from "@/services/adminPreferences";
+import { initialSidebarCollapsed } from "./sidebarState";
 
 const SIDEBAR_KEY = "admin-console-collapsed";
 
@@ -37,7 +38,7 @@ export default function AdminConsole() {
   const navigate = useNavigate();
   const { lang, toggleLang } = useTheme();
   const isAr = lang === "ar";
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [collapsed, setCollapsed] = useState(() => initialSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY), window.innerWidth));
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [term, setTerm] = useState("");
   const { choice, chooseTheme, save } = useConsolePreferences(setCollapsed);
@@ -169,7 +170,7 @@ export default function AdminConsole() {
           </div>
         </header>
         {conn.down && <ConnectionBanner isAr={isAr} checking={conn.checking} onRetry={conn.retry} />}
-        <main className="p-4 lg:p-6">
+        <main className="p-4 lg:p-6 overflow-x-auto">
           {active && Body ? (
             <Suspense fallback={<StateBox loading error={null}><></></StateBox>}>
               <Body />

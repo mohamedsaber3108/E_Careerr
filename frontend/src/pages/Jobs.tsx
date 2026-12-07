@@ -328,7 +328,7 @@ export default function Jobs() {
             </div>
           </aside>
 
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             {!hasFilters && <GroupedJobs isAr={isAr} />}
             <div className="flex items-center justify-between mb-4">
               <p className="text-body text-muted-foreground">

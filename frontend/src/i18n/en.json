@@ -396,6 +396,7 @@
     "lead": "Lead",
     "jobsFoundOne": "1 job found",
     "jobsFoundMany": "{{count}} jobs found",
+    "sortBy": "Sort by",
     "sortLatest": "Latest",
     "sortSalaryHigh": "Salary (High)",
     "sortSalaryLow": "Salary (Low)",

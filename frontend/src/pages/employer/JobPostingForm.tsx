@@ -252,6 +252,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                     {t("jobForm.employmentType")}
                   </label>
                   <select
+                    aria-label="Employment Type"
                     value={formData.employment_type}
                     onChange={(e) => setFormData({ ...formData, employment_type: e.target.value })}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
@@ -269,6 +270,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                     {t("jobForm.experienceLevel")}
                   </label>
                   <select
+                    aria-label="Experience Level"
                     value={formData.experience_level}
                     onChange={(e) => setFormData({ ...formData, experience_level: e.target.value })}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
@@ -287,6 +289,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                     {t("jobForm.workType")}
                   </label>
                   <select
+                    aria-label="Work Type"
                     value={formData.remote_type}
                     onChange={(e) => setFormData({ ...formData, remote_type: e.target.value })}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
@@ -340,6 +343,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                     {t("jobForm.currency")}
                   </label>
                   <select
+                    aria-label="Currency"
                     value={formData.salary_currency}
                     onChange={(e) => setFormData({ ...formData, salary_currency: e.target.value })}
                     className="w-full px-4 py-3 border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
@@ -453,6 +457,7 @@ const JobPostingForm: React.FC<JobPostingFormProps> = ({ jobId }) => {
                       <div>
                         <label className="block text-xs font-medium text-muted-foreground mb-1">{t("jobForm.fieldType")}</label>
                         <select
+                          aria-label="Type"
                           value={field.type}
                           onChange={(e) => {
                             const updated = [...(formData.custom_form_fields || [])];
