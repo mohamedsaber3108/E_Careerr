@@ -35,6 +35,7 @@ class SkillAdmin(ModelAdmin):
         "esco_uri",
         "onet_element_id",
     ]
+    date_hierarchy = "created_at"
     ordering = ["name"]
     list_select_related = ["parent"]
     autocomplete_fields = ["parent"]
@@ -93,6 +94,7 @@ class SkillRelationshipAdmin(ModelAdmin):
         "from_skill__name",
         "to_skill__name",
     ]
+    date_hierarchy = "created_at"
     ordering = ["from_skill__name"]
     list_select_related = ["from_skill", "to_skill"]
     autocomplete_fields = ["from_skill", "to_skill"]
@@ -143,6 +145,7 @@ class OccupationAdmin(ModelAdmin):
         "esco_uri",
         "onet_soc_code",
     ]
+    date_hierarchy = "created_at"
     ordering = ["name"]
     list_select_related = ["parent"]
     autocomplete_fields = ["parent"]
@@ -198,6 +201,7 @@ class OccupationSkillAdmin(ModelAdmin):
         "occupation__name",
         "skill__name",
     ]
+    date_hierarchy = "created_at"
     ordering = ["occupation__name", "skill__name"]
     list_select_related = ["occupation", "skill"]
     autocomplete_fields = ["occupation", "skill"]
@@ -244,6 +248,7 @@ class CareerPathAdmin(ModelAdmin):
         "from_occupation__name",
         "to_occupation__name",
     ]
+    date_hierarchy = "created_at"
     ordering = ["from_occupation__name"]
     list_select_related = ["from_occupation", "to_occupation"]
     autocomplete_fields = ["from_occupation", "to_occupation"]
@@ -271,3 +276,4 @@ class CareerPathAdmin(ModelAdmin):
             "classes": ("collapse",),
         }),
     )
+
