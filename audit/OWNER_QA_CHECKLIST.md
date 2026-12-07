@@ -40,8 +40,9 @@ changes anything. If one fails, stop and report it before the browser steps.
 | S-6 | `python manage.py direct_apply_report` | A table: total visible jobs, share with a verified direct link, by source. | Report the numbers; save them as the baseline (`audit/direct_apply_baseline.md`). |
 | S-7 | `python manage.py sample_apply_links --n 200` (optional) | `Sampled 200 public jobs ...` and a pass rate. It makes one GET to each employer page, no POST. Target: no aggregator as final host. | Report the pass rate and any aggregator line. |
 
-Not found: there is no `payments_readiness` command in batch 5, so none is listed. Payments are checked in the
-browser (section 7). Ask the Lead if you were told one exists.
+| S-8 | `python manage.py payments_readiness` (branch `ecareer/p09-payments-gating`) | First line `PAYMENTS_ENABLED is OFF`, then one line per go-live item starting `OK` or `MISSING` (names only, no values), last line `N item(s) missing`. | It exits with code 1 while payments are off, because items stay MISSING (for example the manual webhook signature test). This is expected: treat it as a report only, not a failure. Report the MISSING names. `PAYMENTS_ENABLED is ON` is not expected in batch 5: report it at once. |
+
+Payments are also checked in the browser (section 7).
 
 ## 1. Visitor (signed out)
 
@@ -110,7 +111,7 @@ Use a staff account. MFA must be on.
 | A-1 | Sign in at `/login` as staff. | A second step asks for the authenticator code; wrong code is refused; right code signs in. | P01 |
 | A-2 | Open `/admin/console`. | The console home shows tiles for the areas your role may see (for example Alerts, Issues, System health). No tile shows a red error. | P01 |
 | A-3 | Open Feature switches. Look only; do not change anything. | The list loads. `native_quick_apply` and `assisted_apply` are on; checkout/payments are off. | P01 |
-| A-4 | Open the Verification (classic) module and find the blocked domains list. | Aggregators (LinkedIn, Indeed, Wuzzuf, Bayt and others) are listed as blocked. If you cannot find the list, report where you looked. | P04 |
+| A-4 | Open the "Blocked job sites" module (id `blocklist`, Arabic label "مواقع وظائف محظورة", branch `ecareer/p03-scraping`) and find the blocked domains list. | Aggregators (LinkedIn, Indeed, Wuzzuf, Bayt and others) are listed as blocked. If you cannot find the list, report where you looked. | P04 |
 | A-5 | Open "Direct apply". Read only: do not press Save. | Shows the policy (label or hide), the match threshold (0.85), the fresh-check hours (0 means off), the last re-verification, the run table (checked, ok, Apply removed, errors, duration, why it ended) and the direct-apply health numbers. The numbers match S-2 and S-6. | P04 |
 | A-6 | Open Approvals. Look only; do not approve or reject. | Pending AI drafts are listed with their type; the count matches S-4. | P01 |
 | A-7 | Open the Audit log. | Your earlier actions from this QA appear (for example the extension connect code and exchange for your own account, the approval of the test posting) with time, who and what. No tokens or codes in the text. | P01 |
@@ -137,7 +138,12 @@ Copy this block into your message to the Lead when you finish:
 
 ```
 Batch 5 QA, date (UTC):
-Server checks S-1..S-7: pass / fail (list)
+Server checks S-1..S-8 (S-8 is report only): pass / fail (list)
 Sections 1..7: pass / fail (list step IDs that failed)
 Left as test data: test job seeker email, test company, test posting
 ```
+
+## Batch 5 server steps
+
+The deploy steps for the server are in `deploy/BATCH5_DEPLOY_STEPS.md` on branch `ecareer/p06-golive-landing`.
+Follow that file for the deploy itself. This checklist only covers the checks before and after it.
