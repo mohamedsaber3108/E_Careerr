@@ -12,6 +12,8 @@ already refunded is not refunded twice. Amount and currency are checked on a pai
 """
 from __future__ import annotations
 
+from django.db import transaction as db_transaction
+
 from . import addons, funnel, services
 from .models import FinancialAuditLog, Order, Payment
 
@@ -122,8 +124,16 @@ def _apply_refunded(event: dict, payment: Payment) -> tuple[str, str]:
     return "processed", ""
 
 
+@db_transaction.atomic
 def apply(event: dict, payment: Payment) -> tuple[str, str]:
-    """(outcome, detail). Outcome: processed, mismatch, closed or ignored."""
+    """(outcome, detail). Outcome: processed, mismatch, closed or ignored.
+
+    The payment and its order are locked first and re-read, so two deliveries for one payment (a repeated event
+    or a paid event racing a refund event) run one after the other and each sees the other's result.
+    """
+    payment = Payment.objects.select_for_update().get(pk=payment.pk)
+    Order.objects.select_for_update().get(pk=payment.order_id)
+    payment = Payment.objects.select_related("order").get(pk=payment.pk)
     status = event.get("status")
     if status in PAID:
         return _apply_paid(event, payment)

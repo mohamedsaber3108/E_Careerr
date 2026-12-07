@@ -71,6 +71,19 @@ def test_refund_event_over_the_remaining_amount_is_acknowledged_not_retried(hook
     assert WebhookEvent.objects.filter(status=WebhookEvent.Status.IGNORED).exists()
 
 
+def test_two_deliveries_holding_stale_rows_complete_the_order_once(open_payment):
+    from apps.payments import webhook_events
+    from apps.payments.models import Invoice, LedgerTransaction
+
+    first = Payment.objects.select_related("order").get(pk=open_payment.pk)
+    second = Payment.objects.select_related("order").get(pk=open_payment.pk)  # read before the first finished
+    event = {"status": "paid", "amount": open_payment.amount, "currency": "EGP"}
+    webhook_events.apply(event, first)
+    webhook_events.apply(event, second)
+    assert Invoice.objects.filter(order=open_payment.order).count() == 1
+    assert LedgerTransaction.objects.count() == 1
+
+
 def test_early_partial_refund_refunds_only_that_amount_once(hook, open_payment):
     pay = open_payment
     _send(hook, pay, "refunded", amount=3000, currency="EGP")
