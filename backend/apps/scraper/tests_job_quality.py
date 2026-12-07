@@ -91,6 +91,19 @@ def test_source_that_did_not_run_never_hides_its_jobs(company):
         assert j.quality_state == "probably_active"
 
 
+def test_stale_job_of_a_source_that_is_down_is_not_expired(company, source):
+    from apps.scraper.job_quality import expire_stale
+
+    ok = _job(company, source, 1, state="stale", age_days=40)  # source ran after the job went stale
+    down = Source.objects.create(name="Down", slug="down", url="https://down.example.com", is_active=True,
+                                 type="scraper", last_success_at=timezone.now() - timedelta(days=50))
+    blocked = _job(company, down, 2, state="stale", age_days=40)
+    assert expire_stale(100) == 1
+    ok.refresh_from_db()
+    blocked.refresh_from_db()
+    assert ok.quality_state == "expired" and blocked.quality_state == "stale" and not blocked.is_expired
+
+
 def test_reseen_stale_job_returns_to_prior_state(company, source):
     _flag("job_quality_sweep")
     j = _job(company, source, state="needs_verification")
