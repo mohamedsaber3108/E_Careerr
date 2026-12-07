@@ -306,7 +306,7 @@ export default function ResumeBuilder() {
             Import CV
           </Button>
           <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
-            <SelectTrigger className="w-32 h-8">
+            <SelectTrigger className="w-32 h-8" aria-label="Template">
               <SelectValue placeholder="Template" />
             </SelectTrigger>
             <SelectContent>

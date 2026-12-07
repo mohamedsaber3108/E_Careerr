@@ -49,6 +49,16 @@ describe("Jobs page (Arabic)", () => {
     expect(screen.getByText("التالي").parentElement?.className).toContain("flex-wrap");
   });
 
+  it("names every filter and sort dropdown, and lets the list column shrink on narrow screens", async () => {
+    mocks.fetchJobs.mockResolvedValue({ count: 0, results: [] });
+    const { container } = renderJobs();
+    await screen.findByText("لا توجد وظائف تطابق عوامل التصفية");
+    for (const name of ["نوع الموقع", "القطاع", "مستوى الخبرة", "ترتيب حسب"]) {
+      expect(screen.getAllByRole("combobox", { name }).length).toBeGreaterThan(0);
+    }
+    expect(container.querySelector("div.flex-1.min-w-0")).not.toBeNull();
+  });
+
   it("uses no physical left/right spacing classes", async () => {
     mocks.fetchJobs.mockResolvedValue({ count: 0, results: [] });
     const { container } = renderJobs();

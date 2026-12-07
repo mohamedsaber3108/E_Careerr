@@ -49,7 +49,7 @@ function FilterControls({
       <div>
         <label className="text-caption text-muted-foreground mb-1.5 block">{t.locationType}</label>
         <Select value={locationType || "all"} onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="text-body" aria-label={t.locationType}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t.allTypes}</SelectItem>
             <SelectItem value="remote">{t.remote}</SelectItem>
@@ -61,7 +61,7 @@ function FilterControls({
       <div>
         <label className="text-caption text-muted-foreground mb-1.5 block">{t.industry}</label>
         <Select value={industry || "all"} onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="text-body" aria-label={t.industry}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t.allIndustries}</SelectItem>
             <SelectItem value="technology">{t.technology}</SelectItem>
@@ -78,7 +78,7 @@ function FilterControls({
       <div>
         <label className="text-caption text-muted-foreground mb-1.5 block">{t.experience}</label>
         <Select value={experienceLevel || "all"} onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="text-body" aria-label={t.experience}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t.allLevels}</SelectItem>
             <SelectItem value="entry">{t.entry}</SelectItem>
@@ -213,7 +213,7 @@ export default function Jobs() {
           </SearchBarMotion>
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline" size="icon" className="md:hidden h-12 w-12 rounded-xl shrink-0 bg-card shadow-lg">
+              <Button variant="outline" size="icon" aria-label={t.filters} className="md:hidden h-12 w-12 rounded-xl shrink-0 bg-card shadow-lg">
                 <SlidersHorizontal className="h-4 w-4" />
               </Button>
             </SheetTrigger>
@@ -254,14 +254,14 @@ export default function Jobs() {
             </div>
           </aside>
 
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             {!hasFilters && <GroupedJobs isAr={isAr} />}
             <div className="flex items-center justify-between mb-4">
               <p className="text-body text-muted-foreground">
                 {loading ? "..." : total === 1 ? t.jobsFoundOne : fill(t.jobsFoundMany, { count: total })}
               </p>
               <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
-                <SelectTrigger className="w-auto gap-1 text-caption border-0 bg-transparent">
+                <SelectTrigger className="w-auto gap-1 text-caption border-0 bg-transparent" aria-label={t.sortBy}>
                   <ArrowUpDown className="h-3 w-3" />
                   <SelectValue />
                 </SelectTrigger>
