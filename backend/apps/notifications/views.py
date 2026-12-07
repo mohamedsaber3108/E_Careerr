@@ -59,7 +59,7 @@ def notification_preferences(request):
                 'data': NotificationPreferenceSerializer(preference).data,
             })
     except Exception as e:
-        logger.error("notification_preferences_failed", error=str(e))
+        logger.error("notification_preferences_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -107,7 +107,7 @@ def user_notifications(request):
                 'data': UserNotificationSerializer(notification).data,
             }, status=status.HTTP_201_CREATED)
     except Exception as e:
-        logger.error("user_notifications_failed", error=str(e))
+        logger.error("user_notifications_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -122,7 +122,7 @@ def user_notification_detail(request, notification_id):
     """
     try:
         notification = UserNotification.objects.get(
-            id=notification_id,
+            uuid=notification_id,
             user=request.user
         )
         
@@ -158,7 +158,7 @@ def user_notification_detail(request, notification_id):
             'error': 'Notification not found',
         }, status=status.HTTP_404_NOT_FOUND)
     except Exception as e:
-        logger.error("user_notification_detail_failed", error=str(e))
+        logger.error("user_notification_detail_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -191,7 +191,7 @@ def bulk_update_notifications(request):
             'message': f'Updated {updated} notifications',
         })
     except Exception as e:
-        logger.error("bulk_update_notifications_failed", error=str(e))
+        logger.error("bulk_update_notifications_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -218,7 +218,7 @@ def mark_all_as_read(request):
             'message': f'Marked {updated} notifications as read',
         })
     except Exception as e:
-        logger.error("mark_all_as_read_failed", error=str(e))
+        logger.error("mark_all_as_read_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -255,7 +255,7 @@ def get_notification_summary(request):
             },
         })
     except Exception as e:
-        logger.error("get_notification_summary_failed", error=str(e))
+        logger.error("get_notification_summary_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -275,7 +275,7 @@ def get_notification_batches(request):
             'data': NotificationBatchSerializer(batches, many=True).data,
         })
     except Exception as e:
-        logger.error("get_notification_batches_failed", error=str(e))
+        logger.error("get_notification_batches_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -325,7 +325,7 @@ def update_digest_settings(request):
             'data': NotificationPreferenceSerializer(preference).data,
         })
     except Exception as e:
-        logger.error("update_digest_settings_failed", error=str(e))
+        logger.error("update_digest_settings_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -348,7 +348,7 @@ class NotificationPreferenceViewSet(APIView):
                 'data': NotificationPreferenceSerializer(preference).data,
             })
         except Exception as e:
-            logger.error("get_preferences_failed", error=str(e))
+            logger.error("get_preferences_failed: %s", e)
             return Response({
                 'success': False,
                 'error': str(e),
@@ -371,7 +371,7 @@ class NotificationPreferenceViewSet(APIView):
                 'data': NotificationPreferenceSerializer(preference).data,
             })
         except Exception as e:
-            logger.error("update_preferences_failed", error=str(e))
+            logger.error("update_preferences_failed: %s", e)
             return Response({
                 'success': False,
                 'error': str(e),
@@ -394,7 +394,7 @@ class UserNotificationViewSet(APIView):
                 'data': UserNotificationSerializer(notifications, many=True).data,
             })
         except Exception as e:
-            logger.error("get_notifications_failed", error=str(e))
+            logger.error("get_notifications_failed: %s", e)
             return Response({
                 'success': False,
                 'error': str(e),
