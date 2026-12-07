@@ -57,6 +57,32 @@ def test_no_alert_before_the_third_failure_then_one_open_alert_per_check():
 
 
 @override_settings(**SYN, MONITORING_ERROR_RATE_THRESHOLD=0)
+def test_a_failing_check_notifies_once_on_entering_the_state_and_adds_no_incident_lines():
+    with mock.patch.object(synthetic.logger, "warning") as warn:
+        _run(500, 3)
+        first = warn.call_count
+        lines = Incident.objects.first().entries.count()
+        _run(500, 4)
+    assert first == 3 and warn.call_count == 3  # three checks notified once each, nothing on the repeats
+    assert Incident.objects.first().entries.count() == lines
+
+
+def test_sweep_keeps_an_incident_open_for_an_alert_key_longer_than_200():
+    from apps.monitoring.incidents import sweep_critical_alerts
+
+    key = "k" * 260
+    AdminNotification.objects.create(category="health", severity="critical", title="t", body="b",
+                                     dedupe_key=key, last_seen=timezone.now())
+    sweep_critical_alerts()
+    inc = Incident.objects.get()
+    sweep_critical_alerts()
+    sweep_critical_alerts()
+    inc.refresh_from_db()
+    assert inc.status == "open" and Incident.objects.count() == 1
+    assert not inc.entries.filter(kind="status").exists()  # never auto-resolved and reopened
+
+
+@override_settings(**SYN, MONITORING_ERROR_RATE_THRESHOLD=0)
 def test_a_pass_in_between_resets_the_run():
     _run(500, 2)
     _run(200)
@@ -168,13 +194,14 @@ def test_the_beat_task_writes_the_heartbeat_and_is_scheduled_every_minute():
     entry = app.conf.beat_schedule["monitoring-beat-heartbeat"]
     assert entry["task"] == "apps.monitoring.tasks.beat_heartbeat"
     assert entry["schedule"].minute == set(range(60))
+    assert entry["options"] == {"expires": 60}  # no pile-up in the queue while workers are down
 
 
 def test_health_row_and_system_health_api_show_the_beat():
     assert health_extra.check_beat()["status"] == "warning"
     heartbeat.beat(now=timezone.now().timestamp() - 600)
     row = health_extra.check_beat()
-    assert row["status"] == "error" and "silent" in row["message"]
+    assert row["status"] == "error" and "silent" in row["message"] and "scheduler or worker" in row["message"].lower()
     heartbeat.beat()
     assert health_extra.check_beat()["status"] == "healthy"
     admin = get_user_model().objects.create_user(email="beat-admin@example.test", password=None, role="admin")

@@ -19,17 +19,26 @@ DEFAULT_CHECK_PATHS = ['/health/', '/api/v1/jobs/?page_size=1', '/']
 def notify_ops(summary: str) -> None:
     """Ops notification hook: logs and raises one deduped admin alert (category
     "health"). Callers only call it on a state change, so this does not spam."""
-    logger.warning("OPS NOTIFY: %s", summary)
     from apps.core.admin_notifications import raise_notification
 
     # The first words name the check and its state; the same state of the same check dedupes.
-    raise_notification(
+    row = raise_notification(
         category="health", severity="high" if "FAILED" in summary or "only" in summary else "info",
         title=summary[:200], body=summary,
         dedupe_key=("synthetic:direct_link_sample" if summary.startswith("Direct-link sample")
                     else "synthetic:" + hashlib.sha1(summary.split(" got ")[0].encode()).hexdigest()[:24]),
         entity_ref="synthetic",
     )
+    _announce(row, summary)
+
+
+def _announce(row, text: str) -> None:
+    """Notify once, when the alert enters its state (a new row, count 1). While it stays in that state the
+    deduped row only counts up; the repeats are logged at debug level."""
+    if row is None or row.count <= 1:
+        logger.warning("OPS NOTIFY: %s", text)
+    else:
+        logger.debug("OPS NOTIFY (repeat %s): %s", row.count, text)
 
 
 def check_alert_key(name: str, url: str) -> str:
@@ -54,9 +63,9 @@ def clear_alert(name: str, url: str) -> int:
 def raise_check_alert(dedupe_key: str, text: str, severity: str = "high") -> None:
     from apps.core.admin_notifications import raise_notification
 
-    logger.warning("OPS NOTIFY: %s", text)
-    raise_notification(category="health", severity=severity, title=text[:200], body=text, dedupe_key=dedupe_key,
-                       entity_ref="synthetic")
+    row = raise_notification(category="health", severity=severity, title=text[:200], body=text,
+                             dedupe_key=dedupe_key, entity_ref="synthetic")
+    _announce(row, text)
 
 
 def own_hosts() -> set:

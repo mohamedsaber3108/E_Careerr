@@ -108,7 +108,8 @@ def check_beat(now=None) -> dict:
         return {"name": "Celery beat", "status": "warning", "message": "No scheduler heartbeat seen yet."}
     if r["status"] == "stale":
         return {"name": "Celery beat", "status": "error",
-                "message": f"Scheduler silent for {r['age_seconds']} s (limit {r['limit_seconds']} s)."}
+                "message": f"Scheduler or worker silent for {r['age_seconds']} s (limit {r['limit_seconds']} s). "
+                           "The beat message goes through a worker, so either one may be down."}
     return {"name": "Celery beat", "status": "healthy", "message": f"Last beat {r['age_seconds']} s ago"}
 
 

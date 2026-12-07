@@ -95,7 +95,9 @@ def run_synthetic_checks():
             synthetic.notify_ops(
                 f"Synthetic check FAILED: {name} ({url}) got {status}, "
                 f"expected {check['expected_status']}. {error}".strip())
-            incidents.auto_open_from_check(name, url, status, check['expected_status'], error or '')
+            # One incident per check: while it is open the failing runs add no further timeline lines.
+            if not incidents.is_open(f"synthetic:{name}"):
+                incidents.auto_open_from_check(name, url, status, check['expected_status'], error or '')
     check_error_rate()
     return summary
 
