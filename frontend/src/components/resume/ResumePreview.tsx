@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { forwardRef } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import { formatDate as fmtDate } from "@/lib/format";
 
 interface Experience {
@@ -50,28 +50,60 @@ interface ResumeData {
   languages: string[];
 }
 
+export type ResumeLang = "en" | "ar";
+
 interface ResumePreviewProps {
   data: ResumeData;
   template?: string;
+  /** Language of the CV itself (section headings, "Present", date format). Defaults to the language the CV is written in. */
+  resumeLang?: ResumeLang;
+}
+
+const ARABIC_LETTER = /[\u0600-\u06FF]/;
+
+/**
+ * The language a CV is written in: Arabic when its free text has Arabic letters, English when it has text without
+ * any, and the page language when it is still empty. The preview is also what the user exports, so its headings
+ * must follow the CV and not the language of the app around it.
+ */
+export function detectResumeLang(data: ResumeData, uiLang: string): ResumeLang {
+  const text = [
+    data.personal_info.full_name, data.summary,
+    ...data.experience.flatMap((e) => [e.title, e.company, e.description]),
+    ...data.education.flatMap((e) => [e.degree, e.school, e.field ?? ""]),
+    ...data.skills, ...data.projects.flatMap((p) => [p.name, p.description]),
+  ].filter(Boolean).join(" ");
+  if (ARABIC_LETTER.test(text)) return "ar";
+  if (text.trim()) return "en";
+  return uiLang.toLowerCase().startsWith("ar") ? "ar" : "en";
 }
 
 const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
-  ({ data, template = 'modern' }, ref) => {
-  const { t } = useTranslation();
+  ({ data, template = 'modern', resumeLang }, ref) => {
+    const { t: tUi, i18n } = useTranslation();
     const { personal_info, summary, experience, education, skills, projects, certifications, languages } = data;
+    const lang = resumeLang ?? detectResumeLang(data, i18n.language ?? "en");
+    const [, setLoaded] = useState(0);
+    // The HTTP backend only loads the page language (and English). Fetch the CV language when it differs.
+    useEffect(() => {
+      if (!i18n.hasResourceBundle?.(lang, "translation")) {
+        void i18n.loadLanguages?.(lang)?.then(() => setLoaded((n) => n + 1));
+      }
+    }, [lang, i18n]);
+    const t = i18n.getFixedT?.(lang) ?? tUi;
 
     const formatDate = (date: string, current: boolean) => {
       if (current) return t("resumePreview3.present");
       if (!date) return '';
       const d = new Date(date);
-      return fmtDate(d, undefined, { month: 'short', year: 'numeric' });
+      return fmtDate(d, lang, { month: 'short', year: 'numeric' });  // en-US for an English CV
     };
 
     const hasContent = summary || experience.length > 0 || education.length > 0 ||
                        skills.length > 0 || projects.length > 0 || certifications.length > 0;
 
     return (
-      <div ref={ref} className="resume-preview bg-white text-foreground p-8 min-h-[1056px] w-full max-w-[816px] mx-auto shadow-sm text-[11px] leading-relaxed font-[system-ui]">
+      <div ref={ref} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className="resume-preview bg-white text-foreground p-8 min-h-[1056px] w-full max-w-[816px] mx-auto shadow-sm text-[11px] leading-relaxed font-[system-ui]">
         {/* Header */}
         <div className={`mb-4 pb-3 border-b-2 ${template === 'creative' ? 'border-primary-hover' : template === 'minimalist' ? 'border-input' : 'border-primary'}`}>
           <h1 className={`text-2xl font-bold ${template === 'creative' ? 'text-primary-hover' : 'text-foreground'}`}>
