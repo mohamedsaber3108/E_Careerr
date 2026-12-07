@@ -6,7 +6,8 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
-import { RequireAdmin, RequireCandidate, RequireEmployer } from "@/components/RequireRole";
+import { RequireCandidate, RequireEmployer } from "@/components/RequireRole";
+import DjangoAdminRedirect from "@/components/DjangoAdminRedirect";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RouteSkeleton } from "@/components/RouteSkeletons";
@@ -37,8 +38,6 @@ const CompanyProfile = lazy(() => import("./pages/CompanyProfile"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
 const TalentScore = lazy(() => import("./pages/TalentScore"));
-const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
-const AdminConsole = lazy(() => import("./pages/admin/AdminConsole"));
 const About = lazy(() => import("./pages/About"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Alerts = lazy(() => import("./pages/Alerts"));
@@ -53,7 +52,6 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Applications = lazy(() => import("./pages/Applications"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CoverLetters = lazy(() => import("./pages/CoverLetters"));
-const IntelligenceDashboard = lazy(() => import("./pages/IntelligenceDashboard"));
 const EmployerDashboard = lazy(() => import("./pages/employer/EmployerDashboard"));
 const EmployerRegister = lazy(() => import("./pages/employer/EmployerRegister"));
 const JobPostingForm = lazy(() => import("./pages/employer/JobPostingForm"));
@@ -79,11 +77,9 @@ const Billing = lazy(() => import("./pages/Billing"));
 const Referrals = lazy(() => import("./pages/Referrals"));
 const ForYou = lazy(() => import("./pages/ForYou"));
 const OnboardingWizard = lazy(() => import("./pages/OnboardingWizard"));
-const AdminFinance = lazy(() => import("./pages/AdminFinance"));
 const LegalCenter = lazy(() => import("./pages/legal/LegalCenter"));
 const PolicyPage = lazy(() => import("./pages/legal/PolicyPage"));
 const PrivacyCenter = lazy(() => import("./pages/PrivacyCenter"));
-const AdminLegal = lazy(() => import("./pages/AdminLegal"));
 // Dev/QA-only: Rasheed 3D asset validation overlay (?rasheedCheck=1).
 const RasheedGlbCheck = lazy(() =>
   import("@/components/rashid/RasheedGlbCheck").then((m) => ({ default: m.RasheedGlbCheck })),
@@ -152,12 +148,8 @@ export function AnimatedRoutes() {
         <Route path="/app/billing" element={<RequireAuth><Billing /></RequireAuth>} />
         <Route path="/app/referrals" element={<RequireAuth><Referrals /></RequireAuth>} />
         <Route path="/app/applications" element={<RequireAuth><Applications /></RequireAuth>} />
-        <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
-        {/* Staff console (spec 01). Any signed-in user may open it: the backend answers 403 unless they hold a staff role. */}
-        <Route path="/admin/console/:module?" element={<RequireAuth><AdminConsole /></RequireAuth>} />
-        <Route path="/admin/intelligence" element={<RequireAdmin><IntelligenceDashboard /></RequireAdmin>} />
-        <Route path="/admin/finance" element={<RequireAdmin><AdminFinance /></RequireAdmin>} />
-        <Route path="/admin/legal" element={<RequireAdmin><AdminLegal /></RequireAdmin>} />
+        {/* Owner order: the Django admin at /admin/ is the only admin. Every old SPA admin path leaves for it with a full page load. */}
+        <Route path="/admin/*" element={<DjangoAdminRedirect />} />
         <Route path="/app/privacy-center" element={<RequireAuth><PrivacyCenter /></RequireAuth>} />
         <Route path="/api-docs" element={<RequireAuth><ApiDocs /></RequireAuth>} />
         
