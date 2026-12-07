@@ -25,6 +25,18 @@ except Exception as _exc:
         "and put it in the server environment (never in git)."
     ) from _exc
 
+# ── Client address for request limits ────────────────────────────────────────
+# The number of reverse proxies in front of Django must be stated, not guessed: nginx alone is 1, Cloudflare
+# plus nginx is 2, none is 0. A wrong number puts many users in one limit bucket (too high a count of hops
+# trusts a caller-supplied address, too low a count uses the proxy's own address).
+_num_proxies = config("NUM_PROXIES", default="")
+if str(_num_proxies).strip() not in {"0", "1", "2", "3"}:
+    raise ImproperlyConfigured(
+        "NUM_PROXIES must be set in the server environment to the number of reverse proxies in front of Django "
+        "(0, 1, 2 or 3): 1 behind nginx alone, 2 behind Cloudflare plus nginx. Production will not start without it."
+    )
+REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies)  # noqa: F405
+
 # ── Database ─────────────────────────────────────────────────────────────────
 DATABASES = {
     "default": dj_database_url.parse(
