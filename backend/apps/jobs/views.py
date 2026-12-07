@@ -983,12 +983,12 @@ from django.shortcuts import get_object_or_404
 @api_view(['GET'])
 def match_explanation(request, job_id):
     """Explain why this job matches the user (F4)"""
-    job = get_object_or_404(Job, id=job_id)
+    job = get_object_or_404(Job, uuid=job_id)
     user = request.user
     
     # Simple scoring
-    user_skills = set([s.skill.name for s in user.career_profile.career_user_skills.all()[:20]]) if hasattr(user, 'career_profile') else set()
-    job_skills = set([js.skill.name for js in job.job_skills.all()[:20]])
+    user_skills = {s.skill.name for s in user.career_userskills.select_related('skill')[:20]}
+    job_skills = {js.skill.name for js in job.skills.select_related('skill')[:20]}
     
     matched = user_skills & job_skills
     missing = job_skills - user_skills
