@@ -20,7 +20,7 @@ from rest_framework.views import APIView
 from apps.career.scoring_engine import ScoringEngine
 from apps.career.models import TalentScore, CareerProfile, CareerUserSkill, CareerLearning, InterviewSession, CareerBrain
 from apps.jobs.models import Job
-from apps.payments.entitlements import RequiresFeatures, RequiresMinLevel
+from apps.payments.entitlements import RequiresFeature, RequiresFeatures, RequiresMinLevel
 from apps.career.serializers import (
     TalentScoreSerializer,
     ScoreBreakdownSerializer,
@@ -542,7 +542,7 @@ def get_skill_gap_analysis(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("ats_score")])
+@permission_classes([IsAuthenticated, FeatureEnabled("ats_score"), RequiresFeature("ats_score", cost=1)])
 def ats_score(request):
     """Score CV text for ATS compatibility."""
     cv_text = request.data.get('cv_text', '')

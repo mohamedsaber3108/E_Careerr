@@ -73,8 +73,9 @@ def test_a_dated_price_waits_for_the_date_and_the_old_price_applies_until_then(w
     assert price_schedule.activate_due(now=when - timedelta(minutes=1)) == 0
     assert PlanPrice.objects.get(pk=price.pk).is_active is False
     # on the date it goes live, once
-    assert price_schedule.activate_due(now=when + timedelta(minutes=1)) == 1
-    assert price_schedule.activate_due(now=when + timedelta(minutes=2)) == 0
+    PlanPrice.objects.filter(pk=price.pk).update(valid_from=timezone.now() - timedelta(minutes=1))  # the date arrives
+    assert price_schedule.activate_due() == 1
+    assert price_schedule.activate_due() == 0
     price.refresh_from_db()
     world["old"].refresh_from_db()
     assert price.is_active and not world["old"].is_active and world["old"].valid_to is not None
@@ -152,3 +153,52 @@ def test_the_task_is_scheduled_and_registered():
     entry = {v["task"]: v for v in app.conf.beat_schedule.values()}["apps.payments.price_schedule.activate_due_prices"]
     assert entry["schedule"].minute == set(range(0, 60, 5))
     assert price_schedule.activate_due_prices() == 0
+
+
+# ---- two beat runs at once
+
+def test_an_overlapping_run_does_nothing_and_the_lock_is_released(world, monkeypatch):
+    when = timezone.now() + timedelta(days=1)
+    r = _propose(world, when)
+    approvals.decide(approval_id=r.json()["data"]["approval_id"], approver=world["second"], approve=True)
+    price = PlanPrice.objects.get(uuid=r.json()["data"]["price"]["uuid"])
+    PlanPrice.objects.filter(pk=price.pk).update(valid_from=timezone.now() - timedelta(minutes=1))  # due now
+
+    inner = []
+    real = price_schedule.activate_due
+
+    def during_the_first_run(now=None):
+        inner.append(price_schedule.activate_due_prices())  # a second beat run starts while the first is working
+        return real(now)
+
+    monkeypatch.setattr(price_schedule, "activate_due", during_the_first_run)
+    assert price_schedule.activate_due_prices() == 1  # the first run did the work
+    assert inner == [0]  # the overlapping run skipped
+    assert PlanPrice.objects.get(pk=price.pk).is_active
+    assert cache.get(price_schedule.LOCK_KEY) is None  # released
+    assert AuditEvent.objects.filter(action="pricing.price.activate_scheduled").count() == 1
+
+
+def test_the_lock_is_released_when_a_run_fails_and_never_taken_from_someone_else(monkeypatch):
+    def boom(now=None):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(price_schedule, "activate_due", boom)
+    with pytest.raises(RuntimeError):
+        price_schedule.activate_due_prices()
+    assert cache.get(price_schedule.LOCK_KEY) is None  # the next beat can run
+    # a lock that expired and was taken by another run is left alone
+    def other_run_takes_over(now=None):
+        cache.set(price_schedule.LOCK_KEY, "someone-else", 60)
+        return 0
+
+    monkeypatch.setattr(price_schedule, "activate_due", other_run_takes_over)
+    price_schedule.activate_due_prices()
+    assert cache.get(price_schedule.LOCK_KEY) == "someone-else"
+
+
+def test_a_held_lock_with_a_ttl_blocks_a_run_until_it_expires(world):
+    assert cache.add(price_schedule.LOCK_KEY, "other", price_schedule.LOCK_TTL)
+    assert price_schedule.activate_due_prices() == 0
+    assert cache.get(price_schedule.LOCK_KEY) == "other"
+    assert 0 < price_schedule.LOCK_TTL <= 600

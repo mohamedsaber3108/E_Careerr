@@ -13,7 +13,11 @@ An existing subscription keeps its own price until it renews. Activation never r
 """
 from __future__ import annotations
 
+import logging
+import uuid
+
 from celery import shared_task
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -21,6 +25,16 @@ from apps.core.audit import record
 from apps.core.task_locks import single_instance
 
 from .models import Package, PlanPrice, Subscription
+
+log = logging.getLogger(__name__)
+
+
+def live_prices(prices, now=None):
+    """Only approved and currently effective versions: switched on, started, not ended. A scheduled price is not."""
+    from django.db.models import Q
+
+    now = now or timezone.now()
+    return prices.filter(is_active=True, valid_from__lte=now).filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
 
 
 def activate_price(price_id: int, now=None) -> dict:
@@ -33,6 +47,9 @@ def activate_price(price_id: int, now=None) -> dict:
     price.save()
     if price.package_id:  # the SKU checkout sells
         Package.objects.filter(pk=price.package_id).update(price_amount=price.amount)
+    from . import catalogue_cache
+
+    catalogue_cache.invalidate()  # the queryset updates above send no signal
     return {"price": price.pk, "plan": price.plan.slug, "interval": price.interval, "amount": price.amount}
 
 
@@ -43,6 +60,9 @@ def approve_price(price_id: int, now=None) -> dict:
     if price.valid_from > now:
         price.approved_at = now
         price.save(update_fields=["approved_at", "updated_at"])
+        from . import catalogue_cache
+
+        catalogue_cache.invalidate()
         return {"price": price.pk, "scheduled_for": price.valid_from.isoformat()}
     price.approved_at = now
     price.save(update_fields=["approved_at", "updated_at"])
@@ -83,7 +103,25 @@ def renewal_price(subscription: Subscription) -> PlanPrice | None:
     return own if latest.grandfather_existing else latest
 
 
+LOCK_KEY = "lock:payments:activate_due_prices"
+LOCK_TTL = 300  # seconds: longer than a run, short enough that a dead worker does not block the next beat
+
+
 @shared_task(name="apps.payments.price_schedule.activate_due_prices")
 @single_instance("payments.activate_due_prices", ttl=300)
 def activate_due_prices() -> int:
-    return activate_due()
+    """Beat runs this every 5 minutes. A second run that starts while the first is still going does nothing.
+
+    Lock: `cache.add` with a TTL (atomic on Redis and locmem). `apps.core.task_locks.single_instance` does not exist
+    on this branch; swap this block for it at integration. The work itself is idempotent, so a lock that expired
+    early costs nothing but a repeat pass.
+    """
+    token = uuid.uuid4().hex
+    if not cache.add(LOCK_KEY, token, LOCK_TTL):
+        log.info("activate_due_prices skipped: another run holds the lock")
+        return 0
+    try:
+        return activate_due()
+    finally:
+        if cache.get(LOCK_KEY) == token:  # never release a lock that expired and was taken by someone else
+            cache.delete(LOCK_KEY)

@@ -47,7 +47,7 @@ export function StudentVerificationForm() {
       <p className="mb-4 text-body text-muted-foreground">{t("studentVerification.help")}</p>
       {v?.status === "rejected" && (
         <p role="status" className="mb-3 text-body text-destructive">
-          {t("studentVerification.rejected")}{v.note ? ` ${v.note}` : ""}
+          {t("studentVerification.rejected")}
         </p>
       )}
       <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={(e) => { e.preventDefault(); if (ready) send.mutate(); }}>

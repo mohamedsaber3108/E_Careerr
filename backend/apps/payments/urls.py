@@ -55,6 +55,8 @@ urlpatterns = [
     path("admin/pricing/plans/", admin_pricing.PlanListCreateView.as_view(), name="pricing-plans"),
     path("admin/pricing/plans/<uuid:uuid>/", admin_pricing.PlanDetailView.as_view(), name="pricing-plan"),
     path("admin/pricing/plans/<uuid:uuid>/matrix/", admin_pricing.PlanMatrixView.as_view(), name="pricing-matrix"),
+    path("admin/pricing/plans/<uuid:uuid>/approve-suggested/", admin_pricing.PlanApproveSuggestedView.as_view(),
+         name="pricing-approve-suggested"),
     path("admin/pricing/plans/<uuid:uuid>/prices/", admin_pricing.PlanPriceView.as_view(), name="pricing-prices"),
     path("admin/pricing/grants/", admin_pricing.GrantListCreateView.as_view(), name="pricing-grants"),
     path("admin/pricing/grants/<uuid:uuid>/", admin_pricing.GrantRevokeView.as_view(), name="pricing-grant"),

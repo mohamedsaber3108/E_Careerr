@@ -25,8 +25,8 @@ from apps.core import approvals, rbac
 from apps.core.models import FeatureFlag
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
-from . import catalogue_switches, entitlements as ent, price_schedule
-from .catalogue_suggested import ADMIN_SOURCE
+from . import catalogue_cache, catalogue_switches, entitlements as ent, price_schedule
+from .catalogue_suggested import ADMIN_SOURCE, SUGGESTED_SOURCE
 from .models import (Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
 PERM = "pricing.manage"
@@ -309,6 +309,39 @@ class PlanDetailView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok(after | {"uuid": str(plan.uuid), "slug": plan.slug})
+
+
+class PlanApproveSuggestedView(APIView):
+    """POST {reason}: the owner accepts the suggested values on this plan as they are. Changes no value."""
+
+    def get_permissions(self):
+        return _perms(self.request)
+
+    def post(self, request, uuid):
+        body = _body(request)
+        try:
+            reason = _reason(body)
+            with transaction.atomic():
+                plan = Plan.objects.select_for_update().filter(uuid=uuid).first()
+                if plan is None:
+                    return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+                cells = plan.plan_features.filter(source=SUGGESTED_SOURCE)
+                keys = sorted(cells.values_list("feature__key", flat=True))
+                if not keys:
+                    return _fail("There are no suggested values on this plan.", "nothing_to_approve",
+                                 status.HTTP_409_CONFLICT)
+                cells.update(source=ADMIN_SOURCE)
+                catalogue_cache.invalidate()  # a queryset update sends no signal
+                plan.admin_edited = True
+                plan.save(update_fields=["admin_edited", "updated_at"])
+                _audited(request=request, action="pricing.matrix.approve_suggested", target=f"plan:{plan.slug}",
+                         result="allowed", status_code=200, reason=reason, before={"source": SUGGESTED_SOURCE},
+                         after={"source": ADMIN_SOURCE, "features": keys})
+        except _Bad as e:
+            return _bad(e)
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok({"plan": plan.slug, "approved": len(keys), "features": keys})
 
 
 class PlanMatrixView(APIView):

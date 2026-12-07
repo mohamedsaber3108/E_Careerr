@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 
 /** Spec 07 R4: the signed-in customer's student verification. Works only while the `promotions` switch is on. */
 export interface MyStudentVerification {
-  verification: { status: "pending" | "approved" | "rejected"; institution: string; expires_at: string | null; note: string; has_evidence: boolean; created_at: string } | null;
+  verification: { status: "pending" | "approved" | "rejected"; institution: string; expires_at: string | null; has_evidence: boolean; created_at: string } | null;
   verified: boolean;
 }
 

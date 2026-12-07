@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
-  createPricingGrant, createPricingPlan, getPricingSettings, listPricingFeatures, listPricingGrants,
+  approveSuggestedValues, createPricingGrant, createPricingPlan, getPricingSettings, listPricingFeatures, listPricingGrants,
   listPricingPlans, patchPricingPlan, proposePrice, revokePricingGrant, saveMatrix, savePricingSetting,
   type CellValue, type PricingFeature, type PricingPlan,
 } from "@/services/adminPricing";
@@ -101,6 +101,8 @@ function PlanEditor({ plan, features, onDone }: { plan: PricingPlan; features: P
   const [draft, setDraft] = useState<Record<string, CellValue>>({});
   const [saving, setSaving] = useState(false);
   const [toggle, setToggle] = useState<null | { field: "is_public" | "is_active"; value: boolean }>(null);
+  const [approving, setApproving] = useState(false);
+  const suggested = Object.values(plan.feature_sources ?? {}).filter((v) => v === "suggested_pending_owner_approval").length;
   const rows = features.filter((f) => f.is_active && (f.audience === "both" || f.audience === plan.audience));
   const changed = Object.keys(draft);
   return (
@@ -125,7 +127,17 @@ function PlanEditor({ plan, features, onDone }: { plan: PricingPlan; features: P
       <Button size="sm" disabled={changed.length === 0} onClick={() => setSaving(true)}>
         {isAr ? `حفظ ${changed.length} تغيير` : `Save ${changed.length} change(s)`}
       </Button>
+      {suggested > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed p-3 text-sm">
+          <span>{isAr ? `${suggested} قيمة مقترحة بانتظار موافقة المالك.` : `${suggested} suggested value(s) waiting for owner approval.`}</span>
+          <Button size="sm" variant="outline" onClick={() => setApproving(true)}>{isAr ? "اعتماد القيم المقترحة" : "Approve suggested values"}</Button>
+        </div>
+      )}
       <PricesBox plan={plan} onDone={onDone} />
+      <ReasonDialog open={approving} title={isAr ? "اعتماد القيم المقترحة" : "Approve suggested values"} confirmLabel={isAr ? "اعتماد" : "Approve"}
+        effect={isAr ? "تُعتمد القيم كما هي دون تغيير. لا يتأثر المستخدمون حتى يُفعَّل تطبيق الحدود." : "The values are accepted as they are. Users are not affected until plan limits are switched on."}
+        onClose={() => setApproving(false)}
+        onConfirm={async (reason) => { await approveSuggestedValues(plan.uuid, reason); onDone(); }} />
       <ReasonDialog open={saving} title={isAr ? "حفظ مصفوفة الميزات" : "Save feature matrix"} confirmLabel={isAr ? "حفظ" : "Save"}
         onClose={() => setSaving(false)}
         onConfirm={async (reason) => { await saveMatrix(plan.uuid, draft, reason); setDraft({}); onDone(); }} />

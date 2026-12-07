@@ -9,13 +9,14 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 
 from apps.jobs.models import Job
+from apps.payments import entitlements as ent
 from apps.payments.entitlements import RequiresFeatures
 from .models import CoverLetter
 from .cover_letter_service import cover_letter_service
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("cover_letters"), RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor"))])
+@permission_classes([IsAuthenticated, FeatureEnabled("cover_letters"), RequiresFeatures(("cover_letters", 0), ("ai_credits", 0, "cv_tailor"))])
 def generate_cover_letter(request, job_id):
     """
     Generate a cover letter for a specific job.
@@ -50,12 +51,15 @@ def generate_cover_letter(request, job_id):
             'message': 'Existing cover letter returned. Set "regenerate": true to create a new version.'
         })
 
-    # Generate new cover letter
+    # Generate new cover letter. The permission only checked the allowance; one unit of `cover_letters` is taken
+    # here, after the letter exists (returning an existing letter above costs nothing). ai_credits are charged by
+    # the AI gateway after the provider call, so they are not counted again here.
     result = cover_letter_service.generate_cover_letter(
         user=request.user,
         job=job,
         tone=tone
     )
+    ent.consume_user(request.user, "cover_letters")
 
     # Determine version number
     version = (existing.version + 1) if existing else 1

@@ -377,7 +377,9 @@ class WrappedGoalListCreateView(APIView):
             data=request.data, context={"user": request.user}
         )
         serializer.is_valid(raise_exception=True)
-        goal = serializer.save()
+        from apps.payments import entitlements as ent
+        with ent.standing_cap(request.user, "career_goals", lambda: CareerGoal.objects.filter(user=request.user).count()):
+            goal = serializer.save()
         # Handle milestones passed at creation time
         milestones = request.data.get("milestones")
         if milestones and isinstance(milestones, list):
