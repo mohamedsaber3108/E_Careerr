@@ -1,0 +1,22 @@
+{% load i18n %}
+<section class="u360-card" id="{{ s.id }}">
+  <h2>{{ s.title }}</h2>
+  {% if s.note %}<p class="u360-empty">{{ s.note }}</p>{% endif %}
+  {% if s.facts %}
+    <dl class="u360-grid u360-kv">
+      {% for label, value in s.facts %}<div><dt>{{ label }}</dt><dd>{{ value|default:"-" }}</dd></div>{% endfor %}
+    </dl>
+  {% endif %}
+  {% if s.rows %}
+    <div class="u360-scroll">
+      <table class="u360-table">
+        {% if s.headers %}<thead><tr>{% for h in s.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>{% endif %}
+        <tbody>
+          {% for row in s.rows %}<tr>{% for cell in row %}<td>{{ cell|default:"-" }}</td>{% endfor %}</tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif not s.facts %}
+    <p class="u360-empty">{{ s.empty|default:_("Nothing to show yet.") }}</p>
+  {% endif %}
+</section>

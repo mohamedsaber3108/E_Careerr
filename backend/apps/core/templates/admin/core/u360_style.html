@@ -1,0 +1,32 @@
+<style>
+  .u360 { --u360-teal: #0A3836; --u360-emerald: #2DBE92; --u360-paper: #F8F6F1; font-family: Inter, Cairo, system-ui, sans-serif; }
+  .u360-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; margin-block-end: 1.25rem; }
+  .u360-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-end: 1.25rem; }
+  .u360-nav a { padding-block: .25rem; padding-inline: .75rem; border-radius: 9999px; font-size: .8125rem; border: 1px solid rgba(127,127,127,.35); text-decoration: none; color: inherit; }
+  .u360-nav a:hover { background: var(--u360-emerald); color: #fff; border-color: var(--u360-emerald); }
+  .u360-card { border: 1px solid rgba(127,127,127,.25); border-radius: .5rem; padding: 1.25rem; margin-block-end: 1.25rem; background: rgba(127,127,127,.04); }
+  .u360-card > h2 { font-size: 1rem; font-weight: 600; margin: 0 0 .75rem 0; color: var(--u360-teal); }
+  .dark .u360-card > h2 { color: var(--u360-emerald); }
+  .u360-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+  .u360-kv dt { font-size: .75rem; opacity: .7; }
+  .u360-kv dd { margin: 0 0 .5rem 0; font-weight: 500; word-break: break-word; }
+  .u360-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+  .u360-table th { text-align: start; padding: .4rem .6rem; border-block-end: 1px solid rgba(127,127,127,.35); white-space: nowrap; }
+  .u360-table td { padding: .4rem .6rem; border-block-end: 1px solid rgba(127,127,127,.15); vertical-align: top; word-break: break-word; }
+  .u360-scroll { overflow-x: auto; }
+  .u360-empty { opacity: .65; font-size: .875rem; margin: 0; }
+  .u360-badge { display: inline-block; padding-block: .1rem; padding-inline: .5rem; border-radius: 9999px; font-size: .75rem; background: rgba(127,127,127,.2); }
+  .u360-badge.ok { background: rgba(45,190,146,.2); color: #1d8a68; }
+  .u360-badge.warn { background: rgba(245,158,11,.2); color: #a8670a; }
+  .u360-badge.bad { background: rgba(239,68,68,.2); color: #b42318; }
+  .u360-form { display: grid; gap: .5rem; margin-block-start: .75rem; }
+  .u360-form label { font-size: .75rem; opacity: .8; display: block; }
+  .u360-form input[type=text], .u360-form input[type=number], .u360-form input[type=datetime-local], .u360-form select, .u360-form textarea { width: 100%; padding: .4rem .6rem; border: 1px solid rgba(127,127,127,.4); border-radius: .375rem; background: transparent; color: inherit; }
+  .u360-btn { display: inline-block; padding-block: .45rem; padding-inline: .9rem; border-radius: .375rem; border: 0; cursor: pointer; background: var(--u360-teal); color: #fff; font-weight: 500; font-size: .8125rem; }
+  .u360-btn.danger { background: #b42318; }
+  .u360-btn.light { background: transparent; color: inherit; border: 1px solid rgba(127,127,127,.5); }
+  .u360-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+  .u360-actions details { border: 1px solid rgba(127,127,127,.25); border-radius: .5rem; padding: .75rem 1rem; }
+  .u360-actions summary { cursor: pointer; font-weight: 600; font-size: .875rem; }
+  .u360-inline { display: inline; }
+</style>
