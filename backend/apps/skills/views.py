@@ -189,7 +189,8 @@ class OccupationDetailView(generics.RetrieveUpdateDestroyAPIView):
     
     queryset = Occupation.objects.all()
     serializer_class = OccupationSerializer
-    lookup_field = "id"
+    lookup_field = "uuid"
+    lookup_url_kwarg = "id"
     
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
@@ -207,7 +208,7 @@ class OccupationWithSkillsView(APIView):
     def get(self, request, occupation_id, *args, **kwargs):
         """Get occupation with its required skills."""
         try:
-            occupation = Occupation.objects.get(id=occupation_id)
+            occupation = Occupation.objects.get(uuid=occupation_id)
         except Occupation.DoesNotExist:
             return Response({
                 "success": False,
@@ -285,7 +286,8 @@ class CareerPathDetailView(generics.RetrieveUpdateDestroyAPIView):
     
     queryset = CareerPath.objects.all()
     serializer_class = CareerPathSerializer
-    lookup_field = "id"
+    lookup_field = "uuid"
+    lookup_url_kwarg = "id"
     
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
@@ -303,7 +305,7 @@ class CareerPathsFromOccupationView(APIView):
     def get(self, request, occupation_id, *args, **kwargs):
         """Get career paths starting from the given occupation."""
         try:
-            occupation = Occupation.objects.get(id=occupation_id)
+            occupation = Occupation.objects.get(uuid=occupation_id)
         except Occupation.DoesNotExist:
             return Response({
                 "success": False,
