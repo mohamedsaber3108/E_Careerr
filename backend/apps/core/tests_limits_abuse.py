@@ -37,8 +37,11 @@ def _behind_one_proxy():
 
 # ── (1) forged X-Forwarded-For ────────────────────────────────────────────────
 
-def test_production_settings_trust_exactly_one_proxy():
-    assert 'REST_FRAMEWORK["NUM_PROXIES"] = 1' in PROD.read_text()
+def test_production_settings_take_the_stated_number_of_proxies():
+    # The count comes from the NUM_PROXIES environment value and production refuses to start without it
+    # (tests_limit_bypass.py boots production with each value).
+    text = PROD.read_text()
+    assert 'REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies)' in text and 'REST_FRAMEWORK["NUM_PROXIES"] = 1' not in text
 
 
 @pytest.mark.parametrize("path,body", [

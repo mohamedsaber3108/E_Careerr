@@ -239,8 +239,9 @@ def test_cover_letter_refuses_a_bad_tone_and_flag_with_400(person, monkeypatch):
 
 def test_contact_form_missing_null_empty_and_oversized_input_is_400_not_500(monkeypatch):
     """POST /api/v1/core/contact/ (public). Bad input is a 400 with field errors; it never reaches the mailer."""
-    from apps.core.contact import ContactThrottle
+    from apps.core.contact import ContactSenderThrottle, ContactThrottle
 
+    monkeypatch.setattr(ContactSenderThrottle, "rate", "1000/hour")
     monkeypatch.setattr(ContactThrottle, "rate", "1000/hour")  # the 5 an hour limit is not the subject
     base = {"name": "Sara Ali", "email": "sara@example.com", "topic": "general", "message": "Hello, a question please."}
     c = APIClient()

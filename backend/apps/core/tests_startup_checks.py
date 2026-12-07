@@ -35,7 +35,7 @@ def _load_production_settings(env_key: str | None) -> subprocess.CompletedProces
     import os
 
     env = {k: v for k, v in os.environ.items() if k != "FIELD_ENCRYPTION_KEY"}
-    env.update({"DATABASE_URL": "sqlite:///x.db", "SECRET_KEY": "x" * 50, "ALLOWED_HOSTS": "localhost"})
+    env.update({"DATABASE_URL": "sqlite:///x.db", "SECRET_KEY": "x" * 50, "ALLOWED_HOSTS": "localhost", "NUM_PROXIES": "1"})
     if env_key is not None:
         env["FIELD_ENCRYPTION_KEY"] = env_key
     code = "import importlib; importlib.import_module('config.settings.production'); print('LOADED')"

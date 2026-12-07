@@ -29,6 +29,10 @@ def jobs():
 
 
 def test_sitemap_lists_only_publicly_visible_jobs(jobs):
+    # The sitemap also needs a verified employer link (apps.jobs.sitemaps.sitemap_jobs).
+    assert {j.slug for j in JobSitemap().items()} == set()
+    Job.objects.filter(slug__in=["ok", "rejected", "expired", "stale"]).update(
+        apply_url_verified=True, direct_apply_url="https://employer.example/careers/1")
     assert {j.slug for j in JobSitemap().items()} == {"ok"}
 
 

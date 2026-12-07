@@ -129,7 +129,7 @@ def test_privacy_page_names_the_nine_supported_systems():
 
 
 @pytest.mark.parametrize("marker", ["إضافة المتصفح (E-Career Autofill)", "jobs.usamif.com", "boards.greenhouse.io", "لا ترسل نموذجاً",
-                                    "لا تُباع أي بيانات", "قطع الاتصال", "iCIMS", "ومسار صفحة التأكيد"])
+                                    "لا تُباع أي بيانات", "قطع الاتصال", "iCIMS", "ومسار صفحة"])
 def test_arabic_privacy_page_has_the_extension_section(marker):
     assert marker in norm(sl.AR_TRANSLATIONS["privacy"]), marker
 

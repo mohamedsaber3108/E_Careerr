@@ -284,7 +284,8 @@ def test_preflight_refuses_a_mock_provider(monkeypatch, capsys):
 
 def _boot_production(overrides: dict, drop=()):
     env = {k: v for k, v in os.environ.items() if k not in drop}
-    env.update({"DATABASE_URL": "sqlite:///x.db", "SECRET_KEY": "x" * 50, "ALLOWED_HOSTS": "example.com"})
+    env.update({"DATABASE_URL": "sqlite:///x.db", "SECRET_KEY": "x" * 50, "ALLOWED_HOSTS": "example.com",
+                "NUM_PROXIES": "1"})
     from cryptography.fernet import Fernet
 
     env["FIELD_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
