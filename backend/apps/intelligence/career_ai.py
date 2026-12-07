@@ -183,11 +183,12 @@ Important:
         # P1 (CAR-017): the model sees redacted text; contact fields are
         # filled from the original text locally after the parse.
         from apps.intelligence.pii import extract_contacts, redact_pii
+        from apps.intelligence.untrusted import data_block
 
         contacts = extract_contacts(cv_text)
         prompt = f"""Parse this CV and extract structured information:
 
-{redact_pii(cv_text)}
+{data_block("cv", redact_pii(cv_text))}
 
 Return ONLY the JSON object, no additional text."""
 

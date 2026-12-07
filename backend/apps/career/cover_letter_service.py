@@ -38,6 +38,7 @@ class CoverLetterService:
             # P1 (CAR-017): no contact details or national ID to the model.
             from apps.intelligence.pii import redact_pii
             from apps.intelligence.tool_registry import COVER_LETTER_CONTACT_RULE
+            from apps.intelligence.untrusted import UNTRUSTED_RULE
 
             context = redact_pii(self._build_user_context(user, user_profile_text))
 
@@ -55,7 +56,7 @@ class CoverLetterService:
                     "You are an expert career coach writing personalized cover letters. "
                     "Write in first person. Be specific, genuine, and compelling. "
                     "Reference the candidate's actual experience and the job's specific requirements. "
-                    + COVER_LETTER_CONTACT_RULE
+                    + COVER_LETTER_CONTACT_RULE + " " + UNTRUSTED_RULE
                 ),
                 operation="cover_letter",
             )
@@ -124,14 +125,16 @@ class CoverLetterService:
         return "\n".join(parts)
 
     def _build_prompt(self, user_context: str, job_context: str, tone: str) -> str:
-        """Build the AI prompt."""
+        """Build the AI prompt. Profile and job text are untrusted data blocks (never instructions)."""
+        from apps.intelligence.untrusted import data_block
+
         return f"""Write a compelling cover letter for this job application.
 
 CANDIDATE PROFILE:
-{user_context}
+{data_block("candidate_profile", user_context)}
 
 JOB DETAILS:
-{job_context}
+{data_block("job_post", job_context)}
 
 REQUIREMENTS:
 - Write in first person (I, my, etc.)

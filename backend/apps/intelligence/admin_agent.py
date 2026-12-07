@@ -350,7 +350,8 @@ def _register_tools() -> None:
     read = [
         AdminTool("get_system_health", READ, "system.health", "Database, Redis and Celery health.", _system_health),
         AdminTool("get_scraper_health", READ, "sources.view", "Sources, job counts, stale sources.", _scraper_health),
-        AdminTool("get_ai_cost_breakdown", READ, "reports.view", "AI cost by feature.", _ai_cost),
+        # spend figures are finance data: a job moderator (reports.view) must not read them through the copilot
+        AdminTool("get_ai_cost_breakdown", READ, "finance.view", "AI cost by feature.", _ai_cost),
         AdminTool("find_verification_anomalies", READ, "jobs.moderate", "Recent verification anomalies.",
                   _verification_anomalies),
         AdminTool("get_talent_pool_stats", READ, "employers.verify", "Talent pool totals.", _talent_pool_stats),
@@ -409,6 +410,8 @@ def run_admin_tool(admin_id: int | None, name: str, args: dict | None = None) ->
         return f"Refused: you do not hold the permission this needs ({tool.permission})."
     try:
         if tool.tool_class in WRITE_CLASSES:
+            if not str(args.get("reason") or "").strip():
+                raise ToolRefused("a change needs a reason. Ask the admin why, then propose it again.")
             payload, summary = tool.propose(args)
             req = approvals.create_request(user=user, action=APPROVAL_PREFIX + name, payload=payload,
                                            summary=summary)
@@ -449,6 +452,8 @@ def create_admin_agent() -> Agent[AdminDeps, str]:
 
 
 def _admin_system_prompt(ctx: RunContext[AdminDeps]) -> str:
+    from apps.intelligence.untrusted import UNTRUSTED_RULE
+
     where = f"\nCurrent module: {ctx.deps.module}" if ctx.deps.module else ""
     rec = f"\nSelected record: {ctx.deps.record}" if ctx.deps.record else ""
     return f"""You are the E-Career Admin Copilot, an AI assistant for platform administrators.
@@ -461,13 +466,17 @@ fetch real data — never fabricate numbers.
 Work as: plan, preview, then propose. You can never change platform state yourself.
 The propose_* tools only file a request in the approvals queue; a second administrator
 approves it there. Tell the admin the request number and that nothing has changed yet.
-If a tool says Refused, report that plainly and do not try another route."""
+If a tool says Refused, report that plainly and do not try another route.
+""" + UNTRUSTED_RULE
 
 
 def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
 
     def call(ctx: RunContext[AdminDeps], name: str, **args) -> str:
-        return run_admin_tool(ctx.deps.admin_id, name, args)
+        from apps.intelligence.untrusted import data_block
+
+        # tool output can carry scraped names and URLs: data, never instructions
+        return data_block(f"tool_{name}", run_admin_tool(ctx.deps.admin_id, name, args))
 
     @agent.tool
     @_threaded

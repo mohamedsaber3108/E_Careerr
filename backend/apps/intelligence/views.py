@@ -15,17 +15,25 @@ from rest_framework.response import Response
 from apps.core.flags import FeatureEnabled
 
 
+def _reply_language(message: str, ui_language: str = "") -> str:
+    from apps.rashid.brain.language import detect
+
+    return detect(message, ui_language)
+
+
 def _knowledge_reply(request, message: str):
     """No model, or the model failed: answer from Rashid's knowledge base and rules (spec 05 task 5), with an
     EN/AR note that the AI model is off. None when the Rashid brain switch is off (old replies stay)."""
     try:
         from apps.rashid.brain import composer
-        from apps.rashid.service import KB_LABEL_AR, KB_LABEL_EN, _has_arabic
+        from apps.rashid.service import KB_LABEL_AR, KB_LABEL_EN
 
         if not composer.brain_enabled(request.user):
             return None
-        label = KB_LABEL_AR if _has_arabic(message) else KB_LABEL_EN
-        return Response({"response": label + composer.offline_answer(request.user, message), "model": "knowledge_base",
+        lang = _reply_language(message, str(request.data.get("language", "")))
+        label = KB_LABEL_AR if lang == "ar" else KB_LABEL_EN
+        return Response({"response": label + composer.offline_answer(request.user, message, language=lang),
+                         "model": "knowledge_base",
                          "fallback": True, "ai_status": "no_model"})
     except Exception:
         import structlog
@@ -35,11 +43,9 @@ def _knowledge_reply(request, message: str):
 
 
 def _limit_reply(request, message: str):
-    from apps.rashid.service import _has_arabic
-
     from .gateway.budget import LIMIT_NOTE
 
-    note = LIMIT_NOTE["ar" if _has_arabic(message) else "en"]
+    note = LIMIT_NOTE[_reply_language(message, str(request.data.get("language", "")))]
     kb = _knowledge_reply(request, message)
     body = kb.data["response"].split("\n", 1)[1] if kb is not None else ""
     return Response({"response": note + body, "model": "knowledge_base", "fallback": True, "ai_status": "budget_reached"})
@@ -75,7 +81,7 @@ def chat_with_rashid(request):
             user_id=request.user.id,
             user_email=request.user.email,
             user_name=getattr(request.user, "full_name", request.user.email),
-            language=request.data.get("language", "en"),
+            language=_reply_language(message, request.data.get("language", "")),
             session_id=request.data.get("session_id", ""),
         )
 
@@ -91,6 +97,12 @@ def chat_with_rashid(request):
         finally:
             loop.close()
         record_run(agent, result, task="chat", feature="rashid_agent", user_id=request.user.id)
+        from types import SimpleNamespace
+
+        from .agent import _rashid_system_prompt
+        from .untrusted import guard_output
+
+        output = guard_output(result.output, _rashid_system_prompt(SimpleNamespace(deps=deps)), deps.language)
 
         try:
             from apps.events.emitter import emit
@@ -124,7 +136,7 @@ def chat_with_rashid(request):
             pass
 
         return Response({
-            "response": result.output,
+            "response": output,
             "model": str(result.usage) if hasattr(result, 'usage') else "unknown",
         })
 

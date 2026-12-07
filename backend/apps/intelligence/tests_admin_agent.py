@@ -57,7 +57,7 @@ def test_write_tool_only_proposes_and_is_audited():
 def test_second_admin_approval_runs_the_change_and_verifies_from_db():
     a, b = _super("a@x.com"), _super("b@x.com")
     src = _source()
-    run_admin_tool(a.pk, "propose_pause_source", {"source": str(src.pk)})
+    run_admin_tool(a.pk, "propose_pause_source", {"source": str(src.pk), "reason": "source is down"})
     req = ApprovalRequest.objects.get()
     with pytest.raises(approvals.ApprovalError) as e:
         approvals.decide(approval_id=req.pk, approver=a, approve=True, note="checked")
@@ -72,10 +72,10 @@ def test_second_admin_approval_runs_the_change_and_verifies_from_db():
 def test_flag_change_is_proposed_and_own_switch_is_protected():
     admin = _super("a@x.com")
     FeatureFlag.objects.update_or_create(key="demo_flag", defaults={"label": "d", "is_enabled": True})
-    out = run_admin_tool(admin.pk, "propose_set_feature_flag", {"key": "demo_flag", "enabled": False})
+    out = run_admin_tool(admin.pk, "propose_set_feature_flag", {"key": "demo_flag", "enabled": False, "reason": "demo off"})
     assert "Proposed, not executed" in out
     assert FeatureFlag.objects.get(key="demo_flag").is_enabled is True
-    own = run_admin_tool(admin.pk, "propose_set_feature_flag", {"key": "admin_agent", "enabled": False})
+    own = run_admin_tool(admin.pk, "propose_set_feature_flag", {"key": "admin_agent", "enabled": False, "reason": "try"})
     assert own.startswith("Refused")
     assert ApprovalRequest.objects.count() == 1
 
@@ -122,8 +122,11 @@ def test_agent_tools_run_with_real_orm_inside_the_event_loop(monkeypatch):
     monkeypatch.setattr("apps.intelligence.agent.get_bedrock_model", lambda *_a, **_k: TestModel())
     agent = admin_agent.create_admin_agent()
     async_to_sync(agent.run)("go", deps=admin_agent.AdminDeps(admin_id=admin.pk, admin_email=admin.email))
-    # TestModel calls every tool, including the propose_* ones: each became a pending request only.
-    assert ApprovalRequest.objects.filter(status="pending").exists()
+    # TestModel calls every tool, including the propose_* ones, without the optional reason: every write was
+    # refused (a change needs a reason), the read tools ran on the real ORM, and nothing changed.
+    assert not ApprovalRequest.objects.exists()
+    assert AuditEvent.objects.filter(action="admin_agent.tool", result="denied", reason__contains="needs a reason").exists()
+    assert AuditEvent.objects.filter(action="admin_agent.tool", result="allowed", target="get_scraper_health").exists()
     assert Source.objects.get().is_active is True
 
 

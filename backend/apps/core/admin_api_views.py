@@ -1517,8 +1517,13 @@ class AdminCopilotChatView(APIView):
             except Exception:
                 logger.warning("admin copilot usage tracking failed", exc_info=True)
 
+            from types import SimpleNamespace
+
+            from apps.intelligence.admin_agent import _admin_system_prompt
+            from apps.intelligence.untrusted import guard_output
+
             return Response({
-                "response": result.output,
+                "response": guard_output(result.output, _admin_system_prompt(SimpleNamespace(deps=deps))),
                 "agent": "admin_copilot",
                 "approvals": approvals,
             })

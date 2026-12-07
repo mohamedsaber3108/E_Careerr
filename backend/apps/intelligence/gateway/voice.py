@@ -9,6 +9,10 @@ A route that names a provider with no registered implementation fails closed wit
 it never falls back silently to another vendor.
 
 To add a provider, implement the interface and call `register_stt` / `register_tts` at import time.
+
+Audio privacy: with INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION (default True) the raw audio, the transcript
+file and the transcription job are deleted as soon as the text is read. False keeps the uploaded audio for
+support (still never in the database); the local temp file is always removed.
 """
 from __future__ import annotations
 
@@ -67,6 +71,24 @@ class AwsTextToSpeech:
         return response["AudioStream"].read()
 
 
+def delete_after_transcription() -> bool:
+    return bool(getattr(settings, "INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION", True))
+
+
+def available(task: str) -> bool:
+    """True when `task` (voice_stt / voice_tts) has a working provider: a registered one picked by the gateway
+    route, or the AWS default (speech to text also needs the media bucket for the S3 hand-off)."""
+    try:
+        name = provider_name(task)
+    except Exception:
+        return False
+    if name != DEFAULT_PROVIDER:
+        return name in (_STT if task == "voice_stt" else _TTS)
+    if task == "voice_stt":
+        return bool(getattr(settings, "AWS_STORAGE_BUCKET_NAME", None))
+    return True
+
+
 class AwsSpeechToText:
     """Transcribe through S3. The raw audio object is deleted on every exit path (directive item 17)."""
 
@@ -76,7 +98,7 @@ class AwsSpeechToText:
         self.max_wait, self.poll_interval = max_wait, poll_interval
 
     def transcribe(self, audio: bytes, language: str = "en") -> Optional[str]:
-        s3_key = tmp_path = None
+        s3_key = tmp_path = job_name = None
         try:
             with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp_file:
                 tmp_file.write(audio)
@@ -108,11 +130,21 @@ class AwsSpeechToText:
             logger.error("Speech-to-text error: %s", e)
             return None
         finally:
-            if s3_key:
-                try:
-                    self.s3.delete_object(Bucket=self.bucket, Key=s3_key)
-                except Exception as cleanup_err:
-                    logger.error("Failed to delete raw audio object %s: %s", s3_key, cleanup_err)
+            if s3_key and delete_after_transcription():
+                # transcript first, raw audio last (the raw audio delete is the one that must always be tried)
+                for key in (f"{self.prefix}/transcripts/{job_name}.json" if job_name else None, s3_key):
+                    if not key:
+                        continue
+                    try:
+                        self.s3.delete_object(Bucket=self.bucket, Key=key)
+                    except Exception as cleanup_err:
+                        if key == s3_key:
+                            logger.error("Failed to delete raw audio object %s: %s", s3_key, cleanup_err)
+                if job_name:
+                    try:
+                        self.transcribe_client.delete_transcription_job(TranscriptionJobName=job_name)
+                    except Exception:
+                        pass
             if tmp_path:
                 try:
                     os.unlink(tmp_path)
@@ -140,7 +172,9 @@ def provider_name(task: str) -> str:
         route = resolve(task)
     except Exception:
         return DEFAULT_PROVIDER
-    return route.provider if route else DEFAULT_PROVIDER
+    if route is None or route.provider == "bedrock":  # an AWS credential means the AWS voice services
+        return DEFAULT_PROVIDER
+    return route.provider
 
 
 def get_registered(task: str):

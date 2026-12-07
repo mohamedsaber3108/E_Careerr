@@ -63,10 +63,11 @@ def generate_summary(job: Job, language: str) -> JobAISummary | None:
 
     from apps.intelligence import gateway
     from apps.intelligence.llm_plugin import LLMRequest
+    from apps.intelligence.untrusted import data_block
 
     prompt = (
         f"Write the summary in {_LANGUAGE_NAME[language]}.\n\nJob title: {job.title}\n\n"
-        f"Posting text:\n{description[:MAX_DESCRIPTION_CHARS]}"
+        f"Posting text:\n{data_block('job_post', description[:MAX_DESCRIPTION_CHARS])}"
     )
     request = LLMRequest(
         prompt=prompt, system_prompt=SYSTEM_PROMPT, task=SUMMARY_TASK, max_tokens=400,

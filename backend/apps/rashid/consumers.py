@@ -138,7 +138,7 @@ class RashidConsumer(AsyncWebsocketConsumer):
         try:
             response = await database_sync_to_async(
                 rashid_service.reply_safely
-            )(self.conversation, user_message)
+            )(self.conversation, user_message, str(data.get('language', '')))
 
             # Send response
             await self.send(text_data=json.dumps({
@@ -195,9 +195,12 @@ class RashidConsumer(AsyncWebsocketConsumer):
 
     async def send_greeting(self):
         """Send greeting message"""
+        from urllib.parse import parse_qs
+
+        ui_lang = parse_qs((self.scope.get("query_string") or b"").decode()).get("lang", ["ar"])[0]
         greeting = await database_sync_to_async(
             rashid_service.get_greeting
-        )(self.user)
+        )(self.user, ui_lang)
 
         # Save greeting message
         await database_sync_to_async(RashidMessage.objects.create)(

@@ -19,8 +19,10 @@ def brain_enabled(user=None) -> bool:
     return is_enabled(FLAG, user=user, default=False)
 
 
-def language_of(text: str) -> str:
-    return "ar" if any("\u0600" <= ch <= "\u06FF" for ch in (text or "")) else "en"
+def language_of(text: str, ui_language: str = "") -> str:
+    from apps.rashid.brain.language import detect
+
+    return detect(text, ui_language)
 
 
 @dataclass
@@ -35,9 +37,9 @@ class Turn:
         return reply + knowledge.citation_trailer(self.passages, self.language)
 
 
-def compose(user, user_message: str, mode: str = "general") -> Turn:
+def compose(user, user_message: str, mode: str = "general", language: str = "") -> Turn:
     """Prompt sections and sources for this turn. Never raises: the brain failing must not stop a reply."""
-    turn = Turn(language=language_of(user_message))
+    turn = Turn(language=language or language_of(user_message))
     if not brain_enabled(user):
         return turn
     try:
@@ -65,8 +67,9 @@ NEXT_STEPS = {
     "jobs": ("Search for jobs that match your target role and set a job alert.",
              "ابحث عن وظائف تناسب هدفك الوظيفي وفعّل تنبيه وظائف."),
 }
-_INTERVIEW_WORDS = ("interview", "مقابلة", "انترفيو", "إنترفيو")
-_CV_WORDS = ("cv", "resume", "سيرة", "السيرة")
+# compared after knowledge.normalise (alef, ya, ta marbuta, diacritics, tatweel folded)
+_INTERVIEW_WORDS = ("interview", "مقابله", "انترفيو", "انترفيوه")
+_CV_WORDS = ("cv", "resume", "سيره", "سي في")
 
 
 def model_configured() -> bool:
@@ -85,7 +88,7 @@ def model_configured() -> bool:
 
 def next_steps(state: dict, message: str, language: str) -> list[str]:
     idx = 0 if language == "en" else 1
-    low = (message or "").lower()
+    low = knowledge.normalise(message or "")
     keys = []
     if not state["user"]["has_cv"]:
         keys.append("no_cv")
@@ -99,9 +102,9 @@ def next_steps(state: dict, message: str, language: str) -> list[str]:
     return [NEXT_STEPS[k][idx] for k in dict.fromkeys(keys)][:3]
 
 
-def offline_answer(user, user_message: str, mode: str = "general") -> str:
+def offline_answer(user, user_message: str, mode: str = "general", language: str = "") -> str:
     """An answer built only from the knowledge base and the user's state. Same sources, no model."""
-    language = language_of(user_message)
+    language = language or language_of(user_message)
     state = rules.build_state(user, user_message, language, mode)
     passages = knowledge.search(user_message, language=language, limit=3)
     ar = language == "ar"

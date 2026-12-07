@@ -42,6 +42,7 @@ import {
   Tooltip
 } from 'recharts';
 import { apiRequest, apiRequestBlob, ApiError } from '@/services/client';
+import { MAX_RECORDING_SECONDS, recordingLimitNote, recordingLimitReached, type RecordingLimit } from '@/lib/recordingLimits';
 
 type InterviewType = 'technical' | 'behavioral' | 'coding' | 'system_design' | 'case_study';
 type Difficulty = 'easy' | 'medium' | 'hard';
@@ -104,6 +105,9 @@ export default function InterviewPractice() {
   const { lang } = useTheme();
   const isAr = lang === 'ar';
   const { toast } = useToast();
+  const textModeNote = isAr
+    ? 'الصوت غير متاح الآن، لذا تعمل هذه المقابلة بالنص. اكتب إجاباتك.'
+    : 'Voice is not available right now, so this interview runs in text mode. Type your answers.';
   const navigate = useNavigate();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -124,6 +128,9 @@ export default function InterviewPractice() {
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const liveTranscriptRef = useRef('');
+  const recordStartRef = useRef(0);
+  const recordBytesRef = useRef(0);
+  const recordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -161,7 +168,13 @@ export default function InterviewPractice() {
       });
       setStep(2);
       setCurrentQuestionIndex(0);
-      track('interview_started', { mode });
+      track('interview_started', { mode: data.mode ?? mode });
+      // Voice is off or has no provider: the server started a text session. Say so and switch.
+      if (mode === 'voice' && data.mode === 'text') {
+        setMode('text');
+        toast({ title: isAr ? 'وضع النص' : 'Text mode', description: data.voice_note?.[isAr ? 'ar' : 'en'] ?? textModeNote });
+        return;
+      }
       // Read first question aloud in voice mode
       if (mode === 'voice' && data.current_question?.question && 'speechSynthesis' in window) {
         const utter = new SpeechSynthesisUtterance(data.current_question.question);
@@ -265,9 +278,23 @@ export default function InterviewPractice() {
   const hasSpeechRecognition = typeof window !== 'undefined' &&
     (('SpeechRecognition' in window) || ('webkitSpeechRecognition' in window));
 
+  // Recordings stop at 10 MB or 5 minutes (server and proxy limits) and tell the user why.
+  const stopAtLimit = (limit: Exclude<RecordingLimit, null>) => {
+    toast({ title: isAr ? 'انتهى التسجيل' : 'Recording stopped', description: recordingLimitNote(limit, isAr) });
+    stopRecording();
+  };
+
+  const armRecordingTimer = () => {
+    recordStartRef.current = Date.now();
+    recordBytesRef.current = 0;
+    if (recordTimerRef.current) clearTimeout(recordTimerRef.current);
+    recordTimerRef.current = setTimeout(() => stopAtLimit('time'), MAX_RECORDING_SECONDS * 1000);
+  };
+
   const startRecording = async () => {
     setVoiceTranscript('');
     liveTranscriptRef.current = '';
+    armRecordingTimer();
 
     if (hasSpeechRecognition) {
       const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -312,16 +339,21 @@ export default function InterviewPractice() {
         audioChunksRef.current = [];
 
         mediaRecorder.ondataavailable = (event) => {
-          if (event.data.size > 0) audioChunksRef.current.push(event.data);
+          if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+            recordBytesRef.current += event.data.size;
+            const limit = recordingLimitReached(recordBytesRef.current, (Date.now() - recordStartRef.current) / 1000);
+            if (limit && mediaRecorder.state === 'recording') stopAtLimit(limit);
+          }
         };
 
         mediaRecorder.onstop = () => {
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
           stream.getTracks().forEach(track => track.stop());
-          submitVoiceAnswer(audioBlob);
+          submitVoiceAnswer(audioBlob, (Date.now() - recordStartRef.current) / 1000);
         };
 
-        mediaRecorder.start();
+        mediaRecorder.start(1000);  // a chunk every second, so the size limit is checked while recording
         setIsRecording(true);
       } catch (error) {
         toast({ title: isAr ? 'الميكروفون' : 'Microphone', description: isAr ? 'لا يمكن الوصول إلى الميكروفون' : 'Cannot access microphone', variant: 'destructive' });
@@ -331,6 +363,10 @@ export default function InterviewPractice() {
 
   const stopRecording = () => {
     setIsRecording(false);
+    if (recordTimerRef.current) {
+      clearTimeout(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
 
     if (recognitionRef.current) {
       recognitionRef.current.stop();
@@ -395,7 +431,7 @@ export default function InterviewPractice() {
     }
   };
 
-  const submitVoiceAnswer = async (audioBlob: Blob) => {
+  const submitVoiceAnswer = async (audioBlob: Blob, seconds?: number) => {
     if (!session) return;
 
     setIsProcessing(true);
@@ -403,6 +439,7 @@ export default function InterviewPractice() {
       const formData = new FormData();
       formData.append('audio', audioBlob, 'recording.webm');
       formData.append('language', isAr ? 'ar' : 'en');
+      if (seconds !== undefined) formData.append('duration_seconds', String(Math.round(seconds)));
 
       const data = await apiRequest<any>(`/interviews/${session.id}/voice-answer/`, {
         method: 'POST',
@@ -452,6 +489,12 @@ export default function InterviewPractice() {
         }
       }
     } catch (error) {
+      const textMode = error instanceof ApiError && (error.data as { errors?: { text_mode?: boolean } } | undefined)?.errors?.text_mode;
+      if (textMode) {
+        setMode('text');
+        toast({ title: isAr ? 'وضع النص' : 'Text mode', description: textModeNote });
+        return;
+      }
       toast({ title: isAr ? 'تعذر إرسال التسجيل' : 'Couldn\'t submit recording', description: isAr ? 'حاول مرة أخرى.' : 'Please try again.', variant: 'destructive' });
       console.error('Error submitting voice answer:', error);
     } finally {
@@ -718,6 +761,10 @@ export default function InterviewPractice() {
                         { params: { language: isAr ? 'ar' : 'en' } }
                       )
                         .then(({ blob }) => {
+                          if (blob.type.includes('json')) {  // no audio provider: the server sent the text
+                            toast({ title: isAr ? 'الصوت غير متاح' : 'Audio not available', description: textModeNote });
+                            return;
+                          }
                           const url = URL.createObjectURL(blob);
                           const audio = new Audio(url);
                           audioPlayerRef.current = audio;
