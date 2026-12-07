@@ -115,6 +115,11 @@ def _segment_builder(request):
                     messages.success(request, _("Segment saved."))
                     return HttpResponseRedirect(f"{reverse('admin:analytics_segment_builder')}?id={obj.pk}")
             else:
+                from apps.core import admin_jobs
+
+                if admin_jobs.segment_is_big():  # M4.4: counting a large audience runs in the background
+                    return admin_jobs.started(request, admin_jobs.enqueue(
+                        "segment.preview", {"definition": form.definition}, request=request))
                 preview = segments.preview(form.definition)
     else:
         form = SegmentForm(instance=seg)

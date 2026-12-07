@@ -158,7 +158,8 @@ class CmsBlockAdmin(ModelAdmin):
         v = cms.live_version(obj)
         return f"v{v.number}" if v else "-"
 
-    @display(description=_("Latest"), label={"draft": "warning", "approved": "info", "published": "success"})
+    @display(description=_("Latest"), label={"draft": "warning", "in_review": "warning", "approved": "info",
+                                                      "rejected": "danger", "published": "success", "archived": "info"})
     def latest(self, obj):
         v = obj.versions.first()
         return (v.status, f"v{v.number} {v.get_status_display()}") if v else ("draft", "-")
@@ -218,7 +219,8 @@ class CmsBlockAdmin(ModelAdmin):
                 if not step_up_ok(request):
                     messages.error(request, _("Enter a current authenticator code to confirm this change."))
                     return
-            if action in ("new_version", "approve") and not _role_ok(request, "content.review"):
+            if action in ("new_version", "approve", "submit", "reject", "archive", "unarchive") \
+                    and not _role_ok(request, "content.review"):
                 raise PermissionDenied
             with transaction.atomic():
                 block = CmsBlock.objects.select_for_update().get(pk=block.pk)
@@ -230,6 +232,31 @@ class CmsBlockAdmin(ModelAdmin):
                     record_strict(request=request, action="cms.version_create", target=target, status_code=201,
                                   after={"version": v.number})
                     messages.success(request, _("Draft v%(n)s saved.") % {"n": v.number})
+                elif action in ("submit", "reject", "archive", "unarchive"):
+                    v = CmsVersion.objects.select_for_update().filter(block=block, number=request.POST.get("number")
+                                                                      or 0).first()
+                    if v is None:
+                        raise cms.CmsError(_("Version not found."), "not_found")
+                    before = {"status": v.status}
+                    reason = request.POST.get("reason", "")[:500]
+                    if "published" in (v.status, v.archived_from) and action in ("archive", "unarchive"):
+                        # taking live content offline (or back online) is a publish-level change
+                        if not _role_ok(request, "content.publish"):
+                            raise PermissionDenied
+                        if not step_up_ok(request):
+                            messages.error(request, _("Enter a current authenticator code to confirm this change."))
+                            return
+                    if action == "submit":
+                        cms.submit_for_review(v, request.user)
+                    elif action == "reject":
+                        cms.reject(v, request.user, reason)
+                    elif action == "archive":
+                        cms.archive(v, request.user)
+                    else:
+                        cms.restore_archived(v, request.user)
+                    record_strict(request=request, action=f"cms.version_{action}", target=target, status_code=200,
+                                  reason=reason, before=before, after={"version": v.number, "status": v.status})
+                    messages.success(request, _("Version v%(n)s is now %(s)s.") % {"n": v.number, "s": v.status})
                 elif action in ("approve", "publish"):
                     v = (CmsVersion.objects.select_for_update().filter(block=block, number=request.POST.get("number")
                          or 0).first())
@@ -391,3 +418,6 @@ def preview_page(request):
 register_admin_view("cms-preview/", preview_page, name="cms_preview", permission="content.review")
 register_page("settings", title_en="Content preview", title_ar="معاينة المحتوى", icon="preview",
               url_name="admin:cms_preview", permission="content.review")
+
+
+from . import admin_jobs  # noqa: E402,F401  (M4.4: registers the background job pages)

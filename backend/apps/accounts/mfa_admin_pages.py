@@ -20,7 +20,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from unfold.widgets import UnfoldAdminTextInputWidget
 
-from apps.accounts import mfa
+from apps.accounts import break_glass, mfa
 
 
 class CodeForm(forms.Form):
@@ -77,8 +77,11 @@ def _code(request, user, nxt):
     if request.method != "POST":
         return _respond(request, "admin/mfa/code.html", 200, title=title)
     form = CodeForm(request.POST)
-    result = mfa.verify_code(mfa.get_device(user), str(request.POST.get("code") or ""), request=request,
-                             context="admin_login")
+    posted = str(request.POST.get("code") or "")
+    if break_glass.looks_like_code(posted) and break_glass.consume(user, posted, request):
+        mfa.mark_django_session(request, user)  # M20.3b: one-time emergency code, audited
+        return HttpResponseRedirect(nxt)
+    result = mfa.verify_code(mfa.get_device(user), posted, request=request, context="admin_login")
     if result.ok:
         mfa.mark_django_session(request, user)
         return HttpResponseRedirect(nxt)

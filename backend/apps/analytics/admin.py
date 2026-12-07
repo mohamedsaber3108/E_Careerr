@@ -149,6 +149,19 @@ class SavedReportAdmin(ModelAdmin):
     search_fields = ["name"]
     readonly_fields = ["last_sent_at", "last_status", "created_by"]
     ordering = ["name"]
+    actions = ["run_in_background"]
+
+    @admin.action(description=_("Run now in the background (CSV)"))
+    def run_in_background(self, request, queryset):
+        """M4.4: a report run reads every dashboard in its list, so it runs as a background job."""
+        from apps.core import admin_jobs
+
+        job = None
+        for report in queryset[:10]:
+            job = admin_jobs.enqueue("report.run", {"report_id": report.pk, "format": "csv"}, request=request)
+        if job is None:
+            return None
+        return admin_jobs.started(request, job)
 
     def save_model(self, request, obj, form, change):
         if not change:
