@@ -1,0 +1,91 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full">
+  <p class="mb-4 text-sm">
+    {% translate "Give a plan, a feature value, extra limits or AI credits to one user, one company, a segment or everyone. Segment and everyone grants wait for a second person to approve." %}
+    <a class="text-primary-600 underline" href="{{ matrix_url }}">{% translate "Plans and features" %}</a>
+  </p>
+
+  <form method="post" id="grant-form" class="mb-8 grid gap-3 md:grid-cols-3 border rounded-default p-4 border-base-200 dark:border-base-800 bg-white dark:bg-base-900">
+    {% csrf_token %}
+    <label class="text-sm">{% translate "Give to" %}<br>
+      <select name="target_type" class="border rounded-default px-2 py-1 w-full">
+        {% for v, l in targets %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+      </select></label>
+    <label class="text-sm">{% translate "User email or ID, or company ID or name" %}<br>
+      <input type="text" name="target" class="border rounded-default px-2 py-1 w-full"></label>
+    <label class="text-sm">{% translate "Segment" %}<br>
+      <select name="segment" class="border rounded-default px-2 py-1 w-full">
+        <option value="">-</option>
+        {% for s in segments %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+      </select></label>
+    <label class="text-sm">{% translate "What" %}<br>
+      <select name="kind" class="border rounded-default px-2 py-1 w-full">
+        {% for v, l in kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+      </select></label>
+    <label class="text-sm">{% translate "Plan (for a plan grant)" %}<br>
+      <select name="plan" class="border rounded-default px-2 py-1 w-full">
+        <option value="">-</option>
+        {% for p in plans %}<option value="{{ p.slug }}">{{ p.slug }}</option>{% endfor %}
+      </select></label>
+    <label class="text-sm">{% translate "Feature (for a feature value or extra limit)" %}<br>
+      <select name="feature" class="border rounded-default px-2 py-1 w-full">
+        <option value="">-</option>
+        {% for f in features %}<option value="{{ f.key }}">{{ f.key }}</option>{% endfor %}
+      </select></label>
+    <label class="text-sm">{% translate "Value or amount" %}<br>
+      <input type="text" name="value" class="border rounded-default px-2 py-1 w-full"></label>
+    <label class="text-sm">{% translate "Expires (optional)" %}<br>
+      <input type="datetime-local" name="expires_at" class="border rounded-default px-2 py-1 w-full"></label>
+    <label class="text-sm">{% translate "Reason (required)" %}<br>
+      <input type="text" name="reason" maxlength="300" required class="border rounded-default px-2 py-1 w-full"></label>
+    <div class="md:col-span-3">
+      <button type="submit" class="bg-primary-600 text-white rounded-default px-4 py-2">{% translate "Give" %}</button>
+    </div>
+  </form>
+
+  <p class="mb-2 text-sm">
+    {% if live_only %}<a class="underline" href="?">{% translate "Show all" %}</a>{% else %}<a class="underline" href="?live=1">{% translate "Show active only" %}</a>{% endif %}
+  </p>
+  <div class="overflow-x-auto border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900">
+    <table class="w-full text-sm" id="grants-table">
+      <thead><tr>
+        <th class="p-3 text-start">{% translate "To" %}</th>
+        <th class="p-3 text-start">{% translate "What" %}</th>
+        <th class="p-3 text-start">{% translate "Reason" %}</th>
+        <th class="p-3 text-start">{% translate "Expires" %}</th>
+        <th class="p-3 text-start">{% translate "Given by" %}</th>
+        <th class="p-3 text-start">{% translate "Status" %}</th>
+        <th class="p-3 text-start"></th>
+      </tr></thead>
+      <tbody>
+      {% for row in grants %}
+        <tr class="border-t border-base-200 dark:border-base-800">
+          <td class="p-3">{{ row.g.target_type }} {{ row.g.target_id }}</td>
+          <td class="p-3">{{ row.g.kind }} {% if row.g.feature %}{{ row.g.feature.key }}{% endif %}{% if row.g.plan %}{{ row.g.plan.slug }}{% endif %} {{ row.g.payload_json }}</td>
+          <td class="p-3">{{ row.g.reason }}</td>
+          <td class="p-3">{{ row.g.expires_at|default:"-" }}</td>
+          <td class="p-3">{{ row.g.granted_by.email|default:"-" }}</td>
+          <td class="p-3">{% if row.g.revoked_at %}{% translate "Revoked" %}{% elif row.live %}{% translate "Active" %}{% else %}{% translate "Expired" %}{% endif %}</td>
+          <td class="p-3">
+            {% if not row.g.revoked_at %}
+            <form method="post" class="flex gap-2">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="revoke">
+              <input type="hidden" name="grant" value="{{ row.g.uuid }}">
+              <input type="text" name="reason" required maxlength="300" placeholder="{% translate 'Reason' %}" class="border rounded-default px-2 py-1">
+              <button type="submit" class="underline text-red-700">{% translate "Revoke" %}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td class="p-3" colspan="7">{% translate "No grants yet." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
