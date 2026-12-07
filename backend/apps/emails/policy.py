@@ -22,6 +22,9 @@ MANDATORY_TYPES = frozenset({
 })
 MARKETING_TYPES = frozenset({"winback", "campaign", "re_engagement", "weekly_career_digest"})
 OPTIONAL_TYPES = MARKETING_TYPES | {"job_alert", "weekly_digest", "notification_digest", "notification"}
+# Service notices sent through the campaign tool (account or policy changes). Decision: they honour the
+# "email off" setting but not the marketing unsubscribe, because they are not marketing and not optional.
+SERVICE_TYPES = frozenset({"campaign_transactional"})
 EXEMPT_FROM_CAP = frozenset({"campaign_test"})
 
 _EMAIL = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
@@ -66,7 +69,7 @@ def blocked_reason(user, to_email: str, template_type) -> str | None:
         prefs = NotificationPreference.objects.filter(user=user).first()
         if prefs is not None and (not prefs.email_enabled or prefs.alert_frequency == "never"):
             return "email_off"
-        if kind in OPTIONAL_TYPES:
+        if kind in OPTIONAL_TYPES and kind not in SERVICE_TYPES:
             from apps.legal.models import MarketingPreference
             from apps.legal.services import can_send_marketing
 

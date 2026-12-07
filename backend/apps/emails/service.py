@@ -3,6 +3,7 @@ Email sending service with multi-account rotation.
 Supports tracking pixels, templates, and rate limiting.
 """
 
+import html
 import smtplib
 import logging
 from email.mime.text import MIMEText
@@ -44,6 +45,12 @@ class EmailService:
         # produced localhost links in real emails (CAR-023).
         self.tracking_domain = getattr(settings, 'EMAIL_TRACKING_DOMAIN', '') or settings.FRONTEND_URL
     
+    def unsubscribe_url(self, user) -> str:
+        """The signed one-click unsubscribe address for this user."""
+        from .views import unsubscribe_token
+
+        return f"{self.tracking_domain.rstrip('/')}/emails/unsubscribe/{unsubscribe_token(user)}/"
+
     def get_available_account(self):
         """
         Get available email account using round-robin rotation.
@@ -100,6 +107,19 @@ class EmailService:
             logger.info("Email not sent (%s): type=%s user=%s", reason, template_type, getattr(user, "pk", None))
             return False, None
 
+        # Optional mail (alerts, digests, marketing) always carries a signed one-click unsubscribe link, in the
+        # body and in the List-Unsubscribe headers (RFC 8058), whoever built the message.
+        one_click = ""
+        if template_type in policy.OPTIONAL_TYPES and user is not None and getattr(user, "pk", None):
+            one_click = self.unsubscribe_url(user)
+            if "/emails/unsubscribe/" not in html_content:
+                footer = (f'<p style="font-size:12px;color:#666"><a href="{html.escape(one_click)}">Unsubscribe</a>'
+                          f' · <a href="{html.escape(site_links()["unsubscribe_url"])}">Notification settings</a></p>')
+                html_content = (html_content.replace('</body>', f'{footer}</body>')
+                                if '</body>' in html_content else html_content + footer)
+            if text_content and "/emails/unsubscribe/" not in text_content:
+                text_content += f"\n\nUnsubscribe: {one_click}"
+
         account = self.get_available_account()
         
         if not account:
@@ -134,6 +154,9 @@ class EmailService:
             msg['From'] = f"{account.name} <{account.email}>"
             msg['To'] = to_email
             msg['Subject'] = subject
+            if one_click:
+                msg['List-Unsubscribe'] = f"<{one_click}>"
+                msg['List-Unsubscribe-Post'] = "List-Unsubscribe=One-Click"
             
             # Attach plain text version
             if text_content:
