@@ -25,7 +25,7 @@ def _env(settings):
     settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
     with mock.patch("apps.rashid.consumers.rashid_service") as svc:
         svc.get_greeting.return_value = "Hello"
-        svc.generate_response.side_effect = lambda conv, text: f"reply to: {text}"
+        svc.reply_safely.side_effect = lambda conv, text, ui_language="": f"reply to: {text}"  # the socket answers through reply_safely (P08)
         yield svc
 
 

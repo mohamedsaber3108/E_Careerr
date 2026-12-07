@@ -9,6 +9,8 @@ import inspect
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from apps.search.service import SearchService
 
 
@@ -44,6 +46,7 @@ def test_search_falls_back_to_postgres_when_primary_raises():
     assert resp.total == 7  # came from the fallback, not a crash
 
 
+@pytest.mark.django_db  # the apply-link check reads the blocked host list (P03/P04) from the database
 def test_sync_job_serializes_and_indexes():
     svc = SearchService()
     captured = {}

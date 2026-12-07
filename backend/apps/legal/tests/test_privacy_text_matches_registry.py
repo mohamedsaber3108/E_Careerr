@@ -47,6 +47,9 @@ COVERED_BY = {
     "orders": ["order/payment records", "orders and invoices"], "subscriptions": ["order/payment records", "orders and invoices"],
     "referral_code": ["account data"], "referrals": ["account data"], "student_verifications": ["account data"],
     "promotion_redemptions": ["orders and invoices"], "coupon_redemptions": ["orders and invoices"],
+    # P10 categories, mapped to the closest existing wording. OWNER ITEM: the privacy text does not name daily picks,
+    # campaign e-mails or "report a problem" yet; add a sentence for each (EN and AR), then point these at it.
+    "daily_picks": ["profile"], "campaign_deliveries": ["marketing"], "problem_reports": ["contact form"],
 }
 
 

@@ -124,7 +124,7 @@ async def test_websocket_sends_the_safe_reply(settings, monkeypatch):
     monkeypatch.setattr("apps.core.flags.is_enabled", lambda key, **kw: True)
 
     async def conv(self):
-        return object()
+        return _FakeUser()  # any object with a pk: the socket labels its analytics event with conversation.pk
 
     async def one(self):
         return 1
@@ -132,6 +132,12 @@ async def test_websocket_sends_the_safe_reply(settings, monkeypatch):
     monkeypatch.setattr(RashidConsumer, "create_conversation", conv)
     monkeypatch.setattr(RashidConsumer, "get_message_count", one)
     monkeypatch.setattr("apps.rashid.consumers.consume_user", lambda *a, **k: None)
+
+    async def active(self):
+        return True
+
+    monkeypatch.setattr(RashidConsumer, "user_still_active", active)  # the per-message account check reads the database
+    monkeypatch.setattr("apps.analytics.product_events.rashid_message", lambda *a, **k: None)
     monkeypatch.setattr("apps.rashid.consumers.rashid_service.reply_safely",
                         lambda conv, msg, ui_language="": KB_LABEL_EN + "Here is what our guides say: one page.")
     monkeypatch.setattr("apps.rashid.consumers.rashid_service.generate_response",
