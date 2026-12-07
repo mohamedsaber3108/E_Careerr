@@ -95,7 +95,8 @@ def _api(request, view_cls, method: str, payload: dict, **kwargs):
         if key in request.META:
             req.META[key] = request.META[key]
     req.session = getattr(request, "session", None)
-    force_authenticate(req, user=request.user)
+    # The admin route already passed the MFA gate (_guarded -> django_block_reason), so the API gate gets the same claim.
+    force_authenticate(req, user=request.user, token={"mfa": True})
     resp = view_cls.as_view()(req, **kwargs)
     data = getattr(resp, "data", None)
     data = data if isinstance(data, dict) else {}
