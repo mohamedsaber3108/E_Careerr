@@ -1,0 +1,4 @@
+{% extends "admin/change_form.html" %}
+{% comment %}Adds the audit panel (last 50 audit rows for the record) under the form on user, company, job and
+employer profile pages (apps/core/admin_panels.py). The rest is Unfold's own change form.{% endcomment %}
+{% block form_after %}{{ block.super }}{% if usam_audit_rows is not None %}{% include "admin/core/audit_panel.html" %}{% endif %}{% endblock %}

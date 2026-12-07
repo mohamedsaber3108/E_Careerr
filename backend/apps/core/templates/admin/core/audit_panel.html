@@ -1,0 +1,32 @@
+{% load i18n %}
+<section class="mt-8" id="usam-audit-panel" aria-labelledby="usam-audit-title">
+    <h2 id="usam-audit-title" class="text-base font-semibold mb-2">{% translate "Audit history (last 50)" %}</h2>
+    {% if usam_audit_rows %}
+    <div class="overflow-x-auto border border-base-200 rounded-default dark:border-base-800">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="text-start">
+                    <th class="p-2 text-start">{% translate "When" %}</th>
+                    <th class="p-2 text-start">{% translate "Who" %}</th>
+                    <th class="p-2 text-start">{% translate "Action" %}</th>
+                    <th class="p-2 text-start">{% translate "Result" %}</th>
+                    <th class="p-2 text-start">{% translate "Reason" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in usam_audit_rows %}
+                <tr class="border-t border-base-200 dark:border-base-800">
+                    <td class="p-2 whitespace-nowrap">{{ e.created_at|date:"Y-m-d H:i" }}</td>
+                    <td class="p-2">{{ e.actor_email|default:"-" }}</td>
+                    <td class="p-2">{{ e.action }}</td>
+                    <td class="p-2">{{ e.result }}</td>
+                    <td class="p-2">{{ e.reason|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-sm opacity-70">{% translate "No audit rows for this record yet." %}</p>
+    {% endif %}
+</section>

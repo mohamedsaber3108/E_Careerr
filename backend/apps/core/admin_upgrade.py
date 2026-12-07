@@ -396,8 +396,21 @@ class UpgradeMixin:
         return [f for f in super().get_readonly_fields(request, obj) if f not in hidden]
 
     def get_list_display(self, request):
+        from apps.core.admin_pii import mask_list_display
+
         hidden = self._hidden()
-        return [f for f in super().get_list_display(request) if not (isinstance(f, str) and f in hidden)]
+        columns = [f for f in super().get_list_display(request) if not (isinstance(f, str) and f in hidden)]
+        return mask_list_display(self, request, columns)  # M5.1b: e-mail, phone, address masked by default
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # 01-4.2b: audit panel (last 50 rows) on user, company, job and employer profile pages.
+        if object_id and request.method == "GET":
+            from apps.core.admin_panels import PANEL_MODELS, audit_panel_context
+
+            if self.model._meta.label in PANEL_MODELS:
+                obj = self.get_object(request, object_id)
+                extra_context = {**(extra_context or {}), **audit_panel_context(request, obj)}
+        return super().changeform_view(request, object_id, form_url, extra_context)
 
     # audit
     def _audit(self, request, action, target, reason="", before=None, after=None):
@@ -647,3 +660,20 @@ def sidebar_navigation(request) -> list[dict]:
         if items:
             groups.append({"title": _bilingual(en, ar), "separator": True, "collapsible": True, "items": items})
     return groups
+
+
+# ── Small site-level views owned by the users2 task ───────────────────────────
+def _pii_reveal(request):
+    from apps.core.admin_pii import reveal_view
+
+    return reveal_view(request)
+
+
+def _ui_theme(request):
+    from apps.core.admin_panels import theme_view
+
+    return theme_view(request)
+
+
+register_admin_view("security/reveal/", _pii_reveal, name="usam_pii_reveal", permission="*")  # M5.1b
+register_admin_view("me/theme/", _ui_theme, name="usam_ui_theme", permission="*")  # 01-1.1g
