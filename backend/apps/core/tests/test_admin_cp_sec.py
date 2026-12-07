@@ -26,6 +26,14 @@ PLAIN_STATIC = "django.contrib.staticfiles.storage.StaticFilesStorage"
 
 
 @pytest.fixture(autouse=True)
+def _gate_flags(db):
+    """The security centre is gated by the security_console switch (off by default; spec 01 req 1.2)."""
+    from apps.core.models import FeatureFlag
+
+    FeatureFlag.objects.update_or_create(key="security_console", defaults={"label": "Security console", "is_enabled": True})
+
+
+@pytest.fixture(autouse=True)
 def _env():
     cache.clear()
     admin_shell._register()  # make sure the routes are registered, then rebuild the url table

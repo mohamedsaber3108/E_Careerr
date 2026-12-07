@@ -662,7 +662,7 @@ def health_page(request):
         logger.exception("ops_health_failed")
         data = {"overall": "error", "checks": [{"name": "Health probes", "status": "error",
                                                  "message": "The probes could not run."}],
-                "synthetic": {"checks": []}, "alerts": {"open_total": 0}, "beat": {}, "csp_reports": {},
+                "synthetic": {"checks": []}, "alerts": {"open_total": None}, "beat": {}, "csp_reports": {},
                 "error_tracking": {"dsn_configured": False}}
     checks = data["checks"]
     lookup = lambda *names: [c for c in checks if any(n.lower() in c["name"].lower() for n in names)]  # noqa: E731
@@ -696,7 +696,7 @@ def health_page(request):
     ]
     return _render(request, _("System health"), sections=sections,
                    overall=_badge(data["overall"], STATUS_KIND.get(data["overall"], "info")),
-                   facts=[(_("Open health and security alerts"), data["alerts"].get("open_total", 0)),
+                   facts=[(_("Open health and security alerts"), "-" if data["alerts"].get("open_total") is None else data["alerts"]["open_total"]),
                           (_("Error tracking configured"),
                            _("Yes") if data["error_tracking"]["dsn_configured"] else _("No"))],
                    intro=_("Read-only. The probes run now, on this page load."))
