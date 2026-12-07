@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { test, expect } from "@playwright/test";
 import { adminSignIn, completeSecondStep, sidebar } from "./helpers/django-admin";
 
@@ -7,12 +9,23 @@ import { adminSignIn, completeSecondStep, sidebar } from "./helpers/django-admin
  * E2E_STAFF_PASSWORD; with E2E_STAFF_TOTP_SECRET the account is already enrolled, otherwise the test enrols it in
  * the sign-in flow. Without them the walk is skipped. Checks: sign-in form, two-step page, sidebar, a module list.
  */
-const EMAIL = process.env.E2E_STAFF_EMAIL;
-const PASSWORD = process.env.E2E_STAFF_PASSWORD;
+// Defaults are the test-only account `manage.py seed_e2e` creates (not enrolled; the walk enrols it).
+const EMAIL = process.env.E2E_STAFF_EMAIL ?? "e2e-staff@example.test";
+const PASSWORD = process.env.E2E_STAFF_PASSWORD ?? "E2ETestPass!2345";
 let secret = process.env.E2E_STAFF_TOTP_SECRET; // kept after the first enrolment so the next test can sign in
 
 test.describe("staff walks the Django admin", () => {
-  test.skip(!EMAIL || !PASSWORD, "set E2E_STAFF_EMAIL and E2E_STAFF_PASSWORD (a staff account other than e2e-admin)");
+  test.beforeAll(() => {
+    // The seed is idempotent and DEBUG-only; running it resets the account to "not enrolled" (or enrolled with
+    // E2E_STAFF_TOTP_SECRET). Skipped when the account comes from the environment (a stack you seeded yourself).
+    if (!process.env.E2E_STAFF_EMAIL) {
+      execFileSync(process.env.E2E_PYTHON ?? "python", ["manage.py", "seed_e2e"], {
+        cwd: path.resolve(process.cwd(), "..", "backend"),
+        env: { ...process.env, DJANGO_SETTINGS_MODULE: "config.settings.e2e" },
+        stdio: "pipe",
+      });
+    }
+  });
 
   test.describe.configure({ mode: "serial" });
 

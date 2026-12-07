@@ -103,6 +103,7 @@ async function stepUp(request: APIRequestContext, email: string, token: string) 
 /** A page already signed in as a staff user, in its own browser context. */
 async function staffPage(browser: Browser, request: APIRequestContext, email: string) {
   const tokens = await apiLogin(request, email);
+  await stepUp(request, email, tokens.access); // refund and decide both need a fresh step-up
   const context = await browser.newContext();
   await context.addInitScript(
     ([access, refresh]) => {
