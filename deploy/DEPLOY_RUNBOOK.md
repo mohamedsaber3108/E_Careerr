@@ -134,6 +134,8 @@ The Django admin at `/admin/` is the only admin. The old React console (`/admin/
 1. Each staff user opens `/admin/` and signs in with email and password. A staff account with no 2-step sign-in is sent to the enrolment page in the same flow: scan the QR code (or type the secret) in an authenticator app, enter the first 6-digit code, then save the recovery codes. They are shown once.
 2. Later sign-ins ask for the 6-digit code (or a recovery code) after the password. Test one sign-in with a code, and one step-up action.
 3. Reference: `audit/MFA_DEPLOY_NOTES.md` (in PR 79).
+4. nginx: `deploy/nginx.conf` has a `location /admin/` block that proxies to Django (127.0.0.1:8000) with the same proxy headers as the `/secret-admin-path/` block, which stays. `location /static/` is unchanged and serves the admin's CSS and fonts through Django. Without the `/admin/` block, `/admin/` falls through to the single-page app and shows the site, not the admin. After copying the file: `sudo nginx -t` then `sudo systemctl reload nginx`. Check that `/admin/login/` shows the sign-in form and that `/static/admin/` assets answer 200.
+5. Local dev: `frontend/vite.config.ts` proxies `/admin` and `/static` to `http://localhost:8000` next to `/api` and `/media`.
 
 Break-glass if all staff are locked out: set `ADMIN_MFA_REQUIRED=false` in the env, restart `usam`, enrol, then set it back. Or reset one account: `python manage.py reset_staff_mfa --email <address> --reason "<why>"`.
 

@@ -1,68 +1,47 @@
-import { test, expect, type Page } from "@playwright/test";
-import { LOCALES, VIEWPORTS, prepare, walkPages } from "./helpers/role-walk";
+import { test, expect } from "@playwright/test";
+import { adminSignIn, completeSecondStep, sidebar } from "./helpers/django-admin";
 
 /**
- * Staff: admin console walk. The e2e stack has no staff account and no test
- * endpoint that skips the MFA step, so the staff session is stubbed at the
- * network layer: /users/me/ returns an admin user and /admin-api/me/ reports an
- * MFA-verified session. Every other /api/v1 call answers with an empty
- * enveloped result, so the walk checks layout, locale and accessibility of the
- * console shell, not backend data.
+ * Staff: Django admin walk at /admin/ (the only admin). Needs a real staff account on the e2e stack that is not
+ * the journey-4 account (that one must stay without an authenticator). Set E2E_STAFF_EMAIL and
+ * E2E_STAFF_PASSWORD; with E2E_STAFF_TOTP_SECRET the account is already enrolled, otherwise the test enrols it in
+ * the sign-in flow. Without them the walk is skipped. Checks: sign-in form, two-step page, sidebar, a module list.
  */
-const STAFF_USER = {
-  id: 1,
-  uuid: "00000000-0000-4000-8000-000000000001",
-  email: "staff-e2e@example.test",
-  first_name: "Staff",
-  last_name: "E2E",
-  full_name: "Staff E2E",
-  avatar: null,
-  avatar_url: null,
-  role: "admin",
-  status: "active",
-  created_at: "2026-01-01T00:00:00Z",
-};
+const EMAIL = process.env.E2E_STAFF_EMAIL;
+const PASSWORD = process.env.E2E_STAFF_PASSWORD;
+let secret = process.env.E2E_STAFF_TOTP_SECRET; // kept after the first enrolment so the next test can sign in
 
-const ADMIN_ME = {
-  id: 1,
-  email: STAFF_USER.email,
-  name: "Staff E2E",
-  roles: ["super_admin"],
-  permissions: ["*"],
-  environment: "e2e",
-  mfa: { required: true, confirmed: true, session_verified: true },
-  flags: {},
-};
+test.describe("staff walks the Django admin", () => {
+  test.skip(!EMAIL || !PASSWORD, "set E2E_STAFF_EMAIL and E2E_STAFF_PASSWORD (a staff account other than e2e-admin)");
 
-async function stubStaffSession(page: Page) {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("usam_access", "e2e-staff-access");
-    window.localStorage.setItem("usam_refresh", "e2e-staff-refresh");
-  });
-  await page.route("**/api/v1/**", async (route) => {
-    const url = new URL(route.request().url());
-    const path = url.pathname;
-    let data: unknown = { results: [], count: 0 };
-    if (path.endsWith("/users/me/")) data = STAFF_USER;
-    else if (path.endsWith("/admin-api/me/")) data = ADMIN_ME;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ success: true, data }),
-    });
-  });
-}
+  test.describe.configure({ mode: "serial" });
 
-const PATHS = ["/admin", "/admin/console", "/admin/console/users", "/admin/console/companies", "/admin/finance", "/admin/legal"];
+  for (const lang of ["en", "ar"] as const) {
+    test(`sign-in, two-step code, sidebar and a module list in ${lang}`, async ({ page, baseURL }) => {
+      test.setTimeout(120_000);
+      await page.context().addCookies([{ name: "django_language", value: lang, url: baseURL ?? "http://localhost:8080" }]);
 
-for (const locale of LOCALES) {
-  for (const vp of VIEWPORTS) {
-    test(`staff walks admin console in ${locale} at ${vp.name}`, async ({ page }) => {
-      test.setTimeout(240_000);
-      await prepare(page, locale);
-      await stubStaffSession(page);
-      await walkPages(page, PATHS, locale, vp.name);
+      await adminSignIn(page, EMAIL!, PASSWORD!);
+      secret = (await completeSecondStep(page, secret)) ?? secret;
+
+      await page.goto("/admin/");
       await expect(page).not.toHaveURL(/\/login/);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page.locator("html")).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+      await expect(sidebar(page)).toBeVisible();
+
+      // a module list opens from the sidebar's area links
+      await page.goto("/admin/accounts/user/");
+      await expect(page).not.toHaveURL(/\/login/);
+      await expect(page.getByRole("table")).toBeVisible();
+
+      // the old React console address leads back to the Django admin
+      await page.goto("/admin/console");
+      await expect(page).toHaveURL(/\/admin\/?$/);
+
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 4);
     });
   }
-}
+});
