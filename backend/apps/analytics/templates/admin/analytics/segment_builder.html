@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-4">
+  <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">
+    {% translate "Pick AND or OR for the rules, add exclusions, and check the audience size before you save." %}
+    <a class="text-primary-600 underline" href="{{ list_url }}">{% translate "Saved segments" %}</a>
+  </p>
+  <div class="grid gap-4 lg:grid-cols-3">
+    <form method="post" class="lg:col-span-2 border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 space-y-3">
+      {% csrf_token %}
+      {% if segment %}<input type="hidden" name="id" value="{{ segment.pk }}">{% endif %}
+      {{ form.non_field_errors }}
+      {% for f in form %}
+        <div class="text-sm">
+          <label for="{{ f.id_for_label }}">{{ f.label }}</label><br>
+          {{ f }}
+          {% if f.help_text %}<div class="text-xs text-font-subtle-light dark:text-font-subtle-dark">{{ f.help_text }}</div>{% endif %}
+          {{ f.errors }}
+        </div>
+      {% endfor %}
+      {% if preview %}
+        <div class="p-3 border rounded-default bg-base-50 dark:bg-base-800" id="segment-preview">
+          {% translate "Audience" %}: <strong>{{ preview.count }}</strong>
+          <span class="text-xs">({% translate "counted" %} {{ preview.counted_at }})</span>
+        </div>
+      {% endif %}
+      <div class="flex gap-3">
+        <button name="action" value="preview" class="border rounded-default px-3 py-2">{% translate "Preview count" %}</button>
+        <button name="action" value="save" class="border rounded-default px-3 py-2 bg-primary-600 text-white">{% translate "Save segment" %}</button>
+      </div>
+    </form>
+    <div class="space-y-4">
+      <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+        <h2 class="font-semibold mb-2">{% translate "Fields" %}</h2>
+        <ul class="text-sm space-y-1">
+          {% for c in catalogue %}<li><code>{{ c.field }}</code> ({{ c.ops|join:", " }}): {{ c.label }}</li>{% endfor %}
+        </ul>
+      </div>
+      <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+        <h2 class="font-semibold mb-2">{% translate "Saved" %}</h2>
+        <ul class="text-sm space-y-1">
+          {% for s in saved %}<li><a class="underline" href="?id={{ s.pk }}">{{ s.name }}</a></li>{% empty %}<li>-</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
