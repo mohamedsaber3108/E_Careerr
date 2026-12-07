@@ -147,6 +147,25 @@ def test_tier5_accepts_only_a_visited_url_and_sends_robots_text(_setup):
     assert res.apply_url == APPLY and res.evidence["seen_urls"] == [APPLY]
 
 
+def test_off_site_apply_link_is_rejected_but_vacancy_subdomain_and_approved_ats_pass():
+    from apps.verification.models import ApprovedATS
+
+    ok = lambda u: ai_runners._acceptable_apply_url(u, VACANCY)  # noqa: E731
+    assert ok("https://evil.example.org/apply/1") == "apply link is on a different site than the vacancy"
+    assert ok("https://careers.acme.example.com/apply/1") is None
+    ApprovedATS.objects.create(name="Lever", domain="lever.co", is_active=True)
+    assert ok("https://jobs.lever.co/acme/1") is None
+    assert ok("https://lever.co.evil.example.org/x") is not None
+
+
+def test_login_hints_match_whole_segments_only():
+    ok = lambda u: ai_runners._acceptable_apply_url(u, VACANCY)  # noqa: E731
+    assert ok("https://acme.example.com/sso/apply") == "looks like a login or captcha page"
+    assert ok("https://sso.acme.example.com/apply") == "looks like a login or captcha page"
+    assert ok("https://acme.example.com/assets/apply") is None       # "sso" inside "assets"
+    assert ok("https://acme.example.com/careers/author-relations") is None  # "auth" inside a word
+
+
 def test_tier5_refuses_to_run_outside_the_egress_network(_setup):
     res = _locate(_setup, tier=5)  # a bare python command: not a container on the egress network
     assert res.apply_url is None and res.error == "tier5_requires_docker_egress_network"

@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import queue
+import re
 import signal
 import subprocess
 import threading
@@ -38,7 +39,8 @@ logger = logging.getLogger(__name__)
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_LINKS = 300
 MAX_RUNNER_BYTES = 256 * 1024
-_LOGIN_HINTS = ("login", "log-in", "signin", "sign-in", "sso", "captcha", "challenge", "/auth")
+# Whole path segments or host labels, never substrings ("/assets" and "/ssone" are not an SSO page).
+_LOGIN_HINTS = {"login", "log-in", "signin", "sign-in", "sso", "captcha", "challenge", "auth"}
 
 
 @dataclass(frozen=True)
@@ -220,21 +222,41 @@ def run_brokered(cmd: list, request: dict, answer, *, max_llm_calls: int, timeou
         _kill_tree(proc, container)
 
 
-def _acceptable_apply_url(url: str) -> Optional[str]:
-    """Reason the URL is rejected, or None when it is fine."""
+def _related_host(a: str, b: str) -> bool:
+    """Same host, or one is a subdomain of the other (careers.acme.com and acme.com)."""
+    a, b = a.lower().removeprefix("www."), b.lower().removeprefix("www.")
+    return bool(a and b) and (a == b or a.endswith("." + b) or b.endswith("." + a))
+
+
+def _is_approved_ats_host(host: str) -> bool:
+    from apps.verification.models import ApprovedATS
+
+    host = host.lower()
+    return any(host == d.lower() or host.endswith("." + d.lower())
+               for d in ApprovedATS.objects.filter(is_active=True).values_list("domain", flat=True) if d)
+
+
+def _acceptable_apply_url(url: str, vacancy_url: str = "") -> Optional[str]:
+    """Reason the URL is rejected, or None when it is fine. The link must stay on the vacancy's site (or a
+    subdomain of it) or be on an approved ATS host, so an injected off-site link is never taken."""
     from apps.scraper.pipeline.ssrf_guard import validate_url_safe
     from apps.scraper.pipeline.url_resolver import is_direct_company_url
 
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
         return "not an http(s) link"
-    if any(h in (parsed.path or "").lower() or h in (parsed.hostname or "").lower() for h in _LOGIN_HINTS):
+    segments = {s for s in re.split(r"[/]+", (parsed.path or "").lower()) if s}
+    labels = set((parsed.hostname or "").lower().split("."))
+    if (segments | labels) & _LOGIN_HINTS:
         return "looks like a login or captcha page"
     safety = validate_url_safe(url)
     if not safety.safe:
         return f"blocked by SSRF guard: {safety.reason}"
     if not is_direct_company_url(url):
         return "not a direct company or ATS link"
+    host = parsed.hostname or ""
+    if not _related_host(host, urlparse(vacancy_url).hostname or "") and not _is_approved_ats_host(host):
+        return "apply link is on a different site than the vacancy"
     return None
 
 
@@ -315,7 +337,7 @@ def _locate(cfg, cmd, vacancy_url, title, company, answer) -> ApplyUrlResult:
         return ApplyUrlResult(None, tier, str(evidence.get("error") or "no apply link found"), evidence)
     if url not in seen:
         return ApplyUrlResult(None, tier, "apply link was not on the page", evidence)
-    reason = _acceptable_apply_url(url)
+    reason = _acceptable_apply_url(url, vacancy_url)
     if reason:
         return ApplyUrlResult(None, tier, reason, evidence)
     return ApplyUrlResult(url, tier, "", evidence)
