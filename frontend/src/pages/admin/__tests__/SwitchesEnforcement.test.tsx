@@ -49,7 +49,7 @@ describe("turning plan limits on", () => {
     m.lang = "ar";
     m.updateFeatureFlag.mockRejectedValue(new ApiError("EN | AR", 409, blockedBody));
     wrap();
-    fireEvent.click(await screen.findByRole("switch", { name: "entitlements_enforced main switch" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "المفتاح الرئيسي: entitlements_enforced" }));
     fireEvent.change(await screen.findByLabelText("السبب"), { target: { value: "إطلاق" } });
     fireEvent.click(screen.getByRole("button", { name: "تشغيل" }));
     expect(await screen.findByTestId("enforcement-blocked")).toHaveTextContent("لا يمكن تفعيل حدود الباقات الآن");

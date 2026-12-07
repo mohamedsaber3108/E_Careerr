@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { I18nextProvider } from "react-i18next";
+import i18n from "i18next";
+import en from "@/i18n/en.json";
+import ar from "@/i18n/ar.json";
 
 const mocks = vi.hoisted(() => ({
   createJobPosting: vi.fn(),
@@ -26,16 +30,22 @@ import { applyUrlErrorCode } from "@/lib/apply-method-errors";
 import { ApplyMethodSection } from "@/components/employer/ApplyMethodSection";
 
 function renderForm(jobId?: number) {
+  // The form's texts come from the translation files (P07), so the test renders with the real ones.
+  const inst = i18n.createInstance();
+  inst.init({ lng: mocks.lang, resources: { en: { translation: en }, ar: { translation: ar } }, interpolation: { escapeValue: false } });
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter><JobPostingForm jobId={jobId} /></MemoryRouter>
-    </QueryClientProvider>,
+    <I18nextProvider i18n={inst}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><JobPostingForm jobId={jobId} /></MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
   );
 }
 
 function fillBasics() {
   const set = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
-  set(screen.getByPlaceholderText(/Senior Software Engineer/), "Backend Engineer");
+  const texts = Array.from(document.querySelectorAll("input[type=text]")) as HTMLInputElement[];
+  set(texts[0], "Backend Engineer");  // the title is the first text field in either language
   const textareas = document.querySelectorAll("textarea");
   set(textareas[0] as HTMLElement, "Build APIs");
   set(textareas[1] as HTMLElement, "Python");
@@ -83,7 +93,7 @@ describe("JobPostingForm apply method", () => {
     fillBasics();
     fireEvent.click(screen.getByLabelText(/صفحة التقديم الخاصة بشركتك/));
     fireEvent.change(screen.getByLabelText(/رابط صفحة التقديم/), { target: { value: "https://www.linkedin.com/jobs/view/1" } });
-    fireEvent.click(screen.getByRole("button", { name: /save as draft/i }));
+    fireEvent.click(screen.getByRole("button", { name: /حفظ كمسودة/ }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/LinkedIn/);
     expect(alert.textContent).toMatch(/لا يمكن أن تكون صفحة التقديم/);
