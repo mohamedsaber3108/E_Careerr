@@ -203,12 +203,60 @@ def preview(definition, *, cache_key: str = "") -> dict:
     if key:
         hit = cache.get(key)
         if hit:
-            return hit
+            return {**hit, "mode": "cached"}
     count = queryset(definition).distinct().count()
-    out = {"count": count, "counted_at": timezone.now().isoformat()}
+    out = {"count": count, "counted_at": timezone.now().isoformat(), "mode": "exact"}
     if key:
         cache.set(key, out, COUNT_TTL)
     return out
+
+
+SAMPLE_SIZE = 10
+REFRESH_GAP = {"daily": timedelta(hours=23), "weekly": timedelta(days=7) - timedelta(hours=1)}
+
+
+def sample(definition, n: int = SAMPLE_SIZE) -> list[dict]:
+    """Up to `n` members, newest first. Contact data is masked (spec 10.4: samples subject to permissions)."""
+    from apps.core.exports import mask_email
+
+    rows = queryset(definition).distinct().order_by("-pk")[:max(1, min(n, SAMPLE_SIZE))]
+    return [{"id": u.pk, "email": mask_email(u.email) or "***", "role": u.role, "status": u.status,
+             "signed_up": u.created_at.date().isoformat() if getattr(u, "created_at", None) else ""} for u in rows]
+
+
+def refresh(segment, *, trigger: str = "manual", user=None):
+    """Count the segment exactly now and record it in the membership history. Returns the snapshot."""
+    from apps.analytics.models import SegmentSnapshot
+
+    count = queryset(segment.definition).distinct().count()
+    snap = SegmentSnapshot.objects.create(segment=segment, count=count, trigger=trigger,
+                                          taken_by=user if getattr(user, "pk", None) else None)
+    segment.last_refreshed_at = snap.taken_at
+    segment.save(update_fields=["last_refreshed_at"])
+    cache.delete_many([k for k in (f"analytics:segcount:v1:{segment.pk}",)])
+    return snap
+
+
+def is_refresh_due(segment, now=None) -> bool:
+    gap = REFRESH_GAP.get(segment.refresh_schedule)
+    now = now or timezone.now()
+    return gap is not None and (segment.last_refreshed_at is None or now - segment.last_refreshed_at >= gap)
+
+
+def refresh_due() -> int:
+    """Refresh every scheduled segment that is due. A bad definition is skipped, not fatal."""
+    from apps.analytics.models import Segment
+
+    n = 0
+    for seg in Segment.objects.exclude(refresh_schedule="none"):
+        if not is_refresh_due(seg):
+            continue
+        try:
+            refresh(seg, trigger="scheduled")
+            n += 1
+        except SegmentError:
+            continue
+    return n
 
 
 def catalogue() -> list[dict]:

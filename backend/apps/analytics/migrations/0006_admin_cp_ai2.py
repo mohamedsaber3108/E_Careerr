@@ -27,7 +27,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='segment',
             name='refresh_schedule',
-            field=models.CharField(choices=[('none', 'Not scheduled'), ('daily', 'Daily'), ('weekly', 'Weekly')], default='none', max_length=8),
+            field=models.CharField(choices=[('none', 'Not scheduled'), ('daily', 'Daily'), ('weekly', 'Weekly')], blank=True, default='none', max_length=8),
         ),
         migrations.CreateModel(
             name='SegmentSnapshot',

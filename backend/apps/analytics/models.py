@@ -14,7 +14,7 @@ class Segment(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
                                    related_name="+")
     REFRESH = [("none", "Not scheduled"), ("daily", "Daily"), ("weekly", "Weekly")]
-    refresh_schedule = models.CharField(max_length=8, choices=REFRESH, default="none")
+    refresh_schedule = models.CharField(max_length=8, choices=REFRESH, default="none", blank=True)
     last_refreshed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

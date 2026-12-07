@@ -24,14 +24,36 @@
         <div class="p-3 border rounded-default bg-base-50 dark:bg-base-800" id="segment-preview">
           {% translate "Audience" %}: <strong>{{ preview.count }}</strong>
           <span class="text-xs">({% translate "counted" %} {{ preview.counted_at }})</span>
+          <span class="text-xs border rounded-default px-2 py-1" id="segment-mode">
+            {% if preview.mode == "cached" %}{% translate "Cached count (up to 5 minutes old)" %}{% else %}{% translate "Exact count" %}{% endif %}
+          </span>
         </div>
       {% endif %}
       <div class="flex gap-3">
+        {% if segment %}<button name="action" value="refresh" class="border rounded-default px-3 py-2">{% translate "Count again and keep in history" %}</button>{% endif %}
         <button name="action" value="preview" class="border rounded-default px-3 py-2">{% translate "Preview count" %}</button>
         <button name="action" value="save" class="border rounded-default px-3 py-2 bg-primary-600 text-white">{% translate "Save segment" %}</button>
       </div>
     </form>
     <div class="space-y-4">
+      {% if segment %}
+      <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4" id="segment-sample">
+        <h2 class="font-semibold mb-2">{% translate "Sample members (10, contact masked)" %}</h2>
+        {% if can_see_sample %}
+          <ul class="text-sm space-y-1">
+            {% for m in sample %}<li>#{{ m.id }} {{ m.email }} / {{ m.role }} / {{ m.signed_up }}</li>{% empty %}<li>-</li>{% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-sm">{% translate "Your role cannot look up users, so no sample is shown." %}</p>
+        {% endif %}
+      </div>
+      <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4" id="segment-history">
+        <h2 class="font-semibold mb-2">{% translate "Membership history" %}</h2>
+        <ul class="text-sm space-y-1">
+          {% for h in history %}<li>{{ h.taken_at|date:"Y-m-d H:i" }}: <strong>{{ h.count }}</strong> ({{ h.trigger }})</li>{% empty %}<li>{% translate "Not counted yet." %}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
       <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
         <h2 class="font-semibold mb-2">{% translate "Fields" %}</h2>
         <ul class="text-sm space-y-1">

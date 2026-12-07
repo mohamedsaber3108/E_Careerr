@@ -356,6 +356,94 @@ def send_draft(draft_id: int) -> dict:
     return {"sent": sent, "stopped": stopped}
 
 
+# ── return estimate and margin impact (spec 10.5) ─────────────────────────
+
+PAYER_KINDS = ("lapsed_payers", "failed_renewals")  # a "return" here is a successful payment
+MAX_DISCOUNT_PERCENT = 50
+
+
+def _wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    d = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / d
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
+
+def return_estimate(kind: str, now=None) -> dict:
+    """An ESTIMATE of the share of a group that comes back, from what past win-back runs of the same kind measured.
+
+    Model (kept simple on purpose so it can be explained): pooled return rate of the messaged users of every
+    measured past draft of this kind, with a 95% Wilson interval. The holdout rate (what happens with no message)
+    is shown beside it. Confidence is by sample size: under 30 low, under 200 medium, else high. With no past run
+    there is no estimate and none is invented.
+    """
+    now = now or timezone.now()
+    sent_n = sent_k = hold_n = hold_k = runs = 0
+    for d in WinbackDraft.objects.filter(kind=kind, approved_at__isnull=False).order_by("-approved_at")[:20]:
+        r = results(d, now)
+        if not r.get("measured"):
+            continue
+        runs += 1
+        sent_n += r["send"]["users"]
+        sent_k += r["send"]["returned"]
+        hold_n += r["holdout"]["users"]
+        hold_k += r["holdout"]["returned"]
+    out = {"kind": kind, "label": "estimate", "runs": runs, "sample": sent_n, "probability": None,
+           "low": None, "high": None, "holdout_rate": round(hold_k / hold_n, 4) if hold_n else None,
+           "confidence": "none"}
+    if sent_n == 0:
+        out["explanation"] = "No measured past win-back run of this kind yet, so there is no estimate."
+        return out
+    low, high = _wilson(sent_k, sent_n)
+    out.update(probability=round(sent_k / sent_n, 4), low=round(low, 4), high=round(high, 4),
+               confidence="low" if sent_n < MIN_GROUP_FOR_READING else "medium" if sent_n < 200 else "high")
+    out["explanation"] = (f"{sent_k} of {sent_n} messaged users came back within "
+                          f"{max(1, int(settings.WINBACK_MEASURE_DAYS))} days in {runs} past run(s) of this group. "
+                          f"This is an estimate from past runs, not a promise for the next one.")
+    return out
+
+
+def average_payment_minor(now=None) -> int | None:
+    """Average successful EGP payment of the last 365 days, in minor units (real payments, no assumed price)."""
+    from django.db.models import Avg
+
+    from apps.payments.models import Payment
+
+    now = now or timezone.now()
+    avg = Payment.objects.filter(status="succeeded", currency="EGP",
+                                 created_at__gte=now - timedelta(days=365)).aggregate(a=Avg("amount"))["a"]
+    return int(avg) if avg else None
+
+
+def margin_impact(kind: str, audience_size: int, estimate: dict, discount_percent: float = 0.0) -> dict:
+    """Expected revenue and discount cost per group. A discount here is a what-if: win-back messages carry no
+    offer (see clean_text) and any offer needs a person's approval. Revenue is shown only for the groups whose
+    return is a payment; for the others a return is a visit and no revenue is claimed."""
+    pct = min(float(MAX_DISCOUNT_PERCENT), max(0.0, float(discount_percent or 0)))
+    out = {"discount_percent": pct, "expected_returns": None, "revenue_minor": None, "discount_minor": None,
+           "net_minor": None, "average_payment_minor": None, "note": ""}
+    p = estimate.get("probability")
+    if p is None:
+        out["note"] = "No estimate yet, so no figure is shown."
+        return out
+    out["expected_returns"] = round(audience_size * p, 1)
+    if kind not in PAYER_KINDS:
+        out["note"] = "A return in this group is a visit, not a payment, so no revenue figure is claimed."
+        return out
+    avg = average_payment_minor()
+    if avg is None:
+        out["note"] = "There are no successful payments in the last 365 days to take an average from."
+        return out
+    gross = out["expected_returns"] * avg
+    out.update(average_payment_minor=avg, revenue_minor=int(gross), discount_minor=int(gross * pct / 100),
+               net_minor=int(gross * (1 - pct / 100)),
+               note="Revenue before costs: the platform keeps no cost data per plan.")
+    return out
+
+
 # ── results ───────────────────────────────────────────────────────────────
 
 def _returned(kind: str, ids: list[int], since, until) -> int:

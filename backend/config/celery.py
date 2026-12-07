@@ -278,6 +278,14 @@ app.conf.beat_schedule.update({
     },
 })
 
+# Scheduled segment refresh (spec 10.4): counts due segments and keeps the membership history.
+app.conf.beat_schedule.update({
+    'analytics-refresh-due-segments': {
+        'task': 'apps.analytics.tasks.refresh_due_segments',
+        'schedule': crontab(minute=25),
+    },
+})
+
 # Win-back: continue approved drafts that stopped early (spec 08 task 5); no-op while the winback switch is off.
 app.conf.beat_schedule.update({
     'analytics-resume-winback-sends': {

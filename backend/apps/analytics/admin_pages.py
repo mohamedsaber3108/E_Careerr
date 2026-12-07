@@ -114,11 +114,37 @@ def _segment_builder(request):
                 else:
                     messages.success(request, _("Segment saved."))
                     return HttpResponseRedirect(f"{reverse('admin:analytics_segment_builder')}?id={obj.pk}")
+            elif request.POST.get("action") == "refresh" and seg is not None:
+                try:
+                    with transaction.atomic():
+                        seg = Segment.objects.get(pk=seg.pk)  # the saved definition, not unsaved form edits
+                        snap = segments.refresh(seg, trigger="manual", user=request.user)
+                        record_strict(request=request, action="analytics.segment.refresh",
+                                      target=f"segment:{seg.pk} {seg.name}", after={"count": snap.count})
+                except AuditWriteFailed:
+                    messages.error(request, _("The change was not saved because the audit log is unavailable."))
+                else:
+                    messages.success(request, _("Segment counted again."))
+                    return HttpResponseRedirect(f"{reverse('admin:analytics_segment_builder')}?id={seg.pk}")
             else:
                 preview = segments.preview(form.definition)
     else:
         form = SegmentForm(instance=seg)
+        if seg is not None:
+            try:
+                preview = segments.preview(seg.definition, cache_key=f"{seg.pk}:{int(seg.updated_at.timestamp())}")
+            except segments.SegmentError:
+                preview = None
+    sample = history = None
+    if seg is not None:
+        history = list(seg.snapshots.all()[:20])
+        if _role_ok(request, "users.view"):  # sample records need the right to look up users
+            try:
+                sample = segments.sample(seg.definition)
+            except segments.SegmentError:
+                sample = []
     ctx = _ctx(request, _("Segment builder"), form=form, preview=preview, segment=seg, catalogue=segments.catalogue(),
+               sample=sample, history=history, can_see_sample=_role_ok(request, "users.view"),
                saved=Segment.objects.all()[:100], list_url=reverse("admin:analytics_segment_changelist"))
     return TemplateResponse(request, "admin/analytics/segment_builder.html", ctx)
 
@@ -168,12 +194,27 @@ def _winback(request):
                     return HttpResponseRedirect(reverse("admin:analytics_winback_draft", args=[d.pk]))
         return HttpResponseRedirect(here)
     counts = winback.overview_counts()
-    kinds = [{"key": k, "label": dict(WinbackDraft.KINDS)[k], "count": counts["counts"].get(k, 0)} for k in winback.KINDS]
+    try:
+        discount = float(request.GET.get("discount") or 0)
+    except ValueError:
+        discount = 0.0
+    kinds = []
+    for k in winback.KINDS:
+        size = counts["counts"].get(k, 0)
+        est = winback.return_estimate(k)
+        m = winback.margin_impact(k, size, est, discount)
+        kinds.append({"key": k, "label": dict(WinbackDraft.KINDS)[k], "count": size, "estimate": est, "margin": m,
+                      "p_pct": None if est["probability"] is None else round(est["probability"] * 100, 1),
+                      "low_pct": None if est["low"] is None else round(est["low"] * 100, 1),
+                      "high_pct": None if est["high"] is None else round(est["high"] * 100, 1),
+                      "revenue": None if m["revenue_minor"] is None else m["revenue_minor"] / 100,
+                      "discount_cost": None if m["discount_minor"] is None else m["discount_minor"] / 100,
+                      "net": None if m["net_minor"] is None else m["net_minor"] / 100})
     drafts = []
     for d in WinbackDraft.objects.all()[:30]:
         drafts.append({"d": d, "state": winback.state_of(d, _approval(d)),
                        "url": reverse("admin:analytics_winback_draft", args=[d.pk])})
-    ctx = _ctx(request, _("Win-back"), kinds=kinds, counted_at=counts.get("counted_at"), settings=winback.settings_view(),
+    ctx = _ctx(request, _("Win-back"), kinds=kinds, discount=min(50.0, max(0.0, discount)), counted_at=counts.get("counted_at"), settings=winback.settings_view(),
                switch_on=is_enabled(winback.FLAG, default=False), drafts=drafts,
                can_manage=_role_ok(request, "notifications.manage"),
                targets_url=reverse("admin:analytics_winbacktarget_changelist"),
@@ -249,3 +290,5 @@ register_admin_view("analytics-winback/<int:draft_id>/", _winback_draft, name="a
                     permission="reports.view")
 register_page("users", title_en="Win-back", title_ar="استعادة المستخدمين", icon="campaign",
               url_name="admin:analytics_winback", permission="reports.view")
+
+from . import admin_reports  # noqa: E402,F401  (report builder page, spec 10.6)

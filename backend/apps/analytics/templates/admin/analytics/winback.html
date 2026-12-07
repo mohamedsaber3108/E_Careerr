@@ -41,6 +41,36 @@
     <p class="text-xs mt-2">{% translate "Counted" %}: {{ counted_at }}</p>
   </div>
 
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4" id="winback-estimates">
+    <h2 class="font-semibold mb-1">{% translate "Return probability and margin impact (estimate)" %}</h2>
+    <p class="text-xs mb-2">{% translate "Estimates from the return rate measured in past win-back runs of the same group. They are not facts and not promises. Win-back messages carry no offer; the discount below is a what-if only." %}</p>
+    <form method="get" class="text-sm mb-3 flex items-center gap-2">
+      <label for="discount">{% translate "What-if discount (percent, 0 to 50)" %}</label>
+      <input id="discount" name="discount" type="number" min="0" max="50" step="1" value="{{ discount|floatformat:0 }}" class="border rounded-default px-2 py-1 w-24">
+      <button class="border rounded-default px-3 py-1">{% translate "Recalculate" %}</button>
+    </form>
+    <table class="w-full text-sm"><tbody>
+      {% for k in kinds %}
+      <tr class="border-t border-base-200 dark:border-base-800 align-top" data-kind="{{ k.key }}">
+        <td class="p-2">{{ k.label }}</td>
+        <td class="p-2">
+          {% if k.p_pct is None %}{% translate "No estimate yet" %}
+          {% else %}<strong>{{ k.p_pct }}%</strong> ({{ k.low_pct }}% - {{ k.high_pct }}%), {% translate "confidence" %}: {{ k.estimate.confidence }}{% endif %}
+          <div class="text-xs">{{ k.estimate.explanation }}</div>
+        </td>
+        <td class="p-2">
+          {% if k.revenue is not None %}
+            {% translate "Expected revenue" %}: {{ k.revenue|floatformat:2 }} EGP<br>
+            {% translate "Discount cost" %}: {{ k.discount_cost|floatformat:2 }} EGP<br>
+            {% translate "After discount" %}: {{ k.net|floatformat:2 }} EGP
+          {% elif k.margin.expected_returns is not None %}{% translate "Expected returns" %}: {{ k.margin.expected_returns }}{% endif %}
+          <div class="text-xs">{{ k.margin.note }}</div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody></table>
+  </div>
+
   <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
     <h2 class="font-semibold mb-2">{% translate "Drafts" %}</h2>
     <table class="w-full text-sm" id="winback-drafts"><tbody>
