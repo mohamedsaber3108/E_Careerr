@@ -415,6 +415,12 @@ MAX_UPLOAD_SIZE = config("MAX_UPLOAD_SIZE_MB", default=10, cast=int) * 1024 * 10
 PRIVATE_MEDIA_ROOT = config("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media"))
 DEFAULT_FILE_STORAGE = "apps.core.storage.PrivateRoutingStorage"
 
+# Retention and interview audio limits (the defaults match the code that reads them).
+CONTACT_RETENTION_DAYS = config("CONTACT_RETENTION_DAYS", default=365, cast=int)
+INTERVIEW_AUDIO_MAX_BYTES = config("INTERVIEW_AUDIO_MAX_BYTES", default=10 * 1024 * 1024, cast=int)
+INTERVIEW_AUDIO_MAX_SECONDS = config("INTERVIEW_AUDIO_MAX_SECONDS", default=300, cast=int)
+INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION = config("INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION", default=True, cast=bool)
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Admin URL ────────────────────────────────────────────────────────────────
