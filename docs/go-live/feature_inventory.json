@@ -519,7 +519,8 @@
     "api/v1/payments/student-verification",
     "api/v1/payments/trials",
     "api/v1/payments/addons",
-    "api/v1/payments/invoices"
+    "api/v1/payments/invoices",
+    "api/v1/payments/subscription/cancel-at-period-end"
    ],
    "beat": [
     "apps.payments.tasks.expire_trials",
@@ -717,13 +718,15 @@
     "api/v1/admin-api/candidates",
     "api/v1/core/cms",
     "api/v1/admin-api/redirects",
-    "api/v1/admin-api/apply-link-policy"
+    "api/v1/admin-api/apply-link-policy",
+    "api/v1/admin-api/blocklist"
    ],
    "beat": [
     "apps.scraper.tasks.scrape_all_sources",
     "apps.scraper.tasks.process_career_page_changes",
     "apps.scraper.tasks.sweep_stale_jobs",
-    "apps.scraper.tasks.dispatch_due_sources"
+    "apps.scraper.tasks.dispatch_due_sources",
+    "apps.scraper.tasks.discover_source_proposals"
    ]
   },
   {
@@ -775,7 +778,8 @@
     "apps.analytics.tasks.send_due_reports",
     "apps.monitoring.tasks.send_security_summary",
     "apps.monitoring.tasks.sweep_incidents",
-    "apps.notifications.tasks.resume_campaign_sends"
+    "apps.notifications.tasks.resume_campaign_sends",
+    "apps.monitoring.tasks.beat_heartbeat"
    ]
   },
   {
