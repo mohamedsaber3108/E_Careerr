@@ -253,9 +253,9 @@ def submit_for_approval(request, action: str, payload: dict, summary: str):
     try:
         req = approvals.create_request(user=request.user, action=action, payload=payload, summary=summary, request=request)
     except approvals.ApprovalError as exc:
-        messages.error(request, str(exc))
+        messages.error(request, str(exc), fail_silently=True)
         return None
-    messages.success(request, _("Sent for approval by a second person (request %(id)s).") % {"id": req.pk})
+    messages.success(request, _("Sent for approval by a second person (request %(id)s).") % {"id": req.pk}, fail_silently=True)
     return req
 
 
@@ -266,7 +266,7 @@ def decide(request, approval_id: int, approve: bool, note: str = ""):
     try:
         req = approvals.decide(approval_id=approval_id, approver=request.user, approve=approve, note=note, request=request)
     except approvals.ApprovalError as exc:
-        messages.error(request, str(exc))
+        messages.error(request, str(exc), fail_silently=True)
         return None
-    messages.success(request, _("Decision saved."))
+    messages.success(request, _("Decision saved."), fail_silently=True)
     return req
