@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { fetchFeatureFlags, updateFeatureFlag } from "@/services/admin";
+import { ApiError } from "@/services/client";
 import {
   listFlagOverrides, removeFlagOverride, setFlagOverride, type FlagRow,
 } from "@/services/adminPlane";
@@ -83,11 +84,17 @@ export default function SwitchesModule() {
   const q = useQuery({ queryKey: ["admin", "flags"], queryFn: () => fetchFeatureFlags() as Promise<FlagRow[]> });
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ flag: FlagRow; on: boolean } | null>(null);
+  const [override, setOverride] = useState<FlagRow | null>(null);
   const toggle = useMutation({
-    mutationFn: ({ uuid, on, reason }: { uuid: string; on: boolean; reason: string }) =>
-      updateFeatureFlag(uuid, { is_enabled: on, reason }),
+    mutationFn: ({ uuid, on, reason, override_unapproved }: { uuid: string; on: boolean; reason: string; override_unapproved?: boolean }) =>
+      updateFeatureFlag(uuid, { is_enabled: on, reason, ...(override_unapproved ? { override_unapproved: true } : {}) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "flags"] }),
   });
+  // Plan limits cannot go on while values are only suggestions: the server answers with both languages and the plans.
+  const blocked = toggle.error instanceof ApiError
+    ? (toggle.error.data as { errors?: { code?: string; message_en?: string; message_ar?: string; plans?: Record<string, string[]> } } | null)?.errors
+    : undefined;
+  const unapproved = blocked?.code === "unapproved_plan_values" ? blocked : null;
   const rows = (q.data ?? []) as FlagRow[];
 
   return (
@@ -126,7 +133,31 @@ export default function SwitchesModule() {
           ))}
         </ul>
       </StateBox>
-      {toggle.error && <p role="alert" className="text-sm text-destructive">{(toggle.error as Error).message}</p>}
+      {unapproved && (
+        <div role="alert" className="space-y-2 rounded-md border border-destructive/40 p-3 text-sm" data-testid="enforcement-blocked">
+          <p className="text-destructive">{isAr ? unapproved.message_ar : unapproved.message_en}</p>
+          <ul className="list-disc ps-5">
+            {Object.entries(unapproved.plans ?? {}).map(([slug, keys]) => (
+              <li key={slug}><span className="font-mono">{slug}</span>: {keys.join(", ")}</li>
+            ))}
+          </ul>
+          <Button size="sm" variant="outline" onClick={() => setOverride(rows.find((r) => r.key === "entitlements_enforced") ?? null)}>
+            {isAr ? "تفعيلها رغم ذلك (مشرف أعلى)" : "Switch on anyway (super admin)"}
+          </Button>
+        </div>
+      )}
+      {toggle.error && !unapproved && <p role="alert" className="text-sm text-destructive">{(toggle.error as Error).message}</p>}
+      <ReasonDialog
+        open={override !== null}
+        title={isAr ? "تفعيل الحدود رغم القيم غير المعتمدة" : "Switch on limits with unapproved values"}
+        effect={isAr ? "ستسري قيم لم يعتمدها المالك. يُسجَّل هذا الإجراء ويحتاج مشرفاً أعلى." : "Values the owner has not approved will limit users. This is audited and needs a super admin."}
+        confirmLabel={isAr ? "تفعيل رغم ذلك" : "Switch on anyway"}
+        onClose={() => setOverride(null)}
+        onConfirm={async (reason) => {
+          if (override) await toggle.mutateAsync({ uuid: override.uuid, on: true, reason, override_unapproved: true });
+          toggle.reset();
+        }}
+      />
       <ReasonDialog
         open={confirm !== null}
         title={confirm?.on ? (isAr ? "تشغيل الميزة" : "Turn feature on") : (isAr ? "إيقاف الميزة" : "Turn feature off")}
@@ -140,7 +171,14 @@ export default function SwitchesModule() {
         confirmLabel={confirm?.on ? (isAr ? "تشغيل" : "Turn on") : (isAr ? "إيقاف" : "Turn off")}
         onClose={() => setConfirm(null)}
         onConfirm={async (reason) => {
-          if (confirm) await toggle.mutateAsync({ uuid: confirm.flag.uuid, on: confirm.on, reason });
+          if (!confirm) return;
+          try {
+            await toggle.mutateAsync({ uuid: confirm.flag.uuid, on: confirm.on, reason });
+          } catch (e) {
+            // the explained refusal is shown below the list with the override button, so close this dialog
+            const code = e instanceof ApiError ? (e.data as { errors?: { code?: string } } | null)?.errors?.code : undefined;
+            if (code !== "unapproved_plan_values") throw e;
+          }
         }}
       />
     </section>

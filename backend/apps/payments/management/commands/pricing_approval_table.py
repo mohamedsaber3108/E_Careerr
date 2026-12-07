@@ -132,7 +132,9 @@ def build() -> str:
           "2. Approve the prices in section 3. Each price needs one person to propose it and a second person to approve "
           "it. A price can have a start date; the old price applies until then. Current subscribers keep their price "
           "until renewal.",
-          "3. Switch on `entitlements_enforced`. From that moment the limits apply: for example a Free job seeker gets "
+          "3. Switch on `entitlements_enforced` (Switches). The server refuses while any plan still has a suggested value "
+          "nobody approved, and lists those plans in English and Arabic; a super admin can override with a reason, and "
+          "the override is audited. Even then, an unapproved value never limits anyone. From that moment the limits apply: for example a Free job seeker gets "
           "3 cover letters, 5 ATS checks, 5 assisted applications, 1 stored CV and 1 career goal, and no portfolio "
           "analysis; a Free employer gets 1 job post and 1 seat. Over a limit, the user sees an upgrade prompt with the "
           "plans and prices from section 3. A grant to a user or company still lifts a limit for them. Every numeric "
