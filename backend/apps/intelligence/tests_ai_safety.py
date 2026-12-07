@@ -85,7 +85,8 @@ def test_job_descriptions_and_pages_are_data_in_summary_tailor_interviews_and_ex
                   or LLMResponse(content="- does things", model="m")):
         job = SimpleNamespace(pk=1, title="Dev", description=INJECTION)
         with patch.object(job_summary, "get_cached", return_value=None), \
-                patch("apps.jobs.models.JobAISummary.objects.get_or_create", return_value=(None, True)):
+                patch("apps.jobs.models.JobAISummary.objects.get_or_create", return_value=(None, True)), \
+                patch("apps.core.ai_drafts.request_summary_publish"):  # the approval request is not the subject
             job_summary.generate_summary(job, "en")
     _assert_wrapped(sent[0], "job_post")
 

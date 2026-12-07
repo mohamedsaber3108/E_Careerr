@@ -147,13 +147,13 @@ def test_assisted_channel_counts_against_assisted_apply_limit():
     user = User.objects.create_user(email="p04-assist@example.test", password=None, role="jobseeker")
     c = APIClient()
     c.force_authenticate(user)
-    # enforcement OFF: nothing refused, nothing counted
+    # enforcement OFF: nothing refused; a metered limit is still counted so the admin sees usage (P02 consume())
     assert not refused(c.post(f"/api/v1/jobs/{job.slug}/apply/", {"channel": "assisted"}, format="json"))
-    assert ent.used(ent.subject_of(user), "assisted_apply") == 0
+    assert ent.used(ent.subject_of(user), "assisted_apply") == 1
     # enforcement ON: inside the allowance the click counts, past it the click is refused
     switch(True)
     assert not refused(c.post(f"/api/v1/jobs/{job.slug}/apply/", {"channel": "assisted"}, format="json"))
-    assert ent.used(ent.subject_of(user), "assisted_apply") == 1
+    assert ent.used(ent.subject_of(user), "assisted_apply") == 2
     exhaust(user, "assisted_apply")
     assert refused(c.post(f"/api/v1/jobs/{job.slug}/apply/", {"channel": "assisted"}, format="json"))
     # a plain external click is never gated
