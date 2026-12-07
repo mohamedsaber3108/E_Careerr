@@ -23,9 +23,11 @@ from apps.core.audit import AuditWriteFailed, record_strict
 from apps.core.models import FeatureFlag
 
 from . import catalogue_switches
-from .admin_pricing import PERM, _Bad, clean_grant, clean_value, create_grant
+from apps.analytics.models import Segment
+
+from .admin_pricing import PERM, _Bad, clean_grant, clean_value, create_grants
 from .catalogue_suggested import ADMIN_SOURCE
-from .models import Feature, Grant, Plan, PlanFeature
+from .models import AddonSpec, Feature, Grant, Plan, PlanFeature
 
 User = get_user_model()
 AUDIT_DOWN = _("The change was not saved because the audit log could not be written. Try again.")
@@ -230,7 +232,7 @@ def _grant_payload(request) -> dict:
     t, tid = _target_id(request)
     data = {"target_type": t, "target_id": tid, "kind": kind, "reason": request.POST.get("reason", ""),
             "expires_at": request.POST.get("expires_at") or None, "feature": request.POST.get("feature") or None,
-            "plan": request.POST.get("plan") or None, "payload": {}}
+            "plan": request.POST.get("plan") or None, "addon": request.POST.get("addon") or None, "payload": {}}
     value = (request.POST.get("value") or "").strip()
     if kind in ("extra_limit", "ai_credits"):
         if not value.lstrip("-").isdigit():
@@ -255,9 +257,12 @@ def grants_view(request):
         qs = qs.filter(revoked_at__isnull=True)
     now = timezone.now()
     grants = [{"g": g, "live": g.is_live(now)} for g in qs[:200]]
-    segments = ["audience:individual", "audience:employer"] + [f"plan:{p.slug}" for p in Plan.objects.order_by("slug")]
+    segments = [(s, s) for s in ["audience:individual", "audience:employer"]
+                + [f"plan:{p.slug}" for p in Plan.objects.order_by("slug")]]
+    segments += [(f"segment:{s.pk}", f"{s.name} (saved segment)") for s in Segment.objects.order_by("name")]
+    addons = AddonSpec.objects.select_related("package").order_by("package__slug")
     return render(request, "admin/payments/grants.html", _ctx(
-        request, _("Grants"), grants=grants, segments=segments, kinds=[k for k in Grant.Kind.choices if k[0] != "addon"], targets=Grant.Target.choices,
+        request, _("Grants"), grants=grants, segments=segments, addons=addons, kinds=Grant.Kind.choices, targets=Grant.Target.choices,
         features=Feature.objects.order_by("key"), plans=Plan.objects.filter(is_active=True).order_by("slug"),
         live_only=request.GET.get("live") == "1", matrix_url=reverse("admin:pricing_matrix")))
 
@@ -266,6 +271,19 @@ def _grants_post(request):
     back = redirect("admin:pricing_grants")
     try:
         with transaction.atomic():
+            if request.POST.get("action") == "revoke_batch":
+                reason = (request.POST.get("reason") or "").strip()
+                if not reason:
+                    raise _Bad("A reason is required.", "reason_required", "reason")
+                batch = request.POST.get("batch", "")
+                rows = Grant.objects.select_for_update().filter(payload_json__batch=batch, revoked_at__isnull=True) \
+                    if batch else Grant.objects.none()
+                n = rows.update(revoked_at=timezone.now())
+                if not n:
+                    raise _Bad("Not found.", "not_found")
+                _audit(request, "pricing.grant.revoke_batch", f"batch:{batch}", reason, {"count": n})
+                messages.success(request, _("Revoked %(n)s grants.") % {"n": n})
+                return back
             if request.POST.get("action") == "revoke":
                 reason = (request.POST.get("reason") or "").strip()
                 if not reason:
@@ -288,7 +306,7 @@ def _grants_post(request):
                             f"{str(data['reason'])[:120]}", request=request)
                 messages.success(request, _("Sent for approval by a second person (request %(id)s).") % {"id": req.pk})
                 return back
-            g = create_grant(data, granted_by=request.user)
+            g = create_grants(data, granted_by=request.user)[0]
             _audit(request, "pricing.grant.create", f"{g.target_type}:{g.target_id}", g.reason, None,
                    {"kind": g.kind, "payload": g.payload_json,
                     "expires_at": g.expires_at.isoformat() if g.expires_at else None})

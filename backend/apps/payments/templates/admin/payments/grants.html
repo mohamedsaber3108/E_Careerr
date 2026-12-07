@@ -4,7 +4,7 @@
 {% block content %}
 <div class="max-w-full">
   <p class="mb-4 text-sm">
-    {% translate "Give a plan, a feature value, extra limits or AI credits to one user, one company, a segment or everyone. Segment and everyone grants wait for a second person to approve." %}
+    {% translate "Give a plan, a feature value, extra limits, AI credits or an add-on to one user, one company, a segment or everyone. Segment and everyone grants wait for a second person to approve." %}
     <a class="text-primary-600 underline" href="{{ matrix_url }}">{% translate "Plans and features" %}</a>
   </p>
 
@@ -19,7 +19,12 @@
     <label class="text-sm">{% translate "Segment" %}<br>
       <select name="segment" class="border rounded-default px-2 py-1 w-full">
         <option value="">-</option>
-        {% for s in segments %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        {% for value, label in segments %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select></label>
+    <label class="text-sm">{% translate "Add-on (for an add-on grant)" %}<br>
+      <select name="addon" class="border rounded-default px-2 py-1 w-full">
+        <option value="">-</option>
+        {% for a in addons %}<option value="{{ a.package.slug }}">{{ a.package.slug }}</option>{% endfor %}
       </select></label>
     <label class="text-sm">{% translate "What" %}<br>
       <select name="kind" class="border rounded-default px-2 py-1 w-full">
@@ -78,6 +83,15 @@
               <input type="text" name="reason" required maxlength="300" placeholder="{% translate 'Reason' %}" class="border rounded-default px-2 py-1">
               <button type="submit" class="underline text-red-700">{% translate "Revoke" %}</button>
             </form>
+            {% if row.g.payload_json.batch %}
+            <form method="post" class="flex gap-2 mt-1">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="revoke_batch">
+              <input type="hidden" name="batch" value="{{ row.g.payload_json.batch }}">
+              <input type="text" name="reason" required maxlength="300" placeholder="{% translate 'Reason' %}" class="border rounded-default px-2 py-1">
+              <button type="submit" class="underline text-red-700">{% translate "Revoke the whole segment grant" %}</button>
+            </form>
+            {% endif %}
             {% endif %}
           </td>
         </tr>
