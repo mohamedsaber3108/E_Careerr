@@ -40,7 +40,10 @@ def _s(value):
 
 
 def _choices(field):
-    for value, label in getattr(field, "flatchoices", None) or []:
+    flat = getattr(field, "flatchoices", None) or []
+    if len(flat) > 100:  # long identifier lists (time zones) are not translated
+        return
+    for value, label in flat:
         yield _s(label)
     for item in getattr(field, "choices", None) or []:
         if isinstance(item, (list, tuple)) and len(item) == 2 and isinstance(item[1], (list, tuple)):
