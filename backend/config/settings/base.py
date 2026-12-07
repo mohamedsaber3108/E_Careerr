@@ -661,15 +661,5 @@ LOGGING = {
 }
 
 # ── Sentry Error Tracking ─────────────────────────────────────────────────────
+# Started in apps.core.apps.CoreConfig.ready via apps.core.error_tracking (scrubbed, release from the git sha).
 SENTRY_DSN = config("SENTRY_DSN", default="")
-if SENTRY_DSN:
-    import sentry_sdk
-    from sentry_sdk.integrations.django import DjangoIntegration
-    from sentry_sdk.integrations.celery import CeleryIntegration
-    
-    sentry_sdk.init(
-        dsn=SENTRY_DSN,
-        integrations=[DjangoIntegration(), CeleryIntegration()],
-        traces_sample_rate=0.1,
-        send_default_pii=False,
-    )
