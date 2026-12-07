@@ -26,6 +26,7 @@ import asyncio
 import base64
 import json
 import logging
+import math
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
@@ -71,6 +72,19 @@ def _consume(user):
     except EntitlementDenied as denied:
         return denied.errors_payload
     return None
+
+
+def voice_minutes(seconds: float) -> int:
+    """Billable minutes for real audio seconds: every started minute counts, at least one."""
+    return max(1, math.ceil(seconds / 60))
+
+
+def _charge(user, seconds: float) -> None:
+    """Charge the voice minutes once, after a non-empty transcript. The socket is not a gateway call, so the plan
+    check in _consume only checks; the charge is made here (never raises)."""
+    from apps.payments import ai_credits
+
+    ai_credits.charge(user.pk, "voice_interview_minute", units=voice_minutes(seconds))
 
 
 def _current_question(user, session_id: int):
@@ -204,6 +218,9 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
             await database_sync_to_async(_count)("voice_stt", bool(transcript), "" if transcript else "NoTranscript",
                                                  self.user.pk)
             if transcript:
+                from apps.intelligence.gateway.voice import STREAM_BYTES_PER_SECOND
+
+                await database_sync_to_async(_charge)(self.user, self.sent / STREAM_BYTES_PER_SECOND)
                 await self._send(type="transcript", text=transcript)
             else:
                 await self._fallback()

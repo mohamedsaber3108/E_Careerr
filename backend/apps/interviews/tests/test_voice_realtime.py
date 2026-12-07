@@ -46,6 +46,7 @@ def fake(monkeypatch):
     monkeypatch.setattr(voice_stream, "_consume", lambda user: None)
     monkeypatch.setattr(voice_stream, "_count", lambda task, ok, error="", user_id=None: None)
     monkeypatch.setattr(voice_stream, "_budget_reached", lambda: False)
+    monkeypatch.setattr(voice_stream, "_charge", lambda user, seconds: None)
     monkeypatch.setattr(voice_stream, "_note", lambda: {"en": "text", "ar": "نص"})
     monkeypatch.setattr(voice_stream, "_caps", lambda: (100, 300))
     monkeypatch.setattr("channels.consumer.get_channel_layer", lambda alias=None: None)  # no Redis in tests
