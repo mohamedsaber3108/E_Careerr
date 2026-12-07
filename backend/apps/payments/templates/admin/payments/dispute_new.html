@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<p class="usam-note">{% translate "Enter a dispute or chargeback the gateway or bank told you about. The gateway does not send these to us yet. The list of disputes is under Disputes in the sidebar." %}</p>
+<form method="post" class="usam-form">{% csrf_token %}
+  <p><label>{% translate "Payment reference" %}<br><input name="payment" required size="34" value="{{ values.payment }}"></label></p>
+  <p><label>{% translate "Amount (in pounds or dollars, for example 125.50)" %}<br><input name="amount" required size="14" value="{{ values.amount }}"></label></p>
+  <p><label>{% translate "Reason given by the bank" %}<br><input name="reason" required size="50" maxlength="200" value="{{ values.reason }}"></label></p>
+  <p><label>{% translate "Gateway reference" %}<br><input name="gateway_reference" size="34" value="{{ values.gateway_reference }}"></label></p>
+  <p><label>{% translate "Answer by (YYYY-MM-DD HH:MM)" %}<br><input name="respond_by" size="20" value="{{ values.respond_by }}"></label></p>
+  <p><label>{% translate "Notes" %}<br><textarea name="notes" rows="3" cols="60">{{ values.notes }}</textarea></label></p>
+  <button class="usam-btn" type="submit">{% translate "Record the dispute" %}</button>
+</form>
+<p><a href="{% url 'admin:payments_dispute_changelist' %}">{% translate "All disputes" %}</a></p>
+{% endblock %}

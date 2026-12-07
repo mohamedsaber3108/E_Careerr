@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from django.db.models import Count, Q
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from .models import (AddonPurchase, Dispute, Invoice, Order, Payment, PaymentAttempt, Refund, Subscription,
                      WebhookEvent)
@@ -20,7 +21,9 @@ ABANDON_AFTER_HOURS = 24  # an unpaid order this old with no failed payment coun
 
 
 def _stage(key, label, count, source, *, note=""):
-    return {"key": key, "label": label, "count": count, "tracked": count is not None, "source": source, "note": note}
+    # Strings are translated here; the msgids are the literals in funnel_stages below.
+    return {"key": key, "label": gettext(label), "count": count, "tracked": count is not None,
+            "source": gettext(source), "note": gettext(note) if note else ""}
 
 
 def funnel_stages(*, since=None, until=None, currency=None, product_code=None) -> list[dict]:
@@ -78,7 +81,7 @@ def funnel_stages(*, since=None, until=None, currency=None, product_code=None) -
                note="A failure the gateway or bank reported. Not the same as a visitor leaving."),
         _stage("cancelled", "Payment cancelled", cancelled, "Payments in status cancelled"),
         _stage("abandoned", "Abandoned (left without paying)", abandoned,
-               f"Orders still created/pending after {ABANDON_AFTER_HOURS} hours with no failed or succeeded payment"),
+               "Orders still created or pending after 24 hours with no failed or succeeded payment"),
         _stage("webhook_received", "Webhook received", hooks.count(), "payments.WebhookEvent rows"),
         _stage("webhook_verified", "Webhook signature verified", hooks.filter(signature_valid=True).count(),
                "WebhookEvent rows with signature_valid"),

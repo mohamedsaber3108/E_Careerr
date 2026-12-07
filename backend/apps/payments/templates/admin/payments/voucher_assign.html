@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<p class="usam-note">{% translate "Give one generated code to one user or one company. While a code is assigned, only that person (or a member of that company) can use it. The code still follows its own rules and approval to switch on. Sent and viewed states are not tracked." %}</p>
+<div class="usam-section">
+  <form method="post" class="usam-form">{% csrf_token %}
+    <label>{% translate "Batch (the next free code is used)" %}<br>
+      <select name="batch"><option value="">-</option>{% for b in batches %}<option value="{{ b }}"{% if b == values.batch %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
+    <label>{% translate "or one code" %}<br><input name="code" size="20" value="{{ values.code }}"></label><br>
+    <label>{% translate "User email or id" %}<br><input name="user" size="30"></label>
+    <label>{% translate "or company id" %}<br><input name="company" size="12"></label><br>
+    <label>{% translate "Reason" %}<br><input name="reason" required size="50" maxlength="300"></label>
+    <button class="usam-btn" type="submit">{% translate "Assign" %}</button>
+  </form>
+</div>
+<div class="usam-section">
+  <h2>{% translate "Assigned codes" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Code" %}</th><th>{% translate "Batch" %}</th><th>{% translate "Given to" %}</th><th>{% translate "State" %}</th><th>{% translate "Reason" %}</th><th>{% translate "By" %}</th><th>{% translate "When" %}</th><th></th></tr>
+    {% for r in rows %}
+    <tr><td>{{ r.a.coupon.code }}</td><td>{{ r.a.coupon.batch|default:"-" }}</td>
+      <td>{% if r.a.user %}{{ r.a.user.email }}{% else %}{{ r.a.company }}{% endif %}</td>
+      <td>{% if r.state == "applied" %}{% translate "Applied" %}{% elif r.state == "revoked" %}{% translate "Revoked" %}{% else %}{% translate "Assigned" %}{% endif %}</td>
+      <td>{{ r.a.reason }}</td><td>{{ r.a.assigned_by.email|default:"-" }}</td><td>{{ r.a.created_at|date:"Y-m-d H:i" }}</td>
+      <td>{% if r.state == "assigned" %}<form method="post" class="usam-form" style="margin:0">{% csrf_token %}
+        <input type="hidden" name="action" value="revoke"><input type="hidden" name="uuid" value="{{ r.a.uuid }}">
+        <button class="usam-btn alt" type="submit">{% translate "Revoke" %}</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="8">{% translate "No code is assigned yet." %}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

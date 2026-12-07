@@ -8,6 +8,16 @@
          placeholder="{% translate 'Order, payment, attempt, gateway reference, invoice or refund id' %}">
   <button class="usam-btn" type="submit">{% translate "Search" %}</button>
 </form>
+{% if not searched %}
+<form method="get" class="usam-form">
+  <label>{% translate "Source code" %}
+    <select name="source" onchange="this.form.submit()">
+      <option value="">{% translate "All" %}</option>
+      {% for s in sources %}<option value="{{ s.code }}"{% if s.code == source %} selected{% endif %}>{{ s.code }} - {{ s.label }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+{% endif %}
 
 {% if searched and not detail %}
 <p>{% translate "Nothing matches this id." %}</p>
@@ -21,7 +31,8 @@
 {% if detail %}
 <div class="usam-grid">
   <div class="usam-card"><div class="label">{% translate "Order" %}</div><div class="value">{{ detail.order.reference }}</div>
-    <div class="usam-note">{{ detail.order.get_status_display }} / {{ detail.order.platform_code }}</div></div>
+    <div class="usam-note">{{ detail.order.get_status_display }} / {{ detail.order.platform_code }}</div>
+    <div class="usam-note">{% translate "Source code" %}: {{ detail.order.product_code|default:"-" }}</div></div>
   <div class="usam-card"><div class="label">{% translate "Customer" %}</div><div class="value" style="font-size:1rem">{{ detail.order.user.email }}</div>
     <div class="usam-note">{% if detail.order.company %}{{ detail.order.company }}{% endif %}</div></div>
   <div class="usam-card"><div class="label">{% translate "Package" %}</div><div class="value" style="font-size:1rem">{{ detail.order.package.name }}</div>
@@ -104,11 +115,11 @@
 <div class="usam-section">
   <h2>{% translate "Latest payments" %}</h2>
   <table class="usam-table">
-    <tr><th>{% translate "Reference" %}</th><th>{% translate "Order" %}</th><th>{% translate "Package" %}</th><th>{% translate "Status" %}</th><th>{% translate "Provider" %}</th><th>{% translate "When" %}</th></tr>
+    <tr><th>{% translate "Reference" %}</th><th>{% translate "Order" %}</th><th>{% translate "Package" %}</th><th>{% translate "Status" %}</th><th>{% translate "Source" %}</th><th>{% translate "Provider" %}</th><th>{% translate "When" %}</th></tr>
     {% for p in recent %}
     <tr><td><a href="?q={{ p.reference|urlencode }}">{{ p.reference }}</a></td><td>{{ p.order.reference }}</td><td>{{ p.order.package.name }}</td>
-        <td>{{ p.status }}</td><td>{{ p.provider|default:"-" }}</td><td>{{ p.created_at|date:"Y-m-d H:i" }}</td></tr>
-    {% empty %}<tr><td colspan="6">{% translate "No payment yet." %}</td></tr>{% endfor %}
+        <td>{{ p.status }}</td><td>{{ p.order.product_code|default:"-" }}</td><td>{{ p.provider|default:"-" }}</td><td>{{ p.created_at|date:"Y-m-d H:i" }}</td></tr>
+    {% empty %}<tr><td colspan="7">{% translate "No payment yet." %}</td></tr>{% endfor %}
   </table>
 </div>
 {% endif %}
