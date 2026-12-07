@@ -10,9 +10,9 @@ it never falls back silently to another vendor.
 
 To add a provider, implement the interface and call `register_stt` / `register_tts` at import time.
 
-Audio privacy: with INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION (default True) the raw audio, the transcript
-file and the transcription job are deleted as soon as the text is read. False keeps the uploaded audio for
-support (still never in the database); the local temp file is always removed.
+Audio privacy: the raw audio, the transcript file and the transcription job are always deleted as soon as the
+text is read. INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION=False is refused (ignored with a warning) unless DEBUG
+is on; the local temp file is always removed.
 """
 from __future__ import annotations
 
@@ -73,7 +73,13 @@ class AwsTextToSpeech:
 
 
 def delete_after_transcription() -> bool:
-    return bool(getattr(settings, "INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION", True))
+    """Always True in production. The setting can only be False while DEBUG is on (a developer inspecting audio)."""
+    if getattr(settings, "INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION", True):
+        return True
+    if getattr(settings, "DEBUG", False):
+        return False
+    logger.warning("INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION=False is refused outside DEBUG: raw audio is deleted")
+    return True
 
 
 def available(task: str) -> bool:

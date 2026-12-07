@@ -213,7 +213,17 @@ def test_aws_provider_deletes_audio_transcript_and_job_after_transcription(setti
     assert tr.delete_transcription_job.called
 
 
-def test_the_setting_can_keep_the_uploaded_audio(settings):
+def test_the_false_setting_is_refused_outside_debug(settings):
+    settings.DEBUG = False
+    stt, s3, tr = _aws(settings, False)
+    with mock.patch("time.sleep"):
+        assert stt.transcribe(b"audio") == "hi"
+    assert any(c.kwargs["Key"].startswith("interviews/audio_") for c in s3.delete_object.call_args_list)
+    assert tr.delete_transcription_job.called
+
+
+def test_the_setting_can_keep_the_uploaded_audio_only_in_debug(settings):
+    settings.DEBUG = True
     stt, s3, tr = _aws(settings, False)
     with mock.patch("time.sleep"):
         assert stt.transcribe(b"audio") == "hi"
