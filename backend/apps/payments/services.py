@@ -312,13 +312,31 @@ def request_refund(*, requester, payment: Payment, amount: int | None = None, re
     return req
 
 
-@db_transaction.atomic
+class RefundDeclined(ValueError):
+    """The provider declined the refund. The request stays PENDING so it can be retried or rejected."""
+
+
 def approve_refund_request(*, refund_request, approver):
     """Approve a RefundRequest and EXECUTE the real refund — the checker
     step. Requester != approver (dual control), same rule as adjustments.
+
+    The request row is locked, so two concurrent approvals cannot both execute. A refund the provider declined is
+    kept as a FAILED Refund (audited) and the request stays PENDING; RefundDeclined is raised after that commit.
     """
+    from .models import Refund
+
+    refund = _approve_refund_request(refund_request=refund_request, approver=approver)
+    if refund.status == Refund.Status.FAILED:
+        raise RefundDeclined("The provider declined the refund; the request stays pending")
+    refund_request.refresh_from_db()
+    return refund_request
+
+
+@db_transaction.atomic
+def _approve_refund_request(*, refund_request, approver):
     from .models import RefundRequest
 
+    refund_request = RefundRequest.objects.select_for_update().get(pk=refund_request.pk)
     if refund_request.status != RefundRequest.Status.PENDING:
         raise ValueError("Refund request is not pending")
     if refund_request.requested_by_id == getattr(approver, "id", None):
@@ -328,6 +346,8 @@ def approve_refund_request(*, refund_request, approver):
         payment=refund_request.payment, amount=refund_request.amount,
         reason=refund_request.reason, actor=approver,
     )
+    if refund.status == refund.Status.FAILED:
+        return refund
 
     refund_request.status = RefundRequest.Status.APPROVED
     refund_request.approved_by = approver
@@ -341,7 +361,7 @@ def approve_refund_request(*, refund_request, approver):
         before={"status": "pending"},
         after={"status": "approved", "refund": refund.reference},
     )
-    return refund_request
+    return refund
 
 
 def reject_refund_request(*, refund_request, approver, note: str = ""):
