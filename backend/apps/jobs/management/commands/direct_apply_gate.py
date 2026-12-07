@@ -6,7 +6,8 @@ Read-only (SELECT queries only). Builds on the same "visible" definition as dire
   - visible jobs without a verified direct link (labelled, or hidden when the admin policy is "hide");
   - up to 20 offenders as job id and host (never full URLs).
 
-Exit code 1 when any visible job shows Apply without a verified direct link. With --strict it also exits 1 when
+Exit code 1 when the BlockedDomain table lacks any aggregator on a fixed list (LinkedIn, Indeed, Wuzzuf, Bayt,
+Naukri, Glassdoor and others), and when any visible job shows Apply without a verified direct link. With --strict it also exits 1 when
 any visible job lacks a verified direct link (the "100% of visible jobs" target, which holds under the "hide" policy).
 
 Run on production (read-only), from the backend directory:
@@ -43,6 +44,9 @@ class Command(BaseCommand):
             self.stdout.write(f"Offenders (Apply shown, no verified link):      {r['offender_count']}")
             for o in r["offenders"]:
                 self.stdout.write(f"  job {o['id']}  host {o['host']}")
+        if r["blocklist_missing"]:
+            raise CommandError("GATE FAILED: the blocked-domain list lacks known aggregators: "
+                               + ", ".join(r["blocklist_missing"]))
         if r["offender_count"]:
             raise CommandError(f"GATE FAILED: {r['offender_count']} visible job(s) show Apply without a verified direct link.")
         if opts["strict"] and r["visible_without_verified_direct_link"]:

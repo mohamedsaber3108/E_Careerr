@@ -116,3 +116,43 @@ def test_hide_policy_drops_blocked_hosts_and_subdomains_but_not_lookalikes():
     ApplyLinkSetting.objects.create(pk=1, unverified_policy="hide")
     cache.clear()
     assert set(public_visible_jobs()) == {ok, lookalike}
+
+
+def test_gate_fails_when_the_blocked_domain_table_lacks_known_aggregators():
+    from apps.verification.models import BlockedDomain
+
+    _job("b-ok", "https://boards.greenhouse.io/acme/jobs/1")
+    BlockedDomain.objects.filter(domain__icontains="indeed").update(is_active=False)
+    vmodels._blocked_cache = None
+    with pytest.raises(CommandError, match="indeed.com"):
+        _run()
+    assert "indeed.com" in json.loads(_run_json_ignoring_failure())["blocklist_missing"]
+
+
+def test_gate_fails_on_an_empty_blocked_domain_table():
+    from apps.verification.models import BlockedDomain
+
+    BlockedDomain.objects.all().delete()
+    vmodels._blocked_cache = None
+    with pytest.raises(CommandError, match="lacks known aggregators"):
+        _run()
+
+
+def test_aggregator_link_is_an_offender_even_when_the_blocked_table_misses_it():
+    from apps.verification.models import BlockedDomain
+
+    agg = _job("b-agg", "https://www.bayt.com/en/jobs/1")
+    BlockedDomain.objects.all().delete()
+    vmodels._blocked_cache = None
+    data = json.loads(_run_json_ignoring_failure())
+    assert data["blocklist_missing"]
+    assert data["offender_count"] == 1 and data["offenders"][0] == {"id": agg.pk, "host": "www.bayt.com"}
+
+
+def _run_json_ignoring_failure():
+    out = StringIO()
+    try:
+        call_command("direct_apply_gate", "--json", stdout=out)
+    except CommandError:
+        pass
+    return out.getvalue()
