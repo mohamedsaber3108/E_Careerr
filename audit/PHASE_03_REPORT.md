@@ -91,6 +91,18 @@ added in 7 days. A job's country is its source's country.
 - Not done: public company lists do not yet hide merged duplicates (`merged_into__isnull=False`); those views belong to
   the jobs and employers apps.
 
+## Discovery to proposals (`scraper_discovery`, default OFF)
+
+Existing before: Common Crawl discovery (`discovery/common_crawl.py`; `save_to_database` and `import_company_boards
+--from-common-crawl` create paused Sources) and a JobSpy wrapper (`regional/jobspy_wrapper.py`, Indeed, discovery only)
+with no consumer. Now every discovered employer is queued as a `SourceProposal` (`discovery/proposals.py`): no fetch at
+queue time, no Source created, never active, no aggregator URL stored (the wrapper no longer returns job URLs or
+descriptions), deduped by employer domain, `platform:slug` or name and against existing Sources, a dismissed employer is
+not queued again, origin and region (Egypt, Gulf, other) recorded. Console tab "Discovered employers": filter by region,
+accept (opens the add-source wizard pre-filled; creating the source marks the proposal accepted, audited as
+`sources.proposal_accept`) or dismiss with a reason (`sources.proposal_dismiss`). Weekly beat `discover-source-proposals`
+(JobSpy; Common Crawl only with `SCRAPER_DISCOVERY_COMMON_CRAWL`). Not live-tested: JobSpy and Common Crawl themselves.
+
 ## Migrations (all additive)
 
 | App | Number | Change |
@@ -99,6 +111,7 @@ added in 7 days. A job's country is its source's country.
 | scraper | 0002 `dead_letter` | earlier (#114) |
 | jobs | 0021 `company_identity` | `CompanyAlias`, `CompanyIdentityConflict` |
 | jobs | 0022 `company_merged_into` | `Company.merged_into` (nullable self reference) |
+| scraper | 0003 `source_proposal` | `SourceProposal` (discovery review queue) |
 
 `makemigrations --check --dry-run`: "No changes detected" on this branch.
 
@@ -106,11 +119,11 @@ added in 7 days. A job's country is its source's country.
 
 Identity conflicts (list, resolve), aliases, source health, propose source, create from URL, pending review (list,
 decide), coverage, merge candidates, merge, plus the read-only integrations registry. Route count in
-`test_route_permissions.py`: 138.
+`test_route_permissions.py`: 141 (includes job quality status, proposals list and dismiss).
 
 ## Flag rows for the Lead to seed (all OFF)
 
-`scraper_control_center`, `scraper_auto_pause`, `job_quality_sweep`. Other switches in play: `scraping` (global stop,
+`scraper_control_center`, `scraper_auto_pause`, `job_quality_sweep`, `scraper_discovery`. Other switches in play: `scraping` (global stop,
 default on), `SCRAPER_REQUIRE_COMPLIANCE`, `SCRAPER_NEAR_DUP_ENABLED`, `JOB_STALE_AFTER_DAYS`, `SCRAPER_MIN_INTERVAL_SECONDS`.
 
 ## Tests on this branch

@@ -1046,5 +1046,108 @@
     "thanks": "Thank you. We received your report.",
     "error": "We could not send it. Try again later.",
     "footer": "Report a problem"
+  },
+  "adminQuality": {
+    "title": "Job states",
+    "visible": "visible to users",
+    "hidden": "hidden",
+    "total": "All jobs",
+    "lastSweep": "Last freshness sweep",
+    "never": "has not run",
+    "failed": "failed",
+    "switchOff": "The freshness sweep is switched off. Counts are live; nothing is moved automatically.",
+    "reverifyOff": "Apply-link re-checks are switched off.",
+    "state": {
+      "active": "Active",
+      "probably_active": "Probably active",
+      "direct_verified": "Direct link verified",
+      "needs_verification": "Needs verification",
+      "pending_review": "Pending review",
+      "stale": "Stale",
+      "expired": "Expired",
+      "archived": "Archived",
+      "broken": "Broken link",
+      "duplicate": "Duplicate",
+      "rejected": "Rejected",
+      "broken_link": "Broken link (reserved)"
+    }
+  },
+  "adminProposals": {
+    "title": "Discovered employers",
+    "intro": "Employers found through job aggregators or web crawls. Nothing is collected from them until you accept, check the address and resume the source.",
+    "empty": "No proposals waiting.",
+    "region": "Region",
+    "allRegions": "All regions",
+    "regions": {
+      "egypt": "Egypt",
+      "gulf": "Gulf",
+      "other": "Other"
+    },
+    "origins": {
+      "jobspy_egypt": "Aggregator discovery (Egypt)",
+      "jobspy_gulf": "Aggregator discovery (Gulf)",
+      "common_crawl": "Web crawl"
+    },
+    "postings": "postings seen",
+    "seen": "seen",
+    "accept": "Accept and add source",
+    "dismiss": "Dismiss",
+    "dismissEffect": "The employer is not proposed again.",
+    "noAddress": "No careers address yet. Paste it in the next step."
+  },
+  "adminBlocklist": {
+    "title": "Blocked job sites",
+    "intro": "Apply links on these sites are never accepted: they are job aggregators, not the employer. A name ending in .* blocks every country version of that site.",
+    "search": "Search domains",
+    "category": "Category",
+    "filterCategory": "Filter by category",
+    "allCategories": "All categories",
+    "status": "Status",
+    "allStates": "All",
+    "active": "Blocked",
+    "inactive": "Switched off",
+    "domain": "Domain",
+    "note": "Note",
+    "lastChange": "Last change",
+    "wildcard": "all countries",
+    "empty": "No domains match.",
+    "page": "Page {{page}} of {{pages}}",
+    "previous": "Previous",
+    "next": "Next",
+    "addTitle": "Block a domain",
+    "domainHelp": "For example example.com, or example.* for every country version",
+    "noteLabel": "Note",
+    "reasonLabel": "Reason for the audit log",
+    "add": "Block domain",
+    "added": "Domain added.",
+    "deactivate": "Switch off",
+    "activate": "Switch on",
+    "deactivateTitle": "Stop blocking {{domain}}",
+    "activateTitle": "Block {{domain}} again",
+    "deactivateEffect": "Apply links on this site will be accepted again. The entry is kept and can be switched on again.",
+    "activateEffect": "Apply links on this site will be rejected again.",
+    "actions": {
+      "add": "Added",
+      "deactivate": "Switched off",
+      "activate": "Switched on"
+    },
+    "by": "by {{who}}",
+    "categories": {
+      "Job aggregator": "Job aggregator",
+      "Regional aggregator": "Regional aggregator",
+      "Classifieds with job listings": "Classifieds with jobs",
+      "Professional network": "Professional network",
+      "Social media": "Social media",
+      "Other": "Other"
+    },
+    "errors": {
+      "ats_conflict": "Refused: this would block the employer job platform {{host}}, which would reject real employer links.",
+      "duplicate": "This domain is already blocked.",
+      "inactive_exists": "This domain is listed but switched off. Switch it on from the list instead.",
+      "bad_domain": "Enter a company domain such as example.com, or a brand such as example.*",
+      "bad_category": "Choose one of the categories.",
+      "reason_required": "A reason is required.",
+      "generic": "The change was refused."
+    }
   }
 }

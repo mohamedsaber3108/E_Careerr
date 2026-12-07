@@ -4,17 +4,19 @@ import { stopAll } from "@/services/adminSources";
 import en from "@/i18n/en.json";
 import ar from "@/i18n/ar.json";
 import { ReasonDialog, useIsAr } from "./common";
-import SourcesAddFromUrl from "./SourcesAddFromUrl";
+import SourcesAddFromUrl, { type WizardInit } from "./SourcesAddFromUrl";
 import SourcesCoverage from "./SourcesCoverage";
 import SourcesAnalytics from "./SourcesAnalytics";
 import SourcesHealth from "./SourcesHealth";
 import SourcesIdentity from "./SourcesIdentity";
+import SourcesProposals from "./SourcesProposals";
+import SourcesQuality from "./SourcesQuality";
 import SourcesMerge from "./SourcesMerge";
 import SourcesPendingReview from "./SourcesPendingReview";
 import SourcesOps from "./SourcesOps";
 import SourcesRegistry from "./SourcesRegistry";
 
-type Tab = "sources" | "queue" | "analytics" | "identity";
+type Tab = "sources" | "queue" | "analytics" | "identity" | "proposals";
 
 export default function SourcesModule() {
   const isAr = useIsAr();
@@ -22,10 +24,12 @@ export default function SourcesModule() {
   const [stopping, setStopping] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [wizard, setWizard] = useState(false);
+  const [wizardInit, setWizardInit] = useState<WizardInit | undefined>(undefined);
   const tabs: { id: Tab; en: string; ar: string }[] = [
     { id: "sources", en: "Sources", ar: "المصادر" },
     { id: "queue", en: "Queue and history", ar: "الطابور والسجل" },
     { id: "analytics", en: "Analytics", ar: "التحليلات" },
+    { id: "proposals", en: "Discovered employers", ar: "جهات مكتشفة" },
     { id: "identity", en: "Company identity", ar: "هوية الشركات" },
   ];
 
@@ -34,11 +38,11 @@ export default function SourcesModule() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="src-h" className="text-lg font-semibold">{isAr ? "مصادر الجمع" : "Scraping sources"}</h2>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setWizard(true)}>{(isAr ? ar : en).adminSourceWizard.open}</Button>
+          <Button variant="outline" onClick={() => { setWizardInit(undefined); setWizard(true); }}>{(isAr ? ar : en).adminSourceWizard.open}</Button>
           <Button variant="destructive" onClick={() => setStopping(true)}>{isAr ? "إيقاف كل الجمع" : "Stop all scraping"}</Button>
         </div>
       </div>
-      {wizard && <SourcesAddFromUrl onClose={() => setWizard(false)} />}
+      {wizard && <SourcesAddFromUrl key={wizardInit?.proposal ?? "new"} initial={wizardInit} onClose={() => setWizard(false)} />}
       {stopped && (
         <p role="status" className="rounded-md border border-destructive/40 p-3 text-sm">
           {isAr ? "تم إيقاف كل الجمع. أعد تشغيل مفتاح «scraping» من صفحة مفاتيح الميزات."
@@ -57,7 +61,13 @@ export default function SourcesModule() {
       </div>
       {tab === "sources" && <SourcesRegistry />}
       {tab === "queue" && <SourcesOps />}
-      {tab === "analytics" && <><SourcesCoverage /><SourcesAnalytics /><SourcesHealth /></>}
+      {tab === "analytics" && <><SourcesQuality /><SourcesCoverage /><SourcesAnalytics /><SourcesHealth /></>}
+      {tab === "proposals" && (
+        <SourcesProposals onAccept={(pr) => {
+          setWizardInit({ url: pr.board_url || pr.careers_url || (pr.domain ? `https://${pr.domain}` : ""), name: pr.name, proposal: pr.uuid });
+          setWizard(true);
+        }} />
+      )}
       {tab === "identity" && <><SourcesIdentity /><SourcesMerge /><SourcesPendingReview /></>}
       <ReasonDialog
         open={stopping}

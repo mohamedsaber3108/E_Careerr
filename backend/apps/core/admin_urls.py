@@ -95,6 +95,7 @@ from apps.core.admin_api_candidates import (
     AdminCandidateDetailView, AdminCandidateDropOffsView, AdminCandidateNudgeView,
 )
 from apps.core import admin_api_sources as src_api
+from apps.core import admin_api_blocklist as blocklist_api
 from apps.core.admin_api_integrations import IntegrationsView
 from apps.intelligence import admin_agent_console as agent_console
 from apps.core import admin_api_cms as cms_api
@@ -201,6 +202,12 @@ urlpatterns = [
     path("scraping/coverage/", src_api.CoverageView.as_view(), name="scraping-coverage"),
     path("scraping/identity/merge-candidates/", src_api.MergeCandidatesView.as_view(), name="scraping-merge-candidates"),
     path("scraping/identity/merge/", src_api.CompanyMergeView.as_view(), name="scraping-company-merge"),
+    path("scraping/quality/", src_api.QualityStatusView.as_view(), name="scraping-quality"),
+    path("scraping/proposals/", src_api.ProposalListView.as_view(), name="scraping-proposals"),
+    path("scraping/proposals/<uuid:proposal_uuid>/dismiss/", src_api.ProposalDismissView.as_view(), name="scraping-proposal-dismiss"),
+    path("blocklist/domains/", blocklist_api.BlockedDomainListCreateView.as_view(), name="blocklist-domains"),
+    path("blocklist/domains/<uuid:entry_uuid>/deactivate/", blocklist_api.BlockedDomainDeactivateView.as_view(), name="blocklist-deactivate"),
+    path("blocklist/domains/<uuid:entry_uuid>/activate/", blocklist_api.BlockedDomainActivateView.as_view(), name="blocklist-activate"),
     path("scraping/quotas/", src_api.QuotaView.as_view(), name="scraping-quotas"),
     path("scraping/queue/", src_api.QueueView.as_view(), name="scraping-queue"),
     path("scraping/runs/", src_api.RunHistoryView.as_view(), name="scraping-runs"),

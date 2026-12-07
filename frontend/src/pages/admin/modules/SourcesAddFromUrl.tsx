@@ -9,11 +9,17 @@ import { createSourceFromUrl, proposeSource, type SourceProposal } from "@/servi
 import { useIsAr } from "./common";
 
 /** Paste an employer careers URL, review what was detected and a preview, then create a paused source. */
-export default function SourcesAddFromUrl({ onClose }: { onClose: () => void }) {
+export interface WizardInit {
+  url: string;
+  name: string;
+  proposal?: string;
+}
+
+export default function SourcesAddFromUrl({ onClose, initial }: { onClose: () => void; initial?: WizardInit }) {
   const isAr = useIsAr();
   const t = (isAr ? ar : en).adminSourceWizard;
   const qc = useQueryClient();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initial?.url ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [p, setP] = useState<SourceProposal | null>(null);
@@ -32,14 +38,14 @@ export default function SourcesAddFromUrl({ onClose }: { onClose: () => void }) 
     setBusy(true); setErr(""); setP(null);
     try {
       const r = await proposeSource(url.trim());
-      setP(r); setName(r.suggested_name);
+      setP(r); setName(initial?.name || r.suggested_name);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const create = async () => {
     if (!p) return;
     setBusy(true); setErr("");
     try {
-      await createSourceFromUrl({ url: p.url, name, platform: p.platform, slug: p.slug, compliance_note: note, reason });
+      await createSourceFromUrl({ url: p.url, name, platform: p.platform, slug: p.slug, compliance_note: note, reason, proposal: initial?.proposal });
       setDone(true);
       qc.invalidateQueries({ queryKey: ["admin", "scraping"] });
     } catch (e) { fail(e); } finally { setBusy(false); }

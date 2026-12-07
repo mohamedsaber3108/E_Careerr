@@ -107,6 +107,10 @@ export const MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/integrations/", load: () => import("./modules/IntegrationsModule"),
   },
   {
+    id: "blocklist", labelEn: "Blocked job sites", labelAr: "مواقع وظائف محظورة", permission: "sources.view",
+    healthPath: "/admin-api/blocklist/domains/?page_size=1", load: () => import("./modules/BlocklistModule"),
+  },
+  {
     id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
     healthPath: "/admin-api/feature-flags/", load: () => import("./modules/SwitchesModule"),
   },

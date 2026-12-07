@@ -202,6 +202,7 @@ export const proposeSource = (url: string) =>
   apiRequest<SourceProposal>(`${S}/sources/propose/`, { method: "POST", body: { url } });
 export const createSourceFromUrl = (body: {
   url: string; name: string; platform: string; slug: string; compliance_note: string; reason: string;
+  proposal?: string;
 }) => apiRequest<{ uuid: string; name: string }>(`${S}/sources/from-url/`, { method: "POST", body });
 
 export interface CoverageRow {
@@ -229,3 +230,33 @@ export interface MergeCandidate {
 export const listMergeCandidates = () => apiRequest<{ results: MergeCandidate[] }>(`${S}/identity/merge-candidates/`);
 export const mergeCompanies = (duplicate: string, keep: string, reason: string) =>
   apiRequest<{ jobs_moved: number }>(`${S}/identity/merge/`, { method: "POST", body: { duplicate, keep, reason } });
+
+export interface QualityStatus {
+  counts: { state: string; count: number; visible: boolean }[];
+  total: number;
+  switch_on: boolean;
+  reverify_on: boolean;
+  last_sweep: { at: string | null; status: string; seconds: number | null; runs: number; error: string } | null;
+}
+export const getQualityStatus = () => apiRequest<QualityStatus>(`${S}/quality/`);
+
+export interface SourceProposalRow {
+  uuid: string;
+  name: string;
+  domain: string;
+  careers_url: string;
+  platform: string;
+  slug: string;
+  board_url: string;
+  origin: string;
+  region: "egypt" | "gulf" | "other" | "";
+  country: string;
+  evidence: { postings?: number; titles?: string[]; locations?: string[] };
+  seen_count: number;
+  status: "open" | "accepted" | "dismissed";
+  decision_note: string;
+}
+export const listProposals = (params: Record<string, string> = {}) =>
+  apiRequest<Paged<SourceProposalRow>>(`${S}/proposals/`, { params });
+export const dismissProposal = (uuid: string, reason: string) =>
+  apiRequest<SourceProposalRow>(`${S}/proposals/${uuid}/dismiss/`, { method: "POST", body: { reason } });

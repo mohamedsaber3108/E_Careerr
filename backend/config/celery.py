@@ -29,6 +29,11 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.dispatch_due_sources',
         'schedule': crontab(minute='*/5'),
     },
+    # No-op unless the scraper_discovery switch is on: employers found via JobSpy become source proposals
+    'discover-source-proposals': {
+        'task': 'apps.scraper.tasks.discover_source_proposals',
+        'schedule': crontab(minute=0, hour=5, day_of_week=1),
+    },
     'verify-apply-urls': {
         'task': 'apps.scraper.tasks.verify_apply_urls',
         'schedule': crontab(minute=0, hour=2),  # 2 AM daily

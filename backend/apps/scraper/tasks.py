@@ -670,25 +670,11 @@ JOB_QUALITY_FLAG = "job_quality_sweep"
 
 @shared_task
 def sweep_stale_jobs():
-    """Daily: visible jobs their source has not shown for JOB_STALE_AFTER_DAYS (default 30) become
-    `stale` (non-visible). Only jobs whose source ran successfully after the job was last seen are
-    swept, so a broken or paused source never hides its jobs. No-op unless `job_quality_sweep` is on."""
-    from django.conf import settings
-    from django.db.models import F
+    """Daily job-quality run (see apps.scraper.job_quality for the ladder and caps). Name kept for the beat row.
+    No-op unless the switch `job_quality_sweep` is on; one run at a time; every step is batch-capped."""
+    from .job_quality import run_sweep
 
-    from apps.core.flags import is_enabled
-
-    if not is_enabled(JOB_QUALITY_FLAG, default=False):
-        return {"skipped": "feature_disabled"}
-    days = int(getattr(settings, "JOB_STALE_AFTER_DAYS", 30) or 30)
-    cutoff = timezone.now() - timedelta(days=days)
-    qs = Job.objects.filter(
-        quality_state__in=Job.QUALITY_VISIBLE_STATES, is_expired=False, source__isnull=False,
-        updated_at__lt=cutoff, source__last_success_at__gt=F("updated_at"),
-        employer_posting__isnull=True,
-    )
-    swept = sum(1 for job in qs.iterator() if job.mark_stale())
-    return {"stale": swept, "days": days}
+    return run_sweep()
 
 
 @shared_task
@@ -715,6 +701,17 @@ def scrape_single_source(source_id: str):
         'found': result[0],
         'added': result[1],
     }
+
+
+@shared_task
+def discover_source_proposals():
+    """Weekly: JobSpy (aggregator, discovery only) finds employers; each becomes a source proposal for staff review.
+    No-op unless the switch `scraper_discovery` is on. Common Crawl only when SCRAPER_DISCOVERY_COMMON_CRAWL is true."""
+    from django.conf import settings
+
+    from .discovery.proposals import run_discovery
+
+    return run_discovery(jobspy=True, common_crawl=bool(getattr(settings, "SCRAPER_DISCOVERY_COMMON_CRAWL", False)))
 
 
 @shared_task
