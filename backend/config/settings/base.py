@@ -445,6 +445,9 @@ ADMIN_IP_ALLOWLIST = config("ADMIN_IP_ALLOWLIST", default="")
 # Bulk actions above these row counts ask for step-up (password or two-step code).
 ADMIN_BULK_STEPUP_ROWS = config("ADMIN_BULK_STEPUP_ROWS", default=25, cast=int)
 ADMIN_BULK_DELETE_STEPUP_ROWS = config("ADMIN_BULK_DELETE_STEPUP_ROWS", default=5, cast=int)
+# One staff user past either limit in 24 h raises a high security alert (apps/core/exports.check_unusual_volume).
+ADMIN_EXPORT_ALERT_ROWS = config("ADMIN_EXPORT_ALERT_ROWS", default=20000, cast=int)
+ADMIN_EXPORT_ALERT_COUNT = config("ADMIN_EXPORT_ALERT_COUNT", default=10, cast=int)
 # P01 (AUDIT 12.1 for staff): a staff sign-in ends after this long without an admin call, and at most this long
 # after it began, whatever the activity. 0 turns that limit off. Enforced in apps/accounts/admin_session.py.
 ADMIN_IDLE_TIMEOUT_MINUTES = config("ADMIN_IDLE_TIMEOUT_MINUTES", default=30, cast=int)
