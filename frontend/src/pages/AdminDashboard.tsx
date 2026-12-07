@@ -711,7 +711,10 @@ export default function AdminDashboard() {
       {/* Sidebar */}
       <aside className="hidden lg:flex w-60 border-e bg-surface-1 flex-col shrink-0 sticky top-0 h-screen">
         <div className="p-5 border-b">
-          <img src="/logo-dark.png" alt="USAM" className="h-8 dark:invert" />
+          <div className="flex items-center gap-2">
+            <img src="/favicon.svg?v=2" alt="" width={32} height={32} className="h-8 w-8" />
+            <span className="font-semibold text-foreground">USAM Jobs</span>
+          </div>
           <p className="text-caption text-muted-foreground mt-1">{isAr ? "لوحة الإدارة" : "Admin Panel"}</p>
         </div>
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
