@@ -866,20 +866,25 @@ class ApplyClickConfirmView(APIView):
 
     def post(self, request):
         from apps.core.audit import record
-        from apps.jobs.apply_tracking import confirm_click
+        from apps.jobs.apply_tracking import AMBIGUOUS, confirm_click
 
         token = request.auth
         if token is None or not token.has_scope("autofill_log"):
             return Response({"success": False, "data": None, "message": "Token scope missing.",
                              "errors": {"code": "scope_required"}}, status=status.HTTP_403_FORBIDDEN)
         host = str(request.data.get("host") or "")[:255]
+        path = str(request.data.get("path") or "")[:500]
         raw_id = request.data.get("click_id")
         try:
             click_id = int(raw_id) if raw_id not in (None, "") else None
         except (TypeError, ValueError):
             return Response({"success": False, "data": None, "message": "click_id must be a number.",
                              "errors": None}, status=status.HTTP_400_BAD_REQUEST)
-        result = confirm_click(request.user, host, click_id)
+        result = confirm_click(request.user, host, path, click_id)
+        if result is AMBIGUOUS:
+            return Response({"success": False, "data": None,
+                             "message": "More than one recent Apply click matches this page; confirm it in the app.",
+                             "errors": {"code": "ambiguous_click"}}, status=status.HTTP_409_CONFLICT)
         if result is None:
             return Response({"success": False, "data": None, "message": "No recent Apply click matches this page.",
                              "errors": {"code": "no_matching_click"}}, status=status.HTTP_404_NOT_FOUND)
@@ -890,12 +895,12 @@ class ApplyClickConfirmView(APIView):
 
                 emit(event_type=JOB_APPLY_CONFIRMED, category="job", user=request.user, target_type="job",
                      target_id=result["job_slug"],
-                     data={"click_id": result["click_id"], "host": host, "source": "extension"})
+                     data={"click_id": result["click_id"], "host": host, "path": path, "source": "extension"})
             except Exception:
                 pass  # a lost analytics event must not undo the confirmation
             record(request=request, actor=request.user, action="jobs.apply_click.confirm",
                    target=f"apply_click:{result['click_id']}", result="allowed", status_code=200,
-                   reason="extension saw the ATS confirmation page", after={"host": host})
+                   reason="extension saw the ATS confirmation page", after={"host": host, "path": path})
         return Response({"success": True, "data": result, "message": "", "errors": None})
 
 

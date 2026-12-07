@@ -21,8 +21,10 @@
     smartrecruiters: { hosts: ["jobs.smartrecruiters.com"], path: /\/(thank-you|confirmation)\/?$/i },
     teamtailor: { hosts: [".teamtailor.com"], path: /\/(thank-you|thanks)\/?$/i },
     recruitee: { hosts: [".recruitee.com"], path: /\/(thank-you|thanks|success)\/?$/i },
-    workday: { hosts: [".myworkdayjobs.com"], path: /\/(applicationsubmitted|submitted)\/?$/i },
-    icims: { hosts: [".icims.com"], path: /\/(thanks|thankyou|submitted)\/?$/i },
+    // Workday and iCIMS run the detector on every page of the tenant, so a heading alone ("Thank you for...")
+    // proves nothing there: only the confirmation path counts (headingOnly: false).
+    workday: { hosts: [".myworkdayjobs.com"], path: /\/(applicationsubmitted|submitted)\/?$/i, headingOnly: false },
+    icims: { hosts: [".icims.com"], path: /\/(thanks|thankyou|submitted)\/?$/i, headingOnly: false },
   };
 
   function atsForHost(hostname) {
@@ -43,8 +45,8 @@
 
   /**
    * Returns the ATS name when `doc` at `location` is that ATS's "application submitted" page, else null.
-   * A page counts when its path is a known confirmation path, or a heading/status says it was submitted
-   * while no editable application field is left on the page.
+   * A page counts when its path is a known confirmation path, or (not on Workday or iCIMS) a heading/status says
+   * it was submitted while no editable application field is left on the page.
    */
   function detectConfirmation(doc, loc) {
     const ats = atsForHost(loc.hostname);
@@ -52,7 +54,7 @@
     const cfg = CONFIRM[ats];
     if (cfg.scope && !cfg.scope.test(loc.pathname || "")) return null;
     if (cfg.path && cfg.path.test(loc.pathname || "")) return ats;
-    if (!THANKS.test(headingText(doc))) return null;
+    if (cfg.headingOnly === false || !THANKS.test(headingText(doc))) return null;
     const stillForm = doc.querySelector("form input:not([type=hidden]):not([type=submit]):not([type=button]), form textarea");
     return stillForm ? null : ats;
   }

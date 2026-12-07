@@ -112,6 +112,17 @@ def test_batch_is_capped_and_ordered_apply_shown_then_views_then_oldest(settings
     assert out["checked"] == 4 and out["stopped_by"] == "batch_end"
 
 
+def test_view_ranking_uses_one_grouped_read_not_a_query_per_job(settings, company, django_assert_max_num_queries):
+    settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 100
+    jobs = [_job(company, hours_ago=100 + i) for i in range(15)]
+    _view(jobs[3], 2)
+    _view(jobs[9], 6)
+    EventLog.objects.create(event_type="job_viewed", category="job", target_type="job", target_id="not-a-uuid")
+    with django_assert_max_num_queries(3):  # grouped views read + candidate rows (+ nothing per job)
+        picked = reverify.select_stale_jobs(24, 10, 100)
+    assert [j.pk for j in picked][:2] == [jobs[9].pk, jobs[3].pk]
+
+
 def test_old_views_do_not_count_as_recent(settings, company):
     settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 100
     a = _job(company, hours_ago=100)
@@ -146,6 +157,28 @@ def test_the_rest_of_the_queue_is_checked_by_the_next_runs(settings, company):
         _run(engine)
         seen += engine.calls
     assert sorted(seen) == sorted(j.pk for j in jobs) and len(seen) == 5
+
+
+def test_hosts_far_down_the_queue_are_not_starved_by_one_busy_host_at_the_top(settings, company):
+    settings.VERIFICATION_REVERIFY_BATCH_SIZE = 5
+    settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 2
+    [_job(company, host="busy.example", hours_ago=500 + i) for i in range(30)]
+    others = [_job(company, host=f"far{i}.example", hours_ago=30) for i in range(3)]
+    engine = FakeEngine()
+    _run(engine)
+    assert {o.pk for o in others} <= set(engine.calls) and len(engine.calls) == 5
+
+
+def test_a_shared_ats_board_gets_a_larger_share_than_an_ordinary_host(settings, company):
+    settings.VERIFICATION_REVERIFY_BATCH_SIZE = 50
+    settings.VERIFICATION_REVERIFY_PER_HOST_PER_RUN = 2
+    settings.VERIFICATION_REVERIFY_PER_ATS_HOST_PER_RUN = 12
+    [_job(company, host="boards.greenhouse.io", hours_ago=100 + i) for i in range(20)]
+    [_job(company, host="plain.example", hours_ago=100 + i) for i in range(20)]
+    engine = FakeEngine()
+    _run(engine)
+    hosts = [Job.objects.get(pk=pk).direct_apply_url.split("/")[2] for pk in engine.calls]
+    assert hosts.count("boards.greenhouse.io") == 12 and hosts.count("plain.example") == 2
 
 
 # ── time budget and overlap ────────────────────────────────────────────────────────────────────

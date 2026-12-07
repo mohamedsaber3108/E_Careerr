@@ -64,7 +64,7 @@ user has submitted that application.
 | `storage` | Keeps the E-Career access key in `chrome.storage.local` so the user stays connected. Nothing else is stored. |
 | Host `https://jobs.usamif.com/*` | The only server the extension talks to: it fetches the user's profile, exchanges the one-time connect code, and tells E-Career an application was submitted. |
 | Content script on the application pages of Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Teamtailor, Recruitee, Workday and iCIMS | Fills the empty text fields of the application form and puts a note beside the CV upload. Runs only on the application page patterns listed in `manifest.json`. |
-| Content script on those same ATS hosts, whole site | Recognises the "application submitted" page (its address and headings) and sends the page host to E-Career. Needed because that page has its own address. It reads no form values. |
+| Content script on those same ATS hosts, whole site | Recognises the "application submitted" page (its address and headings) and sends the page host and path (no query string) to E-Career. Needed because that page has its own address. It reads no form values. |
 | Content script on `https://jobs.usamif.com/*` | Lets E-Career's Settings page see that the extension is installed and connect it. It sets one attribute and relays three messages from the site's own page. |
 
 Not requested: tabs, history, cookies, webRequest, scripting, all-URLs, native messaging, remote code.
@@ -74,7 +74,7 @@ Not requested: tabs, history, cookies, webRequest, scripting, all-URLs, native m
 | Item | Detail |
 |---|---|
 | Data the extension receives | The signed-in user's E-Career profile, read from `https://jobs.usamif.com/api/v1`: name, email, current role and company, location, portfolio link, and phone and LinkedIn link when the profile has them (the response also carries skills, education and languages, which the extension does not use). It is held in memory while the form is filled and is not saved by the extension. |
-| Data the extension sends | (1) The E-Career access key, in the request header, to `jobs.usamif.com` only. (2) A one-time connect code, once, when the user presses Connect. (3) The host name of the employer site (for example `boards.greenhouse.io`) when the "application submitted" page is shown. Nothing typed into a form, no files, no page text, no browsing history. |
+| Data the extension sends | (1) The E-Career access key, in the request header, to `jobs.usamif.com` only. (2) A one-time connect code, once, when the user presses Connect. (3) The host name and path of the employer page (for example `boards.greenhouse.io` and `/acme/jobs/1/confirmation`, without any query string) when the "application submitted" page is shown. Nothing typed into a form, no files, no page text, no browsing history. |
 | Data stored on the device | The access key, in `chrome.storage.local`. Removed when the user disconnects or revokes access. |
 | Sale or sharing | No data is sold, shared with third parties, used for advertising, or used to judge creditworthiness. |
 | Remote code | None. All code is in the package. |
@@ -82,7 +82,7 @@ Not requested: tabs, history, cookies, webRequest, scripting, all-URLs, native m
 | User control | Connect and Revoke on the E-Career Settings page; Disconnect in the extension popup; uninstalling removes the stored key. |
 
 Store data-use form answers: "Personally identifiable information" and "Website content" collected = yes
-(profile read from E-Career; page host sent). "Authentication information" = yes (the access key). All other
+(profile read from E-Career; page host and path sent). "Authentication information" = yes (the access key). All other
 categories = no. The three certifications (no sale, no unrelated use, no creditworthiness use) = yes.
 
 ## Privacy policy URL

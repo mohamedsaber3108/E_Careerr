@@ -86,6 +86,25 @@ def test_host_rules(company, url, expected):
     assert check_external_apply_url(url, company) == expected
 
 
+@pytest.mark.parametrize("url", [
+    "https://boards.greenhouse.io/acmecorpevil/jobs/1",  # board name only starts with the company name
+    "https://jobs.lever.co/acmecorp-fake/abc",
+    "https://acmecorpscam.recruitee.com/o/engineer",
+])
+def test_an_ats_board_must_be_named_exactly_like_the_company(company, url):
+    assert check_external_apply_url(url, company) == "apply_url_not_company_domain"
+
+
+@pytest.mark.parametrize("site", ["greenhouse.io", "https://boards.greenhouse.io", "https://bit.ly/x1",
+                                  "https://someone.wixsite.com/acme", "github.io", "https://www.linkedin.com/company/acme"])
+def test_a_shared_host_as_the_company_website_authorises_nothing(site):
+    shady = Company.objects.create(name="Shady Co", slug="shady-co", industry="technology", is_active=True,
+                                   website=site, domain="")
+    for url in ("https://boards.greenhouse.io/anyone/jobs/1", "https://bit.ly/x1", "https://x.wixsite.com/acme/jobs",
+                "https://anyone.github.io/jobs", "https://greenhouse.io/other"):
+        assert check_external_apply_url(url, shady) == "company_domain_missing"
+
+
 def test_company_without_a_domain_is_told_to_add_one():
     bare = Company.objects.create(name="Bare Co", slug="bare-co", industry="technology", is_active=True)
     assert check_external_apply_url("https://bare.example/careers", bare) == "company_domain_missing"

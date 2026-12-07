@@ -423,3 +423,36 @@ def test_plan_allowances_are_per_company_and_per_user():
     assert ent.used(ent.subject_of(u1), user_key) == 1
     assert ent.used(ent.subject_of(u2), user_key) == 0  # another user's allowance is untouched
     assert ent.used(ent.subject_of(c1), user_key) == (1 if user_key == company_key else 0)  # never merged with a company's
+
+
+# ── production states how many proxies sit in front of Django ────────────────────────────────────
+def _production_proxies(value):
+    import os
+    import pathlib
+    import subprocess
+    import sys
+
+    env = {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings.production",
+           "SECRET_KEY": "x-test-secret-key-for-import-only-1234567890", "DATABASE_URL": "sqlite:///tmp.db",
+           "FIELD_ENCRYPTION_KEY": "8OL2hbq6XQb3Y5mK1bQe0tY2o9Jc7rZxVn4lQe3sT0w="}
+    env.pop("NUM_PROXIES", None)
+    if value is not None:
+        env["NUM_PROXIES"] = value
+    code = "from django.conf import settings; print(settings.REST_FRAMEWORK['NUM_PROXIES'])"
+    backend = pathlib.Path(__file__).resolve().parents[2]
+    return subprocess.run([sys.executable, "-c", code], env=env, cwd=backend, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("value", [None, "", "x", "9", "-1"])
+def test_production_refuses_to_start_without_a_valid_num_proxies(value):
+    r = _production_proxies(value)
+    # unset or out of range: our message; an empty or non-number value already stops in base.py's int cast
+    assert r.returncode != 0
+    assert "NUM_PROXIES must be set" in r.stderr or "invalid literal for int()" in r.stderr
+
+
+@pytest.mark.parametrize("value", ["0", "1", "2"])
+def test_production_uses_the_stated_num_proxies(value):
+    r = _production_proxies(value)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == value

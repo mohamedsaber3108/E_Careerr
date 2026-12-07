@@ -122,6 +122,7 @@ describe("scripts", () => {
 // ── the service worker's message rules, run against a fake chrome API ─────────
 async function loadWorker() {
   const store: Record<string, unknown> = { eck_token: "eck_secret" };
+  const accessLevels: unknown[] = [];
   let listener: (m: unknown, s: unknown, r: (x: unknown) => void) => boolean = () => false;
   const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { email: "a@b.c" } }) }));
   const g = globalThis as Record<string, unknown>;
@@ -133,11 +134,12 @@ async function loadWorker() {
       get: async (k: string) => ({ [k]: store[k] }),
       set: async (o: Record<string, unknown>) => { Object.assign(store, o); },
       remove: async (k: string) => { delete store[k]; },
+      setAccessLevel: async (o: unknown) => { accessLevels.push(o); },
     } },
   };
   g.fetch = fetchMock;
   new Function(read("background.js"))();
-  return { store, fetchMock, send: (m: unknown, s: unknown) => new Promise<unknown>((resolve) => {
+  return { store, fetchMock, accessLevels, send: (m: unknown, s: unknown) => new Promise<unknown>((resolve) => {
     const async = listener(m, s, resolve);
     if (!async) resolve("ignored");
   }) };
@@ -222,12 +224,25 @@ describe("service worker sender checks", () => {
     expect(w.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("confirm sends the sender's own host, never one the page supplies", async () => {
+  it("confirm sends the sender's own host and path (no query), never values the page supplies", async () => {
     const w = await loadWorker();
-    await w.send({ type: "ecareer:confirm", host: "evil.example" }, tabSender("https://jobs.lever.co/acme/1/thanks"));
+    await w.send({ type: "ecareer:confirm", host: "evil.example", path: "/evil" }, tabSender("https://jobs.lever.co/acme/1/thanks?token=abc#x"));
     const [url, init] = w.fetchMock.mock.calls[0] as unknown as [string, any];
     expect(url).toBe("https://jobs.usamif.com/api/v1/jobs/apply-clicks/confirm/");
-    expect(JSON.parse(init.body)).toEqual({ host: "jobs.lever.co" });
+    expect(JSON.parse(init.body)).toEqual({ host: "jobs.lever.co", path: "/acme/1/thanks" });
+  });
+
+  it("keeps a valid token when the API answers 403 (missing scope, plan or gate reason)", async () => {
+    const w = await loadWorker();
+    w.fetchMock.mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({}) } as any);
+    const res = (await w.send({ type: "ecareer:confirm" }, tabSender("https://jobs.lever.co/acme/1/thanks"))) as any;
+    expect(res).toEqual({ ok: false, reason: "http_403" });
+    expect(w.store.eck_token).toBe("eck_secret");
+  });
+
+  it("limits the stored key to trusted extension contexts, so ATS page content scripts cannot read it", async () => {
+    const w = await loadWorker();
+    expect(w.accessLevels).toEqual([{ accessLevel: "TRUSTED_CONTEXTS" }]);
   });
 
   it("forgets the token when the site says it is revoked, and does nothing without a token", async () => {
