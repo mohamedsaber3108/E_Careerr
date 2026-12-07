@@ -273,6 +273,8 @@ class AlexBankMockProvider(PaymentProvider):
         return {
             "event_id": payload.get("event_id", "mock-event"),
             "refund_id": payload.get("refund_id", ""),
+            "amount": payload.get("amount"),
+            "currency": (payload.get("currency") or "").upper() or None,
             "event_type": payload.get("event_type", "payment.captured"),
             "provider_reference": payload.get("provider_reference", ""),
             "status": payload.get("status", AlexBankState.CAPTURED),

@@ -18,11 +18,14 @@ from .models import FinancialAuditLog, Order, Payment
 PAID = ("paid", "succeeded")
 OPEN = (Payment.Status.CREATED, Payment.Status.PENDING, Payment.Status.PROCESSING)
 REFUND_BEFORE_PAID = "payment.refund_before_paid"
+EARLY_REFUND_REASON = "refunded at the provider before payment was confirmed"
 
 
 def amount_mismatch(event: dict, payment: Payment) -> str:
     """Non-empty when the reported amount or currency differs from the stored payment."""
     amount, currency = event.get("amount"), event.get("currency")
+    if event.get("status") in PAID and (amount is None or not currency):
+        return "paid event without amount or currency: not trusted"
     if amount is not None and int(amount) != int(payment.amount):
         return f"amount mismatch: webhook={amount} payment={payment.amount}"
     if currency and currency.upper() != (payment.currency or "").upper():
@@ -59,10 +62,12 @@ def _apply_paid(event: dict, payment: Payment) -> tuple[str, str]:
     services.mark_order_paid(order=order, payment=payment)
     addons.fulfil_safely(order)
     funnel.on_paid(order)
-    if FinancialAuditLog.objects.filter(action=REFUND_BEFORE_PAID, entity_ref=payment.reference).exists() \
-            and payment.status == Payment.Status.SUCCEEDED:
-        services.refund_payment(payment=payment, reason="refunded at the provider before payment was confirmed",
-                                provider_already_refunded=True)
+    marker = FinancialAuditLog.objects.filter(action=REFUND_BEFORE_PAID, entity_ref=payment.reference).first()
+    if marker and payment.status == Payment.Status.SUCCEEDED \
+            and not payment.refunds.filter(reason=EARLY_REFUND_REASON).exists():  # a repeated paid event adds none
+        early = (marker.context or {}).get("amount")  # what the early refund event carried; None means all of it
+        services.refund_payment(payment=payment, amount=int(early) if early is not None else None,
+                                reason=EARLY_REFUND_REASON, provider_already_refunded=True)
     return "processed", ""
 
 
@@ -100,9 +105,16 @@ def _apply_refunded(event: dict, payment: Payment) -> tuple[str, str]:
         refund_id = event.get("refund_id") or ""
         if _is_echo(payment, refund_id, amount):
             return "ignored", "refund already recorded"
-        services.refund_payment(payment=payment, amount=int(amount) if amount is not None else None,
-                                reason="refunded at the provider", provider_already_refunded=True,
-                                provider_refund_id=refund_id)
+        try:
+            services.refund_payment(payment=payment, amount=int(amount) if amount is not None else None,
+                                    reason="refunded at the provider", provider_already_refunded=True,
+                                    provider_refund_id=refund_id)
+        except ValueError as e:
+            # More than is left to refund: a retry cannot fix it, so acknowledge (200) and leave it for review.
+            FinancialAuditLog.objects.create(
+                action="refund.webhook_mismatch", entity_type="Payment", entity_ref=payment.reference,
+                context={"amount": amount, "error": str(e)})
+            return "closed", f"refund event not applied: {e}"
     elif payment.status in OPEN or payment.status == Payment.Status.FAILED:
         FinancialAuditLog.objects.get_or_create(
             action=REFUND_BEFORE_PAID, entity_type="Payment", entity_ref=payment.reference,
