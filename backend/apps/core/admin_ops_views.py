@@ -93,13 +93,16 @@ class ApprovalListView(APIView):
 
 
 BULK_MAX = 500
+# Only low-risk, human-reviewable drafts may be decided in one go. Anything that sends mail or runs an admin-agent
+# write needs a look at each item, so it is never added here by its ai_draft flag alone.
+BULK_ALLOWED = frozenset({"job_summary.publish", "skills.translate_ar"})
 
 
 class ApprovalBulkDecideView(APIView):
     """P01: approve or reject many AI drafts of ONE type with one reason (POST /admin-api/approvals/bulk-decide/).
 
     Body: {action, approve, note, ids: [..]} or {action, approve, note, all_pending: true}; at most 500 per call.
-    Only AI-draft actions are allowed here. Every item goes through approvals.decide on its own, so each one has its
+    Only the actions in BULK_ALLOWED (never risk high) are allowed here. Every item goes through approvals.decide on its own, so each one has its
     own permission check, its own audit row and its own result; one refusal never stops the others.
     """
 
@@ -109,7 +112,7 @@ class ApprovalBulkDecideView(APIView):
         body = _body(request)
         kind = body.get("action")
         spec = approvals.ACTIONS.get(kind) if isinstance(kind, str) else None
-        if spec is None or not spec.ai_draft:
+        if spec is None or not spec.ai_draft or kind not in BULK_ALLOWED or spec.risk == "high":
             return _fail("Bulk decisions are only for AI drafts of one known type.", "bad_action",
                          status.HTTP_400_BAD_REQUEST, "action")
         if not isinstance(body.get("approve"), bool):

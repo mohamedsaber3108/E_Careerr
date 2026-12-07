@@ -225,6 +225,22 @@ def test_bulk_bad_input_refused(body):
     assert _client(_boss()).post(BULK, body, format="json").status_code == 400
 
 
+def test_bulk_refuses_high_risk_and_unlisted_ai_drafts():
+    from apps.analytics import winback
+
+    winback.register()
+    approvals.register(approvals.ApprovalAction(
+        key="admin_agent.test_write", request_permission="jobs.moderate", approve_permission="jobs.moderate",
+        execute=lambda r: {}, risk="medium", ai_draft=True))
+    try:
+        for key in ("winback.send", "admin_agent.test_write"):
+            r = _client(_boss()).post(BULK, {"action": key, "approve": True, "note": "okay", "all_pending": True},
+                                      format="json")
+            assert r.status_code == 400 and r.json()["errors"]["code"] == "bad_action", key
+    finally:
+        approvals.ACTIONS.pop("admin_agent.test_write", None)
+
+
 def test_bulk_mixed_types_refused_and_other_roles_refused():
     _generate(_job())
     other = approvals.create_request(user=_boss(), action="export.large", payload={}, summary="x")
