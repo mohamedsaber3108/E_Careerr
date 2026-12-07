@@ -31,9 +31,9 @@ def _user(email="p@example.test", optin=False):
     return u
 
 
-def _log(user, n=1, minutes_ago=1, failed=False):
+def _log(user, n=1, minutes_ago=1, failed=False, mail_type="job_alert"):
     for _ in range(n):
-        log = EmailLog.objects.create(user=user, recipient=user.email, subject="s", failed=failed)
+        log = EmailLog.objects.create(user=user, recipient=user.email, subject="s", failed=failed, mail_type=mail_type)
         EmailLog.objects.filter(pk=log.pk).update(sent_at=timezone.now() - timedelta(minutes=minutes_ago))
 
 
@@ -91,6 +91,25 @@ def test_hourly_and_daily_caps_count_only_mail_that_left():
     v = _user("d@example.test")
     _log(v, 15, minutes_ago=300)  # spread over the day: hourly fine, daily full
     assert policy.blocked_reason(v, v.email, "welcome") == "rate_cap"
+
+
+def test_caps_count_only_optional_mail():
+    u = _user()
+    _log(u, 20, mail_type="welcome")
+    _log(u, 20, mail_type="employer_url_dead")
+    _log(u, 20, mail_type="")  # rows from before the field existed
+    assert policy.blocked_reason(u, u.email, "job_alert") is None
+    _log(u, 5, mail_type="weekly_digest")
+    assert policy.blocked_reason(u, u.email, "job_alert") == "rate_cap"
+
+
+def test_send_email_records_the_mail_type():
+    EmailAccount.objects.create(name="a", email="a@example.test", username_enc="x", password_enc="y", daily_limit=100)
+    u = _user()
+    with mock.patch("apps.emails.service.smtplib.SMTP"):
+        email_service.send_email(u.email, "Hello", "<p>x</p>", user=u, template_type="welcome")
+        email_service.send_email(u.email, "Hello", "<p>x</p>", user=u)
+    assert sorted(EmailLog.objects.values_list("mail_type", flat=True)) == ["", "welcome"]
 
 
 @override_settings(EMAIL_MAX_PER_USER_PER_HOUR=0, EMAIL_MAX_PER_USER_PER_DAY=0)

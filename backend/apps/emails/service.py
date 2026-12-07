@@ -134,6 +134,7 @@ class EmailService:
                 user=user,
                 account=account,
                 template=template,
+                mail_type=(template_type or '')[:50],
                 recipient=to_email,
                 subject=subject,
                 failed=False
