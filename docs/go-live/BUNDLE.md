@@ -57,3 +57,19 @@ No Lighthouse run was possible here (no Chrome on this host). Run it against a p
 `frontend/src/main.tsx` now imports only the `latin` subset of Inter (400/500/600/700) and the `arabic` and `latin` subsets of Cairo.
 The build went from 80 font files / 1,226,772 bytes to 24 files / 484,476 bytes (greek, cyrillic, vietnamese and latin-ext files are gone).
 `frontend/index.html` preloads `inter-latin-400` and `inter-latin-600` (Vite rewrites the hrefs to the hashed files).
+
+## Budget check
+
+`npm run budget` (in `frontend/`) builds with `--manifest` and runs `scripts/check-bundle-budget.mjs`, which fails when
+the main chunk is over 120 KB gzip or a route's own chunk is over 80 KB gzip (`/` and `/jobs`). `npm run budget:check <dist>`
+checks an existing build. Not wired into CI. Sizes are KiB of gzip level 9.
+
+Measured on this branch (2026-12-06):
+
+| Item | Gzip |
+|---|---:|
+| Main chunk | 100.1 KB |
+| Initial JS (entry + modulepreload chunks) | 284.4 KB |
+| `/` (landing, inside the main chunk) | 284.4 KB initial |
+| `/jobs` own chunk | 5.8 KB |
+| `/jobs` total initial | 296.1 KB |

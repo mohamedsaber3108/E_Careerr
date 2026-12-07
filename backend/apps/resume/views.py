@@ -10,6 +10,7 @@ from rest_framework import status, serializers as drf_serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
+from apps.accounts.permissions import IsJobSeekerOrAdmin
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -57,7 +58,7 @@ def get_resume_templates(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def resumes_list_create(request):
     """
     GET: Get resumes for the authenticated user.
@@ -83,7 +84,7 @@ def resumes_list_create(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def get_resume(request, resume_id):
     """
     Get a specific resume by ID.
@@ -164,7 +165,7 @@ def _create_resume_row(request):
 
 
 @api_view(['PUT'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def update_resume(request, resume_id):
     """
     Update a resume.
@@ -221,7 +222,7 @@ def update_resume(request, resume_id):
 
 
 @api_view(['DELETE'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def delete_resume(request, resume_id):
     """
     Delete a resume.
@@ -247,7 +248,7 @@ def delete_resume(request, resume_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def export_resume(request):
     """
     Export a resume to a specific format. Returns the file directly.
@@ -312,7 +313,7 @@ def export_resume(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def profile_sections_list_create(request):
     """
     GET: Get profile sections for the authenticated user.
@@ -364,7 +365,7 @@ def _create_profile_section(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def skill_verifications_list_create(request):
     """
     GET: Get skill verifications for the authenticated user.
@@ -420,7 +421,7 @@ def _create_skill_verification(request):
 class ResumeViewSet(APIView):
     """Viewset for Resume model."""
     
-    permission_classes = [IsAuthenticated, FeatureEnabled("resume_builder")]
+    permission_classes = [IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin]
     
     def get(self, request):
         """Get user resumes."""

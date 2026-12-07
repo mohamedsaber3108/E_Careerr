@@ -12,7 +12,7 @@ import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
-import { RequireAdmin, RequireEmployer } from "@/components/RequireRole";
+import { RequireAdmin, RequireCandidate, RequireEmployer } from "@/components/RequireRole";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Loader2 } from "lucide-react";
 
@@ -128,8 +128,8 @@ function AnimatedRoutes() {
         <Route path="/legal/:slug" element={<PolicyPage />} />
 
         {/* Auth-protected app routes */}
-        <Route path="/app/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
-        <Route path="/app/for-you" element={<RequireAuth><ForYou /></RequireAuth>} />
+        <Route path="/app/dashboard" element={<RequireCandidate><Dashboard /></RequireCandidate>} />
+        <Route path="/app/for-you" element={<RequireCandidate><ForYou /></RequireCandidate>} />
         <Route path="/app/onboarding" element={<RequireAuth><OnboardingWizard /></RequireAuth>} />
         <Route path="/app/cover-letters" element={<RequireAuth><CoverLetters /></RequireAuth>} />
         <Route path="/app/jobs" element={<RequireAuth><Jobs /></RequireAuth>} />
@@ -143,10 +143,10 @@ function AnimatedRoutes() {
         <Route path="/app/talent-score" element={<RequireAuth><TalentScore /></RequireAuth>} />
         <Route path="/app/saved" element={<RequireAuth><SavedJobs /></RequireAuth>} />
         <Route path="/app/alerts" element={<RequireAuth><Alerts /></RequireAuth>} />
-        <Route path="/app/recommendations" element={<RequireAuth><Recommendations /></RequireAuth>} />
+        <Route path="/app/recommendations" element={<RequireCandidate><Recommendations /></RequireCandidate>} />
         <Route path="/app/rashid" element={<RequireAuth><RashidChat /></RequireAuth>} />
         <Route path="/app/interviews" element={<RequireAuth><InterviewPractice /></RequireAuth>} />
-        <Route path="/app/resume" element={<RequireAuth><ResumeBuilder /></RequireAuth>} />
+        <Route path="/app/resume" element={<RequireCandidate><ResumeBuilder /></RequireCandidate>} />
         <Route path="/app/notification-preferences" element={<RequireAuth><NotificationPreferences /></RequireAuth>} />
         <Route path="/app/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
         <Route path="/app/settings" element={<RequireAuth><Settings /></RequireAuth>} />

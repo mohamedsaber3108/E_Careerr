@@ -96,6 +96,9 @@ class JobPostingListSerializer(serializers.ModelSerializer):
             return 'pending'
         return 'verified' if obj.apply_url_verified else 'failed'
 
+    # Additive (employer dashboard): applicants of this posting per stage.
+    applications_by_stage = serializers.SerializerMethodField()
+    
     class Meta:
         model = JobPosting
         fields = [
@@ -104,7 +107,7 @@ class JobPostingListSerializer(serializers.ModelSerializer):
             'remote_type', 'remote_type_display', 'experience_level',
             'salary_min', 'salary_max', 'salary_currency', 'salary_display',
             'status', 'status_display', 'published_at', 'expires_at',
-            'views_count', 'clicks_count', 'applications_count',
+            'views_count', 'clicks_count', 'applications_count', 'applications_by_stage',
             'created_at', 'updated_at'
         ]
         read_only_fields = [
@@ -127,9 +130,24 @@ class JobPostingListSerializer(serializers.ModelSerializer):
             return f"Up to {currency} {obj.salary_max:,}"
         return None
     
+    @staticmethod
+    def _applications(obj):
+        """Applications live on the mirrored public Job (JobApplication.job), not on the posting itself."""
+        from .models import JobApplication
+
+        if not obj.mirrored_job_id:
+            return JobApplication.objects.none()
+        return JobApplication.objects.filter(job_id=obj.mirrored_job_id)
+
     def get_applications_count(self, obj):
         """Get count of applications"""
-        return obj.applications.count() if hasattr(obj, 'applications') else 0
+        return self._applications(obj).count()
+
+    def get_applications_by_stage(self, obj):
+        from django.db.models import Count
+
+        counts = {row["status"]: row["n"] for row in self._applications(obj).values("status").annotate(n=Count("pk"))}
+        return {stage: counts.get(stage, 0) for stage in ("applied", "viewed", "shortlisted", "rejected")}
 
 
 class JobPostingDetailSerializer(JobPostingListSerializer):

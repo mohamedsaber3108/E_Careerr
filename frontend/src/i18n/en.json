@@ -1179,5 +1179,53 @@
       "apply_url_not_company_domain": "The page must be on your company's own domain, or your company's page at a known applicant tracking system.",
       "company_domain_missing": "Add your company website to your company profile before using your own application page."
     }
+  },
+  "candidateDashboard": {
+    "strengthTitle": "Profile strength",
+    "strengthComplete": "Complete",
+    "nextSteps": "Next steps",
+    "allDone": "Your profile has everything we use to match you.",
+    "improve": "Improve profile",
+    "loadError": "We could not load this. Try again.",
+    "retry": "Try again",
+    "section_cv": "Upload your CV",
+    "section_skills": "Add at least 5 skills",
+    "section_experience": "Add your years of experience",
+    "section_education": "Add your education",
+    "section_preferences": "Set your goals: target roles and locations",
+    "section_portfolio": "Add a portfolio link",
+    "section_languages": "Add the languages you speak",
+    "appsTitle": "Your applications",
+    "appsApplied": "Applied",
+    "appsInterview": "Interview",
+    "appsOffer": "Offer",
+    "appsEmpty": "No applications tracked yet. Apply to a job and we track it here.",
+    "appsFind": "Find jobs to apply",
+    "seeAll": "See all",
+    "startTitle": "Start here: upload your CV",
+    "startBody": "We read your CV to find your skills, match you to jobs and tailor your applications.",
+    "startCta": "Upload CV",
+    "startWizard": "Set up in 4 steps"
+  },
+  "roleGuard": {
+    "employerOnly": "That page is for employer accounts. We took you to your dashboard.",
+    "candidateOnly": "That page is for job seekers. We took you to your employer dashboard.",
+    "notForYou": "That page is not available for your account. We took you to your dashboard."
+  },
+  "employerDashboard": {
+    "new7": "New in 7 days",
+    "seats": "Team seats",
+    "seatsValue": "{{used}} of {{limit}}",
+    "seatsUnlimited": "{{used}} used, no limit",
+    "manageTeam": "Manage team",
+    "jobsTitle": "Open jobs and applicants",
+    "stageApplied": "New",
+    "stageViewed": "Viewed",
+    "stageShortlisted": "Shortlisted",
+    "stageRejected": "Rejected",
+    "stagesLabel": "Applicants by stage",
+    "noJobsTitle": "Post your first job",
+    "noJobsBody": "Published jobs get a verified apply link and appear to matching candidates.",
+    "postFirst": "Post your first job"
   }
 }

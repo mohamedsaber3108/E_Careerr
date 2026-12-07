@@ -8,13 +8,22 @@ import { Link, Navigate } from "react-router-dom";
 import {
   Plus, Briefcase, Users, Eye, Clock, AlertCircle, Search, Loader2, RotateCcw, CheckCircle2,
 } from "lucide-react";
-import { getEmployerProfile, getEmployerStats, getJobPostings, requestVerification } from "@/services/employer";
+import { getEmployerBilling, getEmployerProfile, getEmployerStats, getJobPostings, requestVerification } from "@/services/employer";
+import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import en from "@/i18n/en.json";
+import ar from "@/i18n/ar.json";
 import { AppShell } from "@/components/shells/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/hooks/use-theme";
+
+function fill(text: string, values: Record<string, string | number>) {
+  return text.replace(/\{\{(\w+)\}\}/g, (_, k) => String(values[k] ?? ""));
+}
+
+const STAGES = ["applied", "viewed", "shortlisted", "rejected"] as const;
 
 const statusBadgeClass: Record<string, string> = {
   published: "bg-success/15 text-success border-success/30",
@@ -27,6 +36,10 @@ const statusBadgeClass: Record<string, string> = {
 export default function EmployerDashboard() {
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  const d = (isAr ? ar : en).employerDashboard;
+  const stageLabel: Record<(typeof STAGES)[number], string> = {
+    applied: d.stageApplied, viewed: d.stageViewed, shortlisted: d.stageShortlisted, rejected: d.stageRejected,
+  };
   const queryClient = useQueryClient();
   const [verifyNote, setVerifyNote] = useState("");
 
@@ -60,6 +73,15 @@ export default function EmployerDashboard() {
     queryFn: getJobPostings,
     enabled: !!profile?.is_verified,
   });
+
+  // Seats used / limit from the employer billing snapshot (GET /employer/profile/billing/).
+  const { data: billing } = useQuery({
+    queryKey: ["employer-billing"],
+    queryFn: getEmployerBilling,
+    enabled: !!profile?.is_verified,
+    retry: false,
+  });
+  const seats = billing?.usage;
 
   // Loading
   if (profileLoading) {
@@ -143,6 +165,7 @@ export default function EmployerDashboard() {
                   value={verifyNote}
                   onChange={(e) => setVerifyNote(e.target.value)}
                   rows={3}
+                  aria-label={isAr ? "معلومات تدعم التحقق (اختياري)" : "Verification details (optional)"}
                   placeholder={isAr
                     ? "اختياري: نطاق الشركة، موقعها، أو أي دليل يدعم التحقق"
                     : "Optional: company domain, website, or any evidence to support verification"}
@@ -199,13 +222,29 @@ export default function EmployerDashboard() {
           <StatCard icon={Briefcase} value={stats?.jobs?.active_jobs ?? 0} label={isAr ? "وظائف نشطة" : "Active Jobs"} />
           <StatCard icon={Users} value={stats?.applications?.total_applications ?? 0} label={isAr ? "إجمالي المتقدمين" : "Total Applicants"} accent="text-success" />
           <StatCard icon={Eye} value={stats?.engagement?.total_views ?? 0} label={isAr ? "إجمالي المشاهدات" : "Total Views"} accent="text-info" />
-          <StatCard icon={AlertCircle} value={stats?.applications?.new_applications ?? 0} label={isAr ? "طلبات جديدة" : "New Applications"} accent="text-warning-foreground" />
+          <StatCard icon={AlertCircle} value={stats?.applications?.new_last_7_days ?? 0} label={d.new7} accent="text-warning-foreground" />
         </div>
+
+        {seats && (
+          <div className="surface-card mb-8 flex flex-wrap items-center justify-between gap-3 p-5" data-testid="employer-seats">
+            <div>
+              <h2 className="text-heading-3">{d.seats}</h2>
+              <p className="text-body text-muted-foreground">
+                {seats.seats_limit > 0
+                  ? fill(d.seatsValue, { used: seats.seats_used, limit: seats.seats_limit })
+                  : fill(d.seatsUnlimited, { used: seats.seats_used })}
+              </p>
+            </div>
+            <Button asChild variant="outline" size="sm"><Link to="/app/employer/team">{d.manageTeam}</Link></Button>
+          </div>
+        )}
+
+        <PlanUsagePanel subject="company" />
 
         {/* Jobs List */}
         <div className="surface-card">
           <div className="p-6 border-b flex items-center justify-between">
-            <h2 className="section-heading mb-0">{isAr ? "إعلانات وظائفك" : "Your Job Postings"}</h2>
+            <h2 className="section-heading mb-0">{d.jobsTitle}</h2>
           </div>
 
           <div className="divide-y divide-border">
@@ -225,6 +264,15 @@ export default function EmployerDashboard() {
                       <span>{job.applications_count} {isAr ? "متقدم" : "applicants"}</span>
                       <span>{job.views_count} {isAr ? "مشاهدة" : "views"}</span>
                     </div>
+                    {job.applications_by_stage && job.applications_count > 0 && (
+                      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={d.stagesLabel}>
+                        {STAGES.map((stage) => (
+                          <li key={stage} className="rounded-lg border px-2 py-0.5 text-caption">
+                            {stageLabel[stage]}: <span className="font-medium">{job.applications_by_stage?.[stage] ?? 0}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   <Badge variant="outline" className={statusBadgeClass[job.status] ?? "bg-muted text-muted-foreground"}>
                     {job.status_display}
@@ -235,14 +283,13 @@ export default function EmployerDashboard() {
 
             {(!jobs || jobs.length === 0) && (
               <div className="p-12 text-center">
-                <Briefcase className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-body text-muted-foreground mb-4">
-                  {isAr ? "لم تنشر أي وظائف بعد" : "No jobs posted yet"}
-                </p>
+                <Briefcase className="w-12 h-12 text-muted-foreground mx-auto mb-4" aria-hidden="true" />
+                <h3 className="text-heading-3 mb-1">{d.noJobsTitle}</h3>
+                <p className="text-body text-muted-foreground mb-4">{d.noJobsBody}</p>
                 <Button asChild className="gap-2">
                   <Link to="/app/employer/post-job">
-                    <Plus className="h-4 w-4" />
-                    {isAr ? "أنشئ أول إعلان وظيفة" : "Create Your First Job Posting"}
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    {d.postFirst}
                   </Link>
                 </Button>
               </div>

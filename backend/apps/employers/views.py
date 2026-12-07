@@ -242,6 +242,8 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
         )
         
         # Get application stats
+        from datetime import timedelta
+
         application_stats = JobApplication.objects.filter(
             job__employer_posting__employer=employer
         ).aggregate(
@@ -250,6 +252,8 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
             viewed_applications=Count('id', filter=Q(status='viewed')),
             shortlisted=Count('id', filter=Q(status='shortlisted')),
             rejected=Count('id', filter=Q(status='rejected')),
+            # Additive (employer dashboard): applications received in the last 7 days.
+            new_last_7_days=Count('id', filter=Q(applied_at__gte=timezone.now() - timedelta(days=7))),
         )
         
         # Get total views and clicks
