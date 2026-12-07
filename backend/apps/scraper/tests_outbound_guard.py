@@ -24,7 +24,6 @@ ALLOW = {
     "scraper/change_detection.py": "talks to our own changedetection.io service (admin-configured base URL), not a third party",
     "scraper/management/commands/import_companies.py": "one fixed public URL, called through politeness.call",
     "scraper/extraction_runners/scrapling_runner.py": "out-of-process runner with its own ssrf_guard and URL validation",
-    "intelligence/adaptive_scraper.py": "Scrapling fetchers, always after _guard() (ssrf_guard + politeness)",
     "intelligence/gateway/providers.py": "the single AI gateway; its URLs are admin-configured provider endpoints",
     "intelligence/tool_registry.py": "one fixed first-party URL (edu.usamif.com)",
     "verification/stages/domain_verifier.py": "TLS check; the address is validated by safe_fetch._resolve_and_validate first",
