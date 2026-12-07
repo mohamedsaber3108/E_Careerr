@@ -47,9 +47,9 @@ COVERED_BY = {
     "orders": ["order/payment records", "orders and invoices"], "subscriptions": ["order/payment records", "orders and invoices"],
     "referral_code": ["account data"], "referrals": ["account data"], "student_verifications": ["account data"],
     "promotion_redemptions": ["orders and invoices"], "coupon_redemptions": ["orders and invoices"],
-    # P10 categories, mapped to the closest existing wording. OWNER ITEM: the privacy text does not name daily picks,
-    # campaign e-mails or "report a problem" yet; add a sentence for each (EN and AR), then point these at it.
-    "daily_picks": ["profile"], "campaign_deliveries": ["marketing"], "problem_reports": ["contact form"],
+    # P10 categories (added to the registry when P10 merges), each mapped by its own wording.
+    "daily_picks": ["daily job picks"], "campaign_deliveries": ["campaign and win-back emails"],
+    "problem_reports": ["report a problem"],
 }
 
 
@@ -58,6 +58,15 @@ def test_every_registry_category_is_covered_by_the_texts():
     assert not unmapped, f"Say where the privacy text covers these new categories, then add them to COVERED_BY: {unmapped}"
     missing = sorted(k for k, words in COVERED_BY.items() if not any(w in EN for w in words))
     assert not missing, f"The privacy texts no longer mention: {missing}"
+
+
+def test_new_features_are_described_with_their_facts():
+    assert "switched off until we enable it" in PRIVACY  # daily picks: flag OFF by default
+    assert "only if you gave marketing consent" in PRIVACY and "one-click unsubscribe" in PRIVACY
+    assert "user id, the page path" in PRIVACY  # report a problem: user id, page path, text
+    for marker in ("الترشيحات اليومية للوظائف", "متوقفة إلى أن", "رسائل الحملات واستعادة النشاط", "إلغاء اشتراك بنقرة واحدة",
+                   "الإبلاغ عن مشكلة", "معرّف المستخدم ومسار الصفحة"):
+        assert marker in AR, marker
 
 
 def test_the_extra_stores_are_named():
@@ -102,8 +111,8 @@ def test_arabic_does_not_claim_stripe_or_a_running_cleanup():
     "## Browser extension (E-Career Autofill)",
     "never submits a form",                      # never submits, clicks, answers, uploads
     "only to jobs.usamif.com",                   # the only server it talks to
-    "host name and path of the employer site's confirmation page",  # what the apply confirmation carries
-    "never the query string or fragment",        # nothing else of the address is sent
+    "host and path of the employer's",           # what the apply confirmation carries
+    "query string and the fragment",             # never sent
     "It never reads what you type",
     "access key, in the extension's local storage only",
     "hash of the key",
