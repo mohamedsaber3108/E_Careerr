@@ -57,6 +57,13 @@ def _agent(urls, final):
     return lambda request, broker: {"urls": urls, "final": final}
 
 
+def test_agentic_browser_uses_the_bot_user_agent_and_refuses_none():
+    kw = agentic_runner.profile_kwargs({"url": "https://acme.example.com/j/1", "user_agent": "E-CareerBot/1.0"})
+    assert kw["user_agent"] == "E-CareerBot/1.0" and kw["allowed_domains"] == ["acme.example.com", "*.acme.example.com"]
+    with __import__("pytest").raises(RuntimeError):
+        agentic_runner.profile_kwargs({"url": "https://acme.example.com/j/1"})
+
+
 def test_agentic_accepts_a_clean_run():
     req = {"url": "https://acme.example.com/jobs/1", "robots_txt": "User-agent: *\nDisallow: /private", "user_agent": "Bot"}
     apply_url = "https://acme.example.com/apply/1"

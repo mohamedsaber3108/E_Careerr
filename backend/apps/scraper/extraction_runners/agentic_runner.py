@@ -35,6 +35,15 @@ def allowed_domains(url: str) -> list:
     return [host, f"*.{host}"] if host else []
 
 
+def profile_kwargs(request: dict) -> dict:
+    """BrowserProfile arguments. The browser identifies itself with the configured bot User-Agent, never
+    Chromium's default one. A request without a User-Agent is refused rather than sent anonymously."""
+    user_agent = str(request.get("user_agent") or "").strip()
+    if not user_agent:
+        raise RuntimeError("no user_agent in the request")
+    return {"headless": True, "allowed_domains": allowed_domains(request["url"]), "user_agent": user_agent}
+
+
 def robots_violations(urls: list, robots_txt: str, user_agent: str) -> list:
     """URLs among `urls` that the supplied robots.txt text disallows for `user_agent`."""
     if not robots_txt:
@@ -69,7 +78,7 @@ def _browser_use_agent_run(request: dict, broker: Broker) -> dict:
 
     url = request["url"]
     max_steps = int(request.get("max_steps") or DEFAULT_MAX_STEPS)
-    profile = BrowserProfile(headless=True, allowed_domains=allowed_domains(url))
+    profile = BrowserProfile(**profile_kwargs(request))
     task = (f"Open {url} (vacancy {request.get('title', '')!r} at {request.get('company', '')!r}). "
             "Find the apply button or link of this vacancy and report its target URL.")
     agent = Agent(task=task, llm=BrokeredChat(), browser_profile=profile, use_vision=False,

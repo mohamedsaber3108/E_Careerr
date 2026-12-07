@@ -142,8 +142,28 @@ def test_private_vacancy_url_stops_before_any_runner_starts(_setup):
 
 
 def test_tier5_accepts_only_a_visited_url_and_sends_robots_text(_setup):
-    res = _locate(_setup, tier=5)
+    with mock.patch.object(ai_runners, "_egress_refusal", return_value=None):
+        res = _locate(_setup, tier=5)
     assert res.apply_url == APPLY and res.evidence["seen_urls"] == [APPLY]
+
+
+def test_tier5_refuses_to_run_outside_the_egress_network(_setup):
+    res = _locate(_setup, tier=5)  # a bare python command: not a container on the egress network
+    assert res.apply_url is None and res.error == "tier5_requires_docker_egress_network"
+    with mock.patch.object(ai_runners.subprocess, "Popen") as popen:
+        for cmd in (["docker", "run", "-i", "img"], ["docker", "run", "--network", "host", "img"]):
+            assert ai_runners._egress_refusal(cmd) == "tier5_requires_docker_egress_network"
+            assert _locate(cmd, tier=5).apply_url is None
+    popen.assert_not_called()
+
+
+def test_tier5_needs_the_egress_network_to_exist():
+    good = ["docker", "run", "--rm", "-i", "--network", "usam-egress-only", "img"]
+    with mock.patch.object(ai_runners.subprocess, "run", return_value=SimpleNamespace(returncode=1)):
+        assert ai_runners._egress_refusal(good) == "tier5_egress_network_missing"
+    with mock.patch.object(ai_runners.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+        assert ai_runners._egress_refusal(good) is None
+    assert run.call_args.args[0] == ["docker", "network", "inspect", "usam-egress-only"]
 
 
 def test_page_parser_drops_scripts_and_resolves_links():

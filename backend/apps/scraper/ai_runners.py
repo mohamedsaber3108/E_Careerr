@@ -256,6 +256,25 @@ def locate_apply_url(*, vacancy_url: str, title: str = "", company: str = "", ti
         return ApplyUrlResult(None, tier, f"{type(exc).__name__}: {str(exc)[:200]}")
 
 
+def _egress_refusal(cmd: list) -> Optional[str]:
+    """Tier 5 drives a real browser whose own requests (redirects, subresources) are not SSRF-checked here, so it
+    runs only in a container on the egress-restricted Docker network (private ranges and metadata blocked by the
+    network policy). Returns why it must not run, or None when that network is named in the command and exists."""
+    required = getattr(settings, "SCRAPER_TIER5_NETWORK", "usam-egress-only")
+    if os.path.basename(cmd[0]) != "docker" or "run" not in cmd:
+        return "tier5_requires_docker_egress_network"
+    net = next((cmd[i + 1] for i, c in enumerate(cmd[:-1]) if c in ("--network", "--net")), None)
+    if net != required:
+        return "tier5_requires_docker_egress_network"
+    try:
+        found = subprocess.run(["docker", "network", "inspect", required], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+                               timeout=15).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        found = False
+    return None if found else "tier5_egress_network_missing"
+
+
 def _locate(cfg, cmd, vacancy_url, title, company, answer) -> ApplyUrlResult:
     from apps.core.safe_fetch import safe_fetch
     from apps.scraper import compliance, politeness
@@ -268,6 +287,11 @@ def _locate(cfg, cmd, vacancy_url, title, company, answer) -> ApplyUrlResult:
         return ApplyUrlResult(None, tier, "robots.txt does not allow this url")
     if not _take_quota(cfg):
         return ApplyUrlResult(None, tier, "daily_quota_used")
+
+    if tier == 5:
+        refusal = _egress_refusal(cmd)
+        if refusal:
+            return ApplyUrlResult(None, tier, refusal)
 
     request = {"url": vacancy_url, "title": title, "company": company}
     seen: set = set()
