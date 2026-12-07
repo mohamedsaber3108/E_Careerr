@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
+import uuid
 from urllib.parse import urlsplit
 
 from croniter import croniter
@@ -461,10 +462,16 @@ class StopAllView(APIView):
                               reason=reason[:500], before=before, after={"scraping_enabled": False})
         except _AuditWriteFailed:
             return _audit_down()
+        from apps.jobs.models import Source
+
+        # Runs queued before the switch flipped stay in the broker; each one re-reads the switch when it starts
+        # and does nothing (scrape_single_source). They are counted here so the console can say so.
+        queued = Source.objects.filter(last_run_status="queued").count()
         revoked = _revoke_running() if _body(request).get("terminate") is True else 0
         raise_notification(category="scraping", severity="critical", title="All scraping was stopped by an admin",
                            body=reason[:500], dedupe_key="scraping:stop_all", entity_ref="scraping")
-        return _ok({"scraping_enabled": False, "revoked_tasks": revoked, "terminated": revoked > 0})
+        return _ok({"scraping_enabled": False, "revoked_tasks": revoked, "terminated": revoked > 0,
+                    "queued_sources": queued, "queued_runs": "skipped_when_they_start"})
 
 
 def _revoke_running() -> int:
@@ -1095,17 +1102,35 @@ class SourceFromUrlView(APIView):
             return _fail("Check the fields.", "validation_error", status.HTTP_400_BAD_REQUEST)
         if Source.objects.filter(url=source_url, archived_at__isnull=True).exists():
             return _fail("This source already exists.", "duplicate", status.HTTP_409_CONFLICT, "url")
+        # Connectors read the tenant from Source.slug minus "-<platform>", so a board source must carry the
+        # validated platform slug, not a name-derived one.
+        if platform:
+            source_slug = f"{slug}-{platform}"
+            if Source.objects.filter(slug=source_slug).exists():
+                return _fail("This source already exists.", "duplicate", status.HTTP_409_CONFLICT, "slug")
+        else:
+            source_slug = _unique_slug(ser.validated_data["name"])
         from apps.scraper.models import SourceProposal
 
-        proposal = (SourceProposal.objects.filter(uuid=str(body["proposal"])).first()
-                    if body.get("proposal") else None)
+        proposal = None
+        if body.get("proposal"):
+            try:
+                proposal_uuid = uuid.UUID(str(body["proposal"]))
+            except ValueError:
+                return _fail("Not a valid proposal id.", "bad_proposal", status.HTTP_400_BAD_REQUEST, "proposal")
+            proposal = SourceProposal.objects.filter(uuid=proposal_uuid).first()
         if proposal is not None and proposal.status != "open":
             return _fail("This proposal was already handled.", "already_handled", status.HTTP_409_CONFLICT)
+        # The robots.txt request is a network call: it runs before the transaction, never inside it.
+        class _Probe:  # check_robots only needs .url and writable robots fields
+            url = source_url
+
+        robots_allowed = compliance.check_robots(_Probe(), save=False)
         try:
             with transaction.atomic():
-                s = Source.objects.create(slug=_unique_slug(ser.validated_data["name"]), type="scraper",
-                                          is_active=False, **ser.validated_data)
-                compliance.check_robots(s)
+                s = Source.objects.create(slug=source_slug, type="scraper", is_active=False,
+                                          robots_allowed=robots_allowed, robots_checked_at=timezone.now(),
+                                          **ser.validated_data)
                 record_strict(request=request, action="sources.create_from_url", target=f"source:{s.uuid}",
                               status_code=201, reason=reason[:500],
                               after={"name": s.name, "url": s.url, "ats_platform": platform, "from": url})

@@ -1,0 +1,4 @@
+# Isolated tier-5 runner (agentic_runner.py). Never add to the main backend requirements.
+# browser-use 1.0.9, MIT, needs Python >=3.11 (PyPI metadata, 2026-12-07). Optional: without it the runner
+# answers "browser-use is not installed" and the feature stays off.
+browser-use==1.0.9

@@ -79,7 +79,9 @@ def mark_stale(batch: int) -> int:
 
 def expire_stale(batch: int) -> int:
     cutoff = timezone.now() - timedelta(days=_setting("JOB_STALE_EXPIRE_DAYS", 30))
-    ids = list(Job.objects.filter(quality_state="stale", updated_at__lt=cutoff, employer_posting__isnull=True)
+    # updated_at is "stale since" here. Like every other step, only act when the source ran since then.
+    ids = list(Job.objects.filter(quality_state="stale", updated_at__lt=cutoff, employer_posting__isnull=True,
+                                  source__isnull=False, source__last_success_at__gt=F("updated_at"))
                .values_list("pk", flat=True)[:batch])
     return Job.objects.filter(pk__in=ids).update(
         quality_state="expired", is_expired=True, expired_reason="not_seen_in_source")

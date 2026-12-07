@@ -150,6 +150,41 @@ def test_create_requires_note_reason_and_rejects_aggregator_and_duplicates(admin
         assert c.post(BASE + "from-url/", BODY, format="json").status_code == 409
 
 
+def test_connector_receives_the_validated_platform_slug_not_the_name(admin):
+    from apps.scraper.orchestrator import ScraperOrchestrator
+
+    with mock.patch("apps.scraper.compliance.check_robots", return_value=True):
+        assert _client(admin).post(BASE + "from-url/", BODY, format="json").status_code == 201
+    s = Source.objects.get(name="Acme Careers")
+    assert s.slug == "acme-lever"
+    with mock.patch("apps.scraper.ats.lever.fetch_lever_jobs", return_value=[]) as fetch:
+        ScraperOrchestrator().scrape_source_fetch_only(s)
+    fetch.assert_called_once_with("acme")
+
+
+def test_robots_request_runs_outside_the_transaction_and_its_result_is_stored(admin):
+    from django.db import connection
+
+    depth = []
+
+    def robots(probe, save=True):
+        depth.append(len(connection.savepoint_ids))
+        return False
+
+    before = len(connection.savepoint_ids)
+    with mock.patch("apps.scraper.compliance.check_robots", side_effect=robots):
+        assert _client(admin).post(BASE + "from-url/", BODY, format="json").status_code == 201
+    assert depth == [before]
+    s = Source.objects.get(name="Acme Careers")
+    assert s.robots_allowed is False and s.robots_checked_at is not None
+
+
+def test_non_uuid_proposal_is_a_400_not_a_500(admin):
+    with mock.patch("apps.scraper.compliance.check_robots", return_value=True):
+        r = _client(admin).post(BASE + "from-url/", {**BODY, "proposal": "not-a-uuid"}, format="json")
+    assert r.status_code == 400 and Source.objects.count() == 0
+
+
 def test_careers_page_without_ats_creates_a_page_source(admin):
     body = {k: v for k, v in BODY.items() if k not in ("platform", "slug")}
     with mock.patch("apps.scraper.compliance.check_robots", return_value=True):

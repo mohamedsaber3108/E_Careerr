@@ -30,6 +30,11 @@ class ComeetScraper(BaseATSScraper):
     def get_platform_name(self) -> str:
         return "comeet"
 
+    def normalize_job(self, raw_job: Dict) -> Dict:
+        job = super().normalize_job(raw_job)
+        job["company_slug"] = self.company_slug.split(":", 1)[0]  # the token never leaves this connector
+        return job
+
     def fetch_jobs(self) -> List[Dict]:
         m = _SLUG_RE.match(self.company_slug or "")
         if not m:

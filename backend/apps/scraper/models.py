@@ -17,6 +17,7 @@ the fact — "which source produces the most VERIFIED DIRECT APPLY jobs?"
 previously required grepping logs. This model makes that a real query.
 """
 from django.db import models
+from encrypted_model_fields.fields import EncryptedCharField
 from apps.core.models import UUIDModel
 
 
@@ -194,3 +195,20 @@ class SourceProposal(UUIDModel):
 
     def __str__(self):
         return f"{self.name} ({self.origin}, {self.status})"
+
+
+class SourceCredential(UUIDModel):
+    """A connector secret for one Source (today: the Comeet careers token), encrypted at rest.
+
+    The Source slug holds only the public company id. The secret is never copied into a slug, a company
+    identity, an audit row or a log line.
+    """
+
+    source = models.OneToOneField("jobs.Source", on_delete=models.CASCADE, related_name="credential")
+    secret = EncryptedCharField(max_length=200)
+
+    class Meta:
+        db_table = "scraper_source_credential"
+
+    def __str__(self):
+        return f"credential for {self.source_id}"

@@ -176,6 +176,19 @@ def test_stop_all_switches_off_audits_and_alerts(flag_on, admin, src):
     assert AdminNotification.objects.filter(dedupe_key="scraping:stop_all", severity="critical").exists()
 
 
+def test_stop_all_reports_queued_runs_and_they_do_nothing_when_they_start(flag_on, admin, src):
+    from apps.jobs.models import Source
+    from apps.scraper.tasks import scrape_single_source
+
+    Source.objects.filter(pk=src.pk).update(last_run_status="queued")
+    r = _client(admin).post(BASE + "stop-all/", {"reason": "incident"}, format="json")
+    data = r.json()["data"]
+    assert data["queued_sources"] == 1 and data["queued_runs"] == "skipped_when_they_start"
+    with mock.patch("apps.scraper.tasks._execute_source") as run:
+        assert scrape_single_source(str(src.id)) == {"skipped": "feature_disabled"}
+    run.assert_not_called()
+
+
 def test_stop_all_works_with_control_center_flag_off(admin):
     with mock.patch("apps.core.admin_api_sources._revoke_running", return_value=0):
         r = _client(admin).post(BASE + "stop-all/", {"reason": "incident"}, format="json")

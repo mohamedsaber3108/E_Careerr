@@ -25,11 +25,13 @@ delegates to the EXISTING connector dispatch so we never duplicate that logic.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Callable, Optional
 
 import structlog
+
+from .source_secret import connector_slug, public_slug
 
 logger = structlog.get_logger()
 
@@ -81,16 +83,12 @@ STRUCTURED_ATS = {
 class RouteDecision:
     tier: Tier
     reason: str
-    company_slug: str
+    company_slug: str = field(repr=False)  # may carry a connector secret: never in a repr or a log
     platform: str
 
 
 def _company_slug(source) -> str:
-    platform = (getattr(source, "ats_platform", "") or "").lower()
-    slug = getattr(source, "slug", "") or ""
-    if platform and slug.endswith(f"-{platform}"):
-        slug = slug[: -len(f"-{platform}")]
-    return slug
+    return connector_slug(source)
 
 
 def decide_route(source) -> RouteDecision:
@@ -163,14 +161,14 @@ class StrategyRouter:
         decision = decide_route(source)
         logger.info(
             "scrape_route_selected",
-            source=getattr(source, "slug", "?"),
+            source=public_slug(getattr(source, "slug", "?")),
             tier=decision.tier.name,
             reason=decision.reason,
         )
         jobs = self._execute(source, decision)
         logger.info(
             "scrape_route_result",
-            source=getattr(source, "slug", "?"),
+            source=public_slug(getattr(source, "slug", "?")),
             tier=decision.tier.name,
             jobs_found=len(jobs) if jobs else 0,
         )
@@ -190,7 +188,7 @@ class StrategyRouter:
             html, page_url = self._page_fetcher(source)
             return extract_job_postings(html, page_url)
         except Exception as exc:  # never let this step break the run
-            logger.warning("jsonld_step_failed", source=getattr(source, "slug", "?"),
+            logger.warning("jsonld_step_failed", source=public_slug(getattr(source, "slug", "?")),
                            error=type(exc).__name__)
             return []
 
@@ -200,7 +198,7 @@ class StrategyRouter:
         if decision.tier != Tier.STRUCTURED:
             found = self._try_jsonld(source)
             if found:
-                logger.info("scrape_jsonld_hit", source=getattr(source, "slug", "?"),
+                logger.info("scrape_jsonld_hit", source=public_slug(getattr(source, "slug", "?")),
                             jobs_found=len(found))
                 return found
         if decision.tier == Tier.STRUCTURED:
@@ -216,7 +214,7 @@ class StrategyRouter:
         # No runner available for the chosen optional tier → degrade gracefully.
         logger.warning(
             "scrape_route_no_runner",
-            source=getattr(source, "slug", "?"),
+            source=public_slug(getattr(source, "slug", "?")),
             tier=decision.tier.name,
         )
         return []

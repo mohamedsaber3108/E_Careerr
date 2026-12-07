@@ -22,6 +22,7 @@ from . import ops
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score
 from .pipeline.deduplicator import generate_job_hash, generate_job_slug
+from .source_secret import base_slug, public_slug
 from .pipeline.normalizer import (
     normalize_employment_type,
     normalize_experience_level,
@@ -286,10 +287,7 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
     from django.conf import settings
 
     log = structlog.get_logger()
-    company_slug = source.slug
-    platform = (source.ats_platform or '').lower()
-    if platform and company_slug.endswith(f"-{platform}"):
-        company_slug = company_slug[: -len(f"-{platform}")]
+    company_slug = public_slug(base_slug(source))
 
     # Step 1: source discovery — probe known ATS endpoint templates before
     # ever paying for the heavier adaptive/out-of-process tier.
@@ -303,20 +301,20 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
         if discovery.healthy and discovery.provider in STRUCTURED_ATS:
             log.info(
                 "adaptive_fallback_discovered_known_ats",
-                source=source.slug, provider=discovery.provider,
+                source=public_slug(source.slug), provider=discovery.provider,
                 job_count=discovery.job_count,
             )
             jobs = _dispatch_structured_ats(discovery.provider, discovery.tenant or company_slug)
             if jobs:
                 return jobs
     except Exception as e:
-        log.warning("adaptive_fallback_discovery_failed", source=source.slug, error=str(e))
+        log.warning("adaptive_fallback_discovery_failed", source=public_slug(source.slug), error=str(e))
 
     # Step 2: real Tier-3 adaptive extraction via the isolated Scrapling
     # out-of-process runner. Inert (returns []) unless SCRAPLING_RUNNER_PYTHON
     # is configured — Scrapling is never installed into this venv.
     if not getattr(source, 'adaptive_allowed', True):
-        log.info("adaptive_fallback_disabled_for_source", source=source.slug)
+        log.info("adaptive_fallback_disabled_for_source", source=public_slug(source.slug))
         return []
 
     url = getattr(source, 'url', '') or ''
@@ -337,7 +335,7 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
         ))
         runner_cmd = [runner_python, runner_script]
     else:
-        log.info("adaptive_fallback_no_runner_configured", source=source.slug)
+        log.info("adaptive_fallback_no_runner_configured", source=public_slug(source.slug))
         return []
 
     try:
@@ -351,10 +349,10 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
             return []
         result = backend.extract(url)
         if not result.ok:
-            log.info("adaptive_fallback_no_jobs", source=source.slug, error=result.error)
+            log.info("adaptive_fallback_no_jobs", source=public_slug(source.slug), error=result.error)
         return result.jobs or []
     except Exception as e:
-        log.warning("adaptive_fallback_runner_failed", source=source.slug, error=str(e))
+        log.warning("adaptive_fallback_runner_failed", source=public_slug(source.slug), error=str(e))
         return []
 
 
@@ -422,7 +420,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
             #    source_discovery.py's Notion/Plaid/Ramp lesson) reuses this
             #    Company instead of creating a duplicate.
             platform = job_data.get('ats_platform', '') or (source.ats_platform or '')
-            tenant_slug = job_data.get('company_slug', '') or source.slug
+            tenant_slug = job_data.get('company_slug', '') or public_slug(source.slug)
             resolution = company_resolver.resolve(
                 platform=platform,
                 tenant_slug=tenant_slug,
@@ -503,7 +501,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                     raw_data=job_data.get('raw_data', {}),
                     field_provenance=build_provenance(
                         job_data,
-                        source=job_data.get('ats_platform') or source.slug,
+                        source=job_data.get('ats_platform') or public_slug(source.slug),
                         method='ats_api',
                         confidence=1.0,
                     ),
@@ -513,7 +511,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                 structlog.get_logger().error(
                     "job_persistence_failed", error=str(ce),
                     error_type=type(ce).__name__, title=job_data.get('title'),
-                    source=source.slug,
+                    source=public_slug(source.slug),
                 )
                 continue
 

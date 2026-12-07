@@ -1,0 +1,16 @@
+# Tier-4 runner image (ScrapeGraphAI). Build from backend/apps/scraper/extraction_runners:
+#   docker build -t usam-ai-extraction-runner:1 -f Dockerfile.ai-extraction .
+# Run with no network at all (the runner makes no request; model calls go through the parent over stdio):
+#   SCRAPER_TIER4_RUNNER_CMD=docker,run,--rm,-i,--network,none,--read-only,usam-ai-extraction-runner:1
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /runner
+COPY requirements-ai.txt .
+RUN pip install -r requirements-ai.txt
+
+COPY scrapling_runner.py ai_runner_common.py ai_extraction_runner.py ./
+RUN useradd --no-create-home runner
+USER runner
+ENTRYPOINT ["python", "ai_extraction_runner.py"]
