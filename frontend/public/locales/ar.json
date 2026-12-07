@@ -798,7 +798,7 @@
   "adminFinance": {
     "aiFailed": "تعذّر تنفيذ استعلام الذكاء الاصطناعي",
     "refundReason": "سبب الاسترداد؟",
-    "refundIssued": "تم تنفيذ الاسترداد",
+    "refundIssued": "تم رد المبلغ",
     "refundFailed": "فشل الاسترداد",
     "all": "الكل",
     "title": "مركز التحكم المالي",
