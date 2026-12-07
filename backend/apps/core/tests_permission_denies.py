@@ -133,3 +133,26 @@ def test_non_manager_cannot_write_and_candidate_is_refused(flag_on, mod, boss):
     cand = User.objects.create_user(email="deny-c@example.test", password=None, role="jobseeker")
     assert _client(cand).get(BASE).status_code == 403
     assert _client(cand).delete(f"{BASE}1/").status_code == 403
+
+
+def test_last_holder_check_locks_rows_and_scans_only_admin_role_users(flag_on, boss):
+    from unittest import mock
+
+    from django.db.models import QuerySet
+
+    for i in range(3):
+        User.objects.create_user(email=f"seeker-{i}@example.test", password=None)
+    other = User.objects.create_user(email="deny-boss3@example.test", password=None, is_superuser=True)
+    seen = []
+    real = rbac.user_roles
+
+    def spy(user):
+        seen.append(user.pk)
+        return real(user)
+
+    with mock.patch.object(QuerySet, "select_for_update", autospec=True, side_effect=QuerySet.select_for_update) as lock, \
+            mock.patch.object(rbac, "user_roles", side_effect=spy):
+        r = _client(boss).post(BASE, {"user_id": other.pk, "permission": "roles.manage", "reason": "scan"}, format="json")
+    assert r.status_code == 201
+    assert lock.called
+    assert set(seen) == {boss.pk}  # job seekers are never scanned

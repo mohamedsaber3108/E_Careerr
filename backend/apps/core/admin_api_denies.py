@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
@@ -20,7 +21,7 @@ from apps.accounts.mfa import RequiresStepUp
 from apps.core import permission_denies as pd
 from apps.core import rbac
 from apps.core.flags import FeatureEnabled
-from apps.core.models import StaffPermissionDeny
+from apps.core.models import AdminRoleAssignment, StaffPermissionDeny
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
 GATE = FeatureEnabled(pd.FLAG, default=False)
@@ -38,10 +39,18 @@ def _row(d: StaffPermissionDeny) -> dict:
 
 
 def _other_holders(code: str, excluded_user_id: int) -> bool:
-    """True when some other active user still holds `code` (denies already counted)."""
+    """True when some other active user still holds `code` (denies already counted).
+
+    Only users who can hold an admin role are scanned (superusers, role=admin, or with a role row). Their rows are
+    locked in primary-key order, so two concurrent denies of the last holders run one after the other and the second
+    sees the first one's deny. Call it inside transaction.atomic().
+    """
     User = get_user_model()
-    candidates = User.objects.filter(is_active=True).exclude(pk=excluded_user_id)
-    for u in candidates.iterator():
+    admin_ids = AdminRoleAssignment.objects.values("user_id")
+    candidates = (User.objects.filter(is_active=True).exclude(pk=excluded_user_id)
+                  .filter(Q(is_superuser=True) | Q(role="admin") | Q(pk__in=admin_ids))
+                  .select_for_update().order_by("pk"))
+    for u in candidates:
         if rbac.user_roles(u) and rbac.has_admin_permission(u, code):
             return True
     return False
