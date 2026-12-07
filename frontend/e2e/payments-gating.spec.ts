@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { totp } from "./helpers/django-admin";
 
 /**
  * Browser E2E: payments end to end, CI ONLY (spec 07 task 13). It needs the real backend and a browser, so it is
@@ -29,6 +30,12 @@ const PASSWORD = "E2ETestPass!2345";
 const ADMIN_PASSWORD = "E2EAdminPass!2345";
 const MAKER = "e2e-admin-maker@example.test";
 const CHECKER = "e2e-admin-checker@example.test";
+// Test-only values; the same ones backend seed_e2e_payments writes (throwaway accounts, DEBUG-only seed).
+const TOTP_SECRETS: Record<string, string> = {
+  [MAKER]: "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU",
+  [CHECKER]: "MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK",
+};
+const RECOVERY_CODES: Record<string, string> = { [MAKER]: "e2emaker01", [CHECKER]: "e2echeck01" };
 const PACKAGE_NAME = "E2E Pro monthly";
 const PLAN_NAME = "E2E Pro";
 
@@ -70,14 +77,33 @@ async function accessToken(page: Page): Promise<string> {
 async function apiLogin(request: APIRequestContext, email: string) {
   const res = await request.post(`${API}/auth/login/`, { data: { email, password: ADMIN_PASSWORD } });
   expect(res.ok(), `login ${email}`).toBeTruthy();
-  const data = unwrap<{ access: string; refresh?: string }>(await res.json());
+  let data = unwrap<{ access?: string; refresh?: string; mfa_required?: boolean; mfa_token?: string }>(await res.json());
+  if (data.mfa_required) {
+    // The e2e settings require two-step sign-in for staff: second step with a TOTP code from the seeded device.
+    const second = await request.post(`${API}/auth/mfa/verify/`, {
+      data: { mfa_token: data.mfa_token, code: totp(TOTP_SECRETS[email]) },
+    });
+    expect(second.ok(), `two-step sign-in ${email}`).toBeTruthy();
+    data = unwrap(await second.json());
+  }
   expect(data.access).toBeTruthy();
-  return data;
+  return data as { access: string; refresh?: string };
+}
+
+/** Open the step-up window the way a real staff member does: POST /auth/mfa/step-up/ with a code. The seeded
+ *  single-use recovery code is used because the TOTP code of this 30 s step was already spent on the sign-in. */
+async function stepUp(request: APIRequestContext, email: string, token: string) {
+  const res = await request.post(`${API}/auth/mfa/step-up/`, {
+    headers: auth(token),
+    data: { code: RECOVERY_CODES[email] },
+  });
+  expect(res.ok(), `step-up ${email}`).toBeTruthy();
 }
 
 /** A page already signed in as a staff user, in its own browser context. */
 async function staffPage(browser: Browser, request: APIRequestContext, email: string) {
   const tokens = await apiLogin(request, email);
+  await stepUp(request, email, tokens.access); // refund and decide both need a fresh step-up
   const context = await browser.newContext();
   await context.addInitScript(
     ([access, refresh]) => {

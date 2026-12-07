@@ -7,6 +7,7 @@ Creates: a verified employer with a company, a staff account with no authenticat
   e2e-native-job           posted on E-Career by the employer, published (Quick Apply)
 It refuses to run unless DEBUG is on, so it can never seed a production database.
 """
+import os
 from datetime import timedelta
 
 from django.conf import settings
@@ -18,6 +19,24 @@ PASSWORD = "E2ETestPass!2345"
 EMPLOYER_EMAIL = "e2e-employer@example.test"
 ADMIN_EMAIL = "e2e-admin@example.test"
 COMPANY_SITE = "https://e2e-employer.example.com"
+# Second staff account for frontend/e2e/role-staff.spec.ts (the spec's defaults match these test-only values).
+# It starts WITHOUT an authenticator so the spec enrols it in the sign-in flow; e2e-admin stays unenrolled for the
+# MFA journey. If E2E_STAFF_TOTP_SECRET is set in the environment, the account is seeded already enrolled with it.
+STAFF_EMAIL = "e2e-staff@example.test"
+
+
+def seed_staff_device(user, secret, backup_codes=()):
+    """Confirmed TOTP device with a fixed test secret and fixed recovery codes (DEBUG-only seeds). Idempotent:
+    every run resets the replay counter, the lock and the step-up window."""
+    from django.utils import timezone
+
+    from apps.accounts import mfa
+    from apps.accounts.models_mfa import StaffMFA
+
+    StaffMFA.objects.update_or_create(user=user, defaults={
+        "secret": secret, "confirmed_at": timezone.now(), "last_step": 0, "failed_count": 0,
+        "window_started_at": None, "locked_until": None, "stepup_until": None,
+        "backup_code_hashes": [mfa._hash_backup(c) for c in backup_codes]})
 
 
 class Command(BaseCommand):
@@ -57,6 +76,19 @@ class Command(BaseCommand):
         admin.is_staff = True
         admin.save()
 
+        staff, created = User.objects.get_or_create(
+            email=STAFF_EMAIL, defaults={"first_name": "E2E", "last_name": "Staff", "role": "admin"})
+        staff.set_password(PASSWORD)
+        staff.role = "admin"
+        staff.is_staff = True
+        staff.save()
+        from apps.accounts.models_mfa import StaffMFA
+
+        StaffMFA.objects.filter(user=staff).delete()
+        staff_secret = os.environ.get("E2E_STAFF_TOTP_SECRET", "").strip()
+        if staff_secret:
+            seed_staff_device(staff, staff_secret)
+
         source, _ = Source.objects.get_or_create(slug="e2e-source", defaults={
             "name": "E2E Source", "url": "https://e2e-source.example.com", "type": "manual"})
         base = {"company": company, "source": source, "location": "Cairo", "location_type": "onsite",
@@ -91,4 +123,4 @@ class Command(BaseCommand):
             posting.save()
 
         self.stdout.write(self.style.SUCCESS(
-            f"Seeded e2e fixtures. Employer {EMPLOYER_EMAIL}, staff {ADMIN_EMAIL}, password {PASSWORD}."))
+            f"Seeded e2e fixtures. Employer {EMPLOYER_EMAIL}, staff {ADMIN_EMAIL} and {STAFF_EMAIL}, password {PASSWORD}."))
