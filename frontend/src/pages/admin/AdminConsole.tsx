@@ -17,6 +17,7 @@ import { apiRequest } from "@/services/client";
 import { MODULES, visibleModules, type Health } from "./moduleRegistry";
 import { StateBox, word } from "./modules/common";
 import CopilotDock from "./modules/CopilotDock";
+import { initialSidebarCollapsed } from "./sidebarState";
 
 const SIDEBAR_KEY = "admin-console-collapsed";
 
@@ -34,7 +35,7 @@ export default function AdminConsole() {
   const navigate = useNavigate();
   const { lang, toggleLang, cycleTheme } = useTheme();
   const isAr = lang === "ar";
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [collapsed, setCollapsed] = useState(() => initialSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY), window.innerWidth));
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [term, setTerm] = useState("");
 
@@ -150,7 +151,7 @@ export default function AdminConsole() {
             <Button size="icon" variant="ghost" aria-label={isAr ? "اللغة" : "Language"} onClick={toggleLang}><Languages className="h-4 w-4" /></Button>
           </div>
         </header>
-        <main className="p-4 lg:p-6">
+        <main className="p-4 lg:p-6 overflow-x-auto">
           {active && Body ? (
             <Suspense fallback={<StateBox loading error={null}><></></StateBox>}>
               <Body />
