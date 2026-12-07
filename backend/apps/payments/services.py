@@ -148,9 +148,8 @@ def refundable_amount(payment: Payment) -> int:
     return max(0, int(payment.amount) - int(done))
 
 
-@db_transaction.atomic
 def refund_payment(*, payment: Payment, amount: int | None = None, reason: str = "", actor=None,
-                   provider_already_refunded: bool = False):
+                   provider_already_refunded: bool = False, provider_refund_id: str = ""):
     """Issue a refund: provider refund → ledger REVERSAL → status → audit.
 
     - `amount` in minor units; defaults to the full payment amount.
@@ -158,10 +157,23 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
       keyed so a retry won't double-reverse.
     - Never mutates a balance directly — it posts a reversing double entry.
     - `provider_already_refunded`: the gateway itself reported the refund (webhook), so it is not called again.
+    Three steps: the PROCESSING Refund row is saved first (its own transaction), then the provider is called,
+    then the ledger, status and audit are written. If the last step fails after the provider moved money, the
+    PROCESSING row stays behind for reconciliation instead of the whole refund rolling back.
+    shortcut: when the caller already holds a transaction (a webhook, a test) the steps share it, as before.
     Returns the Refund row.
     """
+    refund = begin_refund(payment=payment, amount=amount, reason=reason,
+                          provider_already_refunded=provider_already_refunded,
+                          provider_refund_id=provider_refund_id)
+    return complete_refund(refund, actor=actor, provider_already_refunded=provider_already_refunded)
+
+
+@db_transaction.atomic
+def begin_refund(*, payment: Payment, amount: int | None = None, reason: str = "",
+                 provider_already_refunded: bool = False, provider_refund_id: str = ""):
+    """Validate and save the PROCESSING Refund row (counts against the refundable amount at once)."""
     from .models import Refund
-    from .providers import get_provider, ProviderError
 
     payment = Payment.objects.select_for_update().get(pk=payment.pk)  # serialise refunds of one payment
     if payment.status != Payment.Status.SUCCEEDED:
@@ -172,15 +184,20 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
     if refund_amount <= 0 or refund_amount > left:
         raise ValueError("Invalid refund amount")
 
-    currency = payment.currency
-    order = payment.order
-
-    refund = Refund.objects.create(
-        payment=payment, amount=refund_amount, currency=currency,
-        reason=reason, status=Refund.Status.PROCESSING,
+    return Refund.objects.create(
+        payment=payment, amount=refund_amount, currency=payment.currency,
+        reason=reason, status=Refund.Status.PROCESSING, provider=payment.provider or "",
+        provider_refund_id=provider_refund_id or "",
     )
 
-    # Attempt the provider refund (skip for zero-provider/free flows).
+
+def complete_refund(refund, *, actor=None, provider_already_refunded: bool = False):
+    """Call the provider for a PROCESSING refund, then book it. A declined refund is returned as FAILED."""
+    from .models import Refund
+    from .providers import get_provider, ProviderError
+
+    payment = refund.payment
+    refund_amount = refund.amount
     if payment.provider and payment.provider_reference and not provider_already_refunded:
         try:
             provider = get_provider(payment.provider)
@@ -188,6 +205,8 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
                 provider_reference=payment.provider_reference, amount=refund_amount,
             )
             refund.provider_reference = result.provider_reference
+            if result.ok:
+                refund.provider_refund_id = result.provider_reference or ""
             refund.status = Refund.Status.SUCCEEDED if result.ok else Refund.Status.FAILED
         except ProviderError as e:
             refund.status = Refund.Status.FAILED
@@ -208,6 +227,19 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
             context={"payment": payment.reference, "reason": "provider declined"})
         return refund
 
+    # The gateway accepted it: keep its refund id on the still-PROCESSING row before booking, so a failure while
+    # booking leaves an orphan the reconciliation job can match, not a refund nobody can trace.
+    refund.save(update_fields=["provider_reference", "provider_refund_id"])
+    return _book_refund(refund, actor=actor)
+
+
+@db_transaction.atomic
+def _book_refund(refund, *, actor=None):
+    """Ledger reversal, payment/order status, entitlement and audit for a refund the provider accepted."""
+    payment = Payment.objects.select_for_update().select_related("order").get(pk=refund.payment_id)
+    refund_amount, reason = refund.amount, refund.reason
+    currency, order = refund.currency, payment.order
+
     # Ledger reversal: debit revenue, credit provider-cash (mirror of the sale).
     _ensure_core_accounts(order.platform_code, currency)
     if refund_amount > 0:
@@ -223,10 +255,10 @@ def refund_payment(*, payment: Payment, amount: int | None = None, reason: str =
         )
         refund.ledger_transaction = txn
 
-    refund.save(update_fields=["provider_reference", "status", "ledger_transaction"])
+    refund.save(update_fields=["provider_reference", "provider_refund_id", "status", "ledger_transaction"])
 
     # Status transitions: full refund flips payment+order to refunded.
-    is_full_refund = refund_amount == left and refundable_amount(payment) == 0
+    is_full_refund = refundable_amount(payment) == 0  # this refund already counts (PROCESSING/SUCCEEDED)
     if is_full_refund and payment.can_transition_to(Payment.Status.REFUNDED):
         payment.status = Payment.Status.REFUNDED
         payment.save(update_fields=["status", "updated_at"])
@@ -277,8 +309,11 @@ def refund_approval_threshold() -> int:
     return max(0, value)
 
 
-def refund_needs_second_approver(amount: int) -> bool:
-    return int(amount) > refund_approval_threshold()
+def refund_needs_second_approver(amount: int, payment: Payment | None = None) -> bool:
+    """With `payment`, the threshold is compared with what is already refunded on it plus this amount, so a payment
+    cannot be refunded in several single-person pieces that together pass the threshold."""
+    already = int(payment.amount) - refundable_amount(payment) if payment is not None else 0
+    return int(amount) + already > refund_approval_threshold()
 
 
 def request_refund(*, requester, payment: Payment, amount: int | None = None, reason: str = ""):
@@ -311,23 +346,57 @@ def request_refund(*, requester, payment: Payment, amount: int | None = None, re
     return req
 
 
-@db_transaction.atomic
+class RefundDeclined(ValueError):
+    """The provider declined the refund. The request stays PENDING so it can be retried or rejected."""
+
+
 def approve_refund_request(*, refund_request, approver):
     """Approve a RefundRequest and EXECUTE the real refund — the checker
     step. Requester != approver (dual control), same rule as adjustments.
+
+    Step 1 locks the request and claims it: the PROCESSING Refund row is saved and linked as executed_refund while
+    the request is still PENDING, so a second approver is refused. Step 2 calls the provider with no lock held.
+    Step 3 marks the request APPROVED. A refund the provider declined is kept as a FAILED Refund (audited), the
+    claim is released, the request stays PENDING and RefundDeclined is raised.
     """
+    from .models import Refund, RefundRequest
+
+    refund = _claim_refund_request(refund_request=refund_request, approver=approver)
+    try:
+        refund = complete_refund(refund, actor=approver)
+    except Exception:
+        RefundRequest.objects.filter(pk=refund_request.pk).update(executed_refund=None)  # provider error: retryable
+        raise
+    if refund.status == Refund.Status.FAILED:
+        RefundRequest.objects.filter(pk=refund_request.pk).update(executed_refund=None)
+        raise RefundDeclined("The provider declined the refund; the request stays pending")
+    _finish_refund_request(refund_request=refund_request, approver=approver, refund=refund)
+    refund_request.refresh_from_db()
+    return refund_request
+
+
+@db_transaction.atomic
+def _claim_refund_request(*, refund_request, approver):
     from .models import RefundRequest
 
-    if refund_request.status != RefundRequest.Status.PENDING:
+    refund_request = RefundRequest.objects.select_for_update().get(pk=refund_request.pk)
+    if refund_request.status != RefundRequest.Status.PENDING or refund_request.executed_refund_id:
         raise ValueError("Refund request is not pending")
     if refund_request.requested_by_id == getattr(approver, "id", None):
         raise ValueError("Approver must be different from the requester (dual control)")
 
-    refund = refund_payment(
-        payment=refund_request.payment, amount=refund_request.amount,
-        reason=refund_request.reason, actor=approver,
-    )
+    refund = begin_refund(payment=refund_request.payment, amount=refund_request.amount,
+                          reason=refund_request.reason)
+    refund_request.executed_refund = refund
+    refund_request.save(update_fields=["executed_refund"])
+    return refund
 
+
+@db_transaction.atomic
+def _finish_refund_request(*, refund_request, approver, refund):
+    from .models import RefundRequest
+
+    refund_request = RefundRequest.objects.select_for_update().get(pk=refund_request.pk)
     refund_request.status = RefundRequest.Status.APPROVED
     refund_request.approved_by = approver
     refund_request.executed_refund = refund
@@ -340,14 +409,14 @@ def approve_refund_request(*, refund_request, approver):
         before={"status": "pending"},
         after={"status": "approved", "refund": refund.reference},
     )
-    return refund_request
+    return refund
 
 
 def reject_refund_request(*, refund_request, approver, note: str = ""):
     from .models import RefundRequest
 
-    if refund_request.status != RefundRequest.Status.PENDING:
-        raise ValueError("Refund request is not pending")
+    if refund_request.status != RefundRequest.Status.PENDING or refund_request.executed_refund_id:
+        raise ValueError("Refund request is not pending")  # or an approval is executing it right now
     refund_request.status = RefundRequest.Status.REJECTED
     refund_request.approved_by = approver
     refund_request.resolved_at = timezone.now()

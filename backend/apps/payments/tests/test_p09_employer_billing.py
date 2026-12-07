@@ -92,6 +92,22 @@ def test_a_removed_member_loses_billing_access(team):
     assert c.get("/api/v1/payments/invoices/").json()["data"] == []  # not in a personal list either
 
 
+def test_a_removed_owner_with_a_leftover_profile_loses_billing_access(team):
+    company, m = team
+    order, _pay = _company_order(company, m["owner"])
+    EmployerTeamMember.objects.filter(user=m["owner"]).update(is_active=False)  # profile stays
+    c = _client(m["owner"])
+    assert c.get("/api/v1/payments/invoices/?scope=company").status_code == 403
+    assert c.get("/api/v1/employer/profile/billing/").status_code in (403, 404)  # no company resolved
+
+
+def test_a_profile_owner_with_no_team_row_is_still_the_owner(team):
+    company, m = team
+    EmployerTeamMember.objects.filter(user=m["owner"]).delete()
+    _company_order(company, m["admin"])
+    assert _client(m["owner"]).get("/api/v1/payments/invoices/?scope=company").status_code == 200
+
+
 def test_only_billing_roles_can_buy_for_the_company(team, settings):
     company, m = team
     settings.PAYMENTS_ENABLED = True

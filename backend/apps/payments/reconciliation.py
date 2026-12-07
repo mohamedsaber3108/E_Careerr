@@ -178,10 +178,13 @@ def _enter_grace(sub: Subscription, days: int) -> None:
     sub.status = Subscription.Status.PAST_DUE
     sub.save(update_fields=["status", "updated_at"])
     if days > 0:
+        # A grace grant left from an earlier period must not be reused with its old end date.
+        Grant.objects.filter(target_type=sub.subject_type, target_id=sub.subject_id, reason=GRACE_GRANT_REASON,
+                             revoked_at__isnull=True).exclude(expires_at=until).update(revoked_at=timezone.now())
         Grant.objects.get_or_create(
             target_type=sub.subject_type, target_id=sub.subject_id, kind=Grant.Kind.PLAN, plan=sub.plan,
             reason=GRACE_GRANT_REASON, revoked_at=None, defaults={"expires_at": until})
-    marker = f"{sub.pk}:grace"
+    marker = f"{sub.pk}:grace:{sub.current_period_end.isoformat()}"  # one notice per period, not per subscription
     if FinancialAuditLog.objects.filter(action="renewal.grace_notice", entity_ref=marker).exists():
         return
     from apps.emails.service import EmailService
@@ -220,10 +223,13 @@ def process_grace(now=None) -> dict | None:
     days = grace_days()
     out = {"grace_started": 0, "expired": 0}
     ended = Subscription.objects.filter(current_period_end__isnull=False, current_period_end__lte=now,
-                                        status__in=[Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE]
+                                        status__in=[Subscription.Status.TRIAL, Subscription.Status.ACTIVE,
+                                                    Subscription.Status.PAST_DUE]
                                         ).select_related("plan")
     for sub in ended:
-        if sub.cancel_at_period_end or sub.current_period_end + timedelta(days=days) <= now:
+        # A trial that ended is over: nothing was paid, so there is no grace period for it.
+        if sub.status == Subscription.Status.TRIAL or sub.cancel_at_period_end \
+                or sub.current_period_end + timedelta(days=days) <= now:
             _expire(sub)
             out["expired"] += 1
         elif sub.status == Subscription.Status.ACTIVE:

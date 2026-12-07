@@ -68,6 +68,14 @@ def get_provider(name: str) -> PaymentProvider:
     """Factory: resolve a provider adapter by name."""
     name = (name or "").lower()
     if name == "stripe":
+        from django.conf import settings
+
+        # Browser e2e only: config/settings/e2e.py names a test gateway for the generic "stripe" checkout the web
+        # app starts. Honoured only while DEBUG is on; production settings never define it, and it is ignored
+        # (the real adapter is returned) whenever DEBUG is off.
+        e2e_gateway = getattr(settings, "PAYMENTS_E2E_GATEWAY", "")
+        if e2e_gateway and settings.DEBUG:
+            return get_provider(e2e_gateway)
         from .stripe_provider import StripeProvider
         return StripeProvider()
     if name == "alexbank":

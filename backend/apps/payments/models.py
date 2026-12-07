@@ -300,6 +300,9 @@ class Refund(UUIDModel):
     status = models.CharField(max_length=12, choices=Status.choices,
                               default=Status.REQUESTED, db_index=True)
     provider_reference = models.CharField(max_length=200, blank=True)
+    # The gateway's own refund id, so a refund webhook that echoes one of our refunds is recognised.
+    provider = models.CharField(max_length=40, blank=True)
+    provider_refund_id = models.CharField(max_length=200, blank=True)
     ledger_transaction = models.ForeignKey(
         LedgerTransaction, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="refunds",
@@ -309,6 +312,12 @@ class Refund(UUIDModel):
     class Meta:
         db_table = "payments_refund"
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "provider_refund_id"], name="uniq_refund_provider_refund_id",
+                condition=~models.Q(provider_refund_id=""),
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         _keep_reference(self)
