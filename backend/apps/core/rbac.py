@@ -219,9 +219,13 @@ def HasAdminPermission(code: str):
 # must require "roles.manage" (Super Admin only) and write an audit row (A-02).
 
 def admin_site_has_permission(request) -> bool:
-    """Django admin gate: `is_staff` alone is not enough (A-01)."""
+    """Django admin gate: `is_staff` alone is not enough (A-01).
+
+    The Django admin is the only admin, so any staff user holding at least one admin permission may open it;
+    each model and page then checks its own code (apps/core/admin_upgrade.py).
+    """
     user = request.user
-    if not (user.is_active and user.is_staff and has_admin_permission(user, "django_admin.access")):
+    if not (user.is_active and user.is_staff and user_permissions(user)):
         return False
     # Two-step sign-in applies here too: a staff password alone never opens the Django admin.
     from apps.accounts import mfa
