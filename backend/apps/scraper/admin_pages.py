@@ -73,6 +73,7 @@ def call_view(view_cls, request, *, method: str = "post", data: dict | None = No
     fake.META["CONTENT_LENGTH"] = str(len(raw))
     fake._body = raw
     fake._stream = io.BytesIO(raw)
+    fake._read_started = False
     drf = Request(fake, parsers=[JSONParser()])
     drf.user = request.user
     view = view_cls()

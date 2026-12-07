@@ -49,7 +49,10 @@ def boss(db):
 @pytest.fixture
 def verifier(db):
     """Has employers.verify but no sources.* and no jobs.moderate."""
-    return _client(_staff("verifier@example.test", role="employer_verifier"))
+    from apps.core.models import CustomRole
+
+    role = CustomRole.objects.create(name="verifier-test", permissions=["django_admin.access", "employers.verify"])
+    return _client(_staff("verifier@example.test", role=f"custom:{role.pk}"))
 
 
 @pytest.fixture
@@ -98,7 +101,7 @@ def test_job_filters_200(boss, job):
     url = reverse("admin:jobs_job_changelist")
     for qs in ("?status__exact=pending", "?quality_state__exact=pending_review", "?apply_url_verified__exact=0",
                "?location_type__exact=remote", "?industry__exact=other", "?experience_level__exact=entry",
-               f"?posted_at__range__gte={datetime.date.today():%Y-%m-%d}"):
+               f"?posted_at_from={datetime.date.today():%Y-%m-%d}"):
         assert boss.get(url + qs).status_code == 200, qs
 
 
