@@ -1,0 +1,11 @@
+{% load i18n %}
+<div>
+  <label>{% translate "Reason" %}</label>
+  <input type="text" name="reason" maxlength="400" required>
+</div>
+{% if needs_code %}
+<div>
+  <label>{% translate "Authenticator code" %}</label>
+  <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+</div>
+{% endif %}
