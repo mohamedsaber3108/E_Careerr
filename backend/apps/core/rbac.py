@@ -154,10 +154,93 @@ def user_roles(user) -> set[str]:
     return {r for r in roles if r in ROLE_BUNDLES or _custom_role_id(r) is not None}
 
 
+SCOPE_RANK = {"own": 1, "assigned": 2, "all": 3}
+# Spec 01 6.1: only codes whose action code really checks the scope may carry a narrower scope or an amount limit.
+# Anything else would be fail-open, because a route gate asks for the bare code. Add a code here only together
+# with the check in its action code.
+SCOPABLE: dict[str, tuple[str, ...]] = {"sources.run": ("assigned",)}
+THRESHOLD_CODES = frozenset({"finance.refund"})  # max_amount is in EGP (whole pounds)
+# Resource-level restrictions on a role assignment: kind -> codes the limit applies to.
+RESOURCE_KINDS: dict[str, frozenset[str]] = {
+    "sources": frozenset({"sources.manage", "sources.view", "sources.run", "sources.backfill", "sources.stop_all"}),
+    "companies": frozenset({"employers.verify", "employers.view"}),
+}
+
+
+def _builtin_rows(keys) -> dict:
+    """The editable row of each built-in role key (none for a key without a row)."""
+    keys = [k for k in keys if k in ROLE_BUNDLES and k != "super_admin"]
+    if not keys:
+        return {}
+    from apps.core.models import CustomRole
+
+    return {r.builtin_key: r for r in CustomRole.objects.filter(builtin_key__in=keys)}
+
+
+def bundle_permissions(key: str) -> list[str]:
+    """Permission codes of a built-in role: its editable row when one exists, else the code constant."""
+    row = _builtin_rows([key]).get(key)
+    if row is not None:
+        return [c for c in row.permissions if c in PERMISSIONS]
+    return list(ROLE_BUNDLES[key][2])
+
+
+def _entry(scopes: dict, code: str):
+    """(rank, cap) of one permission in a role's `scopes`. Unlisted = all, no limit. A broken entry fails closed."""
+    from decimal import Decimal, InvalidOperation
+
+    e = (scopes or {}).get(code)
+    if not isinstance(e, dict):
+        return SCOPE_RANK["all"], None
+    rank = SCOPE_RANK.get(e.get("scope") or "all")
+    cap = e.get("max_amount")
+    try:
+        cap = None if cap in (None, "") else Decimal(str(cap))
+    except InvalidOperation:
+        rank, cap = None, Decimal(0)
+    return (rank or SCOPE_RANK["own"]), cap
+
+
+def _role_grants(role_key: str, rows: dict, customs: dict) -> list[tuple[str, int, object]]:
+    if role_key in ROLE_BUNDLES:
+        row = rows.get(role_key)
+        if row is None:
+            return [(c, SCOPE_RANK["all"], None) for c in ROLE_BUNDLES[role_key][2]]
+        return [(c, *_entry(row.scopes, c)) for c in row.permissions if c in PERMISSIONS]
+    cid = _custom_role_id(role_key)
+    role = customs.get(cid)
+    if role is None:
+        return []
+    return [(c, *_entry(role.scopes, c)) for c in (role.permissions or []) if c in PERMISSIONS]
+
+
+def _grants(user) -> dict[str, list]:
+    """code -> [(scope rank, amount cap or None)] over every live role, with explicit denies removed."""
+    from apps.core.models import CustomRole
+
+    roles = user_roles(user)
+    if not roles:
+        return {}
+    rows = _builtin_rows(roles)
+    ids = [i for i in (_custom_role_id(r) for r in roles) if i is not None]
+    customs = {r.pk: r for r in CustomRole.objects.filter(pk__in=ids)} if ids else {}
+    out: dict[str, list] = {}
+    for role in roles:
+        for code, rank, cap in _role_grants(role, rows, customs):
+            out.setdefault(code, []).append((rank, cap))
+    if out:
+        # P01: an explicit deny wins over every role grant.
+        from apps.core.permission_denies import denied_codes
+
+        for code in denied_codes(user):
+            out.pop(code, None)
+    return out
+
+
 def role_permissions(role_key: str) -> set[str]:
     """The permission codes of one role key: a built-in bundle or `custom:<id>`. Unknown or inactive: empty."""
     if role_key in ROLE_BUNDLES:
-        return set(ROLE_BUNDLES[role_key][2])
+        return set(bundle_permissions(role_key)) if role_key != "super_admin" else set(ROLE_BUNDLES[role_key][2])
     cid = _custom_role_id(role_key)
     if cid is None:
         return set()
@@ -168,30 +251,87 @@ def role_permissions(role_key: str) -> set[str]:
 
 
 def user_permissions(user) -> set[str]:
-    perms: set[str] = set()
-    custom_ids = []
-    for role in user_roles(user):
-        if role in ROLE_BUNDLES:
-            perms.update(ROLE_BUNDLES[role][2])
-        else:
-            custom_ids.append(_custom_role_id(role))
-    if custom_ids:
-        from apps.core.models import CustomRole
-
-        for plist in CustomRole.objects.filter(pk__in=custom_ids).values_list("permissions", flat=True):
-            perms.update(c for c in (plist or []) if c in PERMISSIONS)
-    if perms:
-        # P01: an explicit deny wins over every role grant.
-        from apps.core.permission_denies import denied_codes
-
-        perms -= denied_codes(user)
-    return perms
+    return set(_grants(user))
 
 
-def has_admin_permission(user, code: str) -> bool:
+def has_admin_permission(user, code: str, scope: str | None = None, amount=None) -> bool:
+    """True when the user holds `code`.
+
+    With only `code` (today's call) any scope and any amount limit is enough: it answers "may this user open the
+    screen". `scope` ("all", "assigned" or "own") asks for a grant at least that wide. `amount` (EGP) asks for a
+    grant whose limit is empty or at least the amount. Action code that handles a narrower scope or a limit must
+    pass them; see SCOPABLE and THRESHOLD_CODES for the codes that may carry one.
+    """
     if code not in PERMISSIONS:
         raise KeyError(f"unknown admin permission: {code}")
-    return code in user_permissions(user)
+    if scope is not None and scope not in SCOPE_RANK:
+        raise KeyError(f"unknown scope: {scope}")
+    grants = _grants(user).get(code)
+    if not grants:
+        return False
+    if scope is None and amount is None:
+        return True
+    from decimal import Decimal
+
+    need = SCOPE_RANK[scope] if scope else 0
+    for rank, cap in grants:
+        if rank < need:
+            continue
+        if amount is not None and cap is not None and Decimal(str(amount)) > cap:
+            continue
+        return True
+    return False
+
+
+def _live_assignments(user):
+    from django.db.models import Q
+    from django.utils import timezone
+
+    from apps.core.models import AdminRoleAssignment
+
+    return AdminRoleAssignment.objects.filter(user_id=user.pk).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+
+
+def resource_limit(user, kind: str):
+    """The resource ids (uuid strings) a user is limited to for `kind`, or None when not limited.
+
+    Implicit Super Admin and Admin are never limited. Only assignments whose role holds a code of this kind count:
+    if one of them has no list for the kind, the user is not limited.
+    """
+    codes = RESOURCE_KINDS[kind]
+    if not user or not getattr(user, "is_authenticated", False):
+        return None
+    if user_roles(user) & {"super_admin", "admin"}:
+        return None
+    ids: set[str] = set()
+    for a in _live_assignments(user):
+        if not (role_permissions(a.role) & codes):
+            continue
+        listed = (a.resource_limits or {}).get(kind) or []
+        if not listed:
+            return None
+        ids.update(str(x).lower() for x in listed)
+    return ids or None
+
+
+def assigned_ids(user, kind: str) -> set[str]:
+    """Resources listed on the user's live assignments for `kind`: what the "assigned" scope means."""
+    ids: set[str] = set()
+    for a in _live_assignments(user):
+        ids.update(str(x).lower() for x in ((a.resource_limits or {}).get(kind) or []))
+    return ids
+
+
+def can_act_on(user, code: str, kind: str, resource_id) -> bool:
+    """One resource: inside the user's limit, and the code held with scope all, or assigned and this resource listed."""
+    rid = str(resource_id).lower()
+    limit = resource_limit(user, kind)
+    if limit is not None and rid not in limit:
+        return False
+    if has_admin_permission(user, code, scope="all"):
+        return True
+    return has_admin_permission(user, code, scope="assigned") and rid in assigned_ids(user, kind)
 
 
 def HasAdminPermission(code: str):

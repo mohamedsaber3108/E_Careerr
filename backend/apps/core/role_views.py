@@ -76,7 +76,43 @@ def _row(a: AdminRoleAssignment) -> dict:
         "reason": a.reason,
         "created_at": a.created_at.isoformat(),
         "expires_at": a.expires_at.isoformat() if a.expires_at else None,
+        "resource_limits": a.resource_limits or {},
     }
+
+
+def clean_resource_limits(raw):
+    """Return (limits, error). {"sources": [uuid], "companies": [uuid]}; every id must exist. Empty lists are dropped."""
+    import uuid as _uuid
+
+    if raw in (None, "", {}):
+        return {}, None
+    if not isinstance(raw, dict):
+        return None, "resource_limits must be an object."
+    out = {}
+    for kind, ids in raw.items():
+        if kind not in rbac.RESOURCE_KINDS:
+            return None, f"Unknown resource kind: {kind!s}"
+        if not isinstance(ids, list) or len(ids) > 500:
+            return None, f"{kind} must be a list of at most 500 ids."
+        clean = []
+        for x in ids:
+            try:
+                clean.append(str(_uuid.UUID(str(x))))
+            except ValueError:
+                return None, f"Not a valid id in {kind}: {str(x)[:40]}"
+        clean = sorted(set(clean))
+        if not clean:
+            continue
+        if kind == "sources":
+            from apps.jobs.models import Source as Model
+        else:
+            from apps.jobs.models import Company as Model
+        found = {str(u) for u in Model.objects.filter(uuid__in=clean).values_list("uuid", flat=True)}
+        missing = [c for c in clean if c not in found]
+        if missing:
+            return None, f"Unknown {kind} id: {missing[0]}"
+        out[kind] = clean
+    return out, None
 
 
 class AdminRolesView(APIView):
@@ -91,7 +127,7 @@ class AdminRolesView(APIView):
                 "key": key,
                 "label": label,
                 "level": level,
-                "permissions": perms,
+                "permissions": rbac.bundle_permissions(key) if key != "super_admin" else perms,
                 "grantable": key in GRANTABLE_ROLES,
             }
             for key, (level, label, perms) in rbac.ROLE_BUNDLES.items()
@@ -130,7 +166,7 @@ class AdminRoleAssignmentCreateView(APIView):
         if custom_id is not None:
             from apps.core.models import CustomRole
 
-            if not CustomRole.objects.filter(pk=custom_id, active=True).exists():
+            if not CustomRole.objects.filter(pk=custom_id, active=True, builtin_key="").exists():
                 return _fail("Unknown role.", "unknown_role", status.HTTP_400_BAD_REQUEST, "role")
         elif role not in GRANTABLE_ROLES:
             return _fail("Unknown role.", "unknown_role", status.HTTP_400_BAD_REQUEST, "role")
@@ -151,6 +187,9 @@ class AdminRoleAssignmentCreateView(APIView):
                              status.HTTP_400_BAD_REQUEST, "expires_at")
         if not reason:
             return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        limits, err = clean_resource_limits(body.get("resource_limits"))
+        if err:
+            return _fail(err, "bad_resource_limits", status.HTTP_400_BAD_REQUEST, "resource_limits")
         # Nobody can give a role that holds a permission they do not hold themselves.
         missing = sorted(set(rbac.role_permissions(role)) - rbac.user_permissions(request.user))
         if missing:
@@ -176,11 +215,12 @@ class AdminRoleAssignmentCreateView(APIView):
                 before = sorted(rbac.user_roles(target))
                 a = AdminRoleAssignment.objects.create(
                     user=target, role=role, granted_by=request.user, reason=reason[:300],
-                    expires_at=expires_at
+                    expires_at=expires_at, resource_limits=limits
                 )
                 _audited(request=request, action="roles.grant", target=f"user:{target.pk} role:{role}",
                          result="allowed", status_code=201, reason=reason[:500],
-                         before={"roles": before}, after={"roles": sorted(rbac.user_roles(target))})
+                         before={"roles": before}, after={"roles": sorted(rbac.user_roles(target)),
+                                                          "resource_limits": limits})
         except IntegrityError:
             return _fail("The user already holds this role.", "already_held", status.HTTP_409_CONFLICT)
         except _AuditWriteFailed:
@@ -194,6 +234,34 @@ class AdminRoleAssignmentCreateView(APIView):
 
 class AdminRoleAssignmentDetailView(APIView):
     permission_classes = [rbac.HasAdminPermission("roles.manage"), RequiresStepUp]
+
+    def patch(self, request, assignment_id: int):
+        """Change the resource limits of one assignment: {resource_limits, reason}."""
+        a = AdminRoleAssignment.objects.select_related("user").filter(pk=assignment_id).first()
+        if a is None:
+            return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        body = _body(request)
+        reason = str(body.get("reason") or "").strip()
+        if not reason:
+            return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
+        if a.user_id == request.user.pk:
+            record(request=request, action="roles.limits", target=f"user:{a.user_id} role:{a.role}",
+                   result="denied", status_code=403, reason="self_change_blocked")
+            return _fail("You cannot change your own roles.", "self_escalation_blocked", status.HTTP_403_FORBIDDEN)
+        limits, err = clean_resource_limits(body.get("resource_limits"))
+        if err:
+            return _fail(err, "bad_resource_limits", status.HTTP_400_BAD_REQUEST, "resource_limits")
+        try:
+            with transaction.atomic():
+                before = a.resource_limits or {}
+                a.resource_limits = limits
+                a.save(update_fields=["resource_limits"])
+                _audited(request=request, action="roles.limits", target=f"user:{a.user_id} role:{a.role}",
+                         result="allowed", status_code=200, reason=reason[:500], before={"resource_limits": before},
+                         after={"resource_limits": limits})
+        except _AuditWriteFailed:
+            return _audit_down()
+        return _ok(_row(a))
 
     def delete(self, request, assignment_id: int):
         a = AdminRoleAssignment.objects.select_related("user").filter(pk=assignment_id).first()

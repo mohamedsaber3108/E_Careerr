@@ -269,13 +269,15 @@ class AICredentialDetailView(APIView):
                 if cred.routes.exists():
                     return _fail("Remove the routes that use this credential first.", "in_use",
                                  status.HTTP_409_CONFLICT)
-                info = {"provider": cred.provider, "label": cred.label, "key_last4": cred.key_last4}
-                cred.delete()
-                _audited(request=request, action="ai.credential.delete", target=f"ai-credential:{cred_id}",
-                         result="allowed", status_code=200, reason=_reason(body)[:500], before=info, after=None)
+                # Spec 6.4: deleting an AI key needs a second person. The key stays until they approve.
+                from apps.core import admin_sensitive
+
+                req = admin_sensitive.request_ai_credential_delete(request, cred, _reason(body))
+                if req is None:
+                    return _fail("You cannot request this action.", "not_allowed", status.HTTP_403_FORBIDDEN)
         except _AuditWriteFailed:
             return _audit_down()
-        return _ok({"id": cred_id})
+        return _ok({"id": cred_id, "approval_required": True, "request": req.pk}, status.HTTP_202_ACCEPTED)
 
 
 class AICredentialTestView(APIView):

@@ -734,6 +734,9 @@ class AdminRoleAssignment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # Spec 01 task 1.3: a role can expire. Null means it never expires.
     expires_at = models.DateTimeField(null=True, blank=True)
+    # Spec 01 6.2 resource-level restriction: {"sources": [uuid, ...], "companies": [uuid, ...]}. A kind that is
+    # missing or empty means no limit for that kind. Read through rbac.resource_limit / rbac.assigned_ids.
+    resource_limits = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "core_admin_role_assignment"
@@ -761,6 +764,12 @@ class CustomRole(models.Model):
     history = models.JSONField(default=list, blank=True)
     is_template = models.BooleanField(default=False)
     active = models.BooleanField(default=True)
+    # Spec 01 6.1 scope and context per permission: {"sources.run": {"scope": "assigned"},
+    # "finance.refund": {"max_amount": 5000}}. A code that is not listed means scope all, no threshold.
+    scopes = models.JSONField(default=dict, blank=True)
+    # Spec 01 6.3: a row with builtin_key set is the editable copy of ROLE_BUNDLES[builtin_key]. rbac reads it for
+    # every holder of the built-in role and falls back to the code constant when no row exists.
+    builtin_key = models.CharField(max_length=40, blank=True, default="", db_index=True)
     cloned_from = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="clones"
     )

@@ -224,6 +224,11 @@ def guard_bulk(modeladmin, request, queryset, name: str, *, is_delete: bool = Fa
         resp = require(request, "mass_delete" if is_delete else "mass_action")
         if resp is not None:
             return resp
+        if is_delete and request.POST.get("post"):
+            # Spec 6.4: a mass delete also needs a second person. Django's own confirm page (no "post" yet) still shows.
+            from apps.core import admin_sensitive
+
+            return admin_sensitive.request_mass_delete(modeladmin, request, ids)
     if is_delete or n < 2:
         return None
     key = _bulk_key(request, name, ids)

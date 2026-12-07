@@ -35,3 +35,4 @@ class CoreConfig(AppConfig):
         from apps.core import flags  # noqa: F401
         from apps.core import exports  # noqa: F401  (registers the large-export approval action)
         from apps.core import ai_drafts  # noqa: F401  (registers the AI draft approval actions)
+        from apps.core import admin_sensitive  # noqa: F401  (registers the spec 6.4 two-person approval actions)

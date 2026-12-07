@@ -210,7 +210,14 @@ def issue_refund(request):
         wanted = int(amount) if amount is not None else services.refundable_amount(payment)
     except (TypeError, ValueError):
         return Response({"success": False, "message": "Invalid refund amount"}, status=400)
-    if services.refund_needs_second_approver(wanted, payment):
+    # Spec 01 6.1: a role can hold finance.refund only up to an amount (EGP, `wanted` is in piastres). A user above
+    # their own limit cannot refund alone: the refund becomes a request a different staff member approves.
+    from decimal import Decimal
+
+    from apps.core import rbac
+    over_own_limit = (rbac.has_admin_permission(request.user, "finance.refund")
+                      and not rbac.has_admin_permission(request.user, "finance.refund", amount=Decimal(wanted) / 100))
+    if over_own_limit or services.refund_needs_second_approver(wanted, payment):
         # Above the threshold one person cannot move money: this becomes a request a DIFFERENT staff member approves.
         try:
             req = services.request_refund(requester=request.user, payment=payment, amount=wanted,

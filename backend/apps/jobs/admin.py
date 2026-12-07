@@ -18,6 +18,7 @@ from apps.jobs.models import (
     ApplyClick, BusinessContact, Company, CompanyAlias, CompanyClaim, CompanyEnrichment, CompanyIdentityConflict,
     CompanyResolutionIdentity, Job, JobAISummary, JobAlsoOnSource, JobTag, Source, Tag,
 )
+from apps.core.admin_resource_limits import ResourceLimitedAdminMixin
 from apps.scraper.admin_pages import action_redirect
 
 
@@ -68,10 +69,11 @@ class CompanyAliasInline(TabularInline):
 
 
 @admin.register(Company)
-class CompanyAdmin(ModelAdmin):
+class CompanyAdmin(ResourceLimitedAdminMixin, ModelAdmin):
     """
-    Enhanced Company admin with unfold styling.
+    Enhanced Company admin with unfold styling. A role assignment limited to companies sees only those rows.
     """
+    resource_kind = "companies"
     list_display = ["name", "industry", "is_active", "is_verified", "job_count", "created_at", "company_360"]
 
     @admin.display(description="360")
@@ -285,12 +287,14 @@ class BusinessContactAdmin(ModelAdmin):
 
 
 @admin.register(Source)
-class SourceAdmin(ModelAdmin):
+class SourceAdmin(ResourceLimitedAdminMixin, ModelAdmin):
     """
     Source registry. Enable/disable/archive/run/test are actions with a reason (apps/scraper/admin_pages.py).
     `is_active` is read-only here so a source cannot be switched on without the compliance check
     (apps.scraper.compliance.assert_can_activate); a source created in this form starts paused.
+    A role assignment limited to sources sees only those rows.
     """
+    resource_kind = "sources"
     list_display = [
         "name", "type", "ats_platform", "lifecycle_state", "is_active",
         "job_count", "jobs_found_last_run", "historical_average_jobs",
