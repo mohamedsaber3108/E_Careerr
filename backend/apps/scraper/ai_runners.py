@@ -17,10 +17,13 @@ A failure of any kind returns apply_url=None with the reason; it never raises in
 """
 import json
 import logging
+import os
 import queue
+import signal
 import subprocess
 import threading
 import time
+import uuid
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Optional
@@ -132,10 +135,49 @@ def _gateway_answer(cfg: TierConfig, call: dict) -> str:
     return resp.content
 
 
+def _prepare_cmd(cmd: list) -> tuple:
+    """For a `docker run` command: add --rm and a unique --name (unless set) so the container can be killed by
+    name and never lingers. Returns (cmd, container name or None)."""
+    cmd = list(cmd)
+    if os.path.basename(cmd[0]) != "docker" or "run" not in cmd:
+        return cmd, None
+    at = cmd.index("run") + 1
+    name = next((cmd[i + 1] for i, c in enumerate(cmd[:-1]) if c == "--name"), None)
+    if name is None:
+        name = f"usam-runner-{uuid.uuid4().hex[:12]}"
+        cmd[at:at] = ["--name", name]
+    if "--rm" not in cmd:
+        cmd.insert(at, "--rm")
+    return cmd, name
+
+
+def _kill_tree(proc, container: Optional[str]) -> None:
+    """Kill the runner's whole process group, and the container by name when it runs in Docker."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    if container:
+        try:
+            subprocess.run(["docker", "kill", container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           env={"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")}, timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            logger.warning("ai_runner_container_kill_failed name=%s", container)
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        logger.warning("ai_runner_wait_timeout pid=%s", proc.pid)
+
+
 def run_brokered(cmd: list, request: dict, answer, *, max_llm_calls: int, timeout: int) -> dict:
     """Start the runner, send the request line, answer its model calls with `answer(call) -> str`, return the
     runner's result dict. Raises RuntimeError on timeout, oversize output, too many model calls or a crash."""
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    cmd, container = _prepare_cmd(cmd)
+    # The runner holds no secret: PATH only (no database URL, cloud keys or secret key), and its own session so
+    # the whole process tree (Chromium, helpers) can be killed together.
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                            env={"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")},
+                            start_new_session=True)
     lines: "queue.Queue[Optional[str]]" = queue.Queue()
 
     def _pump():
@@ -175,8 +217,7 @@ def run_brokered(cmd: list, request: dict, answer, *, max_llm_calls: int, timeou
                 proc.stdin.write(json.dumps(reply) + "\n")
                 proc.stdin.flush()
     finally:
-        proc.kill()
-        proc.wait(timeout=5)
+        _kill_tree(proc, container)
 
 
 def _acceptable_apply_url(url: str) -> Optional[str]:
