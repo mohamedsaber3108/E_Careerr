@@ -81,16 +81,24 @@ def _current_question(user, session_id: int):
     return question.question_text if question else None
 
 
-def _count(task: str, ok: bool, error: str = "") -> None:
+def _count(task: str, ok: bool, error: str = "", user_id: int | None = None) -> None:
+    """One AIUsage row for a voice call, carrying the user (cost stays 0: the provider bills it)."""
     from .voice_service import VoiceInterviewService
 
-    VoiceInterviewService._count(task, ok=ok, error=error)
+    VoiceInterviewService._count(task, ok=ok, error=error, user_id=user_id)
 
 
-def _text_to_speech(text: str, language: str):
+def _budget_reached() -> bool:
+    """True when a hard-stop AI budget covering voice (global or the `voice` feature) is used up."""
+    from apps.intelligence.gateway import budget
+
+    return budget.reached("voice")
+
+
+def _text_to_speech(text: str, language: str, user_id: int | None = None):
     from .voice_service import voice_interview_service
 
-    return voice_interview_service.text_to_speech(text, language=language)
+    return voice_interview_service.text_to_speech(text, language=language, user_id=user_id)
 
 
 def _note() -> dict:
@@ -169,6 +177,8 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
             return await self.close(code=CLOSE_OFF)  # the kill switch also cuts sockets that are already open
         if state != "ok":
             return await self._fallback()
+        if await database_sync_to_async(_budget_reached)():  # a used-up AI budget also stops voice
+            return await self._fallback()
         denied = await database_sync_to_async(_consume)(self.user)
         if denied is not None:
             return await self._send(type="upgrade_required", **denied)
@@ -191,7 +201,8 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
                     finals.append(text)
                 await self._send(type="final" if is_final else "partial", text=text)
             transcript = " ".join(finals).strip()
-            await database_sync_to_async(_count)("voice_stt", bool(transcript), "" if transcript else "NoTranscript")
+            await database_sync_to_async(_count)("voice_stt", bool(transcript), "" if transcript else "NoTranscript",
+                                                 self.user.pk)
             if transcript:
                 await self._send(type="transcript", text=transcript)
             else:
@@ -200,7 +211,7 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
             raise
         except Exception as exc:  # a provider failure never becomes a 500: the user types the answer
             logger.error("Real-time speech to text failed: %s", type(exc).__name__)
-            await database_sync_to_async(_count)("voice_stt", False, type(exc).__name__)
+            await database_sync_to_async(_count)("voice_stt", False, type(exc).__name__, self.user.pk)
             await self._fallback()
         finally:
             self.turn = None
@@ -208,7 +219,7 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
     async def _question_audio(self, frame):
         language = "ar" if frame.get("language") == "ar" else "en"
         text = await database_sync_to_async(_current_question)(self.user, self.session_id)
-        audio = await database_sync_to_async(_text_to_speech)(text, language) if text else None
+        audio = await database_sync_to_async(_text_to_speech)(text, language, self.user.pk) if text else None
         if audio:
             await self._send(type="audio", format="mp3", data=base64.b64encode(audio).decode("ascii"))
         else:  # no speech provider: the browser reads the question aloud itself, as today

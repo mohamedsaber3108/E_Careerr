@@ -44,7 +44,8 @@ def fake(monkeypatch):
     voice._STT_STREAM["fake"] = lambda: stream
     monkeypatch.setattr(voice_stream, "_gate", lambda user, sid: "ok")
     monkeypatch.setattr(voice_stream, "_consume", lambda user: None)
-    monkeypatch.setattr(voice_stream, "_count", lambda task, ok, error="": None)
+    monkeypatch.setattr(voice_stream, "_count", lambda task, ok, error="", user_id=None: None)
+    monkeypatch.setattr(voice_stream, "_budget_reached", lambda: False)
     monkeypatch.setattr(voice_stream, "_note", lambda: {"en": "text", "ar": "نص"})
     monkeypatch.setattr(voice_stream, "_caps", lambda: (100, 300))
     monkeypatch.setattr("channels.consumer.get_channel_layer", lambda alias=None: None)  # no Redis in tests
@@ -138,12 +139,12 @@ async def test_plan_limit_blocks_a_new_answer(fake, monkeypatch):
 @pytest.mark.anyio
 async def test_question_audio_uses_the_voice_provider_and_falls_back_to_text(fake, monkeypatch):
     monkeypatch.setattr(voice_stream, "_current_question", lambda user, sid: "Tell me about yourself")
-    monkeypatch.setattr(voice_stream, "_text_to_speech", lambda text, lang: b"mp3:" + text.encode())
+    monkeypatch.setattr(voice_stream, "_text_to_speech", lambda text, lang, *a: b"mp3:" + text.encode())
     comm, _, _ = await _open()
     await comm.send_to(text_data=json.dumps({"type": "question_audio"}))
     frame = await _json(comm)
     assert base64.b64decode(frame["data"]) == b"mp3:Tell me about yourself"
-    monkeypatch.setattr(voice_stream, "_text_to_speech", lambda text, lang: None)
+    monkeypatch.setattr(voice_stream, "_text_to_speech", lambda text, lang, *a: None)
     await comm.send_to(text_data=json.dumps({"type": "question_audio"}))
     assert await _json(comm) == {"type": "error", "code": "no_audio", "question": "Tell me about yourself"}
     await comm.disconnect()

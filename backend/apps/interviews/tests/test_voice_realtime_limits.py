@@ -1,0 +1,29 @@
+"""Review P08 findings 2 to 5 for the real-time voice socket: usage rows and budget, charge, timeouts, question_audio."""
+import json
+
+import pytest
+
+from apps.interviews import voice_stream
+from apps.interviews.tests.test_voice_realtime import _json, _open, anyio_backend, fake  # noqa: F401
+
+
+@pytest.mark.anyio
+async def test_a_used_up_ai_budget_stops_a_voice_turn_before_the_provider(fake, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(voice_stream, "_budget_reached", lambda: True)
+    comm, _, _ = await _open()
+    await comm.send_to(text_data=json.dumps({"type": "start"}))
+    assert (await _json(comm))["type"] == "fallback"
+    await comm.send_to(bytes_data=b"\x00" * 10)
+    assert fake.heard == []
+    await comm.disconnect()
+
+
+@pytest.mark.django_db
+def test_voice_usage_rows_carry_the_user():
+    from django.contrib.auth import get_user_model
+
+    from apps.intelligence.models import AIUsage
+
+    user = get_user_model().objects.create_user(email="voice-row@example.test", password=None, role="jobseeker")
+    voice_stream._count("voice_stt", True, "", user.pk)
+    assert AIUsage.objects.filter(task="voice_stt", user_id=user.pk, ok=True).count() == 1
