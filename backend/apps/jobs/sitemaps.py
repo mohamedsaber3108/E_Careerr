@@ -4,7 +4,8 @@ Generates sitemap.xml for search engine optimization.
 """
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
-from apps.jobs.models import Job, Company
+from apps.jobs.models import Company
+from apps.jobs.visibility import public_visible_jobs
 
 
 class StaticPagesSitemap(Sitemap):
@@ -32,7 +33,7 @@ class JobSitemap(Sitemap):
         # quality_state is authoritative for visibility, not the legacy
         # status field (status is stale/write-once-rejected - see
         # Job.objects.visible() and apps/jobs/views.py for the same fix).
-        return Job.objects.visible().filter(is_expired=False)
+        return public_visible_jobs()
     
     def lastmod(self, obj):
         return obj.updated_at if hasattr(obj, 'updated_at') else obj.created_at

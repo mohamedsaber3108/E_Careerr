@@ -141,7 +141,9 @@ class ProactiveRashidService:
             profile = getattr(user, 'career_profile', None)
             target = getattr(profile, 'target_role', '') if profile else ''
 
-            jobs_qs = Job.objects.filter(status='active')
+            from apps.jobs.visibility import public_visible_jobs
+
+            jobs_qs = public_visible_jobs()
             if target:
                 jobs_qs = jobs_qs.filter(title__icontains=target)
 

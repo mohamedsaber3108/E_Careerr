@@ -11,6 +11,7 @@ from django.db.models import QuerySet, Q
 from django.db.models.functions import Lower
 from django.db.models.expressions import RawSQL
 from apps.jobs.models import Job
+from apps.jobs.visibility import public_visible_jobs
 from apps.search.interfaces import SearchPlugin
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ class PostgresSearchPlugin(SearchPlugin):
         """
         try:
             # Start with active jobs and trust score filter
-            qs = Job.objects.filter(status="active").filter(self._get_trust_score_filter())
+            qs = public_visible_jobs().filter(self._get_trust_score_filter())
             
             # Add text search
             if query:
@@ -212,7 +213,7 @@ class PostgresSearchPlugin(SearchPlugin):
             List of autocomplete suggestions
         """
         try:
-            qs = Job.objects.filter(status="active").filter(self._get_trust_score_filter())
+            qs = public_visible_jobs().filter(self._get_trust_score_filter())
             
             if field == "title":
                 qs = qs.filter(title__icontains=query).values_list("title", flat=True).distinct()[:limit]
@@ -243,7 +244,7 @@ class PostgresSearchPlugin(SearchPlugin):
             Dictionary with facet values and counts
         """
         try:
-            qs = Job.objects.filter(status="active").filter(self._get_trust_score_filter())
+            qs = public_visible_jobs().filter(self._get_trust_score_filter())
             
             if filters:
                 if filters.get("location"):
@@ -322,7 +323,7 @@ class PostgresSearchPlugin(SearchPlugin):
         """
         # PostgreSQL is the source of truth, so no sync needed
         if queryset is None:
-            queryset = Job.objects.filter(status="active")
+            queryset = public_visible_jobs()
         return queryset.count(), 0
     
     def health_check(self) -> bool:

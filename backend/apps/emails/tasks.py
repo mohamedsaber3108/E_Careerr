@@ -55,7 +55,7 @@ def send_job_alerts():
     Send job alerts to users with matching preferences.
     Runs hourly to check for new job matches.
     """
-    from apps.jobs.models import Job
+    from apps.jobs.visibility import public_visible_jobs
     from apps.profiles.models import UserProfile
     
     logger.info("Starting job alert task")
@@ -70,8 +70,7 @@ def send_job_alerts():
         return
     
     # Get recent jobs (last 24 hours)
-    recent_jobs = Job.objects.filter(
-        status='active',
+    recent_jobs = public_visible_jobs().filter(
         posted_at__gte=timezone.now() - timedelta(hours=24)
     ).select_related('company', 'source')
     
@@ -147,7 +146,7 @@ def send_weekly_digest():
     Send weekly digest to subscribed users.
     Includes platform stats and personalized recommendations.
     """
-    from apps.jobs.models import Job
+    from apps.jobs.visibility import public_visible_jobs
     from apps.profiles.models import UserProfile
     
     logger.info("Starting weekly digest task")
@@ -168,11 +167,8 @@ def send_weekly_digest():
     stats = {
         'week_start': week_start.strftime('%Y-%m-%d'),
         'week_end': timezone.now().strftime('%Y-%m-%d'),
-        'new_jobs': Job.objects.filter(
-            status='active',
-            posted_at__gte=week_start
-        ).count(),
-        'total_companies': Job.objects.filter(status='active').values('company').distinct().count(),
+        'new_jobs': public_visible_jobs().filter(posted_at__gte=week_start).count(),
+        'total_companies': public_visible_jobs().values('company').distinct().count(),
     }
     
     digests_sent = 0
