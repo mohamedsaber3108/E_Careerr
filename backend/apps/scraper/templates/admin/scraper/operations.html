@@ -8,6 +8,7 @@
     <div class="text-sm text-font-subtle-light">{% translate "Scraping" %}</div>
     <div class="text-xl font-semibold" data-testid="scraping-state">{% if scraping_enabled %}{% translate "On" %}{% else %}{% translate "Stopped" %}{% endif %}</div>
     {% if can_stop and scraping_enabled %}<a class="text-sm text-red-600" href="{{ stop_url }}">{% translate "Pause ALL scraping now" %}</a>{% endif %}
+    {% if can_stop and not scraping_enabled %}<a class="text-sm text-emerald-700" data-testid="resume-all" href="{{ resume_url }}">{% translate "Resume all scraping" %}</a>{% endif %}
   </div>
   <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
     <div class="text-sm text-font-subtle-light">{% translate "Workers" %}</div>
