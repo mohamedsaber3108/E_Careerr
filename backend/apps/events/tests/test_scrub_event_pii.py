@@ -91,6 +91,34 @@ def test_limit_caps_one_run_and_the_next_run_continues(rows):
     assert "No EventLog row holds identifying keys." in run()
 
 
+def test_nested_keys_in_dicts_and_lists_are_found_and_scrubbed_and_label_names_survive():
+    deep = EventLog.objects.create(event_type="feature_used", category="user", data={
+        "a": {"b": {"email": "deep@example.test"}}, "people": [{"first_name": "Sara", "role": "x"}, 5, "ok"]})
+    skill = EventLog.objects.create(event_type="skill_added", category="user", data={"name": "Python", "level": 2})
+    person = EventLog.objects.create(event_type="user_registered", category="user", data={"name": "Sara Ali"})
+    text = run()
+    assert "feature_used: 1 rows" in text and "user_registered: 1 rows" in text and "skill_added" not in text
+    run("--apply", "--limit", "10", "--confirm-backup")
+    assert EventLog.objects.get(pk=deep.pk).data == {"a": {"b": {}}, "people": [{"role": "x"}, 5, "ok"]}
+    assert EventLog.objects.get(pk=skill.pk).data == {"name": "Python", "level": 2}
+    assert EventLog.objects.get(pk=person.pk).data == {}
+
+
+def test_emitter_keeps_name_only_for_label_events_and_scrubs_lists():
+    from apps.events.emitter import scrub_event_data
+
+    assert scrub_event_data({"name": "Python"}, "skill_added") == {"name": "Python"}
+    assert scrub_event_data({"name": "Sara"}, "user_registered") == {}
+    assert scrub_event_data({"name": "x"}) == {}
+    assert scrub_event_data({"rows": [{"email": "a@b.test", "n": 1}]}, "job_viewed") == {"rows": [{"n": 1}]}
+
+
+def test_apply_with_nothing_to_change_writes_no_audit_row():
+    EventLog.objects.create(event_type="job_viewed", category="job", data={"source": "x"})
+    assert "Scrubbed 0 rows" in run("--apply", "--limit", "10", "--confirm-backup")
+    assert AuditEvent.objects.filter(action="events.scrub_pii").count() == 0
+
+
 def test_each_apply_run_writes_one_audit_row_without_values(rows):
     run("--apply", "--limit", "100", "--confirm-backup")
     a = AuditEvent.objects.get(action="events.scrub_pii")
