@@ -371,9 +371,9 @@ def _update_batch_counters(success: bool):
         logger.warning(f"Failed to update batch counters: {exc}")
 
 
-@shared_task(name='apps.notifications.tasks.run_campaign_send')
-@single_instance("notifications.campaign_send", ttl=4 * 3600, key=lambda send_id, *a, **k: send_id)
-def run_campaign_send(send_id: int) -> dict:
+@shared_task(bind=True, max_retries=24, name='apps.notifications.tasks.run_campaign_send')  # every 10 min for 4 h (lock TTL)
+@single_instance("notifications.campaign_send", ttl=4 * 3600, key=lambda self, send_id, *a, **k: send_id, retry_in=600)
+def run_campaign_send(self, send_id: int) -> dict:
     """Send the pending deliveries of one campaign (spec 08 task 5). No-op while `campaigns` is off."""
     from . import campaigns
 

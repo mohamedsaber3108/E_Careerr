@@ -80,7 +80,6 @@ GUARDED = [
     ("apps.scraper.tasks", "verify_apply_urls", "scraper.verify_apply_urls", None),
     ("apps.payments.tasks", "expire_trials", "payments.expire_trials", None),
     ("apps.analytics.tasks", "resume_winback_sends", "analytics.resume_winback", None),
-    ("apps.analytics.tasks", "send_winback", "analytics.send_winback:5", (5,)),
     ("apps.analytics.tasks", "send_due_reports", "analytics.send_due_reports", None),
     ("apps.notifications.tasks", "send_notification_digest", "notifications.digest", None),
     ("apps.notifications.tasks", "resume_campaign_sends", "notifications.campaign_resume", None),
@@ -114,6 +113,51 @@ def test_scheduled_tasks_skip_when_another_instance_holds_the_lock(module, attr,
     with mock.patch("django.db.models.query.QuerySet.iterator", side_effect=AssertionError("ran")):
         assert task.run(*(args or ())) is None
     task_locks.release(lock, token)
+
+
+ONE_OFF = [
+    ("apps.analytics.tasks", "send_winback", "analytics.send_winback:5", 5, 600),
+    ("apps.notifications.tasks", "run_campaign_send", "notifications.campaign_send:5", 5, 600),
+    ("apps.scraper.tasks", "scrape_single_source", "scraper.scrape_source:5", "5", 300),
+]
+
+
+@pytest.mark.parametrize("module,attr,lock,arg,delay", ONE_OFF)
+def test_a_one_off_task_that_finds_its_lock_held_is_queued_again_not_lost(module, attr, lock, arg, delay):
+    import importlib
+
+    from celery.exceptions import Retry
+
+    task = getattr(importlib.import_module(module), attr)
+    token = task_locks.acquire(lock, 60)
+    assert token, "lock name in the task does not match"
+    with mock.patch("django.db.models.query.QuerySet.iterator", side_effect=AssertionError("ran")), \
+            mock.patch.object(task, "retry", side_effect=Retry()) as retry:
+        with pytest.raises(Retry):
+            task.run(arg)
+    retry.assert_called_once_with(countdown=delay)
+    task_locks.release(lock, token)
+
+
+def test_a_one_off_task_is_dropped_with_a_log_after_the_last_retry():
+    from celery.exceptions import MaxRetriesExceededError
+
+    from apps.analytics.tasks import send_winback
+
+    token = task_locks.acquire("analytics.send_winback:7", 60)
+    with mock.patch.object(send_winback, "retry", side_effect=MaxRetriesExceededError()):
+        assert send_winback.run(7) is None
+    task_locks.release("analytics.send_winback:7", token)
+
+
+def test_a_one_off_task_with_a_free_lock_runs_once_and_does_not_retry():
+    from apps.analytics.tasks import send_winback
+
+    with mock.patch("apps.analytics.winback.send_draft", return_value={"sent": 1}) as send, \
+            mock.patch.object(send_winback, "retry") as retry:
+        assert send_winback.run(9) == {"sent": 1}
+    send.assert_called_once_with(9)
+    retry.assert_not_called()
 
 
 @pytest.mark.django_db

@@ -46,7 +46,14 @@ def release(name: str, token: str) -> None:
         cache.delete(key)
 
 
-def single_instance(name: str, ttl: int = 3600, key=None, skip_value=None):
+def single_instance(name: str, ttl: int = 3600, key=None, skip_value=None, retry_in: int | None = None):
+    """Wrap a task so one run (per `key`) goes at a time.
+
+    A scheduled task that finds the lock held is simply skipped: the next beat tries again. A one-off task
+    (started by a person or by an event, with no next beat) must not be lost, so pass `retry_in` seconds: the
+    task must then be `@shared_task(bind=True, max_retries=...)`, its first argument is the task, and a skipped
+    run is queued again after `retry_in` seconds until the retries are used up (then it is logged and dropped).
+    """
     def decorate(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
@@ -54,6 +61,13 @@ def single_instance(name: str, ttl: int = 3600, key=None, skip_value=None):
             token = acquire(lock_name, ttl)
             if token is None:
                 logger.info("task %s skipped: another run holds the lock", lock_name)
+                if retry_in is not None:
+                    from celery.exceptions import MaxRetriesExceededError
+
+                    try:
+                        args[0].retry(countdown=retry_in)  # raises Retry to requeue
+                    except MaxRetriesExceededError:
+                        logger.warning("task %s dropped: lock still held after the last retry", lock_name)
                 return skip_value
             try:
                 return fn(*args, **kwargs)
