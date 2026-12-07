@@ -219,3 +219,24 @@ def test_there_is_no_impersonation_feature():
     hits = [str(f) for f in apps_dir.rglob("*.py") if "impersonat" in f.read_text(encoding="utf-8", errors="ignore").lower()
             and not f.name.startswith("tests_staff_session_safety")]
     assert not hits, hits
+
+
+def test_mfa_enrolment_on_a_live_session_keeps_the_original_sign_in_time():
+    from apps.accounts import mfa
+
+    user = _staff("ses-enrol@example.test")
+    refresh = RefreshToken.for_user(user)
+    started = int(real_time.time()) - 3 * 3600
+    refresh["sess_start"] = started
+    c = _client(str(refresh.access_token))
+    StaffMFA.objects.create(user=user, secret=mfa.new_secret())
+    ok = mock.Mock(ok=True)
+    with mock.patch.object(mfa, "verify_code", return_value=ok):
+        r = c.post("/api/v1/auth/mfa/confirm/", {"code": "123456"}, format="json")
+    assert r.status_code == 200, r.content
+    assert AccessToken(r.json()["data"]["access"])["sess_start"] == started
+
+
+def test_a_fresh_sign_in_still_starts_the_clock_now():
+    access = AccessToken(get_tokens_for_user(_staff("ses-fresh@example.test"), mfa=True)["access"])
+    assert abs(access["sess_start"] - int(real_time.time())) <= 2

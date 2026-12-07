@@ -63,16 +63,12 @@ def client_ip(request) -> str:
 def record(*, request=None, actor=None, action: str, target: str = "", result: str = "allowed",
            status_code: int | None = None, reason: str = "", before=None, after=None) -> AuditEvent | None:
     """Write one audit row; never breaks the request if the write fails."""
-    if result == "denied" and request is not None:
-        # The request middleware writes the denied row for a 401 or 403. A domain refusal that already wrote its own
-        # row marks the request, so the same refusal is never audited twice.
-        setattr(getattr(request, "_request", request), "_audit_denied_written", True)
     try:
         user = actor if actor is not None else getattr(request, "user", None)
         if user is not None and not getattr(user, "is_authenticated", False):
             user = None
         with transaction.atomic():  # savepoint: a failed write leaves the outer transaction usable
-            return AuditEvent.objects.create(
+            row = AuditEvent.objects.create(
                 actor=user,
                 actor_email=(getattr(user, "email", "") or "")[:254],
                 action=action[:120],
@@ -86,6 +82,11 @@ def record(*, request=None, actor=None, action: str, target: str = "", result: s
                 before=before,
                 after=after,
             )
+        if result == "denied" and request is not None:
+            # The request middleware writes the denied row for a 401 or 403. A domain refusal that wrote its own
+            # row marks the request, so the same refusal is never audited twice. Marked only after a good write.
+            setattr(getattr(request, "_request", request), "_audit_denied_written", True)
+        return row
     except Exception:  # never break the admin action because of the log
         logger.exception("audit_record_failed action=%s", action)
         return None

@@ -31,9 +31,9 @@ def absolute_seconds() -> int:
     return int(float(getattr(settings, "ADMIN_ABSOLUTE_TIMEOUT_HOURS", 12)) * 3600)
 
 
-def stamp(refresh) -> None:
-    """Mark a new sign-in on its refresh token (the access token copies it)."""
-    refresh["sess_start"] = int(time.time())
+def stamp(refresh, sess_start=None) -> None:
+    """Mark the sign-in on its refresh token (the access token copies it). A continuing session passes its old stamp."""
+    refresh["sess_start"] = int(sess_start) if isinstance(sess_start, (int, float)) else int(time.time())
 
 
 class AdminSessionExpired(AuthenticationFailed):

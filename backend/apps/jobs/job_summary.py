@@ -101,7 +101,7 @@ def get_published(job: Job, language: str) -> JobAISummary | None:
 
     if not ai_drafts.approval_required() or ai_drafts.is_summary_published(row.pk):
         return row
-    ai_drafts.ensure_summary_request(row)  # an older summary joins the queue the first time a visitor asks for it
+    # A read never queues anything: older summaries join the approvals queue with backfill_summary_approvals.
     return None
 
 

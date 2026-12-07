@@ -109,7 +109,9 @@ class MFAConfirmView(APIView):
         mfa._notify_user(request.user, "Two-step sign-in is now on for your account",
                          "An authenticator app was added to your account. If this was not you, ask a Super Admin "
                          "to reset it and change your password now.")
-        tokens = get_tokens_for_user(request.user, mfa=True)
+        # Same session, so the absolute limit keeps counting from the original sign-in.
+        started = getattr(request.auth, "get", lambda *_: None)("sess_start")
+        tokens = get_tokens_for_user(request.user, mfa=True, sess_start=started)
         return attach_cookies(_ok({"recovery_codes": codes, **token_payload(request, tokens)}), tokens)
 
 

@@ -119,6 +119,28 @@ def test_approvals_list_labels_the_draft_and_carries_a_preview():
     assert "build apis" in row["preview"]["before"].lower() and row["requested_by"] == ""
 
 
+def test_preview_only_for_a_viewer_with_the_approve_permission_and_never_raw_payloads():
+    _generate(_job("pv-1"))
+    approvals.register(approvals.ApprovalAction(
+        key="admin_agent.test_view", request_permission="jobs.moderate", approve_permission="jobs.moderate",
+        execute=lambda r: {}, risk="medium", ai_draft=True))
+    try:
+        approvals.create_request(user=None, action="admin_agent.test_view", payload={"email": "x@y.test"}, summary="s")
+        approvers = User.objects.create_user(email="only-approvals@example.test", password=None)
+        from apps.core.models import CustomRole
+        role = CustomRole.objects.create(name="Approvals only", permissions=["approvals.decide"])
+        AdminRoleAssignment.objects.create(user=approvers, role=f"custom:{role.pk}")
+        url = "/api/v1/admin-api/approvals/?status=pending"
+        weak = {r["action"]: r for r in _client(approvers).get(url).json()["data"]["results"]}
+        assert weak["job_summary.publish"]["preview"] is None
+        full = {r["action"]: r for r in _client(_boss()).get(url).json()["data"]["results"]}
+        assert full["job_summary.publish"]["preview"]["kind"] == "text"
+        assert full["admin_agent.test_view"]["preview"] is None
+        assert "x@y.test" not in str(weak) + str(full)
+    finally:
+        approvals.ACTIONS.pop("admin_agent.test_view", None)
+
+
 def test_other_actions_are_not_labelled_as_ai_drafts():
     approvals.create_request(user=_boss(), action="export.large", payload={}, summary="big export")
     rows = _client(_boss()).get("/api/v1/admin-api/approvals/").json()["data"]["results"]
@@ -225,6 +247,22 @@ def test_bulk_bad_input_refused(body):
     assert _client(_boss()).post(BULK, body, format="json").status_code == 400
 
 
+def test_bulk_refuses_high_risk_and_unlisted_ai_drafts():
+    from apps.analytics import winback
+
+    winback.register()
+    approvals.register(approvals.ApprovalAction(
+        key="admin_agent.test_write", request_permission="jobs.moderate", approve_permission="jobs.moderate",
+        execute=lambda r: {}, risk="medium", ai_draft=True))
+    try:
+        for key in ("winback.send", "admin_agent.test_write"):
+            r = _client(_boss()).post(BULK, {"action": key, "approve": True, "note": "okay", "all_pending": True},
+                                      format="json")
+            assert r.status_code == 400 and r.json()["errors"]["code"] == "bad_action", key
+    finally:
+        approvals.ACTIONS.pop("admin_agent.test_write", None)
+
+
 def test_bulk_mixed_types_refused_and_other_roles_refused():
     _generate(_job())
     other = approvals.create_request(user=_boss(), action="export.large", payload={}, summary="x")
@@ -247,6 +285,27 @@ def test_bulk_counts_refusals_without_stopping():
     assert r.json()["data"]["decided"] == 1 and r.json()["data"]["refused"] == {"already_decided": 1}
 
 
+def test_bulk_audit_failure_returns_the_partial_counts_with_the_503():
+    _drafts(3)
+    ids = list(ApprovalRequest.objects.filter(action="job_summary.publish").order_by("pk").values_list("pk", flat=True))
+    real = approvals.decide
+    calls = []
+
+    def flaky(**kw):
+        calls.append(kw["approval_id"])
+        if len(calls) == 3:
+            raise approvals.AuditWriteFailed
+        return real(**kw)
+
+    with mock.patch("apps.core.approvals.decide", side_effect=flaky):
+        r = _client(_boss()).post(BULK, {"action": "job_summary.publish", "approve": True, "note": "okay",
+                                         "ids": ids}, format="json")
+    assert r.status_code == 503 and r.json()["errors"]["code"] == "audit_unavailable"
+    assert r.json()["data"] == {"action": "job_summary.publish", "requested": 3, "decided": 2, "refused": {},
+                                "stopped": True}
+    assert ApprovalRequest.objects.filter(action="job_summary.publish", status="executed").count() == 2
+
+
 def test_list_filters_by_type():
     _generate(_job())
     approvals.create_request(user=_boss(), action="export.large", payload={}, summary="x")
@@ -258,16 +317,24 @@ def _old_summary(slug="old-1"):
     return JobAISummary.objects.create(job=_job(slug=slug), language="en", summary="- Old text")
 
 
-def test_an_existing_summary_is_queued_lazily_once_when_a_visitor_asks():
+def test_a_job_page_read_never_queues_an_approval_request():
     old = _old_summary()
-    assert not ApprovalRequest.objects.filter(action="job_summary.publish").exists()  # nothing in a migration
     assert _public_summary("old-1") is None
-    req = ApprovalRequest.objects.get(action="job_summary.publish")
-    assert req.payload["summary_id"] == old.pk
-    _public_summary("old-1")
     cache.clear()
-    _public_summary("old-1")
-    assert ApprovalRequest.objects.filter(action="job_summary.publish").count() == 1
+    assert _public_summary("old-1") is None
+    assert not ApprovalRequest.objects.filter(action="job_summary.publish").exists()
+    _run("backfill_summary_approvals", "--apply")
+    assert ApprovalRequest.objects.get(action="job_summary.publish").payload["summary_id"] == old.pk
+
+
+def test_the_published_flag_is_cached_and_cleared_by_the_approval(django_assert_num_queries):
+    row = _generate(_job("pc-1"))
+    assert ai_drafts.is_summary_published(row.pk) is False
+    with django_assert_num_queries(0):
+        assert ai_drafts.is_summary_published(row.pk) is False
+    req = ApprovalRequest.objects.get(action="job_summary.publish")
+    approvals.decide(approval_id=req.pk, approver=_boss(), approve=True, note="checked")
+    assert ai_drafts.is_summary_published(row.pk) is True
 
 
 def test_a_rejected_summary_is_not_queued_again():
@@ -275,6 +342,7 @@ def test_a_rejected_summary_is_not_queued_again():
     ApprovalRequest.objects.create(action="job_summary.publish", summary="x", status="rejected",
                                    payload={"summary_id": old.pk}, expires_at=old.generated_at)
     _public_summary("old-2")
+    _run("backfill_summary_approvals", "--apply")
     assert ApprovalRequest.objects.filter(action="job_summary.publish").count() == 1
 
 

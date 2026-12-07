@@ -91,6 +91,8 @@ def test_detail_returns_cached_summary_labelled_as_ai_only_when_flag_is_on():
     from apps.core.models import ApprovalRequest
     ApprovalRequest.objects.create(action="job_summary.publish", summary="x", status="executed",
                                    payload={"summary_id": row.pk}, expires_at=timezone.now())
+    from django.core.cache import cache
+    cache.delete(f"aidraft:published:{row.pk}")  # a real approval clears this itself; this row was made out of band
     body = _get("sum-api")
     assert body["ai_summary"]["text"] == "- Build APIs"
     assert body["ai_summary"]["is_ai"] is True
