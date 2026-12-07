@@ -459,9 +459,51 @@ def _export_form_attrs(original) -> dict:
     return attrs
 
 
+# Site-level admin pages that do not belong to one model (feature matrix, user 360, analytics...).
+# Each entry: (route, view, name, permission). The view runs inside admin_view (sign-in + MFA) and the role code
+# is checked before it runs. URL name becomes "admin:<name>".
+EXTRA_VIEWS: list[tuple[str, Any, str, str]] = []
+
+
+def register_admin_view(route: str, view, *, name: str, permission: str):
+    if not any(n == name for _r, _v, n, _p in EXTRA_VIEWS):
+        EXTRA_VIEWS.append((route, view, name, permission))
+
+
+def _guarded(view, permission):
+    from functools import wraps
+
+    from django.core.exceptions import PermissionDenied
+
+    @wraps(view)
+    def inner(request, *args, **kwargs):
+        if not _role_ok(request, permission):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return inner
+
+
+def _patch_site_urls(site):
+    if getattr(site, "_usam_urls_patched", False):
+        return
+    original_get_urls = site.get_urls
+
+    def get_urls():
+        from django.urls import path
+
+        extra = [path(route, site.admin_view(_guarded(view, perm)), name=name)
+                 for route, view, name, perm in EXTRA_VIEWS]
+        return extra + original_get_urls()
+
+    site.get_urls = get_urls
+    site._usam_urls_patched = True
+
+
 def upgrade_admin_site(site=None):
     """Re-register every model with the upgraded admin. Safe to call more than once."""
     site = site or admin.site
+    _patch_site_urls(site)
     for model, model_admin in list(site._registry.items()):
         original = type(model_admin)
         if getattr(original, "usam_upgraded", False):
