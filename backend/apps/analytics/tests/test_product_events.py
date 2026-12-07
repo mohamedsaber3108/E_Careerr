@@ -110,15 +110,18 @@ def test_cover_letter_endpoint_emits_one_event():
     assert ev.data == {"version": 1} and ev.target_id == str(job.pk)
 
 
-def test_cv_tailor_endpoint_emits_one_server_event():
+def test_cv_tailor_flow_counts_one_server_event_not_two():
     u = _user("ct@example.test")
     job = _job("ct-job")
     c = APIClient()
     c.force_authenticate(u)
+    with mock.patch("apps.career.cv_tailor_service.cv_tailor_service.tailor_for_job", return_value={"ok": True}):
+        r = c.post(f"/api/v1/career/jobs/{job.uuid}/tailor/", {}, format="json")
+    assert r.status_code == 200, r.content
     with mock.patch("apps.career.views_cv_tailor.cv_tailor_service.analyze", return_value={"ok": True}):
         r = c.post(f"/api/v1/career/cv-tailor/{job.uuid}/", {}, format="json")
     assert r.status_code == 200, r.content
-    assert _events("cv_tailored", u).get().data == {"source": "server"}
+    assert _events("cv_tailored", u).get().data == {"source": "server"}  # only the tailor endpoint counts
 
 
 # ── upgrade prompt ──────────────────────────────────────────────────────
@@ -130,6 +133,9 @@ def test_a_plan_refusal_emits_upgrade_prompt_shown_with_feature_and_reason_only(
     from apps.core.exceptions import custom_exception_handler
     from apps.payments.entitlements import EntitlementDenied
 
+    from django.core.cache import cache
+
+    cache.clear()
     u = _user("up@example.test")
     req = Request(APIRequestFactory().get("/x/"))
     req.user = u
@@ -142,6 +148,21 @@ def test_a_plan_refusal_emits_upgrade_prompt_shown_with_feature_and_reason_only(
     off = EntitlementDenied({"code": "feature_disabled", "feature": "x", "message": "off", "upgrade_options": []}, 403)
     custom_exception_handler(off, {"request": req})
     assert _events("upgrade_prompt_shown", u).count() == 1  # a switched-off feature is not an upgrade prompt
+
+
+def test_repeated_plan_refusals_write_one_event_per_user_and_feature_per_hour():
+    from django.core.cache import cache
+
+    from apps.analytics import product_events
+
+    cache.clear()
+    u, other = _user("thr@example.test"), _user("thr2@example.test")
+    for _ in range(5):
+        product_events.upgrade_prompt_shown(u, "cv_tailor", "limit_reached")
+    product_events.upgrade_prompt_shown(u, "ai_credits", "limit_reached")
+    product_events.upgrade_prompt_shown(other, "cv_tailor", "limit_reached")
+    assert _events("upgrade_prompt_shown", u).count() == 2
+    assert _events("upgrade_prompt_shown", other).count() == 1
 
 
 # ── rashid over the socket ──────────────────────────────────────────────
