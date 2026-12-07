@@ -1,0 +1,90 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{# Admin shell: notification bell, approvals count and docked AI chat (spec 01 req 1.1d-f). #}
+{# Extends Unfold's own base_site (Django finds the next template of the same name). #}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        .usam-shell { display: flex; align-items: center; gap: .5rem; }
+        .usam-shell button, .usam-shell a.usam-btn { position: relative; display: inline-flex; align-items: center; gap: .25rem;
+            padding: .375rem .5rem; border-radius: .5rem; border: 1px solid transparent; background: transparent; cursor: pointer; color: inherit; }
+        .usam-shell button:hover, .usam-shell a.usam-btn:hover { background: rgba(10,56,54,.08); }
+        .usam-shell[hidden], .usam-shell [hidden] { display: none !important; }
+        .usam-badge { min-width: 1.25rem; padding: 0 .3rem; border-radius: 999px; background: #0A3836; color: #fff; font-size: .7rem; line-height: 1.25rem; text-align: center; }
+        .dark .usam-badge { background: #2DBE92; color: #0A3836; }
+        .usam-badge[hidden] { display: none; }
+        .usam-panel { position: absolute; inset-inline-end: 0; top: 2.75rem; width: 22rem; max-width: 90vw; z-index: 60; padding: .5rem;
+            background: #fff; border: 1px solid #e5e7eb; border-radius: .75rem; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+        .dark .usam-panel { background: #111827; border-color: #374151; }
+        .usam-panel[hidden] { display: none; }
+        .usam-panel a { display: block; padding: .5rem; border-radius: .5rem; }
+        .usam-panel a:hover { background: rgba(45,190,146,.12); }
+        .usam-sev { font-size: .7rem; text-transform: uppercase; opacity: .7; }
+        #usam-ai-drawer { position: fixed; inset-block: 0; inset-inline-end: 0; width: 24rem; max-width: 100vw; z-index: 70; display: flex; flex-direction: column;
+            background: #F8F6F1; border-inline-start: 1px solid #d6d3c9; box-shadow: -8px 0 30px rgba(0,0,0,.12); }
+        .dark #usam-ai-drawer { background: #0b1220; border-color: #374151; }
+        #usam-ai-drawer[hidden] { display: none; }
+        #usam-ai-log { flex: 1; overflow-y: auto; padding: .75rem; display: flex; flex-direction: column; gap: .5rem; }
+        .usam-msg { padding: .5rem .75rem; border-radius: .75rem; white-space: pre-wrap; max-width: 92%; }
+        .usam-msg.me { align-self: flex-end; background: #0A3836; color: #fff; }
+        .usam-msg.ai { align-self: flex-start; background: #fff; border: 1px solid #e5e7eb; color: #111; }
+        .dark .usam-msg.ai { background: #111827; border-color: #374151; color: #e5e7eb; }
+        #usam-ai-form { display: flex; gap: .5rem; padding: .75rem; border-top: 1px solid #d6d3c9; }
+        #usam-ai-form textarea { flex: 1; resize: none; padding: .5rem; border-radius: .5rem; border: 1px solid #d1d5db; background: #fff; color: #111; }
+        #usam-ai-form button { background: #0A3836; color: #fff; border-radius: .5rem; padding: .5rem .9rem; }
+        .dark #usam-ai-form button { background: #2DBE92; color: #0A3836; }
+    </style>
+{% endblock %}
+
+{% block nav-global-side %}
+    {{ block.super }}
+    {% if has_permission %}
+        <div class="usam-shell" id="usam-shell" hidden>
+            <div style="position:relative">
+                <button type="button" id="usam-bell" aria-haspopup="true" aria-expanded="false" title="{% translate 'Notifications' %}">
+                    <span class="material-symbols-outlined">notifications</span>
+                    <span class="usam-badge" id="usam-bell-count" hidden>0</span>
+                    <span class="sr-only">{% translate 'Notifications' %}</span>
+                </button>
+                <div class="usam-panel" id="usam-bell-panel" hidden role="menu"></div>
+            </div>
+            <a class="usam-btn" id="usam-approvals" href="#" hidden title="{% translate 'Approvals waiting' %}">
+                <span class="material-symbols-outlined">fact_check</span>
+                <span class="usam-badge" id="usam-approvals-count" hidden>0</span>
+                <span class="sr-only">{% translate 'Approvals waiting' %}</span>
+            </a>
+            <button type="button" id="usam-ai-toggle" hidden aria-controls="usam-ai-drawer" aria-expanded="false" title="{% translate 'AI assistant' %}">
+                <span class="material-symbols-outlined">smart_toy</span>
+                <span class="sr-only">{% translate 'AI assistant' %}</span>
+            </button>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block footer %}
+    {{ block.super }}
+    {% if has_permission %}
+        {% url 'admin:usam_shell_summary' as usam_summary_url %}
+        {% url 'admin:usam_shell_copilot' as usam_copilot_url %}
+        <aside id="usam-ai-drawer" hidden aria-label="{% translate 'AI assistant' %}">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:.75rem;border-bottom:1px solid #d6d3c9">
+                <strong>{% translate 'AI assistant' %}</strong>
+                <button type="button" id="usam-ai-close" aria-label="{% translate 'Close' %}"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <p style="padding:.5rem .75rem;font-size:.75rem;opacity:.75">{% translate 'The assistant only proposes. Nothing changes until a person approves it in the approvals list.' %}</p>
+            <div id="usam-ai-log" aria-live="polite"></div>
+            <form id="usam-ai-form">
+                <textarea id="usam-ai-input" rows="2" maxlength="2000" placeholder="{% translate 'Ask about this page or the platform' %}" aria-label="{% translate 'Message' %}"></textarea>
+                <button type="submit">{% translate 'Send' %}</button>
+            </form>
+        </aside>
+        <script src="{% static 'admin_brand/shell.js' %}" defer
+                data-summary="{{ usam_summary_url }}" data-copilot="{{ usam_copilot_url }}"
+                data-csrf="{{ csrf_token }}" data-module="{{ opts.app_label|default:'' }}"
+                data-t-none="{% translate 'Nothing new' %}" data-t-all="{% translate 'Open all notifications' %}"
+                data-t-error="{% translate 'The assistant could not answer. Try again.' %}"
+                data-t-pending="{% translate 'Waiting for approval' %}"></script>
+    {% endif %}
+{% endblock %}

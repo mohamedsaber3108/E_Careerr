@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+    {% component "unfold/components/card.html" with title=_("Detection rules") %}
+        {% if not detection_ran %}<p class="mb-4 text-red-600" role="alert">{% translate "Detection could not run just now. The status below is unknown." %}</p>{% endif %}
+        <p class="mb-4">{% blocktranslate with h=hours %}Rules read the audit log over the last {{ h }} hours. One digest per run goes to the notifications list.{% endblocktranslate %}</p>
+        {% component "unfold/components/table.html" with table=rules_table card_included=1 striped=1 %}{% endcomponent %}
+        <p class="mt-4">
+            {% if audit_url %}<a class="underline" href="{{ audit_url }}">{% translate "Open the audit log" %}</a>{% endif %}
+            {% if notifications_url %} · <a class="underline" href="{{ notifications_url }}">{% translate "Open notifications" %}</a>{% endif %}
+        </p>
+    {% endcomponent %}
+
+    {% component "unfold/components/card.html" with title=_("Latest security summaries") %}
+        {% for run in runs %}
+            <div class="mb-4">
+                <strong>{{ run.at|date:"Y-m-d H:i" }}</strong> · {{ run.severity }}
+                <ul class="list-disc ps-6">
+                    {% for f in run.findings %}
+                        <li>{{ f.rule }} ({{ f.count }}){% for line in f.lines %}<br><span class="opacity-75">{{ line }}</span>{% endfor %}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% empty %}
+            <p>{% translate "No rule has fired yet. Nothing is sent when nothing fires." %}</p>
+        {% endfor %}
+    {% endcomponent %}
+
+    {% component "unfold/components/card.html" with title=_("Access limits") %}
+        {% component "unfold/components/table.html" with table=access_table card_included=1 striped=1 %}{% endcomponent %}
+    {% endcomponent %}
+
+    {% component "unfold/components/card.html" with title=_("Runbooks") %}
+        <ul class="list-disc ps-6">
+            {% for rb in runbooks %}<li><a class="underline" href="{{ rb.url }}">{{ rb.title }}</a></li>
+            {% empty %}<li>{% translate "The runbook files are not on this server (docs/runbooks)." %}</li>{% endfor %}
+        </ul>
+    {% endcomponent %}
+</div>
+{% endblock %}
