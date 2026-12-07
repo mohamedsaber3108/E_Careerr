@@ -57,3 +57,36 @@ async def test_a_stuck_provider_is_cut_by_the_wall_clock_cap(fake, monkeypatch):
     await comm.send_to(text_data=json.dumps({"type": "start"}))
     assert (await _json(comm))["type"] == "fallback"
     await comm.disconnect()
+
+
+@pytest.mark.anyio
+async def test_question_audio_is_capped_per_session(fake, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(voice_stream, "MAX_QUESTION_AUDIO", 2)
+    monkeypatch.setattr(voice_stream, "_current_question", lambda user, sid: "Q")
+    calls = []
+    monkeypatch.setattr(voice_stream, "_text_to_speech", lambda text, lang, *a: calls.append(1) or b"mp3")
+    comm, _, _ = await _open()
+    for _ in range(2):
+        await comm.send_to(text_data=json.dumps({"type": "question_audio"}))
+        assert (await _json(comm))["type"] == "audio"
+    await comm.send_to(text_data=json.dumps({"type": "question_audio"}))
+    assert await _json(comm) == {"type": "error", "code": "question_audio_limit"}
+    assert len(calls) == 2
+    await comm.disconnect()
+
+
+@pytest.mark.anyio
+async def test_question_audio_checks_credits_and_budget_before_the_provider(fake, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(voice_stream, "_current_question", lambda user, sid: "Q")
+    calls = []
+    monkeypatch.setattr(voice_stream, "_text_to_speech", lambda text, lang, *a: calls.append(1) or b"mp3")
+    monkeypatch.setattr(voice_stream, "_consume", lambda user: {"code": "upgrade_required"})
+    comm, _, _ = await _open()
+    await comm.send_to(text_data=json.dumps({"type": "question_audio"}))
+    assert (await _json(comm))["type"] == "upgrade_required"
+    monkeypatch.setattr(voice_stream, "_consume", lambda user: None)
+    monkeypatch.setattr(voice_stream, "_budget_reached", lambda: True)
+    await comm.send_to(text_data=json.dumps({"type": "question_audio"}))
+    assert (await _json(comm))["type"] == "fallback"
+    assert calls == []
+    await comm.disconnect()

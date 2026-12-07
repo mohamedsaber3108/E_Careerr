@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 CLOSE_UNAUTHENTICATED, CLOSE_OFF, CLOSE_NOT_FOUND = 4401, 4403, 4404
 IDLE_SECONDS = 15  # no audio frame and no "end" for this long: the answer is finished
+MAX_QUESTION_AUDIO = 20  # read-aloud requests per socket (one socket is one interview session)
 WALL_MARGIN_SECONDS = 10  # a turn lasts at most the audio cap plus this, whatever the client or provider does
 
 
@@ -133,6 +134,7 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
         self.session_id = int(self.scope["url_route"]["kwargs"]["session_id"])
         self.sent = 0
         self.capped = False
+        self.question_audio_calls = 0
         state = await database_sync_to_async(_gate)(self.user, self.session_id)
         if state == "off":
             return await self.close(code=CLOSE_OFF)
@@ -246,6 +248,14 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
             self.turn = None
 
     async def _question_audio(self, frame):
+        if self.question_audio_calls >= MAX_QUESTION_AUDIO:  # a client cannot loop the speech provider
+            return await self._send(type="error", code="question_audio_limit")
+        if await database_sync_to_async(_budget_reached)():
+            return await self._fallback()
+        denied = await database_sync_to_async(_consume)(self.user)
+        if denied is not None:
+            return await self._send(type="upgrade_required", **denied)
+        self.question_audio_calls += 1
         language = "ar" if frame.get("language") == "ar" else "en"
         text = await database_sync_to_async(_current_question)(self.user, self.session_id)
         audio = await database_sync_to_async(_text_to_speech)(text, language, self.user.pk) if text else None
