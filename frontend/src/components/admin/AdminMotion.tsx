@@ -40,7 +40,7 @@ export function BulkActionsBar({
 /* ── Status Badge (animated color transition) ── */
 const statusStyles: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
-  review: "bg-warning/15 text-warning border-warning/25",
+  review: "bg-warning/15 text-warning-foreground border-warning/25",
   published: "bg-success/15 text-success border-success/25",
   active: "bg-success/15 text-success border-success/25",
   expired: "bg-destructive/15 text-destructive border-destructive/25",

@@ -35,11 +35,11 @@ class VoiceInterviewService:
         self.aws_media_prefix = getattr(settings, 'AWS_MEDIA_PREFIX', 'interviews')
 
     @staticmethod
-    def _count(task: str, *, ok: bool, error: str = "") -> None:
+    def _count(task: str, *, ok: bool, error: str = "", user_id: int | None = None) -> None:
         try:
             from apps.intelligence.gateway.voice import record_voice
 
-            record_voice(task, ok=ok, error=error)
+            record_voice(task, ok=ok, error=error, user_id=user_id)
         except Exception:
             pass
 
@@ -54,7 +54,7 @@ class VoiceInterviewService:
 
         return get_registered("voice_tts") or AwsTextToSpeech(self.polly_client)
 
-    def text_to_speech(self, text: str, language: str = 'en') -> Optional[bytes]:
+    def text_to_speech(self, text: str, language: str = 'en', user_id: Optional[int] = None) -> Optional[bytes]:
         """
         Convert text to speech with the configured provider.
 
@@ -67,11 +67,12 @@ class VoiceInterviewService:
         """
         try:
             audio = self._tts_provider().synthesize(text, language)
-            self._count("voice_tts", ok=audio is not None, error="" if audio is not None else "NoAudio")
+            self._count("voice_tts", ok=audio is not None, error="" if audio is not None else "NoAudio",
+                        user_id=user_id)
             return audio
         except Exception as e:
             logger.error(f"Text-to-speech error: {e}")
-            self._count("voice_tts", ok=False, error=type(e).__name__)
+            self._count("voice_tts", ok=False, error=type(e).__name__, user_id=user_id)
             return None
 
     def speech_to_text(self, audio_bytes: bytes, language: str = 'en') -> Optional[str]:

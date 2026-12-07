@@ -33,6 +33,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useToast } from "@/hooks/use-toast";
 import { MOTION } from "@/lib/motion-tokens";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format";
 
 type DimKey =
   | "skill_score" | "experience_score" | "education_score" | "portfolio_score"
@@ -117,7 +118,7 @@ export default function TalentScore() {
 
   const history = scores?.score_history ?? [];
   const historyData = history.map((h) => ({
-    date: new Date(h.date).toLocaleDateString(isAr ? "ar" : "en", { month: "short", day: "numeric" }),
+    date: formatDate(h.date, isAr, { month: "short", day: "numeric" }),
     score: Math.round(h.overall_score * 100),
   }));
 
@@ -218,7 +219,7 @@ export default function TalentScore() {
               {scores?.last_calculated_at && (
                 <p className="mt-1 text-[11px] text-primary-foreground/50">
                   {isAr ? "آخر تحديث " : "Updated "}
-                  {new Date(scores.last_calculated_at).toLocaleDateString(isAr ? "ar" : "en")}
+                  {formatDate(scores.last_calculated_at, isAr)}
                 </p>
               )}
             </div>
@@ -240,7 +241,7 @@ export default function TalentScore() {
                     <PolarAngleAxis dataKey="subject" tick={{ fill: cMuted, fontSize: 12 }} />
                     <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
                     <Radar name={isAr ? "نقاطك" : "Your score"} dataKey="A" stroke={cPrimary} fill={cPrimary} fillOpacity={0.35} />
-                    <Tooltip
+                    <Tooltip wrapperStyle={{ direction: isAr ? "rtl" : "ltr" }}
                       contentStyle={{ background: cssVar("--card", "#fff"), border: `1px solid ${cGrid}`, borderRadius: 12, color: cssVar("--foreground", "#111") }}
                       formatter={(v) => [`${v}%`, isAr ? "النتيجة" : "Score"]}
                     />
@@ -373,9 +374,10 @@ export default function TalentScore() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={historyData}>
                   <CartesianGrid strokeDasharray="3 3" stroke={cGrid} vertical={false} />
-                  <XAxis dataKey="date" tick={{ fill: cMuted, fontSize: 12 }} axisLine={{ stroke: cGrid }} tickLine={false} />
-                  <YAxis domain={[0, 100]} tick={{ fill: cMuted, fontSize: 12 }} axisLine={false} tickLine={false} width={32} />
+                  <XAxis reversed={isAr} dataKey="date" tick={{ fill: cMuted, fontSize: 12 }} axisLine={{ stroke: cGrid }} tickLine={false} />
+                  <YAxis orientation={isAr ? "right" : "left"} domain={[0, 100]} tick={{ fill: cMuted, fontSize: 12 }} axisLine={false} tickLine={false} width={32} />
                   <Tooltip
+                    wrapperStyle={{ direction: isAr ? "rtl" : "ltr" }}
                     contentStyle={{ background: cssVar("--card", "#fff"), border: `1px solid ${cGrid}`, borderRadius: 12, color: cssVar("--foreground", "#111") }}
                     formatter={(v) => [`${v}%`, isAr ? "النتيجة" : "Score"]}
                   />

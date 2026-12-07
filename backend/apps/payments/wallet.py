@@ -12,7 +12,10 @@ that product needs them). Credit is not withdrawable money.
 """
 from __future__ import annotations
 
+from django.db import transaction as db_transaction
+
 from .ledger import post_transaction, Posting, get_or_create_account
+from .models_ledger import LedgerAccount, LedgerTransaction
 
 
 def _wallet_code(user, currency: str) -> str:
@@ -62,18 +65,26 @@ def debit(*, user, amount: int, currency: str = "EGP", idempotency_key: str,
     amount = int(amount)
     if amount <= 0:
         raise ValueError("Debit amount must be positive")
-    if balance(user, currency) < amount:
-        raise ValueError("Insufficient wallet balance")
-    return post_transaction(
-        idempotency_key=idempotency_key,
-        platform_code=platform_code,
-        description=f"Wallet debit: {reason}"[:255],
-        context={"user_id": str(user.id), "kind": "wallet_debit", "reason": reason},
-        postings=[
-            Posting(account_code=_wallet_code(user, currency), amount=-amount, currency=currency),
-            Posting(account_code=f"wallet:funding:{currency.lower()}", amount=amount, currency=currency),
-        ],
-    )
+    ensure_wallet(user, currency)
+    with db_transaction.atomic():
+        # Lock the wallet account first: the balance check and the posting happen under one row lock, so two
+        # parallel debits are serialised and cannot both pass the check (no overdraw, no double spend).
+        LedgerAccount.objects.select_for_update().get(code=_wallet_code(user, currency))
+        replay = LedgerTransaction.objects.filter(idempotency_key=idempotency_key).first()
+        if replay is not None:  # the same debit again: return it, never apply it twice
+            return replay
+        if balance(user, currency) < amount:
+            raise ValueError("Insufficient wallet balance")
+        return post_transaction(
+            idempotency_key=idempotency_key,
+            platform_code=platform_code,
+            description=f"Wallet debit: {reason}"[:255],
+            context={"user_id": str(user.id), "kind": "wallet_debit", "reason": reason},
+            postings=[
+                Posting(account_code=_wallet_code(user, currency), amount=-amount, currency=currency),
+                Posting(account_code=f"wallet:funding:{currency.lower()}", amount=amount, currency=currency),
+            ],
+        )
 
 
 def history(user, currency: str = "EGP", limit: int = 100):

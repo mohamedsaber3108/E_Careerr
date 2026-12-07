@@ -41,6 +41,16 @@ describe('MemoryPanel', () => {
     expect(await screen.findByText('Nothing is saved.')).toBeTruthy();
   });
 
+  it('marks notes older than the limit as not used and states the privacy rules', async () => {
+    mocks.listMemory.mockResolvedValue({ max_age_days: 180, items: [
+      { ...item(1, 'Fresh goal'), in_use: true }, { ...item(2, 'Old goal'), in_use: false },
+    ] });
+    render(<MemoryPanel />);
+    expect(await screen.findByText(/notes older than 180 days are not used/)).toBeTruthy();
+    expect(screen.getAllByTestId('memory-unused')).toHaveLength(1);
+    expect(screen.getByText(/never saves your CV text, e-mail or phone number/)).toBeTruthy();
+  });
+
   it('is in Arabic and reports a load failure', async () => {
     mocks.lang = 'ar';
     mocks.listMemory.mockRejectedValue(new Error('x'));

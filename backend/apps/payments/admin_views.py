@@ -51,8 +51,47 @@ def ledger_balances(request):
 @api_view(["GET"])
 @permission_classes([IsAdminRole])
 def reconciliation(request):
+    """Mismatches between orders, payments, ledger, refunds and entitlement grants, with counts per type.
+
+    Read-only and always available to finance staff; the daily job and its alert follow the
+    `billing_reconciliation` switch (apps/payments/reconciliation.py). Each view is audited.
+    """
+    from apps.core import flags
+
+    from .reconciliation import RECONCILIATION_FLAG
+
     provider_verify = request.query_params.get("provider_verify") == "1"
-    return Response({"success": True, "data": analytics.reconcile(provider_verify=provider_verify)})
+    data = analytics.reconcile(provider_verify=provider_verify)
+    data.pop("all_exceptions", None)
+    data["daily_job_on"] = flags.is_enabled(RECONCILIATION_FLAG, default=False)
+    FinancialAuditLog.objects.create(actor=request.user, action="reconciliation.viewed", entity_type="Reconciliation",
+                                     entity_ref=timezone.now().date().isoformat(),
+                                     after={"exceptions": data["exception_count"], "counts": data["counts"]})
+    return Response({"success": True, "data": data})
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminRole, RequiresStepUp])
+def reconciliation_export(request):
+    """CSV of every mismatch: type, ids and references, user id and a short detail. No names, emails or cards."""
+    import csv
+    import io
+
+    from django.http import HttpResponse
+
+    report = analytics.reconcile()
+    rows = report["all_exceptions"]
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(analytics.EXPORT_COLUMNS)
+    for e in rows:
+        writer.writerow([e.get(c, "") for c in analytics.EXPORT_COLUMNS])
+    FinancialAuditLog.objects.create(actor=request.user, action="reconciliation.exported", entity_type="Reconciliation",
+                                     entity_ref=timezone.now().date().isoformat(),
+                                     after={"rows": len(rows), "counts": report["counts"]})
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv")
+    resp["Content-Disposition"] = 'attachment; filename="usam-reconciliation.csv"'
+    return resp
 
 
 @api_view(["GET"])
@@ -167,6 +206,21 @@ def issue_refund(request):
     payment = Payment.objects.filter(reference=ref).select_related("order").first()
     if not payment:
         return Response({"success": False, "message": "Unknown payment"}, status=404)
+    try:
+        wanted = int(amount) if amount is not None else services.refundable_amount(payment)
+    except (TypeError, ValueError):
+        return Response({"success": False, "message": "Invalid refund amount"}, status=400)
+    if services.refund_needs_second_approver(wanted, payment):
+        # Above the threshold one person cannot move money: this becomes a request a DIFFERENT staff member approves.
+        try:
+            req = services.request_refund(requester=request.user, payment=payment, amount=wanted,
+                                          reason=reason or "")
+        except ValueError as e:
+            return Response({"success": False, "message": str(e)}, status=400)
+        return Response({"success": True, "data": {"approval_required": True, "request": req.reference,
+                                                    "status": req.status, "amount": req.amount,
+                                                    "threshold": services.refund_approval_threshold()}},
+                        status=202)
     try:
         refund = services.refund_payment(
             payment=payment,
@@ -484,7 +538,9 @@ def provider_health(request):
     """
     from .providers import AlexBankProvider
     from .providers.base import blocked_reason
+    from .invoices import seller_status
     return Response({"success": True, "data": {
         "alexbank": {**AlexBankProvider().health(), "status": "blocked" if blocked_reason("alexbank") else "ready",
                      "blocked_reason": blocked_reason("alexbank")},
+        "seller": seller_status(),  # seller details printed on invoices; not a provider
     }})

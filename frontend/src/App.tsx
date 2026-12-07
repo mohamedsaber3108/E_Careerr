@@ -1,29 +1,38 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation, useParams } from "react-router-dom";
 import { RouteTransition } from "@/components/motion/RouteTransition";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { AuthProvider } from "@/hooks/use-auth";
-import { MfaDialogs } from "@/components/auth/MfaDialogs";
-import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
-import { RequireAdmin, RequireEmployer } from "@/components/RequireRole";
+import { RequireAdmin, RequireCandidate, RequireEmployer } from "@/components/RequireRole";
+import { PageViewTracker } from "@/components/PageViewTracker";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { Loader2 } from "lucide-react";
+import { RouteSkeleton } from "@/components/RouteSkeletons";
 
 // First-paint critical routes stay eager.
 import Index from "./pages/Index";
-import Login from "./pages/Login";
-import Jobs from "./pages/Jobs";
-import JobDetail from "./pages/JobDetail";
-import NotFound from "./pages/NotFound";
 
 // Everything else is code-split so the initial bundle stays small.
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy as reactLazy, Suspense, useState, useEffect, type ComponentType } from "react";
+import { i18nReady } from "@/i18n/ready";
+
+/** React.lazy that also waits for i18n (its own chunk), so lazy pages always see an initialised i18n. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazy<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  return reactLazy(() => Promise.all([factory(), i18nReady]).then(([m]) => m));
+}
+// Global widgets that render nothing until an event or a toast: loaded after first paint, not in the main chunk.
+const Toaster = lazy(() => import("@/components/ui/toaster").then((m) => ({ default: m.Toaster })));
+const Sonner = lazy(() => import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })));
+const MfaDialogs = lazy(() => import("@/components/auth/MfaDialogs").then((m) => ({ default: m.MfaDialogs })));
+const SessionEndedScreen = lazy(() => import("@/components/auth/SessionEndedScreen").then((m) => ({ default: m.SessionEndedScreen })));
+const UpgradePrompt = lazy(() => import("@/components/UpgradePrompt").then((m) => ({ default: m.UpgradePrompt })));
+const Login = lazy(() => import("./pages/Login"));
+const Jobs = lazy(() => import("./pages/Jobs"));
+const JobDetail = lazy(() => import("./pages/JobDetail"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 const CompanyProfile = lazy(() => import("./pages/CompanyProfile"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
@@ -67,6 +76,7 @@ const ForIndividuals = lazy(() => import("./pages/AudiencePage"));
 const ForBusinesses = lazy(() => import("./pages/AudiencePage").then((m) => ({ default: m.ForBusinessesPage })));
 const Contact = lazy(() => import("./pages/Contact"));
 const Billing = lazy(() => import("./pages/Billing"));
+const Referrals = lazy(() => import("./pages/Referrals"));
 const ForYou = lazy(() => import("./pages/ForYou"));
 const OnboardingWizard = lazy(() => import("./pages/OnboardingWizard"));
 const AdminFinance = lazy(() => import("./pages/AdminFinance"));
@@ -79,23 +89,14 @@ const RasheedGlbCheck = lazy(() =>
   import("@/components/rashid/RasheedGlbCheck").then((m) => ({ default: m.RasheedGlbCheck })),
 );
 
-import { RasheedCompanion } from "./components/rashid/RasheedCompanion";
+const RasheedCompanion = lazy(() => import("./components/rashid/RasheedCompanion").then((m) => ({ default: m.RasheedCompanion })));
 import { CookieConsentBanner } from "./components/legal/CookieConsentBanner";
-import { OnboardingTour } from "./components/OnboardingTour";
-import { OnboardingFlow } from "./components/landing/OnboardingFlow";
+const OnboardingTour = lazy(() => import("./components/OnboardingTour").then((m) => ({ default: m.OnboardingTour })));
+const OnboardingFlow = lazy(() => import("./components/landing/OnboardingFlow").then((m) => ({ default: m.OnboardingFlow })));
 import { useI18nSync } from "@/hooks/use-i18n";
 import { useAuth } from "@/hooks/use-auth";
 
 const queryClient = new QueryClient();
-
-function RouteFallback() {
-  return (
-    <div className="flex items-center justify-center py-32" role="status" aria-live="polite">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      <span className="sr-only">Loading…</span>
-    </div>
-  );
-}
 
 /** Wraps JobPostingForm for the edit route, passing the numeric job id from the URL. */
 function EditJobPosting() {
@@ -104,11 +105,11 @@ function EditJobPosting() {
   return <JobPostingForm jobId={Number.isFinite(jobId) ? jobId : undefined} />;
 }
 
-function AnimatedRoutes() {
+export function AnimatedRoutes() {
   const location = useLocation();
   return (
     <RouteTransition>
-      <Suspense fallback={<RouteFallback />}>
+      <Suspense fallback={<RouteSkeleton />}>
       <Routes location={location}>
         {/* Public routes */}
         <Route path="/" element={<Index />} />
@@ -126,8 +127,8 @@ function AnimatedRoutes() {
         <Route path="/legal/:slug" element={<PolicyPage />} />
 
         {/* Auth-protected app routes */}
-        <Route path="/app/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
-        <Route path="/app/for-you" element={<RequireAuth><ForYou /></RequireAuth>} />
+        <Route path="/app/dashboard" element={<RequireCandidate><Dashboard /></RequireCandidate>} />
+        <Route path="/app/for-you" element={<RequireCandidate><ForYou /></RequireCandidate>} />
         <Route path="/app/onboarding" element={<RequireAuth><OnboardingWizard /></RequireAuth>} />
         <Route path="/app/cover-letters" element={<RequireAuth><CoverLetters /></RequireAuth>} />
         <Route path="/app/jobs" element={<RequireAuth><Jobs /></RequireAuth>} />
@@ -141,14 +142,15 @@ function AnimatedRoutes() {
         <Route path="/app/talent-score" element={<RequireAuth><TalentScore /></RequireAuth>} />
         <Route path="/app/saved" element={<RequireAuth><SavedJobs /></RequireAuth>} />
         <Route path="/app/alerts" element={<RequireAuth><Alerts /></RequireAuth>} />
-        <Route path="/app/recommendations" element={<RequireAuth><Recommendations /></RequireAuth>} />
+        <Route path="/app/recommendations" element={<RequireCandidate><Recommendations /></RequireCandidate>} />
         <Route path="/app/rashid" element={<RequireAuth><RashidChat /></RequireAuth>} />
         <Route path="/app/interviews" element={<RequireAuth><InterviewPractice /></RequireAuth>} />
-        <Route path="/app/resume" element={<RequireAuth><ResumeBuilder /></RequireAuth>} />
+        <Route path="/app/resume" element={<RequireCandidate><ResumeBuilder /></RequireCandidate>} />
         <Route path="/app/notification-preferences" element={<RequireAuth><NotificationPreferences /></RequireAuth>} />
         <Route path="/app/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
         <Route path="/app/settings" element={<RequireAuth><Settings /></RequireAuth>} />
         <Route path="/app/billing" element={<RequireAuth><Billing /></RequireAuth>} />
+        <Route path="/app/referrals" element={<RequireAuth><Referrals /></RequireAuth>} />
         <Route path="/app/applications" element={<RequireAuth><Applications /></RequireAuth>} />
         <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
         {/* Staff console (spec 01). Any signed-in user may open it: the backend answers 403 unless they hold a staff role. */}
@@ -176,9 +178,10 @@ function AnimatedRoutes() {
         <Route path="/app/employer/analytics" element={<RequireEmployer><EmployerAnalytics /></RequireEmployer>} />
 
         {/* Legacy redirects */}
-        <Route path="/jobs" element={<RequireAuth><Jobs /></RequireAuth>} />
-        <Route path="/jobs/:id" element={<RequireAuth><JobDetail /></RequireAuth>} />
-        <Route path="/companies/:id" element={<RequireAuth><CompanyProfile /></RequireAuth>} />
+        {/* Public and indexable: crawlers and signed-out visitors see jobs and companies. Auth-only calls stay behind sign-in inside the pages. */}
+        <Route path="/jobs" element={<Jobs />} />
+        <Route path="/jobs/:id" element={<JobDetail />} />
+        <Route path="/companies/:id" element={<CompanyProfile />} />
         <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
         <Route path="/saved" element={<RequireAuth><SavedJobs /></RequireAuth>} />
         <Route path="/alerts" element={<RequireAuth><Alerts /></RequireAuth>} />
@@ -227,7 +230,11 @@ function OnboardingWrapper() {
   };
 
   if (!showOnboarding) return null;
-  return <OnboardingFlow onComplete={handleOnboardingComplete} />;
+  return (
+    <Suspense fallback={null}>
+      <OnboardingFlow onComplete={handleOnboardingComplete} />
+    </Suspense>
+  );
 }
 
 function AppContent() {
@@ -239,29 +246,33 @@ function AppContent() {
   return (
     <AuthProvider>
       <RasheedProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
+        <>
+          <Suspense fallback={null}>
+            <Toaster />
+            <Sonner />
+          </Suspense>
           <BrowserRouter>
+            <PageViewTracker />
             <AnimatedRoutes />
             {/* Global widgets are isolated so a failure in any one of them can
                 never take down the whole app / every route. Each degrades to
                 nothing instead of bubbling to the top-level error screen. */}
-            <ErrorBoundary fallback={null}><RasheedCompanion /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><RasheedCompanion /></Suspense></ErrorBoundary>
             <ErrorBoundary fallback={null}><OnboardingWrapper /></ErrorBoundary>
-            <ErrorBoundary fallback={null}><OnboardingTour /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><OnboardingTour /></Suspense></ErrorBoundary>
             {/* Cookie consent must never block login/auth — isolated so a
                 failure here can't take down the rest of the app either. */}
             <ErrorBoundary fallback={null}><CookieConsentBanner /></ErrorBoundary>
-            <ErrorBoundary fallback={null}><MfaDialogs /></ErrorBoundary>
-            <ErrorBoundary fallback={null}><UpgradePrompt /></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><MfaDialogs /></Suspense></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><SessionEndedScreen /></Suspense></ErrorBoundary>
+            <ErrorBoundary fallback={null}><Suspense fallback={null}><UpgradePrompt /></Suspense></ErrorBoundary>
           </BrowserRouter>
           {showRasheedCheck && (
             <Suspense fallback={null}>
               <RasheedGlbCheck />
             </Suspense>
           )}
-        </TooltipProvider>
+        </>
       </RasheedProvider>
     </AuthProvider>
   );

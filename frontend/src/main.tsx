@@ -1,18 +1,27 @@
 import { createRoot } from "react-dom/client";
-// Self-hosted fonts (SIL OFL 1.1). Cairo covers Arabic, Inter covers Latin.
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/inter/700.css";
-import "@fontsource/cairo/400.css";
-import "@fontsource/cairo/500.css";
-import "@fontsource/cairo/600.css";
-import "@fontsource/cairo/700.css";
+// Self-hosted fonts (SIL OFL 1.1). Cairo covers Arabic, Inter covers Latin. Only the latin and arabic subsets
+// are imported, so the greek, cyrillic and vietnamese files are not built.
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-500.css";
+import "@fontsource/inter/latin-600.css";
+import "@fontsource/inter/latin-700.css";
+import "@fontsource/cairo/arabic-400.css";
+import "@fontsource/cairo/latin-400.css";
+import "@fontsource/cairo/arabic-500.css";
+import "@fontsource/cairo/latin-500.css";
+import "@fontsource/cairo/arabic-600.css";
+import "@fontsource/cairo/latin-600.css";
+import "@fontsource/cairo/arabic-700.css";
+import "@fontsource/cairo/latin-700.css";
 import App from "./App.tsx";
 import "./index.css";
 // Kit motion tokens: copied unchanged from _shared/kit, do not edit.
 import "./styles/motion-tokens.css";
-import '@/i18n/i18n';
+// i18n is loaded as its own chunk from App (src/i18n/ready.ts); lazy pages wait for it.
+import { initErrorTracking } from "@/lib/error-tracking";
+
+// Off (no handlers, no network) unless VITE_SENTRY_DSN is set at build time.
+initErrorTracking();
 
 /**
  * Service-worker kill switch.

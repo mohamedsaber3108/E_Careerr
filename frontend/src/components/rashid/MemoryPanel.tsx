@@ -12,11 +12,14 @@ export function MemoryPanel() {
   const { lang } = useTheme();
   const isAr = lang === 'ar';
   const [items, setItems] = useState<MemoryItem[] | null>(null);
+  const [maxAge, setMaxAge] = useState<number | null>(null);
   const [error, setError] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setItems((await listMemory()).items);
+      const data = await listMemory();
+      setItems(data.items);
+      setMaxAge(data.max_age_days ?? null);
       setError(false);
     } catch {
       setError(true);
@@ -34,6 +37,11 @@ export function MemoryPanel() {
   return (
     <details className="px-4 py-3 border-b text-sm" dir={isAr ? 'rtl' : 'ltr'}>
       <summary className="cursor-pointer font-medium">{isAr ? 'ما يتذكره رشيد عنك' : 'What Rashid remembers'}</summary>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {isAr
+          ? `رشيد لا يحفظ نص سيرتك الذاتية ولا بريدك أو رقم هاتفك. ما تحذفه لا يُستخدم مرة أخرى${maxAge ? `، والملاحظات الأقدم من ${maxAge} يومًا لا تُستخدم` : ''}.`
+          : `Rashid never saves your CV text, e-mail or phone number. A note you delete is never used again${maxAge ? `, and notes older than ${maxAge} days are not used` : ''}.`}
+      </p>
       {error && <p role="alert" className="mt-2 text-destructive">{isAr ? 'تعذّر تحميل الذاكرة.' : 'Could not load your memory.'}</p>}
       {items && items.length === 0 && (
         <p className="mt-2 text-muted-foreground">{isAr ? 'لا يوجد شيء محفوظ.' : 'Nothing is saved.'}</p>
@@ -43,6 +51,11 @@ export function MemoryPanel() {
           <li key={m.id} className="flex items-start gap-2">
             <span className="flex-1">
               <strong>{(isAr ? KIND_AR : KIND_EN)[m.kind] ?? m.kind}:</strong> {m.text}
+              {m.in_use === false && (
+                <span className="ms-2 text-xs text-muted-foreground" data-testid="memory-unused">
+                  {isAr ? '(قديمة، لا تُستخدم)' : '(old, not used)'}
+                </span>
+              )}
             </span>
             <button type="button" onClick={() => forget(m.id)} className="p-1 text-muted-foreground hover:text-destructive"
               aria-label={isAr ? 'احذف هذه الملاحظة' : 'Delete this note'}>

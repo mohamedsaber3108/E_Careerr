@@ -8,6 +8,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { getPolicy, type PolicyVersion } from "@/services/legal";
 import { ApiError } from "@/services/client";
+import { formatDate } from "@/lib/format";
 
 const TITLES: Record<string, { en: string; ar: string }> = {
   terms: { en: "Terms of Service", ar: "شروط الخدمة" },
@@ -130,7 +131,7 @@ export default function PolicyPage() {
                   {version.effective_at && (
                     <span className="text-caption text-muted-foreground">
                       {isAr ? "ساري من: " : "Effective: "}
-                      {new Date(version.effective_at).toLocaleDateString(isAr ? "ar-EG" : "en-US")}
+                      {formatDate(version.effective_at, isAr)}
                     </span>
                   )}
                   {version.is_machine_translated && (

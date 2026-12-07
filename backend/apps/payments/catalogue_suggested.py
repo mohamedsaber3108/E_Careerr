@@ -99,7 +99,7 @@ def ensure_addons(package_model, spec_model) -> int:
         pkg, created = package_model.objects.get_or_create(slug=slug, defaults={
             "name": name_en, "audience": audience, "price_amount": amount, "currency": "EGP",
             "interval": "one_time", "is_active": False,
-            "description": "Add-on. Suggested price, pending owner approval."})
+            "description": ""})
         made += int(created)
         spec_model.objects.get_or_create(package=pkg, defaults={
             "grants_json": grants, "duration_days": days, "name_ar": name_ar})

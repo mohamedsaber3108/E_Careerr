@@ -1,0 +1,19 @@
+# Tier-5 runner image (Browser Use + headless Chromium). Build from backend/apps/scraper/extraction_runners:
+#   docker build -t usam-agentic-runner:1 -f Dockerfile.agentic .
+# This tier needs outbound network for the browser only. Run it with a user-defined network that cannot reach
+# the host's private ranges or the cloud metadata address, plus a memory cap:
+#   SCRAPER_TIER5_RUNNER_CMD=docker,run,--rm,-i,--memory,1g,--network,usam-egress-only,usam-agentic-runner:1
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
+
+WORKDIR /runner
+COPY requirements-agentic.txt .
+RUN pip install -r requirements-agentic.txt && python -m playwright install --with-deps chromium \
+    && chmod -R a+rX /opt/browsers
+
+COPY scrapling_runner.py ai_runner_common.py agentic_runner.py ./
+RUN useradd --create-home runner
+USER runner
+ENTRYPOINT ["python", "agentic_runner.py"]

@@ -94,6 +94,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # AUDIT 13: first, so every response (even a 403 from a later layer) carries X-Request-ID.
+    "apps.core.request_id.RequestIdMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # CAR-ADM-03: early, so 403s from CORS, Common and CSRF still pass through it.
     "apps.core.audit.AuditMiddleware",
@@ -110,7 +112,14 @@ MIDDLEWARE = [
     # never blocks anything; see apps/core/csp_middleware.py for the full
     # origin inventory and rollout rationale.
     "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
+    # Spec 07: a request that fails (4xx, 5xx, exception) gives back the plan units it took.
+    "apps.payments.entitlement_refund.RefundOnFailureMiddleware",
+    # Private API answers are never stored by a browser or a shared cache (AUDIT.md 12.10).
+    "apps.core.middleware.cache_headers.PrivateApiCacheControlMiddleware",
 ]
+
+# Monthly and yearly plan allowances reset at midnight in this zone (not UTC).
+BILLING_TIME_ZONE = config("BILLING_TIME_ZONE", default="Africa/Cairo")
 
 ROOT_URLCONF = "config.urls"
 
@@ -165,7 +174,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
-        "rest_framework.filters.OrderingFilter",
+        "apps.core.filters.SafeOrderingFilter",
         "rest_framework.filters.SearchFilter",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -192,9 +201,13 @@ REST_FRAMEWORK = {
         # public, read-mostly legal endpoints (never to anything that
         # mutates state, which still shares the normal anon/auth budgets).
         "legal_public": "120/minute",
-        # Client product-event batches (analytics/events/).
+        # Client product-event batches (analytics/events/). Each event in a batch counts as one hit.
         "analytics_events": "60/minute",
     },
+    # How many reverse proxies sit in front of Django (nginx = 1). DRF then takes the client address from the
+    # right-hand end of X-Forwarded-For, which the proxy wrote. With this unset, a caller could send any
+    # X-Forwarded-For and get a fresh anonymous limit bucket every time (login and register limits included).
+    "NUM_PROXIES": config("NUM_PROXIES", default=1, cast=int),
 }
 
 # ── JWT ──────────────────────────────────────────────────────────────────────
@@ -224,7 +237,8 @@ AUTH_COOKIE_SECURE = config("AUTH_COOKIE_SECURE", default=True, cast=bool)
 AUTH_COOKIE_SAMESITE = "Lax"
 AUTH_COOKIE_DOMAIN = config("AUTH_COOKIE_DOMAIN", default="") or None
 # The refresh cookie is only sent to the auth endpoints.
-AUTH_COOKIE_REFRESH_PATH = "/api/v1/auth/"
+# Must cover /api/v1/auth/ (refresh, logout) and /api/v1/users/me/change-password/ (keeps the caller's session).
+AUTH_COOKIE_REFRESH_PATH = "/api/v1/"
 if AUTH_COOKIE_MODE:
     # Lets the Origin check pass for the web app's origin (API on another host or port).
     CSRF_TRUSTED_ORIGINS = [o for o in config("CORS_ALLOWED_ORIGINS", default="", cast=Csv()) if o.startswith("http")]
@@ -299,6 +313,11 @@ MONITORING_DIRECT_LINK_HOST_DELAY = config("MONITORING_DIRECT_LINK_HOST_DELAY", 
 MONITORING_SECURITY_SUMMARY_ENABLED = config("MONITORING_SECURITY_SUMMARY_ENABLED", default=False, cast=bool)
 # Window per run, in hours. The beat runs every 6 hours: keep both equal.
 MONITORING_SECURITY_SUMMARY_HOURS = config("MONITORING_SECURITY_SUMMARY_HOURS", default=6, cast=int)
+# System health extras (spec 09 req 1.2). Unset backup marker = "not configured" (not red).
+# Empty TLS host list = the FRONTEND_URL host (https only). Comma separated, own hosts only.
+MONITORING_BACKUP_MARKER_PATH = config("MONITORING_BACKUP_MARKER_PATH", default="")
+MONITORING_BACKUP_MAX_AGE_HOURS = config("MONITORING_BACKUP_MAX_AGE_HOURS", default=30, cast=int)
+MONITORING_TLS_HOSTS = [h.strip() for h in config("MONITORING_TLS_HOSTS", default="").split(",") if h.strip()]
 MONITORING_SECURITY_FAILED_LOGIN_PER_IP = config("MONITORING_SECURITY_FAILED_LOGIN_PER_IP", default=5, cast=int)
 MONITORING_SECURITY_DENIED_PER_ACTOR = config("MONITORING_SECURITY_DENIED_PER_ACTOR", default=20, cast=int)
 MONITORING_SECURITY_EXPORTS_PER_ACTOR = config("MONITORING_SECURITY_EXPORTS_PER_ACTOR", default=5, cast=int)
@@ -392,6 +411,17 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = config("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 MAX_UPLOAD_SIZE = config("MAX_UPLOAD_SIZE_MB", default=10, cast=int) * 1024 * 1024
 
+# Private uploads (CVs, application CV snapshots, company-claim documents, student evidence) live here, outside
+# MEDIA_ROOT, and nginx never serves this folder. apps/core/storage.py routes by folder prefix.
+PRIVATE_MEDIA_ROOT = config("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media"))
+DEFAULT_FILE_STORAGE = "apps.core.storage.PrivateRoutingStorage"
+
+# Retention and interview audio limits (the defaults match the code that reads them).
+CONTACT_RETENTION_DAYS = config("CONTACT_RETENTION_DAYS", default=365, cast=int)
+INTERVIEW_AUDIO_MAX_BYTES = config("INTERVIEW_AUDIO_MAX_BYTES", default=10 * 1024 * 1024, cast=int)
+INTERVIEW_AUDIO_MAX_SECONDS = config("INTERVIEW_AUDIO_MAX_SECONDS", default=300, cast=int)
+INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION = config("INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION", default=True, cast=bool)
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Admin URL ────────────────────────────────────────────────────────────────
@@ -405,6 +435,10 @@ EXPORT_MAX_PENDING = config("EXPORT_MAX_PENDING", default=3, cast=int)
 # Production turns it on in production.py (break-glass: ADMIN_MFA_REQUIRED=false in the env).
 ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=False, cast=bool)
 ADMIN_STEPUP_MINUTES = config("ADMIN_STEPUP_MINUTES", default=10, cast=int)
+# P01 (AUDIT 12.1 for staff): a staff sign-in ends after this long without an admin call, and at most this long
+# after it began, whatever the activity. 0 turns that limit off. Enforced in apps/accounts/admin_session.py.
+ADMIN_IDLE_TIMEOUT_MINUTES = config("ADMIN_IDLE_TIMEOUT_MINUTES", default=30, cast=int)
+ADMIN_ABSOLUTE_TIMEOUT_HOURS = config("ADMIN_ABSOLUTE_TIMEOUT_HOURS", default=12, cast=float)
 MFA_ISSUER = config("MFA_ISSUER", default="E-Career")
 # Key for the recovery-code hashes. Set it once, before staff enrol, and never change it. Empty: SECRET_KEY is used.
 MFA_PEPPER = config("MFA_PEPPER", default="")
@@ -499,6 +533,16 @@ CHANGE_DETECTION_API_KEY = config('CHANGE_DETECTION_API_KEY', default='')
 SCRAPLING_RUNNER_CMD = config('SCRAPLING_RUNNER_CMD', default='', cast=Csv())
 SCRAPLING_RUNNER_PYTHON = config('SCRAPLING_RUNNER_PYTHON', default='')
 
+# Optional tier-4 (AI extraction, ScrapeGraphAI) and tier-5 (agentic, Browser Use) runners
+# (apps/scraper/ai_runners.py, docs/decisions/0005-ai-scraping-runners.md). Empty command = feature off.
+# Each is the full command list, e.g. docker,run,--rm,-i,--network,none,usam-ai-extraction-runner:1
+# (tier 5 needs network: omit --network none). They are also behind the switches
+# scraper_tier4_ai and scraper_tier5_agentic, which default OFF.
+SCRAPER_TIER4_RUNNER_CMD = config('SCRAPER_TIER4_RUNNER_CMD', default='', cast=Csv())
+SCRAPER_TIER5_RUNNER_CMD = config('SCRAPER_TIER5_RUNNER_CMD', default='', cast=Csv())
+SCRAPER_TIER4_DAILY_QUOTA = config('SCRAPER_TIER4_DAILY_QUOTA', default=200, cast=int)
+SCRAPER_TIER5_DAILY_QUOTA = config('SCRAPER_TIER5_DAILY_QUOTA', default=20, cast=int)
+
 # O19-8.1 S2 politeness (apps/scraper/politeness.py): identified bot and a
 # minimum gap in seconds between two calls to the same host.
 SCRAPER_USER_AGENT = config('SCRAPER_USER_AGENT', default='E-Career-JobBot/1.0 (+https://jobs.usamif.com)')
@@ -516,6 +560,11 @@ SCRAPER_EMPLOYER_RESOLVER_ENABLED = config('SCRAPER_EMPLOYER_RESOLVER_ENABLED', 
 
 # ── AWS Billing Alerts Configuration ───────────────────────────────────────────
 # CloudWatch billing alarm thresholds (in USD)
+# Seller details printed on invoices and receipts. Empty means "not set" (shown as such, never invented).
+BILLING_SELLER_NAME = config('BILLING_SELLER_NAME', default='')
+BILLING_SELLER_TAX_ID = config('BILLING_SELLER_TAX_ID', default='')
+BILLING_SELLER_ADDRESS = config('BILLING_SELLER_ADDRESS', default='')
+
 AWS_BILLING_ALERT_THRESHOLD = config('AWS_BILLING_ALERT_THRESHOLD', default=100, cast=float)
 AWS_BILLING_ALERT_EMAIL = config('AWS_BILLING_ALERT_EMAIL', default='')
 AWS_BILLING_MONITOR_ENABLED = config('AWS_BILLING_MONITOR_ENABLED', default=False, cast=bool)
@@ -589,6 +638,9 @@ CACHES = {
         'TIMEOUT': 300,  # 5 minutes default
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            # A Redis outage must not turn normal pages into 500s: reads miss, writes are skipped.
+            # Auth throttles fail closed on their own (apps/core/throttles.py).
+            'IGNORE_EXCEPTIONS': True,
         }
     }
 }
@@ -599,7 +651,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {
         "verbose": {
-            "format": "[{asctime}] {levelname} {name} {message}",
+            "format": "[{asctime}] {levelname} [{request_id}] {name} {message}",
             "style": "{",
         },
         "json": {
@@ -617,14 +669,19 @@ LOGGING = {
             "style": "{",
         },
     },
+    "filters": {
+        "request_id": {"()": "apps.core.request_id.RequestIdFilter"},
+    },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": "verbose",
+            "filters": ["request_id"],
         },
         "json_console": {
             "class": "logging.StreamHandler",
             "formatter": "json",
+            "filters": ["request_id"],
         },
         "file": {
             "class": "logging.handlers.RotatingFileHandler",
@@ -632,6 +689,7 @@ LOGGING = {
             "maxBytes": 1024 * 1024 * 5,  # 5 MB
             "backupCount": 3,
             "formatter": "verbose",
+            "filters": ["request_id"],
         },
     },
     "root": {
@@ -653,15 +711,5 @@ LOGGING = {
 }
 
 # ── Sentry Error Tracking ─────────────────────────────────────────────────────
+# Started in apps.core.apps.CoreConfig.ready via apps.core.error_tracking (scrubbed, release from the git sha).
 SENTRY_DSN = config("SENTRY_DSN", default="")
-if SENTRY_DSN:
-    import sentry_sdk
-    from sentry_sdk.integrations.django import DjangoIntegration
-    from sentry_sdk.integrations.celery import CeleryIntegration
-    
-    sentry_sdk.init(
-        dsn=SENTRY_DSN,
-        integrations=[DjangoIntegration(), CeleryIntegration()],
-        traces_sample_rate=0.1,
-        send_default_pii=False,
-    )

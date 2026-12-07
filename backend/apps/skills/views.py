@@ -5,8 +5,10 @@ This module contains the Django REST Framework views for the skill taxonomy.
 """
 
 import logging
+from apps.core.pagination import clamp_int, page_args
 from typing import Any, Dict, List, Optional
 from rest_framework import status, generics
+from apps.core.flags import FeatureEnabled
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -42,7 +44,7 @@ class SkillListView(generics.ListCreateAPIView):
         if self.request.method == "POST":
             from apps.core.permissions import IsAdminRole
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("skills_explorer")()]
 
 
 @extend_schema(tags=["Skills"])
@@ -57,14 +59,14 @@ class SkillDetailView(generics.RetrieveUpdateDestroyAPIView):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             from apps.core.permissions import IsAdminRole
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("skills_explorer")()]
 
 
 @extend_schema(tags=["Skills"])
 class SkillHierarchyView(APIView):
     """GET /api/v1/skills/hierarchy/ — Get skill hierarchy tree."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("skills_explorer")]
     
     def get(self, request, *args, **kwargs):
         """Get skill hierarchy as a tree structure."""
@@ -82,13 +84,12 @@ class SkillHierarchyView(APIView):
 class SkillSearchView(APIView):
     """GET /api/v1/skills/search/ — Search skills by name."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("skills_explorer")]
     
     def get(self, request, *args, **kwargs):
         """Search skills by name."""
         query = request.query_params.get("q", "")
-        page = int(request.query_params.get("page", 1))
-        page_size = int(request.query_params.get("page_size", 20))
+        page, page_size = page_args(request)
         
         if not query:
             return Response({
@@ -119,7 +120,7 @@ class SkillSearchView(APIView):
 class RelatedSkillsView(APIView):
     """GET /api/v1/skills/<id>/related/ — Get related skills."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("skills_explorer")]
     
     def get(self, request, skill_id, *args, **kwargs):
         """Get skills related to the given skill."""
@@ -180,7 +181,7 @@ class OccupationListView(generics.ListCreateAPIView):
         if self.request.method == "POST":
             from apps.core.permissions import IsAdminRole
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("skills_explorer")()]
 
 
 @extend_schema(tags=["Occupations"])
@@ -189,25 +190,26 @@ class OccupationDetailView(generics.RetrieveUpdateDestroyAPIView):
     
     queryset = Occupation.objects.all()
     serializer_class = OccupationSerializer
-    lookup_field = "id"
+    lookup_field = "uuid"
+    lookup_url_kwarg = "id"
     
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             from apps.core.permissions import IsAdminRole
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("skills_explorer")()]
 
 
 @extend_schema(tags=["Occupations"])
 class OccupationWithSkillsView(APIView):
     """GET /api/v1/occupations/<id>/skills/ — Get occupation with required skills."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("skills_explorer")]
     
     def get(self, request, occupation_id, *args, **kwargs):
         """Get occupation with its required skills."""
         try:
-            occupation = Occupation.objects.get(id=occupation_id)
+            occupation = Occupation.objects.get(uuid=occupation_id)
         except Occupation.DoesNotExist:
             return Response({
                 "success": False,
@@ -229,13 +231,12 @@ class OccupationWithSkillsView(APIView):
 class OccupationSearchView(APIView):
     """GET /api/v1/occupations/search/ — Search occupations by name."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("skills_explorer")]
     
     def get(self, request, *args, **kwargs):
         """Search occupations by name."""
         query = request.query_params.get("q", "")
-        page = int(request.query_params.get("page", 1))
-        page_size = int(request.query_params.get("page_size", 20))
+        page, page_size = page_args(request)
         
         if not query:
             return Response({
@@ -276,7 +277,7 @@ class CareerPathListView(generics.ListCreateAPIView):
         if self.request.method == "POST":
             from apps.core.permissions import IsAdminRole
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("career_graph")()]
 
 
 @extend_schema(tags=["Career Paths"])
@@ -285,25 +286,26 @@ class CareerPathDetailView(generics.RetrieveUpdateDestroyAPIView):
     
     queryset = CareerPath.objects.all()
     serializer_class = CareerPathSerializer
-    lookup_field = "id"
+    lookup_field = "uuid"
+    lookup_url_kwarg = "id"
     
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             from apps.core.permissions import IsAdminRole
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("career_graph")()]
 
 
 @extend_schema(tags=["Career Paths"])
 class CareerPathsFromOccupationView(APIView):
     """GET /api/v1/occupations/<id>/career-paths/ — Get career paths from an occupation."""
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("skills_explorer")]
     
     def get(self, request, occupation_id, *args, **kwargs):
         """Get career paths starting from the given occupation."""
         try:
-            occupation = Occupation.objects.get(id=occupation_id)
+            occupation = Occupation.objects.get(uuid=occupation_id)
         except Occupation.DoesNotExist:
             return Response({
                 "success": False,

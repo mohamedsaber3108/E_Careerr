@@ -65,7 +65,9 @@ class StaffMFAResetView(APIView):
                     return _fail("This user has no authenticator.", "not_found", status.HTTP_404_NOT_FOUND)
                 was_confirmed = device.confirmed
                 device.delete()
-                revoked = revoke_sessions(target)
+                from apps.accounts.admin_session import revoke_user_sessions
+
+                revoked = revoke_user_sessions(target)  # blacklists refresh tokens and refuses live access tokens
                 _audited(request=request, action="mfa.reset", target=f"user:{user_id}", result="allowed",
                          status_code=200, reason=reason[:500],
                          before={"mfa_confirmed": was_confirmed}, after={"mfa_confirmed": False, "sessions_revoked": revoked})

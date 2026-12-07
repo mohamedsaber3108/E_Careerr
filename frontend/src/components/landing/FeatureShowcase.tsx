@@ -34,7 +34,7 @@ export function FeatureShowcase() {
   const gateState = (to: string) => (isAuthenticated ? {} : { state: { from: to } });
 
   const individualFeatures: FeatureCard[] = [
-    { icon: MessageCircle, en: "Rasheed — your AI career coach", ar: "رشيد — مساعدك المهني", descEn: "Chat 24/7 for CV feedback, job matches, cover letters and interview prep — grounded in your real profile.", descAr: "دردش على مدار الساعة للحصول على مراجعة سيرتك، وظائف مطابقة، ورسائل تقديم وتحضير للمقابلات.", to: "/app/rashid", span: true },
+    { icon: MessageCircle, en: "Rasheed — your AI career coach", ar: "رشيد — مساعدك المهني", descEn: "Chat any time for CV feedback, job matches, cover letters and interview prep — grounded in your real profile.", descAr: "دردش في أي وقت للحصول على مراجعة سيرتك، وظائف مطابقة، ورسائل تقديم وتحضير للمقابلات.", to: "/app/rashid", span: true },
     { icon: FileText, en: "Resume Builder", ar: "منشئ السيرة الذاتية", descEn: "Craft and export an ATS-ready CV.", descAr: "أنشئ سيرة متوافقة مع أنظمة التوظيف.", to: "/app/resume" },
     { icon: Mic, en: "Interview Practice", ar: "تدريب المقابلات", descEn: "Rehearse with an AI voice coach.", descAr: "تدرّب بمساعدة مدرب صوتي ذكي.", to: "/app/interviews" },
     { icon: Sparkles, en: "Personalized matches", ar: "توصيات مخصصة", descEn: "See jobs picked for your skills, with reasons.", descAr: "وظائف مختارة لمهاراتك مع الأسباب.", to: "/app/recommendations" },

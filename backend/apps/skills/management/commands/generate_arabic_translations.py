@@ -139,11 +139,13 @@ Do not add any explanation, just the JSON array."""
                         failed += len(batch)
                         continue
 
-                    # Save translations
+                    # P01 "Admin AI operator" rule: AI-written names are not saved on the skills. They go to the
+                    # approvals queue as one draft; a staff member approves it there, with a reason.
+                    from apps.core import ai_drafts
+
                     with transaction.atomic():
-                        for skill, translation in zip(batch, translations):
-                            skill.name_ar = translation
-                            skill.save(update_fields=['name_ar'])
+                        ai_drafts.request_skill_translations(
+                            [(skill.pk, str(translation)) for skill, translation in zip(batch, translations)])
 
                     translated += len(batch)
                     self.stdout.write(f"  Translated {translated}/{total_count} skills")
@@ -170,7 +172,7 @@ Do not add any explanation, just the JSON array."""
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"\n✓ Translation complete: {translated} translated, {failed} failed"
+                f"\n✓ Translation complete: {translated} sent to the approvals queue, {failed} failed"
             )
         )
 

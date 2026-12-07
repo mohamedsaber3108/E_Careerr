@@ -28,7 +28,10 @@ def test_on_refuses_when_used_up_with_upgrade_body(auth_client, world):
     assert r.json()["errors"]["feature"] == "assessments" and "upgrade_options" in r.json()["errors"]
 
 
-def test_on_counts_a_start(auth_client, world):
+def test_on_a_start_that_fails_costs_nothing(auth_client, world):
+    """Here the start fails (no assessment is set up), so the unit taken by the permission is given back.
+    Counting on a successful request is covered in test_quotas_enforced.py."""
     switch(True)
-    auth_client.post(START, {}, format="json")
-    assert used(world, "assessments") == 1
+    r = auth_client.post(START, {}, format="json")
+    assert r.status_code >= 400 and not refused(r)
+    assert used(world, "assessments") == 0

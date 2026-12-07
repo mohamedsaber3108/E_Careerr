@@ -63,10 +63,11 @@ def generate_summary(job: Job, language: str) -> JobAISummary | None:
 
     from apps.intelligence import gateway
     from apps.intelligence.llm_plugin import LLMRequest
+    from apps.intelligence.untrusted import data_block
 
     prompt = (
         f"Write the summary in {_LANGUAGE_NAME[language]}.\n\nJob title: {job.title}\n\n"
-        f"Posting text:\n{description[:MAX_DESCRIPTION_CHARS]}"
+        f"Posting text:\n{data_block('job_post', description[:MAX_DESCRIPTION_CHARS])}"
     )
     request = LLMRequest(
         prompt=prompt, system_prompt=SYSTEM_PROMPT, task=SUMMARY_TASK, max_tokens=400,
@@ -80,10 +81,28 @@ def generate_summary(job: Job, language: str) -> JobAISummary | None:
     text = (response.content or "").strip()[:MAX_SUMMARY_CHARS]
     if not text:
         return None
-    row, _ = JobAISummary.objects.get_or_create(
+    row, created = JobAISummary.objects.get_or_create(
         job=job, language=language, defaults={"summary": text, "model_id": (response.model or "")[:100]},
     )
+    if created:
+        # P01 "Admin AI operator" rule: the text is a draft until a staff member approves it in the approvals queue.
+        from apps.core import ai_drafts
+
+        ai_drafts.request_summary_publish(row)
     return row
+
+
+def get_published(job: Job, language: str) -> JobAISummary | None:
+    """The summary visitors may see: approved by staff (or approval switched off), else None."""
+    row = get_cached(job, language)
+    if row is None:
+        return None
+    from apps.core import ai_drafts
+
+    if not ai_drafts.approval_required() or ai_drafts.is_summary_published(row.pk):
+        return row
+    # A read never queues anything: older summaries join the approvals queue with backfill_summary_approvals.
+    return None
 
 
 def queue_summary(job: Job, language: str) -> bool:

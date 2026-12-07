@@ -7,6 +7,12 @@ import dj_database_url
 
 DEBUG = False
 
+# ── Required environment (names only in the error), and no test doubles, before anything else loads ──
+from apps.core import startup_checks as _startup_checks  # noqa: E402
+
+_startup_checks.assert_required_env_in_production()
+_startup_checks.assert_no_mock_providers_in_production_env()
+
 # Staff sign in with TOTP in production (spec 01 task 2). Break-glass: set
 # ADMIN_MFA_REQUIRED=false in the server env, then restart.
 ADMIN_MFA_REQUIRED = config("ADMIN_MFA_REQUIRED", default=True, cast=bool)
@@ -24,6 +30,18 @@ except Exception as _exc:
         "Create one with: python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\" "
         "and put it in the server environment (never in git)."
     ) from _exc
+
+# ── Client address for request limits ────────────────────────────────────────
+# The number of reverse proxies in front of Django: nginx alone is 1 (the default when NUM_PROXIES is not set),
+# Cloudflare plus nginx is 2, none is 0. A value that is set but invalid still stops startup, because a wrong
+# number puts many users in one limit bucket or trusts a caller-supplied address.
+_num_proxies = config("NUM_PROXIES", default="1")
+if str(_num_proxies).strip() not in {"0", "1", "2", "3"}:
+    raise ImproperlyConfigured(
+        "NUM_PROXIES is set to an invalid value. Use the number of reverse proxies in front of Django "
+        "(0, 1, 2 or 3): 1 behind nginx alone, 2 behind Cloudflare plus nginx, or leave it unset for 1."
+    )
+REST_FRAMEWORK["NUM_PROXIES"] = int(_num_proxies)  # noqa: F405
 
 # ── Database ─────────────────────────────────────────────────────────────────
 DATABASES = {
@@ -53,6 +71,12 @@ SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 X_FRAME_OPTIONS = "DENY"
+
+# ── Rate limits and uploads (AUDIT.md section 9) ─────────────────────────────
+# Body size caps. File parts above 2.5 MB spool to a temp file instead of memory; per-view checks
+# (MAX_UPLOAD_SIZE, upload_validator) then enforce the file size, and nginx client_max_body_size must match.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2_621_440
 
 # ── Logging (add file handler in prod) ───────────────────────────────────────
 import os

@@ -38,6 +38,26 @@ export const LEGACY_TAB_MODULES: AdminModuleDef[] = [
     healthPath: "/admin-api/talent-pools/", load: () => import("./modules/TalentModule"),
   },
   {
+    id: "companies-legacy", labelEn: "Company directory", labelAr: "دليل الشركات", permission: "employers.verify",
+    healthPath: "/admin-api/companies/", load: () => import("./modules/LegacyCompaniesModule"),
+  },
+  {
+    id: "packages-legacy", labelEn: "Plans and subscriptions (classic)", labelAr: "الباقات والاشتراكات (العرض القديم)", permission: "pricing.manage",
+    healthPath: "/admin-api/plans/", load: () => import("./modules/LegacyPackagesModule"),
+  },
+  {
+    id: "rashid-usage", labelEn: "Rashid usage", labelAr: "استخدام رشيد", permission: "reports.view",
+    healthPath: "/admin-api/rashid/stats/", load: () => import("./modules/LegacyRashidModule"),
+  },
+  {
+    id: "notification-center", labelEn: "User notifications", labelAr: "إشعارات المستخدمين", permission: "reports.view",
+    healthPath: "/admin-api/notifications/stats/", load: () => import("./modules/LegacyNotificationCenterModule"),
+  },
+  {
+    id: "settings-hub", labelEn: "Settings", labelAr: "الإعدادات", permission: "system.flags",
+    healthPath: "/admin-api/me/", load: () => import("./modules/SettingsHubModule"),
+  },
+  {
     id: "verification", labelEn: "Verification", labelAr: "التحقق", permission: "jobs.moderate",
     healthPath: "/admin-api/me/", load: () => import("./modules/VerificationModule"),
   },

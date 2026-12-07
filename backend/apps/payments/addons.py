@@ -56,7 +56,10 @@ def definition(package: Package) -> dict | None:
 
 
 def _company_of(user):
-    return getattr(getattr(user, "employer_profile", None), "company", None)
+    """The company the user may buy for (owner or admin), else None."""
+    from .billing_access import billing_company
+
+    return billing_company(user)
 
 
 def create_addon_order(*, user, package_slug: str) -> Order:

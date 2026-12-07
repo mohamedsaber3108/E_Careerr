@@ -44,11 +44,11 @@ def world():
     return {"user": user, "free": free, "pro": pro}
 
 
-def test_off_by_default_never_refuses_or_counts(world):
+def test_off_by_default_never_refuses_but_still_counts(world):
     u = world["user"]
     for _ in range(10):
-        ent.consume(u, "cv_tailor")
-    assert ent.used(u, "cv_tailor") == 0
+        ent.consume(u, "cv_tailor")  # the free plan allows 3: nothing is refused while enforcement is off
+    assert ent.used(u, "cv_tailor") == 10  # but the admin can see the usage
     assert ent.check(u, "match_explanation").value is False  # still computed
 
 
@@ -136,7 +136,8 @@ def test_unlimited_and_unknown_feature(world):
 def test_kill_switch_and_user_override_give_403(world):
     _enforce()
     u = world["user"]
-    flag = FeatureFlag.objects.create(key="cv_tailor", label="CV tailor", is_enabled=True)
+    flag, _ = FeatureFlag.objects.update_or_create(key="cv_tailor", defaults={"label": "CV tailor", "is_enabled": True})
+    flag, _ = FeatureFlag.objects.update_or_create(key="cv_tailor", defaults={"label": "CV tailor", "is_enabled": True})  # core 0019 seeds it
     FeatureOverride.objects.create(flag=flag, scope_type="user", scope_id=str(u.pk), enabled=False, reason="abuse")
     cache.clear()
     with pytest.raises(ent.EntitlementDenied) as e:

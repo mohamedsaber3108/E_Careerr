@@ -7,6 +7,7 @@ All views require IsAdminRole permission.
 
 import logging
 
+from apps.core.pagination import clamp_int, page_args
 from rest_framework import generics, serializers, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -1219,7 +1220,7 @@ class AdminSearchView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        limit = min(int(request.query_params.get("limit", 20)), 50)
+        limit = clamp_int(request.query_params.get("limit"), 20, 1, 50)
         results = []
 
         from django.contrib.auth import get_user_model
@@ -1465,11 +1466,17 @@ class AdminCopilotChatView(APIView):
             from apps.core.models import ApprovalRequest
 
             last_approval = ApprovalRequest.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+            from apps.intelligence.admin_agent import USAGE_FEATURE
+            from apps.intelligence.gateway.agent_usage import acting_for, record_run
+
             loop = asyncio.new_event_loop()
             try:
-                result = loop.run_until_complete(agent.run(message, deps=deps))
+                # staff work: the rows carry the staff id, never a customer's user id or credits
+                with acting_for(staff_id=request.user.id):
+                    result = loop.run_until_complete(agent.run(message, deps=deps))
             finally:
                 loop.close()
+            record_run(agent, result, task="fast", feature=USAGE_FEATURE, staff_id=request.user.id)
             # The approval requests this run filed, so the panel can link them (spec 05 R7.1).
             approvals = [
                 {"id": a.pk, "summary": a.summary, "status": a.status, "risk": a.risk}
@@ -1510,8 +1517,13 @@ class AdminCopilotChatView(APIView):
             except Exception:
                 logger.warning("admin copilot usage tracking failed", exc_info=True)
 
+            from types import SimpleNamespace
+
+            from apps.intelligence.admin_agent import _admin_system_prompt
+            from apps.intelligence.untrusted import guard_output
+
             return Response({
-                "response": result.output,
+                "response": guard_output(result.output, _admin_system_prompt(SimpleNamespace(deps=deps))),
                 "agent": "admin_copilot",
                 "approvals": approvals,
             })
@@ -1522,6 +1534,11 @@ class AdminCopilotChatView(APIView):
                 status=status.HTTP_501_NOT_IMPLEMENTED,
             )
         except Exception as e:
+            from apps.intelligence.gateway import AIBudgetExceeded
+
+            if isinstance(e, AIBudgetExceeded):  # a budget stop is a decision, not a server error
+                return Response({"detail": "AI limit reached: the AI budget is used up. Raise it in AI Model & API Key.",
+                                 "code": "ai_budget_reached"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
             return Response(
                 {"detail": f"Copilot error: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -2279,6 +2296,10 @@ class AdminBroadcastNotificationView(APIView):
         })
 
 
+CSV_IMPORT_MAX_ROWS = 1000
+CSV_IMPORT_MAX_BYTES = 2 * 1024 * 1024
+
+
 class AdminCsvImportView(APIView):
     """Import jobs from a CSV file uploaded by admin."""
 
@@ -2287,6 +2308,7 @@ class AdminCsvImportView(APIView):
     def post(self, request):
         import csv
         import io
+        import itertools
 
         csv_file = request.FILES.get("file")
         if not csv_file:
@@ -2298,6 +2320,19 @@ class AdminCsvImportView(APIView):
         if not csv_file.name.endswith(".csv"):
             return Response(
                 {"detail": "File must be a .csv"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if csv_file.size > CSV_IMPORT_MAX_BYTES:
+            return Response(
+                {"detail": f"File is too large (limit {CSV_IMPORT_MAX_BYTES // 1024} KB)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from django.conf import settings as django_settings
+
+        if csv_file.size > getattr(django_settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024):
+            return Response(
+                {"detail": "File is too large."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -2312,7 +2347,14 @@ class AdminCsvImportView(APIView):
             errors = []
             total = 0
 
-            for row_num, row in enumerate(reader, start=2):
+            # One upload creates at most CSV_IMPORT_MAX_ROWS jobs. Checked before anything is written.
+            rows = list(itertools.islice(reader, CSV_IMPORT_MAX_ROWS + 1))
+            if len(rows) > CSV_IMPORT_MAX_ROWS:
+                return Response(
+                    {"detail": f"Too many rows (limit {CSV_IMPORT_MAX_ROWS} per upload). Split the file."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            for row_num, row in enumerate(rows, start=2):
                 total += 1
                 title = (row.get("title") or "").strip()
                 if not title:
@@ -2344,18 +2386,25 @@ class AdminCsvImportView(APIView):
                 from apps.scraper.pipeline.normalizer import resolve_salary_currency
                 _resolved_currency, _raw_currency = resolve_salary_currency(row.get("currency"))
 
+                from apps.core.utils import make_unique_slug
+
                 job = Job.objects.create(
                     title=title,
+                    slug=make_unique_slug(Job, title),
                     company=company,
                     description=(row.get("description") or "").strip(),
                     location=(row.get("location") or "").strip(),
                     work_arrangement=(row.get("work_mode") or "").strip() or None,
-                    experience_level=(row.get("seniority") or "").strip() or None,
+                    experience_level=(row.get("seniority") or "").strip(),  # blank when the file has none; never invented
                     salary_min=salary_min,
                     salary_max=salary_max,
                     salary_currency=_resolved_currency,
                     salary_currency_raw=_raw_currency,
-                    apply_url=(row.get("apply_url") or "").strip(),
+                    # An imported link is never trusted: it is stored unverified (apply_url_verified stays False)
+                    # and checked by the verification engine before any Apply button shows.
+                    source_url=(row.get("apply_url") or "").strip(),
+                    direct_apply_url=(row.get("apply_url") or "").strip(),
+                    posted_at=timezone.localdate(),  # the import day, when the file says nothing else
                     source_type="employer_posted",
                     status="review",
                 )
@@ -2382,8 +2431,9 @@ class AdminCsvImportView(APIView):
                     "errors": errors,
                 },
             })
-        except Exception as e:
+        except Exception:
+            logging.getLogger(__name__).exception("csv_import_failed")
             return Response(
-                {"detail": f"CSV processing failed: {str(e)}"},
+                {"detail": "CSV processing failed. Check the file and try again."},
                 status=status.HTTP_400_BAD_REQUEST,
             )

@@ -20,7 +20,6 @@ from apps.users.models import SavedJob
 User = get_user_model()
 pytestmark = pytest.mark.django_db
 URL = "/api/v1/analytics/daily-picks/"
-ENTITLED = "apps.analytics.daily_picks.entitled"
 
 
 def _flag(on=True):
@@ -48,55 +47,7 @@ def user():
     return u
 
 
-def test_route_off_by_default(user):
-    c = APIClient()
-    c.force_authenticate(user)
-    assert c.get(URL).status_code == 403
-
-
-def test_not_entitled_gets_flag_and_no_picks(user):
-    _flag()
-    _job("a", ["python"])
-    c = APIClient()
-    c.force_authenticate(user)
-    with mock.patch(ENTITLED, return_value=False):
-        d = c.get(URL).json()["data"]
-    assert d == {"entitled": False, "picks": []}
-    assert DailyPick.objects.count() == 0
-
-
-def test_entitled_user_gets_explained_picks_once_per_day(user):
-    _flag()
-    _job("a", ["python", "django"])
-    _job("b", ["python"])
-    c = APIClient()
-    c.force_authenticate(user)
-    with mock.patch(ENTITLED, return_value=True):
-        first = c.get(URL).json()["data"]
-        again = c.get(URL).json()["data"]
-    assert first["entitled"] is True and len(first["picks"]) == 2
-    assert all(p["reasons"] and p["score"] >= daily_picks.MIN_SCORE for p in first["picks"])
-    assert [p["job_id"] for p in first["picks"]] == [p["job_id"] for p in again["picks"]]
-    assert DailyPick.objects.count() == 2
-
-
-def test_saved_jobs_and_recent_picks_are_not_repeated(user):
-    _flag()
-    a, b = _job("a", ["python", "django"]), _job("b", ["python"])
-    SavedJob.objects.create(user=user, job=a)
-    yesterday = datetime.date.today() - datetime.timedelta(days=1)
-    with mock.patch(ENTITLED, return_value=True):
-        DailyPick.objects.create(user=user, day=yesterday, job=b, score=50, reasons=["x"])
-        assert daily_picks.build_for_user(user) == []
-
-
-def test_run_daily_is_noop_when_switch_off_and_builds_when_on(user):
-    _job("a", ["python", "django"])
-    _flag(False)
-    assert daily_picks.run_daily() == 0
-    _flag(True)
-    with mock.patch(ENTITLED, return_value=True):
-        assert daily_picks.run_daily() == 1
+# daily picks rules: see test_daily_picks_rules.py
 
 
 # ── reports: CSV and XLSX ───────────────────────────────────────────────
@@ -150,7 +101,7 @@ def test_upgrade_viewed_is_a_client_event_with_no_free_text():
         taxonomy.validate_event("upgrade_viewed", {"feature": "x", "email": "a@b.c"})
 
 
-def test_every_required_event_is_emitted_from_its_place_and_only_known_gaps_remain():
+def test_every_required_event_is_emitted_from_its_place_and_no_gap_remains():
     root = Path(__file__).resolve().parents[4]
     if not (root / "frontend" / "src").exists():
         pytest.skip("frontend sources not in this checkout")
@@ -173,11 +124,59 @@ def test_order_events_fire_once_each_and_carry_no_payment_data():
     u = User.objects.create_user(email="o@example.test", password=None)
     pkg = Package.objects.create(name="Pro", slug="pro-m", audience="individual", price_amount=9900,
                                  interval="month")
+    from apps.legal.models import CookieConsent
+
+    CookieConsent.objects.create(user=u, categories={"analytics": True})
     with mock.patch("apps.events.emitter.emit") as emit:
         order = Order.objects.create(user=u, package=pkg, subtotal=100, total=100)
         order.status = "paid"
         order.save(update_fields=["status"])
         order.save(update_fields=["status"])  # already paid: no second event
     names = [c.kwargs["event_type"] for c in emit.call_args_list]
-    assert names == [signals.CHECKOUT_STARTED, signals.PAYMENT_SUCCEEDED]
+    # checkout_started comes from the checkout view (payments.funnel), not from Order create
+    assert names == [signals.PAYMENT_SUCCEEDED]
     assert all(set(c.kwargs["data"]) == {"platform"} for c in emit.call_args_list)
+
+
+def test_dismiss_stores_feedback_emits_event_and_validates(user):
+    from apps.users.models import RecommendationFeedback
+
+    job = _job("d1", ["python"])
+    c = APIClient()
+    assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": str(job.pk)}, format="json").status_code in (401, 403)
+    c.force_authenticate(user)
+    assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": "nope"}, format="json").status_code == 404
+    with mock.patch("apps.analytics.product_events.emit") as emit:
+        r = c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": str(job.pk)}, format="json")
+    assert r.status_code == 200
+    assert RecommendationFeedback.objects.filter(user=user, job=job, signal="dismiss").count() == 1
+    assert emit.call_args.kwargs["event_type"] == "job_dismissed"
+
+
+def test_dismiss_malformed_hidden_and_refused_consent(user):
+    from apps.legal.models import CookieConsent
+    from apps.users.models import RecommendationFeedback
+
+    job = _job("d2", ["python"])
+    hidden = _job("d3", ["python"])
+    Job.objects.filter(pk=hidden.pk).update(quality_state="rejected")
+    c = APIClient()
+    c.force_authenticate(user)
+    url = "/api/v1/analytics/recommendation-dismiss/"
+    for bad in ("not-a-uuid", "12abc", "9" * 40, str(hidden.pk), str(hidden.uuid), [1], {"a": 1}):
+        assert c.post(url, {"job_id": bad}, format="json").status_code == 404, bad
+    assert not RecommendationFeedback.objects.filter(user=user).exists()
+    # by uuid works, and a refusal of analytics stops the event but not the dismissal
+    CookieConsent.objects.create(user=user, action="reject_non_essential", categories={"analytics": False})
+    with mock.patch("apps.analytics.product_events.emit") as emit:
+        assert c.post(url, {"job_id": str(job.uuid)}, format="json").status_code == 200
+    emit.assert_not_called()
+    assert RecommendationFeedback.objects.filter(user=user, job=job).exists()
+
+
+def test_dismiss_switch_off_refuses(user):
+    FeatureFlag.objects.update_or_create(key="recommendation_dismiss", defaults={"label": "d", "is_enabled": False})
+    cache.clear()
+    c = APIClient()
+    c.force_authenticate(user)
+    assert c.post("/api/v1/analytics/recommendation-dismiss/", {"job_id": "x"}, format="json").status_code == 403

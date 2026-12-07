@@ -55,9 +55,6 @@ export function HeroAssistant({ className = "" }: HeroAssistantProps) {
               </span>
             </span>
           </span>
-          <span className="font-mono-data text-[10px] uppercase tracking-widest text-primary-foreground/50">
-            {isAr ? "متصل" : "ONLINE"}
-          </span>
         </div>
 
         {/* Interactive scene inside the console */}

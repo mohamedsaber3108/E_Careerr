@@ -84,8 +84,37 @@ def check_backup(now: datetime | None = None) -> dict:
     return {"name": "Backup freshness", "status": status, "message": f"Last backup {age:.1f} h ago (limit {limit:g} h)"}
 
 
+def check_restore_drill(today=None) -> dict:
+    """Age of the last recorded restore drill. Warn over MONITORING_DRILL_MAX_DAYS (default 95), error at twice
+    that or when the last drill failed. No drill recorded: not configured (not red)."""
+    from .models import RestoreDrill
+
+    last = RestoreDrill.objects.order_by("-performed_on", "-id").first()
+    if last is None:
+        return {"name": "Restore drill", "status": "not_configured", "message": "No restore drill recorded yet."}
+    limit = int(getattr(settings, "MONITORING_DRILL_MAX_DAYS", 95))
+    age = ((today or timezone.localdate()) - last.performed_on).days
+    status = "error" if (last.result == "failed" or age > 2 * limit) else "warning" if (
+        age > limit or last.result == "partial") else "healthy"
+    return {"name": "Restore drill", "status": status,
+            "message": f"Last drill {age} days ago ({last.get_result_display().lower()}, {last.duration_minutes} min)"}
+
+
+def check_beat(now=None) -> dict:
+    from . import heartbeat
+
+    r = heartbeat.beat_status(now)
+    if r["status"] == "unknown":
+        return {"name": "Celery beat", "status": "warning", "message": "No scheduler heartbeat seen yet."}
+    if r["status"] == "stale":
+        return {"name": "Celery beat", "status": "error",
+                "message": f"Scheduler or worker silent for {r['age_seconds']} s (limit {r['limit_seconds']} s). "
+                           "The beat message goes through a worker, so either one may be down."}
+    return {"name": "Celery beat", "status": "healthy", "message": f"Last beat {r['age_seconds']} s ago"}
+
+
 def all_checks() -> list:
     try:
-        return check_tls() + [check_backup()]
+        return check_tls() + [check_backup(), check_restore_drill(), check_beat()]
     except Exception as exc:
         return [{"name": "TLS and backup checks", "status": "error", "message": str(exc)[:200]}]

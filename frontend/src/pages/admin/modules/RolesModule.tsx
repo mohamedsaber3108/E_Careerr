@@ -8,6 +8,7 @@ import {
   type CustomRole,
 } from "@/services/adminPlane";
 import { ReasonDialog, StateBox, errorText, useIsAr, when } from "./common";
+import { DenyRulesPanel } from "./DenyRulesPanel";
 
 type Pending =
   | { kind: "toggle"; role: CustomRole }
@@ -119,6 +120,8 @@ export default function RolesModule() {
           {editing && <Button variant="outline" onClick={reset}>{isAr ? "إلغاء التعديل" : "Cancel edit"}</Button>}
         </div>
       </fieldset>
+
+      <DenyRulesPanel perms={perms} />
 
       <ReasonDialog
         open={pending !== null}

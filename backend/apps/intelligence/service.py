@@ -15,6 +15,13 @@ from .circuit_breaker import ai_circuit_breaker
 
 logger = structlog.get_logger()
 
+def budget_note() -> str:
+    """The EN/AR 'AI limit reached' note (the request has no language, so both are given)."""
+    from apps.intelligence.gateway.budget import LIMIT_NOTE
+
+    return LIMIT_NOTE["en"].strip() + "\n" + LIMIT_NOTE["ar"].strip()
+
+
 FALLBACK_RESPONSE = LLMResponse(
     content="I'm temporarily unavailable. Please try again in a few minutes.",
     model="fallback",
@@ -63,7 +70,7 @@ class AIService:
                 # A used-up budget is a decision, not an outage: do not trip the circuit breaker.
                 logger.warning("ai_budget_reached", scope=getattr(e, "scope", ""))
                 return LLMResponse(
-                    content="AI is paused because the monthly budget was reached.",
+                    content=budget_note(),
                     model="budget_stop", metadata={"is_fallback": True, "budget_exceeded": True},
                 )
             ai_circuit_breaker.record_failure()

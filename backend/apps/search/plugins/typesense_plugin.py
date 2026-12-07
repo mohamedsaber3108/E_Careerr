@@ -91,6 +91,32 @@ class TypesenseSearchPlugin(SearchPlugin):
             logger.error("typesense_batch_error", error=str(e), collection=collection)
             raise
 
+    def ensure_field(self, collection: str, field: dict[str, Any]) -> bool:
+        """Add `field` to an existing collection if it is missing. Returns True when it was added."""
+        existing = {f["name"] for f in self.client.collections[collection].retrieve().get("fields", [])}
+        if field["name"] in existing:
+            return False
+        self.client.collections[collection].update({"fields": [field]})
+        return True
+
+    def update_documents_batch(
+        self, collection: str, documents: list[dict[str, Any]]
+    ) -> dict[str, int]:
+        """Partial update (id plus the changed fields) of documents that already exist. A document that is not
+        in the index is counted as `missing`, never created."""
+        if not documents:
+            return {"updated": 0, "missing": 0, "failed": 0}
+        results = self.client.collections[collection].documents.import_(documents, {"action": "update"})
+        out = {"updated": 0, "missing": 0, "failed": 0}
+        for r in results:
+            if r.get("success", True):
+                out["updated"] += 1
+            elif r.get("code") == 404:
+                out["missing"] += 1
+            else:
+                out["failed"] += 1
+        return out
+
     def delete_document(self, collection: str, document_id: str) -> None:
         try:
             self.client.collections[collection].documents[document_id].delete()
@@ -167,6 +193,15 @@ class TypesenseSearchPlugin(SearchPlugin):
 
         return params
 
+    @staticmethod
+    def _q(value: Any) -> str:
+        """A filter value as one literal. Text goes inside backticks with any backtick removed, so a visitor's
+        text can never add `&&` or `||` terms (it could otherwise switch the mandatory trust filter off).
+        Numbers and booleans stay bare."""
+        if isinstance(value, bool) or isinstance(value, (int, float)):
+            return str(value)
+        return "`" + str(value).replace("`", "") + "`"
+
     def _build_filter_string(self, filters: dict[str, Any]) -> list[str]:
         parts = []
         for key, value in filters.items():
@@ -175,7 +210,7 @@ class TypesenseSearchPlugin(SearchPlugin):
             if value is None:
                 continue
             if isinstance(value, list):
-                parts.append(f"{key}:[{','.join(str(v) for v in value)}]")
+                parts.append(f"{key}:[{','.join(self._q(v) for v in value)}]")
             elif isinstance(value, tuple) and len(value) == 2:
                 low, high = value
                 if low is not None and high is not None:
@@ -187,7 +222,7 @@ class TypesenseSearchPlugin(SearchPlugin):
             elif isinstance(value, bool):
                 parts.append(f"{key}:={'true' if value else 'false'}")
             else:
-                parts.append(f"{key}:={value}")
+                parts.append(f"{key}:={self._q(value)}")
         return parts
 
     def _parse_response(self, result: dict, query: SearchQuery) -> SearchResponse:

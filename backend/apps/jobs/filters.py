@@ -4,6 +4,45 @@ from django.utils import timezone
 from datetime import timedelta
 from apps.jobs.models import Job
 
+# Countries offered by the jobs list filter (Egypt and the Gulf first). Jobs carry a free-text location, so a
+# country matches its English and Arabic names and its main cities. Codes are ISO 3166-1 alpha-2.
+COUNTRY_TERMS = {
+    "EG": ["egypt", "مصر", "cairo", "القاهرة", "giza", "الجيزة", "alexandria", "الإسكندرية", "new cairo", "6th of october"],
+    "SA": ["saudi", "السعودية", "riyadh", "الرياض", "jeddah", "جدة", "dammam", "الدمام", "khobar", "الخبر"],
+    "AE": ["united arab emirates", "uae", "الإمارات", "dubai", "دبي", "abu dhabi", "أبوظبي", "sharjah", "الشارقة"],
+    "QA": ["qatar", "قطر", "doha", "الدوحة"],
+    "KW": ["kuwait", "الكويت"],
+    "BH": ["bahrain", "البحرين", "manama", "المنامة"],
+    "OM": ["oman", "عمان", "عُمان", "muscat", "مسقط"],
+    "JO": ["jordan", "الأردن", "amman"],
+    "MA": ["morocco", "المغرب", "casablanca", "الدار البيضاء", "rabat"],
+}
+
+
+def direct_apply_only(queryset):
+    """The SQL form of Job.can_apply_direct (the Apply gate): verified employer URL, open, not past its deadline,
+    and not on a blocked (aggregator) host. Keep in step with Job.can_apply_direct in models.py."""
+    import re
+
+    from apps.verification.models import get_blocked_domains
+
+    today = timezone.localdate()
+    qs = (
+        queryset.filter(apply_url_verified=True, is_expired=False, quality_state__in=Job.QUALITY_ACTIVE_STATES)
+        .exclude(direct_apply_url__isnull=True).exclude(direct_apply_url="")
+        .filter(Q(deadline__isnull=True) | Q(deadline__gte=today))
+    )
+    for domain in get_blocked_domains():
+        host = (domain or "").strip().lower().lstrip(".")
+        if host:
+            qs = qs.exclude(direct_apply_url__iregex=r"^https?://([^/]*\.)?" + re.escape(host) + r"([:/?#]|$)")
+    return qs
+
+
+
+from django.core.validators import MaxValueValidator, MinValueValidator  # noqa: E402
+
+_SALARY_BOUNDS = [MinValueValidator(0), MaxValueValidator(10**9)]
 
 class JobFilter(django_filters.FilterSet):
     """Advanced filtering for job listings"""
@@ -42,10 +81,14 @@ class JobFilter(django_filters.FilterSet):
     tags = django_filters.CharFilter(method="filter_tags", label="Multiple tags")
     
     # Salary
-    salary_min = django_filters.NumberFilter(field_name="salary_min", lookup_expr="gte")
-    salary_max = django_filters.NumberFilter(field_name="salary_max", lookup_expr="lte")
+    salary_min = django_filters.NumberFilter(field_name="salary_min", lookup_expr="gte", validators=_SALARY_BOUNDS)
+    salary_max = django_filters.NumberFilter(field_name="salary_max", lookup_expr="lte", validators=_SALARY_BOUNDS)
     has_salary = django_filters.BooleanFilter(method="filter_has_salary", label="Has salary info")
     
+    # Country (location text; see COUNTRY_TERMS) and the Apply gate
+    country = django_filters.CharFilter(method="filter_country", label="Country code (EG, SA, AE, ...)")
+    direct_only = django_filters.BooleanFilter(method="filter_direct_only", label="Only jobs with a verified direct apply link")
+
     # Date posted
     posted_within = django_filters.NumberFilter(method="filter_posted_within", label="Days since posted")
     
@@ -95,9 +138,25 @@ class JobFilter(django_filters.FilterSet):
             )
         return queryset.filter(salary_min__isnull=True, salary_max__isnull=True)
 
+    def filter_country(self, queryset, name, value):
+        terms = COUNTRY_TERMS.get((value or "").strip().upper())
+        if not terms:
+            return queryset
+        q = Q()
+        for term in terms:
+            q |= Q(location__icontains=term)
+        return queryset.filter(q)
+
+    def filter_direct_only(self, queryset, name, value):
+        return direct_apply_only(queryset) if value else queryset
+
     def filter_posted_within(self, queryset, name, value):
         """Filter jobs posted within N days"""
-        cutoff_date = timezone.now() - timedelta(days=value)
+        # NumberFilter hands over a Decimal, which timedelta refuses (every posted_within call used to 500).
+        days = int(value)
+        if days <= 0:
+            return queryset
+        cutoff_date = timezone.now() - timedelta(days=days)
         # Convert to date for comparison with posted_at (DateField)
         cutoff_date = cutoff_date.date()
         return queryset.filter(posted_at__gte=cutoff_date)

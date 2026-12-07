@@ -57,7 +57,7 @@ export function GroupedJobs({ isAr }: { isAr: boolean }) {
           <ul className="grid gap-2 sm:grid-cols-2">
             {data.groups[s.key].map((job) => (
               <li key={job.id} className="min-w-0 rounded-xl border p-3">
-                <Link to={`/app/jobs/${job.slug}`} className="font-medium text-primary link-underline break-words">{job.title}</Link>
+                <Link to={`/jobs/${job.slug}`} className="font-medium text-primary link-underline break-words">{job.title}</Link>
                 <p className="text-caption text-muted-foreground">{job.company_name}</p>
                 {typeof job.match_score === "number" && (
                   <p className="text-caption">{job.match_score}%</p>

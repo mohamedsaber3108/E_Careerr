@@ -35,14 +35,13 @@ class CompanyManageSerializer(serializers.ModelSerializer):
 class EmployerProfileSerializer(serializers.ModelSerializer):
     """Serializer for employer profile"""
     company = CompanySerializer(read_only=True)
-    company_id = serializers.IntegerField(write_only=True, required=False)
     user_email = serializers.EmailField(source='user.email', read_only=True)
     user_name = serializers.CharField(source='user.get_full_name', read_only=True)
     
     class Meta:
         model = EmployerProfile
         fields = [
-            'id', 'user_email', 'user_name', 'company', 'company_id',
+            'id', 'user_email', 'user_name', 'company',
             'job_title', 'phone', 'is_verified', 'verified_at',
             'verification_requested_at', 'verification_note',
             'created_at'
@@ -81,16 +80,33 @@ class JobPostingListSerializer(serializers.ModelSerializer):
     remote_type_display = serializers.CharField(source='get_remote_type_display', read_only=True)
     salary_display = serializers.SerializerMethodField()
     applications_count = serializers.SerializerMethodField()
+    apply_method = serializers.SerializerMethodField()
+    apply_url_status = serializers.SerializerMethodField()
+
+    def get_apply_method(self, obj):
+        from .apply_method import method_of
+        return method_of(obj.apply_url)
+
+    def get_apply_url_status(self, obj):
+        """quick: nothing to check. external: pending until the background check ran, then verified or failed."""
+        if not (obj.apply_url or '').strip():
+            return 'not_needed'
+        if obj.apply_url_checked_at is None:
+            return 'pending'
+        return 'verified' if obj.apply_url_verified else 'failed'
+
+    # Additive (employer dashboard): applicants of this posting per stage.
+    applications_by_stage = serializers.SerializerMethodField()
     
     class Meta:
         model = JobPosting
         fields = [
-            'id', 'uuid', 'title', 'company_name', 'company_logo',
+            'id', 'uuid', 'title', 'company_name', 'company_logo', 'apply_method', 'apply_url_status',
             'location', 'employment_type', 'employment_type_display',
             'remote_type', 'remote_type_display', 'experience_level',
             'salary_min', 'salary_max', 'salary_currency', 'salary_display',
             'status', 'status_display', 'published_at', 'expires_at',
-            'views_count', 'clicks_count', 'applications_count',
+            'views_count', 'clicks_count', 'applications_count', 'applications_by_stage',
             'created_at', 'updated_at'
         ]
         read_only_fields = [
@@ -113,9 +129,24 @@ class JobPostingListSerializer(serializers.ModelSerializer):
             return f"Up to {currency} {obj.salary_max:,}"
         return None
     
+    @staticmethod
+    def _applications(obj):
+        """Applications live on the mirrored public Job (JobApplication.job), not on the posting itself."""
+        from .models import JobApplication
+
+        if not obj.mirrored_job_id:
+            return JobApplication.objects.none()
+        return JobApplication.objects.filter(job_id=obj.mirrored_job_id)
+
     def get_applications_count(self, obj):
         """Get count of applications"""
-        return obj.applications.count() if hasattr(obj, 'applications') else 0
+        return self._applications(obj).count()
+
+    def get_applications_by_stage(self, obj):
+        from django.db.models import Count
+
+        counts = {row["status"]: row["n"] for row in self._applications(obj).values("status").annotate(n=Count("pk"))}
+        return {stage: counts.get(stage, 0) for stage in ("applied", "viewed", "shortlisted", "rejected")}
 
 
 class JobPostingDetailSerializer(JobPostingListSerializer):
@@ -129,53 +160,65 @@ class JobPostingDetailSerializer(JobPostingListSerializer):
             'apply_url', 'apply_url_verified', 'rejected_reason',
             'custom_form_fields'
         ]
+        # Moderation results are set by the platform, never by the poster.
+        read_only_fields = list(getattr(JobPostingListSerializer.Meta, 'read_only_fields', [])) + [
+            'apply_url_verified', 'rejected_reason',
+        ]
 
 
 class JobPostingWriteSerializer(serializers.ModelSerializer):
-    """Serializer for creating/updating job postings"""
+    """Serializer for creating/updating job postings.
+
+    `apply_method` is "quick" (apply on E-Career, no URL) or "external" (the employer's own page, checked later in the
+    background). If it is left out, a given URL means "external" and no URL means "quick".
+    """
+    apply_method = serializers.ChoiceField(choices=["quick", "external"], required=False)
+    apply_url = serializers.URLField(max_length=2000, required=False, allow_blank=True)
 
     class Meta:
         model = JobPosting
         fields = [
-            'title', 'description', 'requirements',
+            'id', 'uuid', 'title', 'description', 'requirements',
             'employment_type', 'experience_level', 'remote_type', 'location',
             'salary_min', 'salary_max', 'salary_currency',
-            'apply_url', 'custom_form_fields'
+            'apply_url', 'apply_method', 'custom_form_fields'
         ]
-    
-    def validate_apply_url(self, value):
-        """Validate apply URL is on company domain"""
-        from urllib.parse import urlparse
-        
-        employer = self.context['request'].user.employer_profile
-        company_website = employer.company.website
-        
-        if not company_website:
-            raise serializers.ValidationError(
-                "Company website must be set before posting jobs"
-            )
-        
-        url_domain = urlparse(value).netloc.lower()
-        company_domain = urlparse(company_website).netloc.lower()
-        
-        # Remove www. prefix for comparison
-        url_domain = url_domain.replace('www.', '')
-        company_domain = company_domain.replace('www.', '')
-        
-        if company_domain not in url_domain:
-            raise serializers.ValidationError(
-                f"Apply URL must be on company domain ({company_domain})"
-            )
-        
-        return value
-    
+        read_only_fields = ['id', 'uuid']
+        extra_kwargs = {
+            'salary_min': {'min_value': 0, 'max_value': 10**9},
+            'salary_max': {'min_value': 0, 'max_value': 10**9},
+        }
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['apply_method'] = JobPostingListSerializer.get_apply_method(None, instance)
+        data['apply_url_status'] = JobPostingListSerializer.get_apply_url_status(None, instance)
+        return data
+
     def validate(self, data):
-        """Validate salary range"""
+        """Apply method rules, and the salary range."""
+        from .apply_method import EXTERNAL, QUICK, check_external_apply_url, message_for, method_of
+
         if data.get('salary_min') and data.get('salary_max'):
             if data['salary_min'] > data['salary_max']:
                 raise serializers.ValidationError({
                     'salary_min': 'Minimum salary cannot exceed maximum salary'
                 })
+
+        instance = self.instance
+        url = data.get('apply_url', instance.apply_url if instance else '')
+        method = data.get('apply_method') or (method_of(url) if ('apply_url' in data or instance is None) else method_of(instance.apply_url))
+        if method == QUICK:
+            data['apply_url'] = ''  # quick apply takes applications on E-Career: no external URL is kept
+        else:
+            from .permissions import acting_employer_profile
+
+            company = acting_employer_profile(self.context['request'].user).company
+            code = check_external_apply_url(url, company)
+            if code:
+                raise serializers.ValidationError({'apply_url': [message_for(code)]})
+            data['apply_url'] = url.strip()
+        data.pop('apply_method', None)
         return data
 
 
@@ -192,10 +235,10 @@ class JobApplicationSerializer(serializers.ModelSerializer):
         model = JobApplication
         fields = [
             'id', 'user_name', 'user_email', 'job_title', 'job_id',
-            'status', 'status_display', 'cv_snapshot', 'cv_url',
+            'status', 'status_display', 'cv_url',
             'custom_form_responses', 'applied_at'
         ]
-        read_only_fields = ['id', 'applied_at', 'cv_snapshot', 'custom_form_responses']
+        read_only_fields = ['id', 'applied_at', 'custom_form_responses']
     
     def get_cv_url(self, obj):
         """Authenticated, authorization-checked download URL (directive
@@ -342,7 +385,9 @@ class CandidateRankingSerializer(serializers.ModelSerializer):
             'status',
             'ranked_at',
         ]
-        read_only_fields = ['id', 'ranked_at', 'user_name', 'user_email']
+        # The ranking row belongs to the employer that ran it and is about one candidate and one job; only
+        # CandidateRankingUpdateSerializer may change the review status.
+        read_only_fields = ['id', 'ranked_at', 'user_name', 'user_email', 'employer', 'user', 'job', 'status']
 
 
 class CandidateRankingUpdateSerializer(serializers.ModelSerializer):
@@ -377,7 +422,7 @@ class TalentDiscoverySerializer(serializers.ModelSerializer):
             'notes',
             'created_at',
         ]
-        read_only_fields = ['id', 'created_at', 'user_name', 'user_email']
+        read_only_fields = ['id', 'created_at', 'user_name', 'user_email', 'employer', 'user']
 
 
 class TalentDiscoveryCreateSerializer(serializers.ModelSerializer):
@@ -402,7 +447,8 @@ class EmployerRankingRequestSerializer(serializers.Serializer):
     candidate_ids = serializers.ListField(
         child=serializers.IntegerField(),
         required=False,
-        default=list
+        default=list,
+        max_length=100,  # one ranking request names at most 100 candidates
     )
     rank_all = serializers.BooleanField(
         default=False,

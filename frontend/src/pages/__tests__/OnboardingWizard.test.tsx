@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import OnboardingWizard from "../OnboardingWizard";
+import axe from "axe-core";
 import { ApiError } from "@/services/client";
 
 const mocks = vi.hoisted(() => ({
@@ -133,5 +134,29 @@ describe("OnboardingWizard", () => {
     mocks.lang = "ar";
     renderPage();
     expect(await screen.findByText("جهّز ملفك المهني")).toBeTruthy();
+  });
+
+  it("shows a loading line, then a retryable error when the state fails to load", async () => {
+    mocks.getState.mockRejectedValueOnce(new ApiError("down", 500));
+    renderPage();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your setup...");
+    expect(await screen.findByText("Could not load your setup. Try again.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Next" })).toBeTruthy();
+  });
+
+  it.each(["en", "ar"])("has no axe violations on the first step and the goals step (%s)", async (lang) => {
+    mocks.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector("input[type=file]")).toBeTruthy());
+    const rules = { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } };
+    expect((await axe.run(container, rules)).violations.map((v) => v.id)).toEqual([]);
+    const buttons = container.querySelectorAll("button");
+    fireEvent.click(buttons[buttons.length - 1]);
+    await screen.findByText(/Python/);
+    fireEvent.click(container.querySelectorAll("button")[container.querySelectorAll("button").length - 1]);
+    await waitFor(() => expect(container.querySelector("#wizard-role")).toBeTruthy());
+    expect((await axe.run(container, rules)).violations.map((v) => v.id)).toEqual([]);
   });
 });

@@ -88,9 +88,27 @@ export const MODULES: AdminModuleDef[] = [
     load: () => import("./modules/IncidentsModule"),
   },
   {
+    id: "security-summaries", labelEn: "Security summaries", labelAr: "ملخصات الأمان", permission: "audit.view",
+    flag: "security_console", flagOffByDefault: true, healthPath: "/admin-api/security/summaries/",
+    load: () => import("./modules/SecuritySummaryModule"),
+  },
+  {
+    id: "issues", labelEn: "Issues", labelAr: "المشكلات", permission: "system.health",
+    flag: "issue_center", flagOffByDefault: true, healthPath: "/admin-api/issues/",
+    load: () => import("./modules/IssuesModule"),
+  },
+  {
     id: "campaigns", labelEn: "Campaigns", labelAr: "الحملات", permission: "notifications.manage",
     flag: "campaigns", flagOffByDefault: true, healthPath: "/admin-api/campaigns/templates/",
     load: () => import("./modules/CampaignsModule"),
+  },
+  {
+    id: "integrations", labelEn: "Integrations", labelAr: "التكاملات", permission: "system.health",
+    healthPath: "/admin-api/integrations/", load: () => import("./modules/IntegrationsModule"),
+  },
+  {
+    id: "blocklist", labelEn: "Blocked job sites", labelAr: "مواقع وظائف محظورة", permission: "sources.view",
+    healthPath: "/admin-api/blocklist/domains/?page_size=1", load: () => import("./modules/BlocklistModule"),
   },
   {
     id: "switches", labelEn: "Feature switches", labelAr: "مفاتيح الميزات", permission: "system.flags",
@@ -131,6 +149,10 @@ export const MODULES: AdminModuleDef[] = [
   {
     id: "cms", labelEn: "Content (CMS)", labelAr: "إدارة المحتوى", permission: "content.review",
     flag: "cms_console", flagOffByDefault: true, healthPath: "/admin-api/cms/blocks/", load: () => import("./modules/CmsModule"),
+  },
+  {
+    id: "search-trends", labelEn: "Search trends", labelAr: "اتجاهات البحث", permission: "reports.view",
+    flag: "search_trends", flagOffByDefault: true, healthPath: "/admin-api/search-trends/", load: () => import("./modules/SearchTrendsModule"),
   },
   {
     id: "redirects", labelEn: "Redirects", labelAr: "التحويلات", permission: "content.publish",

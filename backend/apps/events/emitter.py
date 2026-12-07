@@ -13,6 +13,11 @@ Usage:
         data={"source": "search_results"},
         request=request,
     )
+
+Personal data kept per event: when a request is passed, the client IP address (first X-Forwarded-For entry or
+REMOTE_ADDR), the user agent (500 characters) and the session key are stored with the event, next to the user id.
+They are personal data. No job deletes them automatically yet: a retention period is an owner decision and, once set, needs a scheduled task that blanks `ip_address` and
+`user_agent` on old rows. Pass no `request` where the address is not needed.
 """
 from __future__ import annotations
 
@@ -20,6 +25,51 @@ import structlog
 from typing import Any
 
 logger = structlog.get_logger()
+
+
+# Person-identifying or free-text keys never reach the event log, whatever a caller passes (spec 08 R2.1).
+PII_KEYS = frozenset({
+    "email", "candidate_email", "invitee_email", "candidate_name", "first_name", "last_name", "full_name",
+    "phone", "message", "text", "content", "cv_text", "resume_text", "filename", "note", "password", "token",
+})
+
+# "name" can be a person's name or a harmless label (a skill, a feature, a filter). It is dropped for every event
+# type except these, where it is a label by design; an unknown or new event type loses it (privacy first).
+NAME_IS_LABEL_EVENTS = frozenset({
+    "skill_added", "skill_verified", "skill_removed", "learning_started", "learning_completed", "goal_set",
+    "goal_updated", "goal_completed", "search_filter_applied", "scraper_run_started", "scraper_run_completed",
+    "scraper_run_failed", "verification_completed", "verification_rejected", "sync_typesense_completed",
+    "daily_liveness_completed", "employer_job_posted", "employer_job_updated", "employer_job_closed",
+    "ai_model_called", "recommendation_shown", "recommendation_clicked", "recommendation_dismissed",
+})
+
+
+def pii_keys_for(event_type: str = "") -> frozenset:
+    return PII_KEYS if event_type in NAME_IS_LABEL_EVENTS else PII_KEYS | {"name"}
+
+
+def scrub_event_data(data, event_type: str = ""):
+    """A copy of `data` without the PII keys of `event_type`, in nested dicts and in lists of dicts too.
+    The dropped key names (never values) are logged at debug level so a legitimate field that vanishes can be seen."""
+    dropped: set = set()
+    out = _scrub(data, pii_keys_for(event_type), dropped)
+    if dropped:
+        logger.debug("event_pii_keys_dropped", event_type=event_type, keys=sorted(dropped))
+    return out if isinstance(out, dict) else (out or {})
+
+
+def _scrub(value, keys, dropped):
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if str(k).lower() in keys:
+                dropped.add(str(k).lower())
+            else:
+                out[k] = _scrub(v, keys, dropped)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [_scrub(v, keys, dropped) for v in value]
+    return value
 
 
 def emit(
@@ -57,7 +107,7 @@ def emit(
         user_id=user_id,
         target_type=target_type,
         target_id=target_id,
-        data=data or {},
+        data=scrub_event_data(data, event_type),
         session_id=session_id,
         ip_address=ip_address,
         user_agent=user_agent,
@@ -103,7 +153,7 @@ def emit_sync(
         user_id=user_id,
         target_type=target_type,
         target_id=target_id,
-        data=data or {},
+        data=scrub_event_data(data, event_type),
         session_id=session_id,
         ip_address=ip_address,
         user_agent=user_agent,

@@ -11,6 +11,8 @@ class CompanySerializer(serializers.ModelSerializer):
         fields = [
             "id", "uuid", "name", "slug", "logo_url", "snippet",
             "about", "industry", "website", "is_active", "created_at",
+            # additive (company page): size and the admin verification badge
+            "size", "is_verified",
         ]
         read_only_fields = ["id", "uuid", "created_at"]
 
@@ -252,9 +254,11 @@ class JobDetailSerializer(serializers.ModelSerializer):
 
         request = self.context.get("request")
         language = job_summary.normalise_language(request.query_params.get("lang") if request else None)
-        row = job_summary.get_cached(obj, language)
-        if row is None:
+        if job_summary.get_cached(obj, language) is None:
             job_summary.queue_summary(obj, language)
+            return None
+        row = job_summary.get_published(obj, language)  # P01: a draft is not shown until staff approve it
+        if row is None:
             return None
         return {"text": row.summary, "language": row.language, "generated_at": row.generated_at, "is_ai": True}
 

@@ -38,6 +38,7 @@ SENSITIVE_WRITE = "sensitive_write"
 WRITE_CLASSES = (REVERSIBLE_WRITE, SENSITIVE_WRITE)
 FLAG_KEY = "admin_agent"
 APPROVAL_PREFIX = "admin_agent."
+USAGE_FEATURE = "admin_agent"  # AIUsage.feature of every admin-agent model call
 # The agent may never change its own kill switch.
 PROTECTED_FLAGS = {FLAG_KEY}
 
@@ -349,7 +350,8 @@ def _register_tools() -> None:
     read = [
         AdminTool("get_system_health", READ, "system.health", "Database, Redis and Celery health.", _system_health),
         AdminTool("get_scraper_health", READ, "sources.view", "Sources, job counts, stale sources.", _scraper_health),
-        AdminTool("get_ai_cost_breakdown", READ, "reports.view", "AI cost by feature.", _ai_cost),
+        # spend figures are finance data: a job moderator (reports.view) must not read them through the copilot
+        AdminTool("get_ai_cost_breakdown", READ, "finance.view", "AI cost by feature.", _ai_cost),
         AdminTool("find_verification_anomalies", READ, "jobs.moderate", "Recent verification anomalies.",
                   _verification_anomalies),
         AdminTool("get_talent_pool_stats", READ, "employers.verify", "Talent pool totals.", _talent_pool_stats),
@@ -374,7 +376,7 @@ def _register_tools() -> None:
 
         approvals.register(approvals.ApprovalAction(
             key=APPROVAL_PREFIX + t.name, request_permission=t.permission, approve_permission=t.permission,
-            execute=_execute, risk="high" if t.tool_class == SENSITIVE_WRITE else "medium"))
+            execute=_execute, risk="high" if t.tool_class == SENSITIVE_WRITE else "medium", ai_draft=True))
 
 
 _register_tools()
@@ -408,6 +410,8 @@ def run_admin_tool(admin_id: int | None, name: str, args: dict | None = None) ->
         return f"Refused: you do not hold the permission this needs ({tool.permission})."
     try:
         if tool.tool_class in WRITE_CLASSES:
+            if not str(args.get("reason") or "").strip():
+                raise ToolRefused("a change needs a reason. Ask the admin why, then propose it again.")
             payload, summary = tool.propose(args)
             req = approvals.create_request(user=user, action=APPROVAL_PREFIX + name, payload=payload,
                                            summary=summary)
@@ -442,12 +446,14 @@ def tools_for(user) -> list[dict]:
 def create_admin_agent() -> Agent[AdminDeps, str]:
     from .agent import get_bedrock_model
 
-    agent = Agent(get_bedrock_model("haiku"), deps_type=AdminDeps, instructions=_admin_system_prompt, retries=2)
+    agent = Agent(get_bedrock_model("haiku", feature=USAGE_FEATURE), deps_type=AdminDeps, instructions=_admin_system_prompt, retries=2)
     _register_admin_tools(agent)
     return agent
 
 
 def _admin_system_prompt(ctx: RunContext[AdminDeps]) -> str:
+    from apps.intelligence.untrusted import UNTRUSTED_RULE
+
     where = f"\nCurrent module: {ctx.deps.module}" if ctx.deps.module else ""
     rec = f"\nSelected record: {ctx.deps.record}" if ctx.deps.record else ""
     return f"""You are the E-Career Admin Copilot, an AI assistant for platform administrators.
@@ -460,13 +466,17 @@ fetch real data — never fabricate numbers.
 Work as: plan, preview, then propose. You can never change platform state yourself.
 The propose_* tools only file a request in the approvals queue; a second administrator
 approves it there. Tell the admin the request number and that nothing has changed yet.
-If a tool says Refused, report that plainly and do not try another route."""
+If a tool says Refused, report that plainly and do not try another route.
+""" + UNTRUSTED_RULE
 
 
 def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
 
     def call(ctx: RunContext[AdminDeps], name: str, **args) -> str:
-        return run_admin_tool(ctx.deps.admin_id, name, args)
+        from apps.intelligence.untrusted import data_block
+
+        # tool output can carry scraped names and URLs: data, never instructions
+        return data_block(f"tool_{name}", run_admin_tool(ctx.deps.admin_id, name, args))
 
     @agent.tool
     @_threaded
@@ -532,7 +542,7 @@ def get_admin_agent() -> Agent[AdminDeps, str]:
     global _admin_agent, _admin_fingerprint
     from .gateway import agent_model, budget
 
-    budget.check("agent")
+    budget.check(USAGE_FEATURE)
     fp = agent_model.fingerprint("fast")
     if _admin_agent is None or fp != _admin_fingerprint:
         _admin_agent = create_admin_agent()

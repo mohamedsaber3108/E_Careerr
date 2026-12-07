@@ -2,6 +2,7 @@
 Celery tasks for job scraping pipeline.
 """
 from celery import shared_task
+from apps.core.task_locks import single_instance
 from django.utils import timezone
 from datetime import timedelta
 from typing import List, Dict
@@ -13,7 +14,7 @@ from apps.core.models import PipelineHealth, PlatformConfig
 from .ats import (
     greenhouse, lever, ashby, bamboohr, smartrecruiters, workable, teamtailor,
     workday, icims, oracle, sap, eightfold, recruitee, personio, jobvite,
-    breezy, pinpoint, rippling, freshteam, manatal, join, gem, polymer,
+    breezy, pinpoint, rippling, freshteam, manatal, join, gem, polymer, comeet, jobscore,
 )
 from .orchestrator import orchestrator, scrape_all_sources_orchestrated
 from .strategy_router import StrategyRouter
@@ -21,6 +22,7 @@ from . import ops
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score
 from .pipeline.deduplicator import generate_job_hash, generate_job_slug
+from .source_secret import base_slug, public_slug
 from .pipeline.normalizer import (
     normalize_employment_type,
     normalize_experience_level,
@@ -35,7 +37,73 @@ from apps.verification.engine import VerificationEngine
 from apps.verification.stages import ATSFingerprintStage
 
 
+def _execute_source(source: Source, started_at):
+    """Run one source and record the result on it. Returns (found, added), or None when the run failed.
+    Shared by the 6-hourly sweep, the per-source dispatcher and run-now, so all three leave the same trail
+    (last_run_at, last_run_status, error_count, run history, failure alert)."""
+    from apps.core.flags import is_enabled
+
+    try:
+        # Update source status
+        source.last_run_at = timezone.now()
+        source.last_run_status = 'running'
+        source.save(update_fields=['last_run_at', 'last_run_status'])
+
+        # Scrape based on ATS platform
+        jobs = scrape_source(source)
+        jobs = _apply_quota(jobs, source)
+
+        # Process and store jobs
+        added = process_and_store_jobs(jobs, source)
+        ops.record_run(source, found=len(jobs), added=added, started_at=started_at)
+
+        # Update source stats
+        now = timezone.now()
+        source.jobs_found_last_run = len(jobs)
+        source.jobs_added_last_run = added
+        source.last_run_status = 'success'
+        source.error_count = 0
+        source.last_error = ''
+        source.last_success_at = now
+        if len(jobs) > 0:
+            source.last_nonzero_at = now
+        # §4/§11 anomaly-detection input: exponential moving average
+        # (alpha=0.3) of jobs found per run, so "historical average
+        # 700, this run 0" can be measured against a real trailing
+        # average instead of a hardcoded threshold. EMA chosen over a
+        # simple running mean so it adapts to a source's genuinely
+        # growing/shrinking posting volume rather than being anchored
+        # to its very first runs forever.
+        prev_avg = source.historical_average_jobs or 0.0
+        source.historical_average_jobs = (
+            len(jobs) if prev_avg == 0.0 else (0.3 * len(jobs) + 0.7 * prev_avg)
+        )
+        source.save()
+
+        return len(jobs), added
+    except Exception as e:
+        # Log error and continue with next source
+        source.last_run_status = 'failed'
+        source.error_count += 1
+        source.last_error = str(e)
+        source.last_failure_at = timezone.now()
+        source.save()
+        ops.record_failure(source, e)
+        if is_enabled("scraper_auto_pause", default=False):
+            # A failed run needs a history row so "3 failed runs in a row" can be seen.
+            ops.record_run(source, found=0, added=0, started_at=started_at, error=str(e))
+        from apps.core.admin_notifications import raise_notification
+    
+        raise_notification(
+            category="scraping", severity="high" if source.error_count >= 3 else "warning",
+            title=f"Source failed: {source.name}"[:200], body=str(e)[:500],
+            dedupe_key=f"source:{source.pk}:failed", entity_ref=f"source:{source.pk}",
+        )
+        return None
+
+
 @shared_task(bind=True, max_retries=3)
+@single_instance("scraper.scrape_all", ttl=21600)
 def scrape_all_sources(self):
     """
     Master scraping task - runs all active sources.
@@ -58,66 +126,18 @@ def scrape_all_sources(self):
         
         per_source_schedule = is_enabled("scraper_control_center", default=False)
         for source in sources:
-            try:
-                # 03-scraping task 2: with the control center on, each source follows its own schedule_cron.
-                if per_source_schedule and not orchestrator.should_scrape_source(source):
+            if not is_enabled("scraping"):
+                break  # stop-all pressed while this sweep was running: no new source starts, running ones finish
+            # 03-scraping task 2: with the control center on, each source follows its own schedule.
+            if per_source_schedule:
+                source.refresh_from_db(fields=["last_run_at", "is_active", "archived_at"])
+                if not source.is_active or source.archived_at or not orchestrator.should_scrape_source(source):
                     continue
-                # Update source status
-                source.last_run_at = timezone.now()
-                source.last_run_status = 'running'
-                source.save(update_fields=['last_run_at', 'last_run_status'])
-                
-                # Scrape based on ATS platform
-                jobs = scrape_source(source)
-                jobs = _apply_quota(jobs, source)
-                
-                # Process and store jobs
-                added = process_and_store_jobs(jobs, source)
-                ops.record_run(source, found=len(jobs), added=added, started_at=start_time)
-                
-                # Update source stats
-                now = timezone.now()
-                source.jobs_found_last_run = len(jobs)
-                source.jobs_added_last_run = added
-                source.last_run_status = 'success'
-                source.error_count = 0
-                source.last_error = ''
-                source.last_success_at = now
-                if len(jobs) > 0:
-                    source.last_nonzero_at = now
-                # §4/§11 anomaly-detection input: exponential moving average
-                # (alpha=0.3) of jobs found per run, so "historical average
-                # 700, this run 0" can be measured against a real trailing
-                # average instead of a hardcoded threshold. EMA chosen over a
-                # simple running mean so it adapts to a source's genuinely
-                # growing/shrinking posting volume rather than being anchored
-                # to its very first runs forever.
-                prev_avg = source.historical_average_jobs or 0.0
-                source.historical_average_jobs = (
-                    len(jobs) if prev_avg == 0.0 else (0.3 * len(jobs) + 0.7 * prev_avg)
-                )
-                source.save()
-                
-                total_found += len(jobs)
-                total_added += added
-                
-            except Exception as e:
-                # Log error and continue with next source
-                source.last_run_status = 'failed'
-                source.error_count += 1
-                source.last_error = str(e)
-                source.last_failure_at = timezone.now()
-                source.save()
-                ops.record_failure(source, e)
-                from apps.core.admin_notifications import raise_notification
+            result = _execute_source(source, start_time)
+            if result is not None:
+                total_found += result[0]
+                total_added += result[1]
 
-                raise_notification(
-                    category="scraping", severity="high" if source.error_count >= 3 else "warning",
-                    title=f"Source failed: {source.name}"[:200], body=str(e)[:500],
-                    dedupe_key=f"source:{source.pk}:failed", entity_ref=f"source:{source.pk}",
-                )
-                continue
-        
         # Update pipeline health
         duration = (timezone.now() - start_time).total_seconds()
         pipeline_health, created = PipelineHealth.objects.get_or_create(
@@ -217,6 +237,10 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
         return gem.fetch_gem_jobs(company_slug)
     elif platform == 'polymer':
         return polymer.fetch_polymer_jobs(company_slug)
+    elif platform == 'comeet':
+        return comeet.fetch_comeet_jobs(company_slug)
+    elif platform == 'jobscore':
+        return jobscore.fetch_jobscore_jobs(company_slug)
     elif platform == 'join':
         return join.fetch_join_jobs(company_slug)
     else:
@@ -234,15 +258,18 @@ def _dispatch_structured_ats(platform: str, company_slug: str) -> List[Dict]:
 
 def _fetch_careers_page(source: Source):
     """Fetch the careers page HTML for the JSON-LD step (SSRF-guarded)."""
-    import requests
-    from .pipeline.ssrf_guard import validate_url_safe
+    from apps.core.safe_fetch import safe_fetch
+    from . import compliance, politeness
 
     url = source.url
-    if not validate_url_safe(url).safe:
-        raise ValueError("unsafe careers url")
-    r = requests.get(url, timeout=15, headers={"User-Agent": "usam-jobs-discovery/1.0"})
-    r.raise_for_status()
-    return r.text[:5_000_000], r.url
+    # robots.txt: a stored "disallowed" always stops the fetch; with compliance required it must be a pass.
+    if source.robots_allowed is False or (compliance.compliance_required() and source.robots_allowed is not True):
+        raise ValueError("robots.txt does not allow this careers url")
+    politeness.wait_for_url_host(url)
+    res = safe_fetch(url, method="GET", allow_http=True, read_body=True, max_size=5_000_000)  # SSRF check on every hop
+    if not res.is_live:
+        raise ValueError(f"careers page answered {res.status_code}")
+    return res.content.decode("utf-8", errors="replace"), res.final_url
 
 
 def _adaptive_fallback_runner(source: Source) -> List[Dict]:
@@ -260,44 +287,34 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
     from django.conf import settings
 
     log = structlog.get_logger()
-    company_slug = source.slug
-    platform = (source.ats_platform or '').lower()
-    if platform and company_slug.endswith(f"-{platform}"):
-        company_slug = company_slug[: -len(f"-{platform}")]
+    company_slug = public_slug(base_slug(source))
 
     # Step 1: source discovery — probe known ATS endpoint templates before
     # ever paying for the heavier adaptive/out-of-process tier.
     try:
-        import requests
         from .strategy_router import STRUCTURED_ATS
-        from .pipeline.source_discovery import discover_ats
+        from .pipeline.source_discovery import discover_ats, safe_json_fetcher
 
-        def _fetcher(url):
-            r = requests.get(url, timeout=15, headers={"User-Agent": "usam-jobs-discovery/1.0"})
-            try:
-                payload = r.json()
-            except ValueError:
-                payload = None
-            return r.status_code, payload
+        _fetcher = safe_json_fetcher  # SSRF-guarded, rate-limited, honest User-Agent
 
         discovery = discover_ats(company_slug, fetcher=_fetcher)
         if discovery.healthy and discovery.provider in STRUCTURED_ATS:
             log.info(
                 "adaptive_fallback_discovered_known_ats",
-                source=source.slug, provider=discovery.provider,
+                source=public_slug(source.slug), provider=discovery.provider,
                 job_count=discovery.job_count,
             )
             jobs = _dispatch_structured_ats(discovery.provider, discovery.tenant or company_slug)
             if jobs:
                 return jobs
     except Exception as e:
-        log.warning("adaptive_fallback_discovery_failed", source=source.slug, error=str(e))
+        log.warning("adaptive_fallback_discovery_failed", source=public_slug(source.slug), error=str(e))
 
     # Step 2: real Tier-3 adaptive extraction via the isolated Scrapling
     # out-of-process runner. Inert (returns []) unless SCRAPLING_RUNNER_PYTHON
     # is configured — Scrapling is never installed into this venv.
     if not getattr(source, 'adaptive_allowed', True):
-        log.info("adaptive_fallback_disabled_for_source", source=source.slug)
+        log.info("adaptive_fallback_disabled_for_source", source=public_slug(source.slug))
         return []
 
     url = getattr(source, 'url', '') or ''
@@ -318,7 +335,7 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
         ))
         runner_cmd = [runner_python, runner_script]
     else:
-        log.info("adaptive_fallback_no_runner_configured", source=source.slug)
+        log.info("adaptive_fallback_no_runner_configured", source=public_slug(source.slug))
         return []
 
     try:
@@ -332,10 +349,10 @@ def _adaptive_fallback_runner(source: Source) -> List[Dict]:
             return []
         result = backend.extract(url)
         if not result.ok:
-            log.info("adaptive_fallback_no_jobs", source=source.slug, error=result.error)
+            log.info("adaptive_fallback_no_jobs", source=public_slug(source.slug), error=result.error)
         return result.jobs or []
     except Exception as e:
-        log.warning("adaptive_fallback_runner_failed", source=source.slug, error=str(e))
+        log.warning("adaptive_fallback_runner_failed", source=public_slug(source.slug), error=str(e))
         return []
 
 
@@ -403,7 +420,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
             #    source_discovery.py's Notion/Plaid/Ramp lesson) reuses this
             #    Company instead of creating a duplicate.
             platform = job_data.get('ats_platform', '') or (source.ats_platform or '')
-            tenant_slug = job_data.get('company_slug', '') or source.slug
+            tenant_slug = job_data.get('company_slug', '') or public_slug(source.slug)
             resolution = company_resolver.resolve(
                 platform=platform,
                 tenant_slug=tenant_slug,
@@ -427,9 +444,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
             ).first()
             
             if existing:
-                existing.is_expired = False
-                existing.quality_state = 'probably_active'
-                existing.save(update_fields=['is_expired', 'quality_state'])
+                existing.mark_reseen()
                 continue
             
             # 7. Create new job
@@ -486,7 +501,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                     raw_data=job_data.get('raw_data', {}),
                     field_provenance=build_provenance(
                         job_data,
-                        source=job_data.get('ats_platform') or source.slug,
+                        source=job_data.get('ats_platform') or public_slug(source.slug),
                         method='ats_api',
                         confidence=1.0,
                     ),
@@ -496,7 +511,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                 structlog.get_logger().error(
                     "job_persistence_failed", error=str(ce),
                     error_type=type(ce).__name__, title=job_data.get('title'),
-                    source=source.slug,
+                    source=public_slug(source.slug),
                 )
                 continue
 
@@ -519,6 +534,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
 
 
 @shared_task
+@single_instance("scraper.verify_apply_urls", ttl=14400)
 def verify_apply_urls():
     """
     Daily task - checks every active job's apply URL using verification engine.
@@ -628,6 +644,7 @@ def verify_employer_posted_job(job_id: int):
 
 
 @shared_task
+@single_instance("scraper.expire_old_jobs", ttl=3600)
 def expire_old_jobs():
     """
     Daily task - marks jobs older than max_job_age_days as expired.
@@ -646,8 +663,21 @@ def expire_old_jobs():
     return {'expired': expired_count}
 
 
+JOB_QUALITY_FLAG = "job_quality_sweep"
+
+
 @shared_task
-def scrape_single_source(source_id: str):
+def sweep_stale_jobs():
+    """Daily job-quality run (see apps.scraper.job_quality for the ladder and caps). Name kept for the beat row.
+    No-op unless the switch `job_quality_sweep` is on; one run at a time; every step is batch-capped."""
+    from .job_quality import run_sweep
+
+    return run_sweep()
+
+
+@shared_task(bind=True, max_retries=12)  # a held lock is retried every 5 minutes for an hour (the lock TTL)
+@single_instance("scraper.scrape_source", ttl=3600, key=lambda self, source_id, *a, **k: source_id, retry_in=300)
+def scrape_single_source(self, source_id: str):
     """
     Scrape a single source by ID.
     Useful for manual testing or on-demand scraping.
@@ -661,16 +691,54 @@ def scrape_single_source(source_id: str):
     except Source.DoesNotExist:
         return {'error': f'Source {source_id} not found'}
     
-    started = timezone.now()
-    jobs = _apply_quota(scrape_source(source), source)
-    added = process_and_store_jobs(jobs, source)
-    ops.record_run(source, found=len(jobs), added=added, started_at=started)
-    
+    result = _execute_source(source, timezone.now())
+    if result is None:
+        return {'source': source.name, 'error': source.last_error[:300]}
     return {
         'source': source.name,
-        'found': len(jobs),
-        'added': added,
+        'found': result[0],
+        'added': result[1],
     }
+
+
+@shared_task
+def discover_source_proposals():
+    """Weekly: JobSpy (aggregator, discovery only) finds employers; each becomes a source proposal for staff review.
+    No-op unless the switch `scraper_discovery` is on. Common Crawl only when SCRAPER_DISCOVERY_COMMON_CRAWL is true."""
+    from django.conf import settings
+
+    from .discovery.proposals import run_discovery
+
+    return run_discovery(jobspy=True, common_crawl=bool(getattr(settings, "SCRAPER_DISCOVERY_COMMON_CRAWL", False)))
+
+
+@shared_task
+def dispatch_due_sources():
+    """Beat tick (every 5 minutes): queue every source whose own schedule says it is due.
+
+    The schedule (cron or "every 30m") and the pause state are read from the database on each tick, so an
+    edit in the console is honored at the next tick with no restart. Stop-all (`scraping` off) means nothing
+    new is queued; runs already started finish. A source is claimed with a compare-and-set on `last_run_at`,
+    so two ticks (or the 6-hourly sweep) cannot queue it twice. No-op unless `scraper_control_center` is on.
+    """
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("scraping"):
+        return {"skipped": "scraping_stopped"}
+    if not is_enabled("scraper_control_center", default=False):
+        return {"skipped": "control_center_off"}
+    queued = []
+    for source in Source.objects.filter(is_active=True, archived_at__isnull=True):
+        if not is_enabled("scraping"):
+            break  # stop-all pressed mid-tick
+        if not orchestrator.should_scrape_source(source):
+            continue
+        claimed = Source.objects.filter(pk=source.pk, last_run_at=source.last_run_at, is_active=True).update(
+            last_run_at=timezone.now(), last_run_status='queued')
+        if claimed:
+            scrape_single_source.delay(str(source.id))
+            queued.append(str(source.uuid))
+    return {"queued": queued}
 
 
 @shared_task
@@ -704,6 +772,7 @@ def scrape_single_url(url: str):
 
 
 @shared_task
+@single_instance("scraper.career_page_changes", ttl=3600)
 def process_career_page_changes():
     """
     Process all detected career page changes from changedetection.io.

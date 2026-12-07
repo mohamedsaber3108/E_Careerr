@@ -105,3 +105,59 @@ describe("NotificationsModule", () => {
     expect(await screen.findByText("Server broke")).toBeInTheDocument();
   });
 });
+
+describe("ApprovalsModule: AI drafts", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((m) => typeof m === "function" && "mockReset" in m && (m as any).mockReset());
+    mocks.lang = "en";
+  });
+
+  const draft = {
+    id: 9, action: "job_summary.publish", summary: "AI job summary (en): Backend Engineer", risk: "low", status: "pending",
+    requested_by: "", decided_by: "", decision_note: "", created_at: "2026-12-05T10:00:00Z", expires_at: "2026-12-19T10:00:00Z",
+    ai_draft: true,
+    preview: { kind: "text", title: "Backend Engineer", before: "You will build APIs.", after: "- Build APIs", model: "m-1" },
+  };
+
+  it("labels the draft, shows the source and the AI text, and approves with a reason", async () => {
+    mocks.listApprovals.mockResolvedValue({ results: [draft] });
+    mocks.decideApproval.mockResolvedValue({ ...draft, status: "executed" });
+    wrap(<ApprovalsModule />);
+    expect(await screen.findByText("AI draft")).toBeInTheDocument();
+    expect(screen.getByText("You will build APIs.")).toBeInTheDocument();
+    expect(screen.getByText("- Build APIs")).toBeInTheDocument();
+    expect(screen.getByText("AI feature", { exact: false })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "reads well" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Approve" }).pop()!);
+    await waitFor(() => expect(mocks.decideApproval).toHaveBeenCalledWith(9, true, "reads well"));
+  });
+
+  it("rejects a draft with a reason", async () => {
+    mocks.listApprovals.mockResolvedValue({ results: [draft] });
+    mocks.decideApproval.mockResolvedValue({ ...draft, status: "rejected" });
+    wrap(<ApprovalsModule />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "inaccurate" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Reject" }).pop()!);
+    await waitFor(() => expect(mocks.decideApproval).toHaveBeenCalledWith(9, false, "inaccurate"));
+  });
+
+  it("shows name pairs and the Arabic label", async () => {
+    mocks.lang = "ar";
+    mocks.listApprovals.mockResolvedValue({
+      results: [{ ...draft, id: 10, action: "skills.translate_ar", preview: { kind: "pairs", pairs: [{ before: "Python", after: "بايثون" }] } }],
+    });
+    wrap(<ApprovalsModule />);
+    expect(await screen.findByText("مسودة ذكاء اصطناعي")).toBeInTheDocument();
+    expect(screen.getByText("بايثون")).toBeInTheDocument();
+    expect(screen.getByText("Python")).toBeInTheDocument();
+  });
+
+  it("does not label other requests", async () => {
+    mocks.listApprovals.mockResolvedValue({ results: [{ ...draft, id: 11, ai_draft: false, preview: null, requested_by: "alice@example.test" }] });
+    wrap(<ApprovalsModule />);
+    await screen.findByText("AI job summary (en): Backend Engineer");
+    expect(screen.queryByText("AI draft")).toBeNull();
+  });
+});

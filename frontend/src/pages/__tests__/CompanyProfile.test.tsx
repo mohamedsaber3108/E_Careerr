@@ -81,7 +81,7 @@ describe("CompanyProfile jobs tab", () => {
 
     expect(await screen.findByText("Jobs (894)")).toBeInTheDocument();
     expect(screen.getByTestId("company-jobs-shown")).toHaveTextContent("Showing 100 of 894 jobs");
-    expect(mocks.fetchJobs).toHaveBeenCalledWith({ company: "databricks", page_size: 100 });
+    expect(mocks.fetchJobs).toHaveBeenCalledWith({ company: "databricks", direct_only: true, page_size: 100 });
 
     const list = screen.getByTestId("company-jobs");
     expect(list.children).toHaveLength(100);

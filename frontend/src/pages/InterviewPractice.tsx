@@ -42,6 +42,7 @@ import {
   Tooltip
 } from 'recharts';
 import { apiRequest, apiRequestBlob, ApiError } from '@/services/client';
+import { MAX_RECORDING_SECONDS, recordingLimitNote, recordingLimitReached, type RecordingLimit } from '@/lib/recordingLimits';
 
 type InterviewType = 'technical' | 'behavioral' | 'coding' | 'system_design' | 'case_study';
 type Difficulty = 'easy' | 'medium' | 'hard';
@@ -104,6 +105,9 @@ export default function InterviewPractice() {
   const { lang } = useTheme();
   const isAr = lang === 'ar';
   const { toast } = useToast();
+  const textModeNote = isAr
+    ? 'الصوت غير متاح الآن، لذا تعمل هذه المقابلة بالنص. اكتب إجاباتك.'
+    : 'Voice is not available right now, so this interview runs in text mode. Type your answers.';
   const navigate = useNavigate();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -124,6 +128,9 @@ export default function InterviewPractice() {
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const liveTranscriptRef = useRef('');
+  const recordStartRef = useRef(0);
+  const recordBytesRef = useRef(0);
+  const recordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -161,7 +168,13 @@ export default function InterviewPractice() {
       });
       setStep(2);
       setCurrentQuestionIndex(0);
-      track('interview_started', { mode });
+      track('interview_started', { mode: data.mode ?? mode });
+      // Voice is off or has no provider: the server started a text session. Say so and switch.
+      if (mode === 'voice' && data.mode === 'text') {
+        setMode('text');
+        toast({ title: isAr ? 'وضع النص' : 'Text mode', description: data.voice_note?.[isAr ? 'ar' : 'en'] ?? textModeNote });
+        return;
+      }
       // Read first question aloud in voice mode
       if (mode === 'voice' && data.current_question?.question && 'speechSynthesis' in window) {
         const utter = new SpeechSynthesisUtterance(data.current_question.question);
@@ -265,9 +278,23 @@ export default function InterviewPractice() {
   const hasSpeechRecognition = typeof window !== 'undefined' &&
     (('SpeechRecognition' in window) || ('webkitSpeechRecognition' in window));
 
+  // Recordings stop at 10 MB or 5 minutes (server and proxy limits) and tell the user why.
+  const stopAtLimit = (limit: Exclude<RecordingLimit, null>) => {
+    toast({ title: isAr ? 'انتهى التسجيل' : 'Recording stopped', description: recordingLimitNote(limit, isAr) });
+    stopRecording();
+  };
+
+  const armRecordingTimer = () => {
+    recordStartRef.current = Date.now();
+    recordBytesRef.current = 0;
+    if (recordTimerRef.current) clearTimeout(recordTimerRef.current);
+    recordTimerRef.current = setTimeout(() => stopAtLimit('time'), MAX_RECORDING_SECONDS * 1000);
+  };
+
   const startRecording = async () => {
     setVoiceTranscript('');
     liveTranscriptRef.current = '';
+    armRecordingTimer();
 
     if (hasSpeechRecognition) {
       const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -312,16 +339,21 @@ export default function InterviewPractice() {
         audioChunksRef.current = [];
 
         mediaRecorder.ondataavailable = (event) => {
-          if (event.data.size > 0) audioChunksRef.current.push(event.data);
+          if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+            recordBytesRef.current += event.data.size;
+            const limit = recordingLimitReached(recordBytesRef.current, (Date.now() - recordStartRef.current) / 1000);
+            if (limit && mediaRecorder.state === 'recording') stopAtLimit(limit);
+          }
         };
 
         mediaRecorder.onstop = () => {
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
           stream.getTracks().forEach(track => track.stop());
-          submitVoiceAnswer(audioBlob);
+          submitVoiceAnswer(audioBlob, (Date.now() - recordStartRef.current) / 1000);
         };
 
-        mediaRecorder.start();
+        mediaRecorder.start(1000);  // a chunk every second, so the size limit is checked while recording
         setIsRecording(true);
       } catch (error) {
         toast({ title: isAr ? 'الميكروفون' : 'Microphone', description: isAr ? 'لا يمكن الوصول إلى الميكروفون' : 'Cannot access microphone', variant: 'destructive' });
@@ -331,6 +363,10 @@ export default function InterviewPractice() {
 
   const stopRecording = () => {
     setIsRecording(false);
+    if (recordTimerRef.current) {
+      clearTimeout(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
 
     if (recognitionRef.current) {
       recognitionRef.current.stop();
@@ -395,7 +431,7 @@ export default function InterviewPractice() {
     }
   };
 
-  const submitVoiceAnswer = async (audioBlob: Blob) => {
+  const submitVoiceAnswer = async (audioBlob: Blob, seconds?: number) => {
     if (!session) return;
 
     setIsProcessing(true);
@@ -403,6 +439,7 @@ export default function InterviewPractice() {
       const formData = new FormData();
       formData.append('audio', audioBlob, 'recording.webm');
       formData.append('language', isAr ? 'ar' : 'en');
+      if (seconds !== undefined) formData.append('duration_seconds', String(Math.round(seconds)));
 
       const data = await apiRequest<any>(`/interviews/${session.id}/voice-answer/`, {
         method: 'POST',
@@ -452,6 +489,12 @@ export default function InterviewPractice() {
         }
       }
     } catch (error) {
+      const textMode = error instanceof ApiError && (error.data as { errors?: { text_mode?: boolean } } | undefined)?.errors?.text_mode;
+      if (textMode) {
+        setMode('text');
+        toast({ title: isAr ? 'وضع النص' : 'Text mode', description: textModeNote });
+        return;
+      }
       toast({ title: isAr ? 'تعذر إرسال التسجيل' : 'Couldn\'t submit recording', description: isAr ? 'حاول مرة أخرى.' : 'Please try again.', variant: 'destructive' });
       console.error('Error submitting voice answer:', error);
     } finally {
@@ -508,7 +551,7 @@ export default function InterviewPractice() {
               value={targetRole}
               onChange={(e) => setTargetRole(e.target.value)}
               placeholder={isAr ? 'مثال: مهندس برمجيات' : 'e.g., Software Engineer'}
-              className={isAr ? 'text-right' : ''}
+              
             />
           </div>
 
@@ -594,13 +637,13 @@ export default function InterviewPractice() {
           >
             {isProcessing ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                <Loader2 className="w-5 h-5 animate-spin me-2" />
                 {isAr ? 'جاري البدء...' : 'Starting...'}
               </>
             ) : (
               <>
                 {isAr ? 'ابدأ المقابلة' : 'Start Interview'}
-                <ChevronRight className="w-5 h-5 mr-2" />
+                <ChevronRight className="rtl:rotate-180 w-5 h-5 me-2" />
               </>
             )}
           </Button>
@@ -672,8 +715,9 @@ export default function InterviewPractice() {
                 <button
                   onClick={isRecording ? stopRecording : startRecording}
                   disabled={isProcessing}
+                  aria-label={isRecording ? (isAr ? 'إيقاف التسجيل' : 'Stop recording') : (isAr ? 'بدء التسجيل' : 'Start recording')}
                   className={cn(
-                    'w-24 h-24 rounded-full flex items-center justify-center transition-all',
+                    'w-24 h-24 rounded-full flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                     isRecording
                       ? 'bg-destructive hover:bg-destructive/90 animate-pulse'
                       : 'bg-primary hover:bg-primary/90',
@@ -717,6 +761,10 @@ export default function InterviewPractice() {
                         { params: { language: isAr ? 'ar' : 'en' } }
                       )
                         .then(({ blob }) => {
+                          if (blob.type.includes('json')) {  // no audio provider: the server sent the text
+                            toast({ title: isAr ? 'الصوت غير متاح' : 'Audio not available', description: textModeNote });
+                            return;
+                          }
                           const url = URL.createObjectURL(blob);
                           const audio = new Audio(url);
                           audioPlayerRef.current = audio;
@@ -727,7 +775,7 @@ export default function InterviewPractice() {
                     }
                   }}
                 >
-                  <Volume2 className="w-4 h-4 mr-2" />
+                  <Volume2 className="w-4 h-4 me-2" />
                   {isAr ? 'استمع للسؤال' : 'Listen to Question'}
                 </Button>
               </div>
@@ -741,7 +789,7 @@ export default function InterviewPractice() {
                     : 'Type your answer here...'}
                   className={cn(
                     'min-h-[200px] resize-y',
-                    isAr ? 'text-right' : ''
+                    'text-start'
                   )}
                 />
                 <div className="mt-4 flex justify-end">
@@ -752,13 +800,13 @@ export default function InterviewPractice() {
                   >
                     {isProcessing ? (
                       <>
-                        <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                        <Loader2 className="w-5 h-5 animate-spin me-2" />
                         {isAr ? 'جاري التقييم...' : 'Evaluating...'}
                       </>
                     ) : (
                       <>
                         {isAr ? 'إرسال الإجابة' : 'Submit Answer'}
-                        <ChevronRight className="w-5 h-5 mr-2" />
+                        <ChevronRight className="rtl:rotate-180 w-5 h-5 me-2" />
                       </>
                     )}
                   </Button>
@@ -861,7 +909,7 @@ export default function InterviewPractice() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-5xl font-bold text-foreground dark:text-white">
+              <div className="text-5xl font-bold text-foreground">
                 {session.score_breakdown.total_questions}
               </div>
               <div className="mt-2 text-muted-foreground">
@@ -877,7 +925,7 @@ export default function InterviewPractice() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground dark:text-white">
+              <div className="text-2xl font-bold text-foreground">
                 {session.target_role}
               </div>
               <div className="mt-2 text-muted-foreground capitalize">
@@ -905,21 +953,21 @@ export default function InterviewPractice() {
                     <PolarGrid />
                     <PolarAngleAxis 
                       dataKey="subject" 
-                      tick={{ fill: '#6b7280', fontSize: 12 }}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                     />
                     <PolarRadiusAxis angle={30} domain={[0, 10]} />
                     <Radar
                       name="Score"
                       dataKey="A"
-                      stroke="#2dd4bf"
-                      fill="#2dd4bf"
+                      stroke="hsl(var(--primary))"
+                      fill="hsl(var(--primary))"
                       fillOpacity={0.6}
                     />
                     <Tooltip 
                       contentStyle={{ 
-                        backgroundColor: 'white',
+                        backgroundColor: 'hsl(var(--card))',
                         borderRadius: '8px',
-                        border: '1px solid #e5e7eb'
+                        border: '1px solid hsl(var(--border))'
                       }}
                     />
                   </RadarChart>

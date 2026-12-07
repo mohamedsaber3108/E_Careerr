@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoney } from "@/services/billing";
 import { getFinanceMetrics } from "@/services/adminFinance";
+import { useTheme } from "@/hooks/use-theme";
 
 const DAYS = 30;
 
@@ -28,7 +29,8 @@ export function FinanceMetricsCard({ currency = "EGP" }: { currency?: string }) 
     queryFn: () => getFinanceMetrics({ currency, days: DAYS }),
   });
   const m = q.data;
-  const money = (v: number) => formatMoney(v, currency);
+  const { lang } = useTheme();
+  const money = (v: number) => formatMoney(v, currency, lang);
 
   return (
     <Card className="mb-6" data-testid="finance-metrics-card">
@@ -64,7 +66,7 @@ export function FinanceMetricsCard({ currency = "EGP" }: { currency?: string }) 
                     <span className="w-40 shrink-0">{t(`adminFinanceP09.stage_${f.stage}`)}</span>
                     <div className="h-2 flex-1 rounded bg-muted">
                       <div className="h-2 rounded bg-primary"
-                        style={{ width: `${Math.min(100, m.funnel[0].count ? (100 * f.count) / m.funnel[0].count : 0)}%` }} />
+                        style={{ width: `${Math.min(100, Math.max(...m.funnel.map((x) => x.count)) ? (100 * f.count) / Math.max(...m.funnel.map((x) => x.count)) : 0)}%` }} />
                     </div>
                     <span className="font-mono-data w-12 text-end">{f.count}</span>
                     <span className="w-32 text-end text-muted-foreground">

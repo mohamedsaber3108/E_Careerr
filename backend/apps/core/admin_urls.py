@@ -45,10 +45,15 @@ from apps.core.admin_api_health import SystemHealthSummaryView
 from apps.notifications.admin_campaign_views import (
     SendDetailView, SendListCreateView, TemplateDetailView, TemplateListCreateView, TemplateTestView,
 )
+from apps.monitoring.security_views import (
+    DrillListCreateView, ScanListView, SecuritySummaryListView, SecuritySummaryRowsView,
+)
+from apps.monitoring.issue_views import IssueDetailView, IssueListCreateView, TestRunHistoryView
 from apps.monitoring.admin_incident_views import IncidentActionView, IncidentDetailView, IncidentListCreateView
 from apps.jobs.metrics_views import DirectApplyMetricsView
 from apps.verification.admin_views import ApplyLinkPolicyView
 from apps.core.audit import AuditEventListView
+from apps.core.audit_export import AuditEventExportView
 from apps.core.mfa_admin_views import StaffMFAResetView
 from apps.intelligence.config_views import (
     AIBudgetDetailView, AIBudgetView, AIConfigView, AICredentialDetailView, AICredentialListCreateView,
@@ -60,7 +65,7 @@ from apps.core.admin_user_views import (
     AdminUserSuspendView,
 )
 from apps.core.admin_ops_views import (
-    AdminMeView, ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
+    AdminMeView, ApprovalBulkDecideView, ApprovalDecideView, ApprovalListView, MyApprovalsView, NotificationActionView,
     NotificationListView, NotificationSummaryView,
 )
 from apps.core.export_views import (
@@ -90,10 +95,16 @@ from apps.core.admin_api_candidates import (
     AdminCandidateDetailView, AdminCandidateDropOffsView, AdminCandidateNudgeView,
 )
 from apps.core import admin_api_sources as src_api
+from apps.core import admin_api_blocklist as blocklist_api
+from apps.core.admin_api_integrations import IntegrationsView
 from apps.intelligence import admin_agent_console as agent_console
 from apps.core import admin_api_cms as cms_api
 from apps.core import admin_api_saved_views as saved_api
 from apps.core import admin_api_redirects as redirects_api
+from apps.core import admin_api_denies as denies_api
+from apps.core import admin_api_preferences as prefs_api
+from apps.core import admin_api_home as home_api
+from apps.core import admin_api_search_trends as trends_api
 from apps.jobs.admin_bulk import BulkModerateView
 
 urlpatterns = [
@@ -120,6 +131,7 @@ urlpatterns = [
     path("direct-apply/metrics/", DirectApplyMetricsView.as_view(), name="direct-apply-metrics"),
     path("apply-link-policy/", ApplyLinkPolicyView.as_view(), name="admin-apply-link-policy"),
     path("audit/", AuditEventListView.as_view(), name="audit-events"),
+    path("audit/export/", AuditEventExportView.as_view(), name="audit-events-export"),
     path("roles/", AdminRolesView.as_view(), name="admin-roles"),
     path("ai-config/", AIConfigView.as_view(), name="admin-ai-config"),
     path("ai-config/enabled/", AIEnabledView.as_view(), name="admin-ai-enabled"),
@@ -142,6 +154,7 @@ urlpatterns = [
     path("users/<int:user_id>/feature-grants/", AdminUserFeatureGrantView.as_view(), name="admin-user-grants"),
     path("users/<int:user_id>/feature-grants/<int:override_id>/", AdminUserFeatureGrantEndView.as_view(), name="admin-user-grant-end"),
     path("approvals/", ApprovalListView.as_view(), name="admin-approvals"),
+    path("approvals/bulk-decide/", ApprovalBulkDecideView.as_view(), name="admin-approvals-bulk-decide"),
     path("approvals/mine/", MyApprovalsView.as_view(), name="admin-approvals-mine"),
     path("approvals/<int:approval_id>/decide/", ApprovalDecideView.as_view(), name="admin-approval-decide"),
     path("system-health/summary/", SystemHealthSummaryView.as_view(), name="admin-system-health"),
@@ -150,6 +163,13 @@ urlpatterns = [
     path("campaigns/templates/<int:template_id>/test/", TemplateTestView.as_view(), name="admin-campaign-template-test"),
     path("campaigns/sends/", SendListCreateView.as_view(), name="admin-campaign-sends"),
     path("campaigns/sends/<int:send_id>/", SendDetailView.as_view(), name="admin-campaign-send"),
+    path("security/summaries/", SecuritySummaryListView.as_view(), name="admin-security-summaries"),
+    path("security/summaries/<int:run_id>/rows/", SecuritySummaryRowsView.as_view(), name="admin-security-summary-rows"),
+    path("scans/", ScanListView.as_view(), name="admin-scans"),
+    path("drills/", DrillListCreateView.as_view(), name="admin-drills"),
+    path("issues/", IssueListCreateView.as_view(), name="admin-issues"),
+    path("issues/<int:issue_id>/", IssueDetailView.as_view(), name="admin-issue"),
+    path("test-runs/", TestRunHistoryView.as_view(), name="admin-test-runs"),
     path("incidents/", IncidentListCreateView.as_view(), name="admin-incidents"),
     path("incidents/<int:incident_id>/", IncidentDetailView.as_view(), name="admin-incident"),
     path("incidents/<int:incident_id>/action/", IncidentActionView.as_view(), name="admin-incident-action"),
@@ -177,6 +197,17 @@ urlpatterns = [
     path("scraping/sources/<uuid:source_uuid>/resume/", src_api.SourceResumeView.as_view(), name="scraping-source-resume"),
     path("scraping/sources/<uuid:source_uuid>/archive/", src_api.SourceArchiveView.as_view(), name="scraping-source-archive"),
     path("scraping/sources/<uuid:source_uuid>/run/", src_api.SourceRunNowView.as_view(), name="scraping-source-run"),
+    path("scraping/sources/propose/", src_api.SourceProposeView.as_view(), name="scraping-source-propose"),
+    path("scraping/sources/from-url/", src_api.SourceFromUrlView.as_view(), name="scraping-source-from-url"),
+    path("scraping/coverage/", src_api.CoverageView.as_view(), name="scraping-coverage"),
+    path("scraping/identity/merge-candidates/", src_api.MergeCandidatesView.as_view(), name="scraping-merge-candidates"),
+    path("scraping/identity/merge/", src_api.CompanyMergeView.as_view(), name="scraping-company-merge"),
+    path("scraping/quality/", src_api.QualityStatusView.as_view(), name="scraping-quality"),
+    path("scraping/proposals/", src_api.ProposalListView.as_view(), name="scraping-proposals"),
+    path("scraping/proposals/<uuid:proposal_uuid>/dismiss/", src_api.ProposalDismissView.as_view(), name="scraping-proposal-dismiss"),
+    path("blocklist/domains/", blocklist_api.BlockedDomainListCreateView.as_view(), name="blocklist-domains"),
+    path("blocklist/domains/<uuid:entry_uuid>/deactivate/", blocklist_api.BlockedDomainDeactivateView.as_view(), name="blocklist-deactivate"),
+    path("blocklist/domains/<uuid:entry_uuid>/activate/", blocklist_api.BlockedDomainActivateView.as_view(), name="blocklist-activate"),
     path("scraping/quotas/", src_api.QuotaView.as_view(), name="scraping-quotas"),
     path("scraping/queue/", src_api.QueueView.as_view(), name="scraping-queue"),
     path("scraping/runs/", src_api.RunHistoryView.as_view(), name="scraping-runs"),
@@ -188,6 +219,8 @@ urlpatterns = [
     path("scraping/stop-all/", src_api.StopAllView.as_view(), name="scraping-stop-all"),
     path("scraping/identity/conflicts/", src_api.IdentityConflictListView.as_view(), name="scraping-identity-conflicts"),
     path("scraping/identity/conflicts/<uuid:conflict_uuid>/resolve/", src_api.IdentityConflictResolveView.as_view(), name="scraping-identity-resolve"),
+    path("scraping/pending-review/", src_api.PendingReviewListView.as_view(), name="scraping-pending-review"),
+    path("scraping/pending-review/<uuid:job_uuid>/decide/", src_api.PendingReviewDecideView.as_view(), name="scraping-pending-decide"),
     path("scraping/identity/aliases/", src_api.CompanyAliasView.as_view(), name="scraping-identity-aliases"),
     path("scraping/source-health/", src_api.SourceHealthView.as_view(), name="scraping-source-health"),
 
@@ -205,12 +238,20 @@ urlpatterns = [
     path("saved-views/", saved_api.SavedViewListCreateView.as_view(), name="admin-saved-views"),
     path("saved-views/<uuid:view_uuid>/", saved_api.SavedViewDetailView.as_view(), name="admin-saved-view"),
     path("jobs/bulk-moderate/", BulkModerateView.as_view(), name="admin-jobs-bulk-moderate"),
+    path("roles/denies/", denies_api.DenyListCreateView.as_view(), name="admin-permission-denies"),
+    path("roles/denies/<int:deny_id>/", denies_api.DenyDetailView.as_view(), name="admin-permission-deny"),
+    path("me/preferences/", prefs_api.PreferencesView.as_view(), name="admin-me-preferences"),
+    path("home/", home_api.HomeTilesView.as_view(), name="admin-home-tiles"),
+    path("search-trends/", trends_api.SearchTrendsView.as_view(), name="admin-search-trends"),
+    path("search-trends/export/", trends_api.SearchTrendsExportView.as_view(), name="admin-search-trends-export"),
+    path("search-trends/summary/", trends_api.SearchTrendsSummaryView.as_view(), name="admin-search-trends-summary"),
     # P01: redirect manager
     path("redirects/", redirects_api.RedirectListCreateView.as_view(), name="admin-redirects"),
     path("redirects/<uuid:redirect_uuid>/", redirects_api.RedirectDetailView.as_view(), name="admin-redirect"),
 
     # Phase 7a: New admin API endpoints
     path("system-health/", SystemHealthView.as_view(), name="system-health"),
+    path("integrations/", IntegrationsView.as_view(), name="integrations-registry"),
     # Phase I: per-engine health/observability for enriched engines
     path("engine-health/", EngineHealthView.as_view(), name="engine-health"),
     path("scraper-dashboard/", ScraperDashboardView.as_view(), name="scraper-dashboard-api"),

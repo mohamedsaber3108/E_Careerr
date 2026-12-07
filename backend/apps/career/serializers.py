@@ -135,6 +135,18 @@ class CareerProfileUpdateSerializer(serializers.ModelSerializer):
             'alert_frequency',
             'min_match_score',
         ]
+        extra_kwargs = {
+            'experience_years': {'min_value': 0, 'max_value': 80},
+            'target_salary_min': {'min_value': 0, 'max_value': 10**9},
+            'min_match_score': {'min_value': 0, 'max_value': 1},
+        }
+
+    def validate_min_match_score(self, value):
+        import math
+
+        if value is None or not math.isfinite(value):
+            raise serializers.ValidationError('Enter a number between 0 and 1.')
+        return value
 
 
 class CareerLearningSerializer(serializers.ModelSerializer):

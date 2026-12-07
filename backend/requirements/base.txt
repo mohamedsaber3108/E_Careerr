@@ -1,5 +1,5 @@
-Django==4.2.16
-djangorestframework==3.15.2
+Django==4.2.30
+djangorestframework==3.17.2
 structlog==24.4.0
 dj-database-url==2.2.0
 djangorestframework-simplejwt==5.3.1
@@ -9,7 +9,7 @@ django-filter==24.2
 drf-spectacular==0.27.2
 whitenoise==6.7.0
 python-decouple==3.8
-Pillow==10.4.0
+Pillow==12.3.0
 factory-boy==3.3.0
 
 # Database
@@ -40,7 +40,7 @@ channels-redis==4.2.0
 daphne==4.0.0
 
 # Encryption for Rashid messages
-cryptography==42.0.0
+cryptography==51.0.1
 django-encrypted-model-fields==0.6.5
 
 # AWS Bedrock

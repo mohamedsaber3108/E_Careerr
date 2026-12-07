@@ -71,7 +71,7 @@ function SourceForm({ initial, onDone, editing }: { initial: SourceInput; editin
         </label>
         {field("ats_platform", "ATS platform", "منصة ATS")}
         {field("connector_version", "Connector version", "إصدار الموصّل")}
-        {field("schedule_cron", "Schedule (cron)", "الجدولة (cron)")}
+        {field("schedule_cron", "Schedule (cron, or \"every 30m\")", "الجدولة (cron أو \"every 30m\")")}
         {field("max_jobs_per_run", "Max jobs per run", "أقصى وظائف لكل تشغيل", "num")}
         {field("max_jobs_per_day", "Max jobs per day", "أقصى وظائف يوميًا", "num")}
         {field("max_jobs_per_week", "Max jobs per week", "أقصى وظائف أسبوعيًا", "num")}

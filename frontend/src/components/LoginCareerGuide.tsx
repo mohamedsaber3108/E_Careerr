@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { Lock } from "lucide-react";
@@ -28,9 +29,9 @@ const P = {
 
 /* ── Chips ── */
 const CHIPS = [
-  { label: "Remote", dotColor: "#4ADE80", x: -72, y: -28 },
-  { label: "Junior", dotColor: "#2DD4BF", x: 72, y: -8 },
-  { label: "Full-time", dotColor: "#FBBF24", x: -58, y: 32 },
+  { label: "Remote", key: "remote", dotColor: "#4ADE80", x: -72, y: -28 },
+  { label: "Junior", key: "junior", dotColor: "#2DD4BF", x: 72, y: -8 },
+  { label: "Full-time", key: "fullTime", dotColor: "#FBBF24", x: -58, y: 32 },
 ];
 
 /* ── Idle phase machine (≈10s) ── */
@@ -51,6 +52,7 @@ export function LoginCareerGuide({
   isUnlocking = false,
   className = "",
 }: LoginCareerGuideProps) {
+  const { t } = useTranslation();
   const reduced = useReducedMotion();
   const [phase, setPhase] = useState<Phase>("rest");
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
@@ -77,7 +79,7 @@ export function LoginCareerGuide({
     return (
       <div className={`relative flex items-center justify-center ${className}`}>
         <StaticChips />
-        <svg viewBox="0 0 200 200" width="140" height="140" fill="none" role="img" aria-label="Career Guide">
+        <svg viewBox="0 0 200 200" width="140" height="140" fill="none" role="img" aria-label={t("guideUi.guide")}>
           <StaticDefs />
           <StaticBust />
         </svg>
@@ -122,7 +124,7 @@ export function LoginCareerGuide({
             }}
           >
             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: chip.dotColor, opacity: 0.7 }} />
-            <span>{chip.label}</span>
+            <span>{t(`guideChips.${chip.key}`)}</span>
 
             {/* Lock icon — dissolves on unlock */}
             <AnimatePresence>
@@ -132,7 +134,7 @@ export function LoginCareerGuide({
                   animate={{ opacity: 0.4, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.5 }}
                   transition={{ duration: 0.4 }}
-                  className="ml-0.5"
+                  className="ms-0.5"
                 >
                   <Lock className="w-2.5 h-2.5" style={{ color: "rgba(255,255,255,0.4)" }} />
                 </motion.span>
@@ -149,7 +151,7 @@ export function LoginCareerGuide({
         height="140"
         fill="none"
         role="img"
-        aria-label="Career Guide character"
+        aria-label={t("guideUi.character")}
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0, 0, 0.2, 1] }}
@@ -318,6 +320,7 @@ export function LoginCareerGuide({
 
 /* ── Static helpers for reduced motion ── */
 function StaticChips() {
+  const { t } = useTranslation();
   return (
     <>
       {CHIPS.map((chip) => (
@@ -334,7 +337,7 @@ function StaticChips() {
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wide"
             style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.7)" }}>
             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: chip.dotColor, opacity: 0.7 }} />
-            {chip.label}
+            {t(`guideChips.${chip.key}`)}
           </div>
         </div>
       ))}

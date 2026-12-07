@@ -48,12 +48,17 @@ export interface JobPosting {
   views_count: number;
   clicks_count: number;
   applications_count: number;
+  /** Applicants of this posting per stage. */
+  applications_by_stage?: { applied: number; viewed: number; shortlisted: number; rejected: number };
   created_at: string;
   updated_at: string;
   description?: string;
   requirements?: string;
   apply_url?: string;
   apply_url_verified?: boolean;
+  /** quick = apply on E-Career, external = the company's own page. */
+  apply_method?: 'quick' | 'external';
+  apply_url_status?: 'not_needed' | 'pending' | 'verified' | 'failed';
   rejected_reason?: string;
   // JSON schema of custom application-form fields (backend:
   // apps.employers.models.JobPosting.custom_form_fields). Reuses the same
@@ -98,6 +103,8 @@ export interface EmployerStats {
     viewed_applications: number;
     shortlisted: number;
     rejected: number;
+    /** Applications received in the last 7 days. */
+    new_last_7_days?: number;
   };
   engagement: {
     total_views: number;
@@ -368,6 +375,7 @@ export interface CreateJobPostingData {
   salary_max?: number;
   salary_currency?: string;
   apply_url: string;
+  apply_method?: 'quick' | 'external';
   custom_form_fields?: CustomFormField[];
 }
 

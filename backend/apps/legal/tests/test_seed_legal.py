@@ -115,7 +115,9 @@ def test_seed_legal_populates_processor_register_from_real_integrations_only():
     names = set(ProcessorRecord.objects.values_list("name", flat=True))
     # Confirmed-by-code vendors only.
     assert "Amazon Web Services (AWS)" in names
-    assert "Stripe, Inc." in names
+    assert "Mastercard Payment Gateway (MPGS) with Alex Bank" in names
+    assert "SMTP email provider (not yet named)" in names
+    assert "Stripe, Inc." not in names  # payments are off and the gateway is MPGS
     assert "Typesense" in names
     assert "Sentry" in names
     # dpa_signed must never default to a fabricated True/False — stays

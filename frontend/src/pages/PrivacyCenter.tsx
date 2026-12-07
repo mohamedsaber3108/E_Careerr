@@ -23,6 +23,7 @@ import {
   openPrivacyRequest, listPrivacyRequests,
   type ConsentPurpose, type MarketingPreference, type PrivacyRequest,
 } from "@/services/legal";
+import { formatDate } from "@/lib/format";
 
 const DSR_TYPES: { key: string; en: string; ar: string }[] = [
   { key: "access", en: "Access my data", ar: "الوصول إلى بياناتي" },
@@ -188,11 +189,15 @@ export default function PrivacyCenter() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2"><Download className="h-5 w-5" /><CardTitle>{isAr ? "تصدير بياناتك" : "Export your data"}</CardTitle></div>
-            <CardDescription>{isAr ? "احصل على نسخة من بياناتك الشخصية بصيغة JSON." : "Get a copy of your personal data as a JSON file."}</CardDescription>
+            <CardDescription>
+              {isAr
+                ? "احصل على نسخة من بياناتك الشخصية بصيغة JSON، تشمل ملفك وسيرتك ورسائل التقديم ومحادثات رشيد والوظائف المحفوظة والإشعارات وسجلات النشاط والطلبات. يبقى الملف 30 يوماً ثم يُحذف."
+                : "Get a copy of your personal data as a JSON file: your profile and CV data, cover letters, Rasheed chats, saved jobs, notifications, activity records and orders. The file is kept for 30 days, then removed."}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <Button onClick={handleExport} disabled={exportLoading}>
-              {exportLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {exportLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {isAr ? "طلب تصدير البيانات" : "Request data export"}
             </Button>
             {exportStatus && (
@@ -299,7 +304,7 @@ export default function PrivacyCenter() {
               value={dsrDetails} onChange={(e) => setDsrDetails(e.target.value)} rows={3}
             />
             <Button onClick={submitDsr} disabled={submittingDsr}>
-              {submittingDsr && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {submittingDsr && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {isAr ? "تقديم الطلب" : "Submit request"}
             </Button>
 
@@ -310,7 +315,7 @@ export default function PrivacyCenter() {
                     <div className="flex items-center gap-2">
                       <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="font-medium">{r.request_type}</span>
-                      <span className="text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
+                      <span className="text-muted-foreground">{formatDate(r.created_at, isAr)}</span>
                     </div>
                     <Badge variant={r.status === "completed" ? "success" : r.status === "rejected" ? "destructive" : "soft"}>
                       {r.status}
@@ -326,14 +331,18 @@ export default function PrivacyCenter() {
         <Card className="border-destructive/50">
           <CardHeader>
             <div className="flex items-center gap-2"><Trash2 className="h-5 w-5 text-destructive" /><CardTitle className="text-destructive">{isAr ? "حذف الحساب" : "Delete account"}</CardTitle></div>
-            <CardDescription>{isAr ? "فترة سماح 30 يوماً — يمكنك الإلغاء خلالها." : "30-day grace period — you can cancel at any time during it."}</CardDescription>
+            <CardDescription>
+              {isAr
+                ? "فترة سماح 30 يوماً — يمكنك الإلغاء خلالها. بعدها تُحذف بياناتك الشخصية (الملف والسير الذاتية ورسائل التقديم ومحادثات رشيد والوظائف المحفوظة والإشعارات) وتُجهَّل سجلات النشاط، وتبقى الطلبات والفواتير دون بيانات شخصية."
+                : "30-day grace period — you can cancel at any time during it. After that your personal data (profile, CVs, cover letters, Rasheed chats, saved jobs, notifications) is deleted, activity records lose their link to you, and orders and invoices are kept without personal details."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {deletionStatus?.pending ? (
               <div className="flex items-center justify-between rounded-xl border border-destructive/30 p-3">
                 <p className="text-body">
                   {isAr ? "مجدول للحذف في: " : "Scheduled for: "}
-                  {deletionStatus.scheduled_for && new Date(deletionStatus.scheduled_for).toLocaleDateString()}
+                  {deletionStatus.scheduled_for && formatDate(deletionStatus.scheduled_for, isAr)}
                 </p>
                 <Button variant="outline" onClick={handleCancelDeletion} disabled={deletionLoading} className="gap-1.5">
                   <Ban className="h-3.5 w-3.5" /> {isAr ? "إلغاء" : "Cancel"}
@@ -346,7 +355,7 @@ export default function PrivacyCenter() {
             ) : (
               <div className="flex gap-2">
                 <Button variant="destructive" onClick={handleRequestDeletion} disabled={deletionLoading}>
-                  {deletionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {deletionLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                   {isAr ? "تأكيد الحذف" : "Confirm deletion"}
                 </Button>
                 <Button variant="ghost" onClick={() => setConfirmDeletion(false)}>{isAr ? "إلغاء" : "Cancel"}</Button>

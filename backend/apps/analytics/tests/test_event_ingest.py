@@ -36,7 +36,7 @@ def test_valid_event_stored(user):
     assert r.data["data"] == {"accepted": 1, "dropped": 0}
     ev = EventLog.objects.get(event_type="job_viewed")
     assert ev.user_id == user.id and ev.target_id == "j1"
-    assert ev.data == {"job_id": "j1", "source": "search"}
+    assert ev.data == {"job_id": "j1", "source": "search", "origin": "client"}
 
 
 def test_unknown_event_rejected(user):

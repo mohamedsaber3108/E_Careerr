@@ -27,8 +27,8 @@ sets are unchanged. Three values are new (`pending_review`, `stale`,
 | Broken | `broken` | no | no | Daily liveness check when apply URL fails |
 | Duplicate | `duplicate` | no | no | VerificationEngine duplicate detection |
 | Rejected | `rejected` | no | no | VerificationEngine legitimacy check; admin reject action |
-| spec: pending_review | `pending_review` (new) | no | no | Reserved: manual-review queue (no writer yet) |
-| spec: stale | `stale` (new) | no | no | Reserved: freshness sweep (no writer yet) |
+| spec: pending_review | `pending_review` (new) | no | no | Employer resolver hold at low confidence (`apply_resolution`), only with switch `job_quality_sweep` on; left by an admin accept or reject in the sources console (back to `needs_verification`) |
+| spec: stale | `stale` (new) | no | no | `sweep_stale_jobs` (daily beat), only with switch `job_quality_sweep` on; a re-sighting (`Job.mark_reseen`) restores the prior state |
 | spec: broken_link | `broken_link` (new) | no | no | Reserved; `broken` remains the value in use today |
 | spec: expired / duplicate / rejected / archived | same-named existing values | no | no | see above |
 
@@ -42,5 +42,13 @@ so non-visible states never expose an Apply action.
 ## Consequences
 
 - Migration `jobs/0017_additive_quality_states` is an AlterField on choices only; no data rewrite.
-- New values have no writers yet. Adding a writer later must not add the value to the visible or active sets without a new decision.
+- `pending_review` and `stale` now have writers, all behind the switch `job_quality_sweep` (read with default off; no flag row means off). Neither is in the visible or active sets, and adding a writer for the remaining new value (`broken_link`) still needs a new decision.
+- Freshness sweep rule: a visible, scraped job (no employer posting) whose `updated_at` is older than `JOB_STALE_AFTER_DAYS` (default 30) and whose source has had a successful run after that time. A source that is down or never ran never hides its jobs. Every re-sighting bumps `updated_at` (`mark_reseen`), which is what "last seen" means. The state before the sweep is kept in `field_provenance["_stale_prior_state"]`; no new field or migration.
 - No frontend change: the frontend does not reference `quality_state` values, and public payloads expose only a derived active/inactive status.
+
+## Cadence (added with the job quality engine)
+
+The states are recomputed on a schedule, not only at ingestion. The full state-to-task map with file and line, the beat
+schedule and the states with no recurring transition is in `audit/JOB_QUALITY_STATE_MAP.md`. The freshness ladder
+(`probably_active` after 14 days unseen, `stale` after 30, `expired` after 30 more) runs in `sweep_stale_jobs` behind
+the switch `job_quality_sweep` (default off).

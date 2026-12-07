@@ -44,6 +44,20 @@ def custom_exception_handler(exc, context):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
+    # A plan refusal is the "upgrade prompt shown" event (server side, so it is counted for every client).
+    if getattr(response, "status_code", None) == status.HTTP_402_PAYMENT_REQUIRED:
+        payload = getattr(exc, "errors_payload", None) or {}
+        if payload.get("code") == "upgrade_required":
+            try:
+                from apps.analytics import product_events
+
+                req = context.get("request")
+                user = getattr(req, "user", None)
+                if user is not None and getattr(user, "is_authenticated", False):
+                    product_events.upgrade_prompt_shown(user, payload.get("feature", ""), payload.get("reason", ""), None)
+            except Exception:
+                logger.exception("upgrade prompt event failed")
+
     # Build a clean error response
     message = _get_message(exc, response)
     errors = _get_errors(response.data)

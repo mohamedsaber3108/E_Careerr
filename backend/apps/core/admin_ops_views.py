@@ -15,7 +15,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import BasePermission
@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 from apps.accounts import mfa
 from apps.accounts.mfa import RequiresStepUp
 from apps.core import approvals, rbac
+from apps.core.list_params import ListParamError, apply_list_params
 from apps.core.audit import AuditWriteFailed, record, record_strict
 from apps.core.models import AdminNotification, ApprovalRequest
 from apps.core.role_views import _audit_down, _body, _fail, _ok
@@ -40,8 +41,23 @@ class IsStaff(BasePermission):
         return bool(rbac.user_roles(request.user))
 
 
-def _approval_row(a: ApprovalRequest) -> dict:
+def _preview(a: ApprovalRequest, spec, viewer) -> dict | None:
+    """What the approver is about to publish. Only AI drafts carry one, only a viewer who holds the action's own
+    approve permission sees it, and an action without a preview function shows nothing (never the raw payload)."""
+    if spec is None or not spec.ai_draft or spec.preview is None:
+        return None
+    if viewer is None or not rbac.has_admin_permission(viewer, spec.approve_permission):
+        return None
+    try:
+        return spec.preview(a)
+    except Exception:  # a missing source never breaks the list
+        return {"kind": "unavailable"}
+
+
+def _approval_row(a: ApprovalRequest, viewer=None) -> dict:
+    spec = approvals.ACTIONS.get(a.action)
     return {
+        "ai_draft": bool(spec and spec.ai_draft), "preview": _preview(a, spec, viewer),
         "id": a.pk, "action": a.action, "summary": a.summary, "risk": a.risk, "status": a.status,
         "requested_by": a.requested_by.email if a.requested_by_id else "",
         "decided_by": a.decided_by.email if a.decided_by_id else "",
@@ -60,9 +76,77 @@ class ApprovalListView(APIView):
         st = request.query_params.get("status")
         if st:
             qs = qs.filter(status=st)
+        kind = request.query_params.get("action")
+        if kind:  # P01: one type of request, for example job_summary.publish
+            qs = qs.filter(action=kind[:80])
         # expired rows are marked on read so the queue never shows a stale "pending"
         ApprovalRequest.objects.filter(status="pending", expires_at__lte=timezone.now()).update(status="expired")
-        return _ok({"results": [_approval_row(a) for a in qs[:200]]})
+        term = (request.query_params.get("search") or "").strip()[:100]
+        if term:  # P01: search and paging on the server
+            qs = qs.filter(Q(summary__icontains=term) | Q(action__icontains=term)
+                           | Q(requested_by__email__icontains=term))
+        try:
+            rows, meta = apply_list_params(request, qs, default="-created_at", orderings={
+                "created_at": "created_at", "expires_at": "expires_at", "risk": "risk", "status": "status"})
+        except ListParamError as exc:
+            return _fail(exc.message, "bad_param", status.HTTP_400_BAD_REQUEST, exc.field)
+        return _ok({"results": [_approval_row(a, request.user) for a in rows], **meta})
+
+
+BULK_MAX = 500
+# Only low-risk, human-reviewable drafts may be decided in one go. Anything that sends mail or runs an admin-agent
+# write needs a look at each item, so it is never added here by its ai_draft flag alone.
+BULK_ALLOWED = frozenset({"job_summary.publish", "skills.translate_ar"})
+
+
+class ApprovalBulkDecideView(APIView):
+    """P01: approve or reject many AI drafts of ONE type with one reason (POST /admin-api/approvals/bulk-decide/).
+
+    Body: {action, approve, note, ids: [..]} or {action, approve, note, all_pending: true}; at most 500 per call.
+    Only the actions in BULK_ALLOWED (never risk high) are allowed here. Every item goes through approvals.decide on its own, so each one has its
+    own permission check, its own audit row and its own result; one refusal never stops the others.
+    """
+
+    permission_classes = [rbac.HasAdminPermission("approvals.decide"), RequiresStepUp]
+
+    def post(self, request):
+        body = _body(request)
+        kind = body.get("action")
+        spec = approvals.ACTIONS.get(kind) if isinstance(kind, str) else None
+        if spec is None or not spec.ai_draft or kind not in BULK_ALLOWED or spec.risk == "high":
+            return _fail("Bulk decisions are only for AI drafts of one known type.", "bad_action",
+                         status.HTTP_400_BAD_REQUEST, "action")
+        if not isinstance(body.get("approve"), bool):
+            return _fail("approve must be true or false.", "bad_decision", status.HTTP_400_BAD_REQUEST, "approve")
+        note = str(body.get("note") or "").strip()
+        if len(note) < 3:
+            return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "note")
+        ids = body.get("ids")
+        if body.get("all_pending") is True:
+            ids = list(ApprovalRequest.objects.filter(action=kind, status="pending", expires_at__gt=timezone.now())
+                       .order_by("created_at").values_list("pk", flat=True)[:BULK_MAX])
+        elif (not isinstance(ids, list) or not ids or len(ids) > BULK_MAX
+              or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)):
+            return _fail(f"Send 1 to {BULK_MAX} ids, or all_pending.", "bad_ids", status.HTTP_400_BAD_REQUEST, "ids")
+        else:
+            wrong = ApprovalRequest.objects.filter(pk__in=ids).exclude(action=kind).exists()
+            if wrong:
+                return _fail("All items must be of the same type.", "mixed_types", status.HTTP_400_BAD_REQUEST, "ids")
+        done, refused = 0, {}
+        for pk in ids:
+            try:
+                approvals.decide(approval_id=pk, approver=request.user, approve=body["approve"], note=note,
+                                 request=request)
+                done += 1
+            except AuditWriteFailed:
+                # Earlier items are already decided and committed, so the caller gets the counts with the 503.
+                res = _audit_down()
+                res.data["data"] = {"action": kind, "requested": len(ids), "decided": done, "refused": refused,
+                                    "stopped": True}
+                return res
+            except approvals.ApprovalError as e:
+                refused[e.code] = refused.get(e.code, 0) + 1
+        return _ok({"action": kind, "requested": len(ids), "decided": done, "refused": refused})
 
 
 class MyApprovalsView(APIView):
@@ -70,7 +154,7 @@ class MyApprovalsView(APIView):
 
     def get(self, request):
         qs = ApprovalRequest.objects.filter(requested_by=request.user).select_related("requested_by", "decided_by")
-        return _ok({"results": [_approval_row(a) for a in qs[:100]]})
+        return _ok({"results": [_approval_row(a, request.user) for a in qs[:100]]})
 
 
 class ApprovalDecideView(APIView):
@@ -86,9 +170,10 @@ class ApprovalDecideView(APIView):
         except AuditWriteFailed:
             return _audit_down()
         except approvals.ApprovalError as e:
-            http = {"not_found": 404, "self_approval_blocked": 403, "not_allowed": 403}.get(e.code, 409)
+            http = {"not_found": 404, "self_approval_blocked": 403, "not_allowed": 403,
+                    "reason_required": 400}.get(e.code, 409)
             return _fail(str(e), e.code, http)
-        return _ok(_approval_row(req))
+        return _ok(_approval_row(req, request.user))
 
 
 def _note_row(n: AdminNotification) -> dict:

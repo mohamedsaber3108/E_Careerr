@@ -62,3 +62,69 @@ def build_report():
         "checked_last_7_days": totals["checked_7d"],
         "by_source": by_source,
     }
+
+
+OFFENDER_LIMIT = 20
+
+# Fixed list, deliberately independent of the BlockedDomain table: the gate must still catch an aggregator link
+# when that table is empty, stale or missing an entry.
+KNOWN_AGGREGATORS = (
+    "linkedin.com", "indeed.com", "wuzzuf.net", "bayt.com", "naukri.com", "glassdoor.com", "naukrigulf.com",
+    "monster.com", "ziprecruiter.com", "simplyhired.com", "jooble.org", "adzuna.com", "careerjet.com",
+)
+
+
+def _is_known_aggregator(host: str) -> bool:
+    host = (host or "").lower().removeprefix("www.")
+    return any(host == d or host.endswith("." + d) for d in KNOWN_AGGREGATORS)
+
+
+def missing_blocklist_entries() -> list[str]:
+    """Known aggregators the BlockedDomain table (read fresh, not from the 5-minute cache) does not block."""
+    from apps.verification.models import BlockedDomain
+
+    active = {d.lower().removeprefix("www.").strip(".") for d in
+              BlockedDomain.objects.filter(is_active=True).values_list("domain", flat=True)}
+    return [d for d in KNOWN_AGGREGATORS if not any(d == a or d.endswith("." + a) for a in active)]
+
+
+def gate_report(limit: int = OFFENDER_LIMIT) -> dict:
+    """Release gate check for spec 02. Read-only.
+
+    A job is an offender when the platform would show Apply for it (can_apply_direct or an apply URL in the API)
+    although, judged again from the raw fields, it has no verified direct link or its host is a blocked aggregator.
+    Offenders are listed by id and host only, never the full URL.
+    """
+    from urllib.parse import urlsplit
+
+    from apps.verification import policy
+
+    qs = public_visible_jobs().select_related("company")
+    visible = shows_apply = verified_direct = without_verified = 0
+    offenders = []
+    for job in qs.iterator(chunk_size=500):
+        visible += 1
+        url = job.direct_apply_url or ""
+        host = (urlsplit(url).hostname or "").lower()
+        truly_direct = bool(url and job.apply_url_verified and not is_blocked_domain(url)
+                            and not _is_known_aggregator(host))
+        shows = bool(job.can_apply_direct or job.public_apply_url)
+        if truly_direct:
+            verified_direct += 1
+        else:
+            without_verified += 1
+        if shows:
+            shows_apply += 1
+            if not truly_direct:
+                offenders.append({"id": job.pk, "host": host or "(none)"})
+    return {
+        "unverified_policy": policy.unverified_policy(),
+        "visible_jobs": visible,
+        "visible_with_apply_shown": shows_apply,
+        "apply_shown_verified_direct_non_aggregator": shows_apply - len(offenders),
+        "visible_with_verified_direct_link": verified_direct,
+        "visible_without_verified_direct_link": without_verified,
+        "blocklist_missing": missing_blocklist_entries(),
+        "offender_count": len(offenders),
+        "offenders": offenders[:limit],
+    }

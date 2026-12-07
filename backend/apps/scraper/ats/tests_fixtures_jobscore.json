@@ -1,0 +1,8 @@
+{"jobs": [
+  {"id": "js1", "title": "Accountant", "detail_url": "https://careers.jobscore.com/careers/acme/jobs/accountant-js1",
+   "location": "Giza, Egypt", "description": "<p>Books</p>", "date_published": "2026-11-18T08:00:00Z",
+   "employment_type": "Full-time"},
+  {"title": "Remote Writer", "url": "https://careers.jobscore.com/careers/acme/jobs/writer-js2",
+   "location": "Remote", "updated_at": "2026-11-26T08:00:00Z"},
+  {"id": "js3", "title": "No URL job", "location": "Cairo"}
+]}

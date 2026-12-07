@@ -1,25 +1,32 @@
 """
-P09 (spec 07 task 9): VAT line on an invoice and the receipt email.
+P09 (spec 07 task 9): VAT on invoices, the invoice document and the receipt email.
 
-Both run only on the MPGS path after `mark_order_paid` (see mpgs_confirm.confirm_order) and only while
-PAYMENTS_ENABLED is true. Nothing here changes what a customer is charged: the stored price is VAT-inclusive,
-so the VAT line is a split of the amount already paid.
+Owner order: Egypt VAT 14%, prices shown VAT-INCLUSIVE for every plan, rate editable in the admin pricing settings
+(PricingSetting `vat`), with a per-audience override:
+    {"rate_percent": 14, "individuals_price_includes_vat": true, "companies_price_includes_vat": true,
+     "active": true}   # missing include flags default to true; "active": false switches VAT off
+A price marked VAT-EXCLUSIVE would need VAT added on top of the charge. That changes the amount charged, so no
+VAT line is written for it and the invoice says VAT is not included.
 
-The VAT rate is read from the admin-editable PricingSetting `vat`:
-    {"rate_percent": 14, "individuals_price_includes_vat": true, "companies_price_includes_vat": false,
-     "active": true}   # "active" is optional; false switches the VAT line off
-A price that is VAT-EXCLUSIVE (companies, per the catalogue) would need VAT added on top of the charge. That
-changes the amount charged and is an owner decision, so no line is written for it.
+Rounding rule (one rule, integer minor units): for a VAT-inclusive gross G (piastres) and rate r percent,
+    net = round_half_up(G * 100 / (100 + r)),  vat = G - net
+so net + vat == G exactly. Coupons are applied before this split (the gross is the order total after discount).
 
-The receipt email is sent once per order (a FinancialAuditLog row `receipt.sent` is the record) and only while
-the `billing_receipt_email` switch is on (default off).
+The VAT terms (rate and inclusive) are fixed when the ORDER is created (FinancialAuditLog `order.vat_terms`), so a
+later change in the admin affects new orders only. A stored invoice line is never rewritten.
+
+The receipt email is sent once per order (FinancialAuditLog `receipt.sent`) and only while the
+`billing_receipt_email` switch is on (default off). It uses the same invoice document as the invoice endpoint.
 """
 from __future__ import annotations
 
 import logging
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from html import escape
 
 from django.conf import settings
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 from django.utils import timezone
 
 from apps.core import flags
@@ -30,6 +37,7 @@ log = logging.getLogger(__name__)
 
 VAT_PREFIX = "VAT "
 RECEIPT_FLAG = "billing_receipt_email"
+TERMS_ACTION = "order.vat_terms"
 
 
 def vat_setting() -> dict:
@@ -37,11 +45,20 @@ def vat_setting() -> dict:
     return row.value_json if row and isinstance(row.value_json, dict) else {}
 
 
+def _includes(audience: str, setting: dict) -> bool:
+    key = "companies_price_includes_vat" if audience == "employer" else "individuals_price_includes_vat"
+    if key in setting:
+        return bool(setting[key])
+    # P02 admin format (payments 0009 seed): display_mode plus a per-audience override, "inclusive" or "exclusive".
+    aud = "employer" if audience == "employer" else "individual"
+    mode = (setting.get("audience_override") or {}).get(aud) or setting.get("display_mode") or "inclusive"
+    return mode != "exclusive"
+
+
 def price_includes_vat(order: Order, setting: dict | None = None) -> bool:
-    setting = vat_setting() if setting is None else setting
-    if order.package.audience == "employer":
-        return bool(setting.get("companies_price_includes_vat", False))
-    return bool(setting.get("individuals_price_includes_vat", True))
+    if setting is None:
+        return order_terms(order)["inclusive"]
+    return _includes(order.package.audience, setting)
 
 
 def vat_rate(setting: dict | None = None) -> Decimal:
@@ -54,6 +71,30 @@ def vat_rate(setting: dict | None = None) -> Decimal:
     except (InvalidOperation, ValueError):
         return Decimal(0)
     return rate if rate > 0 else Decimal(0)
+
+
+def current_terms(audience: str) -> dict:
+    setting = vat_setting()
+    return {"rate_percent": str(vat_rate(setting)), "inclusive": _includes(audience, setting)}
+
+
+def order_terms(order: Order) -> dict:
+    """The VAT terms fixed when the order was created; current settings for an order made before this rule."""
+    row = (FinancialAuditLog.objects.filter(action=TERMS_ACTION, entity_ref=order.reference)
+           .values_list("context", flat=True).first())
+    terms = row if isinstance(row, dict) and "rate_percent" in row else current_terms(order.package.audience)
+    return {"rate": Decimal(str(terms["rate_percent"])), "inclusive": bool(terms["inclusive"])}
+
+
+@receiver(post_save, sender=Order, dispatch_uid="payments_order_vat_terms")
+def _fix_vat_terms(sender, instance: Order, created: bool, **kwargs):
+    if not created:
+        return
+    try:
+        FinancialAuditLog.objects.create(action=TERMS_ACTION, entity_type="Order", entity_ref=instance.reference,
+                                         context=current_terms(instance.package.audience))
+    except Exception:  # noqa: BLE001 - an order must never fail because of this record
+        log.exception("could not record VAT terms for %s", instance.reference)
 
 
 def split_inclusive(total: int, rate: Decimal) -> tuple[int, int]:
@@ -71,16 +112,16 @@ def _rate_label(rate: Decimal) -> str:
 def add_vat_line(invoice: Invoice) -> InvoiceItem | None:
     """Split the single package line of a paid invoice into net + a VAT line. Idempotent.
 
-    Returns the VAT line, or None when no line applies (no rate, VAT-exclusive price, free order,
-    or the invoice does not have exactly the one package line `mark_order_paid` writes).
+    Uses the VAT terms fixed when the order was created. Returns the VAT line, or None when no line applies
+    (no rate, VAT-exclusive price, free order, or not exactly the one package line `mark_order_paid` writes).
     """
     existing = invoice.items.filter(description__startswith=VAT_PREFIX).first()
     if existing is not None:
         return existing
-    setting = vat_setting()
-    rate = vat_rate(setting)
     order = invoice.order
-    if rate <= 0 or order.total <= 0 or not price_includes_vat(order, setting):
+    terms = order_terms(order)
+    rate = terms["rate"]
+    if rate <= 0 or order.total <= 0 or not terms["inclusive"]:
         return None
     items = list(invoice.items.all())
     if len(items) != 1 or items[0].amount != invoice.total:
@@ -95,16 +136,111 @@ def add_vat_line(invoice: Invoice) -> InvoiceItem | None:
         unit_amount=vat, amount=vat)
 
 
-def _receipt_text(order: Order, invoice: Invoice) -> tuple[str, str, str]:
-    lines = [(i.description, i.amount) for i in invoice.items.all().order_by("created_at")]
-    money = lambda v: f"{v / 100:.2f} {order.currency}"  # noqa: E731
-    subject = f"Your receipt {invoice.reference}"
-    body_lines = [f"Thank you. We received your payment for order {order.reference}.", ""]
-    body_lines += [f"{d}: {money(a)}" for d, a in lines]
-    body_lines += ["", f"Total paid: {money(invoice.total)}", f"Invoice: {invoice.reference}"]
-    text = "\n".join(body_lines)
-    html = "<p>" + "</p><p>".join(l if l else "&nbsp;" for l in body_lines) + "</p>"
+# ── Invoice document ─────────────────────────────────────────────────────────
+
+SELLER_FIELDS = (("name", "BILLING_SELLER_NAME"), ("tax_id", "BILLING_SELLER_TAX_ID"),
+                 ("address", "BILLING_SELLER_ADDRESS"))
+
+
+def seller() -> dict:
+    """Seller details from settings. An empty value is None: never a made-up name or tax number."""
+    return {k: (str(getattr(settings, s, "") or "").strip() or None) for k, s in SELLER_FIELDS}
+
+
+def seller_status() -> dict:
+    s = seller()
+    return {**s, "missing": [k for k, v in s.items() if not v]}
+
+
+def _rate_of(item_description: str) -> str:
+    return item_description[len(VAT_PREFIX):].split("%")[0] if item_description.startswith(VAT_PREFIX) else ""
+
+
+def invoice_document(invoice: Invoice) -> dict:
+    """Everything an invoice or receipt shows, from stored rows only (integer minor units)."""
+    order = invoice.order
+    items = list(invoice.items.order_by("created_at"))
+    vat_items = [i for i in items if i.description.startswith(VAT_PREFIX)]
+    lines = [i for i in items if not i.description.startswith(VAT_PREFIX)]
+    vat_amount = sum(i.amount for i in vat_items)
+    net = sum(i.amount for i in lines)
+    terms = order_terms(order)
+    user = order.user
+    return {
+        "reference": invoice.reference, "order": order.reference, "status": invoice.status,
+        "issued_at": invoice.issued_at, "currency": invoice.currency,
+        "seller": seller(),
+        "buyer": {"name": (getattr(user, "full_name", "") or "").strip() or None, "email": user.email,
+                  "company": order.company.name if order.company_id else None},
+        "lines": [{"description": i.description, "quantity": i.quantity, "unit_amount": i.unit_amount,
+                   "amount": i.amount} for i in lines],
+        "subtotal": int(order.subtotal), "discount": int(order.discount),
+        "net": int(net), "vat_rate_percent": (_rate_of(vat_items[0].description) if vat_items
+                                              else _rate_label(terms["rate"]) if terms["rate"] > 0 else "0"),
+        "vat_amount": int(vat_amount), "vat_included": bool(vat_items),
+        "total": int(invoice.total),
+    }
+
+
+_T = {
+    "en": {"title": "Invoice", "receipt": "Receipt", "seller": "Seller", "tax_id": "Tax ID", "buyer": "Buyer",
+           "reference": "Invoice", "order": "Order", "date": "Date", "item": "Item", "amount": "Amount",
+           "net": "Net", "vat": "VAT {rate}% (included)", "vat_none": "VAT not included", "discount": "Discount",
+           "total": "Total paid", "not_set": "not set", "thanks": "Thank you. We received your payment."},
+    "ar": {"title": "فاتورة", "receipt": "إيصال", "seller": "البائع", "tax_id": "الرقم الضريبي", "buyer": "المشتري",
+           "reference": "الفاتورة", "order": "الطلب", "date": "التاريخ", "item": "البند", "amount": "المبلغ",
+           "net": "الصافي", "vat": "ضريبة القيمة المضافة {rate}٪ (مشمولة)", "vat_none": "الضريبة غير مشمولة",
+           "discount": "الخصم", "total": "الإجمالي المدفوع", "not_set": "غير محدد",
+           "thanks": "شكراً لك. استلمنا دفعتك."},
+}
+
+
+def _money(minor: int, currency: str) -> str:
+    sign = "-" if minor < 0 else ""
+    minor = abs(int(minor))
+    return f"{sign}{minor // 100}.{minor % 100:02d} {currency}"
+
+
+def render(doc: dict, lang: str = "en") -> tuple[str, str, str]:
+    """(subject, text, html) for one language. Arabic is rendered right-to-left."""
+    lang = "ar" if lang == "ar" else "en"
+    t = _T[lang]
+    cur = doc["currency"]
+    s = doc["seller"]
+    rows = [(t["seller"], s["name"] or t["not_set"]), (t["tax_id"], s["tax_id"] or t["not_set"]),
+            (t["buyer"], " / ".join(x for x in (doc["buyer"]["company"], doc["buyer"]["name"], doc["buyer"]["email"])
+                                    if x)),
+            (t["reference"], doc["reference"]), (t["order"], doc["order"]),
+            (t["date"], doc["issued_at"].strftime("%Y-%m-%d") if doc["issued_at"] else "")]
+    lines = [(l["description"], _money(l["amount"], cur)) for l in doc["lines"]]
+    totals = []
+    if doc["discount"]:
+        totals.append((t["discount"], _money(-doc["discount"], cur)))
+    totals.append((t["net"], _money(doc["net"], cur)))
+    totals.append((t["vat"].format(rate=doc["vat_rate_percent"]), _money(doc["vat_amount"], cur))
+                  if doc["vat_included"] else (t["vat_none"], _money(0, cur)))
+    totals.append((t["total"], _money(doc["total"], cur)))
+    subject = f"{t['receipt']} {doc['reference']}"
+    text = "\n".join([t["thanks"], ""] + [f"{a}: {b}" for a, b in rows] + [""]
+                     + [f"{a}: {b}" for a, b in lines] + [""] + [f"{a}: {b}" for a, b in totals])
+
+    def table(pairs):
+        return "".join(f"<tr><th>{escape(str(a))}</th><td>{escape(str(b))}</td></tr>" for a, b in pairs)
+
+    direction = "rtl" if lang == "ar" else "ltr"
+    html = (f'<div lang="{lang}" dir="{direction}" style="text-align:{"right" if lang == "ar" else "left"}">'
+            f"<h2>{escape(t['title'])} {escape(doc['reference'])}</h2><p>{escape(t['thanks'])}</p>"
+            f"<table>{table(rows)}</table><table><tr><th>{escape(t['item'])}</th><th>{escape(t['amount'])}</th></tr>"
+            f"{table(lines)}</table><table>{table(totals)}</table></div>")
     return subject, text, html
+
+
+def _receipt_text(order: Order, invoice: Invoice) -> tuple[str, str, str]:
+    """The receipt email: English then Arabic, built from the same invoice document as the API."""
+    doc = invoice_document(invoice)
+    subject_en, text_en, html_en = render(doc, "en")
+    _subject_ar, text_ar, html_ar = render(doc, "ar")
+    return subject_en, text_en + "\n\n" + text_ar, html_en + "<hr>" + html_ar
 
 
 def send_receipt(order: Order) -> bool:

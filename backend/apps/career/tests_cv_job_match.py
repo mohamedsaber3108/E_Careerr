@@ -2,10 +2,15 @@
 
 Verifies the report is GROUNDED in the UnifiedMatchingEngine (same fit score,
 not a second opaque number), fuses ATS readiness as a separate dimension, and
-produces concrete action items from real gaps. Uses fakes; no DB.
+produces concrete action items from real gaps. Uses fakes for the job and CV; the blocked host list needs the database.
 """
+import pytest
+
 from apps.career.cv_job_match_service import cv_job_match_service
 from apps.matching.engine import unified_matching_engine
+
+# The report checks the apply link against the blocked host list (P03/P04), which lives in the database.
+pytestmark = pytest.mark.django_db
 
 
 class _Tag:

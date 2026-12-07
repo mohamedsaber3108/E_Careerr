@@ -95,7 +95,7 @@ export function InsiderConnectionsCard({ companyId, companyName, isAr }: Insider
                     <img src={g.avatar_url} alt="" className="h-4 w-4 rounded-full" loading="lazy" />
                   )}
                   <span>@{g.username}</span>
-                  <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                  <ExternalLink className="h-3 w-3 text-muted-foreground rtl:-scale-x-100" />
                 </a>
               ))}
             </div>

@@ -7,7 +7,7 @@ import { ReasonDialog, StateBox, useIsAr, when, word } from "./common";
 
 const SEVERITY_CLASS: Record<string, string> = {
   critical: "bg-destructive text-destructive-foreground",
-  high: "bg-warning text-warning-foreground",
+  high: "bg-warning text-signal-foreground",
   warning: "bg-secondary text-secondary-foreground",
   info: "bg-muted text-muted-foreground",
 };

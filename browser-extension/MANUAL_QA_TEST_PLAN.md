@@ -67,3 +67,29 @@
 | T5.1 | Open a Workday application step (My Information) with the token connected | First name, last name, email and city pre-filled; resume and every other step untouched |
 | T5.2 | Open an iCIMS application form | First name, last name, email and city pre-filled; a value already typed is kept |
 | T5.3 | Check both pages | The form is never submitted; the user presses Save/Submit. Selectors come from saved fixtures and must be confirmed on a live posting of each ATS (vendors change markup; iCIMS often embeds the form in an iframe) |
+
+### T6 - Confirmation tracking (all nine ATS)
+
+| Step | Action | Expected |
+|------|--------|----------|
+| T6.1 | Click Apply on E-Career, fill and submit the ATS form yourself | On the "application submitted" page a green banner says the application is tracked |
+| T6.2 | Open My Applications | The job shows "Confirmed on the employer site" |
+| T6.3 | Reload the confirmation page | No second application, no second banner |
+| T6.4 | Check the network tab | Only the page host and path are sent (no query), never form content. Markers come from fixtures and must be confirmed on a live submission per ATS |
+
+### T7 - Workable, SmartRecruiters, Teamtailor application forms
+
+| Step | Action | Expected |
+|------|--------|----------|
+| T7.1 | Open the public application form with the token connected | Name, email, phone and LinkedIn/portfolio pre-filled only where the E-Career profile has a value |
+| T7.2 | Look at the CV upload | A blue note says to attach the CV yourself; the file input is untouched |
+| T7.3 | Check captcha, password and consent boxes | Never touched; the form is never submitted |
+| T7.4 | Selectors for phone and LinkedIn come from fixtures; confirm them on a live form of each ATS |
+
+### T3b - Ashby application page (needs live QA)
+
+| Step | Action | Expected |
+|------|--------|----------|
+| T3b.1 | Open a real Ashby application: jobs.ashbyhq.com/<org>/<job-id>/application | Fields pre-fill; the script runs only on this URL form (not on the job overview page) |
+| T3b.2 | Submit it yourself | The green "application tracked" banner appears once the success message shows, on the same URL |
+| T3b.3 | Note the exact URL and success wording | Update `ats-confirm.js` (Ashby scope and `THANKS`) and `fixtures/confirm-ashby.html` if Ashby differs. The pattern and wording come from Ashby public documentation and have not been seen on a live posting |

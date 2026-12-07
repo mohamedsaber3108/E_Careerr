@@ -110,7 +110,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
             pass
 
         # Get greeting message
-        greeting = rashid_service.get_greeting(request.user)
+        greeting = rashid_service.get_greeting(request.user, str(request.data.get('language', 'ar')))
 
         # Save greeting as first message
         RashidMessage.objects.create(
@@ -193,14 +193,14 @@ class ConversationViewSet(viewsets.ModelViewSet):
                 user=request.user,
                 target_type="conversation",
                 target_id=str(conversation.id),
-                data={"message": message},
+                data={"chars": len(message)},  # the text itself is never stored in events
                 request=request,
             )
         except Exception:
             pass
 
-        # Generate response
-        response = rashid_service.generate_response(conversation, message)
+        # Generate response (never a 500: no model or a failure answers from the knowledge base)
+        response = rashid_service.reply_safely(conversation, message, str(request.data.get('language', '')))
 
         return Response(success_response(data={
             'user_message': message,

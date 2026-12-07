@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from django.conf import settings
 from django.db.models import QuerySet
 from apps.jobs.models import Job
+from apps.jobs.visibility import public_visible_jobs
 from apps.search.interfaces import SearchPlugin
 
 logger = logging.getLogger(__name__)
@@ -448,7 +449,7 @@ class TypesenseSearchPlugin(SearchPlugin):
             return 0, 0
         
         if queryset is None:
-            queryset = Job.objects.filter(status="active")
+            queryset = public_visible_jobs()
         
         synced = 0
         failed = 0

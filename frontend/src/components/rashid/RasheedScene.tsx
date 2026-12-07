@@ -114,7 +114,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
     <figure
       ref={figureRef}
       className={`relative mx-auto w-full max-w-[440px] ${className}`}
-      aria-label="Rasheed, your AI career coach, presenting the platform"
+      aria-label={isAr ? "رشيد، مدرّبك المهني بالذكاء الاصطناعي، يقدّم المنصة" : "Rasheed, your AI career coach, presenting the platform"}
     >
       {/* Ambient glow */}
       <div
@@ -130,7 +130,8 @@ export function RasheedScene({ className = "" }: { className?: string }) {
         initial={false}
         animate={reduced ? undefined : { y: [0, -5, 0] }}
         transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-        role="img"
+        aria-hidden="true"
+        focusable="false"
       >
         <defs>
           <linearGradient id="rs-body" x1="0" y1="0" x2="1" y2="1">

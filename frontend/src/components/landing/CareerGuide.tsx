@@ -73,10 +73,10 @@ const PHASE_ORDER: IdlePhase[] = [
 
 /* ── Floating chip data ── */
 const CHIPS = [
-  { label: "Remote",    x: -115, y: -85,  ampX: 3,  ampY: 5,  speed: 5.5, delay: 0,    dotColor: "#4ADE80" },
-  { label: "Junior",    x: 115,  y: -40,  ampX: 4,  ampY: 3,  speed: 6.5, delay: 0.6,  dotColor: "#2DD4BF" },
-  { label: "Full-time", x: -100, y: 50,   ampX: 2,  ampY: 4,  speed: 7.0, delay: 1.2,  dotColor: "#FBBF24" },
-  { label: "MENA",      x: 110,  y: 90,   ampX: 5,  ampY: 3,  speed: 5.8, delay: 0.9,  dotColor: "#F87171" },
+  { label: "Remote", labelAr: "عن بُعد",    x: -115, y: -85,  ampX: 3,  ampY: 5,  speed: 5.5, delay: 0,    dotColor: "#4ADE80" },
+  { label: "Junior", labelAr: "مبتدئ",    x: 115,  y: -40,  ampX: 4,  ampY: 3,  speed: 6.5, delay: 0.6,  dotColor: "#2DD4BF" },
+  { label: "Full-time", labelAr: "دوام كامل", x: -100, y: 50,   ampX: 2,  ampY: 4,  speed: 7.0, delay: 1.2,  dotColor: "#FBBF24" },
+  { label: "MENA", labelAr: "الشرق الأوسط وشمال أفريقيا",      x: 110,  y: 90,   ampX: 5,  ampY: 3,  speed: 5.8, delay: 0.9,  dotColor: "#F87171" },
 ];
 
 const ALIGNED_OFFSETS = [
@@ -161,7 +161,7 @@ function SpeechBubble({ message, messageAr, isAr, isRTL, onDismiss, autoDismissM
         <button
           onClick={onDismiss}
           className="absolute top-1.5 end-1.5 p-0.5 rounded-full hover:bg-white/10 transition-colors"
-          aria-label="Dismiss"
+          aria-label={isAr ? "إغلاق" : "Dismiss"}
         >
           <X className="w-3 h-3" style={{ color: "rgba(255,255,255,0.5)" }} />
         </button>
@@ -382,11 +382,11 @@ export function CareerGuide({
           >
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-medium tracking-wide border border-white/15 bg-white/8" style={{ color: "rgba(255,255,255,0.65)" }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: chip.dotColor, opacity: 0.6 }} />
-              {chip.label}
+              {isAr ? chip.labelAr : chip.label}
             </div>
           </div>
         ))}
-        <svg viewBox="0 0 320 440" fill="none" className="w-full h-full" style={{ maxHeight: 440 }} role="img" aria-label="Career Guide character">
+        <svg viewBox="0 0 320 440" fill="none" className="w-full h-full" style={{ maxHeight: 440 }} role="img" aria-label={isAr ? "شخصية المرشد المهني" : "Career Guide character"}>
           {staticDefs}
           {renderCharacterStatic()}
         </svg>
@@ -497,7 +497,7 @@ export function CareerGuide({
                   transition: "opacity 0.3s, box-shadow 0.3s",
                 }}
               />
-              <span>{chip.label}</span>
+              <span>{isAr ? chip.labelAr : chip.label}</span>
               {(isReviewed || isSuccessFlash) && (
                 <motion.div
                   className="absolute inset-0 pointer-events-none"
@@ -524,7 +524,7 @@ export function CareerGuide({
         className="w-full h-full"
         style={{ maxHeight: 440 }}
         role="img"
-        aria-label="Career Guide — a professional figure with glasses, graduation cap, and floating filter chips"
+        aria-label={isAr ? "المرشد المهني، شخصية احترافية بنظارة وقبعة تخرّج وشرائح تصفية عائمة" : "Career Guide — a professional figure with glasses, graduation cap, and floating filter chips"}
       >
         <defs>
           <linearGradient id="cg4-skin" x1="0" y1="0" x2="0.2" y2="1">

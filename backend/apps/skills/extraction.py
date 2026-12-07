@@ -86,7 +86,7 @@ class SkillExtractor:
     
     def _get_cache_key(self, description: str) -> str:
         """Generate cache key from description hash"""
-        description_hash = hashlib.md5(description.encode()).hexdigest()
+        description_hash = hashlib.md5(description.encode(), usedforsecurity=False).hexdigest()
         return f"skill_extraction:{description_hash}"
     
     def _extract_skills_from_description(self, description: str) -> List[Dict]:
@@ -143,7 +143,8 @@ Return ONLY the JSON array, no additional text."""
                 prompt=prompt,
                 system_prompt=system_prompt,
                 max_tokens=4000,
-                temperature=0.2
+                temperature=0.2,
+                operation="skill_extraction",
             )
             
             # Extract JSON from response

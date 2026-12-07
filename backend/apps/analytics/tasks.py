@@ -1,7 +1,9 @@
 from celery import shared_task
+from apps.core.task_locks import single_instance
 
 
 @shared_task
+@single_instance("analytics.send_due_reports", ttl=3600)
 def send_due_reports() -> int:
     """Deliver scheduled saved reports (spec 08 task 4). Does nothing while analytics_console is off."""
     from apps.core.flags import is_enabled
@@ -13,8 +15,9 @@ def send_due_reports() -> int:
     return reports.run_due()
 
 
-@shared_task
-def send_winback(draft_id: int) -> dict:
+@shared_task(bind=True, max_retries=24)  # a held lock is retried every 10 minutes for 4 hours (the lock TTL)
+@single_instance("analytics.send_winback", ttl=4 * 3600, key=lambda self, draft_id, *a, **k: draft_id, retry_in=600)
+def send_winback(self, draft_id: int) -> dict:
     """Send an approved win-back draft (spec 08 task 5). Does nothing while the winback switch is off."""
     from apps.analytics import winback
 
@@ -22,6 +25,7 @@ def send_winback(draft_id: int) -> dict:
 
 
 @shared_task
+@single_instance("analytics.resume_winback", ttl=1800)
 def resume_winback_sends() -> int:
     """Hourly: continue approved drafts that stopped early (for example no mail account had room)."""
     from apps.analytics.models import WinbackDraft
@@ -36,6 +40,7 @@ def resume_winback_sends() -> int:
 
 
 @shared_task
+@single_instance("analytics.daily_picks", ttl=3600)
 def build_daily_picks() -> int:
     """Build today's picks for entitled users (spec 08 task 3). No-op while the daily_picks switch is off."""
     from apps.analytics import daily_picks

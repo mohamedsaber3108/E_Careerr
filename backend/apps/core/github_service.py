@@ -257,6 +257,7 @@ def analyze_portfolio_url(url: str) -> Dict[str, Any]:
             system_prompt="Return valid JSON only.",
             max_tokens=1500,
             temperature=0.3,
+            operation="portfolio_review",
         )
         result = json.loads(ai_resp) if isinstance(ai_resp, str) else ai_resp
         result['url'] = url

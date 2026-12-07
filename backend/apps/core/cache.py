@@ -42,13 +42,13 @@ def make_cache_key(*args, prefix: str = "", **kwargs) -> str:
         else:
             # Hash complex objects
             key_parts.append(hashlib.md5(
-                json.dumps(arg, sort_keys=True, default=str).encode()
+                json.dumps(arg, sort_keys=True, default=str).encode(), usedforsecurity=False
             ).hexdigest()[:8])
 
     # Add keyword args
     if kwargs:
         kwargs_str = json.dumps(kwargs, sort_keys=True, default=str)
-        key_parts.append(hashlib.md5(kwargs_str.encode()).hexdigest()[:8])
+        key_parts.append(hashlib.md5(kwargs_str.encode(), usedforsecurity=False).hexdigest()[:8])
 
     return ":".join(key_parts)
 

@@ -23,7 +23,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
-import { usePageMeta } from "@/hooks/use-seo";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import {
   FEATURES, type FeatureAudience, type FeatureEntry,
 } from "@/data/feature-catalog";
@@ -103,12 +103,7 @@ export default function Features() {
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const [filter, setFilter] = useState<FilterKey>("all");
 
-  usePageMeta(
-    isAr ? "استكشف المنصة" : "Explore the Platform",
-    isAr
-      ? "كل ميزات USAM في مكان واحد: البحث عن وظائف، مساعد رشيد الذكي، أدوات المسار المهني، وأدوات التوظيف لأصحاب العمل."
-      : "Every USAM feature in one place: job search, Rasheed AI coach, career tools, and hiring tools for employers.",
-  );
+  usePublicPageSeo("/features");
 
   const visible = useMemo(() => {
     if (filter === "all") return FEATURES;

@@ -57,7 +57,7 @@ class AICacheService:
         sorted_params = json.dumps(params, sort_keys=True)
         
         # Create hash of params
-        params_hash = hashlib.md5(sorted_params.encode()).hexdigest()[:16]
+        params_hash = hashlib.md5(sorted_params.encode(), usedforsecurity=False).hexdigest()[:16]
         
         return f"ai_cache:{endpoint}:{user_id}:{params_hash}"
     

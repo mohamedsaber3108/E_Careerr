@@ -87,8 +87,8 @@ class AssessmentCreateSerializer(serializers.ModelSerializer):
             'max_attempts',
             'passing_score',
             'total_points',
-            'status',
         ]
+        # A new assessment starts as a draft; publishing is not something the creator sets here.
 
 
 class AssessmentAttemptSerializer(serializers.ModelSerializer):

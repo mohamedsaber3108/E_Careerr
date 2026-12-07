@@ -35,7 +35,7 @@ export default function ResetPassword() {
       await resetPassword(email);
       setSent(true);
     } catch {
-      toast({ title: "Error", description: "Something went wrong. Please try again.", variant: "destructive" });
+      toast({ title: isAr ? "خطأ" : "Error", description: isAr ? "حدث خطأ ما. يرجى المحاولة مرة أخرى." : "Something went wrong. Please try again.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -53,7 +53,7 @@ export default function ResetPassword() {
       setDone(true);
       setTimeout(() => navigate("/login"), 2000);
     } catch (err: any) {
-      toast({ title: "Reset failed", description: err?.message ?? "Invalid or expired link.", variant: "destructive" });
+      toast({ title: isAr ? "تعذّرت إعادة التعيين" : "Reset failed", description: err?.message ?? (isAr ? "الرابط غير صالح أو منتهي الصلاحية." : "Invalid or expired link."), variant: "destructive" });
     } finally {
       setLoading(false);
     }

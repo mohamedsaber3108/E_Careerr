@@ -94,6 +94,10 @@ class PostingPresenceStage:
         except Exception as e:
             return PostingPresenceResult(UNCERTAIN, f"error:{str(e)[:100]}")
 
+        return self.assess(result, job_title)
+
+    def assess(self, result, job_title: str) -> PostingPresenceResult:
+        """Judge an already fetched page (used by run() and by the read-only link sampler)."""
         status = result.status_code
         if not status:
             return PostingPresenceResult(UNCERTAIN, f"fetch_error:{(result.error or '')[:100]}")

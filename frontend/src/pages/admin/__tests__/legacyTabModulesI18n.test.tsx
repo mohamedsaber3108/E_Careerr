@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 
 const mocks = vi.hoisted(() => ({ lang: "ar" as "en" | "ar" }));
 vi.mock("@/hooks/use-theme", () => ({
@@ -52,7 +53,7 @@ const CASES: Array<[string, () => JSX.Element, string, string]> = [
   ["Copilot", () => <CopilotModule />, "مساعد الإدارة الذكي", "Admin Copilot"],
   ["CsvImport", () => <CsvImportModule />, "استيراد الوظائف من CSV", "CSV Job Import"],
   ["Analytics", () => <AnalyticsModule />, "إجمالي المشاهدات", "Total Views"],
-  ["Overview", () => <OverviewModule />, "الوظائف حسب المصدر", "Jobs by Source"],
+  ["Overview", () => <QueryClientProvider client={new QueryClient()}><MemoryRouter><OverviewModule /></MemoryRouter></QueryClientProvider>, "الوظائف حسب المصدر", "Jobs by Source"],
 ];
 
 Element.prototype.scrollIntoView = vi.fn();

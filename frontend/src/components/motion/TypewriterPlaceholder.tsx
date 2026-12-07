@@ -115,7 +115,7 @@ export function TypewriterPlaceholder({
   }
 
   return (
-    <span className={className} aria-label={phrases[0]}>
+    <span className={className} aria-hidden="true">
       {displayText}
       <span
         className="inline-block w-[2px] h-[1.1em] bg-current align-text-bottom ms-0.5"

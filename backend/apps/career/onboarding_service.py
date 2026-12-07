@@ -154,7 +154,7 @@ def _direct_apply_jobs(user) -> list[dict[str, Any]]:
             'location': rec.get('location', ''),
             'score': rec.get('score'),
             'match_reasons': rec.get('match_reasons', []),
-            'apply_url': job.direct_apply_url,
+            'apply_url': job.public_apply_url,
         })
         if len(out) >= REPORT_JOB_LIMIT:
             break

@@ -90,6 +90,7 @@ export function SmartSearch({ query, setQuery, onSubmit, onFocusChange, onHoverS
           <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
           <div className="relative">
             <Input
+              aria-label={isAr ? "ابحث عن وظائف" : "Search jobs"}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => setFocused(true)}

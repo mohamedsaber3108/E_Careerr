@@ -256,7 +256,7 @@ class AnalyticsTracker:
 
         # Top skills in demand
         top_skills = Skill.objects.filter(
-            jobs__in=active_jobs
+            jobs__job__in=active_jobs
         ).annotate(
             job_count=Count('jobs')
         ).order_by('-job_count')[:10]

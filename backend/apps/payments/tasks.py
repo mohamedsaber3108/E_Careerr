@@ -1,8 +1,10 @@
 """Spec 07 task 7: scheduled jobs for promotions."""
 from celery import shared_task
+from apps.core.task_locks import single_instance
 
 
 @shared_task(name="apps.payments.tasks.expire_trials")
+@single_instance("payments.expire_trials", ttl=1800)
 def expire_trials() -> int:
     """Mark trials past their end as expired. Customers are already back on their old plan by then."""
     from . import promotions
@@ -27,3 +29,15 @@ def reconcile_daily() -> dict | None:
     from . import reconciliation
 
     return reconciliation.run_daily()
+
+
+@shared_task(name="apps.payments.tasks.process_renewal_grace")
+@single_instance("payments.process_renewal_grace", ttl=1800)
+def process_renewal_grace() -> dict | None:
+    """Daily: unrenewed subscriptions get the grace period, then fall back to the free plan.
+
+    No-op unless PAYMENTS_ENABLED and billing_renewal_grace are on.
+    """
+    from . import reconciliation
+
+    return reconciliation.process_grace()

@@ -113,3 +113,20 @@ describe("AdminAuditLog (O19-11.3)", () => {
     expect(container.querySelector("section")?.getAttribute("dir")).toBe("rtl");
   });
 });
+
+describe("AdminAuditLog CSV export", () => {
+  it("exports with the current filters and the record target, then downloads the file", async () => {
+    const exportAuditCsv = vi.fn().mockResolvedValue({ blob: new Blob(["id\n"]), filename: "audit-log.csv", contentType: "text/csv" });
+    const downloadBlob = vi.fn();
+    vi.resetModules();
+    vi.doMock("@/services/audit", () => ({ fetchAuditEvents: vi.fn().mockResolvedValue({ count: 0, total_pages: 1, current_page: 1, results: [] }), exportAuditCsv }));
+    vi.doMock("@/services/client", async (orig) => ({ ...(await orig<typeof import("@/services/client")>()), downloadBlob }));
+    vi.doMock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: "en", dir: "ltr" }) }));
+    const { AdminAuditLog: Fresh } = await import("../AdminAuditLog");
+    render(<Fresh target="company:5" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(exportAuditCsv).toHaveBeenCalledWith(expect.objectContaining({ target: "company:5" })));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), "audit-log.csv"));
+    expect(screen.getByText(/Up to 5,000 newest rows/)).toBeInTheDocument();
+  });
+});

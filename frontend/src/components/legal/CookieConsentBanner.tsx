@@ -1,11 +1,8 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Cookie, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+// The preference manager (dialog, switches) loads only when opened: it is not needed to show the banner.
+const CookiePreferencesDialog = lazy(() => import("./CookiePreferencesDialog"));
 import { useTheme } from "@/hooks/use-theme";
 import {
   listCookieCategories, getMyCookieConsent, recordCookieConsent,
@@ -136,49 +133,21 @@ export function CookieConsentBanner() {
         </div>
       )}
 
-      <Dialog open={manageOpen} onOpenChange={setManageOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{isAr ? "تفضيلات ملفات تعريف الارتباط" : "Cookie preferences"}</DialogTitle>
-            <DialogDescription>
-              {isAr
-                ? "ملفات تعريف الارتباط الضرورية مفعّلة دائماً ولا يمكن إيقافها. اختر الفئات الأخرى بحرية."
-                : "Necessary cookies are always on and can't be turned off. Choose the rest freely."}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            {(categories.length ? categories : [
-              { key: "necessary", label: "Strictly necessary", description: "", is_essential: true, is_active: true, uuid: "necessary" },
-              { key: "functional", label: "Functional", description: "", is_essential: false, is_active: true, uuid: "functional" },
-              { key: "analytics", label: "Analytics", description: "", is_essential: false, is_active: true, uuid: "analytics" },
-              { key: "marketing", label: "Marketing", description: "", is_essential: false, is_active: true, uuid: "marketing" },
-            ] as CookieCategoryDef[]).map((cat) => (
-              <div key={cat.key} className="flex items-start justify-between gap-4 rounded-xl border border-border p-3">
-                <div>
-                  <Label className="font-medium">{cat.label}</Label>
-                  {cat.description && <p className="text-caption text-muted-foreground mt-0.5">{cat.description}</p>}
-                </div>
-                <Switch
-                  checked={cat.is_essential ? true : !!prefs[cat.key]}
-                  disabled={cat.is_essential}
-                  onCheckedChange={(v) => setPrefs((p) => ({ ...p, [cat.key]: v }))}
-                  aria-label={cat.label}
-                />
-              </div>
-            ))}
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={rejectNonEssential} disabled={saving}>
-              {isAr ? "رفض غير الضروري" : "Reject non-essential"}
-            </Button>
-            <Button onClick={saveCustom} disabled={saving}>
-              {isAr ? "حفظ التفضيلات" : "Save preferences"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {manageOpen && (
+        <Suspense fallback={null}>
+          <CookiePreferencesDialog
+            open={manageOpen}
+            onOpenChange={setManageOpen}
+            isAr={isAr}
+            categories={categories}
+            prefs={prefs}
+            setPrefs={setPrefs}
+            saving={saving}
+            onReject={rejectNonEssential}
+            onSave={saveCustom}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

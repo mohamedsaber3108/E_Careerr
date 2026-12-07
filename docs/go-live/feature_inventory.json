@@ -1,152 +1,891 @@
 {
-  "_comment": "Machine-readable go-live feature inventory (spec 10 task 1). Each feature lists the surfaces that belong to it. Patterns are normalised route strings; a trailing * is implied and * matches any characters. The longest matching pattern wins. Read by backend/apps/core/go_live.py.",
-  "version": 1,
-  "catalogue_exempt_reason": {
-    "infra": "Platform plumbing that every user needs (login, health, docs, legal). Always on, not sellable, no package.",
-    "admin": "Staff-only tooling. Controlled by RBAC and MFA, not by packages."
+ "_comment": "Machine-readable go-live feature inventory (spec 10 task 1). Each feature lists the surfaces that belong to it. Patterns are normalised route strings; a trailing * is implied and * matches any characters. The longest matching pattern wins. GENERATED: the surface lists come from backend/apps/core/go_live_rules.py. Add a rule there, then run `python manage.py go_live_inventory --write`. Do not hand edit the surface lists. Read by backend/apps/core/go_live.py.",
+ "version": 1,
+ "catalogue_exempt_reason": {
+  "infra": "Platform plumbing that every user needs (login, health, docs, legal). Always on, not sellable, no package.",
+  "admin": "Staff-only tooling. Controlled by RBAC and MFA, not by packages."
+ },
+ "features": [
+  {
+   "key": "job_search",
+   "label": "Job search and job pages",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/jobs/",
+    "api/v1/search/"
+   ],
+   "frontend": [
+    "/app/jobs",
+    "/app/jobs/:id",
+    "/jobs",
+    "/jobs/:id"
+   ],
+   "beat": [
+    "apps.scraper.tasks.expire_old_jobs"
+   ]
   },
-  "features": [
-    {"key": "job_search", "label": "Job search and job pages", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/jobs/", "api/v1/search/"],
-     "frontend": ["/app/jobs", "/app/jobs/:id", "/jobs", "/jobs/:id"],
-     "beat": ["apps.scraper.tasks.expire_old_jobs"]},
-    {"key": "semantic_search", "label": "Semantic and similar-job search", "kind": "individual", "in_catalogue_yaml": true, "flag": "search_semantic",
-     "api": ["api/v1/vectors/", "api/v1/search/similar-jobs", "api/v1/jobs/<slug:slug>/similar", "api/v1/profile/jobs/<int:job_id>/similar"],
-     "beat": ["apps.skills.tasks.compute_esco_embeddings"], "ai_tasks": ["embeddings"]},
-    {"key": "saved_jobs", "label": "Saved jobs", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/jobs/saved", "api/v1/jobs/<slug:slug>/save", "api/v1/users/me/saved-jobs"],
-     "frontend": ["/app/saved", "/saved"]},
-    {"key": "companies_directory", "label": "Company directory and profiles", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/jobs/companies", "api/v1/jobs/sources", "api/v1/jobs/tags"],
-     "frontend": ["/app/companies", "/app/companies/:id", "/companies/:id"]},
-    {"key": "direct_apply_link", "label": "Apply through a verified direct link", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/jobs/<slug:slug>/apply"],
-     "beat": ["apps.scraper.tasks.verify_apply_urls", "apps.verification.tasks.reverify_visible_jobs", "apps.verification.tasks.daily_liveness_check", "apps.verification.tasks.weekly_reverification", "apps.monitoring.tasks.sample_direct_links"]},
-    {"key": "native_quick_apply", "label": "Quick apply inside E-Career", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/employer/quick-apply", "api/v1/jobs/<slug:slug>/submit-application"]},
-    {"key": "assisted_apply", "label": "Assisted apply with the browser extension", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/auth/extension/", "api/v1/auth/extension-tokens"],
-     "extension": ["content-ashby.js", "content-greenhouse.js", "content-lever.js", "popup.js"]},
-    {"key": "browser_extension", "label": "Browser extension (autofill)", "kind": "individual", "in_catalogue_yaml": true,
-     "api": [], "extension": ["manifest.json"]},
-    {"key": "match_score", "label": "Match score and breakdown", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/jobs/<uuid:job_id>/match-breakdown", "api/v1/profile/jobs/<int:job_id>/match-breakdown", "api/v1/profile/matches", "api/v1/profile/profile/calculate_matches"]},
-    {"key": "match_explanation", "label": "Match explanation (AI)", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/jobs/<uuid:job_id>/match-explanation"], "ai_tasks": ["fast"]},
-    {"key": "daily_picks", "label": "Recommendations and daily picks", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/recommendations", "api/v1/profile/recommendations", "api/v1/search/recommendations", "api/v1/search/train-recommendation-model"],
-     "frontend": ["/app/for-you", "/app/recommendations"]},
-    {"key": "cv_tailor", "label": "CV tailoring (AI)", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/cv-tailor", "api/v1/career/jobs/<uuid:job_id>/tailor"], "ai_tasks": ["reasoning"]},
-    {"key": "cover_letters", "label": "Cover letters (AI)", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/cover-letter"], "frontend": ["/app/cover-letters"]},
-    {"key": "resume_builder", "label": "Resume builder and export", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/resume/", "api/v1/career/cv/"], "frontend": ["/app/resume"]},
-    {"key": "ats_score", "label": "ATS score check", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/ats-score", "api/v1/employer/postings/<uuid:posting_id>/ats-analysis"]},
-    {"key": "career_report", "label": "Career report and onboarding", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/onboarding", "api/v1/career/profile", "api/v1/career/completeness"],
-     "frontend": ["/app/onboarding"]},
-    {"key": "profile_visibility_boost", "label": "Profile visibility boost", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/discoverability"]},
-    {"key": "career_brain", "label": "Career brain", "kind": "individual", "in_catalogue_yaml": true, "flag": "ai_career_brain",
-     "api": ["api/v1/career/career-brain"]},
-    {"key": "career_goals", "label": "Career goals and learning plan", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/goals", "api/v1/career/goals-list", "api/v1/career/goals-detail", "api/v1/career/learning", "api/v1/career/interview-sessions"]},
-    {"key": "talent_score", "label": "Talent score", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/career/talent-score", "api/v1/career/scores", "api/v1/career/score-breakdown", "api/v1/career/score-trends"],
-     "frontend": ["/app/career", "/app/talent-score"], "beat": ["apps.career.tasks.batch_recalculate_talent_scores"],
-     "notifications": ["score_improvement"]},
-    {"key": "skills_explorer", "label": "Skills explorer", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/skills/skills", "api/v1/skills/occupations", "api/v1/career/skills", "api/v1/career/skill-gap"],
-     "frontend": ["/app/skills"]},
-    {"key": "career_graph", "label": "Career graph", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/skills/graph", "api/v1/skills/career-paths", "api/v1/intelligence/graph"],
-     "frontend": ["/app/career-graph"]},
-    {"key": "salary_insights", "label": "Salary insights", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/salary/"], "frontend": ["/app/salary"]},
-    {"key": "assessments", "label": "Skill assessments and badges", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/assessment/"], "frontend": ["/app/assessments"], "notifications": ["skill_badge"]},
-    {"key": "coding_practice", "label": "Coding practice", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/interviews/coding-"], "frontend": ["/app/coding-practice"]},
-    {"key": "interview_practice_text", "label": "Interview practice (text)", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/interviews/"], "frontend": ["/app/interviews"],
-     "beat": ["apps.interviews.tasks.mark_stale_interview_sessions_abandoned"],
-     "notifications": ["interview_invite", "interview_reminder"], "ai_tasks": ["reasoning"]},
-    {"key": "voice_interviews", "label": "Voice interviews", "kind": "individual", "in_catalogue_yaml": true, "flag": "ai_interview_voice",
-     "api": ["api/v1/interviews/<int:pk>/voice-answer", "api/v1/interviews/<int:pk>/question-audio"],
-     "beat": ["apps.interviews.tasks.cleanup_orphaned_voice_interview_audio"], "ai_tasks": ["voice_stt", "voice_tts"]},
-    {"key": "rashid_assistant", "label": "Rashid AI assistant", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/rashid/", "api/v1/intelligence/rashid", "api/v1/jobs/<slug:slug>/ask-rashid"],
-     "frontend": ["/app/rashid"], "beat": ["apps.rashid.tasks.check_all_user_triggers"], "ai_tasks": ["chat"],
-     "notifications": ["message_response"]},
-    {"key": "job_alerts", "label": "Job alerts and email digests", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/users/me/alerts"], "frontend": ["/app/alerts", "/alerts"],
-     "beat": ["apps.emails.tasks.send_job_alerts", "apps.emails.tasks.send_weekly_digest", "apps.emails.tasks.send_weekly_career_digest", "apps.emails.tasks.send_re_engagement_emails", "apps.emails.tasks.reset_email_account_counters"],
-     "notifications": ["job_match", "new_job", "weekly_digest"]},
-    {"key": "applications_tracker", "label": "Applications tracker", "kind": "individual", "in_catalogue_yaml": true,
-     "api": ["api/v1/users/me/applications"], "frontend": ["/app/applications"], "notifications": ["application_update"]},
-    {"key": "notification_center", "label": "Notification center and preferences", "kind": "individual", "in_catalogue_yaml": true, "flag": "notification_center",
-     "api": ["api/v1/notifications/", "api/v1/users/me/notifications"],
-     "frontend": ["/app/notifications", "/app/notification-preferences"],
-     "beat": ["apps.notifications.tasks.send_notification_digest"], "notifications": ["profile_view", "system", "promotional"]},
-    {"key": "portfolio_analysis", "label": "GitHub and portfolio analysis", "kind": "individual", "in_catalogue_yaml": true, "flag": "portfolio_analysis",
-     "api": ["api/v1/core/github", "api/v1/core/portfolio"]},
-    {"key": "billing_checkout", "label": "Checkout, wallet and billing history", "kind": "individual", "in_catalogue_yaml": true, "flag": "PAYMENTS_ENABLED",
-     "api": ["api/v1/payments/checkout", "api/v1/payments/mpgs", "api/v1/payments/orders", "api/v1/payments/packages", "api/v1/payments/transactions", "api/v1/payments/wallet", "api/v1/payments/webhooks", "api/v1/payments/catalogue", "api/v1/payments/entitlements", "api/v1/payments/promotions", "api/v1/payments/referrals", "api/v1/payments/student-verification", "api/v1/payments/trials", "api/v1/payments/addons"],
-     "beat": ["apps.payments.tasks.expire_trials", "apps.payments.tasks.reconcile_daily", "apps.payments.tasks.send_renewal_reminders"], "frontend": ["/app/billing", "/app/employer/billing", "/pricing"]},
-    {"key": "api_access", "label": "API access and documentation", "kind": "company", "in_catalogue_yaml": true,
-     "api": ["api/docs", "api/redoc", "api/schema"], "frontend": ["/api-docs"]},
-    {"key": "job_posts_active", "label": "Employer job postings", "kind": "company", "in_catalogue_yaml": true,
-     "api": ["api/v1/employer/jobs", "api/v1/employer/applications", "api/v1/employer/connections"],
-     "frontend": ["/app/employer/dashboard", "/app/employer/post-job", "/app/employer/jobs/:id/edit", "/app/employer/applicants"],
-     "beat": ["apps.scraper.tasks.verify_employer_posted_job"]},
-    {"key": "candidate_search", "label": "Employer talent search", "kind": "company", "in_catalogue_yaml": true,
-     "api": ["api/v1/employer/talent-discoveries"], "frontend": ["/app/employer/talent-search"]},
-    {"key": "ai_ranking", "label": "Employer AI candidate ranking", "kind": "company", "in_catalogue_yaml": true, "flag": "employer_ai_ranking",
-     "api": ["api/v1/employer/rankings"], "ai_tasks": ["reasoning"]},
-    {"key": "talent_pools", "label": "Employer talent pools", "kind": "company", "in_catalogue_yaml": true,
-     "api": ["api/v1/employer/talent-pools"], "frontend": ["/app/employer/talent-pools"]},
-    {"key": "seats", "label": "Employer team seats", "kind": "company", "in_catalogue_yaml": true,
-     "api": ["api/v1/employer/team"], "frontend": ["/app/employer/team"]},
-    {"key": "employer_branding", "label": "Employer profile, company claim and branding", "kind": "company", "in_catalogue_yaml": true,
-     "api": ["api/v1/employer/profile", "api/v1/employer/company-claims", "api/v1/employer/companies", "api/v1/employer/register", "api/v1/employer/"],
-     "frontend": ["/app/employer/company", "/app/employer/register"]},
-    {"key": "analytics", "label": "Employer analytics", "kind": "company", "in_catalogue_yaml": true,
-     "api": ["api/v1/employer/profile/analytics"], "frontend": ["/app/employer/analytics"]},
-    {"key": "admin_users_security", "label": "Admin: users, roles, approvals, audit, exports, GDPR", "kind": "admin", "in_catalogue_yaml": false,
-     "api": ["api/v1/admin-api/users", "api/v1/admin-api/roles", "api/v1/admin-api/approvals", "api/v1/admin-api/audit", "api/v1/admin-api/exports", "api/v1/admin-api/gdpr", "api/v1/admin-api/activity-logs", "api/v1/admin-api/me", "api/v1/admin-api/alerts", "api/v1/admin-api/notifications", "api/v1/core/gdpr"],
-     "frontend": ["/admin", "/admin/console/:module?"],
-     "beat": ["apps.core.tasks.cleanup_old_gdpr_exports"]},
-    {"key": "admin_catalogue_flags", "label": "Admin: feature flags, plans, subscriptions, platform config", "kind": "admin", "in_catalogue_yaml": false,
-     "api": ["api/v1/admin-api/feature-flags", "api/v1/admin-api/plans", "api/v1/admin-api/subscriptions", "api/v1/admin-api/platform-config", "api/v1/core/feature-flags", "api/v1/core/plans", "api/v1/core/rules", "api/v1/core/public-switches"]},
-    {"key": "admin_content_data", "label": "Admin: jobs, companies, sources, scraping, verification", "kind": "admin", "in_catalogue_yaml": false,
-     "api": ["api/v1/admin-api/companies", "api/v1/admin-api/company-verifications", "api/v1/admin-api/csv-import", "api/v1/admin-api/direct-apply", "api/v1/admin-api/jobs", "api/v1/admin-api/media", "api/v1/admin-api/scraper-dashboard", "api/v1/admin-api/scraping", "api/v1/admin-api/sources", "api/v1/admin-api/verification", "api/v1/admin-api/engine-health", "api/v1/admin-api/search", "api/v1/admin-api/recommendations", "api/v1/admin-api/talent-pools", "api/v1/admin-api/interviews"],
-     "beat": ["apps.scraper.tasks.scrape_all_sources", "apps.scraper.tasks.process_career_page_changes"]},
-    {"key": "admin_ai_control", "label": "Admin: AI model and key, costs, copilot, Rashid and intelligence", "kind": "admin", "in_catalogue_yaml": false,
-     "api": ["api/v1/admin-api/ai-config", "api/v1/admin-api/ai-costs", "api/v1/admin-api/copilot", "api/v1/admin-api/rashid", "api/v1/intelligence/", "api/v1/rashid/admin"],
-     "frontend": ["/admin/intelligence"],
-     "beat": ["intelligence.detect_skill_trends", "intelligence.run_topic_modeling"]},
-    {"key": "admin_operations", "label": "Admin: celery beat, system health, monitoring, analytics", "kind": "admin", "in_catalogue_yaml": false,
-     "api": ["api/v1/admin-api/celery-beat", "api/v1/admin-api/system-health", "api/v1/monitoring/", "api/v1/analytics/"],
-     "beat": ["apps.events.tasks.aggregate_daily_analytics", "apps.monitoring.tasks.run_synthetic_checks"]},
-    {"key": "admin_finance", "label": "Admin: finance, ledger, refunds", "kind": "admin", "in_catalogue_yaml": false,
-     "api": ["api/v1/payments/admin"], "frontend": ["/admin/finance"]},
-    {"key": "admin_legal", "label": "Admin: legal control plane", "kind": "admin", "in_catalogue_yaml": false,
-     "api": ["api/v1/legal/admin"], "frontend": ["/admin/legal"]}
-  ],
-  "infra": [
-    {"key": "identity_account", "reason": "Sign in, registration, MFA, account deletion and data export. Needed before any feature.",
-     "api": ["api/v1/auth/", "api/v1/users/me/", "api/v1/users/me/avatar", "api/v1/users/me/change-password", "api/v1/profile/", "api/v1/rashid/my-profile", "accounts/"],
-     "frontend": ["/login", "/reset-password", "/app/dashboard", "/app/profile", "/profile", "/app/settings", "/app/privacy-center"],
-     "beat": ["apps.accounts.tasks_gdpr.execute_due_account_deletions", "apps.accounts.tasks_gdpr.cleanup_expired_exports"]},
-    {"key": "legal_public", "reason": "Public legal pages, consent and cookie banner. Legally required.",
-     "api": ["api/v1/legal/"], "frontend": ["/legal", "/legal/:slug"]},
-    {"key": "marketing_site", "reason": "Public marketing pages.",
-     "frontend": ["/", "/features", "/for-individuals", "/for-businesses", "/about", "/contact", "*"], "api": []},
-    {"key": "platform_plumbing", "reason": "Health checks, sitemap, media, Django admin, email tracking and unsubscribe links.",
-     "api": ["health/", "sitemap.xml", "media/", "admin/", "emails/"]}
-  ],
-  "ai_tasks_all": ["chat", "reasoning", "fast", "embeddings", "vision", "voice_stt", "voice_tts"],
-  "ai_tasks_infra": ["vision"]
+  {
+   "key": "semantic_search",
+   "label": "Semantic and similar-job search",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "flag": "search_semantic",
+   "api": [
+    "api/v1/vectors/",
+    "api/v1/search/similar-jobs",
+    "api/v1/jobs/<slug:slug>/similar",
+    "api/v1/profile/jobs/<int:job_id>/similar"
+   ],
+   "beat": [
+    "apps.skills.tasks.compute_esco_embeddings"
+   ],
+   "ai_tasks": [
+    "embeddings"
+   ]
+  },
+  {
+   "key": "saved_jobs",
+   "label": "Saved jobs",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/jobs/saved",
+    "api/v1/jobs/<slug:slug>/save",
+    "api/v1/users/me/saved-jobs"
+   ],
+   "frontend": [
+    "/app/saved",
+    "/saved"
+   ]
+  },
+  {
+   "key": "companies_directory",
+   "label": "Company directory and profiles",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/jobs/companies",
+    "api/v1/jobs/sources",
+    "api/v1/jobs/tags"
+   ],
+   "frontend": [
+    "/app/companies",
+    "/app/companies/:id",
+    "/companies/:id"
+   ]
+  },
+  {
+   "key": "direct_apply_link",
+   "label": "Apply through a verified direct link",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/jobs/<slug:slug>/apply"
+   ],
+   "beat": [
+    "apps.scraper.tasks.verify_apply_urls",
+    "apps.verification.tasks.reverify_visible_jobs",
+    "apps.verification.tasks.daily_liveness_check",
+    "apps.verification.tasks.weekly_reverification",
+    "apps.monitoring.tasks.sample_direct_links"
+   ]
+  },
+  {
+   "key": "native_quick_apply",
+   "label": "Quick apply inside E-Career",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/employer/quick-apply",
+    "api/v1/jobs/<slug:slug>/submit-application"
+   ]
+  },
+  {
+   "key": "assisted_apply",
+   "label": "Assisted apply with the browser extension",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/auth/extension/",
+    "api/v1/auth/extension-tokens"
+   ],
+   "extension": [
+    "content-ashby.js",
+    "content-greenhouse.js",
+    "content-lever.js",
+    "popup.js",
+    "ats-common.js",
+    "ats-selectors.js",
+    "content-ats.js",
+    "ats-confirm.js",
+    "content-confirm.js",
+    "content-site.js",
+    "background.js"
+   ]
+  },
+  {
+   "key": "browser_extension",
+   "label": "Browser extension (autofill)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [],
+   "extension": [
+    "manifest.json"
+   ]
+  },
+  {
+   "key": "match_score",
+   "label": "Match score and breakdown",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/jobs/<uuid:job_id>/match-breakdown",
+    "api/v1/profile/jobs/<int:job_id>/match-breakdown",
+    "api/v1/profile/matches",
+    "api/v1/profile/profile/calculate_matches"
+   ]
+  },
+  {
+   "key": "match_explanation",
+   "label": "Match explanation (AI)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/jobs/<uuid:job_id>/match-explanation"
+   ],
+   "ai_tasks": [
+    "fast"
+   ]
+  },
+  {
+   "key": "daily_picks",
+   "label": "Recommendations and daily picks",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/recommendations",
+    "api/v1/profile/recommendations",
+    "api/v1/search/recommendations",
+    "api/v1/search/train-recommendation-model"
+   ],
+   "frontend": [
+    "/app/for-you",
+    "/app/recommendations"
+   ],
+   "beat": [
+    "apps.analytics.tasks.build_daily_picks"
+   ]
+  },
+  {
+   "key": "cv_tailor",
+   "label": "CV tailoring (AI)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/cv-tailor",
+    "api/v1/career/jobs/<uuid:job_id>/tailor"
+   ],
+   "ai_tasks": [
+    "reasoning"
+   ]
+  },
+  {
+   "key": "cover_letters",
+   "label": "Cover letters (AI)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/cover-letter"
+   ],
+   "frontend": [
+    "/app/cover-letters"
+   ]
+  },
+  {
+   "key": "resume_builder",
+   "label": "Resume builder and export",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/resume/",
+    "api/v1/career/cv/"
+   ],
+   "frontend": [
+    "/app/resume"
+   ]
+  },
+  {
+   "key": "ats_score",
+   "label": "ATS score check",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/ats-score",
+    "api/v1/employer/postings/<uuid:posting_id>/ats-analysis"
+   ]
+  },
+  {
+   "key": "career_report",
+   "label": "Career report and onboarding",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/onboarding",
+    "api/v1/career/profile",
+    "api/v1/career/completeness"
+   ],
+   "frontend": [
+    "/app/onboarding"
+   ]
+  },
+  {
+   "key": "profile_visibility_boost",
+   "label": "Profile visibility boost",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/discoverability"
+   ]
+  },
+  {
+   "key": "career_brain",
+   "label": "Career brain",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "flag": "ai_career_brain",
+   "api": [
+    "api/v1/career/career-brain"
+   ]
+  },
+  {
+   "key": "career_goals",
+   "label": "Career goals and learning plan",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/goals",
+    "api/v1/career/goals-list",
+    "api/v1/career/goals-detail",
+    "api/v1/career/learning",
+    "api/v1/career/interview-sessions"
+   ]
+  },
+  {
+   "key": "talent_score",
+   "label": "Talent score",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/career/talent-score",
+    "api/v1/career/scores",
+    "api/v1/career/score-breakdown",
+    "api/v1/career/score-trends"
+   ],
+   "frontend": [
+    "/app/career",
+    "/app/talent-score"
+   ],
+   "beat": [
+    "apps.career.tasks.batch_recalculate_talent_scores"
+   ],
+   "notifications": [
+    "score_improvement"
+   ]
+  },
+  {
+   "key": "skills_explorer",
+   "label": "Skills explorer",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/skills/skills",
+    "api/v1/skills/occupations",
+    "api/v1/career/skills",
+    "api/v1/career/skill-gap"
+   ],
+   "frontend": [
+    "/app/skills"
+   ]
+  },
+  {
+   "key": "career_graph",
+   "label": "Career graph",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/skills/graph",
+    "api/v1/skills/career-paths",
+    "api/v1/intelligence/graph"
+   ],
+   "frontend": [
+    "/app/career-graph"
+   ]
+  },
+  {
+   "key": "salary_insights",
+   "label": "Salary insights",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/salary/"
+   ],
+   "frontend": [
+    "/app/salary"
+   ]
+  },
+  {
+   "key": "assessments",
+   "label": "Skill assessments and badges",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/assessment/"
+   ],
+   "frontend": [
+    "/app/assessments"
+   ],
+   "notifications": [
+    "skill_badge"
+   ]
+  },
+  {
+   "key": "coding_practice",
+   "label": "Coding practice",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/interviews/coding-"
+   ],
+   "frontend": [
+    "/app/coding-practice"
+   ]
+  },
+  {
+   "key": "interview_practice_text",
+   "label": "Interview practice (text)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/interviews/"
+   ],
+   "frontend": [
+    "/app/interviews"
+   ],
+   "beat": [
+    "apps.interviews.tasks.mark_stale_interview_sessions_abandoned"
+   ],
+   "notifications": [
+    "interview_invite",
+    "interview_reminder"
+   ],
+   "ai_tasks": [
+    "reasoning"
+   ]
+  },
+  {
+   "key": "voice_interviews",
+   "label": "Voice interviews",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "flag": "ai_interview_voice",
+   "api": [
+    "api/v1/interviews/<int:pk>/voice-answer",
+    "api/v1/interviews/<int:pk>/question-audio"
+   ],
+   "beat": [
+    "apps.interviews.tasks.cleanup_orphaned_voice_interview_audio"
+   ],
+   "ai_tasks": [
+    "voice_stt",
+    "voice_tts"
+   ]
+  },
+  {
+   "key": "rashid_assistant",
+   "label": "Rashid AI assistant",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/rashid/",
+    "api/v1/intelligence/rashid",
+    "api/v1/jobs/<slug:slug>/ask-rashid"
+   ],
+   "frontend": [
+    "/app/rashid"
+   ],
+   "beat": [
+    "apps.rashid.tasks.check_all_user_triggers"
+   ],
+   "ai_tasks": [
+    "chat"
+   ],
+   "notifications": [
+    "message_response"
+   ]
+  },
+  {
+   "key": "job_alerts",
+   "label": "Job alerts and email digests",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/users/me/alerts"
+   ],
+   "frontend": [
+    "/app/alerts",
+    "/alerts"
+   ],
+   "beat": [
+    "apps.emails.tasks.send_job_alerts",
+    "apps.emails.tasks.send_weekly_digest",
+    "apps.emails.tasks.send_weekly_career_digest",
+    "apps.emails.tasks.send_re_engagement_emails",
+    "apps.emails.tasks.reset_email_account_counters"
+   ],
+   "notifications": [
+    "job_match",
+    "new_job",
+    "weekly_digest"
+   ]
+  },
+  {
+   "key": "applications_tracker",
+   "label": "Applications tracker",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/users/me/applications"
+   ],
+   "frontend": [
+    "/app/applications"
+   ],
+   "notifications": [
+    "application_update"
+   ]
+  },
+  {
+   "key": "notification_center",
+   "label": "Notification center and preferences",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "flag": "notification_center",
+   "api": [
+    "api/v1/notifications/",
+    "api/v1/users/me/notifications"
+   ],
+   "frontend": [
+    "/app/notifications",
+    "/app/notification-preferences"
+   ],
+   "beat": [
+    "apps.notifications.tasks.send_notification_digest"
+   ],
+   "notifications": [
+    "profile_view",
+    "system",
+    "promotional"
+   ]
+  },
+  {
+   "key": "portfolio_analysis",
+   "label": "GitHub and portfolio analysis",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "flag": "portfolio_analysis",
+   "api": [
+    "api/v1/core/github",
+    "api/v1/core/portfolio"
+   ]
+  },
+  {
+   "key": "billing_checkout",
+   "label": "Checkout, wallet and billing history",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "flag": "PAYMENTS_ENABLED",
+   "api": [
+    "api/v1/payments/checkout",
+    "api/v1/payments/mpgs",
+    "api/v1/payments/orders",
+    "api/v1/payments/packages",
+    "api/v1/payments/transactions",
+    "api/v1/payments/wallet",
+    "api/v1/payments/webhooks",
+    "api/v1/payments/catalogue",
+    "api/v1/payments/entitlements",
+    "api/v1/payments/promotions",
+    "api/v1/payments/referrals",
+    "api/v1/payments/student-verification",
+    "api/v1/payments/trials",
+    "api/v1/payments/addons",
+    "api/v1/payments/invoices",
+    "api/v1/payments/subscription/cancel-at-period-end"
+   ],
+   "beat": [
+    "apps.payments.tasks.expire_trials",
+    "apps.payments.student_evidence.purge_student_evidence",
+    "apps.payments.tasks.process_renewal_grace",
+    "apps.payments.tasks.reconcile_daily",
+    "apps.payments.tasks.send_renewal_reminders",
+    "apps.payments.price_schedule.activate_due_prices"
+   ],
+   "frontend": [
+    "/app/billing",
+    "/app/employer/billing",
+    "/pricing",
+    "/app/referrals"
+   ]
+  },
+  {
+   "key": "api_access",
+   "label": "API access and documentation",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/docs",
+    "api/redoc",
+    "api/schema"
+   ],
+   "frontend": [
+    "/api-docs"
+   ]
+  },
+  {
+   "key": "job_posts_active",
+   "label": "Employer job postings",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/employer/jobs",
+    "api/v1/employer/applications",
+    "api/v1/employer/connections"
+   ],
+   "frontend": [
+    "/app/employer/dashboard",
+    "/app/employer/post-job",
+    "/app/employer/jobs/:id/edit",
+    "/app/employer/applicants"
+   ],
+   "beat": [
+    "apps.scraper.tasks.verify_employer_posted_job"
+   ]
+  },
+  {
+   "key": "candidate_search",
+   "label": "Employer talent search",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/employer/talent-discoveries"
+   ],
+   "frontend": [
+    "/app/employer/talent-search"
+   ]
+  },
+  {
+   "key": "ai_ranking",
+   "label": "Employer AI candidate ranking",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "flag": "employer_ai_ranking",
+   "api": [
+    "api/v1/employer/rankings"
+   ],
+   "ai_tasks": [
+    "reasoning"
+   ]
+  },
+  {
+   "key": "talent_pools",
+   "label": "Employer talent pools",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/employer/talent-pools"
+   ],
+   "frontend": [
+    "/app/employer/talent-pools"
+   ]
+  },
+  {
+   "key": "seats",
+   "label": "Employer team seats",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/employer/team"
+   ],
+   "frontend": [
+    "/app/employer/team"
+   ]
+  },
+  {
+   "key": "employer_branding",
+   "label": "Employer profile, company claim and branding",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/employer/profile",
+    "api/v1/employer/company-claims",
+    "api/v1/employer/companies",
+    "api/v1/employer/register",
+    "api/v1/employer/"
+   ],
+   "frontend": [
+    "/app/employer/company",
+    "/app/employer/register"
+   ]
+  },
+  {
+   "key": "analytics",
+   "label": "Employer analytics",
+   "kind": "company",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/employer/profile/analytics"
+   ],
+   "frontend": [
+    "/app/employer/analytics"
+   ]
+  },
+  {
+   "key": "admin_users_security",
+   "label": "Admin: users, roles, approvals, audit, exports, GDPR",
+   "kind": "admin",
+   "in_catalogue_yaml": false,
+   "api": [
+    "api/v1/admin-api/users",
+    "api/v1/admin-api/roles",
+    "api/v1/admin-api/approvals",
+    "api/v1/admin-api/audit",
+    "api/v1/admin-api/exports",
+    "api/v1/admin-api/gdpr",
+    "api/v1/admin-api/activity-logs",
+    "api/v1/admin-api/me",
+    "api/v1/admin-api/alerts",
+    "api/v1/admin-api/notifications",
+    "api/v1/core/gdpr",
+    "api/v1/admin-api/saved-views",
+    "api/v1/admin-api/home"
+   ],
+   "frontend": [
+    "/admin",
+    "/admin/console/:module?"
+   ],
+   "beat": [
+    "apps.core.tasks.cleanup_old_gdpr_exports"
+   ]
+  },
+  {
+   "key": "admin_catalogue_flags",
+   "label": "Admin: feature flags, plans, subscriptions, platform config",
+   "kind": "admin",
+   "in_catalogue_yaml": false,
+   "api": [
+    "api/v1/admin-api/feature-flags",
+    "api/v1/admin-api/plans",
+    "api/v1/admin-api/subscriptions",
+    "api/v1/admin-api/platform-config",
+    "api/v1/core/feature-flags",
+    "api/v1/core/plans",
+    "api/v1/core/rules",
+    "api/v1/core/public-switches"
+   ]
+  },
+  {
+   "key": "admin_content_data",
+   "label": "Admin: jobs, companies, sources, scraping, verification",
+   "kind": "admin",
+   "in_catalogue_yaml": false,
+   "api": [
+    "api/v1/admin-api/companies",
+    "api/v1/admin-api/company-verifications",
+    "api/v1/admin-api/csv-import",
+    "api/v1/admin-api/direct-apply",
+    "api/v1/admin-api/jobs",
+    "api/v1/admin-api/media",
+    "api/v1/admin-api/scraper-dashboard",
+    "api/v1/admin-api/scraping",
+    "api/v1/admin-api/sources",
+    "api/v1/admin-api/verification",
+    "api/v1/admin-api/engine-health",
+    "api/v1/admin-api/search",
+    "api/v1/admin-api/recommendations",
+    "api/v1/admin-api/talent-pools",
+    "api/v1/admin-api/interviews",
+    "api/v1/admin-api/cms",
+    "api/v1/admin-api/candidates",
+    "api/v1/core/cms",
+    "api/v1/admin-api/redirects",
+    "api/v1/admin-api/apply-link-policy",
+    "api/v1/admin-api/blocklist"
+   ],
+   "beat": [
+    "apps.scraper.tasks.scrape_all_sources",
+    "apps.scraper.tasks.process_career_page_changes",
+    "apps.scraper.tasks.sweep_stale_jobs",
+    "apps.scraper.tasks.dispatch_due_sources",
+    "apps.scraper.tasks.discover_source_proposals"
+   ]
+  },
+  {
+   "key": "admin_ai_control",
+   "label": "Admin: AI model and key, costs, copilot, Rashid and intelligence",
+   "kind": "admin",
+   "in_catalogue_yaml": false,
+   "api": [
+    "api/v1/admin-api/ai-config",
+    "api/v1/admin-api/ai-costs",
+    "api/v1/admin-api/copilot",
+    "api/v1/admin-api/rashid",
+    "api/v1/intelligence/",
+    "api/v1/rashid/admin"
+   ],
+   "frontend": [
+    "/admin/intelligence"
+   ],
+   "beat": [
+    "intelligence.detect_skill_trends",
+    "intelligence.run_topic_modeling",
+    "intelligence.admin_agent_duty"
+   ]
+  },
+  {
+   "key": "admin_operations",
+   "label": "Admin: celery beat, system health, monitoring, analytics",
+   "kind": "admin",
+   "in_catalogue_yaml": false,
+   "api": [
+    "api/v1/admin-api/celery-beat",
+    "api/v1/admin-api/system-health",
+    "api/v1/monitoring/",
+    "api/v1/analytics/",
+    "api/v1/admin-api/analytics",
+    "api/v1/admin-api/integrations",
+    "api/v1/admin-api/campaigns",
+    "api/v1/admin-api/drills",
+    "api/v1/admin-api/incidents",
+    "api/v1/admin-api/issues",
+    "api/v1/admin-api/scans",
+    "api/v1/admin-api/security",
+    "api/v1/admin-api/test-runs"
+   ],
+   "beat": [
+    "apps.events.tasks.aggregate_daily_analytics",
+    "apps.monitoring.tasks.run_synthetic_checks",
+    "apps.analytics.tasks.resume_winback_sends",
+    "apps.analytics.tasks.send_due_reports",
+    "apps.monitoring.tasks.send_security_summary",
+    "apps.monitoring.tasks.sweep_incidents",
+    "apps.notifications.tasks.resume_campaign_sends",
+    "apps.monitoring.tasks.beat_heartbeat"
+   ]
+  },
+  {
+   "key": "admin_finance",
+   "label": "Admin: finance, ledger, refunds",
+   "kind": "admin",
+   "in_catalogue_yaml": false,
+   "api": [
+    "api/v1/payments/admin"
+   ],
+   "frontend": [
+    "/admin/finance"
+   ]
+  },
+  {
+   "key": "admin_legal",
+   "label": "Admin: legal control plane",
+   "kind": "admin",
+   "in_catalogue_yaml": false,
+   "api": [
+    "api/v1/legal/admin"
+   ],
+   "frontend": [
+    "/admin/legal"
+   ]
+  }
+ ],
+ "infra": [
+  {
+   "key": "identity_account",
+   "reason": "Sign in, registration, MFA, account deletion and data export. Needed before any feature.",
+   "api": [
+    "api/v1/auth/",
+    "api/v1/users/me/",
+    "api/v1/users/me/avatar",
+    "api/v1/users/me/change-password",
+    "api/v1/profile/",
+    "api/v1/rashid/my-profile",
+    "accounts/"
+   ],
+   "frontend": [
+    "/login",
+    "/reset-password",
+    "/app/dashboard",
+    "/app/profile",
+    "/profile",
+    "/app/settings",
+    "/app/privacy-center"
+   ],
+   "beat": [
+    "apps.accounts.tasks_gdpr.execute_due_account_deletions",
+    "apps.accounts.tasks_gdpr.cleanup_expired_exports",
+    "apps.accounts.tasks_gdpr.enforce_data_retention"
+   ]
+  },
+  {
+   "key": "legal_public",
+   "reason": "Public legal pages, consent and cookie banner. Legally required.",
+   "api": [
+    "api/v1/legal/"
+   ],
+   "frontend": [
+    "/legal",
+    "/legal/:slug"
+   ]
+  },
+  {
+   "key": "marketing_site",
+   "reason": "Public marketing pages.",
+   "frontend": [
+    "/",
+    "/features",
+    "/for-individuals",
+    "/for-businesses",
+    "/about",
+    "/contact",
+    "*"
+   ],
+   "api": [
+    "api/v1/core/contact",
+    "api/v1/core/redirects"
+   ]
+  },
+  {
+   "key": "platform_plumbing",
+   "reason": "Health checks, sitemap, media, Django admin, email tracking and unsubscribe links.",
+   "api": [
+    "health/",
+    "sitemap.xml",
+    "media/",
+    "admin/",
+    "emails/",
+    "robots.txt"
+   ]
+  }
+ ],
+ "ai_tasks_all": [
+  "chat",
+  "reasoning",
+  "fast",
+  "embeddings",
+  "vision",
+  "voice_stt",
+  "voice_tts"
+ ],
+ "ai_tasks_infra": [
+  "vision"
+ ]
 }

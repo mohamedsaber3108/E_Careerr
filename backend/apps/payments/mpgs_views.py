@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 
 from .models import Order, Payment, PaymentAttempt
 from .providers import AlexBankConfigError, AlexBankProvider, ProviderError
+from .views import PaymentsEnabled
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ class MpgsSessionThrottle(UserRateThrottle):
 
 
 class MpgsSessionView(APIView):
-    permission_classes = [IsAuthenticated, FeatureEnabled("checkout", default=False)]
+    permission_classes = [IsAuthenticated, PaymentsEnabled, FeatureEnabled("checkout", default=False)]
     throttle_classes = [MpgsSessionThrottle]
 
     def post(self, request):

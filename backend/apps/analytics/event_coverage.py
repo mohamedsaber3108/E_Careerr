@@ -10,8 +10,7 @@ COVERAGE = [
     ("login", "user_logged_in", "server", "backend/apps/accounts/views.py", "USER_LOGGED_IN"),
     ("job_view", "job_viewed", "client", "frontend/src/pages/JobDetail.tsx", 'track("job_viewed"'),
     ("save", "job_saved", "server", "backend/apps/jobs/views.py", "JOB_SAVED"),
-    ("skip", "job_dismissed", "server", None, "No skip or dismiss action exists in the product UI or API yet; "
-     "JOB_DISMISSED is declared in apps/events/types.py and never emitted. Add the emit with the feature."),
+    ("skip", "job_dismissed", "server", "backend/apps/analytics/product_events.py", "JOB_DISMISSED"),
     ("apply_click", "apply_clicked", "client", "frontend/src/pages/JobDetail.tsx", 'track("apply_clicked"'),
     ("apply_confirmed", "job_applied", "server", "backend/apps/jobs/views.py", '"source": "submit_application"'),
     ("cv_tailor", "cv_tailored", "client", "frontend/src/components/TailorResumePanel.tsx", 'track("cv_tailored"'),
@@ -19,8 +18,8 @@ COVERAGE = [
     ("interview_session", "interview_started", "client", "frontend/src/pages/InterviewPractice.tsx",
      "track('interview_started'"),
     ("upgrade_view", "upgrade_viewed", "client", "frontend/src/components/UpgradePrompt.tsx", 'track("upgrade_viewed"'),
-    ("checkout_start", "checkout_started", "server", "backend/apps/analytics/signals.py", "CHECKOUT_STARTED"),
+    ("checkout_start", "checkout_started", "server", "backend/apps/payments/funnel.py", 'emit_funnel("checkout_started"'),
     ("payment_success", "payment_succeeded", "server", "backend/apps/analytics/signals.py", "PAYMENT_SUCCEEDED"),
 ]
 
-KNOWN_GAPS = {"skip"}
+KNOWN_GAPS: set = set()

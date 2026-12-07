@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny
 from apps.core.flags import FeatureEnabled
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
+from apps.core.pagination import clamp_int, page_args
 from apps.search.services import search_service
 from apps.search.plugins.base import SearchQuery
 from apps.search.serializers import SearchResponseSerializer
@@ -21,6 +22,31 @@ from apps.events.emitter import emit
 from apps.events.types import SEARCH_PERFORMED, SEARCH_RESULT_CLICKED
 
 logger = logging.getLogger(__name__)
+
+
+# Sort values a visitor may ask for, mapped to the index field. Anything else means "by relevance".
+SORT_FIELDS = {"posted_at": "posted_at_timestamp", "posted_at_timestamp": "posted_at_timestamp",
+               "salary_min": "salary_min", "salary_max": "salary_max"}
+
+
+def normalize_sort(sort_by, sort_order=None) -> str:
+    """"field:asc|desc" for an allowed field, else "" (relevance). Accepts "field", "field:dir" and sort_order."""
+    raw = str(sort_by or "").strip()
+    field, _, direction = raw.partition(":")
+    index_field = SORT_FIELDS.get(field)
+    if index_field is None:
+        return ""
+    direction = (direction or str(sort_order or "desc")).lower()
+    return f"{index_field}:{direction if direction in ('asc', 'desc') else 'desc'}"
+
+
+def _bounded_int(raw, *, default: int, low: int, high: int) -> int:
+    """A query-string integer clamped to [low, high]; anything that is not an integer gives the default."""
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, value))
 
 
 @extend_schema(tags=["Search"])
@@ -37,7 +63,7 @@ class JobSearchView(APIView):
     - Autocomplete support
     """
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("job_search")]
     
     def get(self, request, *args, **kwargs):
         """
@@ -61,10 +87,8 @@ class JobSearchView(APIView):
         """
         # Parse query parameters
         query = request.query_params.get("q", "")
-        page = int(request.query_params.get("page", 1))
-        page_size = int(request.query_params.get("page_size", 20))
-        sort_by = request.query_params.get("sort_by")
-        sort_order = request.query_params.get("sort_order", "desc")
+        page, page_size = page_args(request)
+        sort_by = normalize_sort(request.query_params.get("sort_by"), request.query_params.get("sort_order"))
         
         # Build filters
         filters: Dict[str, Any] = {}
@@ -84,9 +108,11 @@ class JobSearchView(APIView):
                 # Handle numeric fields
                 if field in ("salary_min", "salary_max"):
                     try:
-                        filters[field] = float(value)
+                        number = float(value)
                     except ValueError:
-                        pass
+                        continue
+                    if 0 <= number <= 10**9:  # also drops NaN and infinity
+                        filters[field] = number
                 else:
                     filters[field] = value
         
@@ -117,13 +143,16 @@ class JobSearchView(APIView):
                 filters=filters,
                 page=page,
                 per_page=page_size,
-                sort_by=sort_by or "",
+                sort_by=sort_by,
                 facets=facets or [],
             )
             result = search_service.search_jobs(search_query)
 
             # Serialize the SearchResponse object to dict
-            serializer = SearchResponseSerializer(result)
+            from apps.jobs.apply_gate import live_apply_urls
+
+            serializer = SearchResponseSerializer(
+                result, context={"live_apply_urls": live_apply_urls(h.id for h in result.hits)})
 
             return Response({
                 "success": True,
@@ -169,8 +198,8 @@ class JobRecommendationsView(APIView):
         - n_items: Number of items to consider (default: 20)
         """
         try:
-            n_recommendations = int(request.query_params.get("n_recommendations", 10))
-            n_items = int(request.query_params.get("n_items", 20))
+            n_recommendations = _bounded_int(request.query_params.get("n_recommendations"), default=10, low=1, high=100)
+            n_items = _bounded_int(request.query_params.get("n_items"), default=20, low=1, high=100)
             
             engine = get_recommendation_engine(request.user)
             recommendations = engine.get_recommendations(
@@ -203,7 +232,7 @@ class SimilarJobsView(APIView):
     Get jobs similar to a specific job.
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("semantic_search")]
     
     def get(self, request, job_uuid, *args, **kwargs):
         """
@@ -213,7 +242,7 @@ class SimilarJobsView(APIView):
         - n_similar: Number of similar jobs (default: 5)
         """
         try:
-            n_similar = int(request.query_params.get("n_similar", 5))
+            n_similar = _bounded_int(request.query_params.get("n_similar"), default=5, low=1, high=50)
             
             engine = get_recommendation_engine(request.user)
             similar_jobs = engine.get_similar_jobs(job_uuid, n_similar=n_similar)
@@ -281,7 +310,7 @@ class JobAutocompleteView(APIView):
     Get autocomplete suggestions for job titles and company names.
     """
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("job_search")]
     
     def get(self, request, *args, **kwargs):
         """
@@ -294,7 +323,7 @@ class JobAutocompleteView(APIView):
         """
         query = request.query_params.get("q", "")
         field = request.query_params.get("field", "title")
-        limit = int(request.query_params.get("limit", 10))
+        limit = clamp_int(request.query_params.get("limit"), 10, 1, 20)
         
         if not query:
             return Response({
@@ -349,7 +378,7 @@ class JobFacetsView(APIView):
     Get facet values for filtering.
     """
     
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("job_search")]
     
     def get(self, request, *args, **kwargs):
         """

@@ -31,12 +31,16 @@ def test_rashid_rest_chat_redacts_a_pasted_cv(monkeypatch):
 
     FeatureFlag.objects.update_or_create(key="rashid", defaults={"label": "r", "is_enabled": True})
     monkeypatch.setattr("apps.intelligence.agent.get_rashid_agent", lambda: Stub())
+    monkeypatch.setattr("apps.rashid.brain.composer.model_configured", lambda: True)  # a model exists here
     user = get_user_model().objects.create_user(email="cvpaste@example.test", password=None, role="jobseeker")
     c = APIClient()
     c.force_authenticate(user)
     r = c.post("/api/v1/intelligence/rashid/chat/", {"message": "Review my CV:\n" + CV}, format="json")
     assert r.status_code == 200, r.content
     _clean(sent["m"])
+    from apps.intelligence.models import AIUsage
+
+    assert AIUsage.objects.filter(feature="rashid_agent", user_id=user.pk).count() == 1  # per-user cost view
 
 
 @pytest.mark.django_db

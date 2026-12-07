@@ -9,13 +9,14 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 
 from apps.jobs.models import Job
+from apps.payments import entitlements as ent
 from apps.payments.entitlements import RequiresFeatures
 from .models import CoverLetter
 from .cover_letter_service import cover_letter_service
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("cover_letters"), RequiresFeatures(("cv_tailor", 1), ("ai_credits", 0, "cv_tailor"))])
+@permission_classes([IsAuthenticated, FeatureEnabled("cover_letters"), RequiresFeatures(("cover_letters", 0), ("ai_credits", 0, "cv_tailor"))])
 def generate_cover_letter(request, job_id):
     """
     Generate a cover letter for a specific job.
@@ -32,6 +33,12 @@ def generate_cover_letter(request, job_id):
 
     tone = request.data.get('tone', 'professional')
     regenerate = request.data.get('regenerate', False)
+    if tone not in ('professional', 'enthusiastic', 'formal'):
+        return Response({'success': False, 'error': 'tone must be professional, enthusiastic or formal.'},
+                        status=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(regenerate, bool):
+        return Response({'success': False, 'error': 'regenerate must be true or false.'},
+                        status=status.HTTP_400_BAD_REQUEST)
 
     # Check if user already has a cover letter for this job
     existing = CoverLetter.objects.filter(user=request.user, job=job).first()
@@ -50,12 +57,15 @@ def generate_cover_letter(request, job_id):
             'message': 'Existing cover letter returned. Set "regenerate": true to create a new version.'
         })
 
-    # Generate new cover letter
+    # Generate new cover letter. The permission only checked the allowance; one unit of `cover_letters` is taken
+    # here, after the letter exists (returning an existing letter above costs nothing). ai_credits are charged by
+    # the AI gateway after the provider call, so they are not counted again here.
     result = cover_letter_service.generate_cover_letter(
         user=request.user,
         job=job,
         tone=tone
     )
+    ent.consume_user(request.user, "cover_letters")
 
     # Determine version number
     version = (existing.version + 1) if existing else 1
@@ -71,6 +81,9 @@ def generate_cover_letter(request, job_id):
         version=version
     )
 
+    from apps.analytics import product_events
+
+    product_events.cover_letter_generated(request.user, job, version, request)
     return Response({
         'id': str(cover_letter.uuid),
         'content': cover_letter.content,

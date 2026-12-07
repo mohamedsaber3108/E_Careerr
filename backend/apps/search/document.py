@@ -4,6 +4,8 @@ import time
 from datetime import datetime
 from typing import Any
 
+from apps.jobs.visibility import is_publicly_visible
+
 
 def job_to_search_document(job) -> dict[str, Any]:
     """Convert a Job model instance to a Typesense-ready document."""
@@ -27,6 +29,8 @@ def job_to_search_document(job) -> dict[str, Any]:
 
     doc: dict[str, Any] = {
         "id": str(job.id),
+        # Same rule as public_visible_jobs(); the engine filters on it so a page is not cut after paging.
+        "is_visible": is_publicly_visible(job),
         "title": job.title or "",
         "slug": job.slug or "",
         "description": (job.description or "")[:10000],
@@ -52,8 +56,11 @@ def job_to_search_document(job) -> dict[str, Any]:
     if job.salary_currency:
         doc["salary_currency"] = job.salary_currency
     # O19-8.2: only a verified employer URL goes into the index.
-    if getattr(job, "apply_url_verified", False) and job.direct_apply_url:
-        doc["direct_apply_url"] = job.direct_apply_url
+    from apps.jobs.apply_gate import safe_apply_url
+
+    apply_url = safe_apply_url(job)
+    if apply_url:
+        doc["direct_apply_url"] = apply_url
     if job.legitimacy_score is not None:
         doc["trust_score"] = job.legitimacy_score
     if tags:

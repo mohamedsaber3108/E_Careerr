@@ -118,7 +118,7 @@ export default function Notifications() {
             </div>
             <Button variant="outline" size="sm" asChild>
               <a href="/app/settings">
-                <Settings className="h-4 w-4 mr-2" />
+                <Settings className="h-4 w-4 me-2" />
                 {isAr ? "إعدادات" : "Settings"}
               </a>
             </Button>
@@ -155,7 +155,7 @@ export default function Notifications() {
             )}
             <Button variant="outline" size="sm" asChild>
               <a href="/app/settings">
-                <Settings className="h-4 w-4 mr-2" />
+                <Settings className="h-4 w-4 me-2" />
                 {isAr ? "إعدادات" : "Settings"}
               </a>
             </Button>

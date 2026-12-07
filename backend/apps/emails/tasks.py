@@ -55,7 +55,7 @@ def send_job_alerts():
     Send job alerts to users with matching preferences.
     Runs hourly to check for new job matches.
     """
-    from apps.jobs.models import Job
+    from apps.jobs.visibility import public_visible_jobs
     from apps.profiles.models import UserProfile
     
     logger.info("Starting job alert task")
@@ -70,8 +70,7 @@ def send_job_alerts():
         return
     
     # Get recent jobs (last 24 hours)
-    recent_jobs = Job.objects.filter(
-        status='active',
+    recent_jobs = public_visible_jobs().filter(
         posted_at__gte=timezone.now() - timedelta(hours=24)
     ).select_related('company', 'source')
     
@@ -103,12 +102,13 @@ def send_job_alerts():
             
             # Filter jobs by user preferences
             matching_jobs = []
+            # CareerProfile keeps target_locations ([{city, country}]); desired_locations is its list of city names.
+            preferred = [str(loc).strip().lower() for loc in profile.desired_locations if loc and str(loc).strip()]
             
             for job in recent_jobs[:50]:  # Limit to 50 jobs per check
                 # Check location match
-                if profile.preferred_locations:
+                if preferred:
                     job_location = job.location.lower() if job.location else ''
-                    preferred = [loc.lower() for loc in profile.preferred_locations]
                     if not any(loc in job_location for loc in preferred):
                         continue
                 
@@ -147,7 +147,7 @@ def send_weekly_digest():
     Send weekly digest to subscribed users.
     Includes platform stats and personalized recommendations.
     """
-    from apps.jobs.models import Job
+    from apps.jobs.visibility import public_visible_jobs
     from apps.profiles.models import UserProfile
     
     logger.info("Starting weekly digest task")
@@ -168,11 +168,8 @@ def send_weekly_digest():
     stats = {
         'week_start': week_start.strftime('%Y-%m-%d'),
         'week_end': timezone.now().strftime('%Y-%m-%d'),
-        'new_jobs': Job.objects.filter(
-            status='active',
-            posted_at__gte=week_start
-        ).count(),
-        'total_companies': Job.objects.filter(status='active').values('company').distinct().count(),
+        'new_jobs': public_visible_jobs().filter(posted_at__gte=week_start).count(),
+        'total_companies': public_visible_jobs().values('company').distinct().count(),
     }
     
     digests_sent = 0
@@ -448,7 +445,7 @@ def send_weekly_career_digest():
             user_skills = [s.skill.name for s in user.career_profile.career_user_skills.all()[:10]] if hasattr(user.career_profile, 'career_user_skills') else []
             tip_prompt = f"Give 1 short career tip (max 2 sentences) for someone with skills: {', '.join(user_skills) or 'entry-level'}."
             try:
-                tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7)
+                tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7, operation="email_tip")
                 tip = tip_result if isinstance(tip_result, str) else "Keep learning and applying to jobs regularly!"
             except Exception:
                 tip = "Keep learning and applying to jobs regularly!"

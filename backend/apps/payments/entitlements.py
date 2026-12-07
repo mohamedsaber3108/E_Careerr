@@ -22,8 +22,13 @@ Feature.enum_values (ordered low to high). Subjects: a User or a Company, or a S
 """
 from __future__ import annotations
 
+import contextvars
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
 
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q
@@ -34,6 +39,7 @@ from rest_framework.permissions import BasePermission
 
 from apps.core import flags
 
+from .catalogue_suggested import SUGGESTED_SOURCE
 from .models import AddonPurchase, Feature, Grant, Plan, PlanFeature, Subscription, UsageCounter
 
 ENFORCE_FLAG = "entitlements_enforced"
@@ -180,7 +186,18 @@ def _plan_value(plan, feature: Feature):
             return False if feature.type == "bool" else 0
         return None  # legacy rule: unset keys stay enabled
     row = PlanFeature.objects.filter(plan=plan, feature=feature).first()
+    if row is not None and row.source == SUGGESTED_SOURCE:
+        return _not_limited(feature)  # second guard: a value nobody approved never limits anyone
     return row.value_json if row else None
+
+
+def _not_limited(feature: Feature):
+    """What "no limit" means for each feature type."""
+    if feature.type == "limit" or feature.type == "number":
+        return -1
+    if feature.type == "enum":
+        return (feature.enum_values or [True])[-1]
+    return True
 
 
 def _default_for(feature: Feature):
@@ -226,8 +243,23 @@ def resolve(subject, key: str) -> Resolved:
     return Resolved(key, feature.type, feature.period, value, source, switched_off=not on)
 
 
+def billing_tz() -> ZoneInfo:
+    """Monthly and yearly allowances reset at midnight in this zone (settings.BILLING_TIME_ZONE, default Cairo)."""
+    return ZoneInfo(getattr(settings, "BILLING_TIME_ZONE", "Africa/Cairo"))
+
+
+def billing_today() -> date:
+    return timezone.now().astimezone(billing_tz()).date()
+
+
+def billing_month_start() -> datetime:
+    """Start of the current billing month as an aware datetime, for queries on created_at."""
+    d = billing_today().replace(day=1)
+    return datetime(d.year, d.month, 1, tzinfo=billing_tz())
+
+
 def period_start(feature_period: str, today: date | None = None) -> date:
-    today = today or timezone.now().date()
+    today = today or billing_today()
     if feature_period == "month":
         return today.replace(day=1)
     if feature_period == "year":
@@ -256,13 +288,17 @@ def upgrade_options(subject: Subject, key: str, current) -> list[dict]:
         return []
     audience = "employer" if subject.type == "company" else "individual"
     out = []
+    from .catalogue_suggested import SUGGESTED_SOURCE
+    from .price_schedule import live_prices
+
     for pf in (PlanFeature.objects.filter(plan__audience=audience, plan__is_public=True, plan__is_active=True,
-                                          feature=feature).select_related("plan").order_by("plan__sort")):
+                                          feature=feature).exclude(source=SUGGESTED_SOURCE)
+               .select_related("plan").order_by("plan__sort")):
         better = _is_better(feature, pf.value_json, current)
         if better:
             prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
-                      for p in pf.plan.prices.filter(is_active=True)]
-            out.append({"plan": pf.plan.slug, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
+                      for p in live_prices(pf.plan.prices.all())]
+            out.append({"plan": pf.plan.slug, "audience": audience, "name_en": pf.plan.name_en, "name_ar": pf.plan.name_ar,
                         "value": pf.value_json, "prices": prices})
     return out
 
@@ -322,6 +358,8 @@ def check(subject, key: str, amount: int = 1, current: int | None = None) -> Res
     """
     subject = subject_of(subject)
     r = resolve(subject, key)
+    if r.switched_off:
+        _deny(subject, r, amount, 0, "switched_off")  # an explicit OFF row blocks whatever enforcement says
     if not enforced():
         return r
     used_now = current if current is not None else (used(subject, key) if r.period != "none" else 0)
@@ -335,10 +373,10 @@ def check_level(subject, key: str, wanted: str) -> Resolved:
     """For enum features: refuse unless the plan's level is at least `wanted` (order = Feature.enum_values)."""
     subject = subject_of(subject)
     r = resolve(subject, key)
+    if r.switched_off:
+        _deny(subject, r, 1, 0, "switched_off")  # whatever enforcement says
     if not enforced():
         return r
-    if r.switched_off:
-        _deny(subject, r, 1, 0, "switched_off")
     values = list(Feature.objects.filter(key=key).values_list("enum_values", flat=True).first() or [])
     have = values.index(r.value) if r.value in values else -1
     need = values.index(wanted) if wanted in values else -1
@@ -365,13 +403,37 @@ def check_user(user, key: str, amount: int = 1, current: int | None = None) -> R
     return check(pick_subject(user, key), key, amount, current)
 
 
+# Units taken during the current web request, so a request that fails can give them back (see
+# apps.payments.entitlement_refund). None outside a request (websocket, task, shell): nothing is tracked there.
+_taken: contextvars.ContextVar[list | None] = contextvars.ContextVar("entitlement_units_taken", default=None)
+
+
+def refund(subject, key: str, amount: int, period: date) -> None:
+    """Give back units taken by `consume`. Never goes below zero."""
+    subject = subject_of(subject)
+    UsageCounter.objects.filter(subject_type=subject.type, subject_id=subject.id, feature__key=key,
+                                period_start=period, used__gte=amount).update(used=F("used") - amount)
+
+
 def consume(subject, key: str, amount: int = 1) -> Resolved:
-    """Check and count in one atomic step. Two requests at the limit cannot both pass."""
+    """Check and count in one atomic step. Two requests at the limit cannot both pass.
+
+    Enforcement ON: a single conditional UPDATE (`used <= limit - amount`) takes the unit, so the check holds on any
+    database, with or without row locks; whoever loses the race updates zero rows and is refused.
+    Enforcement OFF: nothing is refused, but a metered limit feature is still counted, so the admin can see usage
+    before the switch is turned on. (`ai_credits` is counted by the AI gateway only, which skips it while OFF.)
+    A request that later fails gives its units back (middleware), so a failed operation does not use up the allowance.
+    """
     subject = subject_of(subject)
     r = resolve(subject, key)
-    if not enforced():
+    if r.switched_off:
+        _deny(subject, r, amount, 0, "switched_off")  # refused before anything is counted
+    on = enforced()
+    if not on and (r.type != "limit" or r.period == "none"):
+        return r  # a standing cap is counted from live rows (check with current=), not from a counter
+    feature = Feature.objects.filter(key=key).first()
+    if feature is None:
         return r
-    feature = Feature.objects.get(key=key)
     start = period_start(feature.period)
     with transaction.atomic():
         try:
@@ -380,27 +442,67 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
                                                    feature=feature, period_start=start)
         except IntegrityError:
             pass
-        row = UsageCounter.objects.select_for_update().get(
-            subject_type=subject.type, subject_id=subject.id, feature=feature, period_start=start)
-        reason = _allowed(r, amount, row.used)
-        if reason:
-            _deny(subject, r, amount, row.used, reason)
+        rows = UsageCounter.objects.filter(subject_type=subject.type, subject_id=subject.id, feature=feature,
+                                           period_start=start)
+        row = rows.get()
+        if on:
+            reason = _allowed(r, amount, row.used)  # the readable refusals: switched off, not included, level
+            if reason:
+                _deny(subject, r, amount, row.used, reason)
         if r.type == "limit":
-            UsageCounter.objects.filter(pk=row.pk).update(used=F("used") + amount)
+            if not on or r.value == -1:
+                rows.update(used=F("used") + amount)  # counting only: nothing is refused
+            elif not rows.filter(used__lte=int(r.value) - amount).update(used=F("used") + amount):
+                _deny(subject, r, amount, rows.get().used, "limit_reached")  # lost the race for the last unit
+            taken = _taken.get()
+            if taken is not None and key not in GATEWAY_CHARGED:  # charged after the provider call: never refunded
+                taken.append((subject, key, amount, start))
     return r
 
 
-def snapshot(subject) -> dict:
-    """Every active feature as the subject sees it: value, usage, and where the value came from."""
+@contextmanager
+def hold(subject):
+    """Serialise create-and-count for a standing cap (job posts, seats, talent pools).
+
+    Use around "count live rows, check(current=count), create the row": two requests at the last unit cannot both
+    pass. On PostgreSQL it locks the company or user row until the transaction ends. On SQLite writers are already
+    serialised by the database, so a second writer waits or fails instead of overshooting.
+    """
+    subject = subject_of(subject)
+    with transaction.atomic():
+        if subject.type == "company":
+            from apps.jobs.models import Company
+            Company.objects.select_for_update().filter(pk=subject.id).first()
+        else:
+            from django.contrib.auth import get_user_model
+            get_user_model().objects.select_for_update().filter(pk=subject.id).first()
+        yield
+
+
+def snapshot(subject, hide_unapproved: bool = False) -> dict:
+    """Every active feature as the subject sees it: value, usage, and where the value came from.
+
+    `hide_unapproved` (for a customer's own view) leaves out features whose plan value is still a suggestion
+    nobody has approved. Staff see everything.
+    """
     subject = subject_of(subject)
     plan = plan_for(subject)
     rows = []
+    unapproved = set()
+    if isinstance(plan, Plan):
+        unapproved = set(PlanFeature.objects.filter(plan=plan, source=SUGGESTED_SOURCE).values_list("feature__key", flat=True))
     for f in Feature.objects.filter(is_active=True).order_by("key"):
         r = resolve(subject, f.key)
-        rows.append({"key": f.key, "type": f.type, "period": f.period, "label_en": f.label_en,
-                     "label_ar": f.label_ar, "value": r.value, "source": r.source,
-                     "used": used(subject, f.key) if f.period != "none" else None,
-                     "switched_off": r.switched_off})
+        waiting = f.key in unapproved and r.source == plan.slug
+        if waiting and hide_unapproved:
+            continue
+        row = {"key": f.key, "type": f.type, "period": f.period, "label_en": f.label_en,
+               "label_ar": f.label_ar, "value": r.value, "source": r.source,
+               "used": used(subject, f.key) if f.period != "none" else None,
+               "switched_off": r.switched_off}
+        if waiting:
+            row["unapproved"] = True  # staff only: customers never get this row
+        rows.append(row)
     return {"subject": {"type": subject.type, "id": subject.id},
             "plan": plan.slug if plan is not None else None, "enforced": enforced(), "features": rows}
 
@@ -542,3 +644,16 @@ def RequiresMinLevel(key: str, level: str):
 
     _RequiresMinLevel.__name__ = f"RequiresMinLevel[{key}>={level}]"
     return _RequiresMinLevel
+
+
+@contextmanager
+def standing_cap(user, key: str, count):
+    """Hold the subject, check a standing cap against `count()` (live rows) and let the caller create the row.
+
+    For caps that are counted from what exists (stored CVs, career goals): the check and the create share one
+    lock, so two parallel requests cannot both take the last slot. Refuses with 402 only when enforcement is ON.
+    """
+    subject = pick_subject(user, key)
+    with hold(subject):
+        check(subject, key, current=count())
+        yield

@@ -1,6 +1,7 @@
 import logging
 from django.utils import timezone
 from rest_framework import generics, status
+from apps.core.flags import FeatureEnabled
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 class SavedJobListView(generics.ListCreateAPIView):
     """GET /api/v1/users/me/saved-jobs/ — List or save jobs."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("saved_jobs")]
     serializer_class = SavedJobSerializer
     pagination_class = StandardPagination
 
@@ -57,7 +58,7 @@ class SavedJobListView(generics.ListCreateAPIView):
 class SavedJobDetailView(generics.DestroyAPIView):
     """DELETE /api/v1/users/me/saved-jobs/<pk>/ — Unsave a job."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("saved_jobs")]
     serializer_class = SavedJobSerializer
 
     def get_queryset(self):
@@ -77,7 +78,7 @@ class SavedJobDetailView(generics.DestroyAPIView):
 class AlertListView(generics.ListCreateAPIView):
     """GET/POST /api/v1/users/me/alerts/ — List or create job alerts."""
 
-    permission_classes = [IsAuthenticated, RequiresLevel("job_alerts", "frequency", default_on_create="daily")]
+    permission_classes = [IsAuthenticated, RequiresLevel("job_alerts", "frequency", default_on_create="daily"), FeatureEnabled("job_alerts")]
     serializer_class = AlertSerializer
     pagination_class = StandardPagination
 
@@ -102,7 +103,7 @@ class AlertListView(generics.ListCreateAPIView):
 class AlertDetailView(generics.RetrieveUpdateDestroyAPIView):
     """GET/PATCH/DELETE /api/v1/users/me/alerts/<uuid>/ — Manage a specific alert."""
 
-    permission_classes = [IsAuthenticated, RequiresLevel("job_alerts", "frequency", default_on_create="daily")]
+    permission_classes = [IsAuthenticated, RequiresLevel("job_alerts", "frequency", default_on_create="daily"), FeatureEnabled("job_alerts")]
     serializer_class = AlertSerializer
     lookup_field = "uuid"
 
@@ -127,7 +128,7 @@ class AlertDetailView(generics.RetrieveUpdateDestroyAPIView):
 class NotificationListView(generics.ListAPIView):
     """GET /api/v1/users/me/notifications/ — List user notifications."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("notification_center")]
     serializer_class = NotificationSerializer
     pagination_class = StandardPagination
 
@@ -139,7 +140,7 @@ class NotificationListView(generics.ListAPIView):
 class NotificationDetailView(APIView):
     """PATCH /api/v1/users/me/notifications/<uuid>/ — Mark a notification as read."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("notification_center")]
 
     def patch(self, request, uuid):
         try:
@@ -161,7 +162,7 @@ class NotificationDetailView(APIView):
 class MarkAllNotificationsReadView(APIView):
     """POST /api/v1/users/me/notifications/mark-all-read/ — Mark all as read."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("notification_center")]
 
     def post(self, request):
         count = UserNotification.objects.filter(
@@ -178,7 +179,7 @@ class MarkAllNotificationsReadView(APIView):
 class ApplicationListView(generics.ListAPIView):
     """GET /api/v1/users/me/applications/ — List user's job applications."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("applications_tracker")]
     serializer_class = ApplicationSerializer
     pagination_class = StandardPagination
 
@@ -207,7 +208,7 @@ class ApplicationListView(generics.ListAPIView):
 class ApplicationDetailView(generics.RetrieveAPIView):
     """GET /api/v1/users/me/applications/<id>/ — Get application details."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("applications_tracker")]
     serializer_class = ApplicationSerializer
 
     def get_queryset(self):

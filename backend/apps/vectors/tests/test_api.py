@@ -12,6 +12,19 @@ from rest_framework import status
 from apps.vectors.plugins.vector_plugin import VectorSearchResponse, VectorSearchResult
 
 
+def _visible_jobs(n):
+    """Real, publicly visible jobs: the vector views only return jobs the public list would show."""
+    import datetime
+
+    from apps.jobs.models import Company, Job
+
+    company = Company.objects.get_or_create(name="Acme", slug="acme")[0]
+    return [Job.objects.create(
+        company=company, title=f"Job {i}", slug=f"vec-job-{i}", location="Remote", location_type="remote",
+        industry="technology", experience_level="mid", description="d", source_url=f"https://b.test/{i}",
+        posted_at=datetime.date.today(), quality_state="active") for i in range(n)]
+
+
 @pytest.mark.django_db
 class TestSemanticSearchAPI(TestCase):
     """Test semantic search API endpoint."""
@@ -23,6 +36,7 @@ class TestSemanticSearchAPI(TestCase):
     @patch('apps.vectors.views.get_vector_service')
     def test_semantic_search_success(self, mock_get_service):
         """Test successful semantic search."""
+        (job1,) = _visible_jobs(1)
         # Mock vector service
         mock_service = Mock()
         mock_service.semantic_search.return_value = VectorSearchResponse(
@@ -31,7 +45,7 @@ class TestSemanticSearchAPI(TestCase):
                     id="job-1",
                     score=0.95,
                     payload={
-                        "job_id": "job-1",
+                        "job_id": str(job1.id),
                         "title": "Python Developer",
                         "company": "TechCorp",
                         "location": "Remote",
@@ -106,6 +120,7 @@ class TestSimilarJobsAPI(TestCase):
     @patch('apps.vectors.views.get_vector_service')
     def test_similar_jobs_success(self, mock_get_service):
         """Test finding similar jobs."""
+        job2, job3 = _visible_jobs(2)
         # Mock vector service
         mock_service = Mock()
         mock_service.similar_items.return_value = VectorSearchResponse(
@@ -114,7 +129,7 @@ class TestSimilarJobsAPI(TestCase):
                     id="job-2",
                     score=0.92,
                     payload={
-                        "job_id": "job-2",
+                        "job_id": str(job2.id),
                         "title": "Django Developer",
                         "company": "StartupX",
                         "location": "Cairo",
@@ -124,7 +139,7 @@ class TestSimilarJobsAPI(TestCase):
                     id="job-3",
                     score=0.85,
                     payload={
-                        "job_id": "job-3",
+                        "job_id": str(job3.id),
                         "title": "Backend Engineer",
                         "company": "MegaCorp",
                         "location": "Dubai",

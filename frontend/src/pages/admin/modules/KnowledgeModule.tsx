@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  buildKnowledge, type KbBuildCounts,
   createKnowledgeDoc, getKnowledge, getKnowledgeDoc, restoreKnowledgeVersion, setKnowledgeCollectionActive,
   updateKnowledgeDoc, uploadKnowledgeDoc, type KbDocRow,
 } from "@/services/rashidAdmin";
@@ -31,6 +32,7 @@ export default function KnowledgeModule() {
   const [detail, setDetail] = useState<KbDocRow | null>(null);
   const [pending, setPending] = useState<{ title: string; run: (reason: string) => Promise<unknown> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [built, setBuilt] = useState<Record<string, KbBuildCounts> | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "rashid-kb"] });
   const cols = q.data?.collections ?? [];
 
@@ -76,6 +78,20 @@ export default function KnowledgeModule() {
       run: async (reason) => { setDetail(await restoreKnowledgeVersion(d.id, version, reason)); await refresh(); },
     });
 
+  const build = () =>
+    setPending({
+      title: isAr ? "سبب بناء المجموعات من بيانات المنصة" : "Why rebuild the collections from platform data?",
+      run: async (reason) => {
+        setBuilt(null);
+        try {
+          setBuilt((await buildKnowledge(null, reason)).result);
+        } catch (e) {
+          setErr(errorText(e));
+        }
+        await refresh();
+      },
+    });
+
   const field = "w-full rounded-md border bg-background px-2 py-1 text-sm";
 
   return (
@@ -86,9 +102,32 @@ export default function KnowledgeModule() {
           ? "رشيد يجيب من هذه المستندات ويذكر مصادره. تعديل النص ينشئ نسخة جديدة، والمستند المعطّل لا يُستخدم. الميزة تعمل فقط عندما يكون مفتاح «rashid_brain» مفعّلاً."
           : "Rashid answers from these documents and cites them. Editing the text makes a new version, and a disabled document is not used. The feature only runs while the “rashid_brain” switch is on."}
       </p>
-      <Button onClick={() => { setErr(null); setDraft({ ...EMPTY, collection: cols[0]?.kind ?? "cv_guides" }); }}>
-        {isAr ? "مستند جديد" : "New document"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => { setErr(null); setDraft({ ...EMPTY, collection: cols[0]?.kind ?? "cv_guides" }); }}>
+          {isAr ? "مستند جديد" : "New document"}
+        </Button>
+        <Button variant="outline" onClick={() => { setErr(null); build(); }}>
+          {isAr ? "بناء من بيانات المنصة" : "Build from platform data"}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {isAr
+          ? "يبني بطاقات المهارات وتقديرات الرواتب والشركات الموثّقة فقط ومساعدة المنصة من السجلات الموجودة، ويذكر مصدر كل بطاقة. التكرار آمن، والمستند الذي عطّلته يبقى معطّلاً. يحتاج مفتاح «rashid_kb_builder»."
+          : "Builds skill cards, salary estimates, verified companies only and platform help from existing records, each citing its record. Safe to repeat, and a document you disabled stays disabled. Needs the “rashid_kb_builder” switch."}
+      </p>
+      {built && (
+        <ul role="status" data-testid="kb-build-result" className="space-y-0.5 rounded-md border p-2 text-sm">
+          {Object.entries(built).map(([kind, r]) => (
+            <li key={kind}>
+              <strong>{cols.find((c) => c.kind === kind)?.[isAr ? "title_ar" : "title_en"] || kind}</strong>
+              {": "}
+              {isAr
+                ? `${r.created} جديد · ${r.updated} محدَّث · ${r.unchanged} دون تغيير · ${r.retired} متقاعد`
+                : `${r.created} new · ${r.updated} updated · ${r.unchanged} unchanged · ${r.retired} retired`}
+            </li>
+          ))}
+        </ul>
+      )}
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
 
       {draft && (
@@ -156,6 +195,11 @@ export default function KnowledgeModule() {
                       <Badge variant={d.is_active ? "outline" : "destructive"}>
                         {d.is_active ? (isAr ? "مفعّل" : "active") : (isAr ? "معطّل" : "disabled")}
                       </Badge>
+                      {d.built && (
+                        <Badge variant="secondary" title={d.source_label}>
+                          {d.retired ? (isAr ? "مصدره لم يعد مؤهلاً" : "source no longer qualifies") : (isAr ? "من بيانات المنصة" : "from platform data")}
+                        </Badge>
+                      )}
                       <Button size="sm" variant="outline" onClick={() => toggle(d)}>
                         {d.is_active ? (isAr ? "تعطيل" : "Disable") : (isAr ? "تفعيل" : "Enable")}
                       </Button>

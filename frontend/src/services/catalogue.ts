@@ -42,6 +42,8 @@ export interface CatalogueData {
   vat: CatalogueVat | null;
   addons: CatalogueAddon[];
   bundles: CatalogueBundle[];
+  /** Server says whether add-on purchase is open: checkout and addon_checkout on, PAYMENTS_ENABLED true. */
+  purchase: { addons: boolean };
 }
 
 /** Plans, VAT display, add-ons and bundles: the one public catalogue call the pricing and billing pages use. */
@@ -50,7 +52,8 @@ export const getCatalogueData = async (audience?: "individual" | "employer"): Pr
     auth: false,
     params: audience ? { audience } : undefined,
   });
-  return { plans: res?.plans ?? [], vat: res?.vat ?? null, addons: res?.addons ?? [], bundles: res?.bundles ?? [] };
+  return { plans: res?.plans ?? [], vat: res?.vat ?? null, addons: res?.addons ?? [], bundles: res?.bundles ?? [],
+    purchase: { addons: res?.purchase?.addons === true } };
 };
 
 export const getCatalogue = async (audience?: "individual" | "employer"): Promise<CataloguePlan[]> =>

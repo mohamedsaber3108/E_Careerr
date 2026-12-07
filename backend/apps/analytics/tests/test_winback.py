@@ -73,7 +73,7 @@ def _approve(draft, requester_client, approver_client):
     r = requester_client.post(f"{BASE}drafts/{draft}/submit/")
     assert r.status_code == 201, r.json()
     return approver_client.post(f"/api/v1/admin-api/approvals/{r.json()['data']['approval_id']}/decide/",
-                                {"approve": True}, format="json")
+                                {"approve": True, "note": "reviewed"}, format="json")
 
 
 # ── detection ─────────────────────────────────────────────────────────────
@@ -189,10 +189,10 @@ def test_nothing_is_sent_until_a_second_person_approves(monkeypatch, sent, djang
     appr = ApprovalRequest.objects.get(pk=r.json()["data"]["approval_id"])
     assert appr.action == "winback.send" and appr.status == "pending"
     assert sent == []
-    own = ca.post(f"/api/v1/admin-api/approvals/{appr.pk}/decide/", {"approve": True}, format="json")
+    own = ca.post(f"/api/v1/admin-api/approvals/{appr.pk}/decide/", {"approve": True, "note": "reviewed"}, format="json")
     assert own.status_code == 403 and sent == []
     with override_settings(WINBACK_HOLDOUT_SHARE=0.0), django_capture_on_commit_callbacks(execute=True):
-        res = cb.post(f"/api/v1/admin-api/approvals/{appr.pk}/decide/", {"approve": True}, format="json")
+        res = cb.post(f"/api/v1/admin-api/approvals/{appr.pk}/decide/", {"approve": True, "note": "reviewed"}, format="json")
     assert res.status_code == 200 and res.json()["data"]["status"] == "executed"
     assert len(sent) == 5
     draft = WinbackDraft.objects.get(pk=d)
@@ -207,7 +207,7 @@ def test_rejected_draft_sends_nothing_and_can_be_edited(monkeypatch, sent):
     cb, _ = _staff("b@example.test")
     d = ca.post(BASE + "drafts/", {"kind": "inactive_candidates"}, format="json").json()["data"]["id"]
     aid = ca.post(f"{BASE}drafts/{d}/submit/").json()["data"]["approval_id"]
-    cb.post(f"/api/v1/admin-api/approvals/{aid}/decide/", {"approve": False}, format="json")
+    cb.post(f"/api/v1/admin-api/approvals/{aid}/decide/", {"approve": False, "note": "not good"}, format="json")
     row = ca.get(f"{BASE}drafts/{d}/").json()["data"]
     assert row["state"] == "rejected" and row["editable"] is True and sent == []
     assert ca.put(f"{BASE}drafts/{d}/", {"body_en": "A softer note."}, format="json").status_code == 200

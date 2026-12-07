@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Upload, User, GraduationCap, Code, Settings as SettingsIcon, FileText,
@@ -17,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/hooks/use-theme";
 import { useToast } from "@/hooks/use-toast";
+import { formatDate } from "@/lib/format";
 
 const MAX_CV_BYTES = 10 * 1024 * 1024; // 10MB
 const CV_ACCEPT = ".pdf,.doc,.docx,.txt";
@@ -276,7 +278,7 @@ function CVUploadTab({ profile, isAr, dragActive, uploading, onDrag, onDrop, onF
               <p className="text-body font-medium text-foreground">{isAr ? "تم رفع السيرة الذاتية" : "CV Uploaded"}</p>
               {profile.cv_uploaded_at && (
                 <p className="text-caption text-muted-foreground">
-                  {isAr ? "بتاريخ " : "Uploaded on "}{new Date(profile.cv_uploaded_at).toLocaleDateString()}
+                  {isAr ? "بتاريخ " : "Uploaded on "}{formatDate(profile.cv_uploaded_at, isAr)}
                 </p>
               )}
               <p className="text-caption text-muted-foreground mt-0.5">
@@ -304,7 +306,7 @@ function CVUploadTab({ profile, isAr, dragActive, uploading, onDrag, onDrop, onF
         <input type="file" accept={CV_ACCEPT} onChange={onFileSelect} className="hidden" id="cv-upload" disabled={uploading} />
         <Button asChild disabled={uploading}>
           <label htmlFor="cv-upload" className="cursor-pointer">
-            {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {uploading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {uploading ? (isAr ? "جارٍ الرفع..." : "Uploading...") : (isAr ? "تصفّح الملفات" : "Browse Files")}
           </label>
         </Button>
@@ -379,7 +381,7 @@ function SkillsTab({ profile, isAr }: { profile: UserProfile; isAr: boolean }) {
       </div>
 
       <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-        {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {mutation.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {isAr ? "حفظ المهارات" : "Save Skills"}
       </Button>
     </div>
@@ -483,7 +485,7 @@ function PreferencesTab({ profile, isAr }: { profile: UserProfile; isAr: boolean
       </div>
 
       <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-        {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {mutation.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {isAr ? "حفظ التفضيلات" : "Save Preferences"}
       </Button>
     </div>
@@ -503,6 +505,7 @@ interface TokenChipInputProps {
 }
 
 function TokenChipInput({ title, placeholder, value, setValue, items, onAdd, onRemove, icon: Icon, addLabel }: TokenChipInputProps) {
+  const { t } = useTranslation();
   const add = () => {
     const v = value.trim();
     if (v && !items.includes(v)) onAdd(v);
@@ -520,7 +523,7 @@ function TokenChipInput({ title, placeholder, value, setValue, items, onAdd, onR
           <Badge key={i} variant="secondary" className="gap-1 pe-1">
             {Icon && <Icon className="h-3.5 w-3.5" />}
             {item}
-            <button onClick={() => onRemove(i)} className="ms-1 rounded-full hover:bg-foreground/10 p-0.5" aria-label={`Remove ${item}`}>
+            <button onClick={() => onRemove(i)} className="ms-1 rounded-full hover:bg-foreground/10 p-0.5" aria-label={`${t("profileUi.remove")} ${item}`}>
               <X className="h-3 w-3" />
             </button>
           </Badge>

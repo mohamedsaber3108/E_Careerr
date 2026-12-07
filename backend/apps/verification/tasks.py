@@ -11,6 +11,7 @@ import logging
 import time
 from datetime import timedelta
 from celery import shared_task
+from apps.core.task_locks import single_instance
 from django.utils import timezone
 
 from django.db.models import Q
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 @shared_task
+@single_instance("verification.daily_liveness", ttl=7200)
 def daily_liveness_check():
     """
     Daily job liveness check task.
@@ -110,6 +112,7 @@ def daily_liveness_check():
 
 
 @shared_task
+@single_instance("verification.weekly_reverification", ttl=21600)
 def weekly_reverification():
     """
     Weekly job reverification task.
@@ -186,6 +189,7 @@ def weekly_reverification():
 
 
 @shared_task
+@single_instance("verification.reverify_visible", ttl=14400)
 def reverify_visible_jobs():
     """Re-check stale visible jobs' direct apply links (spec 02 task 5).
 

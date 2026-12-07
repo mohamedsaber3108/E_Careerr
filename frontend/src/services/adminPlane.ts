@@ -60,9 +60,23 @@ export interface Approval {
   decision_note: string;
   created_at: string;
   expires_at: string;
+  /** P01: content written by AI waits here as a draft; the console labels it and shows the preview */
+  ai_draft?: boolean;
+  preview?: ApprovalPreviewData | null;
 }
-export const listApprovals = (status?: string) =>
-  apiRequest<{ results: Approval[] }>(`${A}/approvals/`, { params: { status } });
+export type ApprovalPreviewData =
+  | { kind: "text"; title?: string; language?: string; before_label?: string; before: string; after: string; model?: string }
+  | { kind: "pairs"; pairs: { before: string; after: string }[] }
+  | { kind: "fields"; fields: Record<string, string> }
+  | { kind: "unavailable" };
+export const listApprovals = (
+  status?: string, p: { page?: number; search?: string; ordering?: string; action?: string } = {},
+) =>
+  apiRequest<{ results: Approval[]; count?: number; page?: number; total_pages?: number }>(`${A}/approvals/`, {
+    params: { status, ...(p.page ? { page: p.page } : {}), ...(p.search ? { search: p.search } : {}),
+      ...(p.ordering ? { ordering: p.ordering } : {}),
+      ...(p.action ? { action: p.action } : {}) },
+  });
 export const decideApproval = (id: number, approve: boolean, note: string) =>
   apiRequest<Approval>(`${A}/approvals/${id}/decide/`, { method: "POST", body: { approve, note } });
 
@@ -236,6 +250,9 @@ export interface AiBudget {
   hard_stop: boolean;
   spent_usd: string;
   remaining_usd: string;
+  /** optional limit for one day; null = no daily limit */
+  daily_limit_usd?: string | null;
+  spent_today_usd?: string;
 }
 export interface AiConfig {
   tasks: { key: string; label: string }[];
@@ -269,6 +286,12 @@ export interface AiUsage {
   by_feature: { feature: string; calls: number; tokens_in: number; tokens_out: number; cost_usd: string; errors: number }[];
   by_day: { day: string; calls: number; cost_usd: string }[];
   by_user: { user_id: number; calls: number; tokens: number; cost_usd: string }[];
+  /** per gateway task route (chat, fast, reasoning, embeddings, ...) */
+  by_task?: { task: string; calls: number; cost_usd: string; errors: number }[];
+  /** per product area (rashid, cv_tailor, cover_letters, interviews, job_summary, admin_agent, other) */
+  by_area?: { area: string; calls: number; cost_usd: string; errors: number }[];
+  /** admin-agent work, by staff member (never counted against customer credits) */
+  by_staff?: { staff_id: number; calls: number; cost_usd: string }[];
   status: {
     feature: string;
     enabled: boolean | null;
@@ -381,6 +404,19 @@ export interface ApplyLinkPolicy {
   resolver_threshold: number;
   require_fresh_check_hours: number;
   last_reverify: { summary: Record<string, number>; at: string } | null;
+  /** One metric row per re-verification run, newest first. */
+  reverify_runs?: ReverifyRun[];
+}
+
+export interface ReverifyRun {
+  started_at?: string;
+  checked: number;
+  ok: number;
+  failed_once: number;
+  demoted: number;
+  errors: number;
+  duration_seconds?: number;
+  stopped_by?: "done" | "batch_end" | "time_budget";
 }
 export const getApplyLinkPolicy = () => apiRequest<ApplyLinkPolicy>(`${A}/apply-link-policy/`);
 export const updateApplyLinkPolicy = (
@@ -400,3 +436,18 @@ export interface DirectApplyMetrics {
   by_source: { source: string; visible: number; verified: number; percent: number }[];
 }
 export const getDirectApplyMetrics = () => apiRequest<DirectApplyMetrics>(`${A}/direct-apply/metrics/`);
+// ── integrations registry (read-only) ────────────────────────────────────
+export interface IntegrationRow {
+  key: string;
+  category: string;
+  name: string;
+  configured: boolean;
+  missing_env: string[];
+  optional_env_missing: string[];
+  last_success_at: string | null;
+  last_error_at: string | null;
+  status: "green" | "amber" | "red" | "grey";
+  note: string;
+}
+export const getIntegrations = () =>
+  apiRequest<{ summary: Record<string, number>; results: IntegrationRow[] }>(`${A}/integrations/`);

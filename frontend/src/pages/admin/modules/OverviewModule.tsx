@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useAdminStats } from "@/hooks/use-admin-stats";
 import { useTheme } from "@/hooks/use-theme";
+import { HomeTilesGrid } from "./HomeTiles";
 import { formatDistanceToNow } from "date-fns";
 import { ar as arLocale } from "date-fns/locale";
 
@@ -179,5 +180,10 @@ export function OverviewView({ stats, charts, statsLoading, statsError, reloadSt
 
 export default function OverviewModule() {
   const { stats, charts, isLoading, error, reload } = useAdminStats();
-  return <OverviewView stats={stats} charts={charts} statsLoading={isLoading} statsError={error} reloadStats={reload} />;
+  return (
+    <>
+      <HomeTilesGrid />
+      <OverviewView stats={stats} charts={charts} statsLoading={isLoading} statsError={error} reloadStats={reload} />
+    </>
+  );
 }

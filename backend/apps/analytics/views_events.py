@@ -54,6 +54,15 @@ class EventIngestView(APIView):
                 return Response({"success": False, "message": str(exc)}, status=400)
             validated.append((item["name"], spec, props))
 
+        # The request already counted as one hit; the other events count too, so a batch cannot get around the limit.
+        from apps.core.throttle_cost import charge_extra
+
+        wait = charge_extra(request, self, len(validated) - 1)
+        if wait is not None:
+            resp = Response({"success": False, "message": "Too many events. Try again later."}, status=429)
+            resp["Retry-After"] = str(int(wait) + 1)
+            return resp
+
         accepted = dropped = 0
         consent_cache = {}
         for name, spec, props in validated:
@@ -69,7 +78,7 @@ class EventIngestView(APIView):
                 user=request.user,
                 target_type=spec.category if target_id else "",
                 target_id=target_id,
-                data=props,
+                data={**props, "origin": "client"},  # lets dashboards tell browser events from server ones
                 request=request,
             )
             accepted += 1

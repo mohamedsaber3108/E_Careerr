@@ -63,7 +63,7 @@ class SystemHealthSummaryView(APIView):
     permission_classes = [rbac.HasAdminPermission("system.health")]
 
     def get(self, request):
-        from apps.monitoring import health_extra
+        from apps.monitoring import csp_reports, health_extra, heartbeat
 
         checks = _live_checks(request) + health_extra.all_checks()
         synthetic = _synthetic()
@@ -77,6 +77,8 @@ class SystemHealthSummaryView(APIView):
             "checks": checks,
             "synthetic": synthetic,
             "alerts": alerts,
+            "beat": heartbeat.beat_status(),
+            "csp_reports": csp_reports.summary(),
             "error_tracking": {"dsn_configured": bool(os.getenv("SENTRY_DSN", "").strip())},
             "security_summary_enabled": bool(getattr(settings, "MONITORING_SECURITY_SUMMARY_ENABLED", False)),
         })

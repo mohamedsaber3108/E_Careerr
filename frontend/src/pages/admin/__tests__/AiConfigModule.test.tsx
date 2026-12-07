@@ -106,6 +106,50 @@ describe("AiConfigModule", () => {
     expect(mocks.createAiCredential.mock.calls[1][0].provider).toBe("openai_compat");
   });
 
+  it("testing a saved key shows provider, model, latency and result, and never a key", async () => {
+    mocks.testAiCredential.mockResolvedValue({ ok: true, latency_ms: 87, model: "m1", provider: "openai_compat", error: "" });
+    wrap();
+    await screen.findByText("…wxyz");
+    fireEvent.change(screen.getByLabelText("Main test model"), { target: { value: "m1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    const status = await screen.findByText(/Connection works/);
+    expect(status).toHaveTextContent("openai_compat · m1 · 87 ms");
+    expect(mocks.testAiCredential).toHaveBeenCalledWith({ credential_id: 1, model_id: "m1" });
+    expect(document.body.innerHTML).not.toMatch(/sk-/);
+  });
+
+  it("a saved new key is cleared from the form and never shown", async () => {
+    mocks.createAiCredential.mockResolvedValue({ id: 2 });
+    wrap();
+    await screen.findByText("…wxyz");
+    fireEvent.click(screen.getByRole("button", { name: "Add a provider", exact: false } as any));
+    fireEvent.change(await screen.findByLabelText("Label"), { target: { value: "Backup" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-typed-secret-987654" } });
+    fireEvent.change(screen.getByLabelText("Model for the test"), { target: { value: "m1" } });
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "new vendor" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test and save" }));
+    await waitFor(() => expect(mocks.createAiCredential).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByLabelText("API key")).toBeNull());  // form closed after save
+    expect(document.body.innerHTML).not.toMatch(/sk-typed-secret/);
+  });
+
+  it("shows and saves an optional daily budget limit", async () => {
+    mocks.getAiConfig.mockResolvedValue(cfg({ budgets: [
+      { id: 4, scope: "global", feature_key: "", monthly_limit_usd: "100.00", hard_stop: true, spent_usd: "3",
+        remaining_usd: "97", daily_limit_usd: "5.00", spent_today_usd: "1.20" },
+    ] }));
+    mocks.saveAiBudget.mockResolvedValue({});
+    wrap();
+    expect(await screen.findByTestId("budget-daily-4")).toHaveTextContent("daily $5.00 (today $1.20)");
+    fireEvent.change(screen.getByLabelText("monthly limit"), { target: { value: "200" } });
+    fireEvent.change(screen.getByLabelText("daily limit"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "raise cap" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocks.saveAiBudget).toHaveBeenCalledWith(expect.objectContaining({
+      scope: "global", monthly_limit_usd: "200", daily_limit_usd: "8", reason: "raise cap" })));
+  });
+
   it("turning the gateway on needs a reason", async () => {
     mocks.setAiEnabled.mockResolvedValue({ enabled: true });
     wrap();
@@ -136,6 +180,42 @@ describe("AiConfigModule", () => {
     expect(box).toHaveTextContent("Provider answered 401");
     expect(box).toHaveTextContent("not testable here");
     expect(document.body.innerHTML).not.toMatch(/sk-/);
+  });
+
+  it("shows cost and calls per product area and per task route for 1, 7 and 30 days", async () => {
+    mocks.getAiUsage.mockImplementation(async (days: number) => ({
+      days, month_spend_usd: "1", by_feature: [], by_day: [], by_user: [], status: [],
+      by_area: [
+        { area: "rashid", calls: days * 2, cost_usd: "0.15", errors: 0 },
+        { area: "cover_letters", calls: 1, cost_usd: "0.03", errors: 1 },
+        { area: "admin_agent", calls: 1, cost_usd: "0.04", errors: 0 },
+      ],
+      by_task: [{ task: "chat", calls: 3, cost_usd: "0.18", errors: 1 }],
+      by_staff: [{ staff_id: 9, calls: 1, cost_usd: "0.04" }],
+    }));
+    wrap();
+    const area = await screen.findByTestId("usage-by-area");
+    await waitFor(() => expect(area).toHaveTextContent("Rashid14$0.1500"));
+    expect(area).toHaveTextContent("Cover letters");
+    expect(area).toHaveTextContent("Admin agent");
+    expect(screen.getByTestId("usage-by-task")).toHaveTextContent("Chat3$0.1800");
+    expect(screen.getByTestId("ai-usage-breakdown")).toHaveTextContent("#9 1 · $0.0400");
+    fireEvent.click(screen.getByRole("button", { name: "30 days" }));
+    await waitFor(() => expect(screen.getByTestId("usage-by-area")).toHaveTextContent("Rashid60"));
+    fireEvent.click(screen.getByRole("button", { name: "1 day" }));
+    await waitFor(() => expect(screen.getByTestId("usage-by-area")).toHaveTextContent("Rashid2$"));
+    expect(mocks.getAiUsage).toHaveBeenCalledWith(1);
+    expect(mocks.getAiUsage).toHaveBeenCalledWith(7);
+    expect(mocks.getAiUsage).toHaveBeenCalledWith(30);
+  });
+
+  it("shows the usage areas in Arabic", async () => {
+    mocks.lang = "ar";
+    mocks.getAiUsage.mockResolvedValue({ days: 7, month_spend_usd: "0", by_feature: [], by_day: [], by_user: [], status: [],
+      by_area: [{ area: "cv_tailor", calls: 2, cost_usd: "0.2", errors: 0 }], by_task: [] });
+    wrap();
+    expect(await screen.findByText("تحسين السيرة الذاتية")).toBeInTheDocument();
+    expect(screen.getByText("الاستخدام والتكلفة")).toBeInTheDocument();
   });
 
   it("shows permission denied for a 403", async () => {

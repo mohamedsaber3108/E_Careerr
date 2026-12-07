@@ -18,6 +18,11 @@ SCHEDULES = [
     ("scrape-all-sources", "apps.scraper.tasks.scrape_all_sources", {"minute": "0", "hour": "*/6"}),
     ("verify-apply-urls", "apps.scraper.tasks.verify_apply_urls", {"minute": "0", "hour": "2"}),
     ("expire-old-jobs", "apps.scraper.tasks.expire_old_jobs", {"minute": "0", "hour": "3"}),
+    # No-op unless the switch scraper_control_center is on: per-source schedules (cron or "every 30m")
+    ("dispatch-due-sources", "apps.scraper.tasks.dispatch_due_sources", {"minute": "*/5", "hour": "*"}),
+    ("discover-source-proposals", "apps.scraper.tasks.discover_source_proposals", {"minute": "0", "hour": "5", "day_of_week": "1"}),
+    # No-op unless the switch job_quality_sweep is on
+    ("sweep-stale-jobs", "apps.scraper.tasks.sweep_stale_jobs", {"minute": "30", "hour": "3"}),
 ]
 
 
@@ -40,7 +45,7 @@ class Command(BaseCommand):
         for name, task, cron in SCHEDULES:
             schedule, _ = CrontabSchedule.objects.get_or_create(
                 minute=cron["minute"], hour=cron["hour"],
-                day_of_week="*", day_of_month="*", month_of_year="*",
+                day_of_week=cron.get("day_of_week", "*"), day_of_month="*", month_of_year="*",
             )
             obj, is_new = PeriodicTask.objects.get_or_create(
                 name=name,

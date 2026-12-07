@@ -13,6 +13,7 @@ from django.db.models import QuerySet
 from django.conf import settings
 
 from apps.jobs.models import Job
+from apps.jobs.visibility import public_visible_jobs
 from apps.career.models import CareerUserSkill, CareerLearning, TalentScore
 from apps.core.models import GitHubConnection
 
@@ -102,13 +103,13 @@ class RecommendationEngine:
         """Build job and skill ID mappings."""
         # Get all visible jobs (quality_state-based - status is stale/
         # write-once-rejected and excludes most real scraped jobs, see
-        # Job.objects.visible()).
+        # public_visible_jobs()).
         # NOTE: .values_list() returns plain tuples, not model instances -
         # a pre-existing bug here accessed `job.uuid` as if iterating model
         # objects, which would AttributeError on every real call. Fixed as
         # part of the same pass that corrected the status/quality_state
         # filter (both bugs were found while adding regression tests).
-        jobs = Job.objects.visible().values_list('id', 'uuid')
+        jobs = public_visible_jobs().values_list('id', 'uuid')
         self._job_mapping = {str(job_uuid): idx for idx, (job_id, job_uuid) in enumerate(jobs)}
         
         # Get all skills
@@ -125,7 +126,7 @@ class RecommendationEngine:
             return None
         
         # Get all visible jobs (quality_state-based, see _build_mappings note above)
-        jobs = Job.objects.visible()
+        jobs = public_visible_jobs()
         
         n_jobs = len(jobs)
         n_skills = len(self.skill_mapping)
@@ -235,7 +236,7 @@ class RecommendationEngine:
             return {'error': 'Scipy not installed'}
         
         if jobs is None:
-            jobs = Job.objects.visible()
+            jobs = public_visible_jobs()
         
         # Build mappings if not already built
         if self._job_mapping is None:
@@ -514,8 +515,8 @@ class RecommendationEngine:
             return []
 
         # Get visible jobs with related data (quality_state-based - status is
-        # stale for most real scraped jobs, see Job.objects.visible())
-        jobs = Job.objects.visible().select_related('company').prefetch_related('skills')[:500]
+        # stale for most real scraped jobs, see public_visible_jobs())
+        jobs = public_visible_jobs().select_related('company').prefetch_related('skills')[:500]
 
         from apps.search import reco_signals
         behaviour = reco_signals.BehaviourProfile.load(self.user)
