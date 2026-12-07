@@ -25,10 +25,15 @@ from django.utils.translation import gettext_lazy as _
 from apps.analytics import dashboards, dictionary, segments, winback
 from apps.analytics.models import Segment, WinbackDraft
 from apps.core import approvals
+from apps.core.admin_gates import gated, table_probe
 from apps.core.admin_upgrade import _role_ok, register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record_strict
 from apps.core.flags import is_enabled
 from apps.core.models import ApprovalRequest
+
+# Gate (spec 01 req 1.2). Old registry: flag analytics_console (seeded OFF), probe = the dictionary endpoint.
+register_admin_view, register_page = gated(register_admin_view, register_page, flag="analytics_console",
+                                           probe=table_probe("analytics.Segment", "analytics.WinbackDraft"))
 
 
 def _ar() -> bool:

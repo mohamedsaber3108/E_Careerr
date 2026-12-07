@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.core.admin_gates import gate_page, module_visible  # noqa: F401  (re-export)
 from apps.core.admin_upgrade import _role_ok, register_admin_view
 
 logger = logging.getLogger(__name__)
@@ -35,51 +36,7 @@ def _url(name: str, *args) -> str | None:
         return None
 
 
-# ── 1.2 page gate ────────────────────────────────────────────────────────────
-def module_visible(request, *, flag: str | None = None, code: str | None = None, probe=None) -> tuple[bool, str]:
-    """(True, "") when the page may show: its flag is on, the user holds the code and the health probe passes.
-
-    Otherwise (False, reason) with reason flag_off, no_permission or unhealthy. A probe is a callable returning a
-    truthy value; one that raises counts as failed.
-    """
-    if flag:
-        from apps.core.flags import is_enabled
-
-        if not is_enabled(flag, user=request.user):
-            return False, "flag_off"
-    if code and not _role_ok(request, code):
-        return False, "no_permission"
-    if probe is not None:
-        try:
-            if not probe():
-                return False, "unhealthy"
-        except Exception:
-            logger.warning("admin page probe failed", exc_info=True)
-            return False, "unhealthy"
-    return True, ""
-
-
-def gate_page(*, flag: str | None = None, code: str | None = None, probe=None):
-    """Decorator for an admin view: 404 when the flag is off, 403 without the code, 503 page when the probe fails."""
-
-    def deco(view):
-        @functools.wraps(view)
-        def inner(request, *args, **kwargs):
-            ok, reason = module_visible(request, flag=flag, code=code, probe=probe)
-            if ok:
-                return view(request, *args, **kwargs)
-            if reason == "flag_off":
-                raise Http404
-            if reason == "no_permission":
-                raise PermissionDenied
-            from django.contrib import admin
-
-            return render(request, "admin/core/shell_unavailable.html",
-                          {**admin.site.each_context(request), "title": _("Page unavailable")}, status=503)
-
-        return inner
-
-    return deco
+# ── 1.2 page gate: lives in apps/core/admin_gates.py, re-exported here ─────────────────
 
 
 # ── Header data ──────────────────────────────────────────────────────────────

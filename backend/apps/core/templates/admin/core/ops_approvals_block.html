@@ -40,7 +40,32 @@
                 {% for item in row.affected %}<code class="me-2">{{ item }}</code>{% endfor %}</p>
         {% endif %}
         {% if row.preview %}
-            <pre class="mt-2 text-xs whitespace-pre-wrap bg-base-50 dark:bg-base-800 rounded-default p-3">{{ row.preview }}</pre>
+            <div class="mt-2 text-sm bg-base-50 dark:bg-base-800 rounded-default p-3">
+                {% if row.preview.kind == "unavailable" %}
+                    <p class="text-base-500">{% translate "The draft could not be loaded." %}</p>
+                {% else %}
+                    {% if row.preview.title %}<p class="font-semibold">{{ row.preview.title }}</p>{% endif %}
+                    {% if row.preview.fields %}
+                    <dl class="grid grid-cols-1 gap-y-2">
+                        {% for label, text in row.preview.fields %}
+                        <div><dt class="font-semibold">{{ label }}</dt><dd class="whitespace-pre-wrap">{{ text }}</dd></div>
+                        {% endfor %}
+                    </dl>
+                    {% endif %}
+                    {% if row.preview.kind == "text" %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
+                        <div><p class="font-semibold">{% translate "Now" %}</p><p class="whitespace-pre-wrap">{{ row.preview.before|default:"-" }}</p></div>
+                        <div><p class="font-semibold">{% translate "AI draft" %}</p><p class="whitespace-pre-wrap">{{ row.preview.after|default:"-" }}</p></div>
+                    </div>
+                    {% endif %}
+                    {% if row.preview.pairs %}
+                    <table class="w-full text-start mt-1">
+                        <thead><tr><th class="text-start">{% translate "Now" %}</th><th class="text-start">{% translate "AI draft" %}</th></tr></thead>
+                        <tbody>{% for before, after in row.preview.pairs %}<tr><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody>
+                    </table>
+                    {% endif %}
+                {% endif %}
+            </div>
         {% endif %}
         {% if row.can_decide %}
             <form method="post" class="flex flex-wrap items-end gap-3 mt-4">

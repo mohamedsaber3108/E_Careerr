@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core import approvals
+from apps.core.admin_gates import gated, table_probe
 from apps.core.admin_upgrade import register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record_strict
 from apps.core.models import FeatureFlag
@@ -302,6 +303,9 @@ def _grants_post(request):
     return back
 
 
+# Gate (spec 01 req 1.2): the old "pricing" module had no flag; probe = the catalogue tables answer.
+register_admin_view, register_page = gated(register_admin_view, register_page,
+                                           probe=table_probe("payments.Feature", "payments.Plan", "payments.Grant"))
 register_admin_view("pricing-matrix/", matrix_view, name="pricing_matrix", permission=PERM)
 register_admin_view("pricing-grants/", grants_view, name="pricing_grants", permission=PERM)
 register_page("payments", title_en="Plans and features", title_ar="الخطط والمزايا", icon="grid_view",

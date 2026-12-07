@@ -504,15 +504,28 @@ def _export_form_attrs(original) -> dict:
 EXTRA_VIEWS: list[tuple[str, Any, str, str]] = []
 
 
-def register_admin_view(route: str, view, *, name: str, permission: str):
+# Optional gate per view name (apps/core/admin_gates.py): {"flag", "flag_default", "probe"}.
+VIEW_GATES: dict[str, dict] = {}
+
+
+def register_admin_view(route: str, view, *, name: str, permission: str, flag: str | None = None,
+                        flag_default: bool = True, probe=None):
+    """`flag` / `flag_default` / `probe` are optional: 404 when the flag is off, 503 when the probe fails."""
     if not any(n == name for _r, _v, n, _p in EXTRA_VIEWS):
         EXTRA_VIEWS.append((route, view, name, permission))
+        if flag or probe:
+            VIEW_GATES[name] = {"flag": flag, "flag_default": flag_default, "probe": probe}
 
 
-def _guarded(view, permission):
+def _guarded(view, permission, gate=None):
     from functools import wraps
 
     from django.core.exceptions import PermissionDenied
+
+    if gate:
+        from apps.core.admin_gates import gate_page
+
+        view = gate_page(**gate)(view)
 
     @wraps(view)
     def inner(request, *args, **kwargs):
@@ -531,7 +544,7 @@ def _patch_site_urls(site):
     def get_urls():
         from django.urls import path
 
-        extra = [path(route, site.admin_view(_guarded(view, perm)), name=name)
+        extra = [path(route, site.admin_view(_guarded(view, perm, VIEW_GATES.get(name))), name=name)
                  for route, view, name, perm in EXTRA_VIEWS]
         return extra + original_get_urls()
 
@@ -575,11 +588,14 @@ def model_label(model) -> str:
 EXTRA_PAGES: dict[str, list[dict]] = {key: [] for key, *_ in AREAS}
 
 
-def register_page(area: str, *, title_en: str, title_ar: str, icon: str, url_name: str, permission: str):
+def register_page(area: str, *, title_en: str, title_ar: str, icon: str, url_name: str, permission: str,
+                  flag: str | None = None, flag_default: bool = True, probe=None):
+    """`flag` / `flag_default` / `probe` are optional: the sidebar hides the page when the flag is off or the probe fails."""
     EXTRA_PAGES.setdefault(area, [])
     if not any(p["url_name"] == url_name for p in EXTRA_PAGES[area]):
         EXTRA_PAGES[area].append({"title_en": title_en, "title_ar": title_ar, "icon": icon,
-                                  "url_name": url_name, "permission": permission})
+                                  "url_name": url_name, "permission": permission,
+                                  "flag": flag, "flag_default": flag_default, "probe": probe})
 
 
 def sidebar_navigation(request) -> list[dict]:
@@ -602,7 +618,10 @@ def sidebar_navigation(request) -> list[dict]:
     for key, en, ar, icon in AREAS:
         items = []
         for page in EXTRA_PAGES.get(key, []):
-            if not _role_ok(request, page["permission"]):
+            from apps.core.admin_gates import module_visible
+
+            if not module_visible(request, flag=page.get("flag"), flag_default=page.get("flag_default", True),
+                                  code=page["permission"], probe=page.get("probe"))[0]:
                 continue
             try:
                 link = reverse(page["url_name"])
