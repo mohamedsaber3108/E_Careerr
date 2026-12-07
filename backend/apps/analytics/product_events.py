@@ -78,6 +78,10 @@ def cv_tailored(user, job, request=None) -> None:
     _emit(T.CV_TAILORED, "ai", user, "job", job.pk, {"source": "server"}, request)
 
 
+def job_dismissed(user, job, surface, request=None) -> None:
+    _emit(T.JOB_DISMISSED, "job", user, "job", job.pk, {"surface": str(surface)[:30]}, request)
+
+
 def upgrade_prompt_shown(user, feature, reason, request=None) -> None:
     _emit(T.UPGRADE_PROMPT_SHOWN, "user", user, "feature", feature, {"reason": str(reason or "")[:30]}, request)
 

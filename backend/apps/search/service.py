@@ -93,7 +93,10 @@ class SearchService:
     def _only_visible(response: SearchResponse) -> SearchResponse:
         """Drop hits the public job list would not show (hidden, expired, rejected, or removed since the index
         was written) and lower `total` by the same number, so the count matches the rows. The index is a copy:
-        the database decides. Totals beyond the current page stay the engine's estimate."""
+        the database decides. Totals beyond the current page stay the engine's estimate.
+
+        shortcut: filtering happens after the page is cut, so a page can hold fewer than per_page rows; move
+        visibility into the index (an is_visible field plus a full reindex) when that shows up in practice."""
         from apps.jobs.visibility import visible_ids
 
         shown = visible_ids(h.id for h in response.hits)

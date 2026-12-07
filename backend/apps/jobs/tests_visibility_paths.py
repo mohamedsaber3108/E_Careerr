@@ -55,6 +55,25 @@ def test_matching_helpers_skip_hidden_jobs(jobs):
     assert not {"T rejected", "T expired", "T stale"} & set(titles)
 
 
+def test_visible_ids_accepts_numeric_and_uuid_ids_and_drops_hidden_or_malformed(jobs):
+    from apps.jobs.visibility import visible_ids
+
+    ok, rej = jobs["ok"], jobs["rejected"]
+    got = visible_ids([ok.id, str(rej.id), str(ok.uuid).upper(), str(rej.uuid), "not-a-uuid", "", None,
+                       "9" * 40, "\u0663"])
+    assert got == {str(ok.id), str(ok.uuid).upper()}
+
+
+def test_search_service_keeps_visible_hits_whatever_the_index_id_type(jobs):
+    from apps.search.plugins.base import SearchResponse, SearchResult
+    from apps.search.service import SearchService
+
+    for make_id in (lambda j: str(j.id), lambda j: str(j.uuid)):
+        hits = [SearchResult(id=make_id(j), score=1.0, data={"slug": s}) for s, j in jobs.items()]
+        out = SearchService._only_visible(SearchResponse(hits=hits, total=len(hits), page=1, per_page=20))
+        assert [h.data["slug"] for h in out.hits] == ["ok"] and out.total == 1
+
+
 def test_recommendation_mappings_skip_hidden_jobs(jobs):
     from apps.search.recommendation_engine import RecommendationEngine
 
