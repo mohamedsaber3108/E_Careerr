@@ -38,6 +38,15 @@
     </style>
 {% endblock %}
 
+{# Saved theme (01-1.1g): in the head so list and form pages, which replace the footer block, get it too. #}
+{% block extrahead %}
+    {{ block.super }}
+    {% if has_permission %}
+        {% url 'admin:usam_ui_theme' as usam_theme_url %}
+        <script src="{% static 'admin_brand/theme.js' %}" defer data-url="{{ usam_theme_url }}" data-csrf="{{ csrf_token }}"></script>
+    {% endif %}
+{% endblock %}
+
 {% block nav-global-side %}
     {{ block.super }}
     {% if has_permission %}
@@ -80,8 +89,6 @@
                 <button type="submit">{% translate 'Send' %}</button>
             </form>
         </aside>
-        {% url 'admin:usam_ui_theme' as usam_theme_url %}
-        <script src="{% static 'admin_brand/theme.js' %}" defer data-url="{{ usam_theme_url }}" data-csrf="{{ csrf_token }}"></script>
         <script src="{% static 'admin_brand/shell.js' %}" defer
                 data-summary="{{ usam_summary_url }}" data-copilot="{{ usam_copilot_url }}"
                 data-csrf="{{ csrf_token }}" data-module="{{ opts.app_label|default:'' }}"

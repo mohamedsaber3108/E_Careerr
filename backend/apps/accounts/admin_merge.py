@@ -63,7 +63,7 @@ def check_pair(source, target) -> None:
     if source.pk == target.pk:
         raise MergeRefused("An account cannot be merged into itself.")
     for u in (source, target):
-        if u.is_staff or u.is_superuser or rbac.user_roles(u):
+        if rbac.user_roles(u):  # any admin role; rbac counts role=admin and superusers
             raise MergeRefused(f"{u.email}: staff accounts cannot be merged.")
     if not target.is_active:
         raise MergeRefused("The surviving account must be active.")
