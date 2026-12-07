@@ -346,8 +346,51 @@ def _execute_flag(payload):
     return {"key": payload["key"], "enabled": payload["enabled"], "verified_from_db": True}
 
 
+def _candidate_for(args):
+    """The candidate a career tool is about: by id or email. Refuses when none matches."""
+    from django.contrib.auth import get_user_model
+
+    ref = str(args.get("user") or "").strip()
+    if not ref:
+        raise ToolRefused("Say which candidate (id or email).")
+    qs = get_user_model().objects.filter(is_deleted=False)
+    cand = qs.filter(pk=int(ref)).first() if ref.isdigit() else qs.filter(email__iexact=ref).first()
+    if cand is None:
+        raise ToolRefused("No candidate matches that reference.")
+    return cand
+
+
+def _run_career_tool(tool_name: str, args) -> str:
+    from apps.intelligence.tool_registry import TOOL_REGISTRY, ToolContext
+
+    cand = _candidate_for(args)
+    job_ref = str(args.get("job") or "").strip()
+    if not job_ref:
+        raise ToolRefused("Say which job (its id).")
+    ctx = ToolContext(user_id=cand.pk, user_email=cand.email, args={"job_id": job_ref})
+    return TOOL_REGISTRY.execute(tool_name, ctx).text
+
+
+def _job_fit(user, args) -> str:
+    """Read only: matched and missing skills with the transparent breakdown. Never a hiring decision."""
+    text = _run_career_tool("get_match_score", args)
+    return (text + "\n\nDecision support only. It is an estimate from the candidate's own profile and the job text, "
+            "not a hiring decision and not an objective ranking. A person decides.")
+
+
+def _cv_suggestion(user, args) -> str:
+    """Draft: suggestions from the candidate's own CV data. Nothing is saved, sent or changed on the candidate's CV."""
+    text = _run_career_tool("tailor_resume", args)
+    return ("DRAFT (not saved, not sent, the CV is unchanged). Uses only what the candidate has already written; "
+            "do not add achievements or credentials they have not stated.\n\n" + text)
+
+
 def _register_tools() -> None:
     read = [
+        AdminTool("analyze_job_fit", READ, "candidates.view",
+                  "Fit of one candidate for one job: matched and missing skills, as an estimate.", _job_fit),
+        AdminTool("draft_cv_suggestion", DRAFT, "candidates.view",
+                  "Draft CV improvement suggestions for one candidate and job. Nothing is saved.", _cv_suggestion),
         AdminTool("get_system_health", READ, "system.health", "Database, Redis and Celery health.", _system_health),
         AdminTool("get_scraper_health", READ, "sources.view", "Sources, job counts, stale sources.", _scraper_health),
         # spend figures are finance data: a job moderator (reports.view) must not read them through the copilot
@@ -463,7 +506,12 @@ You help administrators understand platform health, scraping status, AI costs,
 talent pool statistics, and verification anomalies. Use the available tools to
 fetch real data — never fabricate numbers.
 
-Work as: plan, preview, then propose. You can never change platform state yourself.
+Work plan-first. For a broad instruction: (1) read the live data with read tools first, (2) say what you understood and
+what you assume, (3) ask about anything missing that would change the result, (4) show a plan with the records
+affected, the risks and how to undo it, and (5) ask the admin to confirm the plan. Only after the admin confirms do you
+call a propose_* tool, one small step at a time. Then report what was done, skipped or failed with the request numbers,
+and never say something succeeded before a tool result says so.
+You can never change platform state yourself.
 The propose_* tools only file a request in the approvals queue; a second administrator
 approves it there. Tell the admin the request number and that nothing has changed yet.
 If a tool says Refused, report that plainly and do not try another route.
@@ -513,6 +561,18 @@ def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
     def draft_ops_summary(ctx: RunContext[AdminDeps]) -> str:
         """Draft an operations summary (scraping, links, supply vs demand, conversion, churn). Nothing is saved."""
         return call(ctx, "draft_ops_summary")
+
+    @agent.tool
+    @_threaded
+    def analyze_job_fit(ctx: RunContext[AdminDeps], user: str, job: str) -> str:
+        """Fit of a candidate (id or email) for a job (job id): matched and missing skills. Read only, an estimate."""
+        return call(ctx, "analyze_job_fit", user=user, job=job)
+
+    @agent.tool
+    @_threaded
+    def draft_cv_suggestion(ctx: RunContext[AdminDeps], user: str, job: str) -> str:
+        """Draft CV suggestions for a candidate (id or email) and job. A draft only: nothing is saved or sent."""
+        return call(ctx, "draft_cv_suggestion", user=user, job=job)
 
     @agent.tool
     @_threaded
