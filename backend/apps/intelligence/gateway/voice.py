@@ -16,13 +16,14 @@ support (still never in the database); the local temp file is always removed.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import tempfile
 import time
 import uuid
-from typing import Callable, Optional, Protocol
+from typing import AsyncIterator, Callable, Optional, Protocol
 
 import boto3
 from django.conf import settings
@@ -152,8 +153,86 @@ class AwsSpeechToText:
                     pass
 
 
+STREAM_SAMPLE_RATE = 16000  # real-time input: 16 kHz, 16-bit, mono, little-endian PCM (32000 bytes per second)
+STREAM_BYTES_PER_SECOND = STREAM_SAMPLE_RATE * 2
+
+
+class StreamingSpeechToTextProvider(Protocol):
+    def stream(self, chunks: AsyncIterator[bytes], language: str = "en") -> AsyncIterator[tuple[str, bool]]:
+        """Async generator of (text, is_final) from PCM chunks. Nothing is written to disk or object storage."""
+
+
+def _aws_streaming_sdk():
+    """The optional `amazon-transcribe` SDK (requirements/voice-realtime.txt), or None when not installed."""
+    try:
+        from amazon_transcribe.client import TranscribeStreamingClient
+    except ImportError:
+        return None
+    return TranscribeStreamingClient
+
+
+class AwsStreamingSpeechToText:
+    """Amazon Transcribe streaming over the same AWS access as the batch provider. Audio is held in memory only."""
+
+    def transcribe_language(self, language: str) -> str:
+        return LANGUAGE_CODES["en" if language == "en" else "ar"]
+
+    async def stream(self, chunks: AsyncIterator[bytes], language: str = "en") -> AsyncIterator[tuple[str, bool]]:
+        client_cls = _aws_streaming_sdk()
+        if client_cls is None:
+            raise VoiceProviderError("amazon-transcribe is not installed")
+        client = client_cls(region=getattr(settings, "AWS_REGION", "us-east-1"))
+        session = await client.start_stream_transcription(
+            language_code=self.transcribe_language(language), media_sample_rate_hz=STREAM_SAMPLE_RATE,
+            media_encoding="pcm")
+
+        async def feed():
+            try:
+                async for chunk in chunks:
+                    await session.input_stream.send_audio_event(audio_chunk=chunk)
+            finally:
+                await session.input_stream.end_stream()
+
+        feeder = asyncio.ensure_future(feed())
+        try:
+            async for event in session.output_stream:
+                for result in event.transcript.results:
+                    if result.alternatives:
+                        yield result.alternatives[0].transcript, not result.is_partial
+            await feeder
+        finally:
+            feeder.cancel()
+
+
 _STT: dict[str, Callable[[], SpeechToTextProvider]] = {}
 _TTS: dict[str, Callable[[], TextToSpeechProvider]] = {}
+_STT_STREAM: dict[str, Callable[[], StreamingSpeechToTextProvider]] = {}
+
+
+def register_stt_stream(name: str, factory: Callable[[], StreamingSpeechToTextProvider]) -> None:
+    _STT_STREAM[name] = factory
+
+
+def stream_available() -> bool:
+    """Real-time speech to text can run: the route's provider has a streaming implementation (the AWS default
+    needs the optional SDK installed)."""
+    try:
+        name = provider_name("voice_stt")
+    except Exception:
+        return False
+    if name == DEFAULT_PROVIDER:
+        return _aws_streaming_sdk() is not None
+    return name in _STT_STREAM
+
+
+def get_stream_provider() -> StreamingSpeechToTextProvider:
+    """Streaming provider the gateway config picks for `voice_stt`. Fails closed like get_registered."""
+    name = provider_name("voice_stt")
+    if name == DEFAULT_PROVIDER:
+        return AwsStreamingSpeechToText()
+    if name not in _STT_STREAM:
+        raise VoiceProviderError(f"No streaming voice_stt provider registered for '{name}'")
+    return _STT_STREAM[name]()
 
 
 def register_stt(name: str, factory: Callable[[], SpeechToTextProvider]) -> None:

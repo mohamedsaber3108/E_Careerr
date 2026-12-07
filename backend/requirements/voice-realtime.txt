@@ -1,0 +1,4 @@
+# Optional: real-time voice interviews (switch voice_realtime, docs/decisions/0005-voice-realtime.md).
+# Not part of base.txt. Without it the feature reports itself unavailable and interviews use the upload route
+# or text mode. Apache-2.0, Python 3.8+. Pulls in awscrt. Install: pip install -r requirements/voice-realtime.txt
+amazon-transcribe==0.6.2
