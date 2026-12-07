@@ -76,6 +76,8 @@ def test_create_triage_assign_link_incident_all_audited():
     outsider = User.objects.create_user(email="out@example.test", password=None, role="jobseeker")
     assert c.patch(f"{ISSUES}{iid}/", {"assignee_id": outsider.pk}, format="json").status_code == 400
     assert c.patch(f"{ISSUES}{iid}/", {"incident_id": 9999}, format="json").status_code == 400
+    for bad in ("abc", "1; x", [1], {"a": 1}, True, 1.5):  # not an int: 400, never a 500
+        assert c.patch(f"{ISSUES}{iid}/", {"incident_id": bad}, format="json").status_code == 400, bad
     assert set(AuditEvent.objects.filter(action__startswith="issue.").values_list("action", flat=True)) == {
         "issue.create", "issue.update"}
     assert c.get(f"{ISSUES}?status=triaged").json()["data"]["issues"][0]["id"] == iid
