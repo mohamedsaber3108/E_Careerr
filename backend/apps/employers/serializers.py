@@ -81,11 +81,25 @@ class JobPostingListSerializer(serializers.ModelSerializer):
     remote_type_display = serializers.CharField(source='get_remote_type_display', read_only=True)
     salary_display = serializers.SerializerMethodField()
     applications_count = serializers.SerializerMethodField()
-    
+    apply_method = serializers.SerializerMethodField()
+    apply_url_status = serializers.SerializerMethodField()
+
+    def get_apply_method(self, obj):
+        from .apply_method import method_of
+        return method_of(obj.apply_url)
+
+    def get_apply_url_status(self, obj):
+        """quick: nothing to check. external: pending until the background check ran, then verified or failed."""
+        if not (obj.apply_url or '').strip():
+            return 'not_needed'
+        if obj.apply_url_checked_at is None:
+            return 'pending'
+        return 'verified' if obj.apply_url_verified else 'failed'
+
     class Meta:
         model = JobPosting
         fields = [
-            'id', 'uuid', 'title', 'company_name', 'company_logo',
+            'id', 'uuid', 'title', 'company_name', 'company_logo', 'apply_method', 'apply_url_status',
             'location', 'employment_type', 'employment_type_display',
             'remote_type', 'remote_type_display', 'experience_level',
             'salary_min', 'salary_max', 'salary_currency', 'salary_display',
@@ -132,52 +146,54 @@ class JobPostingDetailSerializer(JobPostingListSerializer):
 
 
 class JobPostingWriteSerializer(serializers.ModelSerializer):
-    """Serializer for creating/updating job postings"""
+    """Serializer for creating/updating job postings.
+
+    `apply_method` is "quick" (apply on E-Career, no URL) or "external" (the employer's own page, checked later in the
+    background). If it is left out, a given URL means "external" and no URL means "quick".
+    """
+    apply_method = serializers.ChoiceField(choices=["quick", "external"], required=False)
+    apply_url = serializers.URLField(max_length=2000, required=False, allow_blank=True)
 
     class Meta:
         model = JobPosting
         fields = [
-            'title', 'description', 'requirements',
+            'id', 'uuid', 'title', 'description', 'requirements',
             'employment_type', 'experience_level', 'remote_type', 'location',
             'salary_min', 'salary_max', 'salary_currency',
-            'apply_url', 'custom_form_fields'
+            'apply_url', 'apply_method', 'custom_form_fields'
         ]
-    
-    def validate_apply_url(self, value):
-        """Validate apply URL is on company domain"""
-        from urllib.parse import urlparse
-        
-        from .permissions import acting_employer_profile
+        read_only_fields = ['id', 'uuid']
 
-        employer = acting_employer_profile(self.context['request'].user)
-        company_website = employer.company.website
-        
-        if not company_website:
-            raise serializers.ValidationError(
-                "Company website must be set before posting jobs"
-            )
-        
-        url_domain = urlparse(value).netloc.lower()
-        company_domain = urlparse(company_website).netloc.lower()
-        
-        # Remove www. prefix for comparison
-        url_domain = url_domain.replace('www.', '')
-        company_domain = company_domain.replace('www.', '')
-        
-        if company_domain not in url_domain:
-            raise serializers.ValidationError(
-                f"Apply URL must be on company domain ({company_domain})"
-            )
-        
-        return value
-    
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['apply_method'] = JobPostingListSerializer.get_apply_method(None, instance)
+        data['apply_url_status'] = JobPostingListSerializer.get_apply_url_status(None, instance)
+        return data
+
     def validate(self, data):
-        """Validate salary range"""
+        """Apply method rules, and the salary range."""
+        from .apply_method import EXTERNAL, QUICK, check_external_apply_url, message_for, method_of
+
         if data.get('salary_min') and data.get('salary_max'):
             if data['salary_min'] > data['salary_max']:
                 raise serializers.ValidationError({
                     'salary_min': 'Minimum salary cannot exceed maximum salary'
                 })
+
+        instance = self.instance
+        url = data.get('apply_url', instance.apply_url if instance else '')
+        method = data.get('apply_method') or (method_of(url) if ('apply_url' in data or instance is None) else method_of(instance.apply_url))
+        if method == QUICK:
+            data['apply_url'] = ''  # quick apply takes applications on E-Career: no external URL is kept
+        else:
+            from .permissions import acting_employer_profile
+
+            company = acting_employer_profile(self.context['request'].user).company
+            code = check_external_apply_url(url, company)
+            if code:
+                raise serializers.ValidationError({'apply_url': [message_for(code)]})
+            data['apply_url'] = url.strip()
+        data.pop('apply_method', None)
         return data
 
 
@@ -404,7 +420,8 @@ class EmployerRankingRequestSerializer(serializers.Serializer):
     candidate_ids = serializers.ListField(
         child=serializers.IntegerField(),
         required=False,
-        default=list
+        default=list,
+        max_length=100,  # one ranking request names at most 100 candidates
     )
     rank_all = serializers.BooleanField(
         default=False,

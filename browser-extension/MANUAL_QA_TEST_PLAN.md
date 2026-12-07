@@ -85,3 +85,11 @@
 | T7.2 | Look at the CV upload | A blue note says to attach the CV yourself; the file input is untouched |
 | T7.3 | Check captcha, password and consent boxes | Never touched; the form is never submitted |
 | T7.4 | Selectors for phone and LinkedIn come from fixtures; confirm them on a live form of each ATS |
+
+### T3b - Ashby application page (needs live QA)
+
+| Step | Action | Expected |
+|------|--------|----------|
+| T3b.1 | Open a real Ashby application: jobs.ashbyhq.com/<org>/<job-id>/application | Fields pre-fill; the script runs only on this URL form (not on the job overview page) |
+| T3b.2 | Submit it yourself | The green "application tracked" banner appears once the success message shows, on the same URL |
+| T3b.3 | Note the exact URL and success wording | Update `ats-confirm.js` (Ashby scope and `THANKS`) and `fixtures/confirm-ashby.html` if Ashby differs. The pattern and wording come from Ashby public documentation and have not been seen on a live posting |

@@ -11,6 +11,7 @@ from rest_framework import status
 from apps.core.flags import FeatureEnabled
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -191,11 +192,13 @@ def bulk_update_notifications(request):
             'success': True,
             'message': f'Updated {updated} notifications',
         })
+    except ValidationError:
+        raise  # bad input is a 400 with the field errors, not a 500
     except Exception as e:
-        logger.error("bulk_update_notifications_failed", error=str(e))
+        logger.exception("bulk_update_notifications_failed")
         return Response({
             'success': False,
-            'error': str(e),
+            'error': 'Could not update the notifications. Try again.',
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 

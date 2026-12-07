@@ -29,7 +29,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://jobs.ashbyhq.com/*/*/application*", "https://jobs.ashbyhq.com/*/application*"],
+      "matches": ["https://jobs.ashbyhq.com/*/*/application"],
       "js": ["content-ashby.js"],
       "run_at": "document_idle"
     },
@@ -66,7 +66,7 @@
     {
       "matches": [
         "https://boards.greenhouse.io/*", "https://job-boards.greenhouse.io/*", "https://jobs.lever.co/*",
-        "https://jobs.ashbyhq.com/*", "https://apply.workable.com/*", "https://jobs.smartrecruiters.com/*",
+        "https://jobs.ashbyhq.com/*/*/application", "https://apply.workable.com/*", "https://jobs.smartrecruiters.com/*",
         "https://*.teamtailor.com/*", "https://*.recruitee.com/*", "https://*.myworkdayjobs.com/*",
         "https://*.icims.com/*"
       ],

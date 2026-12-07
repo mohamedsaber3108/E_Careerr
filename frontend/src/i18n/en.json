@@ -280,7 +280,18 @@
     "bySource": "By source",
     "source": "Source",
     "visible": "Visible",
-    "verified": "Verified"
+    "verified": "Verified",
+    "runsTitle": "Recent re-verification runs",
+    "runWhen": "Started",
+    "runChecked": "Checked",
+    "runOk": "OK",
+    "runDemoted": "Apply removed",
+    "runErrors": "Errors",
+    "runDuration": "Duration",
+    "runStopped": "Ended because",
+    "stopped_done": "Nothing left due",
+    "stopped_batch_end": "Batch limit reached",
+    "stopped_time_budget": "Time budget used up"
   },
   "jobPage": {
     "fitTitle": "How well you fit",
@@ -1148,6 +1159,25 @@
       "bad_category": "Choose one of the categories.",
       "reason_required": "A reason is required.",
       "generic": "The change was refused."
+    }
+  },
+  "postingApply": {
+    "title": "How candidates apply",
+    "quickTitle": "Quick apply on E-Career",
+    "quickHelp": "Candidates apply here with their CV. No link to check.",
+    "externalTitle": "Your own application page",
+    "externalHelp": "Candidates open your page. We check the link first, and the job shows no Apply button until it passes.",
+    "urlLabel": "Application page URL *",
+    "urlHelp": "Must be on your company's own domain, or your company's page at a known applicant tracking system. Job boards are not accepted.",
+    "status_pending": "Checking the link. The job shows no Apply button until the check passes.",
+    "status_verified": "Link verified.",
+    "status_failed": "The link did not pass the check. Fix it or switch to quick apply.",
+    "errors": {
+      "apply_url_required": "Enter the application page URL, or choose quick apply on E-Career.",
+      "apply_url_invalid": "Enter a full web address that starts with https://",
+      "apply_url_aggregator": "Job boards such as LinkedIn, Indeed, Wuzzuf and Bayt cannot be the application page.",
+      "apply_url_not_company_domain": "The page must be on your company's own domain, or your company's page at a known applicant tracking system.",
+      "company_domain_missing": "Add your company website to your company profile before using your own application page."
     }
   }
 }

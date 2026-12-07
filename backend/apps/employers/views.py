@@ -509,7 +509,6 @@ class JobPostingViewSet(viewsets.ModelViewSet):
         return JobPostingDetailSerializer
     
     def perform_create(self, serializer):
-        from .domain_verification import verify_job_posting_url
         from apps.core.permissions import check_entitlement
 
         employer = acting_employer_profile(self.request.user)
@@ -526,11 +525,10 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                 company=employer.company
             )
 
-        # Run domain verification
-        verification_result = verify_job_posting_url(job_post)
-
-        # Store verification result in job posting metadata (if you have JSONField)
-        # For now, it's just logged
+        # External apply URL: checked in the background. Until it passes the job has no external Apply button.
+        if job_post.apply_url:
+            from .tasks import queue_apply_url_check
+            queue_apply_url_check(job_post)
 
         # Emit EMPLOYER_JOB_POSTED event
         try:
@@ -543,7 +541,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                 data={
                     "job_title": job_post.title,
                     "company": job_post.company.name,
-                    "url_verified": verification_result['is_valid']
+                    "apply_method": "external" if job_post.apply_url else "quick"
                 },
                 request=None,
             )
@@ -556,7 +554,16 @@ class JobPostingViewSet(viewsets.ModelViewSet):
         if instance.status not in ['draft', 'rejected']:
             from rest_framework.exceptions import ValidationError
             raise ValidationError('Can only edit draft or rejected jobs.')
-        serializer.save()
+        old_url = instance.apply_url
+        post = serializer.save()
+        if post.apply_url != old_url:
+            # A new URL starts unverified, whatever the old one was, and is checked again in the background.
+            post.apply_url_verified = False
+            post.apply_url_checked_at = None
+            post.save(update_fields=['apply_url_verified', 'apply_url_checked_at'])
+            if post.apply_url:
+                from .tasks import queue_apply_url_check
+                queue_apply_url_check(post)
     
     @action(detail=True, methods=['post'])
     def publish(self, request, pk=None):
@@ -576,12 +583,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        if not job_post.apply_url:
-            return Response(
-                {'error': 'Apply URL is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
+        # An empty apply_url is a quick-apply posting: applications arrive on E-Career.
         job_post.status = 'pending_review'
         job_post.save()
 

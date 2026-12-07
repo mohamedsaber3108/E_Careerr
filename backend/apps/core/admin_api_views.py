@@ -2291,6 +2291,10 @@ class AdminBroadcastNotificationView(APIView):
         })
 
 
+CSV_IMPORT_MAX_ROWS = 1000
+CSV_IMPORT_MAX_BYTES = 2 * 1024 * 1024
+
+
 class AdminCsvImportView(APIView):
     """Import jobs from a CSV file uploaded by admin."""
 
@@ -2299,6 +2303,7 @@ class AdminCsvImportView(APIView):
     def post(self, request):
         import csv
         import io
+        import itertools
 
         csv_file = request.FILES.get("file")
         if not csv_file:
@@ -2310,6 +2315,11 @@ class AdminCsvImportView(APIView):
         if not csv_file.name.endswith(".csv"):
             return Response(
                 {"detail": "File must be a .csv"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if csv_file.size > CSV_IMPORT_MAX_BYTES:
+            return Response(
+                {"detail": f"File is too large (limit {CSV_IMPORT_MAX_BYTES // 1024} KB)."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -2332,7 +2342,14 @@ class AdminCsvImportView(APIView):
             errors = []
             total = 0
 
-            for row_num, row in enumerate(reader, start=2):
+            # One upload creates at most CSV_IMPORT_MAX_ROWS jobs. Checked before anything is written.
+            rows = list(itertools.islice(reader, CSV_IMPORT_MAX_ROWS + 1))
+            if len(rows) > CSV_IMPORT_MAX_ROWS:
+                return Response(
+                    {"detail": f"Too many rows (limit {CSV_IMPORT_MAX_ROWS} per upload). Split the file."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            for row_num, row in enumerate(rows, start=2):
                 total += 1
                 title = (row.get("title") or "").strip()
                 if not title:
@@ -2364,18 +2381,25 @@ class AdminCsvImportView(APIView):
                 from apps.scraper.pipeline.normalizer import resolve_salary_currency
                 _resolved_currency, _raw_currency = resolve_salary_currency(row.get("currency"))
 
+                from apps.core.utils import make_unique_slug
+
                 job = Job.objects.create(
                     title=title,
+                    slug=make_unique_slug(Job, title),
                     company=company,
                     description=(row.get("description") or "").strip(),
                     location=(row.get("location") or "").strip(),
                     work_arrangement=(row.get("work_mode") or "").strip() or None,
-                    experience_level=(row.get("seniority") or "").strip() or None,
+                    experience_level=(row.get("seniority") or "").strip(),  # blank when the file has none; never invented
                     salary_min=salary_min,
                     salary_max=salary_max,
                     salary_currency=_resolved_currency,
                     salary_currency_raw=_raw_currency,
-                    apply_url=(row.get("apply_url") or "").strip(),
+                    # An imported link is never trusted: it is stored unverified (apply_url_verified stays False)
+                    # and checked by the verification engine before any Apply button shows.
+                    source_url=(row.get("apply_url") or "").strip(),
+                    direct_apply_url=(row.get("apply_url") or "").strip(),
+                    posted_at=timezone.localdate(),  # the import day, when the file says nothing else
                     source_type="employer_posted",
                     status="review",
                 )
@@ -2402,8 +2426,9 @@ class AdminCsvImportView(APIView):
                     "errors": errors,
                 },
             })
-        except Exception as e:
+        except Exception:
+            logging.getLogger(__name__).exception("csv_import_failed")
             return Response(
-                {"detail": f"CSV processing failed: {str(e)}"},
+                {"detail": "CSV processing failed. Check the file and try again."},
                 status=status.HTTP_400_BAD_REQUEST,
             )

@@ -404,6 +404,19 @@ export interface ApplyLinkPolicy {
   resolver_threshold: number;
   require_fresh_check_hours: number;
   last_reverify: { summary: Record<string, number>; at: string } | null;
+  /** One metric row per re-verification run, newest first. */
+  reverify_runs?: ReverifyRun[];
+}
+
+export interface ReverifyRun {
+  started_at?: string;
+  checked: number;
+  ok: number;
+  failed_once: number;
+  demoted: number;
+  errors: number;
+  duration_seconds?: number;
+  stopped_by?: "done" | "batch_end" | "time_budget";
 }
 export const getApplyLinkPolicy = () => apiRequest<ApplyLinkPolicy>(`${A}/apply-link-policy/`);
 export const updateApplyLinkPolicy = (
