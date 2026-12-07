@@ -8,7 +8,8 @@ import django.db.models.deletion
 """Core 0019: permission deny rules (model) and the switches that code reads but no row existed for.
 
 Each row is seeded in the state the code behaves as when the row is missing, so seeding changes no behaviour.
-OFF (read with default=False): the P01 switches, billing, add-on checkout and the incident center.
+OFF (read with default=False): the P01 switches, billing, add-on checkout, the incident center, the security console
+and scraper discovery. ON (default=True): recommendation_dismiss.
 ON (read with default=True, live today): companies_directory, cover_letters, resume_builder, ats_score,
 career_goals and bulk_job_moderation. get_or_create: an existing row, whatever its state, is never changed.
 rashid_job_view: no code reads that key, so no row is made for it.
@@ -34,6 +35,9 @@ FLAGS = [
     ("daily_picks", "Daily picks", "Daily job picks for candidates", "growth", False),
     ("issue_center", "Issue center", "Issue list and tracking in the admin", "admin", False),
     ("job_quality_sweep", "Job quality sweep", "Scheduled sweep that re-checks job quality states", "jobs", False),
+    ("security_console", "Security console", "Security summaries and scan results in the admin", "admin", False),
+    ("scraper_discovery", "Scraper discovery", "Scheduled discovery of new job sources (proposals only)", "ingestion", False),
+    ("recommendation_dismiss", "Recommendation dismiss", "Let a job seeker dismiss a recommended job", "growth", True),
     ("bulk_job_moderation", "Bulk job moderation", "Bulk approve and reject of jobs in the admin console", "admin", True),
     ("companies_directory", "Companies directory", "Public companies directory", "jobs", True),
     ("cover_letters", "Cover letters", "Cover letter generator and list", "career", True),

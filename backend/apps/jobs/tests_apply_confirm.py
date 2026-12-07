@@ -172,3 +172,18 @@ def test_two_clicks_on_one_job_show_one_pending_row():
     c = APIClient()
     c.force_authenticate(user)
     assert len(c.get(PENDING).json()["data"]) == 1
+
+
+def test_direct_apply_link_switch_off_refuses_confirm_and_pending():
+    from apps.core.models import FeatureFlag
+
+    user, job, click, c = _setup(email="switch@example.com")
+    FeatureFlag.objects.update_or_create(key="direct_apply_link", defaults={"label": "x", "is_enabled": False})
+    cache.clear()
+    assert c.post(URL, {"host": HOST, "click_id": click.pk}, format="json").status_code == 403
+    web = APIClient()
+    web.force_authenticate(user)
+    assert web.get("/api/v1/jobs/apply-clicks/pending/").status_code == 403
+    FeatureFlag.objects.update_or_create(key="direct_apply_link", defaults={"label": "x", "is_enabled": True})
+    cache.clear()
+    assert web.get("/api/v1/jobs/apply-clicks/pending/").status_code == 200

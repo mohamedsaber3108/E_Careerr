@@ -826,7 +826,7 @@ class ApplyClickPendingView(APIView):
     The answer goes to POST /jobs/<slug>/apply-followup/ {click_id, finished}.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("direct_apply_link")]  # P06 kill switch, seeded ON
 
     def get(self, request):
         from apps.jobs.apply_tracking import pending_clicks
@@ -862,7 +862,7 @@ class ApplyClickConfirmView(APIView):
         return [ExtensionTokenAuthentication()]
 
     def get_permissions(self):
-        return [IsAuthenticated()]
+        return [IsAuthenticated(), FeatureEnabled("direct_apply_link")()]
 
     def post(self, request):
         from apps.core.audit import record

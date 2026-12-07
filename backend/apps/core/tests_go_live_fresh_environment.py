@@ -39,7 +39,10 @@ SEED_ORDER = [
 # Code default per switch (what the code does when the row is missing). native_quick_apply is read with
 # default=True (live today); every other switch the new code reads defaults to False. Rows for the catalogue
 # features not listed here are read with FeatureEnabled(key), whose default is True.
-CODE_DEFAULT_OFF_EXTRA = {"entitlements_enforced", "promotions"}
+# daily_picks is read with default=False. featured_jobs, priority_support and urgent_badge are planned features
+# (seed_pricing_catalog seeds them OFF, nothing reads them yet), so OFF is their intended state.
+CODE_DEFAULT_OFF_EXTRA = {"entitlements_enforced", "promotions", "daily_picks", "featured_jobs", "priority_support",
+                          "urgent_badge"}
 
 
 def _code_default(key: str) -> bool:

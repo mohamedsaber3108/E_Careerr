@@ -289,7 +289,9 @@ def _invoice_data(inv) -> dict:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def invoice_list(request):
-    """The signed-in user's own invoices (receipt data). Nobody else's, ever."""
+    """The signed-in user's own invoices (receipt data). Nobody else's, ever.
+
+    No kill switch on purpose (go-live gap list, p09): a paying user must be able to read invoices while checkout is off."""
     from .models import Invoice
 
     if request.query_params.get("scope") == "company":
