@@ -46,7 +46,7 @@ export async function dismissCookieBanner(page: Page) {
 export async function signUp(page: Page, email: string, accountType: "individual" | "company") {
   await page.goto("/login");
   await dismissCookieBanner(page);
-  await page.getByRole("button", { name: /sign up|إنشاء حساب|التسجيل/i }).click();
+  await page.getByRole("button", { name: /sign up|سجّ?ل الآن/i }).click();
   if (accountType === "company") {
     const companyRadio = page.getByRole("radio", { name: /company|شركة/i });
     await companyRadio.click();
@@ -57,7 +57,7 @@ export async function signUp(page: Page, email: string, accountType: "individual
   await page.getByPlaceholder(/you@example\.com/i).fill(email);
   await page.getByLabel(/^password$|^كلمة المرور$/i).fill("E2ETestPass!2345");
   await page.getByRole("checkbox").first().check();
-  await page.getByRole("button", { name: /create account|continue as company|إنشاء حساب|متابعة/i }).click();
+  await page.getByRole("button", { name: /create account|continue as company|إنشاء الحساب|متابعة كشركة/i }).click();
   await expect(page).not.toHaveURL(/\/login$/, { timeout: 15_000 });
 }
 
@@ -91,6 +91,25 @@ export async function criticalAxeViolations(page: Page): Promise<string[]> {
 }
 
 /**
+ * Wait for finite animations to end. Looping animations (spinners, pulses, glow
+ * blobs) never finish, so awaiting their `finished` promise hangs until the test
+ * timeout. They are skipped, and a 5s cap guards against any other stuck animation.
+ */
+export async function settleAnimations(page: Page) {
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]),
+  );
+}
+
+/**
  * Visit each path and check the page mechanics. `afterEach` runs per path
  * (for example to assert the page did not bounce to /login).
  */
@@ -101,7 +120,7 @@ export async function walkPages(page: Page, paths: string[], locale: Locale, vie
     await page.goto(path);
     await dismissCookieBanner(page);
     await page.waitForLoadState("networkidle").catch(() => undefined);
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await settleAnimations(page);
 
     await expect(page.locator("html"), `${path} lang`).toHaveAttribute("lang", locale);
     await expect(page.locator("html"), `${path} dir`).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
