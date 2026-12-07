@@ -460,8 +460,8 @@ from django.templatetags.static import static as _static  # noqa: E402
 from django.utils.translation import gettext_lazy as _  # noqa: E402
 
 UNFOLD = {
-    "SITE_TITLE": "USAM Jobs Admin",
-    "SITE_HEADER": "USAM Jobs",
+    "SITE_TITLE": _("USAM Jobs Admin"),
+    "SITE_HEADER": _("USAM Jobs"),
     "SITE_SUBHEADER": _("Admin"),
     "SITE_URL": "/",
     "SITE_ICON": {

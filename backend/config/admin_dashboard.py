@@ -107,8 +107,9 @@ def environment_callback(request):
     import os
     env = os.getenv('DJANGO_ENV', 'development')
 
+    # Unfold reads (label, style); a dict rendered an empty grey pill.
     return {
-        "development": {"name": "Development", "color": "yellow"},
-        "staging": {"name": "Staging", "color": "orange"},
-        "production": {"name": "Production", "color": "red"},
-    }.get(env, {"name": env.title(), "color": "gray"})
+        "development": ("Development", "info"),
+        "staging": ("Staging", "warning"),
+        "production": ("Production", "danger"),
+    }.get(env, (env.title(), "info"))
