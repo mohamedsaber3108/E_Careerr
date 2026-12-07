@@ -22,3 +22,21 @@ def clean_indexed_apply_url(url: str | None) -> str:
     """For an apply URL read back from a search index (it can be stale): drop it when the host is blocked."""
     url = url or ""
     return "" if (not url or is_blocked_domain(url)) else url
+
+
+def live_apply_urls(job_ids) -> dict[str, str]:
+    """Apply URL per job id read from the database now, through the same gate as every other path.
+
+    The search index copy can be stale (a job that failed re-verification, was demoted or expired since it was
+    indexed), so search results take the URL from here. A job that is missing from the result has no Apply link.
+    """
+    from apps.jobs.models import Job
+
+    ids = [str(i) for i in job_ids if i]
+    if not ids:
+        return {}
+    try:
+        jobs = Job.objects.filter(pk__in=ids)
+        return {str(j.pk): (j.public_apply_url or "") for j in jobs}
+    except (ValueError, TypeError):  # an id that is not a valid primary key
+        return {}

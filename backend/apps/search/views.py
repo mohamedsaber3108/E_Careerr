@@ -123,7 +123,10 @@ class JobSearchView(APIView):
             result = search_service.search_jobs(search_query)
 
             # Serialize the SearchResponse object to dict
-            serializer = SearchResponseSerializer(result)
+            from apps.jobs.apply_gate import live_apply_urls
+
+            serializer = SearchResponseSerializer(
+                result, context={"live_apply_urls": live_apply_urls(h.id for h in result.hits)})
 
             return Response({
                 "success": True,
