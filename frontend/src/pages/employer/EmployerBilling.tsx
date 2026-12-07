@@ -21,7 +21,6 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useTranslation } from "react-i18next";
 import { useTheme } from "@/hooks/use-theme";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
 import { AddonShelf } from "@/components/pricing/AddonShelf";

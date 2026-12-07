@@ -3,6 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import { errorPageDir, errorPageText, getErrorPageLang } from "@/lib/error-pages";
+import i18n from "@/i18n/i18n";
+
+// Labels of the development-only details (the page texts come from errorPageText).
+const tr = (key: string, def: string): string => i18n.t(key, { defaultValue: def });
 
 interface Props {
   children: ReactNode;
