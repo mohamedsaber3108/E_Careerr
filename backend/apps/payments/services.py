@@ -37,7 +37,19 @@ def _ensure_core_accounts(platform_code: str, currency: str):
     )
 
 
-def create_order(*, user, package: Package, company=None, coupon: Coupon | None = None) -> Order:
+def clean_source_code(raw) -> str:
+    """A source code (master spec 9.2) as stored on an order: upper case, and only if it is on the active
+    payments.SourceCode list. Anything else gives "" (the sale is simply not attributed; checkout is not refused)."""
+    from .models import SourceCode
+
+    code = str(raw or "").strip().upper()[:10]
+    if code and SourceCode.objects.filter(code=code, is_active=True).exists():
+        return code
+    return ""
+
+
+def create_order(*, user, package: Package, company=None, coupon: Coupon | None = None,
+                 product_code: str = "") -> Order:
     from .price_schedule import checkout_price
 
     subtotal = checkout_price(user, package)  # a renewing subscriber keeps a grandfathered price
@@ -54,6 +66,7 @@ def create_order(*, user, package: Package, company=None, coupon: Coupon | None 
         total=total,
         currency=package.currency,
         status=Order.Status.CREATED,
+        product_code=clean_source_code(product_code),
     )
     return order
 
