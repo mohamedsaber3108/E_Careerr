@@ -7,6 +7,7 @@ This module contains Django REST Framework views for salary data, market rates, 
 import logging
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -138,6 +139,8 @@ def get_salary_benchmark(request):
             },
         })
         
+    except ValidationError:
+        raise
     except Exception as e:
         logger.error("get_salary_benchmark_failed: %s", e)
         return Response({
@@ -182,6 +185,8 @@ def get_market_rates(request):
             'data': MarketRateSerializer(market_rates, many=True).data,
         })
         
+    except ValidationError:
+        raise
     except Exception as e:
         logger.error("get_market_rates_failed: %s", e)
         return Response({
