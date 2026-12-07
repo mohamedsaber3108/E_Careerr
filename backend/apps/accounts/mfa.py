@@ -336,43 +336,74 @@ def django_block_reason(request) -> str | None:
     return None if django_session_ok(request) else "mfa_required"
 
 
+def mark_django_session(request, user) -> None:
+    """Remember in the session that this user passed a code (Django admin and other Django views)."""
+    request.session[SESSION_KEY] = {"uid": user.pk, "at": time.time()}
+
+
+def start_enrolment(user, request=None) -> str | None:
+    """Secret of the pending device for a staff user, created on first call. None when a device is confirmed.
+
+    A page refresh keeps the same secret, so an app that was already scanned still matches.
+    """
+    from django.db import transaction
+
+    from apps.accounts.models_mfa import StaffMFA
+    from apps.core.audit import record
+
+    created = False
+    with transaction.atomic():
+        d = StaffMFA.objects.select_for_update().filter(user=user).first()
+        if d and d.confirmed:
+            return None
+        if d is None:
+            d = StaffMFA.objects.create(user=user, secret=new_secret())
+            created = True
+        secret = d.secret
+    if created:
+        record(request=request, actor=user, action="mfa.enrol_started", target=f"user:{user.pk}",
+               result="allowed", reason="first-time setup of two-step sign-in (admin sign-in page)")
+        _notify_user(user, "Two-step sign-in setup was started on your account",
+                     "Someone signed in with your password and started setting up two-step sign-in. "
+                     "If this was not you, change your password and tell your administrator now.")
+    return secret
+
+
+def confirm_enrolment(user, code: str, request=None) -> tuple[CodeResult, list[str] | None]:
+    """Check the first code against the pending secret. On success the device is confirmed and the
+    8 recovery codes are returned (shown once; only their hashes are stored)."""
+    from apps.core.audit import record
+
+    d = get_device(user)
+    if d is None or d.confirmed:
+        return CodeResult("bad"), None
+    result = verify_code(d, code, request=request, context="enrol_confirm")
+    if not result.ok:
+        return result, None
+    codes, hashes = make_backup_codes()
+    d.refresh_from_db()
+    d.confirmed_at = timezone.now()
+    d.backup_code_hashes = hashes
+    d.save(update_fields=["confirmed_at", "backup_code_hashes"])
+    record(request=request, actor=user, action="mfa.enrol_confirmed", target=f"user:{user.pk}",
+           result="allowed", reason="two-step sign-in is on")
+    _notify_user(user, "Two-step sign-in is now on for your account",
+                 "An authenticator app was added to your account. If this was not you, ask a Super Admin "
+                 "to reset it and change your password now.")
+    return result, codes
+
+
 def wrap_admin_login(original):
-    """Django admin sign-in: after the password, a staff user with a device must also enter a code."""
-    from django.http import HttpResponse, HttpResponseRedirect
-    from django.middleware.csrf import get_token
-    from django.urls import reverse
-    from django.utils.html import escape
-    from django.utils.http import url_has_allowed_host_and_scheme
+    """Django admin sign-in. After the password every staff user needs a code: a user with a device enters it,
+    a user without one enrols first on an Unfold page (QR code, first code, recovery codes shown once)."""
 
     def login(request, extra_context=None):
+        from apps.accounts import mfa_admin_pages
+
         user = getattr(request, "user", None)
         reason = django_block_reason(request) if user is not None and user.is_authenticated else None
         if reason is None:
             return original(request, extra_context)
-        nxt = request.GET.get("next") or request.POST.get("next") or reverse("admin:index")
-        if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
-            nxt = reverse("admin:index")
-        message = ""
-        if reason == "mfa_enroll_required":
-            message = ("Two-step sign-in is not set up for this account. Open the web app (/admin/console), "
-                       "set it up there, then come back.")
-        elif request.method == "POST":
-            device = get_device(user)
-            result = verify_code(device, str(request.POST.get("code") or ""), request=request, context="admin_login")
-            if result.ok:
-                request.session[SESSION_KEY] = {"uid": user.pk, "at": time.time()}
-                return HttpResponseRedirect(nxt)
-            message = {"locked": "Too many wrong codes. Try again in 15 minutes.",
-                       "reused": "That code was already used. Wait for the next code (up to 30 seconds)."}.get(
-                           result.status, "That code is not right.")
-        form = "" if reason == "mfa_enroll_required" else (
-            f'<form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{escape(get_token(request))}">'
-            f'<input type="hidden" name="next" value="{escape(nxt)}">'
-            '<label>Authenticator code <input name="code" inputmode="numeric" autocomplete="one-time-code" autofocus></label> '
-            '<button type="submit">Verify</button></form>')
-        html = ("<!doctype html><html><head><meta charset='utf-8'><title>Two-step sign-in</title></head><body "
-                "style='font-family:sans-serif;max-width:28rem;margin:4rem auto'>"
-                f"<h1>Two-step sign-in</h1><p>{escape(message) or 'Enter the 6-digit code from your authenticator app, or a recovery code.'}</p>{form}</body></html>")
-        return HttpResponse(html, status=200 if request.method == "GET" else 403 if message else 200)
+        return mfa_admin_pages.render(request, user, reason)
 
     return login

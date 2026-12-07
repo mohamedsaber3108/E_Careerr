@@ -1,0 +1,105 @@
+"""Two-step sign-in pages inside the Django admin sign-in flow (Unfold layout, EN and AR).
+
+Called from accounts.mfa.wrap_admin_login for a signed-in staff user who still needs a code:
+- mfa_required        -> code page
+- mfa_enroll_required -> enrolment page (QR code and secret, first code), then the recovery codes once.
+"""
+from __future__ import annotations
+
+import io
+
+from django import forms
+from django.contrib import admin
+from django.http import HttpResponseRedirect
+from django.template.response import TemplateResponse
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+from unfold.widgets import UnfoldAdminTextInputWidget
+
+from apps.accounts import mfa
+
+
+class CodeForm(forms.Form):
+    code = forms.CharField(
+        label=gettext_lazy("Authenticator code"), max_length=32,
+        widget=UnfoldAdminTextInputWidget(attrs={"inputmode": "numeric", "autocomplete": "one-time-code",
+                                                 "autofocus": True}))
+
+
+def qr_svg(uri: str) -> str:
+    """Inline SVG of the otpauth link (pure python, no image library)."""
+    import qrcode
+    import qrcode.image.svg
+
+    img = qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2)
+    buf = io.BytesIO()
+    img.save(buf)
+    svg = buf.getvalue().decode()
+    return svg[svg.index("<svg"):]
+
+
+def _next_url(request) -> str:
+    nxt = request.GET.get("next") or request.POST.get("next") or reverse("admin:index")
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        nxt = reverse("admin:index")
+    return nxt
+
+
+def _failure_message(result) -> str:
+    if result.status == "locked":
+        return _("Too many wrong codes. Try again in 15 minutes.")
+    if result.status == "reused":
+        return _("That code was already used. Wait for the next code (up to 30 seconds).")
+    return _("That code is not right.")
+
+
+def _respond(request, template: str, status: int, **ctx):
+    context = {**admin.site.each_context(request), "form": ctx.pop("form", CodeForm()), "next": _next_url(request),
+               "app_path": request.get_full_path(), "user": request.user, **ctx}
+    response = TemplateResponse(request, template, context, status=status)
+    add_never_cache_headers(response)  # secrets and recovery codes must not be cached
+    return response
+
+
+def render(request, user, reason: str):
+    nxt = _next_url(request)
+    if reason == "mfa_enroll_required":
+        return _enrol(request, user, nxt)
+    return _code(request, user, nxt)
+
+
+def _code(request, user, nxt):
+    title = _("Two-step sign-in")
+    if request.method != "POST":
+        return _respond(request, "admin/mfa/code.html", 200, title=title)
+    form = CodeForm(request.POST)
+    result = mfa.verify_code(mfa.get_device(user), str(request.POST.get("code") or ""), request=request,
+                             context="admin_login")
+    if result.ok:
+        mfa.mark_django_session(request, user)
+        return HttpResponseRedirect(nxt)
+    status = 429 if result.status == "locked" else 403
+    return _respond(request, "admin/mfa/code.html", status, title=title, form=form, message=_failure_message(result))
+
+
+def _enrol(request, user, nxt):
+    title = _("Set up two-step sign-in")
+    secret = mfa.start_enrolment(user, request)
+    if secret is None:  # a device was confirmed in the meantime: ask for its code
+        return _code(request, user, nxt)
+    ctx = dict(title=title, secret=secret, secret_grouped=" ".join(secret[i:i + 4] for i in range(0, len(secret), 4)),
+               qr=qr_svg(mfa.provisioning_uri(secret, user.email)))
+    if request.method != "POST":
+        return _respond(request, "admin/mfa/enrol.html", 200, **ctx)
+    form = CodeForm(request.POST)
+    result, codes = mfa.confirm_enrolment(user, str(request.POST.get("code") or ""), request)
+    if not result.ok:
+        status = 429 if result.status == "locked" else 403
+        return _respond(request, "admin/mfa/enrol.html", status, form=form, message=_failure_message(result), **ctx)
+    mfa.mark_django_session(request, user)
+    return _respond(request, "admin/mfa/recovery.html", 200, title=_("Save your recovery codes"),
+                    recovery_codes=codes, continue_url=nxt, generated_at=timezone.now())

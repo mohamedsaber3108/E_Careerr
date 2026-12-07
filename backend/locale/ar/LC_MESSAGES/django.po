@@ -1,0 +1,438 @@
+# Arabic strings for the Django admin (Unfold theme, two-step sign-in, admin_upgrade).
+# Covers what Django's own Arabic admin catalogue does not. Compile: msgfmt -o django.mo django.po
+msgid ""
+msgstr ""
+"Project-Id-Version: E-Career admin 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-07 19:48+0000\n"
+"PO-Revision-Date: 2026-12-07 20:00+0000\n"
+"Last-Translator: E-Career team\n"
+"Language: ar\n"
+"Language-Team: ar <ar@li.org>\n"
+"Plural-Forms: nplurals=6; plural=(n == 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n % 100 >= 3 && n % 100 <= 10 ? 3 : n % 100 >= 11 && n % 100 <= 99 ? 4 : 5);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+msgid "Select record"
+msgstr "تحديد السجل"
+
+msgid "Select action"
+msgstr "اختيار إجراء"
+
+msgid "Collapse"
+msgstr "طيّ"
+
+msgid "Name"
+msgstr "الاسم"
+
+msgid "Value"
+msgstr "القيمة"
+
+msgid "Default"
+msgstr "الافتراضي"
+
+msgid "Code"
+msgstr "الرمز"
+
+msgid "Reset to default"
+msgstr "إعادة الضبط إلى الافتراضي"
+
+msgid "From"
+msgstr "من"
+
+msgid "To"
+msgstr "إلى"
+
+msgid "Date from"
+msgstr "من تاريخ"
+
+msgid "Date to"
+msgstr "إلى تاريخ"
+
+msgid "Not enough data."
+msgstr "لا توجد بيانات كافية."
+
+msgid "Add new item"
+msgstr "إضافة عنصر جديد"
+
+msgid "Paragraph"
+msgstr "فقرة"
+
+msgid "Underlined"
+msgstr "تسطير"
+
+msgid "Bold"
+msgstr "غامق"
+
+msgid "Italic"
+msgstr "مائل"
+
+msgid "Strike"
+msgstr "يتوسطه خط"
+
+msgid "Link"
+msgstr "رابط"
+
+msgid "Heading"
+msgstr "عنوان"
+
+msgid "Quote"
+msgstr "اقتباس"
+
+msgid "Unordered list"
+msgstr "قائمة نقطية"
+
+msgid "Ordered list"
+msgstr "قائمة مرقّمة"
+
+msgid "Indent increase"
+msgstr "زيادة المسافة البادئة"
+
+msgid "Indent decrease"
+msgstr "إنقاص المسافة البادئة"
+
+msgid "Undo"
+msgstr "تراجع"
+
+msgid "Redo"
+msgstr "إعادة"
+
+msgid "Enter an URL"
+msgstr "أدخل رابطًا"
+
+msgid "Unlink"
+msgstr "إزالة الرابط"
+
+msgid "Object permissions"
+msgstr "صلاحيات الكائن"
+
+msgid "Object"
+msgstr "الكائن"
+
+msgid "Group"
+msgstr "المجموعة"
+
+msgid "Group permissions"
+msgstr "صلاحيات المجموعة"
+
+msgid "Edit"
+msgstr "تعديل"
+
+msgid "Manage group"
+msgstr "إدارة المجموعة"
+
+msgid "User permissions"
+msgstr "صلاحيات المستخدم"
+
+msgid "Manage user"
+msgstr "إدارة المستخدم"
+
+#, python-format
+msgid ""
+"\n"
+"                    Export %(len)s selected item.\n"
+"                "
+msgid_plural ""
+"\n"
+"                    Export %(len)s selected items.\n"
+"                "
+msgstr[0] ""
+"\n"
+"                    لا عناصر محددة للتصدير.\n"
+"                "
+msgstr[1] ""
+"\n"
+"                    تصدير العنصر المحدد.\n"
+"                "
+msgstr[2] ""
+"\n"
+"                    تصدير العنصرين المحددين.\n"
+"                "
+msgstr[3] ""
+"\n"
+"                    تصدير %(len)s عناصر محددة.\n"
+"                "
+msgstr[4] ""
+"\n"
+"                    تصدير %(len)s عنصرًا محددًا.\n"
+"                "
+msgstr[5] ""
+"\n"
+"                    تصدير %(len)s عنصر محدد.\n"
+"                "
+
+msgid "This exporter will export the following fields"
+msgstr "سيصدّر هذا المُصدِّر الحقول التالية"
+
+msgid "Some rows failed to validate"
+msgstr "تعذّر التحقق من بعض الصفوف"
+
+msgid "Please correct these errors in your data where possible, then reupload it using the form above."
+msgstr "يُرجى تصحيح هذه الأخطاء في بياناتك قدر الإمكان، ثم أعد رفعها باستخدام النموذج أعلاه."
+
+msgid "Row"
+msgstr "الصف"
+
+msgid "Non field specific"
+msgstr "غير مرتبط بحقل معيّن"
+
+msgid "Choose a date from the list below to revert to a previous version of this object"
+msgstr "اختر تاريخًا من القائمة أدناه للرجوع إلى نسخة سابقة من هذا الكائن"
+
+msgid "entry"
+msgid_plural "entries"
+msgstr[0] "لا إدخالات"
+msgstr[1] "إدخال واحد"
+msgstr[2] "إدخالان"
+msgstr[3] "إدخالات"
+msgstr[4] "إدخالًا"
+msgstr[5] "إدخال"
+
+msgid "This object doesn't have a change history."
+msgstr "ليس لهذا الكائن سجل تغييرات."
+
+msgid "Press the 'Revert' button below to revert to this version of the object."
+msgstr "اضغط زر «استرجاع» أدناه للرجوع إلى هذه النسخة من الكائن."
+
+msgid "Press the 'Change History' button below to edit the history."
+msgstr "اضغط زر «سجل التغييرات» أدناه لتعديل السجل."
+
+msgid "Comment"
+msgstr "تعليق"
+
+msgid "Changed by"
+msgstr "غيّره"
+
+msgid "Change reason"
+msgstr "سبب التغيير"
+
+msgid "Changes"
+msgstr "التغييرات"
+
+msgid "Revert"
+msgstr "استرجاع"
+
+msgid "Change History"
+msgstr "سجل التغييرات"
+
+msgid "Select action to run"
+msgstr "اختر الإجراء المراد تنفيذه"
+
+#, python-brace-format
+msgid "Raw passwords are not stored, so there is no way to see this user’s password, but you can change the password using <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">this form</a>."
+msgstr "لا تُخزَّن كلمات المرور الخام، لذلك لا يمكن عرض كلمة مرور هذا المستخدم، لكن يمكنك تغييرها باستخدام <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">هذا النموذج</a>."
+
+msgid "Select value"
+msgstr "اختر قيمة"
+
+msgid "Dataset not found. No action performed."
+msgstr "لم يتم العثور على مجموعة البيانات. لم يُنفَّذ أي إجراء."
+
+msgid "Run"
+msgstr "تنفيذ"
+
+msgid "After you've created a user, you’ll be able to edit more user options."
+msgstr "بعد إنشاء المستخدم ستتمكن من تعديل المزيد من خياراته."
+
+msgid "Expand row"
+msgstr "توسيع الصف"
+
+msgid "Welcome back to"
+msgstr "مرحبًا بعودتك إلى"
+
+msgid "Type to search"
+msgstr "اكتب للبحث"
+
+msgid "You have been successfully logged out from the administration"
+msgstr "تم تسجيل خروجك من لوحة الإدارة بنجاح"
+
+msgid "No data"
+msgstr "لا توجد بيانات"
+
+msgid "More actions"
+msgstr "المزيد من الإجراءات"
+
+msgid "All applications"
+msgstr "كل التطبيقات"
+
+msgid "True"
+msgstr "صحيح"
+
+msgid "False"
+msgstr "خطأ"
+
+msgid "Apply Filters"
+msgstr "تطبيق المرشحات"
+
+msgid "Hide counts"
+msgstr "إخفاء الأعداد"
+
+msgid "Show counts"
+msgstr "إظهار الأعداد"
+
+msgid "Select all rows"
+msgstr "تحديد كل الصفوف"
+
+msgid "Recent searches"
+msgstr "عمليات البحث الأخيرة"
+
+msgid "No recent searches"
+msgstr "لا توجد عمليات بحث حديثة"
+
+msgid "No results matching your query"
+msgstr "لا توجد نتائج مطابقة لبحثك"
+
+msgid "Loading more results..."
+msgstr "جارٍ تحميل المزيد من النتائج..."
+
+#, python-format
+msgid ""
+"\n"
+"                Found %(counter)s result in %(time)s seconds\n"
+"            "
+msgid_plural ""
+"\n"
+"                Found %(counter)s results in %(time)s seconds\n"
+"            "
+msgstr[0] ""
+"\n"
+"                لم يتم العثور على نتائج في %(time)s ثانية\n"
+"            "
+msgstr[1] ""
+"\n"
+"                تم العثور على نتيجة واحدة في %(time)s ثانية\n"
+"            "
+msgstr[2] ""
+"\n"
+"                تم العثور على نتيجتين في %(time)s ثانية\n"
+"            "
+msgstr[3] ""
+"\n"
+"                تم العثور على %(counter)s نتائج في %(time)s ثانية\n"
+"            "
+msgstr[4] ""
+"\n"
+"                تم العثور على %(counter)s نتيجة في %(time)s ثانية\n"
+"            "
+msgstr[5] ""
+"\n"
+"                تم العثور على %(counter)s نتيجة في %(time)s ثانية\n"
+"            "
+
+msgid "Record picture"
+msgstr "صورة السجل"
+
+msgid "No results found"
+msgstr "لم يتم العثور على نتائج"
+
+msgid "This page yielded into no results. Create a new item or reset your filters."
+msgstr "لا توجد نتائج في هذه الصفحة. أنشئ عنصرًا جديدًا أو أعد ضبط المرشحات."
+
+msgid "Reset filters"
+msgstr "إعادة ضبط المرشحات"
+
+msgid "Image preview"
+msgstr "معاينة الصورة"
+
+msgid "Click to download"
+msgstr "انقر للتنزيل"
+
+msgid "Go back"
+msgstr "رجوع"
+
+msgid "Previous"
+msgstr "السابق"
+
+msgid "Next"
+msgstr "التالي"
+
+msgid "Search apps and models..."
+msgstr "ابحث في التطبيقات والنماذج..."
+
+msgid "General"
+msgstr "عام"
+
+msgid "Light"
+msgstr "فاتح"
+
+msgid "Dark"
+msgstr "داكن"
+
+msgid "System"
+msgstr "النظام"
+
+msgid "Return to site"
+msgstr "العودة إلى الموقع"
+
+msgid "Choose file to upload"
+msgstr "اختر ملفًا للرفع"
+
+msgid "Toggle password visibility"
+msgstr "إظهار كلمة المرور أو إخفاؤها"
+
+#, python-format
+msgid "View selected %(model)s"
+msgstr "عرض %(model)s المحدّد"
+
+msgid "Add row"
+msgstr "إضافة صف"
+
+msgid "Select all objects on this page for an action"
+msgstr "تحديد كل العناصر في هذه الصفحة لتنفيذ إجراء"
+
+msgid "Date"
+msgstr "التاريخ"
+
+msgid "Select currency"
+msgstr "اختر العملة"
+
+msgid "Authenticator code"
+msgstr "رمز المصادقة"
+
+msgid "Two-step sign-in"
+msgstr "تسجيل الدخول بخطوتين"
+
+msgid "Set up two-step sign-in"
+msgstr "إعداد تسجيل الدخول بخطوتين"
+
+msgid "Two-step sign-in is on"
+msgstr "تسجيل الدخول بخطوتين مفعّل"
+
+msgid "Save your recovery codes"
+msgstr "احفظ رموز الاسترداد"
+
+msgid "Enter the 6-digit code from your authenticator app, or a recovery code."
+msgstr "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو أحد رموز الاسترداد."
+
+msgid "Verify"
+msgstr "تحقق"
+
+msgid "Every staff account needs a second step. Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy or 1Password), then enter the 6-digit code it shows."
+msgstr "يحتاج كل حساب موظف إلى خطوة ثانية. امسح رمز الاستجابة السريعة هذا بتطبيق مصادقة (Google Authenticator أو Microsoft Authenticator أو Authy أو 1Password)، ثم أدخل الرمز المكوّن من 6 أرقام الذي يعرضه التطبيق."
+
+msgid "QR code for your authenticator app"
+msgstr "رمز الاستجابة السريعة لتطبيق المصادقة"
+
+msgid "Cannot scan? Enter this key in the app (time-based, 6 digits):"
+msgstr "لا يمكنك المسح؟ أدخل هذا المفتاح في التطبيق (قائم على الوقت، 6 أرقام):"
+
+msgid "Confirm and turn on"
+msgstr "تأكيد وتفعيل"
+
+msgid "Each recovery code works once, if you lose your phone. They are shown only now. Store them somewhere safe."
+msgstr "يعمل كل رمز استرداد مرة واحدة فقط، إذا فقدت هاتفك. تُعرض هذه الرموز الآن فقط. احفظها في مكان آمن."
+
+msgid "I saved them, continue"
+msgstr "حفظتها، متابعة"
+
+msgid "Too many wrong codes. Try again in 15 minutes."
+msgstr "عدد كبير من الرموز الخاطئة. حاول مرة أخرى بعد 15 دقيقة."
+
+msgid "That code was already used. Wait for the next code (up to 30 seconds)."
+msgstr "هذا الرمز مستخدم من قبل. انتظر الرمز التالي (حتى 30 ثانية)."
+
+msgid "That code is not right."
+msgstr "هذا الرمز غير صحيح."
+
