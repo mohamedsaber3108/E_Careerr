@@ -34,6 +34,8 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 logger = logging.getLogger(__name__)
 
 CLOSE_UNAUTHENTICATED, CLOSE_OFF, CLOSE_NOT_FOUND = 4401, 4403, 4404
+IDLE_SECONDS = 15  # no audio frame and no "end" for this long: the answer is finished
+WALL_MARGIN_SECONDS = 10  # a turn lasts at most the audio cap plus this, whatever the client or provider does
 
 
 def _caps() -> tuple[int, int]:
@@ -205,15 +207,25 @@ class InterviewVoiceConsumer(AsyncWebsocketConsumer):
         from apps.intelligence.gateway.voice import get_stream_provider
 
         async def chunks():
-            while (chunk := await queue.get()) is not None:
+            while True:
+                try:  # a client that goes quiet without "end" must not hold the provider stream open
+                    chunk = await asyncio.wait_for(queue.get(), IDLE_SECONDS)
+                except asyncio.TimeoutError:
+                    return
+                if chunk is None:
+                    return
                 yield chunk
 
         finals = []
-        try:
+
+        async def run_stream():
             async for text, is_final in get_stream_provider().stream(chunks(), language):
                 if is_final:
                     finals.append(text)
                 await self._send(type="final" if is_final else "partial", text=text)
+
+        try:
+            await asyncio.wait_for(run_stream(), _caps()[1] + WALL_MARGIN_SECONDS)  # wall-clock cap for the turn
             transcript = " ".join(finals).strip()
             await database_sync_to_async(_count)("voice_stt", bool(transcript), "" if transcript else "NoTranscript",
                                                  self.user.pk)

@@ -27,3 +27,33 @@ def test_voice_usage_rows_carry_the_user():
     user = get_user_model().objects.create_user(email="voice-row@example.test", password=None, role="jobseeker")
     voice_stream._count("voice_stt", True, "", user.pk)
     assert AIUsage.objects.filter(task="voice_stt", user_id=user.pk, ok=True).count() == 1
+
+
+@pytest.mark.anyio
+async def test_a_silent_client_ends_the_turn_after_the_idle_timeout(fake, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(voice_stream, "IDLE_SECONDS", 0.05)
+    comm, _, _ = await _open()
+    await comm.send_to(text_data=json.dumps({"type": "start"}))  # then nothing: no audio, no "end"
+    assert (await _json(comm))["type"] == "final"
+    assert (await _json(comm))["type"] == "transcript"
+    await comm.disconnect()
+
+
+@pytest.mark.anyio
+async def test_a_stuck_provider_is_cut_by_the_wall_clock_cap(fake, monkeypatch):  # noqa: F811
+    import asyncio
+
+    from apps.intelligence.gateway import voice
+
+    class Stuck:
+        async def stream(self, chunks, language="en"):
+            await asyncio.sleep(30)
+            yield "x", True
+
+    voice._STT_STREAM["fake"] = Stuck
+    monkeypatch.setattr(voice_stream, "_caps", lambda: (100, 0.05))
+    monkeypatch.setattr(voice_stream, "WALL_MARGIN_SECONDS", 0.05)
+    comm, _, _ = await _open()
+    await comm.send_to(text_data=json.dumps({"type": "start"}))
+    assert (await _json(comm))["type"] == "fallback"
+    await comm.disconnect()
