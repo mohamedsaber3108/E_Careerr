@@ -193,6 +193,14 @@ msgstr "تم حفظ المسودة. لن يُرسل شيء حتى يوافق ع�
 msgid "Win-back"
 msgstr "الاستعادة"
 
+#: apps/analytics/admin_pages.py:234
+msgid "Win-back draft"
+msgstr "مسودة الاستعادة"
+
+#: apps/payments/admin.py:468
+msgid "no cap"
+msgstr "بلا حد أقصى"
+
 #: apps/analytics/admin_pages.py:194
 msgid "Only a draft can be edited."
 msgstr "لا يمكن تعديل إلا المسودة."
