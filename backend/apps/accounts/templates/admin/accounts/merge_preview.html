@@ -1,0 +1,37 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    {% component "unfold/components/card.html" with title=title %}
+        <p class="mb-4">
+            {% blocktranslate with src=source.email dst=target.email %}Merge the duplicate {{ src }} into {{ dst }}. Nothing changes until a second person approves. The duplicate is deactivated, never deleted.{% endblocktranslate %}
+        </p>
+
+        <h3 class="font-semibold mb-1">{% translate "Rows that will move to the account you keep" %}</h3>
+        <ul class="mb-4 list-disc ps-6">
+            {% for label, n in plan.moved.items %}<li>{{ label }}: {{ n }}</li>{% empty %}<li>{% translate "None" %}</li>{% endfor %}
+        </ul>
+
+        <h3 class="font-semibold mb-1">{% translate "Conflicts (stay on the duplicate)" %}</h3>
+        <ul class="mb-4 list-disc ps-6">
+            {% for label, n in plan.conflicts.items %}<li>{{ label }}: {{ n }}</li>{% empty %}<li>{% translate "None" %}</li>{% endfor %}
+        </ul>
+
+        <h3 class="font-semibold mb-1">{% translate "Not moved: review by hand (payments, ledger, legal, e-mail addresses)" %}</h3>
+        <ul class="mb-4 list-disc ps-6">
+            {% for label, n in plan.manual.items %}<li>{{ label }}: {{ n }}</li>{% empty %}<li>{% translate "None" %}</li>{% endfor %}
+        </ul>
+
+        <form method="post" action="{{ post_url }}">
+            {% csrf_token %}
+            {% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            <input type="hidden" name="usam_merge_confirmed" value="1">
+            <div class="flex gap-3">
+                {% component "unfold/components/button.html" with submit=1 variant="primary" %}{% translate "Send for approval" %}{% endcomponent %}
+                {% component "unfold/components/button.html" with href=back_url variant="default" %}{% translate "Cancel" %}{% endcomponent %}
+            </div>
+        </form>
+    {% endcomponent %}
+</div>
+{% endblock %}

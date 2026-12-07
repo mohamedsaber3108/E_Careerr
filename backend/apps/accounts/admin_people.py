@@ -20,6 +20,15 @@ class ReasonActionForm(ActionForm):
     )
 
 
+class MergeActionForm(ReasonActionForm):
+    """User list: the reason box plus the surviving account (e-mail or id) for the merge action."""
+
+    merge_into = forms.CharField(
+        required=False, max_length=254, label="",
+        widget=forms.TextInput(attrs={"placeholder": _("Merge only: e-mail or id of the account to keep")}),
+    )
+
+
 def action_reason(modeladmin, request, *, required: bool = True, limit: int = 500) -> str | None:
     """The text typed in the action bar, or None (with an error message shown) when it is required and empty."""
     text = (request.POST.get("reason") or "").strip()

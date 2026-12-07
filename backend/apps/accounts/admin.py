@@ -11,6 +11,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.db import transaction
+from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes
 from django.utils.html import format_html
@@ -21,9 +22,11 @@ from unfold.contrib.filters.admin import RangeDateFilter
 from unfold.decorators import display
 
 from apps.accounts.admin_people import (
-    DropOffFilter, MfaStatusFilter, PlanFilter, ReasonActionForm, RoleInlineMixin, action_reason,
+    DropOffFilter, MergeActionForm, MfaStatusFilter, PlanFilter, RoleInlineMixin, action_reason,
 )
+from apps.accounts import admin_merge
 from apps.accounts.models import User
+from apps.core.admin_stepup import submit_for_approval
 from apps.core.models import AdminUserNote
 from apps.accounts.models_gdpr import DataExportRequest, AccountDeletionRequest
 
@@ -55,7 +58,7 @@ class UserAdmin(ModelAdmin, BaseUserAdmin):
     State changes (suspend, reactivate, password reset, note) need a reason, are audited, and follow the same
     rules as the old console: nobody changes their own account, and only a Super Admin changes a staff account.
     """
-    action_form = ReasonActionForm
+    action_form = MergeActionForm
     list_display = [
         "email", "full_name", "role_badge", "admin_roles_display", "status_badge", "mfa_badge",
         "is_active", "last_login", "date_joined",
@@ -279,8 +282,65 @@ class UserAdmin(ModelAdmin, BaseUserAdmin):
                               status_code=201, reason="note added", after={"length": len(text)})
         self.message_user(request, _("Note added to %(n)d account(s).") % {"n": queryset.count()})
 
+    # ── Verify e-mail and merge duplicates (M5.2b, M5.2c) ─────────────────────
+    def _set_verified(self, request, queryset, verified: bool):
+        from apps.core.audit import record_strict
+
+        reason = action_reason(self, request)
+        if reason is None:
+            return
+        done = 0
+        for u in queryset:
+            if not self._may_change(request, u):
+                continue
+            with transaction.atomic():
+                before, after = admin_merge.set_email_verified(u, verified)
+                record_strict(request=request, action="users.verify_email" if verified else "users.unverify_email",
+                              target=f"user:{u.pk}", result="allowed", status_code=200, reason=reason,
+                              before={"email_verified": before}, after={"email_verified": after})
+            done += 1
+        self.message_user(request, _("%(n)d account(s) updated.") % {"n": done})
+
+    @admin.action(description=_("Mark e-mail as verified"), permissions=["change"])
+    def verify_email(self, request, queryset):
+        self._set_verified(request, queryset, True)
+
+    @admin.action(description=_("Mark e-mail as not verified"), permissions=["change"])
+    def unverify_email(self, request, queryset):
+        self._set_verified(request, queryset, False)
+
+    @admin.action(description=_("Merge into another account (needs approval)"), permissions=["change"])
+    def merge_into(self, request, queryset):
+        """Select the duplicate, type the surviving account's e-mail or id and a reason. A preview comes first."""
+        reason = action_reason(self, request)
+        if reason is None:
+            return
+        if queryset.count() != 1:
+            self.message_user(request, _("Select exactly one duplicate account."), level=messages.ERROR)
+            return
+        source = queryset.first()
+        target = admin_merge.resolve_target(request.POST.get("merge_into", ""))
+        try:
+            admin_merge.check_pair(source, target)
+        except admin_merge.MergeRefused as exc:
+            self.message_user(request, str(exc), level=messages.ERROR)
+            return
+        if not self._may_change(request, source):
+            return
+        if request.POST.get("usam_merge_confirmed") != "1":
+            data = [(k, v) for k in request.POST for v in request.POST.getlist(k) if k != "csrfmiddlewaretoken"]
+            return render(request, "admin/accounts/merge_preview.html", {
+                **self.admin_site.each_context(request), "title": _("Merge preview"), "source": source,
+                "target": target, "plan": admin_merge.preview(source, target), "fields": data,
+                "post_url": request.get_full_path(), "back_url": request.get_full_path()})
+        submit_for_approval(
+            request, admin_merge.ACTION,
+            {"source_id": source.pk, "target_id": target.pk, "reason": reason},
+            f"Merge {source.email} into {target.email}: {reason}")
+
     actions = [
         "suspend_users", "reactivate_users", "send_password_reset", "add_note",
+        "verify_email", "unverify_email", "merge_into",
         "make_admin", "ban_users", "restore_users",
     ]
 
