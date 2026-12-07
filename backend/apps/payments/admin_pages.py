@@ -32,6 +32,7 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 
 from apps.core import approvals
+from apps.core.admin_gates import gated, table_probe
 from apps.core.admin_upgrade import _role_ok, register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record_strict
 
@@ -415,7 +416,9 @@ def student_evidence_download(request, uuid):
 
 
 # ── registration ──────────────────────────────────────────────────────────────
-
+# Gate (spec 01 req 1.2): no flag in the old registry (payments stay stubbed); probe = payment tables answer.
+register_admin_view, register_page = gated(register_admin_view, register_page,
+                                           probe=table_probe("payments.Payment", "payments.Order", "payments.Plan"))
 register_admin_view("payments/transactions/", transaction_center, name="payments_transactions",
                     permission="finance.view")
 register_admin_view("payments/finance/", finance_overview, name="payments_finance", permission="finance.view")

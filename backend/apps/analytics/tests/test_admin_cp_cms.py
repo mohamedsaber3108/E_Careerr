@@ -23,6 +23,11 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture(autouse=True)
 def _clear(settings):
+    from apps.core.models import FeatureFlag
+
+    # The CMS and analytics pages are gated by these switches (spec 01 req 1.2).
+    for key in ("cms_console", "analytics_console"):
+        FeatureFlag.objects.update_or_create(key=key, defaults={"label": key, "is_enabled": True})
     cache.clear()
     settings.STORAGES = {"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
                          "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}

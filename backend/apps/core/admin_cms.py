@@ -36,6 +36,7 @@ from unfold.decorators import display
 
 from apps.accounts import mfa
 from apps.core import cms, redirects
+from apps.core.admin_gates import gate_page, gated, table_probe
 from apps.core.admin_upgrade import _role_ok, register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record_strict
 from apps.core.models import Media
@@ -134,6 +135,11 @@ class CmsBlockForm(forms.ModelForm):
         return data
 
 
+# Gate (spec 01 req 1.2). Old registry: flag cms_console, OFF by default; probe = the blocks table.
+CMS_GATE = {"flag": "cms_console", "flag_default": False, "probe": table_probe("core.CmsBlock", "core.CmsVersion")}
+register_admin_view, register_page = gated(register_admin_view, register_page, **CMS_GATE)
+
+
 @admin.register(CmsBlock)
 class CmsBlockAdmin(ModelAdmin):
     form = CmsBlockForm
@@ -144,7 +150,7 @@ class CmsBlockAdmin(ModelAdmin):
     readonly_fields = ["created_by"]
 
     def get_urls(self):
-        return [path("<uuid:block_uuid>/editor/", self.admin_site.admin_view(self.editor),
+        return [path("<uuid:block_uuid>/editor/", self.admin_site.admin_view(gate_page(code="content.review", **CMS_GATE)(self.editor)),
                      name="core_cmsblock_editor")] + super().get_urls()
 
     @display(description=_("Live version"))

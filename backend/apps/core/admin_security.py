@@ -312,13 +312,18 @@ class AdminIPAllowlistMiddleware:
 
 
 def register():
-    from apps.core.admin_upgrade import register_admin_view, register_page
+    from apps.core import admin_upgrade
+    from apps.core.admin_gates import gated, table_probe
 
-    register_admin_view("security-centre/", security_centre, name="security_centre", permission="audit.view")
-    register_admin_view("security-centre/runbook/<slug:slug>/", runbook_view, name="security_runbook",
-                        permission="audit.view")
-    register_admin_view("go-live/", golive_page, name="golive_checks", permission="system.health")
-    register_page("monitoring", title_en="Security centre", title_ar="مركز الأمان", icon="shield",
-                  url_name="admin:security_centre", permission="audit.view")
-    register_page("settings", title_en="Go-live checks", title_ar="فحوصات الإطلاق", icon="rocket_launch",
-                  url_name="admin:golive_checks", permission="system.health")
+    # Gate (spec 01 req 1.2). Old registry: security_console is OFF by default; go-live had no flag, probe only.
+    probe = table_probe("core.AuditEvent")
+    sec_view, sec_page = gated(admin_upgrade.register_admin_view, admin_upgrade.register_page,
+                               flag="security_console", flag_default=False, probe=probe)
+    sec_view("security-centre/", security_centre, name="security_centre", permission="audit.view")
+    sec_view("security-centre/runbook/<slug:slug>/", runbook_view, name="security_runbook", permission="audit.view")
+    admin_upgrade.register_admin_view("go-live/", golive_page, name="golive_checks", permission="system.health",
+                                      probe=probe)
+    sec_page("monitoring", title_en="Security centre", title_ar="مركز الأمان", icon="shield",
+             url_name="admin:security_centre", permission="audit.view")
+    admin_upgrade.register_page("settings", title_en="Go-live checks", title_ar="فحوصات الإطلاق", icon="rocket_launch",
+                                url_name="admin:golive_checks", permission="system.health", probe=probe)

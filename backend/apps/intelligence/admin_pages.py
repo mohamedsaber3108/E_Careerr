@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.accounts import mfa
+from apps.core.admin_gates import gated, table_probe
 from apps.core.admin_upgrade import register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record, record_strict
 from apps.intelligence import gateway
@@ -482,6 +483,10 @@ def ai_usage_view(request):
     return render(request, USAGE_TEMPLATE, usage_context(request, days))
 
 
+# Gate (spec 01 req 1.2): the old "ai" module had no flag; probe = the gateway config tables answer.
+register_admin_view, register_page = gated(register_admin_view, register_page,
+                                           probe=table_probe("intelligence.AIGatewayConfig", "intelligence.AIModelRoute",
+                                                             "intelligence.AIUsage"))
 register_admin_view("ai-config/", ai_config_view, name="ai_config", permission=PERMISSION)
 register_admin_view("ai-usage/", ai_usage_view, name="ai_usage", permission=PERMISSION)
 register_page("ai", title_en="AI Model & API Key", title_ar="موديل الذكاء الاصطناعي ومفتاح الـAPI",

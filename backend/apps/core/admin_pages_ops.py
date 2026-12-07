@@ -29,6 +29,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.request import Request
 
 from apps.core import rbac
+from apps.core.admin_gates import table_probe
 from apps.core.admin_upgrade import SENSITIVE_PARTS, _role_ok, register_admin_view, register_page
 
 logger = logging.getLogger(__name__)
@@ -475,6 +476,33 @@ def _affected(a) -> list[str]:
     return out
 
 
+_PREVIEW_LABELS = {"subject_en": _("Subject (English)"), "body_en": _("Message (English)"),
+                   "subject_ar": _("Subject (Arabic)"), "body_ar": _("Message (Arabic)")}
+
+
+def readable_preview(preview) -> dict | None:
+    """The AI-draft preview from the approvals service as labelled fields (never the raw dict).
+
+    Kinds the services return: fields (label -> text), text (before / after), pairs (before -> after), unavailable.
+    """
+    if not isinstance(preview, dict):
+        return None
+    kind = preview.get("kind")
+    out: dict = {"kind": kind, "fields": [], "pairs": [], "before": "", "after": "", "title": ""}
+    if kind == "fields":
+        out["fields"] = [(_PREVIEW_LABELS.get(k, k.replace("_", " ").capitalize()), str(v))
+                         for k, v in (preview.get("fields") or {}).items()]
+    elif kind == "text":
+        out.update(title=str(preview.get("title") or ""), before=str(preview.get("before") or ""),
+                   after=str(preview.get("after") or ""),
+                   fields=[(_("Language"), str(preview["language"]))] if preview.get("language") else [])
+        if preview.get("model"):
+            out["fields"].append((_("Model"), str(preview["model"])))
+    elif kind == "pairs":
+        out["pairs"] = [(str(p.get("before") or "-"), str(p.get("after") or "-")) for p in preview.get("pairs") or []]
+    return out
+
+
 def approvals_page(request):
     from apps.core import approvals
     from apps.core.admin_ops_views import _approval_row
@@ -522,7 +550,7 @@ def approvals_page(request):
         rows.append({
             "obj": a, "risk_badge": _badge(a.risk, SEVERITY_KIND.get(a.risk, "info")),
             "status_badge": _badge(a.status, STATUS_KIND.get(a.status, "info")),
-            "affected": _affected(a), "preview": row.get("preview"), "ai_draft": bool(spec and spec.ai_draft),
+            "affected": _affected(a), "preview": readable_preview(row.get("preview")), "ai_draft": bool(spec and spec.ai_draft),
             "can_decide": a.status == "pending" and a.requested_by_id != request.user.pk,
             "own": a.requested_by_id == request.user.pk,
         })
@@ -634,7 +662,7 @@ def health_page(request):
         logger.exception("ops_health_failed")
         data = {"overall": "error", "checks": [{"name": "Health probes", "status": "error",
                                                  "message": "The probes could not run."}],
-                "synthetic": {"checks": []}, "alerts": {"open_total": 0}, "beat": {}, "csp_reports": {},
+                "synthetic": {"checks": []}, "alerts": {"open_total": None}, "beat": {}, "csp_reports": {},
                 "error_tracking": {"dsn_configured": False}}
     checks = data["checks"]
     lookup = lambda *names: [c for c in checks if any(n.lower() in c["name"].lower() for n in names)]  # noqa: E731
@@ -668,27 +696,28 @@ def health_page(request):
     ]
     return _render(request, _("System health"), sections=sections,
                    overall=_badge(data["overall"], STATUS_KIND.get(data["overall"], "info")),
-                   facts=[(_("Open health and security alerts"), data["alerts"].get("open_total", 0)),
+                   facts=[(_("Open health and security alerts"), "-" if data["alerts"].get("open_total") is None else data["alerts"]["open_total"]),
                           (_("Error tracking configured"),
                            _("Yes") if data["error_tracking"]["dsn_configured"] else _("No"))],
                    intro=_("Read-only. The probes run now, on this page load."))
 
 
 # ── registration ──────────────────────────────────────────────────────────────
-register_admin_view("ops/permissions/", permissions_page, name="ops_permissions", permission="roles.view")
-register_admin_view("ops/roles/", roles_page, name="ops_roles", permission="roles.view")
-register_admin_view("ops/approvals/", approvals_page, name="ops_approvals", permission="approvals.decide")
-register_admin_view("ops/notifications/", notifications_page, name="ops_notifications",
-                    permission="notifications.manage")
-register_admin_view("ops/health/", health_page, name="ops_health", permission="system.health")
+# Gate (spec 01 req 1.2): none of these modules has a flag in the old registry, so each is gated by a health probe.
+def _reg(route, view, name, permission, area, title_en, title_ar, icon, *models):
+    gate = {"probe": table_probe(*models)}
+    register_admin_view(route, view, name=name, permission=permission, **gate)
+    register_page(area, title_en=title_en, title_ar=title_ar, icon=icon, url_name=f"admin:{name}",
+                  permission=permission, **gate)
 
-register_page("settings", title_en="Permission catalogue", title_ar="كتالوج الصلاحيات", icon="key",
-              url_name="admin:ops_permissions", permission="roles.view")
-register_page("settings", title_en="Roles", title_ar="الأدوار", icon="admin_panel_settings",
-              url_name="admin:ops_roles", permission="roles.view")
-register_page("settings", title_en="Approvals queue", title_ar="طابور الموافقات", icon="approval",
-              url_name="admin:ops_approvals", permission="approvals.decide")
-register_page("settings", title_en="Staff alerts", title_ar="تنبيهات الفريق", icon="notifications_active",
-              url_name="admin:ops_notifications", permission="notifications.manage")
-register_page("monitoring", title_en="System health", title_ar="صحة النظام", icon="monitor_heart",
-              url_name="admin:ops_health", permission="system.health")
+
+_reg("ops/permissions/", permissions_page, "ops_permissions", "roles.view", "settings", "Permission catalogue",
+     "كتالوج الصلاحيات", "key", "core.CustomRole", "core.AdminRoleAssignment")
+_reg("ops/roles/", roles_page, "ops_roles", "roles.view", "settings", "Roles", "الأدوار", "admin_panel_settings",
+     "core.CustomRole", "core.AdminRoleAssignment")
+_reg("ops/approvals/", approvals_page, "ops_approvals", "approvals.decide", "settings", "Approvals queue",
+     "طابور الموافقات", "approval", "core.ApprovalRequest")
+_reg("ops/notifications/", notifications_page, "ops_notifications", "notifications.manage", "settings",
+     "Staff alerts", "تنبيهات الفريق", "notifications_active", "core.AdminNotification")
+_reg("ops/health/", health_page, "ops_health", "system.health", "monitoring", "System health", "صحة النظام",
+     "monitor_heart", "core.PipelineHealth")
