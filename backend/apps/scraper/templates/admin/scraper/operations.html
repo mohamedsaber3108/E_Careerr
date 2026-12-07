@@ -1,0 +1,90 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+{% translate "Never" as never %}
+<div class="grid gap-4 md:grid-cols-4 mb-6">
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
+    <div class="text-sm text-font-subtle-light">{% translate "Scraping" %}</div>
+    <div class="text-xl font-semibold" data-testid="scraping-state">{% if scraping_enabled %}{% translate "On" %}{% else %}{% translate "Stopped" %}{% endif %}</div>
+    {% if can_stop and scraping_enabled %}<a class="text-sm text-red-600" href="{{ stop_url }}">{% translate "Pause ALL scraping now" %}</a>{% endif %}
+  </div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
+    <div class="text-sm text-font-subtle-light">{% translate "Workers" %}</div>
+    <div class="text-xl font-semibold">{% if workers.available %}{{ workers.names|length }}{% else %}{% translate "No worker answered" %}{% endif %}</div>
+    {% if workers.available %}<div class="text-sm">{% blocktranslate with a=workers.active q=workers.queued %}{{ a }} running, {{ q }} waiting{% endblocktranslate %}</div>{% endif %}
+  </div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
+    <div class="text-sm text-font-subtle-light">{% translate "Sources" %}</div>
+    <div class="text-xl font-semibold">{{ counts.active_sources|default:0 }} {% translate "active" %} / {{ counts.paused_sources|default:0 }} {% translate "paused" %}</div>
+    {% if sources_url %}<a class="text-sm" href="{{ sources_url }}">{% translate "Source registry" %}</a>{% endif %}
+  </div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
+    <div class="text-sm text-font-subtle-light">{% translate "Daily job cap" %}</div>
+    <div class="text-xl font-semibold">{% if global_cap %}{{ global_used }} / {{ global_cap }}{% else %}{% translate "No global cap" %}{% endif %}</div>
+  </div>
+</div>
+
+<h2 class="text-lg font-semibold mb-2">{% translate "Queue" %}</h2>
+<div class="bg-white border border-base-200 rounded-default p-4 mb-6 dark:bg-base-900 dark:border-base-800">
+  <p class="text-sm mb-2">{% blocktranslate with r=counts.running|default:0 t=counts.retrying|default:0 d=counts.dead_letter|default:0 %}{{ r }} running, {{ t }} retrying, {{ d }} dead letters{% endblocktranslate %}</p>
+  <ul class="text-sm list-disc ps-6">
+    {% for s in running %}<li>{{ s.name }} ({% translate "running" %})</li>{% endfor %}
+    {% for s in retrying %}<li>{{ s.name }} ({% translate "retrying" %}, {{ s.error_count }} {% translate "errors" %})</li>{% endfor %}
+    {% if not running and not retrying %}<li class="list-none ps-0">{% translate "The queue is empty." %}</li>{% endif %}
+  </ul>
+</div>
+
+<h2 class="text-lg font-semibold mb-2">{% translate "Anomalies (last 7 days)" %}</h2>
+<div class="bg-white border border-base-200 rounded-default p-4 mb-6 overflow-x-auto dark:bg-base-900 dark:border-base-800" data-testid="anomalies">
+  <table class="w-full text-sm text-start">
+    <thead><tr><th class="text-start p-2">{% translate "Source" %}</th><th class="text-start p-2">{% translate "Started" %}</th><th class="text-start p-2">{% translate "Fetched" %}</th><th class="text-start p-2">{% translate "Problem" %}</th></tr></thead>
+    <tbody>
+    {% for row in anomalies %}
+      <tr><td class="p-2">{% if row.source_url %}<a href="{{ row.source_url }}">{{ row.run.source.name }}</a>{% else %}{{ row.run.source.name }}{% endif %}</td>
+          <td class="p-2">{{ row.run.started_at|date:"Y-m-d H:i" }}</td><td class="p-2">{{ row.run.fetched }}</td>
+          <td class="p-2">{% if row.run.degraded %}{% translate "Degraded" %}{% endif %} {% if row.run.zero_yield_anomaly %}{% translate "Zero yield" %}{% endif %}</td></tr>
+    {% empty %}<tr><td class="p-2" colspan="4">{% translate "No degraded or zero-yield runs." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if zero_sources %}
+  <h3 class="text-sm font-semibold mt-4 mb-2">{% translate "Sources with consecutive zero-yield runs" %}</h3>
+  <table class="w-full text-sm text-start">
+    <tbody>
+    {% for row in zero_sources %}
+      <tr><td class="p-2"><a href="{{ row.url }}">{{ row.s.name }}</a></td><td class="p-2">{{ row.s.consecutive_zero_yield_runs }} {% translate "runs" %}</td>
+          <td class="p-2">{% if can_run %}<a href="{{ row.run_url }}">{% translate "Run now" %}</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+<h2 class="text-lg font-semibold mb-2">{% translate "Dead letters" %}</h2>
+<div class="bg-white border border-base-200 rounded-default p-4 mb-6 overflow-x-auto dark:bg-base-900 dark:border-base-800" data-testid="dead-letters">
+  <table class="w-full text-sm text-start">
+    <thead><tr><th class="text-start p-2">{% translate "Source" %}</th><th class="text-start p-2">{% translate "Error" %}</th><th class="text-start p-2">{% translate "Attempts" %}</th><th class="p-2"></th></tr></thead>
+    <tbody>
+    {% for row in dead %}
+      <tr><td class="p-2"><a href="{{ row.url }}">{{ row.d.source.name }}</a></td><td class="p-2">{{ row.d.error|truncatechars:120 }}</td><td class="p-2">{{ row.d.attempts }}</td>
+          <td class="p-2">{% if can_run %}<a href="{{ row.retry_url }}">{% translate "Retry" %}</a> &middot; <a href="{{ row.dismiss_url }}">{% translate "Dismiss" %}</a>{% endif %}</td></tr>
+    {% empty %}<tr><td class="p-2" colspan="4">{% translate "No pending dead letters." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="text-lg font-semibold mb-2">{% translate "Run history" %}</h2>
+<div class="bg-white border border-base-200 rounded-default p-4 overflow-x-auto dark:bg-base-900 dark:border-base-800" data-testid="run-history">
+  <table class="w-full text-sm text-start">
+    <thead><tr><th class="text-start p-2">{% translate "Source" %}</th><th class="text-start p-2">{% translate "Started" %}</th><th class="text-start p-2">{% translate "Fetched" %}</th><th class="text-start p-2">{% translate "New" %}</th><th class="text-start p-2">{% translate "Duplicates" %}</th><th class="text-start p-2">{% translate "Errors" %}</th><th class="text-start p-2">{% translate "Direct-apply rate" %}</th></tr></thead>
+    <tbody>
+    {% for row in runs %}
+      <tr><td class="p-2">{% if row.source_url %}<a href="{{ row.source_url }}">{{ row.run.source.name }}</a>{% else %}{{ row.run.source.name }}{% endif %}</td>
+          <td class="p-2">{{ row.run.started_at|date:"Y-m-d H:i" }}</td><td class="p-2">{{ row.run.fetched }}</td><td class="p-2">{{ row.run.created }}</td>
+          <td class="p-2">{{ row.run.duplicates }}</td><td class="p-2">{{ row.run.errors }}</td><td class="p-2">{{ row.rate }}</td></tr>
+    {% empty %}<tr><td class="p-2" colspan="7">{% translate "No runs recorded yet." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if dead_letters_url %}<a class="text-sm" href="{{ dead_letters_url }}">{% translate "All dead letters" %}</a>{% endif %}
+</div>
+{% endblock %}

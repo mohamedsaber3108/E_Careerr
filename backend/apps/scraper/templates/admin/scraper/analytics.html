@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<form method="get" class="mb-4 flex gap-2 items-center">
+  <label class="text-sm" for="days">{% translate "Period (days)" %}</label>
+  <select name="days" id="days" class="border border-base-300 rounded-default px-2 py-1 dark:bg-base-900" onchange="this.form.submit()">
+    {% for d in day_options %}<option value="{{ d }}" {% if d == days %}selected{% endif %}>{{ d }}</option>{% endfor %}
+  </select>
+</form>
+{% if error %}<p class="text-red-600 mb-4">{{ error }}</p>{% endif %}
+
+<div class="grid gap-4 md:grid-cols-4 mb-6">
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800"><div class="text-sm">{% translate "Crawl runs" %}</div><div class="text-xl font-semibold">{{ runs.total|default:0 }}</div><div class="text-sm">{{ runs.succeeded|default:0 }} {% translate "succeeded" %}, {{ runs.failed|default:0 }} {% translate "failed" %}{% if failure_rate %} ({{ failure_rate }}){% endif %}</div></div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800"><div class="text-sm">{% translate "New jobs" %}</div><div class="text-xl font-semibold">{{ jobs.new|default:0 }}</div><div class="text-sm">{{ jobs.updated|default:0 }} {% translate "updated" %}, {{ jobs.expired|default:0 }} {% translate "expired" %}</div></div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800"><div class="text-sm">{% translate "Duplicates" %}</div><div class="text-xl font-semibold" data-testid="duplicates">{{ jobs.duplicates|default:0 }}</div><div class="text-sm">{{ jobs.fetched|default:0 }} {% translate "fetched" %}</div></div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800"><div class="text-sm">{% translate "Verified direct-apply rate" %}</div><div class="text-xl font-semibold" data-testid="verified-rate">{% if link_rate %}{{ link_rate }}{% else %}{% translate "No data" %}{% endif %}</div></div>
+</div>
+
+<h2 class="text-lg font-semibold mb-2">{% translate "Jobs per source" %}</h2>
+<div class="bg-white border border-base-200 rounded-default p-4 mb-6 overflow-x-auto dark:bg-base-900 dark:border-base-800" data-testid="source-health">
+  <table class="w-full text-sm text-start">
+    <thead><tr><th class="text-start p-2">{% translate "Source" %}</th><th class="text-start p-2">{% translate "Status" %}</th><th class="text-start p-2">{% translate "Runs" %}</th><th class="text-start p-2">{% translate "Failed" %}</th><th class="text-start p-2">{% translate "Fetched" %}</th><th class="text-start p-2">{% translate "New jobs" %}</th><th class="text-start p-2">{% translate "Yield per run" %}</th><th class="text-start p-2">{% translate "Verified link rate" %}</th><th class="text-start p-2">{% translate "Hours since last success" %}</th></tr></thead>
+    <tbody>
+    {% for s in health %}
+      <tr><td class="p-2">{{ s.name }}</td><td class="p-2">{{ s.status }}</td><td class="p-2">{{ s.runs }}</td><td class="p-2">{{ s.failed_runs }}</td><td class="p-2">{{ s.fetched }}</td><td class="p-2">{{ s.new_jobs }}</td>
+          <td class="p-2">{% if s.yield_per_run is not None %}{{ s.yield_per_run }}{% else %}-{% endif %}</td>
+          <td class="p-2">{% if s.verified_link_rate is not None %}{{ s.verified_link_rate|floatformat:3 }}{% else %}-{% endif %}</td>
+          <td class="p-2">{% if s.freshness_hours is not None %}{{ s.freshness_hours }}{% else %}-{% endif %}</td></tr>
+    {% empty %}<tr><td class="p-2" colspan="9">{% translate "No sources." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="grid gap-4 md:grid-cols-2">
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
+    <h3 class="font-semibold mb-2">{% translate "Top sources by scraped jobs" %}</h3>
+    <ul class="text-sm list-disc ps-6">{% for r in a.top_sources %}<li>{{ r.name }}: {{ r.count }}</li>{% empty %}<li class="list-none ps-0">{% translate "No data" %}</li>{% endfor %}</ul>
+  </div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
+    <h3 class="font-semibold mb-2">{% translate "Top companies" %}</h3>
+    <ul class="text-sm list-disc ps-6">{% for r in a.top_companies %}<li>{{ r.name }}: {{ r.count }}</li>{% empty %}<li class="list-none ps-0">{% translate "No data" %}</li>{% endfor %}</ul>
+  </div>
+  <div class="bg-white border border-base-200 rounded-default p-4 dark:bg-base-900 dark:border-base-800">
+    <h3 class="font-semibold mb-2">{% translate "Freshness and completeness" %}</h3>
+    <p class="text-sm">{% translate "Average age of live jobs (days)" %}: {% if a.freshness_days_avg is not None %}{{ a.freshness_days_avg }}{% else %}-{% endif %}</p>
+    <p class="text-sm">{% translate "Live jobs with description, location and direct link" %}: {% if a.completeness is not None %}{{ a.completeness|floatformat:3 }}{% else %}-{% endif %}</p>
+  </div>
+</div>
+{% endblock %}
