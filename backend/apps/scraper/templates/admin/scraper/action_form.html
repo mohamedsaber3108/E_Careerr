@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-2xl bg-white border border-base-200 rounded-default p-6 dark:bg-base-900 dark:border-base-800">
+  <h2 class="text-lg font-semibold mb-1">{{ action.title }}</h2>
+  <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark mb-4">
+    {% translate "The change is saved with your reason and written to the audit log." %}
+  </p>
+
+  <h3 class="text-sm font-semibold mb-2">{% translate "Selected" %}</h3>
+  <ul class="list-disc ps-6 mb-6 text-sm">
+    {% for item in items %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+
+  <form method="post" data-testid="action-form">
+    {% csrf_token %}
+    <input type="hidden" name="ids" value="{{ ids }}">
+    <input type="hidden" name="next" value="{{ next }}">
+
+    {% for f in fields %}
+      <div class="mb-4">
+        <label class="block text-sm font-medium mb-1" for="id_{{ f.name }}">{{ f.label }}{% if f.required %} *{% endif %}</label>
+        {% if f.choices %}
+          <select class="border border-base-300 rounded-default px-3 py-2 w-full dark:bg-base-900" name="{{ f.name }}" id="id_{{ f.name }}">
+            {% for value, text in f.choices %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+          </select>
+        {% else %}
+          <textarea class="border border-base-300 rounded-default px-3 py-2 w-full dark:bg-base-900" name="{{ f.name }}" id="id_{{ f.name }}" rows="2">{% for k, v in posted.items %}{% if k == f.name %}{{ v }}{% endif %}{% endfor %}</textarea>
+        {% endif %}
+        {% for k, msg in errors.items %}{% if k == f.name %}<p class="text-red-600 text-sm mt-1">{{ msg }}</p>{% endif %}{% endfor %}
+      </div>
+    {% endfor %}
+
+    <div class="mb-6">
+      <label class="block text-sm font-medium mb-1" for="id_reason">{% translate "Reason" %} *</label>
+      <textarea class="border border-base-300 rounded-default px-3 py-2 w-full dark:bg-base-900" name="reason" id="id_reason" rows="3" required>{{ posted.reason }}</textarea>
+      {% if errors.reason %}<p class="text-red-600 text-sm mt-1">{{ errors.reason }}</p>{% endif %}
+    </div>
+
+    <div class="flex gap-3">
+      <button type="submit" class="px-4 py-2 rounded-default text-white {% if action.danger %}bg-red-600{% else %}bg-primary-600{% endif %}">{% translate "Confirm" %}</button>
+      <a href="{{ next }}" class="px-4 py-2 rounded-default border border-base-300">{% translate "Cancel" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
