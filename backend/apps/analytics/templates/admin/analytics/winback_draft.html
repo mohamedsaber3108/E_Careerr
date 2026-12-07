@@ -1,0 +1,59 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-4">
+  <p class="text-sm"><a class="text-primary-600 underline" href="{{ back_url }}">{% translate "All win-back drafts" %}</a>
+    | {{ d.get_kind_display }} | {% translate "State" %}: <strong id="draft-state">{{ state }}</strong>
+    {% if d.ai_model %}| {% translate "Written by AI model" %}: {{ d.ai_model }}{% endif %}</p>
+
+  <form method="post" class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 space-y-3">
+    {% csrf_token %}
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="space-y-2">
+        <label class="text-sm block">{% translate "Subject" %} (EN)<input type="text" name="subject_en" maxlength="150" value="{{ d.subject_en }}" class="w-full border rounded-default px-2 py-1" {% if not editable %}readonly{% endif %}></label>
+        <label class="text-sm block">{% translate "Message" %} (EN)<textarea name="body_en" rows="8" class="w-full border rounded-default p-2" {% if not editable %}readonly{% endif %}>{{ d.body_en }}</textarea></label>
+      </div>
+      <div class="space-y-2" dir="rtl">
+        <label class="text-sm block">الموضوع (AR)<input type="text" name="subject_ar" maxlength="150" value="{{ d.subject_ar }}" class="w-full border rounded-default px-2 py-1" {% if not editable %}readonly{% endif %}></label>
+        <label class="text-sm block">الرسالة (AR)<textarea name="body_ar" rows="8" class="w-full border rounded-default p-2" {% if not editable %}readonly{% endif %}>{{ d.body_ar }}</textarea></label>
+      </div>
+    </div>
+    {% if can_manage and editable %}
+    <div class="flex gap-3">
+      <button name="action" value="save" class="border rounded-default px-3 py-2">{% translate "Save draft" %}</button>
+      <button name="action" value="submit" class="border rounded-default px-3 py-2 bg-primary-600 text-white">{% translate "Send for approval" %}</button>
+    </div>
+    {% endif %}
+  </form>
+
+  {% if state == "pending" and approval %}
+  <form method="post" class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 space-y-2" id="decision">
+    {% csrf_token %}
+    <h2 class="font-semibold">{% translate "Approval" %} #{{ approval.pk }}</h2>
+    <p class="text-sm">{{ approval.summary }}</p>
+    {% if mine %}<p class="text-sm">{% translate "You asked for this approval. A different staff member must decide it." %}</p>
+    {% elif can_decide %}
+      <label class="text-sm block">{% translate "Reason (required for AI-written text)" %}<input type="text" name="note" class="w-full border rounded-default px-2 py-1"></label>
+      <button name="action" value="approve" class="border rounded-default px-3 py-2 bg-primary-600 text-white">{% translate "Approve and send" %}</button>
+      <button name="action" value="reject" class="border rounded-default px-3 py-2">{% translate "Reject" %}</button>
+    {% endif %}
+  </form>
+  {% endif %}
+
+  {% if results and results.measured %}
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4" id="results">
+    <h2 class="font-semibold mb-2">{% translate "Results: messaged group against holdout" %}</h2>
+    <table class="w-full text-sm">
+      <thead><tr><th class="p-2 text-start">{% translate "Group" %}</th><th class="p-2 text-start">{% translate "People" %}</th><th class="p-2 text-start">{% translate "Returned" %}</th><th class="p-2 text-start">{% translate "Rate" %}</th></tr></thead>
+      <tbody>
+        <tr><td class="p-2">{% translate "Messaged" %}</td><td class="p-2">{{ results.send.users }}</td><td class="p-2">{{ results.send.returned }}</td><td class="p-2">{{ results.send.rate|default_if_none:"-" }}</td></tr>
+        <tr><td class="p-2">{% translate "Holdout" %}</td><td class="p-2">{{ results.holdout.users }}</td><td class="p-2">{{ results.holdout.returned }}</td><td class="p-2">{{ results.holdout.rate|default_if_none:"-" }}</td></tr>
+      </tbody>
+    </table>
+    <p class="text-sm mt-2">{% translate "Delivered" %}: {{ results.send.delivered }} | {% translate "Skipped" %}: {{ results.send.skipped }} | {% translate "Failed" %}: {{ results.send.failed }}</p>
+    <p class="text-sm">{% translate "Lift (percentage points)" %}: <strong>{{ results.lift_points|default_if_none:"-" }}</strong>{% if not results.enough_data %} ({% translate "groups are too small to trust this number" %}){% endif %}</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-6">
+  {% if not switch_on %}
+  <div class="p-3 border rounded-default text-sm bg-yellow-50" id="winback-off">{% translate "Win-back is switched off (the 'winback' switch). Groups can be counted, but no draft can be made and nothing is sent." %}</div>
+  {% endif %}
+
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+    <h2 class="font-semibold mb-2">{% translate "Rules in force" %}</h2>
+    <ul class="text-sm list-disc ms-5 space-y-1" id="winback-rules">
+      <li>{% blocktranslate with n=settings.max_messages_per_user d=settings.cap_days %}Frequency cap: at most {{ n }} message(s) per person in {{ d }} days, across all drafts.{% endblocktranslate %}</li>
+      <li>{% blocktranslate with p=settings.holdout_share %}Holdout: {{ p }} of each group is never messaged, so results can be compared.{% endblocktranslate %}</li>
+      <li>{% translate "Opt-out: only people who agreed to marketing email are included, every email has an unsubscribe link, and consent is checked again at send time." %}</li>
+      <li>{% blocktranslate with n=settings.max_audience %}One draft reaches at most {{ n }} people. Results are measured for {{ settings.measure_days }} days after approval.{% endblocktranslate %}</li>
+      <li>{% translate "The AI only writes a draft. A second staff member must approve it in the approvals queue before anything is sent." %}</li>
+    </ul>
+  </div>
+
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="font-semibold">{% translate "Lapsed groups" %}</h2>
+      {% if can_manage %}
+      <form method="post">{% csrf_token %}<button name="action" value="detect" class="border rounded-default px-3 py-1 text-sm">{% translate "Detect again" %}</button></form>
+      {% endif %}
+    </div>
+    <table class="w-full text-sm" id="winback-groups"><tbody>
+      {% for k in kinds %}
+      <tr class="border-t border-base-200 dark:border-base-800">
+        <td class="p-2">{{ k.label }}</td>
+        <td class="p-2"><strong>{{ k.count }}</strong> {% translate "can be messaged" %}</td>
+        <td class="p-2">
+          {% if can_manage and switch_on %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="kind" value="{{ k.key }}"><button name="action" value="draft" class="border rounded-default px-3 py-1">{% translate "Write AI draft" %}</button></form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody></table>
+    <p class="text-xs mt-2">{% translate "Counted" %}: {{ counted_at }}</p>
+  </div>
+
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+    <h2 class="font-semibold mb-2">{% translate "Drafts" %}</h2>
+    <table class="w-full text-sm" id="winback-drafts"><tbody>
+      {% for r in drafts %}
+      <tr class="border-t border-base-200 dark:border-base-800">
+        <td class="p-2"><a class="underline" href="{{ r.url }}">#{{ r.d.pk }}</a></td>
+        <td class="p-2">{{ r.d.get_kind_display }}</td>
+        <td class="p-2">{{ r.state }}</td>
+        <td class="p-2">{{ r.d.subject_en }}</td>
+        <td class="p-2">{{ r.d.audience_size }}</td>
+      </tr>
+      {% empty %}<tr><td class="p-2">{% translate "No drafts yet." %}</td></tr>{% endfor %}
+    </tbody></table>
+    <p class="text-sm mt-3"><a class="underline" href="{{ targets_url }}">{% translate "Targets" %}</a> | <a class="underline" href="{{ picks_url }}">{% translate "Daily picks (read-only)" %}</a></p>
+  </div>
+</div>
+{% endblock %}
