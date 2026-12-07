@@ -21,7 +21,7 @@ MANDATORY_TYPES = frozenset({
     "password_reset", "email_verification", "security", "receipt", "invoice", "legal", "account_deletion",
 })
 MARKETING_TYPES = frozenset({"winback", "campaign", "re_engagement", "weekly_career_digest"})
-OPTIONAL_TYPES = MARKETING_TYPES | {"job_alert", "weekly_digest", "notification_digest"}
+OPTIONAL_TYPES = MARKETING_TYPES | {"job_alert", "weekly_digest", "notification_digest", "notification"}
 EXEMPT_FROM_CAP = frozenset({"campaign_test"})
 
 _EMAIL = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")

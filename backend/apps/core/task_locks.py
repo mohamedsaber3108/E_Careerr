@@ -57,3 +57,8 @@ def claim_once(name: str, ttl: int) -> bool:
 
 def unclaim(name: str) -> None:
     cache.delete(PREFIX + "once:" + name)
+
+
+def extend_claim(name: str, ttl: int) -> None:
+    """Keep a claim for `ttl` seconds more. Claim short before a send, extend once the send is confirmed."""
+    cache.set(PREFIX + "once:" + name, "1", ttl)

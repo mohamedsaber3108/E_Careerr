@@ -7,7 +7,7 @@ from html import escape
 from datetime import timedelta
 
 from celery import shared_task
-from apps.core.task_locks import claim_once, single_instance, unclaim
+from apps.core.task_locks import claim_once, extend_claim, single_instance, unclaim
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -16,6 +16,10 @@ from .service import should_send_email, _get_or_create_preferences
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
+
+NOTIFICATION_MAIL_TYPE = "notification"
+CLAIM_TTL = 10 * 60  # a claim without a confirmed send frees itself after this long
+SENT_TTL = 7 * 24 * 3600
 
 
 @shared_task(ignore_result=True)
@@ -44,8 +48,22 @@ def deliver_notification(notification_id: int):
 
     # A retry or a double queue must not mail the same notification twice: the first run claims it, and the
     # claim is given back only when the send failed, so a later retry can try again.
+    # A policy block is not a provider failure: email_off and unsubscribed are final, a rate cap is retried
+    # after its window. Neither takes the claim.
+    from apps.emails import policy
+
+    reason = policy.blocked_reason(user, user.email, NOTIFICATION_MAIL_TYPE)
+    if reason:
+        if reason == "rate_cap":
+            _retry_after_cap(notification_id)
+        else:
+            logger.info(f"deliver_notification: {notification_id} not sent ({reason}), final")
+        return
+
+    # The claim is short: a worker that dies mid-send frees it after CLAIM_TTL, and it is kept for a week
+    # only once the mail really left.
     claim = f"notification-email:{notification_id}"
-    if not claim_once(claim, 7 * 24 * 3600):
+    if not claim_once(claim, CLAIM_TTL):
         logger.info(f"deliver_notification: {notification_id} already handled, not sending again")
         return
 
@@ -56,15 +74,22 @@ def deliver_notification(notification_id: int):
     html_content = _build_notification_html(notification)
     text_content = notification.message
 
-    success, tracking_id = email_service.send_email(
-        to_email=user.email,
-        subject=subject,
-        html_content=html_content,
-        text_content=text_content,
-        user=user,
-    )
+    try:
+        success, tracking_id = email_service.send_email(
+            to_email=user.email,
+            subject=subject,
+            html_content=html_content,
+            text_content=text_content,
+            template_type=NOTIFICATION_MAIL_TYPE,
+            user=user,
+        )
+    except Exception:
+        unclaim(claim)
+        raise
 
-    if not success:
+    if success:
+        extend_claim(claim, SENT_TTL)
+    else:
         unclaim(claim)
         _retry_later(notification_id)
 
@@ -75,6 +100,23 @@ def deliver_notification(notification_id: int):
         logger.info(f"Notification email sent for notification {notification_id} to {user.email}")
     else:
         logger.error(f"Failed to send notification email for {notification_id} to {user.email}")
+
+
+def _retry_after_cap(notification_id: int) -> bool:
+    """The hourly mail cap is full: try again once the window has moved on (at most 6 times)."""
+    from django.core.cache import cache
+
+    key = f"notification-email-cap-retries:{notification_id}"
+    cache.add(key, 0, 24 * 3600)
+    try:
+        n = cache.incr(key)
+    except ValueError:
+        n = 1
+    if n > 6:
+        logger.error(f"deliver_notification: {notification_id} dropped, mail cap stayed full")
+        return False
+    deliver_notification.apply_async(args=[notification_id], countdown=3600 + 60)
+    return True
 
 
 def _retry_later(notification_id: int) -> bool:
@@ -178,27 +220,43 @@ def _send_digest_for_user(user, prefs: NotificationPreference, period_hours: int
 
     # One digest per user per day (or week): a re-run of the task after a crash does not mail it again.
     bucket = timezone.now().strftime("%G-%V" if period_hours >= 168 else "%Y%m%d")
-    claim = f"notification-digest:{user.pk}:{period_hours}:{bucket}"
-    if not claim_once(claim, 8 * 24 * 3600):
+    from apps.emails import policy
+
+    reason = policy.blocked_reason(user, user.email, "notification_digest")
+    if reason:
+        # A policy block is final for this period (the next run picks the user up again); no claim is taken.
+        logger.info(f"digest for user {user.pk} not sent ({reason})")
         return False
 
-    # Build digest content
-    subject = f"Your notification digest ({notifications.count()} updates)"
-    html_content = _build_digest_html(user, notifications)
-    text_content = _build_digest_text(notifications)
+    claim = f"notification-digest:{user.pk}:{period_hours}:{bucket}"
+    if not claim_once(claim, CLAIM_TTL):
+        return False
 
-    from apps.emails.service import email_service
+    try:
+        # Build digest content
+        subject = f"Your notification digest ({notifications.count()} updates)"
+        html_content = _build_digest_html(user, notifications)
+        text_content = _build_digest_text(notifications)
 
-    success, _ = email_service.send_email(
-        to_email=user.email,
-        subject=subject,
-        html_content=html_content,
-        text_content=text_content,
-        template_type="notification_digest",
-        user=user,
-    )
+        from apps.emails.service import email_service
 
-    if not success:
+        success, _ = email_service.send_email(
+            to_email=user.email,
+            subject=subject,
+            html_content=html_content,
+            text_content=text_content,
+            template_type="notification_digest",
+            user=user,
+        )
+    except Exception:
+        # One user's error must not stop the others, and must not keep that user's digest claimed.
+        logger.exception(f"digest for user {user.pk} failed")
+        unclaim(claim)
+        return False
+
+    if success:
+        extend_claim(claim, 8 * 24 * 3600)
+    else:
         unclaim(claim)
     return success
 
