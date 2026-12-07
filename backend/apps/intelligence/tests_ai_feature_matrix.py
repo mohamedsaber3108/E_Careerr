@@ -95,7 +95,7 @@ def test_an_agent_run_charges_ai_credits_once_in_the_gateway():
                    task="chat", feature="rashid_agent", user_id=seeker.pk)
         record_run(SimpleNamespace(model=None), SimpleNamespace(usage=usage), task="fast", feature="admin_agent",
                    staff_id=staff.pk)
-    assert [c.args for c in charge.call_args_list] == [(seeker.pk, "rashid_agent")] * 2  # staff: none
+    assert [c.args for c in charge.call_args_list] == [(seeker.pk, "rashid_message")] * 2  # same weight as the request check; staff: none
 
 
 @pytest.mark.django_db

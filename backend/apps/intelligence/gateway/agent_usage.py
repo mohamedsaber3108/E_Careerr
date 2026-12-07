@@ -45,6 +45,10 @@ def _tokens(result) -> tuple[int, int]:
     return int(getattr(u, "input_tokens", 0) or 0), int(getattr(u, "output_tokens", 0) or 0)
 
 
+# The request-time check (RequiresFeature ai_credits, action=rashid_message) and this charge must use one weight.
+CHARGE_ACTION = {"rashid_agent": "rashid_message"}
+
+
 def _charge(user_id, feature: str) -> None:
     """ai_credits for a finished agent run (spec 01b task 7). Staff and system runs are exempt in ai_credits."""
     if not user_id:
@@ -52,7 +56,7 @@ def _charge(user_id, feature: str) -> None:
     try:
         from apps.payments import ai_credits
 
-        ai_credits.charge(user_id, feature)
+        ai_credits.charge(user_id, CHARGE_ACTION.get(feature, feature))
     except Exception:
         pass
 
