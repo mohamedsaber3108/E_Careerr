@@ -1,0 +1,57 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/intelligence/_ai_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="aic">
+  <section>
+    <form method="get" class="row">
+      <label>{% translate "Days" %}<input type="number" name="days" value="{{ days }}" min="1" max="366"></label>
+      <button type="submit" class="alt">{% translate "Show" %}</button>
+      <a href="{{ usage_list_url }}">{% translate "Every AI call (read-only list)" %}</a>
+    </form>
+    <p>
+      {% translate "Spent this month" %}: <strong>${{ month_spend }}</strong>
+      {% if global_budget %}
+        · {% translate "Global budget" %}: ${{ global_budget.monthly_limit_usd }} · {% translate "Remaining" %}: <strong>${{ global_budget.remaining_usd }}</strong>
+        {% if global_budget.hard_stop %}<span class="pill off">{% translate "Hard stop" %}</span>{% endif %}
+      {% else %}
+        <span class="muted">· {% translate "No global budget is set." %}</span>
+      {% endif %}
+    </p>
+  </section>
+
+  {% include "admin/intelligence/_ai_cards.html" %}
+
+  <section>
+    <h2>{% translate "Usage per feature" %}</h2>
+    <table>
+      <tr><th>{% translate "Feature" %}</th><th>{% translate "Calls" %}</th><th>{% translate "Errors" %}</th>
+          <th>{% translate "Tokens in" %}</th><th>{% translate "Tokens out" %}</th><th>{% translate "Cost (USD)" %}</th>
+          <th>{% translate "Monthly budget" %}</th><th>{% translate "Remaining" %}</th></tr>
+      {% for r in by_feature %}
+      <tr><td>{{ r.feature }}</td><td>{{ r.calls }}</td><td>{{ r.errors }}</td><td>{{ r.tokens_in|default:0 }}</td>
+          <td>{{ r.tokens_out|default:0 }}</td><td>{{ r.cost|default:0 }}</td>
+          <td>{{ r.budget|default:"-" }}</td><td>{{ r.remaining|default:"-" }}</td></tr>
+      {% empty %}
+      <tr><td colspan="8" class="muted">{% translate "No AI calls in this period." %}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section>
+    <h2>{% translate "Usage per user (top 25)" %}</h2>
+    <table>
+      <tr><th>{% translate "User" %}</th><th>{% translate "Calls" %}</th><th>{% translate "Errors" %}</th>
+          <th>{% translate "Tokens in" %}</th><th>{% translate "Tokens out" %}</th><th>{% translate "Cost (USD)" %}</th></tr>
+      {% for r in by_user %}
+      <tr><td>{{ r.email }}</td><td>{{ r.calls }}</td><td>{{ r.errors }}</td><td>{{ r.tokens_in|default:0 }}</td>
+          <td>{{ r.tokens_out|default:0 }}</td><td>{{ r.cost|default:0 }}</td></tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">{% translate "No per-user calls in this period." %}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+</div>
+{% endblock %}
