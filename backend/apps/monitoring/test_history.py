@@ -6,6 +6,7 @@ No test output is stored beyond the first 500 characters of a failure message.
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 
 from django.db import transaction
@@ -23,15 +24,14 @@ class ReportError(ValueError):
 def _parse(data: bytes):
     if len(data) > MAX_BYTES:
         raise ReportError("report too large")
-    if b"<!DOCTYPE" in data[:4096].upper() or b"<!ENTITY" in data.upper():
+    # defusedxml is not a dependency, so a DTD is refused outright: it is the only way to declare entities.
+    # A NUL byte means UTF-16/32, where the byte check below would miss "<!DOCTYPE"; every other encoding the
+    # parser reads is ASCII-compatible, so the check covers the whole document.
+    if b"\x00" in data or b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
         raise ReportError("DTD and entities are not allowed")
     try:
-        import defusedxml.ElementTree as ET
-    except ImportError:  # the guard above already refuses DTD and entities
-        import xml.etree.ElementTree as ET
-    try:
         return ET.fromstring(data)
-    except Exception as exc:
+    except Exception as exc:  # ParseError, but also anything else the parser raises on hostile input
         raise ReportError(f"not valid XML: {type(exc).__name__}")
 
 

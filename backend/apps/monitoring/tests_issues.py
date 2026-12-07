@@ -1,3 +1,5 @@
+from unittest import mock
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -139,6 +141,22 @@ def test_bad_reports_are_refused():
     with pytest.raises(test_history.ReportError):
         test_history.import_report(junit([("a", "t", "pass")]), "not-a-sha")
     assert TestRun.objects.count() == 0
+
+
+def test_doctype_is_refused_anywhere_in_the_file_and_in_utf16():
+    body = junit([("a", "t", "pass")])
+    late = b"<?xml version='1.0'?>" + b" " * 6000 + b'<!DOCTYPE x [<!ENTITY a "b">]>' + body
+    utf16 = '<?xml version="1.0" encoding="utf-16"?><!DOCTYPE x><testsuite/>'.encode("utf-16")
+    for data in (late, utf16, b"<!doctype x>" + body):
+        with pytest.raises(test_history.ReportError, match="not allowed"):
+            test_history.import_report(data, SHA)
+    assert TestRun.objects.count() == 0
+
+
+def test_any_parser_error_becomes_a_report_error():
+    with mock.patch("apps.monitoring.test_history.ET.fromstring", side_effect=RuntimeError("boom")):
+        with pytest.raises(test_history.ReportError, match="RuntimeError"):
+            test_history.import_report(junit([("a", "t", "pass")]), SHA)
 
 
 def test_management_command_and_history_api(tmp_path):
