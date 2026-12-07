@@ -42,10 +42,9 @@ def scrape_region_egypt(search_term: str = "software engineer") -> List[Dict]:
             results.append({
                 'title': job.get('title', ''),
                 'company_name': job.get('company', ''),
-                'description': job.get('description', ''),
                 'location': job.get('location', ''),
                 'source': 'indeed_egypt',
-                'source_url': job.get('job_url', ''),
+                # No job URL and no description: the aggregator's apply link must never travel further.
             })
         return results
 
@@ -77,10 +76,9 @@ def scrape_region_gulf(search_term: str = "software engineer") -> List[Dict]:
             results.append({
                 'title': job.get('title', ''),
                 'company_name': job.get('company', ''),
-                'description': job.get('description', ''),
                 'location': job.get('location', ''),
                 'source': 'indeed_gulf',
-                'source_url': job.get('job_url', ''),
+                # No job URL and no description: the aggregator's apply link must never travel further.
             })
         return results
 

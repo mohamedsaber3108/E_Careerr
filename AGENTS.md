@@ -102,3 +102,6 @@ status words — it's the one place in this repo that formalizes it.
   Expired/Archived/Broken/Duplicate/Rejected/Direct-source verified) should
   be recomputed on a recurring cadence, not just at ingestion time — verify
   a recurring verification job actually exists before assuming freshness.
+  Update: `stale` (daily `sweep_stale_jobs`) and `pending_review` (employer
+  resolver hold) now have writers, both behind the `job_quality_sweep` switch
+  (default off). See docs/decisions/0002-job-status-mapping.md.

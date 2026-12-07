@@ -15,7 +15,9 @@ class InterviewSessionSerializer(serializers.ModelSerializer):
             'difficulty', 'mode', 'status', 'overall_score',
             'score_breakdown', 'feedback_summary', 'started_at', 'completed_at'
         ]
-        read_only_fields = ['id', 'user', 'started_at', 'completed_at']
+        # Results and progress are written by the interview service, never by the client.
+        read_only_fields = ['id', 'user', 'started_at', 'completed_at', 'status', 'overall_score',
+                            'score_breakdown', 'feedback_summary']
 
 
 class StartInterviewSerializer(serializers.Serializer):

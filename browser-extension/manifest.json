@@ -3,18 +3,12 @@
   "name": "E-Career Autofill",
   "version": "0.1.0",
   "description": "Pre-fill job application forms on supported ATS platforms using your E-Career profile.",
-  "permissions": ["storage", "activeTab"],
-  "host_permissions": [
-    "https://boards.greenhouse.io/*",
-    "https://jobs.lever.co/*",
-    "https://jobs.ashbyhq.com/*",
-    "https://apply.workable.com/*",
-    "https://jobs.smartrecruiters.com/*",
-    "https://*.teamtailor.com/*",
-    "https://*.recruitee.com/*",
-    "https://*.myworkdayjobs.com/*",
-    "https://*.icims.com/*"
-  ],
+  "permissions": ["storage"],
+  "host_permissions": ["https://jobs.usamif.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'none'; connect-src https://jobs.usamif.com"
+  },
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
@@ -30,12 +24,12 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://jobs.lever.co/*"],
+      "matches": ["https://jobs.lever.co/*/*/apply"],
       "js": ["content-lever.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://jobs.ashbyhq.com/*"],
+      "matches": ["https://jobs.ashbyhq.com/*/*/application"],
       "js": ["content-ashby.js"],
       "run_at": "document_idle"
     },
@@ -45,7 +39,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://jobs.smartrecruiters.com/*"],
+      "matches": ["https://jobs.smartrecruiters.com/oneclick-ui/*", "https://jobs.smartrecruiters.com/*/*"],
       "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
       "run_at": "document_idle"
     },
@@ -68,6 +62,21 @@
       "matches": ["https://*.recruitee.com/o/*"],
       "js": ["ats-common.js", "ats-selectors.js", "content-ats.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://boards.greenhouse.io/*", "https://job-boards.greenhouse.io/*", "https://jobs.lever.co/*",
+        "https://jobs.ashbyhq.com/*/*/application", "https://apply.workable.com/*", "https://jobs.smartrecruiters.com/*",
+        "https://*.teamtailor.com/*", "https://*.recruitee.com/*", "https://*.myworkdayjobs.com/*",
+        "https://*.icims.com/*"
+      ],
+      "js": ["ats-confirm.js", "content-confirm.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://jobs.usamif.com/*"],
+      "js": ["content-site.js"],
+      "run_at": "document_start"
     }
   ],
   "icons": {

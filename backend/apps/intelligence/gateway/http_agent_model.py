@@ -221,12 +221,16 @@ def _params_for(route: ResolvedRoute) -> tuple[int, float]:
     return int(max_tokens), float(temperature)
 
 
-def _record(rt: ResolvedRoute, task: str, feature: str, tin: int, tout: int) -> None:
+def _record(rt: ResolvedRoute, task: str, feature: str, tin: int, tout: int, latency_ms: int = 0) -> None:
     from apps.intelligence.llm_plugin import LLMResponse
 
+    from .agent_usage import current
+
+    who = current()
     cost = float(rt.cost_in_per_1k * tin / 1000 + rt.cost_out_per_1k * tout / 1000)
-    usage.record(route=rt, task=task, feature=feature, user_id=None,
-                 response=LLMResponse(content="", model=rt.model_id, tokens_in=tin, tokens_out=tout, latency_ms=0, cost_usd=cost))
+    usage.record(route=rt, task=task, feature=feature, user_id=who.user_id, staff_id=who.staff_id,
+                 response=LLMResponse(content="", model=rt.model_id, tokens_in=tin, tokens_out=tout,
+                                      latency_ms=latency_ms, cost_usd=cost))
 
 
 _ADAPTERS = {"openai_compat": _openai, "anthropic": _anthropic, "google": _google}
@@ -250,14 +254,19 @@ def build_http_agent_model(route: ResolvedRoute, *, task: str = "chat", feature:
         last: Exception | None = None
         for rt in chain:
             for _attempt in range(1 + max(0, rt.retries)):
+                started = time.time()
                 try:
                     parts, tin, tout = _ADAPTERS[rt.provider](rt, system, turns, info)
-                    _record(rt, task, feature, tin, tout)
+                    _record(rt, task, feature, tin, tout, int((time.time() - started) * 1000))
                     return ModelResponse(parts=parts or [TextPart("")], usage=RequestUsage(input_tokens=tin, output_tokens=tout),
                                          model_name=rt.model_id)
                 except AIProviderError as exc:
                     last = exc
-                    usage.record(route=rt, task=task, feature=feature, user_id=None, error=type(exc).__name__)
+                    from .agent_usage import current
+
+                    who = current()
+                    usage.record(route=rt, task=task, feature=feature, user_id=who.user_id, staff_id=who.staff_id,
+                                 error=type(exc).__name__)
                     if not getattr(exc, "retryable", False):
                         break
                     time.sleep(0)  # no backoff inside an agent turn; the next route or retry follows at once

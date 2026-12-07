@@ -200,7 +200,9 @@ class Quote:
 def quote(user, package: Package, coupon_code: str = "", *, auto_promotions: bool = True) -> Quote:
     """Final-price preview. Writes nothing. Stacking rule: the single best discount applies,
     unless the coupon is marked stackable, in which case it applies on top of the promotion."""
-    subtotal = int(package.price_amount)
+    from .price_schedule import checkout_price
+
+    subtotal = checkout_price(user, package)  # a renewing subscriber keeps a grandfathered price
     q = Quote(ok=True, subtotal=subtotal)
 
     best_promo, best_amount = None, 0
@@ -294,6 +296,39 @@ def _trial_subject(user, promo: Promotion):
     return "user", str(user.pk)
 
 
+def trial_problem(user, promo: Promotion, now=None) -> str | None:
+    """Why this user cannot start this trial right now, or None. Reads only."""
+    now = now or _now()
+    if not promo.is_active:
+        return "inactive"
+    if promo.needs_payment_method:
+        return "needs_payment_method"
+    if promo.plan_id is None or promo.value <= 0:
+        return "misconfigured"
+    w = _window_problem(promo.start_at, promo.end_at, now)
+    if w:
+        return w
+    if promo.requires and not (REQUIREMENTS.get(promo.requires) or (lambda u: False))(user):
+        return "requirement_not_met"
+    if promo.max_redemptions and promotion_uses(promo) >= promo.max_redemptions:
+        return "exhausted"
+    if promo.per_user_limit and promotion_uses(promo, user) >= promo.per_user_limit:
+        return "per_user_limit"
+    stype, sid = _trial_subject(user, promo)
+    if Subscription.objects.filter(subject_type=stype, subject_id=sid, status__in=("active", "trial", "past_due")
+                                   ).filter(Q(current_period_end__isnull=True) | Q(current_period_end__gt=now)
+                                            ).exists():
+        return "already_subscribed"
+    return None
+
+
+def trial_offers(user) -> list[Promotion]:
+    """Trials this user could start now with no card. Used to show the start button only when it will work."""
+    now = _now()
+    promos = Promotion.objects.filter(kind=Promotion.Kind.TRIAL, is_active=True).select_related("plan")
+    return [p for p in promos if trial_problem(user, p, now) is None]
+
+
 def start_trial(user, code: str) -> Subscription:
     """Start a no-card trial of the promotion's plan. Downgrade is automatic: when the period ends the
     subscription no longer counts (entitlements.plan_for) and `expire_trials` marks it expired."""
@@ -303,26 +338,12 @@ def start_trial(user, code: str) -> Subscription:
                                                               kind=Promotion.Kind.TRIAL).first()
         if promo is None:
             raise PromotionError("unknown")
-        if not promo.is_active:
-            raise PromotionError("inactive")
-        if promo.needs_payment_method:
+        problem = trial_problem(user, promo, now)
+        if problem == "needs_payment_method":
             raise PromotionError("needs_payment_method", "Trials that ask for a payment method start at checkout.")
-        if promo.plan_id is None or promo.value <= 0:
-            raise PromotionError("misconfigured")
-        w = _window_problem(promo.start_at, promo.end_at, now)
-        if w:
-            raise PromotionError(w)
-        if promo.requires and not (REQUIREMENTS.get(promo.requires) or (lambda u: False))(user):
-            raise PromotionError("requirement_not_met")
-        if promo.max_redemptions and promotion_uses(promo) >= promo.max_redemptions:
-            raise PromotionError("exhausted")
-        if promo.per_user_limit and promotion_uses(promo, user) >= promo.per_user_limit:
-            raise PromotionError("per_user_limit")
+        if problem:
+            raise PromotionError(problem)
         stype, sid = _trial_subject(user, promo)
-        if Subscription.objects.filter(subject_type=stype, subject_id=sid, status__in=("active", "trial", "past_due")
-                                       ).filter(Q(current_period_end__isnull=True) | Q(current_period_end__gt=now)
-                                                ).exists():
-            raise PromotionError("already_subscribed")
         sub = Subscription.objects.create(
             subject_type=stype, subject_id=sid, plan=promo.plan, status=Subscription.Status.TRIAL,
             current_period_start=now, current_period_end=now + timedelta(days=int(promo.value)))

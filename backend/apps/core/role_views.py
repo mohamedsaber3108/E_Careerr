@@ -186,6 +186,9 @@ class AdminRoleAssignmentCreateView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         a = AdminRoleAssignment.objects.select_related("user", "granted_by").get(pk=a.pk)
+        from apps.accounts.admin_session import revoke_user_sessions
+
+        revoke_user_sessions(target)  # P01: a role change signs the target out; they sign in again with the new role
         return _ok(_row(a), status.HTTP_201_CREATED)
 
 
@@ -220,4 +223,7 @@ class AdminRoleAssignmentDetailView(APIView):
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         except _AuditWriteFailed:
             return _audit_down()
+        from apps.accounts.admin_session import revoke_user_sessions
+
+        revoke_user_sessions(target)
         return _ok({"id": assignment_id, "user_id": target.pk, "role": role})

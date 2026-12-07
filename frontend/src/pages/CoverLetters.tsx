@@ -229,6 +229,7 @@ export default function CoverLetters() {
                         }
                       }}
                       disabled={deleteMutation.isPending}
+                      aria-label={isAr ? "حذف الخطاب" : "Delete cover letter"}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>

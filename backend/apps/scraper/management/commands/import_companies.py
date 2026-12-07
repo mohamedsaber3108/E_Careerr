@@ -6,6 +6,7 @@ import json
 import requests
 from django.core.management.base import BaseCommand
 from apps.jobs.models import Company, Source
+from apps.scraper import politeness
 
 
 OPENJOBS_URL = "https://raw.githubusercontent.com/outscal/OpenJobs/main/data/companies_v2.json"
@@ -39,7 +40,7 @@ class Command(BaseCommand):
         else:
             self.stdout.write("Downloading companies from OpenJobs repository...")
             try:
-                response = requests.get(OPENJOBS_URL, timeout=30)
+                response = politeness.call(requests.get, OPENJOBS_URL, timeout=30)  # fixed public URL
                 response.raise_for_status()
                 data = response.json()
             except requests.RequestException as e:

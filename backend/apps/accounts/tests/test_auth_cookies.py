@@ -77,7 +77,7 @@ def test_login_sets_httponly_secure_lax_cookies_and_keeps_tokens_out_of_the_body
     for name in ("ecareer_access", "ecareer_refresh"):
         morsel = r.cookies[name]
         assert morsel["httponly"] and morsel["secure"] and morsel["samesite"] == "Lax"
-    assert r.cookies["ecareer_refresh"]["path"] == "/api/v1/auth/"
+    assert r.cookies["ecareer_refresh"]["path"] == "/api/v1/"
     assert "csrftoken" in r.cookies
 
 
@@ -295,3 +295,74 @@ async def test_websocket_accepts_the_cookie_in_cookie_mode_and_the_header_always
     with override_settings(AUTH_COOKIE_MODE=False):
         assert not (await _ws_user(cookie)).is_authenticated
         assert (await _ws_user(header)).pk == 7
+
+
+# ── session revocation in cookie mode ────────────────────────────────────────
+
+CHANGE_PW_ME = "/api/v1/users/me/change-password/"
+
+
+def _rotate(client):
+    csrf = client.get("/api/v1/auth/csrf/").json()["data"]["csrf"]
+    r = client.post(REFRESH, {}, format="json", HTTP_X_CSRFTOKEN=csrf)
+    assert r.status_code == 200, r.content
+    return csrf
+
+
+def _refresh_status(client, csrf):
+    return client.post(REFRESH, {}, format="json", HTTP_X_CSRFTOKEN=csrf).status_code
+
+
+@pytest.mark.django_db
+@cookie_on
+def test_rotated_refresh_token_is_outstanding_and_revocable():
+    from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+
+    from apps.accounts.session_revocation import revoke_refresh_tokens
+
+    u = _user()
+    c = _client()
+    _login(c)
+    _rotate(c)
+    jti = RefreshToken(c.cookies["ecareer_refresh"].value)["jti"]
+    assert OutstandingToken.objects.filter(user=u, jti=jti).exists()
+    assert revoke_refresh_tokens(u) >= 1
+    csrf = c.get("/api/v1/auth/csrf/").json()["data"]["csrf"]
+    assert _refresh_status(c, csrf) == 401
+
+
+@pytest.mark.django_db
+@cookie_on
+def test_password_reset_after_rotation_revokes_the_session():
+    from django.contrib.auth.tokens import default_token_generator
+    from django.urls import reverse
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    u = _user()
+    c = _client()
+    _login(c)
+    csrf = _rotate(c)
+    r = _client().post(reverse("accounts:password-reset-confirm"), {
+        "uid": urlsafe_base64_encode(force_bytes(u.pk)), "token": default_token_generator.make_token(u),
+        "new_password": "Another-Str0ng-9!", "new_password_confirm": "Another-Str0ng-9!",
+    }, format="json")
+    assert r.status_code == 200, r.content
+    assert _refresh_status(c, csrf) == 401
+
+
+@pytest.mark.django_db
+@cookie_on
+@pytest.mark.parametrize("url", [CHANGE_PW, CHANGE_PW_ME])
+def test_password_change_keeps_the_callers_cookie_session_and_revokes_others(url):
+    _user()
+    mine, other = _client(), _client()
+    csrf = _login(mine).json()["data"]["csrf"]
+    other_csrf = _login(other).json()["data"]["csrf"]
+    csrf = _rotate(mine)  # the caller's current refresh token is a rotated one
+    r = mine.post(url, {
+        "current_password": PW, "new_password": "Another-Str0ng-9!", "new_password_confirm": "Another-Str0ng-9!",
+    }, format="json", HTTP_X_CSRFTOKEN=csrf)
+    assert r.status_code == 200, r.content
+    assert _refresh_status(mine, csrf) == 200
+    assert _refresh_status(other, other_csrf) == 401

@@ -3,6 +3,8 @@ Monitoring & Observability URLs
 """
 from django.urls import path
 from apps.monitoring import views
+from apps.monitoring.csp_views import CspReportView
+from apps.monitoring.issue_views import ReportProblemView
 
 app_name = 'monitoring'
 
@@ -26,6 +28,12 @@ urlpatterns = [
     # Error logs
     path('errors/', views.error_logs, name='error-logs'),
     
+    # Browsers send CSP violation reports here (public, capped, switch csp_reports)
+    path('csp-report/', CspReportView.as_view(), name='csp-report'),
+
+    # Signed-in users report a problem (issue_center switch, 5 per hour)
+    path('report-problem/', ReportProblemView.as_view(), name='report-problem'),
+
     # Uptime records
     path('uptime/', views.uptime_records, name='uptime-records'),
 ]

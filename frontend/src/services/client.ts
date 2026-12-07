@@ -3,7 +3,7 @@
  * and automatic token refresh on 401.
  */
 
-const API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000") + "/api/v1";
+import { API_V1 as API_BASE } from "@/lib/api-base";
 
 const TOKEN_KEY = "usam_access";
 const REFRESH_KEY = "usam_refresh";
@@ -55,10 +55,15 @@ export function setTokens(access: string, refresh: string) {
   localStorage.setItem(TOKEN_KEY, access);
   localStorage.setItem(REFRESH_KEY, refresh);
 }
+// Per-person data kept in the browser besides the tokens: removed on sign-out so the next person on a shared
+// computer does not see it (audit 12.11).
+export const PRIVATE_BROWSER_KEYS = ["usam-recent-searches", "usam_job_prefs", "admin-users-saved-views"];
+
 export function clearTokens() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(SESSION_KEY);
+  PRIVATE_BROWSER_KEYS.forEach((k) => localStorage.removeItem(k));
   csrfToken = null;
 }
 
@@ -178,8 +183,26 @@ async function fetchWithAuth(
   const token = auth ? getAccessToken() : null;
   let res = await makeRequest(token);
 
+  // P01: a staff sign-in that hit its idle or absolute limit, or was revoked (role change, MFA reset), is over.
+  // Refreshing the token cannot bring it back, so do not try: show the "signed out for safety" screen instead.
+  let sessionEnded = false;
+  if (res.status === 401 && auth) {
+    const code = await readErrorCode(res);
+    if (code === "admin_session_expired" || code === "session_revoked") {
+      let reason = "revoked";
+      try {
+        reason = (await res.clone().json())?.errors?.reason ?? reason;
+      } catch {
+        /* keep the default */
+      }
+      sessionEnded = true;
+      window.dispatchEvent(new CustomEvent("auth:session-ended", { detail: { reason } }));
+      window.dispatchEvent(new CustomEvent("auth:logout"));
+    }
+  }
+
   // Auto-refresh on 401
-  if (res.status === 401 && auth && (isCookieMode() ? hasSession() : getRefreshToken())) {
+  if (!sessionEnded && res.status === 401 && auth && (isCookieMode() ? hasSession() : getRefreshToken())) {
     if (isRefreshing) {
       // Wait for existing refresh
       const freshToken = await new Promise<string | null>((resolve) => {

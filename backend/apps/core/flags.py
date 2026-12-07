@@ -68,9 +68,19 @@ def audience_of(user) -> str:
 
 
 def company_of(user) -> str | None:
+    """The user's company: their own employer profile, else an active accepted team membership."""
     try:
         profile = user.employer_profile
-        return str(profile.company_id) if profile.company_id else None
+        if profile.company_id:
+            return str(profile.company_id)
+    except Exception:
+        pass
+    try:
+        from apps.employers.models import EmployerTeamMember
+
+        cid = (EmployerTeamMember.objects.filter(user_id=user.pk, is_active=True, accepted_at__isnull=False)
+               .values_list("company_id", flat=True).first())
+        return str(cid) if cid else None
     except Exception:
         return None
 

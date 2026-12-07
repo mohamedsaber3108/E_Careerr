@@ -9,16 +9,21 @@ A route that names a provider with no registered implementation fails closed wit
 it never falls back silently to another vendor.
 
 To add a provider, implement the interface and call `register_stt` / `register_tts` at import time.
+
+Audio privacy: the raw audio, the transcript file and the transcription job are always deleted as soon as the
+text is read. INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION=False is refused (ignored with a warning) unless DEBUG
+is on; the local temp file is always removed.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import tempfile
 import time
 import uuid
-from typing import Callable, Optional, Protocol
+from typing import AsyncIterator, Callable, Optional, Protocol
 
 import boto3
 from django.conf import settings
@@ -67,6 +72,30 @@ class AwsTextToSpeech:
         return response["AudioStream"].read()
 
 
+def delete_after_transcription() -> bool:
+    """Always True in production. The setting can only be False while DEBUG is on (a developer inspecting audio)."""
+    if getattr(settings, "INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION", True):
+        return True
+    if getattr(settings, "DEBUG", False):
+        return False
+    logger.warning("INTERVIEW_AUDIO_DELETE_AFTER_TRANSCRIPTION=False is refused outside DEBUG: raw audio is deleted")
+    return True
+
+
+def available(task: str) -> bool:
+    """True when `task` (voice_stt / voice_tts) has a working provider: a registered one picked by the gateway
+    route, or the AWS default (speech to text also needs the media bucket for the S3 hand-off)."""
+    try:
+        name = provider_name(task)
+    except Exception:
+        return False
+    if name != DEFAULT_PROVIDER:
+        return name in (_STT if task == "voice_stt" else _TTS)
+    if task == "voice_stt":
+        return bool(getattr(settings, "AWS_STORAGE_BUCKET_NAME", None))
+    return True
+
+
 class AwsSpeechToText:
     """Transcribe through S3. The raw audio object is deleted on every exit path (directive item 17)."""
 
@@ -76,7 +105,7 @@ class AwsSpeechToText:
         self.max_wait, self.poll_interval = max_wait, poll_interval
 
     def transcribe(self, audio: bytes, language: str = "en") -> Optional[str]:
-        s3_key = tmp_path = None
+        s3_key = tmp_path = job_name = None
         try:
             with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp_file:
                 tmp_file.write(audio)
@@ -108,11 +137,21 @@ class AwsSpeechToText:
             logger.error("Speech-to-text error: %s", e)
             return None
         finally:
-            if s3_key:
-                try:
-                    self.s3.delete_object(Bucket=self.bucket, Key=s3_key)
-                except Exception as cleanup_err:
-                    logger.error("Failed to delete raw audio object %s: %s", s3_key, cleanup_err)
+            if s3_key and delete_after_transcription():
+                # transcript first, raw audio last (the raw audio delete is the one that must always be tried)
+                for key in (f"{self.prefix}/transcripts/{job_name}.json" if job_name else None, s3_key):
+                    if not key:
+                        continue
+                    try:
+                        self.s3.delete_object(Bucket=self.bucket, Key=key)
+                    except Exception as cleanup_err:
+                        if key == s3_key:
+                            logger.error("Failed to delete raw audio object %s: %s", s3_key, cleanup_err)
+                if job_name:
+                    try:
+                        self.transcribe_client.delete_transcription_job(TranscriptionJobName=job_name)
+                    except Exception:
+                        pass
             if tmp_path:
                 try:
                     os.unlink(tmp_path)
@@ -120,8 +159,86 @@ class AwsSpeechToText:
                     pass
 
 
+STREAM_SAMPLE_RATE = 16000  # real-time input: 16 kHz, 16-bit, mono, little-endian PCM (32000 bytes per second)
+STREAM_BYTES_PER_SECOND = STREAM_SAMPLE_RATE * 2
+
+
+class StreamingSpeechToTextProvider(Protocol):
+    def stream(self, chunks: AsyncIterator[bytes], language: str = "en") -> AsyncIterator[tuple[str, bool]]:
+        """Async generator of (text, is_final) from PCM chunks. Nothing is written to disk or object storage."""
+
+
+def _aws_streaming_sdk():
+    """The optional `amazon-transcribe` SDK (requirements/voice-realtime.txt), or None when not installed."""
+    try:
+        from amazon_transcribe.client import TranscribeStreamingClient
+    except ImportError:
+        return None
+    return TranscribeStreamingClient
+
+
+class AwsStreamingSpeechToText:
+    """Amazon Transcribe streaming over the same AWS access as the batch provider. Audio is held in memory only."""
+
+    def transcribe_language(self, language: str) -> str:
+        return LANGUAGE_CODES["en" if language == "en" else "ar"]
+
+    async def stream(self, chunks: AsyncIterator[bytes], language: str = "en") -> AsyncIterator[tuple[str, bool]]:
+        client_cls = _aws_streaming_sdk()
+        if client_cls is None:
+            raise VoiceProviderError("amazon-transcribe is not installed")
+        client = client_cls(region=getattr(settings, "AWS_REGION", "us-east-1"))
+        session = await client.start_stream_transcription(
+            language_code=self.transcribe_language(language), media_sample_rate_hz=STREAM_SAMPLE_RATE,
+            media_encoding="pcm")
+
+        async def feed():
+            try:
+                async for chunk in chunks:
+                    await session.input_stream.send_audio_event(audio_chunk=chunk)
+            finally:
+                await session.input_stream.end_stream()
+
+        feeder = asyncio.ensure_future(feed())
+        try:
+            async for event in session.output_stream:
+                for result in event.transcript.results:
+                    if result.alternatives:
+                        yield result.alternatives[0].transcript, not result.is_partial
+            await feeder
+        finally:
+            feeder.cancel()
+
+
 _STT: dict[str, Callable[[], SpeechToTextProvider]] = {}
 _TTS: dict[str, Callable[[], TextToSpeechProvider]] = {}
+_STT_STREAM: dict[str, Callable[[], StreamingSpeechToTextProvider]] = {}
+
+
+def register_stt_stream(name: str, factory: Callable[[], StreamingSpeechToTextProvider]) -> None:
+    _STT_STREAM[name] = factory
+
+
+def stream_available() -> bool:
+    """Real-time speech to text can run: the route's provider has a streaming implementation (the AWS default
+    needs the optional SDK installed)."""
+    try:
+        name = provider_name("voice_stt")
+    except Exception:
+        return False
+    if name == DEFAULT_PROVIDER:
+        return _aws_streaming_sdk() is not None
+    return name in _STT_STREAM
+
+
+def get_stream_provider() -> StreamingSpeechToTextProvider:
+    """Streaming provider the gateway config picks for `voice_stt`. Fails closed like get_registered."""
+    name = provider_name("voice_stt")
+    if name == DEFAULT_PROVIDER:
+        return AwsStreamingSpeechToText()
+    if name not in _STT_STREAM:
+        raise VoiceProviderError(f"No streaming voice_stt provider registered for '{name}'")
+    return _STT_STREAM[name]()
 
 
 def register_stt(name: str, factory: Callable[[], SpeechToTextProvider]) -> None:
@@ -140,7 +257,9 @@ def provider_name(task: str) -> str:
         route = resolve(task)
     except Exception:
         return DEFAULT_PROVIDER
-    return route.provider if route else DEFAULT_PROVIDER
+    if route is None or route.provider == "bedrock":  # an AWS credential means the AWS voice services
+        return DEFAULT_PROVIDER
+    return route.provider
 
 
 def get_registered(task: str):

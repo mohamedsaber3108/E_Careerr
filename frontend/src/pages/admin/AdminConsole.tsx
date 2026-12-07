@@ -4,7 +4,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   Activity, BarChart3, Bell, Bot, Briefcase, Building2, ChevronLeft, ChevronRight, ClipboardCheck, CreditCard,
   Database, FileText, Image, KeyRound, Languages, LayoutGrid, Link2, Moon, Search, ShieldCheck, ToggleLeft, Upload,
-  UserCheck, Users, type LucideIcon,
+  TrendingUp, UserCheck, Users, type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import { apiRequest } from "@/services/client";
 import { MODULES, visibleModules, type Health } from "./moduleRegistry";
 import { StateBox, word } from "./modules/common";
 import CopilotDock from "./modules/CopilotDock";
+import { ConnectionBanner, useConnection, useConsolePreferences } from "./consoleState";
+import type { ThemeChoice } from "@/services/adminPreferences";
+import { initialSidebarCollapsed } from "./sidebarState";
 
 const SIDEBAR_KEY = "admin-console-collapsed";
 
@@ -25,18 +28,21 @@ const ICONS: Record<string, LucideIcon> = {
   users: Users, companies: Building2, candidates: UserCheck, approvals: ClipboardCheck, notifications: Bell,
   "system-health": Activity, switches: ToggleLeft, roles: ShieldCheck, ai: KeyRound, "rashid-kb": Bot,
   "rashid-rules": Bot, pricing: CreditCard, exports: Upload, analytics: BarChart3, sources: Database,
-  cms: FileText, jobs: Briefcase, media: Image, audit: ShieldCheck, redirects: Link2,
+  cms: FileText, jobs: Briefcase, media: Image, audit: ShieldCheck, redirects: Link2, "search-trends": TrendingUp,
+  "rashid-usage": Bot, "notification-center": Bell, "settings-hub": ToggleLeft, "companies-legacy": Building2, "packages-legacy": CreditCard,
 };
 
 /** Admin console shell (spec 01 task 5): sidebar, Ctrl/Cmd+K palette, environment badge, alerts, approvals. */
 export default function AdminConsole() {
   const { module } = useParams();
   const navigate = useNavigate();
-  const { lang, toggleLang, cycleTheme } = useTheme();
+  const { lang, toggleLang } = useTheme();
   const isAr = lang === "ar";
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [collapsed, setCollapsed] = useState(() => initialSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY), window.innerWidth));
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [term, setTerm] = useState("");
+  const { choice, chooseTheme, save } = useConsolePreferences(setCollapsed);
+  const conn = useConnection();
 
   const me = useQuery({ queryKey: ["admin", "me"], queryFn: getAdminMe });
   const summary = useQuery({
@@ -93,9 +99,11 @@ export default function AdminConsole() {
 
   if (me.isLoading) return <div className="p-8"><StateBox loading error={null}><></></StateBox></div>;
   if (me.error) return <div className="p-8"><StateBox loading={false} error={me.error}><></></StateBox></div>;
-  if (!module && visible[0]) return <Navigate to={`/admin/console/${visible[0].id}`} replace />;
+  // The home screen (Overview with the live tiles) is the landing page when the staff member may open it.
+  const landing = visible.find((m) => m.id === "overview") ?? visible[0];
+  if (!module && landing) return <Navigate to={`/admin/console/${landing.id}`} replace />;
 
-  const envClass = me.data?.environment === "production" ? "bg-destructive text-destructive-foreground" : "bg-warning text-warning-foreground";
+  const envClass = me.data?.environment === "production" ? "bg-destructive text-destructive-foreground" : "bg-warning text-signal-foreground";
 
   return (
     <div className="flex min-h-screen bg-background text-foreground" dir={isAr ? "rtl" : "ltr"}>
@@ -103,7 +111,7 @@ export default function AdminConsole() {
         className={`border-e bg-card transition-[width] duration-sidebar ${collapsed ? "w-14" : "w-60"} shrink-0`}>
         <div className="flex items-center justify-between p-3">
           {!collapsed && <span className="font-semibold">{isAr ? "لوحة الإدارة" : "Admin console"}</span>}
-          <Button size="icon" variant="ghost" aria-label={collapsed ? (isAr ? "توسيع القائمة" : "Expand") : (isAr ? "طي القائمة" : "Collapse")} onClick={() => setCollapsed(!collapsed)}>
+          <Button size="icon" variant="ghost" aria-label={collapsed ? (isAr ? "توسيع القائمة" : "Expand") : (isAr ? "طي القائمة" : "Collapse")} onClick={() => { setCollapsed(!collapsed); save({ sidebar_collapsed: !collapsed }); }}>
             {collapsed ? <ChevronRight className="h-4 w-4 rtl:rotate-180" /> : <ChevronLeft className="h-4 w-4 rtl:rotate-180" />}
           </Button>
         </div>
@@ -146,11 +154,23 @@ export default function AdminConsole() {
                 {!!summary.data?.open && <Badge className="ms-1" variant="destructive">{summary.data.open}</Badge>}
               </Button>
             )}
-            <Button size="icon" variant="ghost" aria-label={isAr ? "السمة" : "Theme"} onClick={(e) => cycleTheme(e)}><Moon className="h-4 w-4" /></Button>
-            <Button size="icon" variant="ghost" aria-label={isAr ? "اللغة" : "Language"} onClick={toggleLang}><Languages className="h-4 w-4" /></Button>
+            <label className="flex items-center gap-1 text-xs">
+              <Moon className="h-4 w-4" aria-hidden="true" />
+              <select aria-label={isAr ? "السمة" : "Theme"} value={choice}
+                className="rounded-md border bg-background px-1 py-1 text-xs"
+                onChange={(e) => chooseTheme(e.target.value as ThemeChoice)}>
+                <option value="light">{isAr ? "فاتح" : "Light"}</option>
+                <option value="dark">{isAr ? "داكن" : "Dark"}</option>
+                <option value="night">{isAr ? "ليلي" : "Night"}</option>
+                <option value="system">{isAr ? "حسب الجهاز" : "System"}</option>
+              </select>
+            </label>
+            <Button size="icon" variant="ghost" aria-label={isAr ? "اللغة" : "Language"}
+              onClick={() => { toggleLang(); save({ language: isAr ? "en" : "ar" }); }}><Languages className="h-4 w-4" /></Button>
           </div>
         </header>
-        <main className="p-4 lg:p-6">
+        {conn.down && <ConnectionBanner isAr={isAr} checking={conn.checking} onRetry={conn.retry} />}
+        <main className="p-4 lg:p-6 overflow-x-auto">
           {active && Body ? (
             <Suspense fallback={<StateBox loading error={null}><></></StateBox>}>
               <Body />

@@ -45,6 +45,32 @@ class TestExtensionTokenLifecycle:
         response = ext_client.get(profile_url)
         assert response.status_code == status.HTTP_200_OK
 
+    def _ext_client(self, auth_client):
+        from rest_framework.test import APIClient
+
+        raw = auth_client.post(reverse("accounts:extension-token-list"), {"name": "P"}).data["data"]["token"]
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"ExtToken {raw}")
+        return c
+
+    def test_extension_profile_maps_phone_and_linkedin_from_existing_fields(self, auth_client, user):
+        from apps.career.models import CareerProfile
+
+        cp, _ = CareerProfile.objects.get_or_create(user=user)
+        cp.cv_parsed_data = {"phone": "+20 100 000 0000"}
+        cp.linkedin_data = {"url": "https://linkedin.com/in/mona"}
+        cp.save()
+        data = self._ext_client(auth_client).get(reverse("accounts:extension-profile")).json()["data"]
+        assert data["phone"] == "+20 100 000 0000"
+        assert data["linkedin_url"] == "https://linkedin.com/in/mona"
+
+    def test_extension_profile_leaves_phone_and_linkedin_out_when_empty(self, auth_client, user):
+        from apps.career.models import CareerProfile
+
+        CareerProfile.objects.get_or_create(user=user)
+        data = self._ext_client(auth_client).get(reverse("accounts:extension-profile")).json()["data"]
+        assert "phone" not in data and "linkedin_url" not in data
+
     def test_unauthenticated_cannot_create(self, api_client):
         url = reverse("accounts:extension-token-list")
         response = api_client.post(url, {"name": "Nope"})

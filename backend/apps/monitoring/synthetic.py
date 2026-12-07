@@ -19,17 +19,53 @@ DEFAULT_CHECK_PATHS = ['/health/', '/api/v1/jobs/?page_size=1', '/']
 def notify_ops(summary: str) -> None:
     """Ops notification hook: logs and raises one deduped admin alert (category
     "health"). Callers only call it on a state change, so this does not spam."""
-    logger.warning("OPS NOTIFY: %s", summary)
     from apps.core.admin_notifications import raise_notification
 
     # The first words name the check and its state; the same state of the same check dedupes.
-    raise_notification(
+    row = raise_notification(
         category="health", severity="high" if "FAILED" in summary or "only" in summary else "info",
         title=summary[:200], body=summary,
         dedupe_key=("synthetic:direct_link_sample" if summary.startswith("Direct-link sample")
-                    else "synthetic:" + hashlib.sha1(summary.split(" got ")[0].encode()).hexdigest()[:24]),
+                    else "synthetic:" + hashlib.sha1(summary.split(" got ")[0].encode(), usedforsecurity=False).hexdigest()[:24]),
         entity_ref="synthetic",
     )
+    _announce(row, summary)
+
+
+def _announce(row, text: str) -> None:
+    """Notify once, when the alert enters its state (a new row, count 1). While it stays in that state the
+    deduped row only counts up; the repeats are logged at debug level."""
+    if row is None or row.count <= 1:
+        logger.warning("OPS NOTIFY: %s", text)
+    else:
+        logger.debug("OPS NOTIFY (repeat %s): %s", row.count, text)
+
+
+def check_alert_key(name: str, url: str) -> str:
+    """The dedupe key of the FAILED alert of one check (same rule notify_ops applies to the summary text)."""
+    return "synthetic:" + hashlib.sha1(f"Synthetic check FAILED: {name} ({url})".encode()).hexdigest()[:24]
+
+
+def resolve_alert_key(dedupe_key: str) -> int:
+    """Resolve the open alert with this key. Returns how many rows were closed."""
+    from django.utils import timezone
+
+    from apps.core.models import AdminNotification
+
+    return AdminNotification.objects.filter(dedupe_key=dedupe_key).exclude(status="resolved").update(
+        status="resolved", resolved_at=timezone.now())
+
+
+def clear_alert(name: str, url: str) -> int:
+    return resolve_alert_key(check_alert_key(name, url))
+
+
+def raise_check_alert(dedupe_key: str, text: str, severity: str = "high") -> None:
+    from apps.core.admin_notifications import raise_notification
+
+    row = raise_notification(category="health", severity=severity, title=text[:200], body=text,
+                             dedupe_key=dedupe_key, entity_ref="synthetic")
+    _announce(row, text)
 
 
 def own_hosts() -> set:

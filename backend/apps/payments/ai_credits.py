@@ -51,13 +51,14 @@ def precheck(user_id, action: str) -> None:
     ent.check_user(user, FEATURE_KEY, cost)
 
 
-def charge(user_id, action: str) -> None:
-    """Count the credits of one successful call. Never raises: the answer was already produced."""
+def charge(user_id, action: str, units: int = 1) -> None:
+    """Count the credits of one successful call (`units` x the action weight, for example voice minutes).
+    Never raises: the answer was already produced."""
     try:
         if not _active():
             return
         user = _user(user_id)
-        cost = cost_of(action)
+        cost = cost_of(action) * max(int(units), 1)
         if user is None or cost <= 0:
             return
         ent.consume(ent.pick_subject(user, FEATURE_KEY), FEATURE_KEY, cost)

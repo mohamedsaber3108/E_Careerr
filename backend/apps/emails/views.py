@@ -115,7 +115,7 @@ class TrackClickView(View):
 
 
 UNSUBSCRIBE_SALT = "emails.unsubscribe"
-UNSUBSCRIBE_MAX_AGE = 60 * 60 * 24 * 90  # 90 days
+UNSUBSCRIBE_MAX_AGE = 60 * 60 * 24 * 365  # a link in an old mail must keep working for a year
 
 
 def unsubscribe_token(user) -> str:
@@ -125,14 +125,21 @@ def unsubscribe_token(user) -> str:
     return signing.TimestampSigner(salt=UNSUBSCRIBE_SALT).sign(str(user.pk))
 
 
+@method_decorator(csrf_exempt, name='dispatch')
 class UnsubscribeView(View):
     """
     Handle email unsubscribe requests.
 
     The link carries a signed token, not the raw user id: before (F6), anyone
     could unsubscribe any user by trying ids 1, 2, 3...
+
+    POST is the RFC 8058 one-click request a mail client sends for the List-Unsubscribe-Post header; it needs
+    no CSRF token because the signed token in the address is the proof.
     """
-    
+
+    def post(self, request, token):
+        return self.get(request, token)
+
     def get(self, request, token):
         from django.contrib.auth import get_user_model
         from django.core import signing

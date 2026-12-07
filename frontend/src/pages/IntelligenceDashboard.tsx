@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Brain, TrendingUp, TrendingDown, Activity, MapPin, Building2,
   BarChart3, Target, Lightbulb, ArrowLeft, Loader2, Globe
@@ -11,9 +12,11 @@ import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion
 import { intelligenceApi } from "@/services/intelligence";
 import { usePageMeta } from "@/hooks/use-seo";
 import { authFetch } from "@/services/client";
+import { formatNumber } from "@/lib/format";
 
 export default function IntelligenceDashboard() {
-  usePageMeta("Intelligence Dashboard");
+  const { t, i18n } = useTranslation();
+  usePageMeta(t("intel.title"));
 
   const [health, setHealth] = useState<any>(null);
   const [metrics, setMetrics] = useState<any>(null);
@@ -48,16 +51,16 @@ export default function IntelligenceDashboard() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link to="/admin">
-            <Button variant="ghost" size="icon" aria-label="Back to admin">
-              <ArrowLeft className="h-5 w-5" />
+            <Button variant="ghost" size="icon" aria-label={t("intel.back")}>
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <Brain className="h-6 w-6 text-primary" />
-              Intelligence Dashboard
+              {t("intel.title")}
             </h1>
-            <p className="text-sm text-muted-foreground">Platform intelligence, trends, and market insights</p>
+            <p className="text-sm text-muted-foreground">{t("intel.subtitle")}</p>
           </div>
         </div>
       </div>
@@ -66,24 +69,24 @@ export default function IntelligenceDashboard() {
       {health && (
         <ScrollReveal>
           <Card>
-            <CardHeader><CardTitle className="text-base flex items-center gap-2"><Activity className="h-4 w-4" /> Service Health</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base flex items-center gap-2"><Activity className="h-4 w-4" /> {t("intel.serviceHealth")}</CardTitle></CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="flex items-center gap-2">
                   <div className={`h-2.5 w-2.5 rounded-full ${health.ai_service?.available ? "bg-success" : "bg-destructive"}`} />
-                  <span className="text-sm">AI Service</span>
+                  <span className="text-sm">{t("intel.aiService")}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className={`h-2.5 w-2.5 rounded-full ${health.circuit_breaker?.available ? "bg-success" : "bg-warning"}`} />
-                  <span className="text-sm">Circuit Breaker: {health.circuit_breaker?.state}</span>
+                  <span className="text-sm">{t("intel.circuit", { state: health.circuit_breaker?.state })}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className={`h-2.5 w-2.5 rounded-full ${health.document_processor?.available ? "bg-success" : "bg-muted-foreground/40"}`} />
-                  <span className="text-sm">Doc Processor: {health.document_processor?.backend || "N/A"}</span>
+                  <span className="text-sm">{t("intel.docProcessor", { backend: health.document_processor?.backend || t("intel.na") })}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className={`h-2.5 w-2.5 rounded-full ${health.trend_detection?.available ? "bg-success" : "bg-muted-foreground/40"}`} />
-                  <span className="text-sm">Trend Detection</span>
+                  <span className="text-sm">{t("intel.trendDetection")}</span>
                 </div>
               </div>
             </CardContent>
@@ -98,9 +101,9 @@ export default function IntelligenceDashboard() {
             <Card>
               <CardContent className="p-5 text-center">
                 <BarChart3 className="h-5 w-5 mx-auto mb-2 text-primary" />
-                <p className="text-2xl font-bold">{metrics.total_jobs?.toLocaleString()}</p>
-                <p className="text-xs text-muted-foreground">Active Jobs</p>
-                <Badge variant="secondary" className="mt-1 text-xs">+{metrics.jobs_added_7d} this week</Badge>
+                <p className="text-2xl font-bold">{formatNumber(metrics.total_jobs, i18n.language)}</p>
+                <p className="text-xs text-muted-foreground">{t("intel.activeJobs")}</p>
+                <Badge variant="secondary" className="mt-1 text-xs">{t("intel.thisWeek", { n: metrics.jobs_added_7d })}</Badge>
               </CardContent>
             </Card>
           </StaggerItem>
@@ -108,9 +111,9 @@ export default function IntelligenceDashboard() {
             <Card>
               <CardContent className="p-5 text-center">
                 <Building2 className="h-5 w-5 mx-auto mb-2 text-primary" />
-                <p className="text-2xl font-bold">{metrics.total_companies?.toLocaleString()}</p>
-                <p className="text-xs text-muted-foreground">Companies</p>
-                <Badge variant="secondary" className="mt-1 text-xs">+{metrics.new_companies_30d} this month</Badge>
+                <p className="text-2xl font-bold">{formatNumber(metrics.total_companies, i18n.language)}</p>
+                <p className="text-xs text-muted-foreground">{t("intel.companies")}</p>
+                <Badge variant="secondary" className="mt-1 text-xs">{t("intel.thisMonth", { n: metrics.new_companies_30d })}</Badge>
               </CardContent>
             </Card>
           </StaggerItem>
@@ -118,9 +121,9 @@ export default function IntelligenceDashboard() {
             <Card>
               <CardContent className="p-5 text-center">
                 <Globe className="h-5 w-5 mx-auto mb-2 text-primary" />
-                <p className="text-2xl font-bold">{metrics.total_users?.toLocaleString()}</p>
-                <p className="text-xs text-muted-foreground">Active Users</p>
-                <Badge variant="secondary" className="mt-1 text-xs">+{metrics.new_users_30d} this month</Badge>
+                <p className="text-2xl font-bold">{formatNumber(metrics.total_users, i18n.language)}</p>
+                <p className="text-xs text-muted-foreground">{t("intel.activeUsers")}</p>
+                <Badge variant="secondary" className="mt-1 text-xs">{t("intel.thisMonth", { n: metrics.new_users_30d })}</Badge>
               </CardContent>
             </Card>
           </StaggerItem>
@@ -129,8 +132,8 @@ export default function IntelligenceDashboard() {
               <CardContent className="p-5 text-center">
                 <TrendingUp className="h-5 w-5 mx-auto mb-2 text-success" />
                 <p className="text-2xl font-bold">{metrics.job_growth_rate}%</p>
-                <p className="text-xs text-muted-foreground">Job Growth Rate</p>
-                <Badge variant="secondary" className="mt-1 text-xs">vs last month</Badge>
+                <p className="text-xs text-muted-foreground">{t("intel.growth")}</p>
+                <Badge variant="secondary" className="mt-1 text-xs">{t("intel.vsLast")}</Badge>
               </CardContent>
             </Card>
           </StaggerItem>
@@ -143,12 +146,12 @@ export default function IntelligenceDashboard() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-success" /> Emerging Skills
+                <TrendingUp className="h-4 w-4 text-success" /> {t("intel.emerging")}
               </CardTitle>
             </CardHeader>
             <CardContent>
               {emerging.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No trend data available yet. Run trend detection first.</p>
+                <p className="text-sm text-muted-foreground">{t("intel.noTrend")}</p>
               ) : (
                 <div className="space-y-2">
                   {emerging.slice(0, 10).map((skill, i) => (
@@ -169,12 +172,12 @@ export default function IntelligenceDashboard() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <TrendingDown className="h-4 w-4 text-destructive" /> Declining Skills
+                <TrendingDown className="h-4 w-4 text-destructive" /> {t("intel.declining")}
               </CardTitle>
             </CardHeader>
             <CardContent>
               {declining.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No decline data available yet.</p>
+                <p className="text-sm text-muted-foreground">{t("intel.noDecline")}</p>
               ) : (
                 <div className="space-y-2">
                   {declining.slice(0, 10).map((skill, i) => (

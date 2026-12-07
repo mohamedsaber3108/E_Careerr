@@ -30,7 +30,7 @@ def generate_job_hash(job: Dict) -> str:
     hash_input = f"{company}:{title}:{location}"
     
     # Generate SHA256 hash
-    return hashlib.sha256(hash_input.encode()).hexdigest()
+    return hashlib.sha256(hash_input.encode(), usedforsecurity=False).hexdigest()
 
 
 def generate_job_slug(company: str, title: str, job_id: str = "") -> str:
@@ -45,7 +45,7 @@ def generate_job_slug(company: str, title: str, job_id: str = "") -> str:
         hash_suffix = job_id[:8]
     else:
         hash_input = f"{company}{title}"
-        hash_suffix = hashlib.md5(hash_input.encode()).hexdigest()[:8]
+        hash_suffix = hashlib.md5(hash_input.encode(), usedforsecurity=False).hexdigest()[:8]
     
     return f"{company_slug}-{title_slug}-{hash_suffix}"
 
@@ -74,7 +74,7 @@ def content_fingerprint(job: Dict) -> str:
     company = (job.get("company", "") or "").lower().strip()
     title = normalize_title_for_dedup(job.get("title", ""))
     location = (job.get("location", "") or "").lower().strip()
-    return hashlib.sha256(f"{company}:{title}:{location}".encode()).hexdigest()
+    return hashlib.sha256(f"{company}:{title}:{location}".encode(), usedforsecurity=False).hexdigest()
 
 
 def dedup_verdict(job: Dict) -> Dict:
@@ -188,7 +188,7 @@ def minhash_signature(text: str) -> Tuple[int, ...]:
     else:
         shingles = {" ".join(words[i:i + _SHINGLE_SIZE])
                     for i in range(len(words) - _SHINGLE_SIZE + 1)}
-    base = [int.from_bytes(hashlib.blake2b(s.encode(), digest_size=8).digest(), "big")
+    base = [int.from_bytes(hashlib.blake2b(s.encode(), digest_size=8, usedforsecurity=False).digest(), "big")
             for s in shingles]
     return tuple(
         min(((a * h + b) % _MERSENNE) for h in base) for a, b in _PERMS

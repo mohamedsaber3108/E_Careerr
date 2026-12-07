@@ -13,6 +13,7 @@ import { apiRequest } from "@/services/client";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { Bell, User, Shield, Loader2, ChevronRight, Eye } from "lucide-react";
+import { ExtensionConnectCard } from "@/components/ExtensionConnectCard";
 
 export default function Settings() {
   const { lang } = useTheme();
@@ -151,11 +152,13 @@ export default function Settings() {
                 <Input type="email" value={email} disabled />
               </div>
               <Button onClick={handleSaveProfile} disabled={saving}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                 {isAr ? "حفظ التغييرات" : "Save Changes"}
               </Button>
             </CardContent>
           </Card>
+
+          <ExtensionConnectCard isAr={isAr} />
 
           {/* Notification Settings — delegate to the dedicated, fully-wired page
               instead of duplicating toggles that could drift out of sync. */}
@@ -291,7 +294,7 @@ export default function Settings() {
                     />
                     <div className="flex gap-2">
                       <Button onClick={handleChangePassword} disabled={changingPw || !currentPassword || !newPassword}>
-                        {changingPw && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {changingPw && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                         {isAr ? "تغيير" : "Change"}
                       </Button>
                       <Button variant="ghost" onClick={() => { setShowPwForm(false); setCurrentPassword(""); setNewPassword(""); setConfirmPassword(""); }}>
@@ -327,7 +330,7 @@ export default function Settings() {
                 ) : (
                   <div className="flex gap-2">
                     <Button variant="destructive" onClick={handleDeleteAccount} disabled={deleting}>
-                      {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {deleting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                       {isAr ? "تأكيد الحذف" : "Confirm Delete"}
                     </Button>
                     <Button variant="ghost" onClick={() => setConfirmDelete(false)}>

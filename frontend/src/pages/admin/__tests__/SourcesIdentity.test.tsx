@@ -4,13 +4,15 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const mocks = vi.hoisted(() => ({
-  listIdentityConflicts: vi.fn(), resolveIdentityConflict: vi.fn(), getSourceHealth: vi.fn(), lang: "en" as "en" | "ar",
+  listIdentityConflicts: vi.fn(), resolveIdentityConflict: vi.fn(), getSourceHealth: vi.fn(), listPendingReview: vi.fn(), decidePendingReview: vi.fn(), lang: "en" as "en" | "ar",
 }));
 vi.mock("@/services/adminSources", async (orig) => ({
   ...(await orig<typeof import("@/services/adminSources")>()),
   listIdentityConflicts: mocks.listIdentityConflicts,
   resolveIdentityConflict: mocks.resolveIdentityConflict,
   getSourceHealth: mocks.getSourceHealth,
+  listPendingReview: mocks.listPendingReview,
+  decidePendingReview: mocks.decidePendingReview,
 }));
 vi.mock("@/hooks/use-theme", () => ({
   useTheme: () => ({ lang: mocks.lang, dir: mocks.lang === "ar" ? "rtl" : "ltr" }),
@@ -67,5 +69,46 @@ describe("SourcesHealth", () => {
     expect(screen.getByText("Verified links: 80%")).toBeInTheDocument();
     expect(screen.getByText("Yield per run: 5")).toBeInTheDocument();
     expect(screen.getByText("Verified links: —")).toBeInTheDocument();
+  });
+});
+
+import SourcesPendingReview from "../modules/SourcesPendingReview";
+
+describe("SourcesPendingReview", () => {
+  it("lists held candidates and sends an accept with a reason", async () => {
+    mocks.lang = "en";
+    mocks.listPendingReview.mockResolvedValue({ count: 1, page: 1, page_size: 25, results: [
+      { uuid: "j1", title: "Backend Dev", company: "Acme", location: "Cairo", source_url: "", candidate_url: "https://jobs.lever.co/acme/9", confidence: 0.6, method: "ats_board" },
+    ] });
+    mocks.decidePendingReview.mockResolvedValue({ uuid: "j1", quality_state: "needs_verification" });
+    wrap(<SourcesPendingReview />);
+    expect(await screen.findByText("https://jobs.lever.co/acme/9")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Accept link" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "board matches" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Accept link" }).pop()!);
+    await waitFor(() => expect(mocks.decidePendingReview).toHaveBeenCalledWith("j1", "accept", "board matches"));
+  });
+
+  it("stays hidden when the switch is off (request refused)", async () => {
+    mocks.listPendingReview.mockRejectedValue(new Error("403"));
+    const { container } = wrap(<SourcesPendingReview />);
+    await waitFor(() => expect(mocks.listPendingReview).toHaveBeenCalled());
+    await waitFor(() => expect(container.textContent).toBe(""));
+  });
+});
+
+describe("SourcesIdentity undo", () => {
+  it("offers an undo for linked conflicts and sends unlink", async () => {
+    mocks.lang = "en";
+    mocks.listIdentityConflicts.mockImplementation(async (st: string) => ({
+      count: 1, page: 1, page_size: 25, results: st === "linked" ? [{ ...conflict, status: "linked" }] : [],
+    }));
+    mocks.resolveIdentityConflict.mockResolvedValue({ ...conflict, status: "open" });
+    wrap(<SourcesIdentity />);
+    expect(await screen.findByTestId("linked-row")).toHaveTextContent("Acme Egypt → Acme");
+    fireEvent.click(screen.getByRole("button", { name: "Undo link" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "mistake" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo link" }).pop()!);
+    await waitFor(() => expect(mocks.resolveIdentityConflict).toHaveBeenCalledWith("c1", "unlink", "mistake"));
   });
 });

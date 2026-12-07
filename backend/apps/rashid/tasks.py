@@ -6,6 +6,23 @@ from django.contrib.auth import get_user_model
 logger = logging.getLogger(__name__)
 
 
+@shared_task(name='apps.rashid.tasks.build_knowledge_base')
+def build_knowledge_base(kinds=None, reason: str = "") -> dict:
+    """Full knowledge-base build (every record) outside the web request. Needs the `rashid_kb_builder` switch."""
+    import json
+
+    from apps.core.audit import record
+    from apps.core.flags import is_enabled
+    from apps.rashid.brain import kb_builder
+
+    if not is_enabled(kb_builder.FLAG_KEY, default=False):
+        return {"skipped": "feature_disabled"}
+    result = kb_builder.build(kinds or None)
+    record(action="rashid.kb.build", target="kb:" + ",".join(result), result="allowed",
+           reason=(reason or json.dumps(result))[:500])
+    return result
+
+
 @shared_task(name='apps.rashid.tasks.check_all_user_triggers')
 def check_all_user_triggers():
     """Check all active users for proactive coaching triggers."""

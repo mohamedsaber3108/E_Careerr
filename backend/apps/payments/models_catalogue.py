@@ -108,6 +108,8 @@ class PlanPrice(UUIDModel):
     valid_from = models.DateTimeField(default=timezone.now)
     valid_to = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=False, help_text="Only an approved, active price can be sold")
+    approved_at = models.DateTimeField(null=True, blank=True,
+                                       help_text="Set when a second person approved it. With a future valid_from the price waits for that date.")
     grandfather_existing = models.BooleanField(
         default=True, help_text="On activation, current subscribers keep the price they signed up at. "
                                 "Off: they move to this version.")

@@ -141,7 +141,9 @@ class ProactiveRashidService:
             profile = getattr(user, 'career_profile', None)
             target = getattr(profile, 'target_role', '') if profile else ''
 
-            jobs_qs = Job.objects.filter(status='active')
+            from apps.jobs.visibility import public_visible_jobs
+
+            jobs_qs = public_visible_jobs()
             if target:
                 jobs_qs = jobs_qs.filter(title__icontains=target)
 
@@ -289,7 +291,8 @@ class ProactiveRashidService:
                 response = self.bedrock.invoke_model(
                     prompt=prompt,
                     max_tokens=300,
-                    temperature=0.7
+                    temperature=0.7,
+                    operation="rashid_proactive",
                 )
                 return response.strip()
             

@@ -31,17 +31,24 @@ class SyntheticChecksTests(TestCase):
         self.assertEqual(SyntheticCheckResult.objects.filter(passed=True).count(), 3)
         n.assert_not_called()
 
-    def test_failure_notifies_once_and_recovery_notifies(self):
+    @override_settings(MONITORING_ERROR_RATE_THRESHOLD=0)
+    def test_failure_alerts_only_after_three_in_a_row_and_recovery_clears_it(self):
+        from apps.core.models import AdminNotification
+
         with mock.patch(FETCH, return_value=res(200)), mock.patch(NOTIFY) as n:
             tasks.run_synthetic_checks()
         with mock.patch(FETCH, return_value=res(500)), mock.patch(NOTIFY) as n:
             tasks.run_synthetic_checks()
-            self.assertEqual(n.call_count, 3)
-            tasks.run_synthetic_checks()  # still failing: no extra
-            self.assertEqual(n.call_count, 3)
+            tasks.run_synthetic_checks()
+            n.assert_not_called()  # two failures: not yet
+            tasks.run_synthetic_checks()
+            self.assertEqual(n.call_count, 3)  # the third failure alerts, one call per check
+            tasks.run_synthetic_checks()
+            self.assertEqual(n.call_count, 6)  # still failing: the same deduped alert is touched again
         with mock.patch(FETCH, return_value=res(200)), mock.patch(NOTIFY) as n:
             tasks.run_synthetic_checks()
-            self.assertEqual(n.call_count, 3)
+            n.assert_not_called()
+        self.assertEqual(AdminNotification.objects.count(), 0)
 
     def test_expected_status_configurable(self):
         cfg = [{'name': 'locked', 'path': '/api/docs/', 'expected_status': 404}]

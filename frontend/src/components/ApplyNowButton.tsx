@@ -2,6 +2,9 @@ import { ExternalLink } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
+import { useEffect, useState, type MouseEvent } from "react";
+import { apiRequest, getAccessToken } from "@/services/client";
+import { ApplyReviewDialog, type ApplyReviewJob, type ReviewCv } from "./ApplyReviewDialog";
 
 /**
  * Signature "Apply Now" CTA with premium micro-interactions.
@@ -18,12 +21,56 @@ interface ApplyNowButtonProps {
   className?: string;
   size?: "default" | "compact";
   /** With an href: runs on click, the link still opens. Without an href: the button is a <button>. */
-  onClick?: () => void;
+  onClick?: (e?: MouseEvent) => void;
   /** Server-side gate (job.can_apply_direct). A link Apply renders only when this is exactly true. */
   canApplyDirect?: boolean;
+  /**
+   * Easy apply (spec 06 req 3.2). When set, a signed-in user who has a CV and whose job has `assisted_apply` on
+   * sees a review step before the employer page opens. Visitors and users without a CV keep the plain link.
+   */
+  review?: { slug: string; uuid: string; title?: string; assistedApply?: boolean };
 }
 
-export function ApplyNowButton({
+/** Wraps the plain button with the review step; renders the plain button whenever the step does not apply. */
+function ApplyNowWithReview(props: ApplyNowButtonProps) {
+  const { review, ...rest } = props;
+  const { lang } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<ReviewCv[]>([]);
+  // Signed in = the app holds an access token (no provider needed, so the plain button never depends on one).
+  const wanted = !!review && review.assistedApply === true && !!getAccessToken() && !!rest.href && rest.canApplyDirect === true;
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    apiRequest<ReviewCv[] | { data?: ReviewCv[] }>("/resume/resumes/")
+      .then((res) => { if (live) setList(Array.isArray(res) ? res : res?.data ?? []); })
+      .catch(() => { if (live) setList([]); });
+    return () => { live = false; };
+  }, [wanted]);
+  const eligible = wanted && list.length > 0;
+  const job: ApplyReviewJob | null = review ? { slug: review.slug, uuid: review.uuid, title: review.title, href: rest.href } : null;
+
+  return (
+    <>
+      <ApplyNowButton
+        {...rest}
+        onClick={(e) => {
+          if (eligible) { e?.preventDefault(); setOpen(true); return; }
+          rest.onClick?.(e);
+        }}
+      />
+      {eligible && job && (
+        <ApplyReviewDialog open={open} onClose={() => setOpen(false)} job={job} cvs={list} isAr={lang === "ar"} />
+      )}
+    </>
+  );
+}
+
+export function ApplyNowButton(props: ApplyNowButtonProps) {
+  return props.review ? <ApplyNowWithReview {...props} /> : <ApplyNowPlain {...props} />;
+}
+
+function ApplyNowPlain({
   href,
   disabled = false,
   disabledLabel,
@@ -83,7 +130,7 @@ export function ApplyNowButton({
         )}
       >
         {label}
-        {!asButton && <ExternalLink className="h-4 w-4" />}
+        {!asButton && <ExternalLink className="h-4 w-4 rtl:-scale-x-100" />}
       </Tag>
     );
   }
@@ -139,7 +186,7 @@ export function ApplyNowButton({
         }}
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
       >
-        {!asButton && <ExternalLink className="h-4 w-4" />}
+        {!asButton && <ExternalLink className="h-4 w-4 rtl:-scale-x-100" />}
       </motion.span>
 
       {/* Bottom progress accent line — "progress bar" motif */}

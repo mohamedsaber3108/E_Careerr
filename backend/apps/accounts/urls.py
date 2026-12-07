@@ -19,6 +19,7 @@ from apps.accounts.views import (
     ExtensionTokenRevokeView,
     ExtensionProfileView,
 )
+from apps.accounts.extension_connect import ExtensionConnectCodeView, ExtensionConnectExchangeView
 from apps.accounts.views_gdpr import (
     request_data_export,
     check_export_status,
@@ -73,6 +74,8 @@ urlpatterns = [
     # Extension tokens (5.4)
     path("extension-tokens/", ExtensionTokenListCreateView.as_view(), name="extension-token-list"),
     path("extension-tokens/<int:token_id>/revoke/", ExtensionTokenRevokeView.as_view(), name="extension-token-revoke"),
+    path("extension-connect/code/", ExtensionConnectCodeView.as_view(), name="extension-connect-code"),
+    path("extension-connect/exchange/", ExtensionConnectExchangeView.as_view(), name="extension-connect-exchange"),
     path("extension/profile/", ExtensionProfileView.as_view(), name="extension-profile"),
 
     # Self-service GDPR data export / account deletion (Privacy Center).

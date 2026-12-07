@@ -16,6 +16,9 @@ from .base import (
 logger = structlog.get_logger()
 
 
+from apps.jobs.apply_gate import safe_apply_url  # noqa: E402
+
+
 class PostgresSearchPlugin(SearchPlugin):
     """PostgreSQL LIKE/icontains fallback when Typesense is unavailable."""
 
@@ -23,14 +26,13 @@ class PostgresSearchPlugin(SearchPlugin):
         pass
 
     def search(self, collection: str, query: SearchQuery) -> SearchResponse:
-        from apps.jobs.models import Job
-
         if collection != "jobs":
             return SearchResponse(hits=[], total=0, page=query.page, per_page=query.per_page)
 
-        qs = Job.objects.select_related("company", "source").filter(
-            status="active", is_expired=False
-        )
+        from apps.jobs.visibility import public_visible_jobs
+
+        # The same rows as the public job list (quality_state based). `status` is stale for most scraped jobs.
+        qs = public_visible_jobs().select_related("company", "source")
 
         if query.q and query.q != "*":
             qs = qs.filter(
@@ -92,11 +94,11 @@ class PostgresSearchPlugin(SearchPlugin):
     def autocomplete(
         self, collection: str, prefix: str, field: str, limit: int = 5
     ) -> list[str]:
-        from apps.jobs.models import Job
+        from apps.jobs.visibility import public_visible_jobs
 
         if field == "title":
             return list(
-                Job.objects.filter(title__istartswith=prefix, status="active")
+                public_visible_jobs().filter(title__istartswith=prefix)
                 .values_list("title", flat=True)
                 .distinct()[:limit]
             )
@@ -182,8 +184,7 @@ class PostgresSearchPlugin(SearchPlugin):
             "salary_max": job.salary_max,
             "salary_currency": job.salary_currency,
             # O19-8.2: only a verified employer URL, never an unverified one.
-            "direct_apply_url": job.direct_apply_url if getattr(job, "apply_url_verified", False) else "",
-            "source_url": job.source_url,
+            "direct_apply_url": safe_apply_url(job) or "",
             "posted_at": str(job.posted_at) if job.posted_at else "",
             "trust_score": job.legitimacy_score,
         }

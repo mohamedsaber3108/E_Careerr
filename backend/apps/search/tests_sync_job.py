@@ -6,8 +6,11 @@ indexed (not searchable). The post_save signal calls search_service.sync_job(job
 so that method must exist and accept a Job-like object.
 """
 import inspect
+import pytest
 from types import SimpleNamespace
 from unittest.mock import patch
+
+import pytest
 
 from apps.search.service import SearchService
 
@@ -44,6 +47,7 @@ def test_search_falls_back_to_postgres_when_primary_raises():
     assert resp.total == 7  # came from the fallback, not a crash
 
 
+@pytest.mark.django_db  # the apply-link gate reads the blocked-domain table
 def test_sync_job_serializes_and_indexes():
     svc = SearchService()
     captured = {}

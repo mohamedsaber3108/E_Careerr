@@ -17,6 +17,7 @@ The network call is injected (`fetcher`) so tests run offline.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -118,6 +119,27 @@ class DiscoveryResult:
 Fetcher = Callable[[str], Tuple[int, object]]
 
 
+def safe_json_fetcher(url: str) -> Tuple[int, object]:
+    """The live fetcher for discovery probes: SSRF-guarded (`safe_fetch`, every hop validated), spaced per host
+    by the politeness layer, honest User-Agent (set by safe_fetch). Returns (status, parsed JSON or None).
+    The probed hosts are public ATS API endpoints, not crawled pages, so robots.txt does not apply."""
+    import json
+
+    from apps.core.safe_fetch import SSRFBlockedError, safe_fetch
+    from apps.scraper import politeness
+
+    politeness.wait_for_url_host(url)
+    try:
+        res = safe_fetch(url, method="GET", allow_http=False, read_body=True, max_size=2 * 1024 * 1024)
+    except SSRFBlockedError:
+        return 0, None
+    try:
+        payload = json.loads(res.content.decode("utf-8", errors="replace")) if res.content else None
+    except ValueError:
+        payload = None
+    return res.status_code, payload
+
+
 def discover_ats(
     slug: str,
     *,
@@ -131,6 +153,8 @@ def discover_ats(
     decision downstream can cite exactly what was seen.
     """
     result = DiscoveryResult(slug=slug)
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$", slug or ""):
+        return result  # a slug that could change the probed host is never put into a URL
     providers = candidates or list(ATS_ENDPOINTS.keys())
 
     for provider in providers:

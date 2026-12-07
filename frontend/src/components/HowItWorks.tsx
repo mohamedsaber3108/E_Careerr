@@ -39,7 +39,7 @@ export function HowItWorks({ steps, sectionTitle, sectionSubtitle, className }: 
       {/* Desktop: 3 connected steps */}
       <div className="hidden md:block relative">
         {/* Connector line behind the cards */}
-        <div className="absolute top-[52px] left-[16%] right-[16%] h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" aria-hidden="true" />
+        <div className="absolute top-[52px] start-[16%] end-[16%] h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" aria-hidden="true" />
         <div className="grid grid-cols-3 gap-8">
           {steps.map((step, i) => (
             <motion.div

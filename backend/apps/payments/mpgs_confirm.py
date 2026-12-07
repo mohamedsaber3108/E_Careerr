@@ -1,7 +1,7 @@
 """
 MPGS P2a: confirm an order with the gateway. Retrieve Order is the only proof.
-The browser's resultIndicator is only a pre-check, never proof. No Return page
-or webhook is wired here yet; they will call confirm_order.
+The browser's resultIndicator is only a pre-check, never proof. The notification
+receiver (mpgs_webhook.py) calls confirm_order; the Return page will too.
 
 Review state (no migration): a captured payment that does not match is moved to
 Payment.Status.PROCESSING and a FinancialAuditLog "payment.review" is written.
@@ -16,7 +16,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
-from . import addons, invoices
+from . import addons, funnel, invoices
 from .models import FinancialAuditLog, Order, Payment
 from .providers.mpgs_operations import retrieve_order
 from .references import is_own_order_id
@@ -122,4 +122,5 @@ def confirm_order(order_reference, result_indicator=None) -> str:
         # VAT line and receipt email after the payment is committed; never undo a verified payment.
         transaction.on_commit(lambda: addons.fulfil_safely(order))
         transaction.on_commit(lambda: invoices.finalize_paid_order(order))
+        transaction.on_commit(lambda: funnel.on_paid(order))
         return PAID

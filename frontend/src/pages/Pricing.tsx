@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { track } from "@/lib/track";
 import { Link } from "react-router-dom";
 import { Briefcase, Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -9,7 +11,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { getCatalogueData } from "@/services/catalogue";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import { CataloguePlanCard } from "@/components/pricing/CataloguePlanCard";
+import { TrialStartCard } from "@/components/pricing/TrialStartCard";
 import { VatLine } from "@/components/pricing/VatNote";
 
 // C-50 (CAR-011): the quote request opens the contact form on that topic.
@@ -24,6 +28,12 @@ export default function Pricing() {
   const { t } = useTranslation();
   const { lang } = useTheme();
   usePageMeta(t("pricingCatalogue.pageTitle"), t("pricingCatalogue.pageSubtitle"));
+  usePublicPageSeo("/pricing");
+
+  // First stage of the payment funnel; track() sends nothing unless analytics cookies are allowed.
+  useEffect(() => {
+    track("pricing_viewed");
+  }, []);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["public-catalogue-data"],
@@ -37,6 +47,7 @@ export default function Pricing() {
     <Layout>
       <div className="container py-12">
         <PageHeader title={t("pricingCatalogue.pageTitle")} subtitle={t("pricingCatalogue.pageSubtitle")} />
+        <TrialStartCard />
 
         {isLoading && (
           <div className="flex items-center justify-center py-24" role="status" aria-live="polite">

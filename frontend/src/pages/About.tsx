@@ -7,7 +7,7 @@ import { Layout } from "@/components/Layout";
 import { RasheedAvatar } from "@/components/rashid/RasheedAvatar";
 import { ScrollReveal } from "@/components/motion";
 import { useTheme } from "@/hooks/use-theme";
-import { usePageMeta } from "@/hooks/use-seo";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 
 /**
  * About — a production-grade story of what USAM is: mission, the ecosystem it
@@ -19,12 +19,7 @@ export default function About() {
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
 
-  usePageMeta(
-    isAr ? "عن USAM" : "About USAM",
-    isAr
-      ? "USAM نظام تشغيل مهني وتوظيفي يربط الأفراد بأصحاب العمل عبر وظائف موثقة وذكاء اصطناعي."
-      : "USAM is a career + hiring operating system connecting people to employers through verified roles and applied AI.",
-  );
+  usePublicPageSeo("/about");
 
   const pillars = [
     { icon: Target, titleEn: "Our mission", titleAr: "مهمتنا", descEn: "Make the path from talent to opportunity direct, honest and intelligent — for individuals and the companies hiring them.", descAr: "أن نجعل الطريق من الموهبة إلى الفرصة مباشراً وصادقاً وذكياً — للأفراد وللشركات التي توظّفهم." },
@@ -60,7 +55,7 @@ export default function About() {
               <ScrollReveal key={p.titleEn}>
                 <div className="card-premium h-full p-8">
                   <span className="icon-tile mb-4 h-12 w-12"><p.icon className="h-6 w-6 text-primary" /></span>
-                  <h3 className="text-heading-2 mb-2">{isAr ? p.titleAr : p.titleEn}</h3>
+                  <h2 className="text-heading-2 mb-2">{isAr ? p.titleAr : p.titleEn}</h2>
                   <p className="text-body text-muted-foreground leading-relaxed">{isAr ? p.descAr : p.descEn}</p>
                 </div>
               </ScrollReveal>
@@ -74,7 +69,7 @@ export default function About() {
         <div className="container grid gap-5 md:grid-cols-2">
           <div className="card-premium relative overflow-hidden p-8">
             <span className="icon-tile mb-4 h-11 w-11"><Users className="h-5 w-5 text-primary" /></span>
-            <h3 className="text-heading-2 mb-2">{isAr ? "للأفراد" : "For individuals"}</h3>
+            <h2 className="text-heading-2 mb-2">{isAr ? "للأفراد" : "For individuals"}</h2>
             <p className="text-body text-muted-foreground mb-5 max-w-sm">
               {isAr ? "طلاب، خريجون، ومحترفون يبحثون عن الخطوة التالية بثقة." : "Students, graduates and professionals looking for their next step with confidence."}
             </p>
@@ -85,7 +80,7 @@ export default function About() {
           <div className="hero-gradient relative overflow-hidden rounded-2xl p-8 text-primary-foreground">
             <div className="glow-blob" style={{ width: 220, height: 220, bottom: -80, insetInlineStart: -40, background: "hsl(var(--secondary) / 0.3)" }} />
             <span className="relative mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-foreground/10 border border-primary-foreground/15"><Building2 className="h-5 w-5" /></span>
-            <h3 className="text-heading-2 mb-2 relative">{isAr ? "لأصحاب العمل" : "For businesses"}</h3>
+            <h2 className="text-heading-2 mb-2 relative">{isAr ? "لأصحاب العمل" : "For businesses"}</h2>
             <p className="text-body opacity-80 mb-5 relative max-w-sm">
               {isAr ? "شركات تريد التوظيف أسرع بذكاء ومصداقية." : "Companies that want to hire faster, with intelligence and trust."}
             </p>
@@ -105,7 +100,7 @@ export default function About() {
               <div className="mb-2 inline-flex items-center gap-1.5 text-caption font-medium text-primary">
                 <MessageCircle className="h-3.5 w-3.5" /> {isAr ? "قابل رشيد" : "Meet Rasheed"}
               </div>
-              <h3 className="text-heading-2 mb-2">{isAr ? "مساعدك المهني الذكي" : "Your AI career coach"}</h3>
+              <h2 className="text-heading-2 mb-2">{isAr ? "مساعدك المهني الذكي" : "Your AI career coach"}</h2>
               <p className="text-body text-muted-foreground leading-relaxed">
                 {isAr
                   ? "يرافقك رشيد عبر المنصة: مراجعة السيرة، المطابقة، رسائل التقديم، والتحضير للمقابلات — دائماً بناءً على ملفك الحقيقي."

@@ -168,7 +168,7 @@ export function QuickApplyPanel({ jobId, jobTitle, atsPlatform, applyUrl, isAr }
                   <>
                     This opens the employer's own site to finish applying. See our{" "}
                     <a href="/legal/candidate-privacy" target="_blank" rel="noopener noreferrer" className="link-underline text-primary">
-                      Candidate Privacy Notice
+                      {isAr ? "إشعار خصوصية المرشحين" : "Candidate Privacy Notice"}
                     </a>.
                   </>
                 )}
@@ -181,7 +181,7 @@ export function QuickApplyPanel({ jobId, jobTitle, atsPlatform, applyUrl, isAr }
               {isAr ? "إلغاء" : "Cancel"}
             </Button>
             <Button onClick={handleApplyClick} className="rounded-xl gap-2">
-              <ExternalLink className="h-4 w-4" />
+              <ExternalLink className="h-4 w-4 rtl:-scale-x-100" />
               {isAr ? "التقديم الآن" : "Apply Now"}
             </Button>
           </DialogFooter>

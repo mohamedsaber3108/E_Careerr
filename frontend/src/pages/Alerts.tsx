@@ -27,7 +27,7 @@ export default function Alerts() {
     if (!keyword.trim()) return;
     const result = await addAlert(keyword.trim(), workMode || undefined, industry || undefined, frequency);
     if (result?.error) {
-      toast({ title: "Error", description: "Failed to create alert.", variant: "destructive" });
+      toast({ title: isAr ? "خطأ" : "Error", description: isAr ? "تعذّر إنشاء التنبيه." : "Failed to create alert.", variant: "destructive" });
     } else {
       toast({ title: isAr ? "تم إنشاء التنبيه" : "Alert created", description: `"${keyword}" jobs will notify you.` });
       setKeyword(""); setWorkMode(""); setIndustry("");
@@ -87,7 +87,7 @@ export default function Alerts() {
               </Select>
             </div>
             <Button onClick={handleCreate} disabled={!keyword.trim()} className="w-full rounded-xl">
-              <Plus className="h-4 w-4 mr-1" /> {isAr ? "إنشاء تنبيه" : "Create Alert"}
+              <Plus className="h-4 w-4 me-1" /> {isAr ? "إنشاء تنبيه" : "Create Alert"}
             </Button>
           </CardContent>
         </Card>
@@ -125,10 +125,11 @@ export default function Alerts() {
                       variant="ghost" size="icon"
                       onClick={() => updateAlert(alert.uuid, { is_active: !alert.is_active })}
                       title={alert.is_active ? "Pause" : "Resume"}
+                      aria-label={alert.is_active ? (isAr ? "إيقاف التنبيه مؤقتاً" : "Pause") : (isAr ? "استئناف التنبيه" : "Resume")}
                     >
                       {alert.is_active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => removeAlert(alert.uuid)}>
+                    <Button variant="ghost" size="icon" onClick={() => removeAlert(alert.uuid)} aria-label={isAr ? "حذف التنبيه" : "Delete alert"}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>

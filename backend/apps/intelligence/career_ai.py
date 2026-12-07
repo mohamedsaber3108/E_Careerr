@@ -27,6 +27,16 @@ def _build_operation_task_map():
         "interview_eval": TaskType.INTERVIEW_PREP,
         "ranking": TaskType.RANKING,
         "assessment_feedback": TaskType.SUMMARY,
+        # go-live rule 2 matrix: every caller now names its operation, so it gets its own route, budget,
+        # usage rows and credit weight instead of "unknown"
+        "cover_letter": TaskType.COVER_LETTER,
+        "cv_tailor": TaskType.SKILL_ANALYSIS,
+        "cv_review": TaskType.SKILL_ANALYSIS,
+        "career_brain": TaskType.SKILL_ANALYSIS,
+        "skill_extraction": TaskType.EXTRACTION,
+        "linkedin_optimizer": TaskType.CONTENT_GENERATION,
+        "course_advisor": TaskType.CONTENT_GENERATION,
+        "rashid_proactive": TaskType.CHAT,
     }
 
 
@@ -96,6 +106,10 @@ class CareerAIService:
         )
         response = self._ai.generate(request)
 
+        if response.metadata and response.metadata.get("budget_exceeded"):
+            from apps.intelligence.gateway import AIBudgetExceeded
+
+            raise AIBudgetExceeded(operation or "global", "")  # callers show their no-AI fallback
         if response.metadata and response.metadata.get("is_fallback"):
             raise RuntimeError("AI service temporarily unavailable")
 
@@ -169,11 +183,12 @@ Important:
         # P1 (CAR-017): the model sees redacted text; contact fields are
         # filled from the original text locally after the parse.
         from apps.intelligence.pii import extract_contacts, redact_pii
+        from apps.intelligence.untrusted import data_block
 
         contacts = extract_contacts(cv_text)
         prompt = f"""Parse this CV and extract structured information:
 
-{redact_pii(cv_text)}
+{data_block("cv", redact_pii(cv_text))}
 
 Return ONLY the JSON object, no additional text."""
 

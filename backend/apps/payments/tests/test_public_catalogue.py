@@ -43,4 +43,6 @@ def test_audience_filter_and_hidden_plans():
     assert [p["slug"] for p in _get("?audience=employer")] == ["employer-growth"]  # custom is never public
     assert [p["slug"] for p in _get("?audience=individual")] == ["individual-pro"]
     Plan.objects.filter(slug="individual-pro").update(is_active=False)
+    from apps.payments import catalogue_cache
+    catalogue_cache.invalidate()  # a queryset update sends no signal; admin edits use save() or invalidate themselves
     assert _get("?audience=individual") == []

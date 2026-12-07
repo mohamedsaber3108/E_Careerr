@@ -126,6 +126,20 @@ class ToolRegistry:
         the `requires_auth` check can never be silently skipped by a new
         call site.
         """
+        return self._localise(self._execute(name, ctx), ctx)
+
+    @staticmethod
+    def _localise(result: ToolResult, ctx: ToolContext) -> ToolResult:
+        """Fixed tool messages in the caller's language (Arabic and English at equal quality)."""
+        if (ctx.language or "")[:2] == "ar":
+            from apps.intelligence.tool_messages import arabic
+
+            ar = arabic(result.text)
+            if ar is not None:
+                result.text = ar
+        return result
+
+    def _execute(self, name: str, ctx: ToolContext) -> ToolResult:
         tool = self.get(name)
         if tool is None:
             return ToolResult(text=f"Tool '{name}' not found.")
@@ -584,10 +598,13 @@ def _cv_review(ctx: ToolContext) -> ToolResult:
         "2) 3-5 strengths, 3) 3-5 areas to improve, 4) specific actionable "
         "suggestions, 5) examples of stronger phrasing. Be honest but encouraging."
     )
-    prompt = f"Review this CV:\n\n{cv_text}\n\nProvide a thorough analysis and practical suggestions."
+    from apps.intelligence.untrusted import UNTRUSTED_RULE, data_block
+
+    system_prompt += " " + UNTRUSTED_RULE
+    prompt = f"Review this CV:\n\n{data_block('cv', cv_text)}\n\nProvide a thorough analysis and practical suggestions."
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.5)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.5, operation="cv_review")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_cv_review_failed", error=str(exc))
         return ToolResult(text="Could not review the CV right now. Please try again shortly.")
@@ -644,10 +661,15 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
         "interest in the company, and stays concise (250-350 words). "
         + COVER_LETTER_CONTACT_RULE
     )
-    prompt = f"Write a cover letter for:\nRole: {job_title}\nCompany: {company_name}{job_description}\n\nApplicant background:\n{cv_text[:1500]}"
+    from apps.intelligence.untrusted import UNTRUSTED_RULE, data_block
+
+    system_prompt += " " + UNTRUSTED_RULE
+    job_block = f"\n{data_block('job_post', job_description)}" if job_description else ""
+    prompt = (f"Write a cover letter for:\nRole: {job_title}\nCompany: {company_name}{job_block}\n\n"
+              f"Applicant background:\n{data_block('cv', cv_text[:1500])}")
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.7)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.7, operation="cover_letter")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_cover_letter_failed", error=str(exc))
         return ToolResult(text="Could not write the cover letter right now. Please try again shortly.")
@@ -677,7 +699,7 @@ def _linkedin_optimizer(ctx: ToolContext) -> ToolResult:
     )
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.7)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.7, operation="linkedin_optimizer")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_linkedin_optimizer_failed", error=str(exc))
         return ToolResult(text="Could not generate LinkedIn suggestions right now. Please try again shortly.")
@@ -757,7 +779,7 @@ def _course_advisor(ctx: ToolContext) -> ToolResult:
     )
 
     try:
-        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.5)
+        response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.5, operation="course_advisor")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("tool_course_advisor_failed", error=str(exc))
         return ToolResult(text="Could not generate course recommendations right now. Please try again shortly.")

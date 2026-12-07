@@ -6,6 +6,7 @@ import json
 import logging
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 
@@ -30,6 +31,11 @@ class RashidConsumer(AsyncWebsocketConsumer):
             await self.close()
             return
 
+        if await self.credentials_expired():
+            logger.info("Rashid WebSocket refused: token expired")
+            await self.close(code=4401)
+            return
+
         # Spec 01 task 4: the Rashid kill switch also closes live chat sockets.
         from apps.core.flags import is_enabled
 
@@ -44,9 +50,10 @@ class RashidConsumer(AsyncWebsocketConsumer):
         self.conversation = None
 
         if self.conversation_id:
+            # The lookup itself is limited to this user's conversations: someone else's id finds nothing.
             self.conversation = await self.get_conversation(self.conversation_id)
-            if not self.conversation or self.conversation.user != self.user:
-                await self.close()
+            if not self.conversation:
+                await self.close(code=4403)
                 return
         else:
             self.conversation = await self.create_conversation()
@@ -58,12 +65,30 @@ class RashidConsumer(AsyncWebsocketConsumer):
         if message_count == 0:
             await self.send_greeting()
 
+    async def credentials_expired(self) -> bool:
+        """True when the sign-in token the socket was opened with has passed its expiry time."""
+        import time
+
+        exp = self.scope.get("token_exp")
+        return bool(exp) and time.time() >= exp
+
+    async def user_still_active(self) -> bool:
+        return await database_sync_to_async(
+            lambda: User.objects.filter(pk=self.user.pk, is_active=True, is_deleted=False).exists()
+        )()
+
     async def disconnect(self, close_code):
         """Handle WebSocket disconnection"""
         logger.info(f"WebSocket disconnected: {close_code}")
 
     async def receive(self, text_data):
         """Handle incoming message"""
+        # Sign-in is re-checked on every message: a token that has run out, or an account that was suspended or
+        # deleted since the handshake, loses the socket (AUDIT 12.7).
+        if await self.credentials_expired() or not await self.user_still_active():
+            await self.send_error("Please sign in again.")
+            await self.close(code=4401)
+            return
         # The kill switch also cuts sockets that are already open (checked on every message).
         from apps.core.flags import is_enabled
 
@@ -112,8 +137,13 @@ class RashidConsumer(AsyncWebsocketConsumer):
         # Generate response
         try:
             response = await database_sync_to_async(
-                rashid_service.generate_response
-            )(self.conversation, user_message)
+                rashid_service.reply_safely
+            )(self.conversation, user_message, str(data.get('language', '')))
+
+            from apps.analytics import product_events
+
+            await database_sync_to_async(product_events.rashid_message)(
+                self.user, str(self.conversation.pk), user_message, "ws")
 
             # Send response
             await self.send(text_data=json.dumps({
@@ -131,6 +161,8 @@ class RashidConsumer(AsyncWebsocketConsumer):
         """Handle tool execution request"""
         tool_name = data.get('tool')
         context = data.get('context', {})
+        if not isinstance(context, dict):
+            context = {}
 
         if not tool_name:
             await self.send_error("Tool name required")
@@ -164,13 +196,16 @@ class RashidConsumer(AsyncWebsocketConsumer):
 
         except Exception as e:
             logger.error(f"Error executing tool: {e}")
-            await self.send_error(f"Failed to execute tool: {str(e)}")
+            await self.send_error("Failed to execute tool")
 
     async def send_greeting(self):
         """Send greeting message"""
+        from urllib.parse import parse_qs
+
+        ui_lang = parse_qs((self.scope.get("query_string") or b"").decode()).get("lang", ["ar"])[0]
         greeting = await database_sync_to_async(
             rashid_service.get_greeting
-        )(self.user)
+        )(self.user, ui_lang)
 
         # Save greeting message
         await database_sync_to_async(RashidMessage.objects.create)(
@@ -197,10 +232,10 @@ class RashidConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def get_conversation(self, conversation_id):
-        """Get conversation by ID"""
+        """Get one of the signed-in user's conversations by ID (None for anyone else's or a bad id)."""
         try:
-            return RashidConversation.objects.get(id=conversation_id)
-        except RashidConversation.DoesNotExist:
+            return RashidConversation.objects.filter(id=conversation_id, user_id=self.user.pk).first()
+        except (ValueError, TypeError, ValidationError):
             return None
 
     @database_sync_to_async

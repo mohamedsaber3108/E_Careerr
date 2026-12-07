@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
-  createPricingGrant, createPricingPlan, getPricingSettings, listPricingFeatures, listPricingGrants,
+  approveSuggestedValues, createPricingGrant, createPricingPlan, getPricingSettings, listPricingFeatures, listPricingGrants,
   listPricingPlans, patchPricingPlan, proposePrice, revokePricingGrant, saveMatrix, savePricingSetting,
   type CellValue, type PricingFeature, type PricingPlan,
 } from "@/services/adminPricing";
@@ -12,8 +12,10 @@ import { ReasonDialog, StateBox, useIsAr, when } from "./common";
 
 import PromotionsTab from "./PromotionsTab";
 import PackagesTab from "./PackagesTab";
+import SubjectTab from "./SubjectTab";
+import FeatureSwitchesTab from "./FeatureSwitchesTab";
 
-type Tab = "plans" | "packages" | "grants" | "promotions" | "settings";
+type Tab = "plans" | "switches" | "packages" | "subject" | "grants" | "promotions" | "settings";
 const selectCls = "rounded-md border bg-background px-2 py-1 text-sm";
 
 function Cell({ f, value, onChange }: { f: PricingFeature; value: CellValue | undefined; onChange: (v: CellValue) => void }) {
@@ -41,6 +43,7 @@ function PricesBox({ plan, onDone }: { plan: PricingPlan; onDone: () => void }) 
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState<number | null>(null);
   const [grandfather, setGrandfather] = useState(true);
+  const [effective, setEffective] = useState("");
   const valid = egp.trim() !== "" && Number(egp) >= 0 && Math.round(Number(egp) * 100) === Number(egp) * 100;
   return (
     <div className="space-y-2">
@@ -53,31 +56,40 @@ function PricesBox({ plan, onDone }: { plan: PricingPlan; onDone: () => void }) 
             <li key={p.uuid} className="flex gap-2">
               <span className="font-mono">{p.interval} v{p.version}</span>
               <span>{(p.amount / 100).toFixed(2)} {p.currency}</span>
-              <span className="text-muted-foreground">{p.is_active ? (isAr ? "فعّال" : "live") : (isAr ? "بانتظار الموافقة" : "not live")}</span>
+              <span className="text-muted-foreground">{p.is_active ? (isAr ? "فعّال" : "live") : p.scheduled ? (isAr ? "معتمد ومجدول" : "approved, scheduled") : (isAr ? "بانتظار الموافقة" : "not live")}</span>
+              {p.scheduled && p.valid_from && <span className="text-xs">{isAr ? `يبدأ في ${when(p.valid_from)}` : `starts ${when(p.valid_from)}`}</span>}
               {p.grandfather_existing === false && <span className="text-xs">{isAr ? "ينقل المشتركين" : "moves subscribers"}</span>}
             </li>
           ))}
         </ul>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <select aria-label="interval" className={selectCls} value={interval} onChange={(e) => setInterval_(e.target.value)}>
+        <select aria-label={isAr ? "الفترة" : "interval"} className={selectCls} value={interval} onChange={(e) => setInterval_(e.target.value)}>
           {["month", "quarter", "year", "one_time"].map((i) => <option key={i}>{i}</option>)}
         </select>
-        <Input aria-label="price in EGP" className="h-8 w-32" inputMode="decimal" placeholder="EGP" value={egp} onChange={(e) => setEgp(e.target.value)} />
+        <Input aria-label={isAr ? "السعر بالجنيه المصري" : "price in EGP"} className="h-8 w-32" inputMode="decimal" placeholder={isAr ? "ج.م" : "EGP"} value={egp} onChange={(e) => setEgp(e.target.value)} />
         <label className="flex items-center gap-1 text-sm">
-          <input type="checkbox" aria-label="grandfather" checked={grandfather} onChange={(e) => setGrandfather(e.target.checked)} />
+          {isAr ? "يسري من (اختياري)" : "Effective from (optional)"}
+          <Input aria-label={isAr ? "يسري من" : "effective from"} type="datetime-local" className="h-8 w-52" value={effective} onChange={(e) => setEffective(e.target.value)} />
+        </label>
+        <label className="flex items-center gap-1 text-sm">
+          <input type="checkbox" aria-label={isAr ? "تثبيت السعر للمشتركين" : "grandfather"} checked={grandfather} onChange={(e) => setGrandfather(e.target.checked)} />
           {isAr ? "المشتركون الحاليون يحتفظون بسعرهم" : "Current subscribers keep their price"}
         </label>
         <Button size="sm" disabled={!valid} onClick={() => setOpen(true)}>{isAr ? "اقتراح سعر جديد" : "Propose new price"}</Button>
       </div>
       {sent && <p role="status" className="text-sm">{isAr ? `أُرسل للموافقة رقم ${sent}. يحتاج موظفاً ثانياً.` : `Sent for approval #${sent}. A second staff member must approve it.`}</p>}
       <ReasonDialog open={open} title={isAr ? "اقتراح سعر" : "Propose price"} confirmLabel={isAr ? "إرسال" : "Send"}
-        effect={isAr ? "ينشئ نسخة سعر جديدة ولا يغيّر السعر الحالي حتى يوافق موظف ثانٍ." : "Creates a new price version. The current price stays until a second person approves."}
+        effect={effective
+          ? (isAr ? "ينشئ نسخة سعر جديدة. السعر الحالي يبقى ساريًا حتى موافقة موظف ثانٍ ثم حتى التاريخ المحدد. المشتركون الحاليون يحتفظون بسعرهم حتى التجديد." : "Creates a new price version. The current price stays until a second person approves and then until the date. Current subscribers keep their price until renewal.")
+          : (isAr ? "ينشئ نسخة سعر جديدة ولا يغيّر السعر الحالي حتى يوافق موظف ثانٍ." : "Creates a new price version. The current price stays until a second person approves.")}
         onClose={() => setOpen(false)}
         onConfirm={async (reason) => {
-          const r = await proposePrice(plan.uuid, { interval, amount: Math.round(Number(egp) * 100), grandfather_existing: grandfather, reason });
+          const r = await proposePrice(plan.uuid, { interval, amount: Math.round(Number(egp) * 100), grandfather_existing: grandfather,
+            ...(effective ? { effective_at: new Date(effective).toISOString() } : {}), reason });
           setSent(r.approval_id);
           setEgp("");
+          setEffective("");
           onDone();
         }} />
     </div>
@@ -89,14 +101,16 @@ function PlanEditor({ plan, features, onDone }: { plan: PricingPlan; features: P
   const [draft, setDraft] = useState<Record<string, CellValue>>({});
   const [saving, setSaving] = useState(false);
   const [toggle, setToggle] = useState<null | { field: "is_public" | "is_active"; value: boolean }>(null);
+  const [approving, setApproving] = useState(false);
+  const suggested = Object.values(plan.feature_sources ?? {}).filter((v) => v === "suggested_pending_owner_approval").length;
   const rows = features.filter((f) => f.is_active && (f.audience === "both" || f.audience === plan.audience));
   const changed = Object.keys(draft);
   return (
     <div className="space-y-4 rounded-lg border p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-base font-semibold">{isAr && plan.name_ar ? plan.name_ar : plan.name_en} <span className="font-mono text-xs text-muted-foreground">{plan.slug}</span></h3>
-        <label className="flex items-center gap-1 text-sm"><Switch aria-label="public" checked={plan.is_public} onCheckedChange={(v) => setToggle({ field: "is_public", value: v })} />{isAr ? "ظاهرة للعامة" : "Public"}</label>
-        <label className="flex items-center gap-1 text-sm"><Switch aria-label="active" checked={plan.is_active} onCheckedChange={(v) => setToggle({ field: "is_active", value: v })} />{isAr ? "مفعّلة" : "Active"}</label>
+        <label className="flex items-center gap-1 text-sm"><Switch aria-label={isAr ? "ظاهرة للعامة" : "public"} checked={plan.is_public} onCheckedChange={(v) => setToggle({ field: "is_public", value: v })} />{isAr ? "ظاهرة للعامة" : "Public"}</label>
+        <label className="flex items-center gap-1 text-sm"><Switch aria-label={isAr ? "مفعّلة" : "active"} checked={plan.is_active} onCheckedChange={(v) => setToggle({ field: "is_active", value: v })} />{isAr ? "مفعّلة" : "Active"}</label>
       </div>
       <table className="w-full text-sm">
         <thead><tr className="text-start text-muted-foreground"><th className="text-start">{isAr ? "الميزة" : "Feature"}</th><th className="text-start">{isAr ? "القيمة" : "Value"}</th></tr></thead>
@@ -113,7 +127,17 @@ function PlanEditor({ plan, features, onDone }: { plan: PricingPlan; features: P
       <Button size="sm" disabled={changed.length === 0} onClick={() => setSaving(true)}>
         {isAr ? `حفظ ${changed.length} تغيير` : `Save ${changed.length} change(s)`}
       </Button>
+      {suggested > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed p-3 text-sm">
+          <span>{isAr ? `${suggested} قيمة مقترحة بانتظار موافقة المالك.` : `${suggested} suggested value(s) waiting for owner approval.`}</span>
+          <Button size="sm" variant="outline" onClick={() => setApproving(true)}>{isAr ? "اعتماد القيم المقترحة" : "Approve suggested values"}</Button>
+        </div>
+      )}
       <PricesBox plan={plan} onDone={onDone} />
+      <ReasonDialog open={approving} title={isAr ? "اعتماد القيم المقترحة" : "Approve suggested values"} confirmLabel={isAr ? "اعتماد" : "Approve"}
+        effect={isAr ? "تُعتمد القيم كما هي دون تغيير. لا يتأثر المستخدمون حتى يُفعَّل تطبيق الحدود." : "The values are accepted as they are. Users are not affected until plan limits are switched on."}
+        onClose={() => setApproving(false)}
+        onConfirm={async (reason) => { await approveSuggestedValues(plan.uuid, reason); onDone(); }} />
       <ReasonDialog open={saving} title={isAr ? "حفظ مصفوفة الميزات" : "Save feature matrix"} confirmLabel={isAr ? "حفظ" : "Save"}
         onClose={() => setSaving(false)}
         onConfirm={async (reason) => { await saveMatrix(plan.uuid, draft, reason); setDraft({}); onDone(); }} />
@@ -156,9 +180,9 @@ function PlansTab() {
         {current && <PlanEditor key={current.uuid} plan={current} features={feats.data?.features ?? []} onDone={refresh} />}
       </StateBox>
       <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-        <Input aria-label="new slug" className="h-8 w-44" placeholder="slug" value={slug} onChange={(e) => setSlug(e.target.value)} />
-        <Input aria-label="new name" className="h-8 w-44" placeholder={isAr ? "الاسم" : "Name"} value={name} onChange={(e) => setName(e.target.value)} />
-        <Input aria-label="company id" className="h-8 w-32" placeholder={isAr ? "رقم شركة (اختياري)" : "Company id (custom)"} value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
+        <Input aria-label={isAr ? "المعرّف الجديد" : "new slug"} className="h-8 w-44" placeholder={isAr ? "المعرّف" : "slug"} value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <Input aria-label={isAr ? "الاسم الجديد" : "new name"} className="h-8 w-44" placeholder={isAr ? "الاسم" : "Name"} value={name} onChange={(e) => setName(e.target.value)} />
+        <Input aria-label={isAr ? "رقم الشركة" : "company id"} className="h-8 w-32" placeholder={isAr ? "رقم شركة (اختياري)" : "Company id (custom)"} value={companyId} onChange={(e) => setCompanyId(e.target.value)} />
         <Button size="sm" disabled={!slug.trim() || !name.trim()} onClick={() => setCloning(true)}>
           {current ? (isAr ? `نسخ «${current.slug}»` : `Clone "${current.slug}"`) : (isAr ? "إنشاء باقة" : "Create plan")}
         </Button>
@@ -212,33 +236,40 @@ function GrantsTab() {
         </ul>
       </StateBox>
       <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-        <select aria-label="target type" className={selectCls} value={f.target_type} onChange={(e) => set("target_type", e.target.value)}>
+        <select aria-label={isAr ? "نوع المستهدف" : "target type"} className={selectCls} value={f.target_type} onChange={(e) => set("target_type", e.target.value)}>
           <option value="user">{isAr ? "مستخدم" : "user"}</option><option value="company">{isAr ? "شركة" : "company"}</option>
           <option value="segment">{isAr ? "شريحة" : "segment"}</option><option value="all">{isAr ? "الجميع" : "everyone"}</option>
         </select>
-        {f.target_type !== "all" && (
-          <Input aria-label="target id" className="h-8 w-48" value={f.target_id} onChange={(e) => set("target_id", e.target.value)}
-            placeholder={f.target_type === "segment" ? "audience:candidate / plan:slug" : "id"} />
+        {f.target_type === "segment" && (
+          <select aria-label={isAr ? "الشريحة" : "segment"} className={selectCls} value={f.target_id} onChange={(e) => set("target_id", e.target.value)}>
+            <option value="">—</option>
+            <option value="audience:candidate">{isAr ? "كل الباحثين عن عمل" : "All job seekers"}</option>
+            <option value="audience:employer">{isAr ? "كل أصحاب العمل" : "All employers"}</option>
+            {(plans.data?.plans ?? []).map((p) => <option key={p.slug} value={`plan:${p.slug}`}>{isAr ? "باقة" : "Plan"}: {p.slug}</option>)}
+          </select>
         )}
-        <select aria-label="kind" className={selectCls} value={f.kind} onChange={(e) => set("kind", e.target.value)}>
+        {f.target_type !== "all" && f.target_type !== "segment" && (
+          <Input aria-label={isAr ? "معرّف المستهدف" : "target id"} className="h-8 w-48" value={f.target_id} onChange={(e) => set("target_id", e.target.value)} placeholder="id" />
+        )}
+        <select aria-label={isAr ? "النوع" : "kind"} className={selectCls} value={f.kind} onChange={(e) => set("kind", e.target.value)}>
           {["extra_limit", "ai_credits", "feature_override", "plan"].map((k) => <option key={k}>{k}</option>)}
         </select>
         {f.kind === "plan" ? (
-          <select aria-label="plan" className={selectCls} value={f.plan} onChange={(e) => set("plan", e.target.value)}>
+          <select aria-label={isAr ? "الباقة" : "plan"} className={selectCls} value={f.plan} onChange={(e) => set("plan", e.target.value)}>
             <option value="">—</option>{(plans.data?.plans ?? []).map((p) => <option key={p.slug}>{p.slug}</option>)}
           </select>
         ) : f.kind !== "ai_credits" && (
-          <select aria-label="feature" className={selectCls} value={f.feature} onChange={(e) => set("feature", e.target.value)}>
+          <select aria-label={isAr ? "الميزة" : "feature"} className={selectCls} value={f.feature} onChange={(e) => set("feature", e.target.value)}>
             <option value="">—</option>
             {(f.kind === "extra_limit" ? limitFeatures : feats.data?.features ?? []).map((x) => <option key={x.key}>{x.key}</option>)}
           </select>
         )}
         {f.kind === "feature_override" ? (
-          <Input aria-label="value" className="h-8 w-28" placeholder="true / 10 / full" value={f.value} onChange={(e) => set("value", e.target.value)} />
+          <Input aria-label={isAr ? "القيمة" : "value"} className="h-8 w-28" placeholder="true / 10 / full" value={f.value} onChange={(e) => set("value", e.target.value)} />
         ) : f.kind !== "plan" && (
-          <Input aria-label="amount" className="h-8 w-24" type="number" min={1} value={f.amount} onChange={(e) => set("amount", e.target.value)} />
+          <Input aria-label={isAr ? "الكمية" : "amount"} className="h-8 w-24" type="number" min={1} value={f.amount} onChange={(e) => set("amount", e.target.value)} />
         )}
-        <Input aria-label="expires" className="h-8 w-52" type="datetime-local" value={f.expires_at} onChange={(e) => set("expires_at", e.target.value)} />
+        <Input aria-label={isAr ? "تاريخ الانتهاء" : "expires"} className="h-8 w-52" type="datetime-local" value={f.expires_at} onChange={(e) => set("expires_at", e.target.value)} />
         <Button size="sm" onClick={() => setOpen(true)}>{isAr ? "منح" : "Grant"}</Button>
       </div>
       {note && <p role="status" className="text-sm">{note}</p>}
@@ -287,7 +318,7 @@ function SettingsTab() {
         <section className="space-y-2">
           <h3 className="font-medium">{isAr ? "ضريبة القيمة المضافة (٪)" : "VAT rate (%)"}</h3>
           <p className="text-sm text-muted-foreground">{isAr ? "قرار المالك والمحاسب." : "Owner and accountant decision."}</p>
-          <Input aria-label="vat rate" type="number" min={0} max={100} className="h-8 w-24" value={vatShown} onChange={(e) => setVat(e.target.value)} />
+          <Input aria-label={isAr ? "نسبة ضريبة القيمة المضافة" : "vat rate"} type="number" min={0} max={100} className="h-8 w-24" value={vatShown} onChange={(e) => setVat(e.target.value)} />
           {(["display_mode", "individual", "employer"] as const).map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm">
               <span className="w-56">{k === "display_mode" ? (isAr ? "عرض الأسعار (الكل)" : "Price display (all plans)") : k === "individual" ? (isAr ? "استثناء للأفراد" : "Override: individuals") : (isAr ? "استثناء لأصحاب العمل" : "Override: employers")}</span>
@@ -319,7 +350,7 @@ function SettingsTab() {
 export default function PricingModule() {
   const isAr = useIsAr();
   const [tab, setTab] = useState<Tab>("plans");
-  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["packages", isAr ? "الإضافات والحزم والمخصصة" : "Add-ons, bundles, custom"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
+  const tabs: [Tab, string][] = [["plans", isAr ? "الباقات والميزات" : "Plans and features"], ["switches", isAr ? "مفاتيح الميزات" : "Feature switches"], ["packages", isAr ? "الإضافات والحزم والمخصصة" : "Add-ons, bundles, custom"], ["subject", isAr ? "صلاحيات مستخدم أو شركة" : "Subject entitlements"], ["grants", isAr ? "المنح" : "Grants"], ["promotions", isAr ? "العروض والكوبونات" : "Promotions"], ["settings", isAr ? "الإعدادات" : "Settings"]];
   return (
     <section aria-labelledby="pr-h" className="space-y-4">
       <h2 id="pr-h" className="text-lg font-semibold">{isAr ? "الباقات والصلاحيات" : "Packages and entitlements"}</h2>
@@ -329,7 +360,9 @@ export default function PricingModule() {
         ))}
       </div>
       {tab === "plans" && <PlansTab />}
+      {tab === "switches" && <FeatureSwitchesTab />}
       {tab === "packages" && <PackagesTab />}
+      {tab === "subject" && <SubjectTab />}
       {tab === "grants" && <GrantsTab />}
       {tab === "promotions" && <PromotionsTab />}
       {tab === "settings" && <SettingsTab />}

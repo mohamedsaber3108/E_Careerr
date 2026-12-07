@@ -12,6 +12,7 @@ import {
 } from "@/services/auth";
 import { verifyMfaLogin } from "@/services/mfa";
 import { hasSession, getRefreshToken, clearTokens } from "@/services/client";
+import { API_ORIGIN } from "@/lib/api-base";
 
 // The backend's AppUser shape has no `name`/`avatar` fields (it has
 // first_name/last_name/full_name and avatar_url instead) — but every
@@ -103,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
-    const base = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+    const base = API_ORIGIN;
     window.location.href = `${base}/accounts/google/login/`;
   }, []);
 

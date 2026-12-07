@@ -15,12 +15,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { StudentVerificationForm } from "@/components/pricing/StudentVerificationForm";
+import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
+import { CancelAtPeriodEnd } from "@/components/billing/CancelAtPeriodEnd";
+import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
 import {
-  listPackages, checkout, listTransactions, formatMoney,
+  listPackages, checkout, listTransactions, formatMoney, formatBillingDate, isPaymentsDisabled,
   type Package, type TransactionRow,
 } from "@/services/billing";
 
@@ -40,10 +45,13 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export default function Billing() {
+  const { t } = useTranslation();
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
   const { user } = useAuth();
   const { toast } = useToast();
+  const { t: tr } = useTranslation();
+  const [payOff, setPayOff] = useState(false);
   const [params] = useSearchParams();
   const bannerKey = params.get("status") || "";
   const [buying, setBuying] = useState<string | null>(null);
@@ -70,16 +78,21 @@ export default function Billing() {
         txQuery.refetch();
       }
     },
-    onError: (e: any) => toast({
-      title: isAr ? "تعذّر بدء الدفع" : "Checkout failed",
-      description: e?.message ?? (isAr ? "حاول مرة أخرى." : "Please try again."),
-      variant: "destructive",
-    }),
+    onError: (e: any) => {
+      const off = isPaymentsDisabled(e);
+      if (off) setPayOff(true);
+      toast({
+        title: off ? tr("paymentsDisabled.title") : (isAr ? "تعذّر بدء الدفع" : "Checkout failed"),
+        description: off ? tr("paymentsDisabled.reason") : (e?.message ?? (isAr ? "حاول مرة أخرى." : "Please try again.")),
+        variant: "destructive",
+      });
+    },
     onSettled: () => setBuying(null),
   });
 
   const banner = STATUS_BANNER[bannerKey];
   const packages = pkgQuery.data ?? [];
+  const currencyNote = packages.length ? t("billingPrices.currency", { currency: [...new Set(packages.map((p) => p.currency))].join(", ") }) : "";
   const transactions = txQuery.data ?? [];
 
   return (
@@ -96,14 +109,18 @@ export default function Billing() {
         </div>
       )}
 
+      {payOff && <PaymentsDisabledNotice />}
+
       <PlanUsagePanel subject="user" />
+
+      <CancelAtPeriodEnd scope="me" />
 
       {/* Legal disclosure — shown before any purchase, per directive: recurring
           billing/cancellation/refund terms must be disclosed before checkout. */}
       <div className="mb-6 rounded-xl border border-border bg-muted/30 p-4 text-caption text-muted-foreground">
         {isAr ? (
           <>
-            الأسعار بالجنيه المصري (EGP) ما لم يُذكر غيره. كل عملية شراء هي دفعة واحدة تُفعّل باقتك — لا يوجد
+            {currencyNote} كل عملية شراء هي دفعة واحدة تُفعّل باقتك — لا يوجد
             تجديد تلقائي أو خصم متكرر على بطاقتك حالياً؛ لتمديد باقتك تحتاج لعملية شراء جديدة. راجع{" "}
             <a href="/legal/refunds" target="_blank" className="text-primary link-underline">سياسة الاسترداد والإلغاء</a>
             {" "}و{" "}
@@ -112,7 +129,7 @@ export default function Billing() {
           </>
         ) : (
           <>
-            Prices are in Egyptian Pound (EGP) unless stated otherwise. Each purchase is a single, one-time
+            {currencyNote} Each purchase is a single, one-time
             charge that activates your plan — there is no automatic renewal or recurring charge to your card
             today; extending a plan requires a new purchase. Review the{" "}
             <a href="/legal/refunds" target="_blank" className="text-primary link-underline">Refund &amp; Cancellation Policy</a>
@@ -124,10 +141,17 @@ export default function Billing() {
       </div>
 
       <div className="mb-4"><VatNote audience="individual" /></div>
+      <StudentVerificationForm />
+      <AddonShelf audience="individual" />
 
       {/* Packages */}
       {pkgQuery.isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+      ) : pkgQuery.isError ? (
+        <Card><CardContent className="flex flex-col items-center gap-3 p-8 text-center" role="alert">
+          <span className="text-body">{t("billingPrices.loadError")}</span>
+          <Button variant="outline" onClick={() => pkgQuery.refetch()}>{t("billingPrices.retry")}</Button>
+        </CardContent></Card>
       ) : packages.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">
           {isAr ? "لا توجد باقات متاحة حالياً." : "No packages available yet."}
@@ -138,22 +162,24 @@ export default function Billing() {
             <Card key={p.id} className="flex flex-col">
               <CardContent className="flex flex-1 flex-col p-6">
                 <div className="mb-1 flex items-center justify-between">
-                  <h3 className="text-heading-3 font-semibold">{p.name}</h3>
+                  <h2 className="text-heading-3 font-semibold">{p.name}</h2>
                   <Badge variant="outline" className="text-[10px] uppercase">{p.interval === "one_time" ? (isAr ? "مرة واحدة" : "one-time") : p.interval}</Badge>
                 </div>
                 <p className="mb-4 text-body text-muted-foreground">{p.description}</p>
                 <div className="mb-6 mt-auto">
-                  <span className="font-mono-data text-3xl font-semibold text-foreground">{formatMoney(p.price_amount, p.currency)}</span>
+                  <span className="font-mono-data text-3xl font-semibold text-foreground">{formatMoney(p.price_amount, p.currency, lang)}</span>
                   {p.interval !== "one_time" && <span className="text-caption text-muted-foreground">/{p.interval === "month" ? (isAr ? "شهر" : "mo") : (isAr ? "سنة" : "yr")}</span>}
                 </div>
                 <Button
                   className="w-full gap-2 rounded-xl"
                   loading={buying === p.slug}
+                  disabled={payOff}
+                  title={payOff ? tr("paymentsDisabled.reason") : undefined}
                   onClick={() => buy.mutate(p.slug)}
                 >
                   <CreditCard className="h-4 w-4" />
                   {p.price_amount === 0 ? (isAr ? "تفعيل مجاني" : "Activate free") : (isAr ? "اشترِ الآن" : "Buy now")}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Button>
               </CardContent>
             </Card>
@@ -186,15 +212,15 @@ export default function Billing() {
                 <tbody>
                   {transactions.map((t: TransactionRow) => (
                     <tr key={t.reference} className="border-b last:border-0">
-                      <td className="p-3 font-mono-data text-caption">{t.reference}</td>
+                      <td className="p-3 font-mono-data text-caption" dir="ltr">{t.reference}</td>
                       <td className="p-3">{t.description}</td>
-                      <td className="p-3 font-mono-data">{formatMoney(t.amount, t.currency)}</td>
+                      <td className="p-3 font-mono-data">{formatMoney(t.amount, t.currency, lang)}</td>
                       <td className="p-3">
                         <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[t.status] || "bg-muted text-muted-foreground"}`}>
-                          {t.status}
+                          {tr(`billingStatus.${t.status}`, { defaultValue: t.status })}
                         </span>
                       </td>
-                      <td className="p-3 text-caption text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</td>
+                      <td className="p-3 text-caption text-muted-foreground">{formatBillingDate(t.created_at, lang)}</td>
                     </tr>
                   ))}
                 </tbody>

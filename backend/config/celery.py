@@ -24,6 +24,16 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.scrape_all_sources',
         'schedule': crontab(minute=0, hour='*/6'),  # Every 6 hours
     },
+    # Per-source schedules (cron or "every 30m"); no-op unless scraper_control_center is on
+    'dispatch-due-sources': {
+        'task': 'apps.scraper.tasks.dispatch_due_sources',
+        'schedule': crontab(minute='*/5'),
+    },
+    # No-op unless the scraper_discovery switch is on: employers found via JobSpy become source proposals
+    'discover-source-proposals': {
+        'task': 'apps.scraper.tasks.discover_source_proposals',
+        'schedule': crontab(minute=0, hour=5, day_of_week=1),
+    },
     'verify-apply-urls': {
         'task': 'apps.scraper.tasks.verify_apply_urls',
         'schedule': crontab(minute=0, hour=2),  # 2 AM daily
@@ -32,6 +42,11 @@ app.conf.beat_schedule = {
     'reverify-visible-jobs': {
         'task': 'apps.verification.tasks.reverify_visible_jobs',
         'schedule': crontab(minute=30),  # Hourly
+    },
+    # No-op unless the job_quality_sweep switch is on
+    'sweep-stale-jobs': {
+        'task': 'apps.scraper.tasks.sweep_stale_jobs',
+        'schedule': crontab(minute=30, hour=3),  # 3:30 AM daily
     },
     'expire-old-jobs': {
         'task': 'apps.scraper.tasks.expire_old_jobs',
@@ -110,6 +125,10 @@ app.conf.beat_schedule = {
         'task': 'apps.accounts.tasks_gdpr.cleanup_expired_exports',
         'schedule': crontab(hour=4, minute=15),  # 4:15 AM daily
     },
+    'enforce-data-retention': {
+        'task': 'apps.accounts.tasks_gdpr.enforce_data_retention',
+        'schedule': crontab(hour=4, minute=45),  # daily; does nothing while the data_retention switch is OFF
+    },
     # Intelligence Layer tasks
     'detect-skill-trends': {
         'task': 'intelligence.detect_skill_trends',
@@ -173,9 +192,23 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.reconcile_daily',
         'schedule': crontab(hour=3, minute=15),  # 3:15 AM daily
     },
+    'payments-renewal-grace': {
+        'task': 'apps.payments.tasks.process_renewal_grace',
+        'schedule': crontab(hour=4, minute=0),  # 4:00 AM daily
+    },
     'payments-renewal-reminders': {
         'task': 'apps.payments.tasks.send_renewal_reminders',
         'schedule': crontab(hour=9, minute=0),  # 9:00 AM daily
+    },
+    # Spec 07: switch on approved prices whose effective date has come.
+    'activate-scheduled-prices': {
+        'task': 'apps.payments.price_schedule.activate_due_prices',
+        'schedule': crontab(minute='*/5'),
+    },
+    # Spec 07 R4: delete student evidence files 90 days after a rejection or expiry (no-op while promotions are off).
+    'purge-student-evidence': {
+        'task': 'apps.payments.student_evidence.purge_student_evidence',
+        'schedule': crontab(hour=2, minute=15),
     },
 }
 
@@ -202,6 +235,16 @@ if getattr(_dj_settings, 'MONITORING_SYNTHETIC_ENABLED', False):
         },
     })
 
+
+# Scheduler heartbeat (AUDIT 12.13): always on; its age shows whether beat is alive.
+app.conf.beat_schedule.update({
+    'monitoring-beat-heartbeat': {
+        'task': 'apps.monitoring.tasks.beat_heartbeat',
+        'schedule': crontab(minute='*'),
+        # A beat that outlives a dead worker must not pile up one message per minute in the queue.
+        'options': {'expires': 60},
+    },
+})
 
 # Incident center: critical alerts open incidents (no-op while the incident_center switch is off).
 app.conf.beat_schedule.update({

@@ -1,5 +1,6 @@
 import logging
 import uuid
+from apps.core.filters import SafeOrderingFilter
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import APIException
 from rest_framework import generics, status, filters
@@ -16,9 +17,12 @@ from apps.jobs.serializers import (
 )
 from apps.jobs.filters import JobFilter
 from apps.payments.entitlements import RequiresFeatureFor
+from rest_framework.throttling import UserRateThrottle
+from django.core.exceptions import ValidationError
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.flags import FeatureEnabled
+from rest_framework.decorators import permission_classes
 from apps.core.pagination import StandardPagination
 from apps.events.emitter import emit
 from apps.events.types import (
@@ -38,7 +42,7 @@ logger = logging.getLogger(__name__)
 class JobSaveView(APIView):
     """POST /api/v1/jobs/<slug>/save/ — Save a job for the authenticated user."""
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("saved_jobs")]
     
     def post(self, request, slug):
         try:
@@ -85,7 +89,7 @@ class JobSaveView(APIView):
 class JobUnsaveView(APIView):
     """POST /api/v1/jobs/<slug>/unsave/ — Unsave a job for the authenticated user."""
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("saved_jobs")]
     
     def post(self, request, slug):
         try:
@@ -180,7 +184,7 @@ class CompanyListView(generics.ListCreateAPIView):
 
     queryset = Company.objects.filter(is_active=True).order_by("name")
     pagination_class = StandardPagination
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [filters.SearchFilter, SafeOrderingFilter]
     search_fields = ["name", "industry"]
     ordering_fields = ["name", "industry", "created_at"]
 
@@ -335,7 +339,7 @@ class SourceListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [_sources_manage_permission()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
@@ -402,7 +406,7 @@ class SourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             return [_sources_manage_permission()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -456,7 +460,7 @@ class TagListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def perform_create(self, serializer):
         from apps.core.utils import make_unique_slug
@@ -492,7 +496,7 @@ class TagDetailView(generics.RetrieveDestroyAPIView):
     def get_permissions(self):
         if self.request.method == "DELETE":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("companies_directory")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -522,7 +526,7 @@ class JobListView(generics.ListCreateAPIView):
     """
 
     pagination_class = StandardPagination
-    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SafeOrderingFilter]
     filterset_class = JobFilter
     ordering_fields = ["posted_at", "salary_min", "salary_max", "title", "created_at"]
     ordering = ["-posted_at"]
@@ -554,7 +558,7 @@ class JobListView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("job_search")()]
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
@@ -613,7 +617,7 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         if self.request.method in ("PATCH", "PUT", "DELETE"):
             return [IsAdminRole()]
-        return [AllowAny()]
+        return [AllowAny(), FeatureEnabled("job_search")()]
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -676,7 +680,7 @@ class JobApplyView(APIView):
 
     # Spec 06 req 3.2: the assisted (extension) channel counts against the plan's assisted_apply
     # limit. Inert while entitlement enforcement is off; plain external clicks are never counted.
-    permission_classes = [AllowAny, RequiresFeatureFor(_assisted_apply_spec)]
+    permission_classes = [AllowAny, RequiresFeatureFor(_assisted_apply_spec), FeatureEnabled("direct_apply_link")]
 
     def post(self, request, slug):
         try:
@@ -686,24 +690,16 @@ class JobApplyView(APIView):
                 {"success": False, "data": None, "message": "Job not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        # Emit JOB_APPLIED event
-        try:
-            emit(
-                event_type=JOB_APPLIED,
-                category="job",
-                user=request.user if request.user.is_authenticated else None,
-                target_type="job",
-                target_id=str(job.id),
-                data={"source": "job_apply_view"},
-                request=request,
-            )
-        except Exception:
-            pass
-        # Increment denormalized counter
-        try:
-            Job.objects.filter(pk=job.pk).update(click_count=job.click_count + 1)
-        except Exception:
-            pass
+        # Spec 06 req 3.2: the CV the user picked in the Apply review step (their own Resume only).
+        cv_id = None
+        raw_cv = request.data.get("cv_id")
+        if raw_cv and request.user.is_authenticated:
+            from apps.resume.models import Resume
+
+            try:
+                cv_id = str(Resume.objects.filter(uuid=raw_cv, user=request.user).values_list("uuid", flat=True).first() or "") or None
+            except (ValueError, TypeError, ValidationError):
+                cv_id = None
         # Spec 06 task 6: remember the click of a signed-in user and ask 2 hours later if they finished.
         click_id = None
         if job.can_apply_direct:
@@ -714,6 +710,24 @@ class JobApplyView(APIView):
                 click_id = click.pk if click else None
             except Exception:
                 click_id = None
+        # Emit JOB_APPLIED event (carries the click id and the chosen CV id)
+        try:
+            emit(
+                event_type=JOB_APPLIED,
+                category="job",
+                user=request.user if request.user.is_authenticated else None,
+                target_type="job",
+                target_id=str(job.id),
+                data={"source": "job_apply_view", "click_id": click_id, "cv_id": cv_id},
+                request=request,
+            )
+        except Exception:
+            pass
+        # Increment denormalized counter
+        try:
+            Job.objects.filter(pk=job.pk).update(click_count=job.click_count + 1)
+        except Exception:
+            pass
         payload = {
             # O19-8.2: the verified employer URL when there is one;
             # otherwise no apply URL at all (never an unverified link).
@@ -722,6 +736,7 @@ class JobApplyView(APIView):
         }
         if click_id is not None:
             payload["click_id"] = click_id  # only for a signed-in, tracked click
+            payload["cv_id"] = cv_id
         return Response(
             {
                 "success": True,
@@ -737,7 +752,7 @@ class SimilarJobsView(generics.ListAPIView):
     """GET /api/v1/jobs/<slug>/similar/ — Get similar jobs."""
 
     serializer_class = JobListSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
     pagination_class = None
 
     def list(self, request, *args, **kwargs):
@@ -769,7 +784,7 @@ class SimilarJobsView(generics.ListAPIView):
         except Job.DoesNotExist:
             return Job.objects.none()
         return (
-            Job.objects.visible()
+            public_visible_jobs()
             .exclude(pk=job.pk)
             .filter(industry=job.industry)
             .select_related("company", "source")
@@ -780,7 +795,7 @@ class SimilarJobsView(generics.ListAPIView):
 class JobApplyFollowupView(APIView):
     """POST /api/v1/jobs/<slug>/apply-followup/ {click_id, finished}: the answer to "Did you finish applying?"."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("direct_apply_link")]
 
     def post(self, request, slug):
         from apps.jobs.apply_tracking import answer_followup
@@ -802,6 +817,90 @@ class JobApplyFollowupView(APIView):
                 {"success": False, "data": None, "message": "Not found.", "errors": None},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        return Response({"success": True, "data": result, "message": "", "errors": None})
+
+
+class ApplyClickPendingView(APIView):
+    """GET /api/v1/jobs/apply-clicks/pending/: jobs the user opened Apply on but never answered ("Did you apply?").
+
+    The answer goes to POST /jobs/<slug>/apply-followup/ {click_id, finished}.
+    """
+
+    permission_classes = [IsAuthenticated, FeatureEnabled("direct_apply_link")]  # P06 kill switch, seeded ON
+
+    def get(self, request):
+        from apps.jobs.apply_tracking import pending_clicks
+
+        rows = [
+            {"click_id": c.pk, "clicked_at": c.clicked_at.isoformat(), "channel": c.channel,
+             "job": {"slug": c.job.slug, "title": c.job.title, "company_name": c.job.company.name}}
+            for c in pending_clicks(request.user)
+        ]
+        return Response({"success": True, "data": rows, "message": "", "errors": None})
+
+
+class ExtensionConfirmThrottle(UserRateThrottle):
+    """30 confirmations an hour per user: a real person finishes only a few applications."""
+
+    scope = "extension_confirm"
+
+    def get_rate(self):
+        return "30/hour"
+
+
+class ApplyClickConfirmView(APIView):
+    """POST /api/v1/jobs/apply-clicks/confirm/ {host, click_id?}: the extension saw the ATS confirmation page.
+
+    Extension token auth (scope autofill_log). Sends the page host only, never form contents. Idempotent.
+    """
+
+    throttle_classes = [ExtensionConfirmThrottle]
+
+    def get_authenticators(self):
+        from apps.accounts.extension_tokens import ExtensionTokenAuthentication
+
+        return [ExtensionTokenAuthentication()]
+
+    def get_permissions(self):
+        return [IsAuthenticated(), FeatureEnabled("direct_apply_link")()]
+
+    def post(self, request):
+        from apps.core.audit import record
+        from apps.jobs.apply_tracking import AMBIGUOUS, confirm_click
+
+        token = request.auth
+        if token is None or not token.has_scope("autofill_log"):
+            return Response({"success": False, "data": None, "message": "Token scope missing.",
+                             "errors": {"code": "scope_required"}}, status=status.HTTP_403_FORBIDDEN)
+        host = str(request.data.get("host") or "")[:255]
+        path = str(request.data.get("path") or "")[:500]
+        raw_id = request.data.get("click_id")
+        try:
+            click_id = int(raw_id) if raw_id not in (None, "") else None
+        except (TypeError, ValueError):
+            return Response({"success": False, "data": None, "message": "click_id must be a number.",
+                             "errors": None}, status=status.HTTP_400_BAD_REQUEST)
+        result = confirm_click(request.user, host, path, click_id)
+        if result is AMBIGUOUS:
+            return Response({"success": False, "data": None,
+                             "message": "More than one recent Apply click matches this page; confirm it in the app.",
+                             "errors": {"code": "ambiguous_click"}}, status=status.HTTP_409_CONFLICT)
+        if result is None:
+            return Response({"success": False, "data": None, "message": "No recent Apply click matches this page.",
+                             "errors": {"code": "no_matching_click"}}, status=status.HTTP_404_NOT_FOUND)
+        if not result["already"]:
+            try:
+                from apps.events.emitter import emit
+                from apps.events.types import JOB_APPLY_CONFIRMED
+
+                emit(event_type=JOB_APPLY_CONFIRMED, category="job", user=request.user, target_type="job",
+                     target_id=result["job_slug"],
+                     data={"click_id": result["click_id"], "host": host, "path": path, "source": "extension"})
+            except Exception:
+                pass  # a lost analytics event must not undo the confirmation
+            record(request=request, actor=request.user, action="jobs.apply_click.confirm",
+                   target=f"apply_click:{result['click_id']}", result="allowed", status_code=200,
+                   reason="extension saw the ATS confirmation page", after={"host": host, "path": path})
         return Response({"success": True, "data": result, "message": "", "errors": None})
 
 
@@ -1006,15 +1105,15 @@ from apps.payments.entitlements import RequiresFeature
 from django.shortcuts import get_object_or_404
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, RequiresFeature("match_explanation", cost=0)])
+@permission_classes([IsAuthenticated, RequiresFeature("match_explanation", cost=0), FeatureEnabled("match_explanation")])
 def match_explanation(request, job_id):
     """Explain why this job matches the user (F4)"""
-    job = get_object_or_404(Job, id=job_id)
+    job = get_object_or_404(Job, uuid=job_id)
     user = request.user
     
     # Simple scoring
-    user_skills = set([s.skill.name for s in user.career_profile.career_user_skills.all()[:20]]) if hasattr(user, 'career_profile') else set()
-    job_skills = set([js.skill.name for js in job.job_skills.all()[:20]])
+    user_skills = {s.skill.name for s in user.career_userskills.select_related('skill')[:20]}
+    job_skills = {js.skill.name for js in job.skills.select_related('skill')[:20]}
     
     matched = user_skills & job_skills
     missing = job_skills - user_skills

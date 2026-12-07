@@ -4,6 +4,7 @@ Phase 3A: Employer self-service portal
 Phase 3C: Admin Dashboard Extensions
 """
 from django.contrib import admin
+from django.conf import settings
 from django.utils import timezone
 from django.utils.html import format_html
 from django.urls import reverse
@@ -188,9 +189,11 @@ class JobPostingAdmin(ModelAdmin):
         approved_count = 0
         for job_post in queryset.filter(status='pending_review'):
             # Create Job from JobPosting
+            slug = make_unique_slug(Job, job_post.title)
+            site = (getattr(settings, 'FRONTEND_URL', '') or 'https://jobs.usamif.com').rstrip('/')
             job = Job.objects.create(
                 title=job_post.title,
-                slug=make_unique_slug(Job, job_post.title),
+                slug=slug,
                 company=job_post.company,
                 description=job_post.description,
                 location=job_post.location,
@@ -200,14 +203,15 @@ class JobPostingAdmin(ModelAdmin):
                 salary_min=job_post.salary_min,
                 salary_max=job_post.salary_max,
                 salary_currency=job_post.salary_currency,
-                source_url=job_post.apply_url,
+                # Quick apply: no external URL; the job page on E-Career is its own source.
+                source_url=job_post.apply_url or f"{site}/app/jobs/{slug}",
                 direct_apply_url=job_post.apply_url,
-                apply_url_verified=job_post.apply_url_verified,
+                apply_url_verified=bool(job_post.apply_url and job_post.apply_url_verified),
+                field_provenance={'apply_method': 'external' if job_post.apply_url else 'quick'},
                 source_type='employer_posted',
                 status='active',
-                quality_state='direct_verified' if job_post.apply_url_verified else 'needs_verification',
+                quality_state='direct_verified' if (job_post.apply_url_verified or not job_post.apply_url) else 'needs_verification',
                 posted_at=timezone.now().date(),
-                is_legitimate=True,
                 legitimacy_score=1.0,
             )
 

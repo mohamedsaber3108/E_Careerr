@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
-import { getRecommendations, RecommendedJob } from "@/services/recommendations";
+import { dismissRecommendation, getRecommendations, RecommendedJob } from "@/services/recommendations";
+import { formatNumber } from "@/lib/format";
 
 // Match score badge component
 function MatchBadge({ score }: { score: number }) {
@@ -35,6 +36,7 @@ function RecommendationCard({
 }: { 
   recommendation: RecommendedJob;
 }) {
+  const isAr = useTheme().lang === "ar";
   const {
     job_id, job_title, company_name, location, score,
     employment_type, work_arrangement, salary_min, salary_max,
@@ -43,7 +45,11 @@ function RecommendationCard({
   const matchScore = Math.round(score <= 1 ? score * 100 : score);
   const reasons = match_reasons && match_reasons.length ? match_reasons : (explanation ? [explanation] : []);
   const [expanded, setExpanded] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const isArCard = useTheme().lang === "ar";
   const factorEntries = match_factors ? Object.entries(match_factors).filter(([, v]) => v != null && v !== "") : [];
+
+  if (dismissed) return null;
 
   return (
     <div className="bg-card border rounded-lg overflow-hidden hover:shadow-md transition-shadow">
@@ -79,14 +85,14 @@ function RecommendationCard({
         {/* Salary */}
         {(salary_min || salary_max) && (
           <div className="text-sm text-muted-foreground mb-3">
-            {salary_min?.toLocaleString()} - {salary_max?.toLocaleString()} EGP
+            {formatNumber(salary_min, isAr)} - {formatNumber(salary_max, isAr)} {isAr ? "ج.م" : "EGP"}
           </div>
         )}
 
         {/* Explainable match reasons (evidence-grounded, no opaque scores) */}
         {reasons.length > 0 && (
           <div className="bg-primary-muted/30 border border-primary/20 rounded-lg p-3 mb-3">
-            <p className="text-sm font-medium text-primary mb-1">Why this matches</p>
+            <p className="text-sm font-medium text-primary mb-1">{isAr ? "لماذا تتطابق" : "Why this matches"}</p>
             <ul className="text-sm text-foreground space-y-1">
               {reasons.map((r, i) => (
                 <li key={i} className="flex gap-2">
@@ -101,7 +107,7 @@ function RecommendationCard({
         {/* Expandable factor breakdown */}
         {expanded && factorEntries.length > 0 && (
           <div className="mb-3 rounded-lg border border-border bg-muted/40 p-3">
-            <p className="text-sm font-medium text-foreground mb-2">Match breakdown</p>
+            <p className="text-sm font-medium text-foreground mb-2">{isAr ? "تفاصيل المطابقة" : "Match breakdown"}</p>
             <div className="space-y-1.5">
               {factorEntries.map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between text-sm">
@@ -121,11 +127,14 @@ function RecommendationCard({
         {/* Actions */}
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
-            {expanded ? "Hide breakdown" : "View breakdown"}
+            {expanded ? (isAr ? "إخفاء التفاصيل" : "Hide breakdown") : (isAr ? "عرض التفاصيل" : "View breakdown")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => { setDismissed(true); void dismissRecommendation(String(job_id)).catch(() => setDismissed(false)); }}>
+            {isArCard ? "إخفاء" : "Dismiss"}
           </Button>
           <Button asChild size="sm">
             <Link to={`/app/jobs/${job_id}`}>
-              View Job <ChevronRight className="h-4 w-4 ml-1" />
+              View Job <ChevronRight className="rtl:rotate-180 h-4 w-4 ms-1" />
             </Link>
           </Button>
         </div>

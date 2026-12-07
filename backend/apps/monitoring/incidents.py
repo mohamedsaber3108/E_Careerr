@@ -63,6 +63,10 @@ def open_incident(*, title, severity, source, dedupe_key="", detail="", author=N
         return None
 
 
+def is_open(dedupe_key: str) -> bool:
+    return Incident.objects.exclude(status="resolved").filter(dedupe_key=dedupe_key[:200]).exists()
+
+
 def resolve_for_key(dedupe_key: str, text: str):
     """The cause went away by itself (a check passes again): close the matching open incident."""
     try:
@@ -134,4 +138,12 @@ def sweep_critical_alerts() -> int:
         if open_incident(title=alert.title, severity="critical", source="alert",
                          dedupe_key=f"alert:{alert.dedupe_key}"[:200], detail=alert.body[:1000] or alert.title):
             n += 1
+    # An incident opened from an alert closes itself when that alert is no longer open and critical.
+    # Incident keys are cut to 200 characters when stored, so the live keys are built and cut the same way;
+    # comparing a long alert key with its cut copy would close and reopen the incident on every sweep.
+    live = {f"alert:{k}"[:200] for k in AdminNotification.objects.filter(severity="critical")
+            .exclude(status="resolved").values_list("dedupe_key", flat=True)}
+    for inc in Incident.objects.filter(source="alert").exclude(status="resolved"):
+        if inc.dedupe_key.startswith("alert:") and inc.dedupe_key not in live:
+            resolve_for_key(inc.dedupe_key, "The alert was resolved")
     return n

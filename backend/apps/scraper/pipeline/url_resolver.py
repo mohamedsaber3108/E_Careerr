@@ -2,7 +2,6 @@
 URL validation and verification.
 This is the gatekeeper - blocks all aggregator links.
 """
-import requests
 from urllib.parse import urlparse
 from typing import Tuple
 

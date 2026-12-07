@@ -419,6 +419,11 @@ def ws_env(settings, monkeypatch):
 
     monkeypatch.setattr("apps.rashid.consumers.RashidConsumer.create_conversation", conv)
     monkeypatch.setattr("apps.rashid.consumers.RashidConsumer.get_message_count", zero)
+
+    async def active(self):
+        return True  # these tests run without a database
+
+    monkeypatch.setattr("apps.rashid.consumers.RashidConsumer.user_still_active", active)
     return state
 
 

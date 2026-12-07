@@ -5,13 +5,18 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/hooks/use-theme";
 import { ApiError } from "@/services/client";
-import { fetchAuditEvents, type AuditEvent, type AuditFilters, type AuditPage } from "@/services/audit";
+import { downloadBlob } from "@/services/client";
+import { exportAuditCsv, fetchAuditEvents, type AuditEvent, type AuditFilters, type AuditPage } from "@/services/audit";
+import { formatDateTime } from "@/lib/format";
 
 /**
  * O19-11.3 / CAR-ADM-03: read-only audit log screen on GET /admin-api/audit/.
  * Filters: actor, action, result, from, to (plain dates). No write action.
  * A 403 (no audit.view) and a 400 (bad dates) get their own message.
  */
+
+/** The server caps the CSV at this many rows (apps/core/audit_export.py). */
+const AUDIT_EXPORT_MAX = 5000;
 
 const T = {
   en: {
@@ -28,6 +33,10 @@ const T = {
     to: "To",
     apply: "Apply filters",
     clear: "Clear",
+    exportCsv: "Export CSV",
+    exporting: "Exporting…",
+    exportHint: `Up to ${AUDIT_EXPORT_MAX.toLocaleString("en-GB")} newest rows that match the filters. The export is itself recorded here.`,
+    exportFailed: "Could not export the audit log.",
     time: "Time",
     status: "Status",
     ip: "IP",
@@ -55,6 +64,10 @@ const T = {
     to: "إلى",
     apply: "تطبيق المرشحات",
     clear: "مسح",
+    exportCsv: "تصدير CSV",
+    exporting: "جارٍ التصدير…",
+    exportHint: `حتى ${AUDIT_EXPORT_MAX.toLocaleString("ar-EG")} صف من الأحدث تطابق المرشحات. يُسجَّل التصدير نفسه هنا.`,
+    exportFailed: "تعذّر تصدير سجل التدقيق.",
     time: "الوقت",
     status: "الحالة",
     ip: "عنوان IP",
@@ -104,6 +117,21 @@ export function AdminAuditLog({ target }: { target?: string } = {}) {
     load();
   }, [load]);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
+  const exportCsv = async () => {
+    setExporting(true);
+    setExportError(false);
+    try {
+      const { blob, filename } = await exportAuditCsv({ ...filters, ...(target ? { target } : {}) });
+      downloadBlob(blob, filename ?? "audit-log.csv");
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const apply = () => {
     setPage(1);
     setFilters({ ...draft });
@@ -118,7 +146,7 @@ export function AdminAuditLog({ target }: { target?: string } = {}) {
   const resultVariant = (r: string) => (r === "allowed" ? "secondary" : r === "denied" ? "destructive" : "outline");
   const when = (iso: string) => {
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(isAr ? "ar-EG" : "en-GB");
+    return Number.isNaN(d.getTime()) ? iso : formatDateTime(d, isAr);
   };
 
   return (
@@ -167,7 +195,13 @@ export function AdminAuditLog({ target }: { target?: string } = {}) {
         <div className="flex gap-2 sm:col-span-2 lg:col-span-5">
           <Button type="submit">{t.apply}</Button>
           <Button type="button" variant="outline" onClick={clear}>{t.clear}</Button>
+          <Button type="button" variant="outline" className="ms-auto" disabled={exporting} onClick={exportCsv}
+            title={t.exportHint}>
+            {exporting ? t.exporting : t.exportCsv}
+          </Button>
         </div>
+        <p className="text-caption text-muted-foreground sm:col-span-2 lg:col-span-5">{t.exportHint}</p>
+        {exportError && <p role="alert" className="text-caption text-destructive sm:col-span-2 lg:col-span-5">{t.exportFailed}</p>}
       </form>
 
       {loading && (

@@ -64,7 +64,7 @@ def _err(message="An error occurred.", errors=None, status_code=status.HTTP_400_
 class CareerProfileDetailView(APIView):
     """GET / POST / PATCH the authenticated user's career profile."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_report")]
 
     def get(self, request):
         profile, _ = CareerProfile.objects.get_or_create(user=request.user)
@@ -76,9 +76,11 @@ class CareerProfileDetailView(APIView):
         serializer = CareerProfileUpdateSerializer(
             profile, data=request.data, partial=True
         )
-        if serializer.is_valid():
-            serializer.save()
-            profile.refresh_from_db()
+        if not serializer.is_valid():
+            return Response({'success': False, 'data': None, 'message': 'Invalid input.',
+                             'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        profile.refresh_from_db()
         out = CareerProfileSerializer(profile)
         return Response(_ok(out.data), status=status.HTTP_201_CREATED)
 
@@ -87,9 +89,11 @@ class CareerProfileDetailView(APIView):
         serializer = CareerProfileUpdateSerializer(
             profile, data=request.data, partial=True
         )
-        if serializer.is_valid():
-            serializer.save()
-            profile.refresh_from_db()
+        if not serializer.is_valid():
+            return Response({'success': False, 'data': None, 'message': 'Invalid input.',
+                             'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        profile.refresh_from_db()
         out = CareerProfileSerializer(profile)
         return Response(_ok(out.data))
 
@@ -100,7 +104,7 @@ class CareerProfileDetailView(APIView):
 class ProfileCompletenessView(APIView):
     """GET / POST profile completeness (get-or-creates profile first)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_report")]
 
     def _compute(self, request):
         profile, _ = CareerProfile.objects.get_or_create(user=request.user)
@@ -127,7 +131,7 @@ class ProfileCompletenessView(APIView):
 class UserSkillListView(APIView):
     """GET / POST / PATCH / DELETE user skills (identified by skill_name)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("skills_explorer")]
 
     def get(self, request):
         skills = CareerUserSkill.objects.filter(user=request.user)
@@ -261,7 +265,7 @@ _TALENT_DEFAULTS = {
 class TalentScoreDetailView(APIView):
     """GET talent score for the current user."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("talent_score")]
 
     def get(self, request):
         ts, created = TalentScore.objects.get_or_create(
@@ -282,7 +286,7 @@ class TalentScoreDetailView(APIView):
 class TalentScoreBreakdownView(APIView):
     """GET dimension breakdown for the current user."""
 
-    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full")]
+    permission_classes = [IsAuthenticated, RequiresMinLevel("talent_score", "full"), FeatureEnabled("talent_score")]
 
     def get(self, request):
         ts, _ = TalentScore.objects.get_or_create(
@@ -377,7 +381,9 @@ class WrappedGoalListCreateView(APIView):
             data=request.data, context={"user": request.user}
         )
         serializer.is_valid(raise_exception=True)
-        goal = serializer.save()
+        from apps.payments import entitlements as ent
+        with ent.standing_cap(request.user, "career_goals", lambda: CareerGoal.objects.filter(user=request.user).count()):
+            goal = serializer.save()
         # Handle milestones passed at creation time
         milestones = request.data.get("milestones")
         if milestones and isinstance(milestones, list):
@@ -455,7 +461,7 @@ class GoalCompleteMilestoneView(APIView):
 class CareerBrainDetailView(APIView):
     """GET / PATCH career brain with envelope."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("career_brain")]
 
     def get(self, request):
         brain, _ = CareerBrain.objects.get_or_create(user=request.user)

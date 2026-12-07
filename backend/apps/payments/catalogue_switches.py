@@ -1,0 +1,39 @@
+"""
+One kill switch per catalogue feature (go-live rule 1).
+
+`core.FeatureFlag` row with the feature key. A missing row already means "on" (`flags.is_enabled(..., default=True)`),
+so a row seeded to the same state changes nothing for customers; it gives the admin a switch to flip. Existing rows are never touched.
+"""
+from __future__ import annotations
+
+from apps.core.models import FeatureFlag
+
+CATEGORY = "catalogue"
+
+# Seeding rule: a seeded row must equal what the code does with NO row. Every catalogue key is read with the code
+# default ON (`FeatureEnabled(key)` and `flags.is_enabled(key, default=True)` in entitlements.resolve), and no
+# catalogue key is read with default=False anywhere (a test scans for it). So the row starts ON, except for keys
+# with no working surface today, which start OFF so that switching them on is a deliberate act:
+#   featured_jobs   employer job boost is not built (catalogue_labels.PLANNED_NOTES)
+#   priority_support  needs an owner decision on what support is offered (PLANNED_NOTES)
+#   urgent_badge    shown on a job post; the badge is not built (granted by the add-on)
+SEED_OFF = frozenset({"featured_jobs", "priority_support", "urgent_badge"})
+
+
+def seed_state(key: str) -> bool:
+    return key not in SEED_OFF
+
+
+def ensure_switch(feature) -> FeatureFlag:
+    flag, _ = FeatureFlag.objects.get_or_create(
+        key=feature.key,
+        defaults={"label": feature.label_en or feature.key, "category": CATEGORY, "is_enabled": seed_state(feature.key),
+                  "description": "Kill switch for this catalogue feature. Off blocks it for everyone."})
+    return flag
+
+
+def ensure_all(feature_model) -> int:
+    before = FeatureFlag.objects.count()
+    for f in feature_model.objects.all():
+        ensure_switch(f)
+    return FeatureFlag.objects.count() - before

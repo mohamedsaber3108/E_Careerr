@@ -166,3 +166,28 @@ export function word(code: string | null | undefined, isAr: boolean): string {
   const w = WORDS[String(code).toLowerCase()];
   return w ? (isAr ? w[1] : w[0]) : String(code);
 }
+
+/** Previous and next buttons for a server-paged list. Hidden when everything fits on one page. */
+export function Pager({
+  page, totalPages, count, onPage,
+}: {
+  page: number;
+  totalPages: number;
+  count?: number;
+  onPage: (p: number) => void;
+}) {
+  const isAr = useIsAr();
+  if (totalPages <= 1) return null;
+  return (
+    <nav aria-label={isAr ? "الصفحات" : "Pages"} className="flex items-center justify-between gap-2 text-sm">
+      <span className="text-muted-foreground">
+        {isAr ? `الصفحة ${num(page, true)} من ${num(totalPages, true)}` : `Page ${page} of ${totalPages}`}
+        {count !== undefined ? ` · ${num(count, isAr)}` : ""}
+      </span>
+      <span className="flex gap-2">
+        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)}>{isAr ? "السابق" : "Previous"}</Button>
+        <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>{isAr ? "التالي" : "Next"}</Button>
+      </span>
+    </nav>
+  );
+}

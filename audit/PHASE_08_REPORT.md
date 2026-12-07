@@ -68,3 +68,42 @@ Turn the `winback` switch off: routes close, pending approvals fail on approval,
 
 ## Decisions needed from the owner
 See BLOCKED items 1 to 4.
+
+## Update 2026-12-06: tracking, daily picks, campaigns (package P10)
+Branch `ecareer/p10-tracking-security`. Migrations: analytics 0005 (report formats, daily picks), notifications 0002 (campaign templates, sends, deliveries).
+
+What changed
+- Events (R2.2): `apps/analytics/event_coverage.py` lists where each of the 12 events is emitted, and a test checks every marker. New client event `upgrade_viewed` (UpgradePrompt), new call sites for `cv_tailored` (TailorResumePanel) and `interview_started` (InterviewPractice). `checkout_started` and `payment_succeeded` are emitted from Order signals in `apps/analytics/signals.py` with no amount or payment reference. `skip`: a Dismiss button on recommendation cards posts `/analytics/recommendation-dismiss/`, which saves the existing `dismiss` feedback and emits `job_dismissed`. No gap remains.
+- Daily picks: `GET /analytics/daily-picks/`, built daily at 04:15 for users whose plan has `daily_picks`, each pick with its reasons. Switch `daily_picks`, OFF. The same key is the plan feature, so OFF also marks the entitlement as switched off.
+- Reports: scheduled reports can send CSV, XLSX or both (openpyxl, already a dependency). Cells that start with = + - @ are kept as text.
+- Campaigns: AR/EN templates, test send to self, quiet hours (21:00 to 08:00 and each user's own), marketing (consent, unsubscribe link, cap 2 per 7 days) versus transactional. 5 admin routes. Switch `campaigns`, OFF.
+
+Switch rows to seed (OFF): `daily_picks`, `campaigns`. `recommendation_dismiss` needs no row (code default ON; an OFF row closes the action).
+
+How to roll back: turn the switches off. Migrations only add tables and one column.
+
+Open: coupon-guessing detection needs payments to call `security_summary.record_failed_coupon(...)` where a coupon is refused (owner of `apps/payments`).
+
+## Update 2026-12-06 (2): daily picks rules (package P10, from the P05 review)
+`GET /api/v1/analytics/daily-picks/` now picks only jobs with `can_apply_direct` (verified open employer link, not expired, not an aggregator host) and at least one matched skill, and checks both again on every read. Each pick carries `matched_skills`, `missing_skills`, `reasons`, `score` and `can_apply_direct`. Entitlement uses `entitlements.check_user` (everyone entitled while `entitlements_enforced` is OFF; when ON, a plan without `daily_picks` gets the 402 upgrade body in `upgrade`). The daily build and every build pass the user to the switch check, so per-user and per-company overrides apply. `profile_ready` is false without a career profile that has skills. No migration. Response shape is documented at the top of `backend/apps/analytics/views_picks.py`.
+
+## Spec 08 task status, 2026-12-06 (from `.kiro/specs/08-tracking-analytics-winback/tasks.md`)
+Legend: DONE = built, tested and in the branch. "DONE, owner item" = the buildable part is done and a named owner decision remains. SHAs are on `ecareer/p10-tracking-security`; PR numbers are the merged earlier work.
+
+| # | Task | Status | Evidence |
+|---|---|---|---|
+| 1 | Onboarding wizard and instant report | DONE | PR 112; `backend/apps/career/tests/test_onboarding_wizard.py`, `frontend/src/pages/__tests__/OnboardingWizard.test.tsx`; switch `onboarding_wizard` |
+| 2 | Event taxonomy, ingestion, consent checks, frontend helper | DONE | PR 100: `backend/apps/analytics/tests/test_event_ingest.py`, `frontend/src/lib/__tests__/track.test.ts`. Coverage work: 43bd427 (skip event), b7a5cc2 (first login, profile completed, interviews, cover letter, CV tailor, upgrade prompt, socket Rashid, page views, PII scrub; `tests/test_product_events.py`), 752cd41 (`scrub_event_pii`, `apps/events/tests/test_scrub_event_pii.py`); matrix in `audit/EVENT_COVERAGE.md` |
+| 3 | Behaviour signals, explained recommendations, daily picks | DONE | Signals and reasons: PR 106, `backend/apps/search/tests_reco_behaviour.py`. Daily picks: c425cd1, 57b0697 (rules), 3a163e3 (candidates only); `tests/test_daily_picks_rules.py`. Switch `daily_picks` (OFF) |
+| 4 | Dashboards, segment builder, report builder, data dictionary | DONE, owner item | PR 115: `tests/test_dashboards.py`, `tests/test_segments_reports.py`; XLSX report delivery c425cd1 (`tests/test_p10_picks_reports_events.py`); funnel metrics b7a5cc2. Owner item: Req 4.2 (optional self-hosted PostHog) needs a decision record; none written, no PostHog added |
+| 5 | Win-back detection, AI drafts, approval, caps, holdout | DONE, owner item | See "Task 5 in detail" above; `tests/test_winback.py`. Owner item: discount or price offers (BLOCKED 1 above); campaigns (c961553) are separate and human-written |
+| 6 | Phase report | DONE | this file |
+
+**Spec 08: 6 of 6 tasks done** (two carry an owner item: PostHog decision record, win-back offers).
+
+### Owner steps for spec 08 (need the server or the owner)
+1. Seed and switch on, in this order, one at a time with a day between: `analytics_console`, `daily_picks`, `winback`, `campaigns` (all OFF now; rows come with the integration migration). The `daily_picks` row is also the plan feature key: OFF means the entitlement is switched off.
+2. `scrub_event_pii` on the live database: dry run first (`python manage.py scrub_event_pii`), then a backup, then `--apply --limit 5000 --confirm-backup` repeated until the dry run is empty. Owner approval needed (see `audit/EVENT_COVERAGE.md` section 6).
+3. Decide `ANALYTICS_SERVER_EVENTS_REQUIRE_CONSENT` (explicit yes required for server funnel events) and what to do with the search text kept in `search_performed`.
+4. Win-back: confirm the defaults (1 message per 30 days, 10 percent holdout), decide on offers, make sure an AI route and a mail account exist.
+5. PostHog: yes or no, as a decision record.

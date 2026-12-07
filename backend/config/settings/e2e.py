@@ -17,9 +17,30 @@ DATABASES = {
     }
 }
 
+# Payments for the browser e2e (frontend/e2e/payments-gating.spec.ts): switched on here only, with the DEBUG-only
+# test gateway standing in for the card gateway. Neither value exists in production settings.
+PAYMENTS_ENABLED = True
+PAYMENTS_E2E_GATEWAY = "alexbank_mock"
+
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "noreply@usam.dev"
 CORS_ALLOW_ALL_ORIGINS = True
+
+# Every browser test comes from one IP and shares the Redis throttle cache, so the
+# production budgets (anon 30/min, auth 10/min) turn a busy suite into 429s: sign-up
+# stays on /login and pages load without data. Raise them for this test stack only.
+REST_FRAMEWORK = {  # noqa: F405
+    **REST_FRAMEWORK,  # noqa: F405
+    "DEFAULT_THROTTLE_RATES": {
+        **REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],  # noqa: F405
+        "anon": "10000/minute",
+        "user": "10000/minute",
+        "burst": "1000/second",
+        "auth": "1000/minute",
+        "legal_public": "10000/minute",
+        "analytics_events": "10000/minute",
+    },
+}
 ACCOUNT_EMAIL_VERIFICATION = "none"
 
 # Redis is available locally on the host-mapped port of the existing
@@ -34,3 +55,8 @@ CHANNEL_LAYERS["default"]["CONFIG"]["hosts"] = ["redis://localhost:6380/0"]  # n
 # worker process needs to be started just to exercise the legal/privacy UI.
 CELERY_ALWAYS_EAGER = True
 CELERY_TASK_ALWAYS_EAGER = True
+
+# Journey specs (frontend/e2e/journey-*.spec.ts): no ClamAV daemon runs here, so the CV scan must not block the
+# upload, and the staff two-step rule is ON so the "admin without MFA is blocked" journey is real.
+CLAMAV_FAIL_CLOSED = False
+ADMIN_MFA_REQUIRED = True

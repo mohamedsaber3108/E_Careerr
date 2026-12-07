@@ -34,7 +34,7 @@ export function CompanySnapshot({ company, openRoles, snapshot, isAr }: Props) {
               : `${Math.round(snapshot.median_response_hours)} ${t.hoursUnit}`}
           </p>
         )}
-        <Link to={`/app/companies/${company.slug}`} className="text-caption text-primary link-underline">
+        <Link to={`/companies/${company.slug}`} className="text-caption text-primary link-underline">
           {t.viewCompany}
         </Link>
       </CardContent>

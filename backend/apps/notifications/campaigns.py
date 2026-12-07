@@ -209,6 +209,16 @@ def deliver_one(delivery_id: int, now=None) -> str:
             prefs = NotificationPreference.objects.filter(user=user).first()
             if prefs and not prefs.email_enabled:
                 reason = "email_off"
+        if not reason:
+            # The mail policy runs again inside send_email; asking it first tells a final block (unsubscribed,
+            # email off) from a full hourly cap, which only waits for the next run like quiet hours.
+            from apps.emails import policy
+
+            blocked = policy.blocked_reason(user, user.email,
+                                            "campaign" if kind == "marketing" else "campaign_transactional")
+            if blocked == "rate_cap":
+                return "pending"
+            reason = blocked or ""
         if reason:
             d.status, d.reason = "skipped", reason
             d.save(update_fields=["status", "reason"])
@@ -217,7 +227,7 @@ def deliver_one(delivery_id: int, now=None) -> str:
         d.save(update_fields=["status", "sent_at"])
     subject, page, text = render_email(template, user)
     ok, _ = email_service.send_email(user.email, subject, page, text_content=text,
-                                     template_type="campaign", user=user)
+                                     template_type="campaign" if kind == "marketing" else "campaign_transactional", user=user)
     if not ok:
         d.status, d.reason, d.sent_at = "failed", "send_failed", None
         d.save(update_fields=["status", "reason", "sent_at"])

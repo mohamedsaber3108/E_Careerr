@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import {
   Code2,
   Play,
@@ -61,7 +61,6 @@ export default function CodingPractice() {
   const { isAuthenticated } = useAuth();
   const { lang } = useTheme();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const isAr = lang === 'ar';
 
   // Form state
@@ -159,8 +158,7 @@ export default function CodingPractice() {
   // ── Redirect if not authenticated ──────────────────────────────────────────
 
   if (!isAuthenticated) {
-    navigate('/login', { state: { from: '/app/coding-practice' } });
-    return null;
+    return <Navigate to="/login" replace state={{ from: '/app/coding-practice' }} />;
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -264,7 +262,7 @@ export default function CodingPractice() {
                       value={topic}
                       onChange={(e) => setTopic(e.target.value)}
                       placeholder={isAr ? 'مثال: المصفوفات، الأشجار، البرمجة الديناميكية' : 'e.g., arrays, trees, dynamic programming'}
-                      className={isAr ? 'text-right' : ''}
+                      
                     />
                   </div>
 
@@ -282,7 +280,7 @@ export default function CodingPractice() {
                     ) : (
                       <>
                         {isAr ? 'إنشاء المسألة' : 'Generate Problem'}
-                        <ChevronRight className="w-5 h-5 ms-2" />
+                        <ChevronRight className="w-5 h-5 ms-2 rtl:rotate-180" />
                       </>
                     )}
                   </Button>
@@ -390,7 +388,7 @@ export default function CodingPractice() {
                             isAr ? 'text-left' : '' // Code is always LTR
                           )}
                           dir="ltr"
-                          placeholder="// Write your solution here..."
+                          placeholder={isAr ? '// اكتب حلّك هنا...' : '// Write your solution here...'}
                         />
                       </CardContent>
                     </Card>
@@ -424,7 +422,7 @@ export default function CodingPractice() {
                         {evaluateMutation.isPending ? (
                           <Loader2 className="w-4 h-4 animate-spin me-2" />
                         ) : (
-                          <Send className="w-4 h-4 me-2" />
+                          <Send className="w-4 h-4 me-2 rtl:-scale-x-100" />
                         )}
                         {isAr ? 'تقييم' : 'Submit'}
                       </Button>

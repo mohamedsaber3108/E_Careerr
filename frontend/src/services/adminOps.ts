@@ -50,3 +50,61 @@ export const startCampaignSend = (template_id: number, segment_id: number, confi
   apiRequest<CampaignSend>(`${A}/campaigns/sends/`, { method: "POST", body: { template_id, segment_id, confirm_count } });
 export const stopCampaignSend = (id: number) =>
   apiRequest<CampaignSend>(`${A}/campaigns/sends/${id}/`, { method: "POST", body: { action: "stop" } });
+
+// ── issue center and test history ────────────────────────────────────────
+export type IssueStatus = "open" | "triaged" | "fixed" | "wontfix";
+export type IssueSource = "synthetic" | "error" | "user-report" | "admin";
+export interface Issue {
+  id: number; title: string; severity: IncidentSeverity; source: IssueSource; status: IssueStatus;
+  incident_id: number | null; assignee_id: number | null; assignee: string;
+  notes_en: string; notes_ar: string; reporter_id: number | null; page_url: string; report_text: string;
+  created_at: string; updated_at: string;
+}
+export interface TestRunRow {
+  id: number; sha: string; label: string; passed: number; failed: number; skipped: number;
+  duration_seconds: number; imported_at: string;
+}
+export interface TestHistory {
+  runs: TestRunRow[];
+  latest_failures: { test_id: string; kind: string; message: string }[];
+  flaky: { test_id: string; commits: number; last_seen: string }[];
+}
+export const listIssues = (params?: Record<string, string>) => apiRequest<{ issues: Issue[] }>(`${A}/issues/`, { params });
+export const createIssue = (body: { title: string; severity: IncidentSeverity; notes_en?: string; notes_ar?: string }) =>
+  apiRequest<Issue>(`${A}/issues/`, { method: "POST", body });
+export const updateIssue = (id: number, body: Partial<Pick<Issue, "status" | "severity" | "notes_en" | "notes_ar" | "assignee_id" | "incident_id">>) =>
+  apiRequest<Issue>(`${A}/issues/${id}/`, { method: "PATCH", body });
+export const getTestHistory = () => apiRequest<TestHistory>(`${A}/test-runs/`);
+export const reportProblem = (page_url: string, text: string) =>
+  apiRequest<{ received: boolean }>("/monitoring/report-problem/", { method: "POST", body: { page_url, text } });
+
+// ── security console, scans, restore drills ──────────────────────────────
+export interface SecuritySummary {
+  id: number; created_at: string; severity: IncidentSeverity; window_start: string; window_end: string;
+  rules: { rule: string; severity: IncidentSeverity; count: number; lines: string[] }[];
+}
+export type DrillDown =
+  | { kind: "audit"; rows: { id: number; created_at: string; actor_email: string; action: string; target: string; result: string; ip: string; status_code: number | null }[] }
+  | { kind: "scraper_runs"; rows: { id: string; source: string; started_at: string; fetched: number }[] };
+export const listSecuritySummaries = () => apiRequest<{ summaries: SecuritySummary[] }>(`${A}/security/summaries/`);
+export const getSummaryRows = (id: number, rule: string) =>
+  apiRequest<DrillDown>(`${A}/security/summaries/${id}/rows/`, { params: { rule } });
+
+export interface ScanReportRow {
+  id: number; kind: string; label: string; imported_at: string; total: number;
+  critical: number; high: number; moderate: number; low: number;
+}
+export interface ScanData {
+  reports: ScanReportRow[]; report_id: number | null;
+  findings: { severity: string; identifier: string; location: string; detail: string }[];
+}
+export const getScans = (report?: number) =>
+  apiRequest<ScanData>(`${A}/scans/`, { params: report ? { report: String(report) } : undefined });
+
+export type DrillResult = "ok" | "partial" | "failed";
+export interface RestoreDrillRow {
+  id: number; performed_on: string; duration_minutes: number; result: DrillResult; notes: string; recorded_by: string;
+}
+export const listDrills = () => apiRequest<{ drills: RestoreDrillRow[] }>(`${A}/drills/`);
+export const recordDrill = (body: { performed_on: string; duration_minutes: number; result: DrillResult; notes?: string }) =>
+  apiRequest<RestoreDrillRow>(`${A}/drills/`, { method: "POST", body });

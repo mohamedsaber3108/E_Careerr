@@ -5,7 +5,7 @@ import { RasheedScene } from "@/components/rashid/RasheedScene";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
-import { usePageMeta } from "@/hooks/use-seo";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import { INDIVIDUALS, BUSINESSES, type AudienceContent } from "@/components/landing/audience-content";
 
 /**
@@ -20,10 +20,7 @@ export function AudiencePage({ content }: { content: AudienceContent }) {
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
 
-  usePageMeta(
-    isAr ? content.titleAr : content.titleEn,
-    isAr ? content.leadAr : content.leadEn,
-  );
+  usePublicPageSeo(`/for-${content.key}` as "/for-individuals" | "/for-businesses");
 
   // Gated app routes route through /login carrying the intended destination.
   const gate = (to: string) => (isAuthenticated ? to : "/login");

@@ -17,6 +17,7 @@ the fact — "which source produces the most VERIFIED DIRECT APPLY jobs?"
 previously required grepping logs. This model makes that a real query.
 """
 from django.db import models
+from encrypted_model_fields.fields import EncryptedCharField
 from apps.core.models import UUIDModel
 
 
@@ -154,3 +155,60 @@ class ScraperDeadLetter(UUIDModel):
 
     def __str__(self):
         return f"{self.source_id}: {self.status}"
+
+
+class SourceProposal(UUIDModel):
+    """A discovered employer waiting for staff review (spec 03 discovery).
+
+    Aggregator-based discovery (JobSpy on Indeed) and Common Crawl only ever produce proposals: no fetch happens
+    when one is queued, no Source is created, nothing is activated, and no aggregator apply URL is stored anywhere.
+    `dedupe_key` is the employer's domain (or "platform:slug", or "name:<canonical name>") so the same employer is
+    queued once, and a dismissed one is not queued again. Accepting opens the careers-URL wizard pre-filled; the
+    wizard's create call links the new Source back here.
+    """
+
+    STATUS_OPEN, STATUS_ACCEPTED, STATUS_DISMISSED = "open", "accepted", "dismissed"
+    STATUS_CHOICES = [(STATUS_OPEN, "Open"), (STATUS_ACCEPTED, "Accepted"), (STATUS_DISMISSED, "Dismissed")]
+    REGION_CHOICES = [("egypt", "Egypt"), ("gulf", "Gulf"), ("other", "Other")]
+
+    dedupe_key = models.CharField(max_length=300, unique=True)
+    name = models.CharField(max_length=200)
+    domain = models.CharField(max_length=255, blank=True, db_index=True)
+    careers_url = models.URLField(max_length=500, blank=True)
+    platform = models.CharField(max_length=30, blank=True)
+    slug = models.CharField(max_length=150, blank=True)
+    board_url = models.URLField(max_length=500, blank=True)
+    origin = models.CharField(max_length=30, db_index=True, help_text="jobspy_egypt | jobspy_gulf | common_crawl")
+    region = models.CharField(max_length=10, choices=REGION_CHOICES, blank=True, db_index=True)
+    country = models.CharField(max_length=2, blank=True)
+    evidence = models.JSONField(default=dict, blank=True, help_text="Counts and sample titles only; never an aggregator URL")
+    seen_count = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_OPEN, db_index=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=300, blank=True)
+    source = models.ForeignKey("jobs.Source", on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="proposals")
+
+    class Meta:
+        db_table = "scraper_source_proposal"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({self.origin}, {self.status})"
+
+
+class SourceCredential(UUIDModel):
+    """A connector secret for one Source (today: the Comeet careers token), encrypted at rest.
+
+    The Source slug holds only the public company id. The secret is never copied into a slug, a company
+    identity, an audit row or a log line.
+    """
+
+    source = models.OneToOneField("jobs.Source", on_delete=models.CASCADE, related_name="credential")
+    secret = EncryptedCharField(max_length=200)
+
+    class Meta:
+        db_table = "scraper_source_credential"
+
+    def __str__(self):
+        return f"credential for {self.source_id}"

@@ -49,3 +49,53 @@ Switch each flag off (no deploy needed beyond an env change and a restart). Migr
 2. Hide or label jobs without a verified link in listings (requirement 1.2): default stated by the spec is hide; confirm so the policy switch can be built.
 3. Resolver confidence threshold: keep 0.8 or use 0.85 from the requirement.
 4. Who runs the baseline report on production data, and when.
+
+## Update: package P04 (branch `ecareer/p04-direct-apply`)
+
+This section supersedes the "Not done" items it names. Evidence is the code and tests on that branch.
+
+### Closed since the report above
+| Item | Now |
+|---|---|
+| Task 2 policy switch | Admin setting `unverified_policy` = `label` (default, current behaviour) or `hide`. Edited in the "Direct apply" console module (`jobs.moderate`, step-up, audited). `hide` removes jobs without a verified link, past their deadline, or on a blocked host from the public list (`apps/jobs/visibility.py`). |
+| Task 4 threshold | Admin setting `resolver_threshold`, default 0.85 (`apps/verification/policy.py`, read by `employer_resolver.confidence_threshold()`). |
+| Task 5 notification | `notify_admins_reverify_summary` raises one `apply_links` admin notification per day when a run had failures. The last run summary is stored and shown in the console. |
+| Requirement 1.1 freshness | Admin setting `require_fresh_check_hours`, default 0 (off). When above 0, `can_apply_direct` also needs a link check inside that window. |
+| Task 7 metrics | The console module shows the direct-apply metrics from `GET /admin-api/direct-apply/metrics/`. |
+| Task 8 gate command | `manage.py direct_apply_gate` (read-only), below. |
+| Gate across every path | 22 paths audited, 4 gaps fixed, one table-driven leak test per path. |
+
+### The 22-path gate (full table with file:line: `audit/DIRECT_APPLY_GATE.md`)
+Rule: an apply URL reaches a user only for a job with a verified direct link, open, on a host that is not a blocked
+aggregator. 18 paths already passed (job list, detail, similar, apply click, recommendations, grouped search,
+onboarding picks, quick-apply prepare, extension endpoints, Rashid tools, emails and notifications, JSON-LD, employer
+views, and others). Four trusted the verified flag alone and were fixed: search index document, Postgres search hit,
+search results API (stale index), CV-vs-job match report. Out of scope (staff only or internal): admin views, CSV,
+scraper. The sitemap route error is fixed on P05's branch. Tests:
+`backend/apps/jobs/tests_direct_apply_gate_paths.py` (linkedin, indeed, wuzzuf, bayt flagged verified, plus an unverified
+employer URL).
+
+One more gap found while building the gate command and fixed: the `hide` policy kept a job whose host is a blocked
+aggregator when it carried a verified flag. `hide` now drops blocked hosts and their subdomains (not look-alike names).
+
+### How the owner runs the gate on the server (read-only)
+From the `backend` directory on the production host:
+
+```
+python manage.py direct_apply_gate --strict
+```
+
+- Prints: visible jobs, visible with Apply shown, how many of those are verified direct on a non-aggregator host,
+  visible jobs without a verified direct link, and up to 20 offenders as job id and host (no full URLs).
+- Exit code 1 when any visible job shows Apply without a verified direct link. With `--strict` it also exits 1 when any
+  visible job lacks a verified direct link, which is the "100% of visible jobs" target. That target holds only under
+  the `hide` policy; under `label` (the default) the strict run lists the labelled jobs and fails by design.
+- `--json` prints the numbers as JSON. The command only runs SELECT queries.
+- Also run `python manage.py direct_apply_report --output audit/direct_apply_baseline.md` (the missing baseline) and
+  `python manage.py sample_apply_links --n 200 --output audit/apply_link_sample.md` (200-job redirect sample;
+  `docs/go-live/APPLY_LINK_SAMPLE.md`).
+
+### Still open
+- The measured baseline and the production gate run (needs the real database).
+- Owner decision 2 above is now only "which default": the switch exists, default `label`. Set `hide` for the 100% gate.
+- Overlap of the old nightly liveness task with the hourly re-verification (decision 1 above).

@@ -1,0 +1,4 @@
+# Isolated tier-4 runner (ai_extraction_runner.py). Never add to the main backend requirements.
+# ScrapeGraphAI 2.3.1 needs Python >=3.12 (PyPI metadata, 2026-12-07). Optional: without it the runner
+# answers "scrapegraphai is not installed" and the feature stays off.
+scrapegraphai==2.3.1

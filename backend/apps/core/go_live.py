@@ -6,7 +6,9 @@ Read-only tooling used by ``tests_go_live_*.py``. It never runs in a request pat
 - ``live_api_routes``, ``frontend_routes``, ``beat_tasks`` list what the code really exposes.
 - ``catalogue_keys`` returns the feature catalogue keys when the catalogue exists on this
   branch (``apps.payments`` ``Feature`` model, or ``pricing_catalog.yaml``), else ``None``.
-- ``scan_backend_stubs`` and ``scan_frontend_stubs`` find stubs on production paths.
+- ``scan_backend_stubs`` and ``scan_frontend_stubs`` find stubs on production paths; ``BLOCKED_STUBS``
+  lists the known owner-blocked ones with their allowed count (the strict gate), and
+  ``BLOCKED_STUB_REASONS`` names the owner item for each blocked line.
 """
 from __future__ import annotations
 
@@ -16,6 +18,8 @@ import re
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
+
+from apps.core import go_live_rules
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_DIR.parent
@@ -124,29 +128,46 @@ def owner_of_list(inv: dict, kind: str, value: str) -> str | None:
     return None
 
 
-def unmapped_api_routes(inv: dict) -> list[str]:
-    return [r for r in live_api_routes() if map_value(inv, "api", r) is None]
+# The mapping itself lives in go_live_rules.py (one file). The inventory argument is kept for callers but the
+# rules decide: the registry test and the go_live_inventory command therefore always agree.
 
 
-def unmapped_frontend_routes(inv: dict) -> list[str]:
-    return [r for r in frontend_routes() if map_value(inv, "frontend", r) is None]
+def unmapped_api_routes(inv: dict | None = None) -> list[str]:
+    return [r for r in live_api_routes() if go_live_rules.map_surface("api", r) is None]
 
 
-def unmapped_beat_tasks(inv: dict) -> list[str]:
-    return [t for t in beat_tasks() if owner_of_list(inv, "beat", t) is None]
+def unmapped_frontend_routes(inv: dict | None = None) -> list[str]:
+    return [r for r in frontend_routes() if go_live_rules.map_surface("frontend", r) is None]
 
 
-def unmapped_notification_types(inv: dict) -> list[str]:
-    return [t for t in notification_types() if owner_of_list(inv, "notifications", t) is None]
+def unmapped_beat_tasks(inv: dict | None = None) -> list[str]:
+    return [t for t in beat_tasks() if go_live_rules.map_surface("beat", t) is None]
 
 
-def unmapped_ai_tasks(inv: dict) -> list[str]:
-    infra = set(inv.get("ai_tasks_infra", []))
-    return [t for t in ai_task_names() if t not in infra and owner_of_list(inv, "ai_tasks", t) is None]
+def unmapped_notification_types(inv: dict | None = None) -> list[str]:
+    return [t for t in notification_types() if go_live_rules.map_surface("notifications", t) is None]
 
 
-def unmapped_extension_files(inv: dict) -> list[str]:
-    return [f for f in extension_files() if owner_of_list(inv, "extension", f) is None]
+def unmapped_ai_tasks(inv: dict | None = None) -> list[str]:
+    infra = set(go_live_rules.INFRA_AI_TASKS)
+    return [t for t in ai_task_names() if t not in infra and go_live_rules.map_surface("ai_tasks", t) is None]
+
+
+def unmapped_extension_files(inv: dict | None = None) -> list[str]:
+    return [f for f in extension_files() if go_live_rules.map_surface("extension", f) is None]
+
+
+def unmapped_all() -> dict[str, list[str]]:
+    """Every live surface no rule covers, by kind. Empty dict when the gate is green."""
+    gaps = {
+        "api": unmapped_api_routes(),
+        "frontend": unmapped_frontend_routes(),
+        "beat": unmapped_beat_tasks(),
+        "notifications": unmapped_notification_types(),
+        "ai_tasks": unmapped_ai_tasks(),
+        "extension": unmapped_extension_files(),
+    }
+    return {k: v for k, v in gaps.items() if v}
 
 
 # ---------------------------------------------------------------- catalogue
@@ -240,7 +261,47 @@ def _abstract_method_ranges(tree: ast.AST) -> set[int]:
     return lines
 
 
+# Known stubs that wait on an owner input. They are NOT live: the code path cannot be reached in production
+# (see each reason). The gate passes with these listed and fails on any other hit. Keyed by
+# (path, kind, text that must appear on the line), so a moved line still matches and a new stub does not.
+# Every entry names the exact owner item that unblocks it; tests check each entry still matches a real hit.
+BLOCKED_STUB_REASONS: dict[tuple[str, str, str], str] = {
+    ("backend/apps/payments/providers/alexbank_provider.py", "not-implemented", "raise AlexBankNotImplemented("):
+        "BLOCKED on owner: Bank of Alexandria API documents (request/response, signing, 3-D Secure, webhook and "
+        "settlement spec) placed in docs/payments/gateway/, plus merchant credentials in AWS Secrets Manager. "
+        "Unreachable: providers.base.BLOCKED_PROVIDERS refuses 'alexbank' at checkout and PAYMENTS_ENABLED is off.",
+    ("backend/apps/payments/providers/alexbank_provider.py", "mock-class", "class AlexBankMockProvider("):
+        "Test-only double. get_provider('alexbank_mock') raises when DEBUG is off and "
+        "startup_checks.assert_no_mock_providers_in_production rejects ALEXBANK_ALLOW_MOCK. Owner item: none; "
+        "moves to a tests-only module when the live AlexBank adapter lands (same bank documents as above).",
+}
+
+
+def _blocked_reason(hit: "Hit") -> str:
+    for (path, kind, needle), reason in BLOCKED_STUB_REASONS.items():
+        if hit.path == path and hit.kind == kind and needle in hit.text:
+            return reason
+    return ""
+
+
+def blocked_stub_hits() -> list[tuple["Hit", str]]:
+    """Hits allowed by BLOCKED_STUB_REASONS, with their owner item."""
+    return [(h, r) for h in _raw_backend_stubs() if (r := _blocked_reason(h))]
+
+
+def unused_blocked_stubs() -> list[tuple[str, str, str]]:
+    """BLOCKED_STUB_REASONS keys that no longer match any hit (stale entries must be removed)."""
+    raw = _raw_backend_stubs()
+    return [k for k in BLOCKED_STUB_REASONS
+            if not any(h.path == k[0] and h.kind == k[1] and k[2] in h.text for h in raw)]
+
+
 def scan_backend_stubs() -> list[Hit]:
+    """Every stub on a production path, blocked ones included; the gate subtracts BLOCKED_STUBS counts."""
+    return _raw_backend_stubs()
+
+
+def _raw_backend_stubs() -> list[Hit]:
     hits: list[Hit] = []
     for path in backend_production_files():
         rel = str(path.relative_to(REPO_ROOT))
@@ -260,6 +321,43 @@ def scan_backend_stubs() -> list[Hit]:
                 hits.append(Hit("marker", rel, i, line))
         hits.extend(_mock_hits(tree, rel, lines))
     return hits
+
+
+# The only stubs allowed on a production path. Each is a feature the owner must unblock; the gate fails on any
+# other hit and on a count that differs from this list (so removing the stub means removing the entry).
+# `report_anchor` is text that must appear in audit/GO_LIVE_REPORT.md next to the owner input.
+BLOCKED_STUBS = [
+    {
+        "path": "backend/apps/payments/providers/alexbank_provider.py",
+        "kind": "not-implemented",
+        "count": 4,
+        "what": "AlexBank live calls: create_payment, verify_payment, refund_payment, parse_webhook",
+        "owner_input": "Alex Bank API contract (create, verify, refund, webhook payload and signature) and merchant credentials",
+        "report_anchor": "Alex Bank API contract",
+    },
+    {
+        "path": "backend/apps/payments/providers/alexbank_provider.py",
+        "kind": "mock-class",
+        "count": 1,
+        "what": "AlexBankMockProvider test double (refuses to run when DEBUG is off, see the production-refusal test)",
+        "owner_input": "Same Alex Bank contract: the live provider replaces the mock, which then moves to a tests-only module",
+        "report_anchor": "Alex Bank API contract",
+    },
+]
+
+
+def unblocked_backend_stubs(blocked=None) -> list[Hit]:
+    """Backend stub hits not covered by an entry in BLOCKED_STUBS (a group over its allowed count is reported whole)."""
+    blocked = BLOCKED_STUBS if blocked is None else blocked
+    allowed = {(b["path"], b["kind"]): b["count"] for b in blocked}
+    groups: dict[tuple[str, str], list[Hit]] = {}
+    for h in scan_backend_stubs():
+        groups.setdefault((h.path, h.kind), []).append(h)
+    out: list[Hit] = []
+    for key, hits in groups.items():
+        if len(hits) > allowed.get(key, 0):
+            out.extend(hits)
+    return out
 
 
 def _mock_hits(tree: ast.AST, rel: str, lines: list[str]) -> list[Hit]:
@@ -296,11 +394,18 @@ def frontend_production_files() -> list[Path]:
     return out
 
 
+# A source comment talking about a marker is not user-facing text. Only whole comment lines are skipped
+# (``//``, ``/*``, `` * ``); a marker in a string or JSX on the same line as code is still flagged.
+_COMMENT_LINE = re.compile(r"^\s*(//|/\*|\*(?!\w))")
+
+
 def scan_frontend_stubs() -> list[Hit]:
     hits: list[Hit] = []
     for path in frontend_production_files():
         rel = str(path.relative_to(REPO_ROOT))
         for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if path.suffix != ".json" and _COMMENT_LINE.match(line):
+                continue
             if FRONTEND_MARKER.search(line):
                 hits.append(Hit("frontend-marker", rel, i, line))
     return hits

@@ -24,12 +24,14 @@ class CVTailorService:
         )
 
         description = (job.description or '')[:500]
+        from apps.intelligence.untrusted import UNTRUSTED_RULE, data_block
 
-        prompt = f"""Analyze CV vs job requirements and suggest improvements.
+        prompt = f"""Analyze CV vs job requirements and suggest improvements. {UNTRUSTED_RULE}
 
 User Skills: {', '.join(user_skills) or 'None listed'}
 Job Title: {job.title}
-Job Requirements: {description}
+Job Requirements:
+{data_block("job_post", description)}
 
 Provide 3-5 specific suggestions to tailor the CV:
 1. Keywords to add
@@ -42,7 +44,8 @@ Format as bullet points."""
         try:
             from apps.intelligence.career_ai import career_ai_service as bedrock_service
             result = bedrock_service.invoke_model(
-                prompt=prompt, max_tokens=500, temperature=0.5
+                prompt=prompt, max_tokens=500, temperature=0.5,
+                operation="cv_tailor",
             )
             content = result if isinstance(result, str) else result.get("text", "")
         except Exception as e:

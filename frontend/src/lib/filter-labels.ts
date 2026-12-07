@@ -26,6 +26,22 @@ const LABELS: Record<string, Record<string, Pair>> = {
     senior: { en: "Senior", ar: "خبير" },
     lead: { en: "Lead", ar: "قائد" },
   },
+  country: {
+    EG: { en: "Egypt", ar: "مصر" },
+    SA: { en: "Saudi Arabia", ar: "السعودية" },
+    AE: { en: "United Arab Emirates", ar: "الإمارات" },
+    QA: { en: "Qatar", ar: "قطر" },
+    KW: { en: "Kuwait", ar: "الكويت" },
+    BH: { en: "Bahrain", ar: "البحرين" },
+    OM: { en: "Oman", ar: "عُمان" },
+    JO: { en: "Jordan", ar: "الأردن" },
+    MA: { en: "Morocco", ar: "المغرب" },
+  },
+  postedWithin: {
+    "1": { en: "Last 24 hours", ar: "آخر 24 ساعة" },
+    "7": { en: "Last 7 days", ar: "آخر 7 أيام" },
+    "30": { en: "Last 30 days", ar: "آخر 30 يومًا" },
+  },
   employmentType: {
     full_time: { en: "Full Time", ar: "دوام كامل" },
     part_time: { en: "Part Time", ar: "دوام جزئي" },

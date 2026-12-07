@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { getMatchBreakdown } from "@/services/recommendations";
 import type { MatchBreakdown } from "@/services/recommendations";
@@ -63,19 +63,31 @@ export function JobFitCard({ jobUuid, isAr, signedIn, matchScore, fitSkills }: P
   });
   const score = data?.overall_score ?? matchScore;
   return (
-    <Card aria-labelledby="job-fit-title">
+    <Card role="region" aria-labelledby="job-fit-title">
       <CardContent className="p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="job-fit-title" className="text-heading-3">{t.fitTitle}</h2>
           {typeof score === "number" && (
-            <span className="text-2xl font-bold" aria-label={`${Math.round(score)}%`}>{Math.round(score)}%</span>
+            <span className="text-2xl font-bold">{Math.round(score)}%</span>
           )}
         </div>
         {!signedIn && <p className="text-caption text-muted-foreground">{t.fitSignIn}</p>}
         {signedIn && isLoading && (
-          <p className="flex items-center gap-2 text-caption text-muted-foreground" role="status">
-            <Loader2 className="h-4 w-4 animate-spin" />{t.fitLoading}
-          </p>
+          <div role="status" aria-busy="true" data-testid="job-fit-skeleton">
+            <span className="sr-only">{t.fitLoading}</span>
+            <div className="space-y-4" aria-hidden="true">
+              {[0, 1].map((g) => (
+                <div key={g} className="space-y-1.5">
+                  <Skeleton className="h-4 w-28" />
+                  <div className="flex flex-wrap gap-1.5">
+                    <Skeleton className="h-7 w-20 rounded-lg" />
+                    <Skeleton className="h-7 w-24 rounded-lg" />
+                    <Skeleton className="h-7 w-16 rounded-lg" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
         {signedIn && isError && <p className="text-caption text-muted-foreground">{t.fitUnavailable}</p>}
         {data && (

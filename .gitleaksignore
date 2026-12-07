@@ -34,3 +34,15 @@ f763aaf5933f42fd9c5eb8323c947aa54f671762:DEPLOYMENT_RUNBOOK.md:curl-auth-header:
 
 # backend/apps/intelligence/tests_agent_providers.py:226 - made-up "sk-ROTATED..." test key for a rotation test, not a real key.
 bdb95065b2a7216f53a53d9b296ed564098df23d:backend/apps/intelligence/tests_agent_providers.py:generic-api-key:226
+
+# backend/apps/core/tests_baseline_ops.py:261 - fake SECRET_KEY string passed to the start-up check test (weak-key refusal), not a secret.
+4b45582dc50ca443fc08ceb46478dd2cb903f824:backend/apps/core/tests_baseline_ops.py:generic-api-key:261
+# backend/apps/core/tests_baseline_ops.py:305 - fake SECRET_KEY string in a production boot test (weak-key refusal), not a secret.
+4b45582dc50ca443fc08ceb46478dd2cb903f824:backend/apps/core/tests_baseline_ops.py:generic-api-key:305
+# backend/apps/core/tests_limits_abuse.py:21 - throwaway login password for the nobody@example.test rate-limit test, not a secret.
+bf85fe13ae1525f5dd6577068f1f4b84fb7449fb:backend/apps/core/tests_limits_abuse.py:generic-api-key:21
+
+# backend/apps/core/tests_limit_bypass.py:436 - placeholder SECRET_KEY ("x-test-secret-key-for-import-only...") for a production import test, not a secret.
+883611e4ee20007e1ea24ebaec2f341ad22e46d7:backend/apps/core/tests_limit_bypass.py:generic-api-key:436
+# backend/apps/scraper/tests_source_secret.py:10 - made-up ABCDE... token to test that source credentials are stored encrypted, not a secret.
+5c83c1b90b01c1e52836a18af29e6457b777953d:backend/apps/scraper/tests_source_secret.py:generic-api-key:10

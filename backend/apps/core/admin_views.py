@@ -1,4 +1,5 @@
 from django.db import transaction
+from apps.core.filters import SafeOrderingFilter
 from rest_framework import generics, filters, status
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -19,7 +20,7 @@ class FeatureFlagListView(generics.ListAPIView):
     permission_classes = [IsAdminRole]
     serializer_class = FeatureFlagSerializer
     queryset = FeatureFlag.objects.all()
-    filter_backends = [filters.OrderingFilter]
+    filter_backends = [SafeOrderingFilter]
     ordering = ["key"]
     pagination_class = None  # Return all flags (small dataset)
 
@@ -41,6 +42,12 @@ class FeatureFlagDetailView(generics.RetrieveUpdateAPIView):
         return perms
 
     def update(self, request, *args, **kwargs):
+        # Plan limits stay off while a value in use is only a suggestion (apps/payments/enforcement_guard.py).
+        from apps.payments import enforcement_guard
+
+        blocked = enforcement_guard.check_request(request, self.get_object())
+        if blocked is not None:
+            return blocked
         try:
             return super().update(request, *args, **kwargs)
         except AuditWriteFailed:
@@ -59,6 +66,14 @@ class FeatureFlagDetailView(generics.RetrieveUpdateAPIView):
                 status_code=200, reason=str(self.request.data.get("reason") or "")[:500], before=before,
                 after={"is_enabled": obj.is_enabled},
             )
+            override = getattr(self.request, "enforcement_override", None)
+            if override:
+                record_strict(
+                    request=self.request, action="flags.enforcement.override", target=f"flag:{obj.key}",
+                    result="allowed", status_code=200, reason=str(self.request.data.get("reason") or "")[:500],
+                    before={"is_enabled": before["is_enabled"], "unapproved_plans": override},
+                    after={"is_enabled": True, "overrode": "unapproved plan values"},
+                )
 
 
 @extend_schema(tags=["Analytics"])
@@ -69,7 +84,7 @@ class ActivityLogListView(generics.ListAPIView):
     serializer_class = ActivityLogSerializer
     queryset = ActivityLog.objects.select_related("user").all()
     pagination_class = StandardPagination
-    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SafeOrderingFilter]
     filterset_fields = ["action", "target_type"]
     ordering = ["-created_at"]
 
@@ -84,13 +99,41 @@ class MediaListView(generics.ListCreateAPIView):
     pagination_class = StandardPagination
     parser_classes = [MultiPartParser, FormParser]
 
+    ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"}
+
     def perform_create(self, serializer):
+        """Admin media library: raster images and PDFs only (no SVG, which can carry script); the real type is
+        checked, images are re-encoded without EXIF, and the stored name is random."""
+        import os
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from rest_framework.exceptions import ValidationError
+
+        from apps.core.upload_security import UploadValidator, random_upload_name, sanitize_image
+
         file = self.request.FILES.get("file")
+        if file is None:
+            raise ValidationError({"file": "No file uploaded."})
+        shown_name = os.path.basename(file.name or "")
+        shown_name = "".join(ch for ch in shown_name if ch.isprintable() and ch not in "\x00/\\")[:200]
+        ok, error = UploadValidator(allowed_extensions=self.ALLOWED_EXTENSIONS).validate(file)
+        if not ok:
+            raise ValidationError({"file": error})
+        if file.name.lower().endswith(".pdf"):
+            mime = "application/pdf"
+            stored = file
+        else:
+            data, ext, error = sanitize_image(file)
+            if error:
+                raise ValidationError({"file": error})
+            mime = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[ext]
+            stored = SimpleUploadedFile(random_upload_name(f"media{ext}"), data)
         serializer.save(
+            file=stored,
             uploaded_by=self.request.user,
-            filename=file.name if file else "",
-            size=file.size if file else 0,
-            mime_type=file.content_type if file else "",
+            filename=shown_name or "upload",
+            size=stored.size,
+            mime_type=mime,
         )
 
 

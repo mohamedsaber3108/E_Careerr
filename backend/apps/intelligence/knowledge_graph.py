@@ -169,11 +169,11 @@ class KnowledgeGraphService:
         """
         Get possible career progression paths from a current role.
         """
-        from apps.career.models import CareerPath
+        from apps.skills.models import CareerPath
 
         paths = CareerPath.objects.filter(
-            Q(from_role__icontains=current_role) | Q(title__icontains=current_role)
-        )
+            from_occupation__name__icontains=current_role
+        ).select_related("to_occupation")
 
         nodes = [GraphNode(
             id=f"role:{current_role}",
@@ -184,7 +184,7 @@ class KnowledgeGraphService:
         path_lists = []
 
         for path in paths:
-            target_role = path.to_role if hasattr(path, 'to_role') else path.title
+            target_role = path.to_occupation.name
             target_node = GraphNode(
                 id=f"role:{target_role}",
                 label=target_role,

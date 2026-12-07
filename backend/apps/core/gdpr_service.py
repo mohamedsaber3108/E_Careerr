@@ -231,6 +231,13 @@ class GDPRService:
             for goal in career_goals
         ]
 
+        # The shared registry (apps/accounts/gdpr_data.py): every category the account erasure covers.
+        # Keys the sections above already wrote are kept as they are.
+        from apps.accounts.gdpr_data import collect_user_data
+
+        for key, rows in collect_user_data(self.user)['categories'].items():
+            export_data['data_categories'].setdefault(key, rows)
+
         # Ensure job_applications key is always present
         if 'job_applications' not in export_data['data_categories']:
             export_data['data_categories']['job_applications'] = []
@@ -312,6 +319,14 @@ class GDPRService:
         }
         
         try:
+            # A user under an active legal hold is never erased, and nothing is deleted before this is known.
+            from apps.legal.models import LegalHold
+
+            if LegalHold.objects.filter(user=self.user, released_at__isnull=True).exists():
+                from apps.accounts.gdpr_data import LegalHoldError
+
+                raise LegalHoldError("account is under an active legal hold")
+
             # Delete career profile
             try:
                 career_profile = CareerProfile.objects.get(user=self.user)
@@ -387,6 +402,12 @@ class GDPRService:
             else:
                 deletion_results['deleted_categories']['email_verifications'] = 0
             
+            # Everything else the registry knows about (cover letters, Rashid, logs, files...). The account row is
+            # handled below, so its existing masking format stays.
+            from apps.accounts.gdpr_data import erase_user_data
+
+            erase_user_data(self.user, anonymise_user=False)
+
             # Mark user as deleted
             self.user.is_active = False
             self.user.email = f"deleted_{self.user.id}@deleted.local"

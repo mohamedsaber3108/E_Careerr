@@ -5,8 +5,10 @@ Core app views for Rule Engine, Feature Flags, and GitHub Integration.
 import structlog
 from django.db import connection
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from apps.payments.entitlements import RequiresFeatureFor
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -93,15 +95,17 @@ class DetailedHealthCheckView(APIView):
         # Overall status
         overall = 'healthy' if all(c.get('status') == 'ok' for c in checks.values()) else 'degraded'
 
+        # A failed dependency must not look healthy to a load balancer or monitor.
+        ok = overall == 'healthy'
         return Response({
-            "success": True,
+            "success": ok,
             "data": {
                 "status": overall,
                 "checks": checks
             },
             "message": f"Service is {overall}",
-            "errors": None
-        })
+            "errors": None if ok else ["dependency_unavailable"]
+        }, status=status.HTTP_200_OK if ok else status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
 @api_view(['GET'])
@@ -202,7 +206,7 @@ def check_feature_flag(request, key: str):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("portfolio_analysis")])
 def github_connections(request):
     """Get or create GitHub connections for authenticated user."""
     if request.method == 'GET':
@@ -293,8 +297,16 @@ def github_connections(request):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+def _portfolio_specs(request):
+    """Only creating an analysis is metered; listing is free. The AI credit weight is checked here and charged
+    by the AI gateway after the provider call."""
+    if request.method != "POST":
+        return []
+    return [("portfolio_analysis", 1), ("ai_credits", 0, "portfolio_review")]
+
+
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("portfolio_analysis"), RequiresFeatureFor(_portfolio_specs)])
 def portfolio_analyses(request):
     """Get or create portfolio analyses for authenticated user."""
     if request.method == 'GET':
@@ -348,6 +360,7 @@ def portfolio_analyses(request):
                     system_prompt="You are a technical portfolio reviewer. Return valid JSON only.",
                     max_tokens=1500,
                     temperature=0.3,
+                    operation="portfolio_review",
                 )
                 import json
                 try:
@@ -664,7 +677,7 @@ def public_plans(request):
 
 
 # Switches a visitor may read. Only keys listed here are ever exposed; a key with no row is OFF.
-PUBLIC_SWITCHES = ("government_audience", "redirects_manager")
+PUBLIC_SWITCHES = ("government_audience", "redirects_manager", "issue_center")
 
 
 @api_view(['GET'])

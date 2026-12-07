@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.db.models import Count, Sum
+from django.db.models import Count, Sum, Q
 from django.utils import timezone
 
 from apps.analytics import dictionary
@@ -35,15 +35,33 @@ def _pct(num, den):
 def _candidate(since):
     User = get_user_model()
     cands = User.objects.filter(role__in=CANDIDATE_ROLES, is_deleted=False)
-    ev = EventLog.objects.filter(created_at__gte=since)
+    # Server-side events only: the browser copies (data.origin == "client") depend on consent and ad blockers,
+    # and would count a view twice. The apply click and the confirmed application are both job_applied rows,
+    # told apart by data.source.
+    ev = EventLog.objects.filter(created_at__gte=since).filter(
+        Q(data__origin__isnull=True) | ~Q(data__origin="client"))  # a missing key must stay in
     views = ev.filter(event_type="job_viewed").count()
-    clicks = ev.filter(event_type="apply_clicked").count()
+    applied = ev.filter(event_type="job_applied")
+    clicks = applied.filter(data__source="job_apply_view").count()
+    count = lambda name: ev.filter(event_type=name).count()  # noqa: E731
     return {
         "signups": cands.filter(created_at__gte=since).count(),
+        "first_logins": count("first_login"),
         "active_candidates": cands.filter(last_login__gte=since).count(),
+        "cv_uploads": count("cv_uploaded"),
+        "cvs_parsed": count("cv_parsed"),
+        "profiles_completed": count("profile_completed"),
         "job_views": views,
+        "job_saves": count("job_saved"),
         "apply_clicks": clicks,
-        "cv_uploads": ev.filter(event_type="cv_uploaded").count(),
+        "apply_confirmed": applied.filter(data__source="submit_application").count(),
+        "cover_letters": count("cover_letter_generated"),
+        "cv_tailors": count("cv_tailored"),
+        "interviews_started": count("interview_session_started"),
+        "interviews_completed": count("interview_session_completed"),
+        "rashid_messages": count("ai_message_sent"),
+        "upgrade_prompts": count("upgrade_prompt_shown"),
+        "checkouts_started": count("checkout_started"),
         "view_to_apply_rate": _pct(clicks, views),
     }
 

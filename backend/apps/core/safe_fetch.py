@@ -74,12 +74,29 @@ def _resolve_and_validate(hostname: str, url: str) -> str:
     if not addrinfo:
         raise SSRFBlockedError(url, "DNS resolution returned no results")
 
-    ip_str = addrinfo[0][4][0]
+    # Every address the name resolves to must be public: a name with one public and one internal
+    # record would otherwise pass on the first and connect to the second.
+    first = None
+    for info in addrinfo:
+        ip_str = info[4][0].split("%")[0]
+        _check_ip(ip_str, url)
+        first = first or ip_str
+    return first
 
+
+def _check_ip(ip_str: str, url: str) -> None:
+    """Raise SSRFBlockedError unless `ip_str` is a public address (IPv4-mapped IPv6 is unwrapped first)."""
     try:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         raise SSRFBlockedError(url, f"Invalid IP address: {ip_str}")
+    mapped = getattr(ip, "ipv4_mapped", None)
+    if mapped is not None:
+        ip = mapped
+    if ip.is_unspecified:
+        raise SSRFBlockedError(url, f"Unspecified IP blocked: {ip_str}")
+    if ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10"):
+        raise SSRFBlockedError(url, f"Shared address space blocked: {ip_str}")
 
     if ip.is_private:
         raise SSRFBlockedError(url, f"Private IP blocked: {ip_str}")
@@ -96,11 +113,11 @@ def _resolve_and_validate(hostname: str, url: str) -> str:
     metadata_ips = {
         ipaddress.ip_address("169.254.169.254"),  # AWS/GCP/Azure metadata
         ipaddress.ip_address("fd00::"),  # IPv6 unique local
+        ipaddress.ip_address("fd00:ec2::254"),  # AWS IPv6 metadata
+        ipaddress.ip_address("100.100.100.200"),  # Alibaba metadata
     }
     if ip in metadata_ips:
         raise SSRFBlockedError(url, f"Cloud metadata IP blocked: {ip_str}")
-
-    return ip_str
 
 
 def _validate_url_scheme(url: str, allow_http: bool = False) -> str:
@@ -185,36 +202,17 @@ def safe_fetch(
                     "Host": parsed.netloc,
                 }
 
+                # The connection goes to the validated IP only. For HTTPS the TLS name check still uses the
+                # real host name (SNI extension), so there is no second, unvalidated DNS lookup. The old
+                # fallback that re-requested by host name is gone: it re-resolved DNS after the check.
+                ext = {"sni_hostname": hostname} if parsed.scheme == "https" else {}
                 if method.upper() == "HEAD":
                     try:
-                        response = client.head(ip_url, headers=headers, follow_redirects=False)
+                        response = client.head(ip_url, headers=headers, extensions=ext, follow_redirects=False)
                     except httpx.RequestError:
-                        response = client.get(ip_url, headers=headers, follow_redirects=False)
+                        response = client.get(ip_url, headers=headers, extensions=ext, follow_redirects=False)
                 else:
-                    response = client.get(ip_url, headers=headers, follow_redirects=False)
-
-        except httpx.ConnectError as e:
-            # TLS hostname mismatch when using IP directly — fall back to
-            # validated hostname with socket-level pinning not possible in httpx.
-            # Instead, re-request using the original hostname but we've already
-            # confirmed the IP is safe.
-            try:
-                with httpx.Client(
-                    timeout=timeout,
-                    verify=True,
-                    follow_redirects=False,
-                ) as client:
-                    headers = {"User-Agent": USER_AGENT}
-                    if method.upper() == "HEAD":
-                        response = client.head(current_url, headers=headers, follow_redirects=False)
-                    else:
-                        response = client.get(current_url, headers=headers, follow_redirects=False)
-            except Exception as e2:
-                return SafeFetchResult(
-                    url=url, final_url=current_url, status_code=0,
-                    headers={}, redirect_chain=redirect_chain,
-                    error=f"Connection failed: {e2}",
-                )
+                    response = client.get(ip_url, headers=headers, extensions=ext, follow_redirects=False)
 
         except Exception as e:
             return SafeFetchResult(

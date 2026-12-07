@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { X, CheckCircle, AlertTriangle, Lightbulb } from "lucide-react";
 import { getMatchBreakdown } from "@/services/recommendations";
@@ -10,6 +11,7 @@ interface MatchBreakdownModalProps {
 }
 
 export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdownModalProps) {
+  const { t } = useTranslation();
   // Fetch match breakdown
   const { data, isLoading, error } = useQuery({
     queryKey: ['match-breakdown', jobId],
@@ -32,9 +34,9 @@ export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdown
         <div className="bg-card rounded-lg max-w-md w-full p-6">
           <div className="text-center">
             <AlertTriangle className="h-12 w-12 text-destructive mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Error Loading Breakdown</h3>
-            <p className="text-muted-foreground mb-4">Could not load match breakdown.</p>
-            <Button variant="outline" onClick={onClose}>Close</Button>
+            <h3 className="text-lg font-semibold mb-2">{t("matchModal.errTitle")}</h3>
+            <p className="text-muted-foreground mb-4">{t("matchModal.errBody")}</p>
+            <Button variant="outline" onClick={onClose}>{t("matchModal.close")}</Button>
           </div>
         </div>
       </div>
@@ -68,7 +70,7 @@ export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdown
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
           <div>
-            <h2 className="text-2xl font-bold text-foreground">Match Breakdown</h2>
+            <h2 className="text-2xl font-bold text-foreground">{t("matchModal.title")}</h2>
             <p className="text-muted-foreground">{jobTitle}</p>
           </div>
           <button 
@@ -93,7 +95,7 @@ export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdown
           
           {/* Breakdown */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-foreground">Detailed Breakdown</h3>
+            <h3 className="font-semibold text-foreground">{t("matchModal.detailed")}</h3>
             
             {Object.entries(data?.breakdown || {}).map(([key, value]) => (
               <div key={key} className="border rounded-lg p-4">
@@ -113,7 +115,7 @@ export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdown
             <div>
               <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
                 <CheckCircle className="h-5 w-5 text-success" />
-                Your Strengths
+                {t("matchModal.strengths")}
               </h3>
               <ul className="space-y-2">
                 {data.strengths.map((strength, idx) => (
@@ -131,7 +133,7 @@ export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdown
             <div>
               <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-warning-foreground" />
-                Areas to Improve
+                {t("matchModal.gaps")}
               </h3>
               <ul className="space-y-2">
                 {data.gaps.map((gap, idx) => (
@@ -149,7 +151,7 @@ export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdown
             <div className="bg-primary-muted/30 border border-primary/20 rounded-lg p-4">
               <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
                 <Lightbulb className="h-5 w-5 text-primary" />
-                How to Improve Your Match
+                {t("matchModal.tips")}
               </h3>
               <ul className="space-y-2">
                 {data.improvement_tips.map((tip, idx) => (
@@ -165,10 +167,10 @@ export function MatchBreakdownModal({ jobId, jobTitle, onClose }: MatchBreakdown
         {/* Footer */}
         <div className="p-6 border-t flex justify-end gap-4">
           <Button variant="outline" onClick={onClose}>
-            Close
+            {t("matchModal.close")}
           </Button>
           <Button>
-            Apply Now
+            {t("matchModal.apply")}
           </Button>
         </div>
       </div>

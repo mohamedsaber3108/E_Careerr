@@ -1,10 +1,13 @@
-import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useState, useEffect } from "react";
+import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/hooks/use-auth";
 import { SlidersHorizontal, X, ArrowUpDown, SearchX, Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+// Selects render their trigger at once; the dropdown code loads after first paint.
+import { LazySelect } from "@/components/ui/lazy-select";
+// The mobile filters drawer loads the first time the filters button is pressed.
+const FilterSheet = lazy(() => import("@/components/job-page/FilterSheet"));
 import { Layout } from "@/components/Layout";
 import { JobCard } from "@/components/JobCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -16,6 +19,7 @@ async function logSearch(_query: string, _filters: Record<string, string>, _coun
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
+import { useJobListSeo } from "@/hooks/use-job-seo";
 import { filterLabel } from "@/lib/filter-labels";
 import type { Job } from "@/services/jobs";
 import { GroupedJobs } from "@/components/job-page/GroupedJobs";
@@ -33,10 +37,14 @@ function getPageWindow(current: number, total: number, size = 7): number[] {
   return Array.from({ length: end - start + 1 }, (_, i) => start + i);
 }
 
+/** Egypt and the Gulf first (owner's regions), then the rest. Codes match COUNTRY_TERMS in backend/apps/jobs/filters.py. */
+export const COUNTRY_CODES = ["EG", "SA", "AE", "QA", "KW", "BH", "OM", "JO", "MA"] as const;
+
 function FilterControls({
-  locationType, industry, experienceLevel, setParam
+  locationType, industry, experienceLevel, country, postedWithin, directOnly, setParam
 }: {
   locationType: string; industry: string; experienceLevel: string;
+  country: string; postedWithin: string; directOnly: boolean;
   setParam: (k: string, v: string) => void;
 }) {
   const { lang } = useTheme();
@@ -45,48 +53,80 @@ function FilterControls({
 
   return (
     <div className="space-y-4">
-      <h3 className="eyebrow-mono">{t.filtersCaps}</h3>
-      <div>
-        <label className="text-caption text-muted-foreground mb-1.5 block">{t.locationType}</label>
-        <Select value={locationType || "all"} onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t.allTypes}</SelectItem>
-            <SelectItem value="remote">{t.remote}</SelectItem>
-            <SelectItem value="hybrid">{t.hybrid}</SelectItem>
-            <SelectItem value="onsite">{t.onsite}</SelectItem>
-          </SelectContent>
-        </Select>
+      <h2 className="eyebrow-mono">{t.filtersCaps}</h2>
+      <div className="flex items-start gap-2">
+        <input
+          id="filter-direct-only"
+          type="checkbox"
+          className="mt-1 h-4 w-4 accent-primary"
+          checked={directOnly}
+          onChange={(e) => setParam("direct", e.target.checked ? "" : "0")}
+          aria-describedby="filter-direct-only-hint"
+        />
+        <div>
+          <label htmlFor="filter-direct-only" className="text-body font-medium">{t.directOnly}</label>
+          <p id="filter-direct-only-hint" className="text-caption text-muted-foreground">{t.directOnlyHint}</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          id="filter-remote-only"
+          type="checkbox"
+          className="h-4 w-4 accent-primary"
+          checked={locationType === "remote"}
+          onChange={(e) => setParam("locationType", e.target.checked ? "remote" : "")}
+        />
+        <label htmlFor="filter-remote-only" className="text-body">{t.remoteOnly}</label>
       </div>
       <div>
-        <label className="text-caption text-muted-foreground mb-1.5 block">{t.industry}</label>
-        <Select value={industry || "all"} onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t.allIndustries}</SelectItem>
-            <SelectItem value="technology">{t.technology}</SelectItem>
-            <SelectItem value="finance">{t.finance}</SelectItem>
-            <SelectItem value="healthcare">{t.healthcare}</SelectItem>
-            <SelectItem value="education">{t.education}</SelectItem>
-            <SelectItem value="marketing">{t.marketing}</SelectItem>
-            <SelectItem value="engineering">{t.engineering}</SelectItem>
-            <SelectItem value="design">{t.design}</SelectItem>
-            <SelectItem value="sales">{t.sales}</SelectItem>
-          </SelectContent>
-        </Select>
+        <label id="filter-country-label" className="text-caption text-muted-foreground mb-1.5 block">{t.country}</label>
+        <LazySelect
+          value={country || "all"}
+          onValueChange={(v) => setParam("country", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-country-label"
+          options={[{ value: "all", label: t.allCountries }, ...COUNTRY_CODES.map((c) => ({ value: c, label: t[c] }))]}
+        />
       </div>
       <div>
-        <label className="text-caption text-muted-foreground mb-1.5 block">{t.experience}</label>
-        <Select value={experienceLevel || "all"} onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}>
-          <SelectTrigger className="text-body"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t.allLevels}</SelectItem>
-            <SelectItem value="entry">{t.entry}</SelectItem>
-            <SelectItem value="mid">{t.mid}</SelectItem>
-            <SelectItem value="senior">{t.senior}</SelectItem>
-            <SelectItem value="lead">{t.lead}</SelectItem>
-          </SelectContent>
-        </Select>
+        <label id="filter-posted-label" className="text-caption text-muted-foreground mb-1.5 block">{t.postedWithin}</label>
+        <LazySelect
+          value={postedWithin || "any"}
+          onValueChange={(v) => setParam("posted", v === "any" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-posted-label"
+          options={[{ value: "any", label: t.anyTime }, { value: "1", label: t.day1 }, { value: "7", label: t.day7 }, { value: "30", label: t.day30 }]}
+        />
+      </div>
+      <div>
+        <label id="filter-loc-label" className="text-caption text-muted-foreground mb-1.5 block">{t.locationType}</label>
+        <LazySelect
+          value={locationType || "all"}
+          onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-loc-label"
+          options={[{ value: "all", label: t.allTypes }, { value: "remote", label: t.remote }, { value: "hybrid", label: t.hybrid }, { value: "onsite", label: t.onsite }]}
+        />
+      </div>
+      <div>
+        <label id="filter-industry-label" className="text-caption text-muted-foreground mb-1.5 block">{t.industry}</label>
+        <LazySelect
+          value={industry || "all"}
+          onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-industry-label"
+          options={[{ value: "all", label: t.allIndustries }, { value: "technology", label: t.technology }, { value: "finance", label: t.finance }, { value: "healthcare", label: t.healthcare }, { value: "education", label: t.education }, { value: "marketing", label: t.marketing }, { value: "engineering", label: t.engineering }, { value: "design", label: t.design }, { value: "sales", label: t.sales }]}
+        />
+      </div>
+      <div>
+        <label id="filter-exp-label" className="text-caption text-muted-foreground mb-1.5 block">{t.experience}</label>
+        <LazySelect
+          value={experienceLevel || "all"}
+          onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}
+          triggerClassName="text-body"
+          ariaLabelledby="filter-exp-label"
+          options={[{ value: "all", label: t.allLevels }, { value: "entry", label: t.entry }, { value: "mid", label: t.mid }, { value: "senior", label: t.senior }, { value: "lead", label: t.lead }]}
+        />
       </div>
     </div>
   );
@@ -94,23 +134,31 @@ function FilterControls({
 
 export default function Jobs() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sort, setSort] = useState<SortOption>("latest");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersUsed, setFiltersUsed] = useState(false);
   const { lang } = useTheme();
   const isAr = lang === "ar";
   const t = listCopyFor(isAr);
 
   usePageMeta(t.pageTitle, t.pageDescription);
 
+  // Sort lives in the URL so a shared link keeps its order. Unknown values fall back to latest.
+  const sortParam = searchParams.get("sort");
+  const sort: SortOption = sortParam === "salary-high" || sortParam === "salary-low" ? sortParam : "latest";
   const q = searchParams.get("q") || "";
   const locationType = searchParams.get("locationType") || "";
   const industry = searchParams.get("industry") || "";
   const experienceLevel = searchParams.get("experienceLevel") || "";
   const employmentType = searchParams.get("employmentType") || "";
+  const country = searchParams.get("country") || "";
+  const postedWithin = ["1", "7", "30"].includes(searchParams.get("posted") || "") ? (searchParams.get("posted") as string) : "";
+  // Direct apply only is ON unless the URL says direct=0.
+  const directOnly = searchParams.get("direct") !== "0";
   const page = parseInt(searchParams.get("page") || "1", 10);
 
   // Local, immediately-editable search text; committed to the URL after a debounce
@@ -118,6 +166,17 @@ export default function Jobs() {
   const [searchText, setSearchText] = useState(q);
 
   const { isSaved, save, remove } = useSavedJobs();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const routeLocation = useLocation();
+  /** Signed-out visitors go to sign-in and come back; the save endpoint is never called for them. */
+  const toggleSave = (id: number | string) => {
+    if (!user) {
+      navigate("/login", { state: { from: `${routeLocation.pathname}${routeLocation.search}` } });
+      return;
+    }
+    return isSaved(id) ? remove(id) : save(Number(id));
+  };
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -130,7 +189,10 @@ export default function Jobs() {
 
   const clearFilters = () => {
     setSearchText("");
-    setSearchParams({});
+    // The "direct apply only" switch is a preference, not a search filter: clearing keeps it as the visitor set it.
+    const next = new URLSearchParams();
+    if (searchParams.get("direct") === "0") next.set("direct", "0");
+    setSearchParams(next);
   };
 
   // Keep the local field in sync when the query is changed externally
@@ -158,6 +220,9 @@ export default function Jobs() {
       industry: industry || undefined,
       seniority: experienceLevel || undefined,
       employment_type: employmentType || undefined,
+      country: country || undefined,
+      posted_within: postedWithin ? Number(postedWithin) : undefined,
+      direct_only: directOnly ? true : undefined,
       page,
       page_size: ITEMS_PER_PAGE,
       ordering: sort === 'latest' ? '-posted_at' : sort === 'salary-high' ? '-salary_max' : 'salary_min',
@@ -173,17 +238,21 @@ export default function Jobs() {
     });
 
     return () => { active = false; };
-  }, [q, locationType, industry, experienceLevel, employmentType, page, sort, reloadKey]);
+  }, [q, locationType, industry, experienceLevel, employmentType, country, postedWithin, directOnly, page, sort, reloadKey]);
+
+  useJobListSeo(jobs, t.heading);
 
   const activeFilters = [
     locationType && { key: "locationType", label: filterLabel("locationType", locationType, isAr) },
     industry && { key: "industry", label: filterLabel("industry", industry, isAr) },
     experienceLevel && { key: "experienceLevel", label: filterLabel("experienceLevel", experienceLevel, isAr) },
     employmentType && { key: "employmentType", label: filterLabel("employmentType", employmentType, isAr) },
+    country && { key: "country", label: filterLabel("country", country, isAr) },
+    postedWithin && { key: "posted", label: filterLabel("postedWithin", postedWithin, isAr) },
   ].filter(Boolean) as { key: string; label: string }[];
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
-  const hasFilters = !!(q || locationType || industry || experienceLevel || employmentType);
+  const hasFilters = !!(q || locationType || industry || experienceLevel || employmentType || country || postedWithin);
 
   return (
     <Layout>
@@ -211,24 +280,31 @@ export default function Jobs() {
               className="ps-11 h-12 rounded-xl border-border/60 bg-card shadow-lg focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </SearchBarMotion>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="icon" className="md:hidden h-12 w-12 rounded-xl shrink-0 bg-card shadow-lg">
-                <SlidersHorizontal className="h-4 w-4" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="rounded-t-2xl max-h-[70vh]">
-              <SheetTitle>{t.filters}</SheetTitle>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t.filters}
+            aria-haspopup="dialog"
+            aria-expanded={filtersOpen}
+            onClick={() => { setFiltersUsed(true); setFiltersOpen(true); }}
+            className="md:hidden h-12 w-12 rounded-xl shrink-0 bg-card shadow-lg"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </Button>
+          {filtersUsed && (
+            <Suspense fallback={null}>
+            <FilterSheet open={filtersOpen} onOpenChange={setFiltersOpen} title={t.filters}>
               <div className="mt-4">
-                <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} setParam={setParam} />
+                <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} country={country} postedWithin={postedWithin} directOnly={directOnly} setParam={setParam} />
                 {hasFilters && (
                   <Button variant="outline" onClick={clearFilters} className="w-full mt-4">
                     <X className="h-3 w-3 me-1" /> {t.clearAll}
                   </Button>
                 )}
               </div>
-            </SheetContent>
-          </Sheet>
+            </FilterSheet>
+            </Suspense>
+          )}
         </div>
 
         {activeFilters.length > 0 && (
@@ -245,7 +321,7 @@ export default function Jobs() {
         <div className="flex gap-6">
           <aside className="hidden md:block w-64 shrink-0">
             <div className="paper-card p-5 sticky top-20">
-              <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} setParam={setParam} />
+              <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} country={country} postedWithin={postedWithin} directOnly={directOnly} setParam={setParam} />
               {hasFilters && (
                 <button onClick={clearFilters} className="mt-4 text-caption text-primary hover:underline flex items-center gap-1">
                   <X className="h-3 w-3" /> {t.clearAll}
@@ -254,23 +330,24 @@ export default function Jobs() {
             </div>
           </aside>
 
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             {!hasFilters && <GroupedJobs isAr={isAr} />}
             <div className="flex items-center justify-between mb-4">
               <p className="text-body text-muted-foreground">
                 {loading ? "..." : total === 1 ? t.jobsFoundOne : fill(t.jobsFoundMany, { count: total })}
               </p>
-              <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
-                <SelectTrigger className="w-auto gap-1 text-caption border-0 bg-transparent">
-                  <ArrowUpDown className="h-3 w-3" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="latest">{t.sortLatest}</SelectItem>
-                  <SelectItem value="salary-high">{t.sortSalaryHigh}</SelectItem>
-                  <SelectItem value="salary-low">{t.sortSalaryLow}</SelectItem>
-                </SelectContent>
-              </Select>
+              <LazySelect
+                value={sort}
+                onValueChange={(v) => setParam("sort", v === "latest" ? "" : v)}
+                triggerClassName="w-auto gap-1 text-caption border-0 bg-transparent"
+                ariaLabel={t.sortBy}
+                icon={<ArrowUpDown className="h-3 w-3" />}
+                options={[
+                  { value: "latest", label: t.sortLatest },
+                  { value: "salary-high", label: t.sortSalaryHigh },
+                  { value: "salary-low", label: t.sortSalaryLow },
+                ]}
+              />
             </div>
 
             {loading ? (
@@ -301,7 +378,7 @@ export default function Jobs() {
                     <JobCard
                       job={job}
                       isSaved={isSaved(job.id)}
-                      onToggleSave={(id) => (isSaved(id) ? remove(id) : save(Number(id)))}
+                      onToggleSave={toggleSave}
                     />
                   </JobCardMotion>
                 ))}
@@ -312,7 +389,7 @@ export default function Jobs() {
                 title={t.emptyTitle}
                 description={t.emptyBody}
                 actionLabel={t.emptyAction}
-                actionHref="/app/jobs"
+                actionHref="/jobs"
               />
             )}
 

@@ -23,6 +23,7 @@ from .views import (
 
 from .admin_api_cms import PublicBlocksView
 from .admin_api_redirects import PublicRedirectsView
+from .contact import ContactView
 
 urlpatterns = [
     # Rules endpoints
@@ -35,6 +36,7 @@ urlpatterns = [
     path('public-switches/', public_switches, name='public-switches'),
     path('cms/blocks/', PublicBlocksView.as_view(), name='public-cms-blocks'),
     path('redirects/', PublicRedirectsView.as_view(), name='public-redirects'),
+    path('contact/', ContactView.as_view(), name='public-contact'),
     # Feature flags endpoints
     path('feature-flags/', get_feature_flags, name='get-feature-flags'),
     path('feature-flags/<str:key>/', check_feature_flag, name='check-feature-flag'),

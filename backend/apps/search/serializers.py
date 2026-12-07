@@ -96,7 +96,12 @@ class SearchResultSerializer(serializers.Serializer):
         return self._get_data_field(obj, "salary_currency")
 
     def get_direct_apply_url(self, obj):
-        return self._get_data_field(obj, "direct_apply_url")
+        from apps.jobs.apply_gate import clean_indexed_apply_url
+
+        live = self.context.get("live_apply_urls")
+        if live is not None:  # the database decides, not the indexed copy
+            return live.get(str(obj.id), "")
+        return clean_indexed_apply_url(self._get_data_field(obj, "direct_apply_url"))
 
     def get_posted_at(self, obj):
         return self._get_data_field(obj, "posted_at")

@@ -37,6 +37,14 @@ class CookieJWTAuthentication(JWTAuthentication):
     """Header first (unchanged), then the access cookie when AUTH_COOKIE_MODE is on."""
 
     def authenticate(self, request):
+        result = self._authenticate(request)
+        if result is not None:
+            from apps.accounts import admin_session
+
+            admin_session.enforce(request, result[0], result[1])  # P01: staff idle and absolute limits
+        return result
+
+    def _authenticate(self, request):
         result = super().authenticate(request)
         if result is not None or not cookie_mode():
             return result

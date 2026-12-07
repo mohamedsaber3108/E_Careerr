@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
+import { formatDate } from "@/lib/format";
 
 const STATUS_STYLES: Record<string, string> = {
   applied: "bg-info/15 text-info border-info/30",
@@ -211,7 +212,7 @@ export default function Applicants() {
                     </Badge>
                   </div>
                   <p className="text-caption text-muted-foreground mt-0.5 truncate">
-                    {a.job_title} · {isAr ? "تقدّم في" : "applied"} {new Date(a.applied_at).toLocaleDateString()}
+                    {a.job_title} · {isAr ? "تقدّم في" : "applied"} {formatDate(a.applied_at, isAr)}
                   </p>
                   {a.user_profile && (
                     <p className="text-caption text-muted-foreground mt-1 truncate">

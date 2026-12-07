@@ -7,6 +7,7 @@ This module contains Django REST Framework views for assessments, questions, and
 import logging
 from django.utils import timezone
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from apps.payments.entitlements import RequiresFeature
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -40,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("assessments")])
 def get_user_assessments(request):
     """
     Get assessments for the authenticated user.
@@ -60,7 +61,7 @@ def get_user_assessments(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("assessments")])
 def get_assessment_attempts(request):
     """
     Get assessment attempts for the authenticated user.
@@ -80,7 +81,7 @@ def get_assessment_attempts(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, RequiresFeature("assessments", cost=1)])
+@permission_classes([IsAuthenticated, RequiresFeature("assessments", cost=1), FeatureEnabled("assessments")])
 def start_assessment(request):
     """
     Start a new assessment attempt.
@@ -115,7 +116,7 @@ def start_assessment(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("assessments")])
 def submit_assessment(request, attempt_id):
     """
     Submit an assessment attempt.
@@ -252,7 +253,7 @@ def submit_assessment(request, attempt_id):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("assessments")])
 def get_skill_badges(request):
     """
     Get skill badges for the authenticated user.
@@ -272,7 +273,7 @@ def get_skill_badges(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("assessments")])
 def create_skill_badge(request):
     """
     Create a skill badge for the authenticated user.
@@ -306,6 +307,7 @@ def create_skill_badge(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated, FeatureEnabled("assessments")])
 def get_assessment_templates(request):
     """
     Get assessment templates (public).

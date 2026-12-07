@@ -20,7 +20,8 @@ from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidTok
 def _user_for_token(raw: str):
     auth = JWTAuthentication()
     try:
-        return auth.get_user(auth.get_validated_token(raw))
+        token = auth.get_validated_token(raw)
+        return auth.get_user(token), int(token.get("exp") or 0)
     except (InvalidToken, AuthenticationFailed):
         return None
 
@@ -49,5 +50,6 @@ class JWTCookieAuthMiddleware(BaseMiddleware):
             if raw:
                 found = await _user_for_token(raw)
                 if found is not None:
-                    scope = dict(scope, user=found)
+                    # token_exp lets the consumer cut a socket whose token has run out (AUDIT 12.7).
+                    scope = dict(scope, user=found[0], token_exp=found[1])
         return await super().__call__(scope, receive, send)

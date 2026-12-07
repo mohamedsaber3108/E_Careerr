@@ -16,7 +16,7 @@ import ToolSelector from '@/components/rashid/ToolSelector';
 import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
 import { MemoryPanel } from '@/components/rashid/MemoryPanel';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+import { API_V1 as API_BASE_URL } from '@/lib/api-base';
 
 interface Message {
   id?: string;
@@ -109,9 +109,10 @@ export default function RashidChat() {
        return "ws://localhost:8000";
      };
      const wsBase = deriveWsBase();
+     // lang: the greeting language; replies follow the language of each message (UI language breaks ties)
      const wsUrl = conversationId
-       ? `${wsBase}/ws/rashid/${conversationId}/`
-       : `${wsBase}/ws/rashid/`;
+       ? `${wsBase}/ws/rashid/${conversationId}/?lang=${lang}`
+       : `${wsBase}/ws/rashid/?lang=${lang}`;
 
      // Creating the socket can throw synchronously (mixed content, bad URL).
      // Guard it so the page degrades to REST instead of hitting the error boundary.
@@ -319,6 +320,7 @@ export default function RashidChat() {
          JSON.stringify({
            type: 'message',
            message,
+           language: lang,
          })
        );
 
@@ -340,7 +342,7 @@ export default function RashidChat() {
          headers: {
            'Content-Type': 'application/json',
          },
-         body: JSON.stringify({ message }),
+         body: JSON.stringify({ message, language: lang }),
        })
          .then((res) => res.json())
          .then((data) => {
@@ -361,7 +363,7 @@ export default function RashidChat() {
      }
 
      inputRef.current?.focus();
-   }, [inputMessage, useWebSocket, wsRef.current, connectionStatus, conversationId]);
+   }, [inputMessage, useWebSocket, wsRef.current, connectionStatus, conversationId, lang]);
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -373,7 +375,7 @@ export default function RashidChat() {
   const deleteConversation = async (id: string) => {
     try {
       await authFetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/rashid/conversations/${id}/`,
+        `${API_BASE_URL}/rashid/conversations/${id}/`,
         {
           method: 'DELETE',
           headers: {
@@ -461,7 +463,7 @@ export default function RashidChat() {
         <aside
           className={cn(
             'w-64 bg-card border-e flex flex-col transition-all duration-300',
-            showSidebar ? 'translate-x-0' : '-translate-x-full absolute'
+            showSidebar ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full absolute'
           )}
           dir={dir}
         >
@@ -489,7 +491,7 @@ export default function RashidChat() {
                 <ChevronDown className="h-4 w-4" />
               </button>
               {showModeSelect && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-card border rounded-lg shadow-lg z-10">
+                <div className="absolute top-full start-0 end-0 mt-1 bg-card border rounded-lg shadow-lg z-10">
                   {MODES.map((mode) => (
                     <button
                       key={mode.value}
@@ -680,7 +682,7 @@ export default function RashidChat() {
                 size="icon"
                 className="h-12 w-12 rounded-xl"
               >
-                <Send className="h-5 w-5" />
+                <Send className="h-5 w-5 rtl:-scale-x-100" />
               </Button>
             </div>
           </div>

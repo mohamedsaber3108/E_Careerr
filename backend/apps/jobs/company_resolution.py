@@ -159,7 +159,9 @@ class CompanyResolutionService:
                 .first()
             )
             if identity:
-                company = identity.company
+                from .company_merge import canonical
+
+                company = canonical(identity.company)
                 # Backfill a real name if the company still only has a
                 # slug-shaped placeholder name (closes the tasks.py bug for
                 # companies resolved before this service existed).
@@ -212,6 +214,10 @@ class CompanyResolutionService:
                 self._backfill_name_if_placeholder(company, resolved_name)
             elif by_slug and by_slug.pk != company.pk and rival is None:
                 rival, rival_by = by_slug, f"{matched_by}_vs_slug"
+        if company is not None:
+            from .company_merge import canonical
+
+            company = canonical(company)  # a merged duplicate resolves to the Company it was merged into
         if rival is not None and company is not None:
             CompanyIdentityConflict.objects.get_or_create(
                 company=company, other_company=rival, reason=rival_by,

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
 import { track } from "@/lib/track";
+import { VatNote } from "@/components/pricing/VatNote";
 
 /** Body of a 402 `upgrade_required` answer (apps/payments/entitlements.py). */
 export interface UpgradeInfo {
@@ -17,6 +18,7 @@ export interface UpgradeInfo {
   used: number;
   upgrade_options: {
     plan: string;
+    audience?: "individual" | "employer";
     name_en: string;
     name_ar: string;
     value: number | boolean | string | null;
@@ -85,12 +87,15 @@ export function UpgradePrompt() {
                 </li>
               ))}
             </ul>
+            {info.upgrade_options.some((o) => o.prices.length > 0) && (
+              <div className="mt-2"><VatNote audience={info.upgrade_options[0].audience ?? "individual"} /></div>
+            )}
           </div>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => setInfo(null)}>{t("upgrade.close")}</Button>
           <Button asChild>
-            <Link to="/pricing" onClick={() => setInfo(null)}>{t("upgrade.viewPlans")}</Link>
+            <Link to="/pricing" onClick={() => { track("upgrade_clicked", { feature: info.feature }); setInfo(null); }}>{t("upgrade.viewPlans")}</Link>
           </Button>
         </DialogFooter>
       </DialogContent>

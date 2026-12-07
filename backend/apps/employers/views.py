@@ -44,6 +44,7 @@ from .serializers import (
     EmployerTeamInviteSerializer,
 )
 from .permissions import (
+    acting_employer_profile,
     IsEmployer,
     IsVerifiedEmployer,
     IsOwnerEmployer,
@@ -70,7 +71,7 @@ class EmployerRegistrationView(generics.CreateAPIView):
     POST /api/v1/employer/register/
     """
     serializer_class = EmployerRegistrationSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, FeatureEnabled("employer_branding")]
     
     def perform_create(self, serializer):
         from apps.jobs.models import Company
@@ -146,8 +147,8 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
         # (create/update/request_verification etc.), which do need a real
         # employer role/profile already in place.
         if self.action == "list":
-            return [IsAuthenticated()]
-        perms = [IsAuthenticated(), IsEmployer()]
+            return [IsAuthenticated(), FeatureEnabled("employer_branding")()]
+        perms = [IsAuthenticated(), IsEmployer(), FeatureEnabled("employer_branding")()]
         if self.action in _PROFILE_ACTION_LEVELS:
             perms.append(RequiresMinLevel(*_PROFILE_ACTION_LEVELS[self.action])())
         return perms
@@ -241,6 +242,8 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
         )
         
         # Get application stats
+        from datetime import timedelta
+
         application_stats = JobApplication.objects.filter(
             job__employer_posting__employer=employer
         ).aggregate(
@@ -249,6 +252,8 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
             viewed_applications=Count('id', filter=Q(status='viewed')),
             shortlisted=Count('id', filter=Q(status='shortlisted')),
             rejected=Count('id', filter=Q(status='rejected')),
+            # Additive (employer dashboard): applications received in the last 7 days.
+            new_last_7_days=Count('id', filter=Q(applied_at__gte=timezone.now() - timedelta(days=7))),
         )
         
         # Get total views and clicks
@@ -314,12 +319,17 @@ class EmployerProfileViewSet(viewsets.ModelViewSet):
         """
         from apps.core.models import CompanySubscription
 
-        company, _role = _resolve_company_and_role(request.user)
+        company, role = _resolve_company_and_role(request.user)
         if company is None:
             return Response(
                 {'error': 'No company is associated with your account.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        from apps.payments.billing_access import BILLING_ROLES
+
+        if role not in BILLING_ROLES:  # plan, usage and invoices are for the company's billing roles only
+            return Response({'error': 'Only a company owner or admin can see billing.'},
+                            status=status.HTTP_403_FORBIDDEN)
 
         sub = (CompanySubscription.objects
                .filter(company=company, status__in=('active', 'trial'))
@@ -465,8 +475,12 @@ def _resolve_company_and_role(user):
         return membership.company, membership.role
     profile = getattr(user, 'employer_profile', None)
     if profile is not None:
-        # A profile without a team row is treated as the company owner.
-        return profile.company, 'owner'
+        from .models import EmployerTeamMember
+
+        # A profile with no team row at all is the company owner. A user who has team rows but no active
+        # accepted one was removed or never accepted, and a leftover profile must not give them the owner role.
+        if not EmployerTeamMember.objects.filter(user=user).exists():
+            return profile.company, 'owner'
     return None, None
 
 
@@ -492,12 +506,12 @@ class JobPostingViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if getattr(self, 'action', None) in self._WRITE_ACTIONS:
-            return [IsAuthenticated(), IsVerifiedEmployer(), CanPostJobs()]
-        return [IsAuthenticated(), IsVerifiedEmployer()]
+            return [IsAuthenticated(), IsVerifiedEmployer(), CanPostJobs(), FeatureEnabled("job_posts_active")()]
+        return [IsAuthenticated(), IsVerifiedEmployer(), FeatureEnabled("job_posts_active")()]
 
     def get_queryset(self):
         return JobPosting.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         ).select_related('company', 'employer', 'employer__user')
     
     def get_serializer_class(self):
@@ -508,26 +522,26 @@ class JobPostingViewSet(viewsets.ModelViewSet):
         return JobPostingDetailSerializer
     
     def perform_create(self, serializer):
-        from .domain_verification import verify_job_posting_url
         from apps.core.permissions import check_entitlement
 
-        employer = self.request.user.employer_profile
-        active_count = self.get_queryset().filter(
-            status__in=["draft", "active", "pending_review"]
-        ).count()
-        check_entitlement(employer.company, "job_posting", active_count)
-        entitlements.check(employer.company, "job_posts_active", current=active_count)
+        employer = acting_employer_profile(self.request.user)
+        # Count, check and create under one lock, so parallel requests cannot all take the last unit.
+        with entitlements.hold(employer.company):
+            active_count = self.get_queryset().filter(
+                status__in=["draft", "active", "pending_review"]
+            ).count()
+            check_entitlement(employer.company, "job_posting", active_count)
+            entitlements.check(employer.company, "job_posts_active", current=active_count)
 
-        job_post = serializer.save(
-            employer=employer,
-            company=employer.company
-        )
+            job_post = serializer.save(
+                employer=employer,
+                company=employer.company
+            )
 
-        # Run domain verification
-        verification_result = verify_job_posting_url(job_post)
-
-        # Store verification result in job posting metadata (if you have JSONField)
-        # For now, it's just logged
+        # External apply URL: checked in the background. Until it passes the job has no external Apply button.
+        if job_post.apply_url:
+            from .tasks import queue_apply_url_check
+            queue_apply_url_check(job_post)
 
         # Emit EMPLOYER_JOB_POSTED event
         try:
@@ -540,7 +554,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                 data={
                     "job_title": job_post.title,
                     "company": job_post.company.name,
-                    "url_verified": verification_result['is_valid']
+                    "apply_method": "external" if job_post.apply_url else "quick"
                 },
                 request=None,
             )
@@ -553,7 +567,16 @@ class JobPostingViewSet(viewsets.ModelViewSet):
         if instance.status not in ['draft', 'rejected']:
             from rest_framework.exceptions import ValidationError
             raise ValidationError('Can only edit draft or rejected jobs.')
-        serializer.save()
+        old_url = instance.apply_url
+        post = serializer.save()
+        if post.apply_url != old_url:
+            # A new URL starts unverified, whatever the old one was, and is checked again in the background.
+            post.apply_url_verified = False
+            post.apply_url_checked_at = None
+            post.save(update_fields=['apply_url_verified', 'apply_url_checked_at'])
+            if post.apply_url:
+                from .tasks import queue_apply_url_check
+                queue_apply_url_check(post)
     
     @action(detail=True, methods=['post'])
     def publish(self, request, pk=None):
@@ -573,12 +596,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        if not job_post.apply_url:
-            return Response(
-                {'error': 'Apply URL is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
+        # An empty apply_url is a quick-apply posting: applications arrive on E-Career.
         job_post.status = 'pending_review'
         job_post.save()
 
@@ -704,11 +722,11 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if getattr(self, 'action', None) in self._WRITE_ACTIONS:
-            return [IsAuthenticated(), IsVerifiedEmployer(), CanViewApplicants()]
-        return [IsAuthenticated(), IsVerifiedEmployer()]
+            return [IsAuthenticated(), IsVerifiedEmployer(), CanViewApplicants(), FeatureEnabled("job_posts_active")()]
+        return [IsAuthenticated(), IsVerifiedEmployer(), FeatureEnabled("job_posts_active")()]
 
     def get_queryset(self):
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         queryset = JobApplication.objects.filter(
             job__employer_posting__employer=employer
         ).select_related('user', 'job')
@@ -827,7 +845,7 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([AllowAny, FeatureEnabled("employer_branding")])
 def company_search(request):
     """
     Search for companies.
@@ -868,7 +886,7 @@ class KnockoutQuestionViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         return KnockoutQuestion.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         )
     
     def get_serializer_class(self):
@@ -877,7 +895,7 @@ class KnockoutQuestionViewSet(viewsets.ModelViewSet):
         return KnockoutQuestionSerializer
     
     def perform_create(self, serializer):
-        serializer.save(employer=self.request.user.employer_profile)
+        serializer.save(employer=acting_employer_profile(self.request.user))
 
 
 class CandidateRankingViewSet(viewsets.ModelViewSet):
@@ -888,15 +906,15 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
     POST /api/v1/employer/rankings/rank/ - Rank candidates for a job
     PUT /api/v1/employer/rankings/{id}/ - Update ranking status
     """
-    permission_classes = [IsAuthenticated, IsVerifiedEmployer]
+    permission_classes = [IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("ai_ranking")]
     
     def get_queryset(self):
         return CandidateRanking.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         ).select_related('user', 'job')
     
     def get_serializer_class(self):
-        if self.action == 'update':
+        if self.action in ('update', 'partial_update'):
             return CandidateRankingUpdateSerializer
         return CandidateRankingSerializer
     
@@ -920,7 +938,7 @@ class CandidateRankingViewSet(viewsets.ModelViewSet):
         candidate_ids = serializer.validated_data.get('candidate_ids', [])
         rank_all = serializer.validated_data.get('rank_all', False)
         
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         
         # Get job
         from apps.jobs.models import Job
@@ -971,7 +989,7 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
     GET /api/v1/employer/talent-discoveries/ - List discoveries
     POST /api/v1/employer/talent-discoveries/ - Create discovery
     """
-    permission_classes = [IsAuthenticated, IsVerifiedEmployer]
+    permission_classes = [IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("candidate_search")]
     
     def get_queryset(self):
         from apps.career.models import CareerProfile
@@ -979,7 +997,7 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
             is_discoverable=True
         ).values_list('user_id', flat=True)
         return TalentDiscovery.objects.filter(
-            employer=self.request.user.employer_profile,
+            employer=acting_employer_profile(self.request.user),
             user_id__in=discoverable_user_ids
         ).select_related('user')
     
@@ -992,8 +1010,8 @@ class TalentDiscoveryViewSet(viewsets.ModelViewSet):
         from apps.career.models import CareerProfile
         from apps.core.permissions import check_entitlement
 
-        employer = self.request.user.employer_profile
-        month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        employer = acting_employer_profile(self.request.user)
+        month_start = entitlements.billing_month_start()  # the month turns at midnight in Cairo
         monthly_count = TalentDiscovery.objects.filter(
             employer=employer, created_at__gte=month_start
         ).count()
@@ -1018,7 +1036,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
     update: PUT /api/v1/employer/talent-pools/{id}/
     destroy: DELETE /api/v1/employer/talent-pools/{id}/
     """
-    permission_classes = [IsAuthenticated, IsVerifiedEmployer]
+    permission_classes = [IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("talent_pools")]
 
     def get_queryset(self):
         # NOTE: previously this annotated candidate_count=Count('candidates'),
@@ -1032,7 +1050,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
         # annotation; TalentPoolSerializer now reads candidate_count via the
         # model property instead (see serializers.py).
         return TalentPool.objects.filter(
-            employer=self.request.user.employer_profile
+            employer=acting_employer_profile(self.request.user)
         )
 
     def get_serializer_class(self):
@@ -1042,7 +1060,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         from apps.core.permissions import check_entitlement
-        employer = self.request.user.employer_profile
+        employer = acting_employer_profile(self.request.user)
         # Admin-configurable gate: plan.feature_flags["talent_pool"] == False blocks.
         # No subscription / flag unset => allowed (keeps platform usable).
         check_entitlement(employer.company, "feature", feature="talent_pool")
@@ -1134,7 +1152,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
             return Response({'rankings': [], 'candidates_ranked': 0})
 
         from apps.employers.ranking_service import ranking_service
-        employer = request.user.employer_profile
+        employer = acting_employer_profile(request.user)
         rankings = ranking_service.rank_candidates(
             job_id=int(job_id),
             candidate_ids=candidate_ids,
@@ -1149,7 +1167,7 @@ class TalentPoolViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, IsVerifiedEmployer])
+@permission_classes([IsAuthenticated, IsVerifiedEmployer, FeatureEnabled("ai_ranking")])
 def ats_gap_analysis(request, posting_id):
     """
     Analyze a job posting for ATS quality gaps.
@@ -1161,7 +1179,7 @@ def ats_gap_analysis(request, posting_id):
     posting = get_object_or_404(
         JobPosting,
         id=posting_id,
-        employer=request.user.employer_profile
+        employer=acting_employer_profile(request.user)
     )
     analysis = ats_gap_analyzer.analyze(posting)
     return Response({'success': True, 'data': analysis})
@@ -1177,8 +1195,8 @@ class EmployerTeamViewSet(viewsets.ViewSet):
         # (their only membership is pending, so IsEmployer would wrongly block
         # them). The action itself verifies a real pending invite exists.
         if getattr(self, 'action', None) == 'accept':
-            return [IsAuthenticated()]
-        return [IsAuthenticated(), IsEmployer()]
+            return [IsAuthenticated(), FeatureEnabled("seats")()]
+        return [IsAuthenticated(), IsEmployer(), FeatureEnabled("seats")()]
 
     def _get_company(self, user):
         if hasattr(user, 'employer_profile'):
@@ -1236,40 +1254,42 @@ class EmployerTeamViewSet(viewsets.ViewSet):
         # Seat entitlement: an active member (accepted or pending) consumes a
         # seat. Enforce the plan's seat_limit server-side (raises PermissionDenied
         # -> 403) before creating another one. No active plan => unlimited.
-        from apps.core.permissions import check_entitlement
-        active_seats = EmployerTeamMember.objects.filter(
-            company=company, is_active=True,
-        ).count()
-        check_entitlement(company, "seats", current_count=active_seats)
-        entitlements.check(company, "seats", current=active_seats)
+        # Count, check and create under one lock, so parallel invites cannot all take the last seat.
+        with entitlements.hold(company):
+            from apps.core.permissions import check_entitlement
+            active_seats = EmployerTeamMember.objects.filter(
+                company=company, is_active=True,
+            ).count()
+            check_entitlement(company, "seats", current_count=active_seats)
+            entitlements.check(company, "seats", current=active_seats)
 
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-        email = serializer.validated_data['email']
-        role = serializer.validated_data['role']
-        target_user = User.objects.filter(email=email).first()
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            email = serializer.validated_data['email']
+            role = serializer.validated_data['role']
+            target_user = User.objects.filter(email=email).first()
 
-        # Already a member (registered) or already an outstanding email invite?
-        if target_user:
-            existing = EmployerTeamMember.objects.filter(user=target_user, company=company).first()
-        else:
-            existing = EmployerTeamMember.objects.filter(
-                invite_email__iexact=email, company=company, user__isnull=True
-            ).first()
-        if existing:
-            return Response({
-                'success': False,
-                'error': 'This person is already invited or on the team.',
-                'data': EmployerTeamMemberSerializer(existing).data,
-            }, status=status.HTTP_409_CONFLICT)
+            # Already a member (registered) or already an outstanding email invite?
+            if target_user:
+                existing = EmployerTeamMember.objects.filter(user=target_user, company=company).first()
+            else:
+                existing = EmployerTeamMember.objects.filter(
+                    invite_email__iexact=email, company=company, user__isnull=True
+                ).first()
+            if existing:
+                return Response({
+                    'success': False,
+                    'error': 'This person is already invited or on the team.',
+                    'data': EmployerTeamMemberSerializer(existing).data,
+                }, status=status.HTTP_409_CONFLICT)
 
-        member = EmployerTeamMember.objects.create(
-            user=target_user,                       # None => pending email invite
-            invite_email='' if target_user else email,
-            company=company,
-            role=role,
-            invited_by=request.user,
-        )
+            member = EmployerTeamMember.objects.create(
+                user=target_user,                       # None => pending email invite
+                invite_email='' if target_user else email,
+                company=company,
+                role=role,
+                invited_by=request.user,
+            )
         emit(
             event_type=EMPLOYER_TEAM_INVITED,
             category='employer',
@@ -1339,7 +1359,7 @@ class EmployerTeamViewSet(viewsets.ViewSet):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("employer_branding")])
 def create_company(request):
     """Create a NEW company and make the caller its owner (Sections 15-16).
 
@@ -1409,7 +1429,7 @@ def create_company(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, IsEmployer])
+@permission_classes([IsAuthenticated, IsEmployer, FeatureEnabled("job_posts_active")])
 def insider_connections(request, company_id):
     """GET /api/v1/employer/connections/{company_id}/ — find people at a company.
     Employer-gated: this is a hiring/sourcing capability, not a job-seeker one."""
@@ -1437,7 +1457,7 @@ def insider_connections(request, company_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("assisted_apply")])
+@permission_classes([IsAuthenticated, FeatureEnabled("assisted_apply"), RequiresFeature("assisted_apply", cost=1)])
 def quick_apply_prepare(request, job_id):
     """
     Prepare application data from the user's CareerProfile for review.

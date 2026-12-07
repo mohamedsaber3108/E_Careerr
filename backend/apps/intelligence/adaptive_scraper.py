@@ -1,21 +1,19 @@
 """
 Adaptive Scraping Service using Scrapling.
 
-Enhances the existing ATS scraper infrastructure with:
-- Adaptive selectors (survive page redesigns)
-- Anti-detection (TLS fingerprinting, Cloudflare bypass)
-- Multi-session routing (HTTP for simple, browser for JS-heavy)
-- AutoThrottle (per-domain adaptive rate limiting)
-- robots.txt compliance
+Enhances the existing ATS scraper infrastructure with adaptive selectors (they survive page redesigns).
+Scrapling is used only to PARSE a page. Every network request goes through `apps.core.safe_fetch`:
+the connection is pinned to a validated address, every redirect hop is re-validated, and the request carries
+the honest E-CareerBot User-Agent. robots.txt is checked and the host is spaced by the politeness layer first.
+There is no browser mode and no bot-detection bypass here; JS-heavy pages are the job of the isolated runners.
 
-Does NOT replace existing ATS scrapers — supplements them
-for unknown/custom career pages.
+Does NOT replace existing ATS scrapers: supplements them for unknown/custom career pages.
 """
 from __future__ import annotations
 
 import structlog
 from dataclasses import dataclass
-from typing import Any
+from urllib.parse import urljoin
 
 logger = structlog.get_logger()
 
@@ -54,7 +52,7 @@ class ScrapedJob:
 
 
 class AdaptiveScraperService:
-    """Adaptive scraping for career pages using Scrapling."""
+    """Adaptive scraping for career pages: safe_fetch to download, Scrapling (when installed) to parse."""
 
     def __init__(self):
         self._scrapling_available = None
@@ -63,72 +61,57 @@ class AdaptiveScraperService:
     def is_available(self) -> bool:
         if self._scrapling_available is None:
             try:
-                import scrapling
+                import scrapling  # noqa: F401
                 self._scrapling_available = True
             except ImportError:
                 self._scrapling_available = False
                 logger.warning("scrapling_not_installed")
         return self._scrapling_available
 
-    def scrape_career_page(
-        self,
-        url: str,
-        company_name: str = "",
-        use_browser: bool = False,
-    ) -> list[ScrapedJob]:
-        """Scrape a career page for job listings.
-
-        Args:
-            url: The career page URL
-            company_name: Company name for context
-            use_browser: Force browser mode for JS-heavy pages
-        """
-        if not self.is_available:
-            return self._fallback_scrape(url, company_name)
-
+    def scrape_career_page(self, url: str, company_name: str = "") -> list[ScrapedJob]:
+        """Scrape a career page for job listings."""
         try:
-            if use_browser:
-                return self._scrape_with_browser(url, company_name)
-            else:
-                return self._scrape_with_http(url, company_name)
+            html, page_url = self._download(url)
         except Exception as e:
             logger.error("adaptive_scrape_failed", url=url, error=str(e))
-            if not use_browser:
-                logger.info("retrying_with_browser", url=url)
-                try:
-                    return self._scrape_with_browser(url, company_name)
-                except Exception:
-                    pass
             return []
-
-    def _scrape_with_http(self, url: str, company_name: str) -> list[ScrapedJob]:
-        """Fast HTTP-based scraping for static pages."""
-        from scrapling import Fetcher
-
-        fetcher = Fetcher(auto_match=True)
-        response = fetcher.get(url)
-
-        if response.status != 200:
-            logger.warning("scrape_non_200", url=url, status=response.status)
+        if not html:
             return []
+        if self.is_available:
+            try:
+                return self._extract_jobs(self._parse(html, page_url), page_url, company_name, "scrapling_http")
+            except Exception as e:
+                logger.error("adaptive_parse_failed", url=url, error=str(e))
+        return self._fallback_parse(html, page_url, company_name)
 
-        return self._extract_jobs(response, url, company_name, "scrapling_http")
+    @staticmethod
+    def _download(url: str) -> tuple[str, str]:
+        """The only network call in this module. robots.txt and per-host spacing first, then safe_fetch
+        (validated pinned address, every redirect hop re-validated, honest User-Agent)."""
+        from apps.core.safe_fetch import safe_fetch
+        from apps.scraper import politeness
+        from apps.scraper.compliance import fetch_allowed
 
-    def _scrape_with_browser(self, url: str, company_name: str) -> list[ScrapedJob]:
-        """Browser-based scraping for JS-heavy pages."""
-        from scrapling import StealthyFetcher
+        if not fetch_allowed(url):
+            raise ValueError("robots.txt does not allow this url")
+        politeness.wait_for_url_host(url)
+        result = safe_fetch(url, method="GET", timeout=30, allow_http=True, read_body=True)
+        if result.status_code != 200:
+            logger.warning("scrape_non_200", url=url, status=result.status_code)
+            return "", url
+        return result.content.decode("utf-8", errors="replace"), result.final_url or url
 
-        fetcher = StealthyFetcher(auto_match=True)
-        response = fetcher.get(url, network_idle=True)
-
-        if response.status != 200:
-            logger.warning("scrape_non_200", url=url, status=response.status)
-            return []
-
-        return self._extract_jobs(response, url, company_name, "scrapling_browser")
+    @staticmethod
+    def _parse(html: str, url: str):
+        """A Scrapling document built from HTML we already hold. Makes no request."""
+        try:
+            from scrapling import Selector
+        except ImportError:  # Scrapling before 0.3 called it Adaptor
+            from scrapling import Adaptor as Selector
+        return Selector(html, url=url)
 
     def _extract_jobs(self, response, url: str, company_name: str, method: str) -> list[ScrapedJob]:
-        """Extract job listings from a scraped page."""
+        """Extract job listings from a parsed page."""
         jobs = []
 
         job_elements = (
@@ -160,7 +143,6 @@ class AdaptiveScraperService:
                 if link_elem:
                     href = link_elem.attrib.get("href", "")
                     if href.startswith("/"):
-                        from urllib.parse import urljoin
                         apply_url = urljoin(url, href)
                     elif href.startswith("http"):
                         apply_url = href
@@ -185,18 +167,13 @@ class AdaptiveScraperService:
         logger.info("jobs_extracted", url=url, count=len(jobs), method=method)
         return jobs
 
-    def _fallback_scrape(self, url: str, company_name: str) -> list[ScrapedJob]:
-        """Fallback when Scrapling is not available — use safe_fetch + BeautifulSoup."""
+    @staticmethod
+    def _fallback_parse(html: str, url: str, company_name: str) -> list[ScrapedJob]:
+        """BeautifulSoup parse of already-downloaded HTML, used when Scrapling is not installed."""
         try:
             from bs4 import BeautifulSoup
-            from apps.core.safe_fetch import safe_fetch, SSRFBlockedError
 
-            result = safe_fetch(url, method="GET", timeout=30, allow_http=True, read_body=True)
-            if result.status_code == 0 or result.status_code >= 400:
-                logger.warning("fallback_scrape_failed", url=url, status=result.status_code)
-                return []
-
-            soup = BeautifulSoup(result.content.decode("utf-8", errors="replace"), "html.parser")
+            soup = BeautifulSoup(html, "html.parser")
             jobs = []
 
             for link in soup.find_all("a", href=True):
@@ -204,7 +181,6 @@ class AdaptiveScraperService:
                 text = link.get_text(strip=True)
                 if any(kw in href.lower() for kw in ["/jobs/", "/careers/", "/positions/", "/openings/"]):
                     if text and len(text) > 5 and len(text) < 200:
-                        from urllib.parse import urljoin
                         jobs.append(ScrapedJob(
                             title=text,
                             company=company_name,

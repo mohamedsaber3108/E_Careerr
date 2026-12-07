@@ -8,6 +8,8 @@ GET    admin/knowledge/<id>/                  one document with its versions
 PATCH  admin/knowledge/<id>/                  {title?, content?, language?, source_*?, as_of?, is_active?, reason}
 POST   admin/knowledge/<id>/restore/          {version, reason}   (makes a NEW version with the old text)
 PATCH  admin/knowledge/collections/<kind>/    {is_active, reason}
+POST   admin/knowledge/build/                 {kinds?: [...], reason}  build collections from platform data
+                                              (brain/kb_builder.py; needs the `rashid_kb_builder` switch)
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.views import APIView
 
 from apps.core import rbac
+from apps.core.flags import FeatureEnabled
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _fail, _ok
 from apps.rashid.brain import knowledge
 from apps.rashid.models import KnowledgeCollection, KnowledgeDocument, KnowledgeDocumentVersion
@@ -57,6 +60,7 @@ def _doc_row(d: KnowledgeDocument, with_text: bool = False) -> dict:
         "source_label": d.source_label, "source_url": d.source_url,
         "as_of": d.as_of.isoformat() if d.as_of else None, "version": d.version, "is_active": d.is_active,
         "passages": d.chunks.count(), "updated_at": d.updated_at.isoformat(),
+        "source_key": d.source_key, "built": bool(d.source_key), "retired": d.source_hash == "retired",
     }
     if with_text:
         row["content"] = d.content
@@ -228,3 +232,36 @@ class KnowledgeCollectionView(APIView):
         except _AuditWriteFailed:
             return _audit_down()
         return _ok({"kind": col.kind, "is_active": col.is_active})
+
+
+class KnowledgeBuildView(APIView):
+    """Build collections from platform data. Idempotent; never touches hand-written documents."""
+
+    permission_classes = [*_Perm.kb, FeatureEnabled("rashid_kb_builder", default=False)]  # kb_builder.FLAG_KEY
+
+    def post(self, request):
+        from apps.rashid.brain import kb_builder
+
+        body = _body(request)
+        if (e := _need_reason(body)):
+            return e
+        kinds = body.get("kinds") or None
+        if kinds is not None and (not isinstance(kinds, list) or any(k not in kb_builder.KINDS for k in kinds)):
+            return _fail("kinds must be a list of: " + ", ".join(kb_builder.KINDS), "bad_kinds", 400, "kinds")
+        full = body.get("full") is True
+        try:
+            with transaction.atomic():
+                if full:  # every record: too slow for a web request, so a background task does it
+                    result = {"queued": kinds or list(kb_builder.KINDS)}
+                else:  # a sample, so the request stays short
+                    result = kb_builder.build(kinds, user=request.user, limit=kb_builder.SAMPLE_LIMIT)
+                _audited(request=request, action="rashid.kb.build", target="kb:" + ",".join(result),
+                         result="allowed", status_code=200, reason=str(body["reason"])[:500], before={},
+                         after=result)
+        except _AuditWriteFailed:
+            return _audit_down()
+        if full:  # after the audit row is saved
+            from apps.rashid.tasks import build_knowledge_base
+
+            build_knowledge_base.delay(kinds, str(body["reason"])[:500])
+        return _ok({"result": result})

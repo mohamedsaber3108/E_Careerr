@@ -11,6 +11,7 @@ import {
   Bell, BarChart3, Search, ArrowUp, ArrowDown, Minus,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { formatNumber } from "@/lib/format";
 
 interface MarketRate {
   id: number;
@@ -144,15 +145,15 @@ function BenchmarkCard({ isAr }: { isAr: boolean }) {
           >
             <div className="text-center p-4 rounded-lg bg-muted/50">
               <p className="text-sm text-muted-foreground mb-1">{isAr ? 'الشريحة 25' : '25th Percentile'}</p>
-              <p className="text-xl font-bold">${Number(result.market_25th).toLocaleString()}</p>
+              <p className="text-xl font-bold">${formatNumber(Number(result.market_25th), isAr)}</p>
             </div>
             <div className="text-center p-4 rounded-lg bg-primary/10 border border-primary/20">
               <p className="text-sm text-muted-foreground mb-1">{isAr ? 'متوسط السوق' : 'Market Median'}</p>
-              <p className="text-2xl font-bold text-primary">${Number(result.market_median).toLocaleString()}</p>
+              <p className="text-2xl font-bold text-primary">${formatNumber(Number(result.market_median), isAr)}</p>
             </div>
             <div className="text-center p-4 rounded-lg bg-muted/50">
               <p className="text-sm text-muted-foreground mb-1">{isAr ? 'الشريحة 75' : '75th Percentile'}</p>
-              <p className="text-xl font-bold">${Number(result.market_75th).toLocaleString()}</p>
+              <p className="text-xl font-bold">${formatNumber(Number(result.market_75th), isAr)}</p>
             </div>
             <div className="text-center p-4 rounded-lg bg-muted/50">
               {(() => {
@@ -226,19 +227,19 @@ function MarketRatesSection({ isAr }: { isAr: boolean }) {
                 <div className="grid grid-cols-4 gap-2 text-center text-sm">
                   <div>
                     <p className="text-muted-foreground text-xs">P25</p>
-                    <p className="font-medium">${Number(rate.percentile_25).toLocaleString()}</p>
+                    <p className="font-medium">${formatNumber(Number(rate.percentile_25), isAr)}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">P50</p>
-                    <p className="font-semibold text-primary">${Number(rate.percentile_50).toLocaleString()}</p>
+                    <p className="font-semibold text-primary">${formatNumber(Number(rate.percentile_50), isAr)}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">P75</p>
-                    <p className="font-medium">${Number(rate.percentile_75).toLocaleString()}</p>
+                    <p className="font-medium">${formatNumber(Number(rate.percentile_75), isAr)}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">P90</p>
-                    <p className="font-medium">${Number(rate.percentile_90).toLocaleString()}</p>
+                    <p className="font-medium">${formatNumber(Number(rate.percentile_90), isAr)}</p>
                   </div>
                 </div>
               </div>
@@ -363,6 +364,7 @@ export default function SalaryInsightsPage() {
                               size="sm"
                               onClick={() => markRead.mutate(alert.id)}
                               className="shrink-0"
+                              aria-label={isAr ? "تعليم كمقروء" : "Mark as read"}
                             >
                               <CheckCircle2 className="h-4 w-4" />
                             </Button>

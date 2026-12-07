@@ -133,7 +133,7 @@ If `usam` fails to start, run `journalctl -u usam -n 50 --no-pager`. A message a
 2. Test one login with a code, and one step-up action.
 3. Reference: `audit/MFA_DEPLOY_NOTES.md` (in PR 79).
 
-Break-glass if all staff are locked out: set `ADMIN_MFA_REQUIRED=false` in the env, restart `usam`, enrol, then set it back. Or reset one account: `python manage.py reset_staff_mfa <email>`.
+Break-glass if all staff are locked out: set `ADMIN_MFA_REQUIRED=false` in the env, restart `usam`, enrol, then set it back. Or reset one account: `python manage.py reset_staff_mfa --email <address> --reason "<why>"`.
 
 ## 5. Smoke checks
 

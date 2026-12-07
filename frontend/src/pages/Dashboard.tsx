@@ -12,15 +12,16 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Briefcase, FileText, Sparkles, Target, ArrowRight, ArrowLeft,
-  ClipboardList, TrendingUp, Loader2, AlertCircle, CheckCircle2, Clock,
+  ClipboardList, TrendingUp, Loader2, AlertCircle, CheckCircle2,
 } from "lucide-react";
 import { AppShell } from "@/components/shells/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { MOTION } from "@/lib/motion-tokens";
+import { DailyPicks } from "@/components/dashboard/DailyPicks";
+import { ApplicationsSummaryCard, ProfileStrengthCard, StartHereCard, hasNoCv } from "@/components/dashboard/CandidateCards";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/services/client";
@@ -128,6 +129,11 @@ export default function Dashboard() {
             accent="text-success"
           />
         </div>
+
+        {/* A brand-new user starts with the CV; picks follow once the server has something to match. */}
+        {hasNoCv(completion) && <StartHereCard isAr={isAr} />}
+
+        <DailyPicks isAr={isAr} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: recommendations */}
@@ -262,51 +268,21 @@ export default function Dashboard() {
             transition={{ ...MOTION.presets.fadeUp.transition, delay: 0.08 }}
             className="space-y-6"
           >
-            <div className="surface-card p-5">
-              <h2 className="text-heading-3 flex items-center gap-2 mb-4">
-                <Target className="h-5 w-5 text-primary" />
-                {isAr ? "اكتمال الملف" : "Profile strength"}
-              </h2>
-              {completionQuery.isLoading ? (
-                <div className="flex items-center justify-center py-6" role="status">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-end justify-between mb-2">
-                    <span className="font-mono-data text-display-serif text-primary leading-none">
-                      {completionPct}%
-                    </span>
-                    {completion?.is_complete && (
-                      <span className="pill-tag pill-tag-signal">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {isAr ? "مكتمل" : "Complete"}
-                      </span>
-                    )}
-                  </div>
-                  <Progress value={completionPct} className="h-2 mb-4" />
-                  {completion?.sections && (
-                    <ul className="space-y-2">
-                      {Object.entries(completion.sections)
-                        .filter(([, s]) => !s.complete)
-                        .slice(0, 4)
-                        .map(([key, s]) => (
-                          <li key={key} className="flex items-center gap-2 text-caption text-muted-foreground">
-                            <Clock className="h-3.5 w-3.5 text-warning-foreground shrink-0" />
-                            {s.label}
-                          </li>
-                        ))}
-                    </ul>
-                  )}
-                  <Button asChild variant="outline" size="sm" className="w-full mt-4 gap-1">
-                    <Link to="/app/profile">
-                      {isAr ? "تحسين الملف" : "Improve profile"}
-                      <Arrow className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </>
-              )}
-            </div>
+            <ProfileStrengthCard
+              isAr={isAr}
+              completion={completion}
+              loading={completionQuery.isLoading}
+              error={completionQuery.isError}
+              onRetry={() => void completionQuery.refetch()}
+            />
+
+            <ApplicationsSummaryCard
+              isAr={isAr}
+              apps={apps}
+              loading={appsQuery.isLoading}
+              error={appsQuery.isError}
+              onRetry={() => void appsQuery.refetch()}
+            />
 
             {/* Quick actions */}
             <div className="surface-card p-5">
@@ -325,7 +301,7 @@ export default function Dashboard() {
                   >
                     <span className="flex items-center gap-3 text-body">
                       <span className="icon-tile p-2">
-                        <a.icon className="h-4 w-4 text-primary" />
+                        <a.icon className="h-4 w-4 text-primary" aria-hidden="true" />
                       </span>
                       {isAr ? a.ar : a.en}
                     </span>

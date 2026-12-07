@@ -320,6 +320,8 @@ class TestStaleStatusCannotExcludeValidJobs(TestCase):
         .visible() instead of status='active'."""
         from apps.jobs.sitemaps import JobSitemap
         job = self._make_stale_rejected_but_healthy("direct_verified", "sitemap")
+        # The sitemap lists only jobs with a verified employer apply link.
+        Job.objects.filter(pk=job.pk).update(apply_url_verified=True, direct_apply_url="https://acme.example/careers/sitemap")
         items = JobSitemap().items()
         self.assertIn(job.pk, items.values_list("pk", flat=True))
 

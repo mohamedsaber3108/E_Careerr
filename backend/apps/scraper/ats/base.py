@@ -1,6 +1,12 @@
 """Base class for all ATS scrapers."""
+import functools
+import re
 from typing import List, Dict, Optional
 from abc import ABC, abstractmethod
+
+# A tenant slug goes into a URL host or path. Anything that could change the host (slash, @, #, ?, space,
+# backslash) is refused, so a Source row can never point a connector at another server.
+_SLUG_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,100}$")
 
 
 class BaseATSScraper(ABC):
@@ -9,8 +15,24 @@ class BaseATSScraper(ABC):
     Each ATS scraper must implement fetch_jobs().
     """
     
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        inner = cls.__dict__.get("fetch_jobs")
+        if inner is None or getattr(inner, "_slug_guarded", False):
+            return
+
+        @functools.wraps(inner)
+        def guarded(self, *a, **kw):
+            if not getattr(self, "slug_valid", True):
+                return []  # a slug that could change the target host never reaches the network
+            return inner(self, *a, **kw)
+
+        guarded._slug_guarded = True
+        cls.fetch_jobs = guarded
+
     def __init__(self, company_slug: str):
         self.company_slug = company_slug
+        self.slug_valid = bool(_SLUG_OK.match(company_slug or ""))
     
     @abstractmethod
     def fetch_jobs(self) -> List[Dict]:

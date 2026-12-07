@@ -5,7 +5,10 @@ Semantic search, similar jobs, and hybrid search endpoints.
 """
 
 import logging
+from apps.core.pagination import clamp_float, clamp_int
+from apps.jobs.visibility import visible_ids
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -27,7 +30,7 @@ class SemanticSearchView(APIView):
     Powered by Cohere Embed v3 + pgvector.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     @extend_schema(
         parameters=[
@@ -51,10 +54,9 @@ class SemanticSearchView(APIView):
         - location, experience_level, employment_type, salary_min: Filters
         """
         query = request.query_params.get("q", "")
-        limit = int(request.query_params.get("limit", 20))
+        limit = clamp_int(request.query_params.get("limit"), 20, 1, 100)
         threshold = request.query_params.get("threshold")
-        if threshold:
-            threshold = float(threshold)
+        threshold = clamp_float(threshold, None)
 
         if not query:
             return Response({
@@ -75,7 +77,7 @@ class SemanticSearchView(APIView):
         # Salary filter
         salary_min = request.query_params.get("salary_min")
         if salary_min:
-            filters["salary_min"] = {"gte": int(salary_min)}
+            filters["salary_min"] = {"gte": clamp_int(salary_min, 0, 0, 10_000_000)}
 
         # Trust score filter (mandatory)
         filters["trust_score"] = {"gte": 0.0}  # Set to 0.0 to include all jobs
@@ -93,8 +95,11 @@ class SemanticSearchView(APIView):
             )
 
             # Convert to response format
+            shown = visible_ids(r.payload.get("job_id") for r in results.results)
+            kept = [r for r in results.results if str(r.payload.get("job_id")) in shown]
+            hidden = len(results.results) - len(kept)
             jobs = []
-            for result in results.results:
+            for result in kept:
                 jobs.append({
                     "id": result.payload.get("job_id"),
                     "title": result.payload.get("title"),
@@ -111,7 +116,7 @@ class SemanticSearchView(APIView):
                 "success": True,
                 "data": {
                     "jobs": jobs,
-                    "total": results.total,
+                    "total": max(len(jobs), results.total - hidden),
                     "query_time_ms": results.query_time_ms,
                     "search_type": "semantic",
                 },
@@ -137,7 +142,7 @@ class SimilarJobsView(APIView):
     Find jobs similar to a specific job using vector similarity.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     @extend_schema(
         parameters=[
@@ -156,10 +161,9 @@ class SimilarJobsView(APIView):
         - limit: Max results (default: 10)
         - threshold: Minimum similarity score
         """
-        limit = int(request.query_params.get("limit", 10))
+        limit = clamp_int(request.query_params.get("limit"), 10, 1, 100)
         threshold = request.query_params.get("threshold")
-        if threshold:
-            threshold = float(threshold)
+        threshold = clamp_float(threshold, None)
 
         try:
             vector_service = get_vector_service()
@@ -176,8 +180,11 @@ class SimilarJobsView(APIView):
             )
 
             # Convert to response format
+            shown = visible_ids(r.payload.get("job_id") for r in results.results)
+            kept = [r for r in results.results if str(r.payload.get("job_id")) in shown]
+            hidden = len(results.results) - len(kept)
             jobs = []
-            for result in results.results:
+            for result in kept:
                 jobs.append({
                     "id": result.payload.get("job_id"),
                     "title": result.payload.get("title"),
@@ -191,7 +198,7 @@ class SimilarJobsView(APIView):
                 "success": True,
                 "data": {
                     "similar_jobs": jobs,
-                    "total": results.total,
+                    "total": max(len(jobs), results.total - hidden),
                     "query_time_ms": results.query_time_ms,
                 },
                 "message": "",
@@ -217,7 +224,7 @@ class HybridSearchView(APIView):
     Uses Reciprocal Rank Fusion (RRF) to merge results.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     @extend_schema(
         parameters=[
@@ -243,9 +250,9 @@ class HybridSearchView(APIView):
         - Standard filters: location, experience_level, etc.
         """
         query = request.query_params.get("q", "")
-        limit = int(request.query_params.get("limit", 20))
-        keyword_weight = float(request.query_params.get("keyword_weight", 0.5))
-        semantic_weight = float(request.query_params.get("semantic_weight", 0.5))
+        limit = clamp_int(request.query_params.get("limit"), 20, 1, 100)
+        keyword_weight = clamp_float(request.query_params.get("keyword_weight"), 0.5)
+        semantic_weight = clamp_float(request.query_params.get("semantic_weight"), 0.5)
 
         if not query:
             return Response({
@@ -279,6 +286,10 @@ class HybridSearchView(APIView):
                 limit=limit,
                 filters=vector_filters,
             )
+
+            # Hidden, expired or rejected jobs never reach the fusion (the vector store has no such filter).
+            shown = visible_ids(r.payload.get("job_id") for r in semantic_results.results)
+            semantic_results.results = [r for r in semantic_results.results if str(r.payload.get("job_id")) in shown]
 
             # 3. Reciprocal Rank Fusion (RRF)
             rrf_scores = {}
@@ -351,7 +362,7 @@ class VectorHealthView(APIView):
     Check health of vector search components.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny, FeatureEnabled("semantic_search")]
 
     def get(self, request, *args, **kwargs):
         """Check health of vector and embedding services."""

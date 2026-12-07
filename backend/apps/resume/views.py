@@ -10,6 +10,7 @@ from rest_framework import status, serializers as drf_serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
+from apps.accounts.permissions import IsJobSeekerOrAdmin
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -57,7 +58,7 @@ def get_resume_templates(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def resumes_list_create(request):
     """
     GET: Get resumes for the authenticated user.
@@ -83,7 +84,7 @@ def resumes_list_create(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def get_resume(request, resume_id):
     """
     Get a specific resume by ID.
@@ -110,6 +111,14 @@ def get_resume(request, resume_id):
 
 
 def _create_resume(request):
+    """Create a resume, within the plan's cap on stored CVs (`cv_profiles`): count, check and create under one lock."""
+    from apps.payments import entitlements as ent
+
+    with ent.standing_cap(request.user, "cv_profiles", lambda: Resume.objects.filter(user=request.user).count()):
+        return _create_resume_row(request)
+
+
+def _create_resume_row(request):
     """
     Create a new resume for the authenticated user.
     """
@@ -147,6 +156,9 @@ def _create_resume(request):
             'success': True,
             'data': ResumeSerializer(resume).data,
         }, status=status.HTTP_201_CREATED)
+    except drf_serializers.ValidationError as e:
+        return Response({'success': False, 'error': 'Invalid input.', 'errors': e.detail},
+                        status=status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         logger.error("create_resume_failed: %s", e)
         return Response({
@@ -156,7 +168,7 @@ def _create_resume(request):
 
 
 @api_view(['PUT'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def update_resume(request, resume_id):
     """
     Update a resume.
@@ -204,6 +216,9 @@ def update_resume(request, resume_id):
             'success': False,
             'error': 'Resume not found',
         }, status=status.HTTP_404_NOT_FOUND)
+    except drf_serializers.ValidationError as e:
+        return Response({'success': False, 'error': 'Invalid input.', 'errors': e.detail},
+                        status=status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         logger.error("update_resume_failed: %s", e)
         return Response({
@@ -213,7 +228,7 @@ def update_resume(request, resume_id):
 
 
 @api_view(['DELETE'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def delete_resume(request, resume_id):
     """
     Delete a resume.
@@ -239,7 +254,7 @@ def delete_resume(request, resume_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def export_resume(request):
     """
     Export a resume to a specific format. Returns the file directly.
@@ -304,7 +319,7 @@ def export_resume(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def profile_sections_list_create(request):
     """
     GET: Get profile sections for the authenticated user.
@@ -356,7 +371,7 @@ def _create_profile_section(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder")])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
 def skill_verifications_list_create(request):
     """
     GET: Get skill verifications for the authenticated user.
@@ -412,7 +427,7 @@ def _create_skill_verification(request):
 class ResumeViewSet(APIView):
     """Viewset for Resume model."""
     
-    permission_classes = [IsAuthenticated, FeatureEnabled("resume_builder")]
+    permission_classes = [IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin]
     
     def get(self, request):
         """Get user resumes."""

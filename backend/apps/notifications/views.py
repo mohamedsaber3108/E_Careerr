@@ -8,8 +8,10 @@ import logging
 from django.db import models
 from django.utils import timezone
 from rest_framework import status
+from apps.core.flags import FeatureEnabled
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -31,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 @api_view(['GET', 'PUT'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def notification_preferences(request):
     """
     Get or update notification preferences for the authenticated user.
@@ -59,7 +61,7 @@ def notification_preferences(request):
                 'data': NotificationPreferenceSerializer(preference).data,
             })
     except Exception as e:
-        logger.error("notification_preferences_failed", error=str(e))
+        logger.error("notification_preferences_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -67,7 +69,7 @@ def notification_preferences(request):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def user_notifications(request):
     """
     Get or create notifications for the authenticated user.
@@ -107,7 +109,7 @@ def user_notifications(request):
                 'data': UserNotificationSerializer(notification).data,
             }, status=status.HTTP_201_CREATED)
     except Exception as e:
-        logger.error("user_notifications_failed", error=str(e))
+        logger.error("user_notifications_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -115,14 +117,14 @@ def user_notifications(request):
 
 
 @api_view(['GET', 'PUT', 'DELETE'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def user_notification_detail(request, notification_id):
     """
     Get, update, or delete a specific notification.
     """
     try:
         notification = UserNotification.objects.get(
-            id=notification_id,
+            uuid=notification_id,
             user=request.user
         )
         
@@ -158,7 +160,7 @@ def user_notification_detail(request, notification_id):
             'error': 'Notification not found',
         }, status=status.HTTP_404_NOT_FOUND)
     except Exception as e:
-        logger.error("user_notification_detail_failed", error=str(e))
+        logger.error("user_notification_detail_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -166,7 +168,7 @@ def user_notification_detail(request, notification_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def bulk_update_notifications(request):
     """
     Bulk update notification status.
@@ -190,16 +192,18 @@ def bulk_update_notifications(request):
             'success': True,
             'message': f'Updated {updated} notifications',
         })
+    except ValidationError:
+        raise  # bad input is a 400 with the field errors, not a 500
     except Exception as e:
-        logger.error("bulk_update_notifications_failed", error=str(e))
+        logger.exception("bulk_update_notifications_failed")
         return Response({
             'success': False,
-            'error': str(e),
+            'error': 'Could not update the notifications. Try again.',
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def mark_all_as_read(request):
     """
     Mark all notifications as read.
@@ -218,7 +222,7 @@ def mark_all_as_read(request):
             'message': f'Marked {updated} notifications as read',
         })
     except Exception as e:
-        logger.error("mark_all_as_read_failed", error=str(e))
+        logger.error("mark_all_as_read_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -226,7 +230,7 @@ def mark_all_as_read(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def get_notification_summary(request):
     """
     Get notification summary with counts.
@@ -255,7 +259,7 @@ def get_notification_summary(request):
             },
         })
     except Exception as e:
-        logger.error("get_notification_summary_failed", error=str(e))
+        logger.error("get_notification_summary_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -263,7 +267,7 @@ def get_notification_summary(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def get_notification_batches(request):
     """
     Get notification batches for the authenticated user.
@@ -275,7 +279,7 @@ def get_notification_batches(request):
             'data': NotificationBatchSerializer(batches, many=True).data,
         })
     except Exception as e:
-        logger.error("get_notification_batches_failed", error=str(e))
+        logger.error("get_notification_batches_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -283,6 +287,7 @@ def get_notification_batches(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def get_digest_settings(request):
     """
     Get digest settings (public endpoint for demo).
@@ -298,7 +303,7 @@ def get_digest_settings(request):
 
 
 @api_view(['PUT'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, FeatureEnabled("notification_center")])
 def update_digest_settings(request):
     """
     Update digest settings for the authenticated user.
@@ -325,7 +330,7 @@ def update_digest_settings(request):
             'data': NotificationPreferenceSerializer(preference).data,
         })
     except Exception as e:
-        logger.error("update_digest_settings_failed", error=str(e))
+        logger.error("update_digest_settings_failed: %s", e)
         return Response({
             'success': False,
             'error': str(e),
@@ -348,7 +353,7 @@ class NotificationPreferenceViewSet(APIView):
                 'data': NotificationPreferenceSerializer(preference).data,
             })
         except Exception as e:
-            logger.error("get_preferences_failed", error=str(e))
+            logger.error("get_preferences_failed: %s", e)
             return Response({
                 'success': False,
                 'error': str(e),
@@ -371,7 +376,7 @@ class NotificationPreferenceViewSet(APIView):
                 'data': NotificationPreferenceSerializer(preference).data,
             })
         except Exception as e:
-            logger.error("update_preferences_failed", error=str(e))
+            logger.error("update_preferences_failed: %s", e)
             return Response({
                 'success': False,
                 'error': str(e),
@@ -394,7 +399,7 @@ class UserNotificationViewSet(APIView):
                 'data': UserNotificationSerializer(notifications, many=True).data,
             })
         except Exception as e:
-            logger.error("get_notifications_failed", error=str(e))
+            logger.error("get_notifications_failed: %s", e)
             return Response({
                 'success': False,
                 'error': str(e),

@@ -150,3 +150,89 @@ def send_renewal_reminders(now=None) -> int:
                 context={"days_before": day, "plan": sub.plan.slug})
             sent += 1
     return sent
+
+
+# ── Renewal grace and downgrade ──────────────────────────────────────────────
+
+GRACE_FLAG = "billing_renewal_grace"
+DEFAULT_GRACE_DAYS = 3
+
+
+def grace_days() -> int:
+    """Admin-editable PricingSetting `billing_grace` {"days": n}; default 3."""
+    row = PricingSetting.objects.filter(key="billing_grace").first()
+    try:
+        days = int((row.value_json or {}).get("days")) if row else DEFAULT_GRACE_DAYS
+    except (TypeError, ValueError):
+        days = DEFAULT_GRACE_DAYS
+    return days if days >= 0 else DEFAULT_GRACE_DAYS
+
+
+def _enter_grace(sub: Subscription, days: int) -> None:
+    """Period ended without a paid renewal: keep access for `days` more through a PLAN grant (the entitlement
+    engine already honours it), mark the subscription past due, and tell the owner once."""
+    from .models import Grant
+    from .services import GRACE_GRANT_REASON
+
+    until = sub.current_period_end + timedelta(days=days)
+    sub.status = Subscription.Status.PAST_DUE
+    sub.save(update_fields=["status", "updated_at"])
+    if days > 0:
+        # A grace grant left from an earlier period must not be reused with its old end date.
+        Grant.objects.filter(target_type=sub.subject_type, target_id=sub.subject_id, reason=GRACE_GRANT_REASON,
+                             revoked_at__isnull=True).exclude(expires_at=until).update(revoked_at=timezone.now())
+        Grant.objects.get_or_create(
+            target_type=sub.subject_type, target_id=sub.subject_id, kind=Grant.Kind.PLAN, plan=sub.plan,
+            reason=GRACE_GRANT_REASON, revoked_at=None, defaults={"expires_at": until})
+    marker = f"{sub.pk}:grace:{sub.current_period_end.isoformat()}"  # one notice per period, not per subscription
+    if FinancialAuditLog.objects.filter(action="renewal.grace_notice", entity_ref=marker).exists():
+        return
+    from apps.emails.service import EmailService
+
+    text = (f"We could not renew your {sub.plan.name_en} plan. Your access continues until {until:%Y-%m-%d}. "
+            "Update your payment from the billing page to keep it.")
+    for email in _recipients(sub):
+        try:
+            EmailService().send_email(to_email=email, subject="Your plan could not be renewed",
+                                      html_content=f"<p>{text}</p>", text_content=text,
+                                      template_type="renewal_grace", tracking_enabled=False)
+        except Exception:  # noqa: BLE001
+            log.exception("grace notice failed for subscription %s", sub.pk)
+    FinancialAuditLog.objects.create(action="renewal.grace_notice", entity_type="Subscription", entity_ref=marker,
+                                     context={"grace_until": until.isoformat(), "plan": sub.plan.slug})
+
+
+def _expire(sub: Subscription) -> None:
+    from .models import Grant
+    from .services import GRACE_GRANT_REASON
+
+    sub.status = Subscription.Status.EXPIRED
+    sub.save(update_fields=["status", "updated_at"])
+    Grant.objects.filter(target_type=sub.subject_type, target_id=sub.subject_id, reason=GRACE_GRANT_REASON,
+                         revoked_at__isnull=True).update(revoked_at=timezone.now())
+    FinancialAuditLog.objects.create(action="subscription.downgraded", entity_type="Subscription",
+                                     entity_ref=str(sub.pk), context={"plan": sub.plan.slug})
+
+
+def process_grace(now=None) -> dict | None:
+    """Daily. Ended and not renewed: active -> past due with grace; past due and grace over -> expired (the
+    subject falls back to the free plan); cancel-at-period-end -> expired at the period end. None when off."""
+    if not _on(GRACE_FLAG):
+        return None
+    now = now or timezone.now()
+    days = grace_days()
+    out = {"grace_started": 0, "expired": 0}
+    ended = Subscription.objects.filter(current_period_end__isnull=False, current_period_end__lte=now,
+                                        status__in=[Subscription.Status.TRIAL, Subscription.Status.ACTIVE,
+                                                    Subscription.Status.PAST_DUE]
+                                        ).select_related("plan")
+    for sub in ended:
+        # A trial that ended is over: nothing was paid, so there is no grace period for it.
+        if sub.status == Subscription.Status.TRIAL or sub.cancel_at_period_end \
+                or sub.current_period_end + timedelta(days=days) <= now:
+            _expire(sub)
+            out["expired"] += 1
+        elif sub.status == Subscription.Status.ACTIVE:
+            _enter_grace(sub, days)
+            out["grace_started"] += 1
+    return out

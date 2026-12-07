@@ -15,7 +15,7 @@ from apps.accounts.cookie_auth import (
     attach_cookies, clear_auth_cookies, cookie_mode, csrf_token_for, enforce_csrf, token_payload,
 )
 from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from drf_spectacular.utils import extend_schema, OpenApiResponse
@@ -34,15 +34,32 @@ from apps.events.types import (
     USER_REGISTERED, USER_LOGGED_IN, USER_LOGGED_OUT, USER_PROFILE_UPDATED
 )
 
+from apps.accounts.session_revocation import revoke_refresh_tokens  # noqa: E402
+from apps.core.throttles import FailClosedAnonRateThrottle  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 
-class AuthRateThrottle(AnonRateThrottle):
+class AuthRateThrottle(FailClosedAnonRateThrottle):
+    """Limit on the sign-in, sign-up and password endpoints, per client address.
+
+    Fails closed: 429 with Retry-After when the cache is unreachable (apps/core/throttles.py).
+    Unlike AnonRateThrottle this also counts requests that carry a valid Authorization header. Otherwise anyone with
+    one free account could attach its token and try passwords on other accounts without limit."""
+
     scope = "auth"
 
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
-def get_tokens_for_user(user, mfa=False):
+
+def get_tokens_for_user(user, mfa=False, sess_start=None):
+    """New token pair. `sess_start` carries the sign-in time of a session that continues (MFA enrolment on a live
+    token), so the absolute session limit is not reset; without it the sign-in time is now."""
     refresh = RefreshToken.for_user(user)
+    from apps.accounts import admin_session
+
+    admin_session.stamp(refresh, sess_start)  # P01: the sign-in time, kept through every refresh
     if mfa:
         # Spec 01 task 2.1: set only after a TOTP or recovery code passed.
         refresh["mfa"] = True
@@ -160,6 +177,14 @@ class LoginView(APIView):
             sync_anonymous_cookie_consent_to_user(
                 user=user, session_key=request.session.session_key,
             )
+        except Exception:
+            pass
+
+        # First sign-in of this account (must run before the sign-in event below is stored)
+        try:
+            from apps.analytics import product_events
+
+            product_events.first_login(user, request)
         except Exception:
             pass
 
@@ -302,6 +327,13 @@ class TokenRefreshView(APIView):
             old.set_jti()
             old.set_exp()
             old.set_iat()
+            # Register the rotated token so revoke_refresh_tokens (password reset/change) can blacklist it.
+            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+            from rest_framework_simplejwt.utils import datetime_from_epoch
+            OutstandingToken.objects.create(
+                user=user, jti=old["jti"], token=str(old), created_at=old.current_time,
+                expires_at=datetime_from_epoch(old["exp"]),
+            )
             tokens = {"access": str(old.access_token), "refresh": str(old)}
         except TokenError:
             response = Response(
@@ -380,6 +412,7 @@ class PasswordResetConfirmView(APIView):
     """POST /api/v1/auth/password/reset/confirm/ — Confirm password reset with token."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRateThrottle]
 
     @extend_schema(
         request=PasswordResetConfirmSerializer,
@@ -403,6 +436,7 @@ class PasswordResetConfirmView(APIView):
             )
         user.set_password(serializer.validated_data["new_password"])
         user.save()
+        revoke_refresh_tokens(user)  # whoever held a session before the reset is signed out
         return Response(
             {"success": True, "data": None, "message": "Password reset successfully.", "errors": None}
         )
@@ -484,12 +518,22 @@ class ChangePasswordView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @staticmethod
+    def _current_refresh(request):
+        """The caller's own refresh token: the body field, or in cookie mode the refresh cookie."""
+        refresh = request.data.get("refresh")
+        if not refresh and cookie_mode():
+            refresh = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+        return refresh
+
     @extend_schema(request=ChangePasswordSerializer, summary="Change password")
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save()
+        # Other sessions end. Send the current refresh token as "refresh" to keep this one.
+        revoke_refresh_tokens(request.user, keep_refresh=self._current_refresh(request))
         return Response(
             {"success": True, "data": None, "message": "Password changed successfully.", "errors": None}
         )
@@ -500,6 +544,7 @@ class EmailVerifyView(APIView):
     """GET /api/v1/auth/verify-email/<key>/ — Confirm email via allauth key."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRateThrottle]
 
     @extend_schema(summary="Verify email address")
     def get(self, request, key):
@@ -749,6 +794,14 @@ class ExtensionProfileView(APIView):
                 'portfolio_url': cp.portfolio_url or '',
                 'location': (cp.location or '') if hasattr(cp, 'location') else '',
             })
+            # Same sources as quick-apply: phone from the parsed CV, LinkedIn from the user's LinkedIn data.
+            # Left out when empty, so the extension never fills a value the user does not have.
+            phone = (cp.cv_parsed_data or {}).get('phone', '') if isinstance(cp.cv_parsed_data, dict) else ''
+            linkedin = (cp.linkedin_data or {}).get('url', '') if isinstance(cp.linkedin_data, dict) else ''
+            if phone:
+                profile_data['phone'] = str(phone)
+            if linkedin:
+                profile_data['linkedin_url'] = str(linkedin)
         except Exception:
             pass
         return Response({'success': True, 'data': profile_data, 'message': '', 'errors': None})
