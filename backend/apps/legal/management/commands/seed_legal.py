@@ -156,9 +156,10 @@ Workday and iCIMS. What it does with data, as built:
   empty. It never submits a form, clicks for you, answers questions, uploads files, or touches login,
   password, captcha or consent boxes.
 - **What it sends**: only to jobs.usamif.com, over HTTPS: its access key, a one-time connect code when you
-  press Connect, and the host name of the employer site (for example boards.greenhouse.io) when the
-  "application submitted" page appears. E-Career matches that to the job you pressed Apply on, so the
-  application shows as confirmed in your tracker. No form content, files, page text or browsing history is sent.
+  press Connect, and the host name and path of the employer site's confirmation page (for example boards.greenhouse.io and
+  /acme/jobs/1/confirmation, never the query string or fragment) when the "application submitted" page appears.
+  E-Career matches both to the job you pressed Apply on, so the application shows as confirmed in your tracker.
+  No form content, files, page text or browsing history is sent.
 - **What it stores on your device**: the access key, in the extension's local storage only. It is removed
   when you disconnect, revoke access or uninstall. E-Career keeps only a hash of the key.
 - **Sharing**: no data is sold, shared with third parties, used for advertising, or used to judge
@@ -756,7 +757,8 @@ GitHub أو أدوات أخرى نحتفظ ببيانات الربط، ورمو�
   نموذجاً ولا تضغط نيابةً عنك ولا تجيب عن الأسئلة ولا ترفع ملفات ولا تلمس حقول تسجيل الدخول أو كلمة
   المرور أو الكابتشا أو الموافقات.
 - **ما ترسله**: إلى jobs.usamif.com فقط وعبر HTTPS: مفتاح الوصول الخاص بها، ورمز اتصال لمرة واحدة عند
-  الضغط على «اتصال»، واسم موقع صاحب العمل (مثل boards.greenhouse.io) عند ظهور صفحة «تم إرسال الطلب».
+  الضغط على «اتصال»، واسم موقع صاحب العمل ومسار صفحة التأكيد (مثل boards.greenhouse.io و /acme/jobs/1/confirmation، دون
+  معاملات الاستعلام أو الجزء بعد #) عند ظهور صفحة «تم إرسال الطلب».
   تطابق E-Career ذلك مع الوظيفة التي ضغطت عليها «قدّم»، فيظهر الطلب مؤكداً في متابعة طلباتك. لا يُرسل
   محتوى النماذج ولا الملفات ولا نص الصفحات ولا سجل التصفح.
 - **ما تخزّنه على جهازك**: مفتاح الوصول فقط، في التخزين المحلي للإضافة. يُحذف عند قطع الاتصال أو

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('payments', '0008_catalogue_completion'),
+        ('payments', '0012_owner_approval_2026_12_07'),
     ]
 
     operations = [

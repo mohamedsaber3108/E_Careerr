@@ -102,7 +102,8 @@ def test_arabic_does_not_claim_stripe_or_a_running_cleanup():
     "## Browser extension (E-Career Autofill)",
     "never submits a form",                      # never submits, clicks, answers, uploads
     "only to jobs.usamif.com",                   # the only server it talks to
-    "host name of the employer site",            # what the apply confirmation carries
+    "host name and path of the employer site's confirmation page",  # what the apply confirmation carries
+    "never the query string or fragment",        # nothing else of the address is sent
     "It never reads what you type",
     "access key, in the extension's local storage only",
     "hash of the key",
@@ -119,7 +120,7 @@ def test_privacy_page_names_the_nine_supported_systems():
 
 
 @pytest.mark.parametrize("marker", ["إضافة المتصفح (E-Career Autofill)", "jobs.usamif.com", "boards.greenhouse.io", "لا ترسل نموذجاً",
-                                    "لا تُباع أي بيانات", "قطع الاتصال", "iCIMS"])
+                                    "لا تُباع أي بيانات", "قطع الاتصال", "iCIMS", "ومسار صفحة التأكيد"])
 def test_arabic_privacy_page_has_the_extension_section(marker):
     assert marker in norm(sl.AR_TRANSLATIONS["privacy"]), marker
 

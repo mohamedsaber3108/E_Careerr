@@ -50,7 +50,7 @@ CODE_DEFAULTS_0019 = {
     "admin_ui_preferences": False, "daily_picks": False, "issue_center": False, "job_quality_sweep": False,
     "bulk_job_moderation": True, "companies_directory": True, "cover_letters": True, "resume_builder": True,
     "ats_score": True, "career_goals": True,
-    "security_console": False, "scraper_discovery": False, "recommendation_dismiss": True,
+    "security_console": False, "voice_realtime": False, "scraper_tier4_ai": False, "scraper_tier5_agentic": False, "scraper_discovery": False, "recommendation_dismiss": True,
 }
 
 
