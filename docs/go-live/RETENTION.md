@@ -24,6 +24,7 @@ A user under an active legal hold is never touched by the sweep or by erasure.
 | Data export request rows | 90 days after the request (default; `RETENTION_EXPORT_DAYS`) | `retention.purge_exports`, behind `data_retention` | enforced when switch ON |
 | Apply clicks (`jobs.ApplyClick`) | 365 days (default; `RETENTION_APPLY_CLICK_DAYS`) | `retention.purge_apply_clicks`, behind `data_retention` | enforced when switch ON |
 | Analytics event log (`events.EventLog`) | 365 days (default; `RETENTION_EVENT_LOG_DAYS`) | `retention.purge_event_log`, behind `data_retention` | enforced when switch ON |
+| Contact form messages (name, email, message; staff notification with `entity_ref contact:<sender hash>`) | 365 days (`CONTACT_RETENTION_DAYS`, default 365; Lead ruling) | `retention.purge_contact_messages`, behind `data_retention` | enforced when switch ON |
 | Account after a deletion request | 30-day grace period, then erased | `execute_due_account_deletions` (beat) then `process_account_deletion` | enforced |
 | All personal data of an erased account | removed at erasure, see the next section | `gdpr_data.erase_user_data` | enforced |
 | Interview transcripts, CV documents (policy rows) | per `RetentionPolicy` row, only when confirmed | `legal.retention_service` (dry-run unless executed) | needs owner/counsel: periods are not set |
@@ -57,6 +58,7 @@ password unusable, account inactive and marked deleted.
 | Company claims | anonymise: document file and evidence removed |
 | Extension tokens, staff MFA, e-mail addresses and social accounts (allauth), GitHub connection (tokens), portfolio analyses | delete |
 | Staff notes about the user, win-back targets, marketing preferences, referral code, student verification | delete |
+| Contact form messages sent from the account's email address | delete, by sender hash (`sha256` of the lower-cased address, first 16 hex characters). A message sent from a different address, or from an address the user later changed away from, is not found by this match. The copy mailed to the support mailbox is outside the platform: remove it on request (operations step) |
 | Consent records, policy acceptances, cookie consents, privacy requests | anonymise: IP address, user agent, session key and free text removed |
 | Orders, promotion and coupon redemptions | keep (finance); they point at the anonymised user |
 | Subscriptions | anonymise: notes removed |
@@ -71,13 +73,14 @@ A test fails when a new model with a link to the user is added without being pla
 
 ## What the data export contains
 
-The same registry, same categories, only rows linked to the requester, plus an `account` block. Secrets (token hashes,
+The same registry, same categories, only rows linked to the requester, plus an `account` block and the contact form messages sent from the account's email address. Secrets (token hashes,
 MFA secrets, GitHub tokens) and other people's identities are never exported. Exports are removed after 30 days and when
 the account is erased.
 
 ## Open items for the owner and counsel
 
-1. Confirm or change the default periods (exports 90 days, apply clicks 365, event log 365), then switch `data_retention` on.
+1. Confirm or change the default periods (exports 90 days, apply clicks 365, event log 365, contact messages 365), then switch `data_retention` on.
 2. Statutory period for orders, invoices and the audit log, and a purge rule after it.
 3. Whether notifications, the email log and AI usage logs get an age limit.
 4. Re-run erasure after any database restore (the task is idempotent).
+5. Support mailbox: the contact form mails every message to the support address; that mailbox is outside the platform and needs its own retention and a removal step for erasure requests.

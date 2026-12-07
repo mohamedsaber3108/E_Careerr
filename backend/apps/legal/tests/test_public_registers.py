@@ -25,7 +25,7 @@ def test_processor_register_public_endpoint_is_unauthenticated_and_lists_seeded_
     assert resp.status_code == 200
     names = {row["name"] for row in resp.json()["data"]}
     assert "Amazon Web Services (AWS)" in names
-    assert "Stripe, Inc." in names
+    assert "Mastercard Payment Gateway (MPGS) with Alex Bank" in names
 
 
 def test_processor_register_public_endpoint_excludes_internal_fields():

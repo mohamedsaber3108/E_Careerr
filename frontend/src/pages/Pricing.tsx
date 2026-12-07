@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTheme } from "@/hooks/use-theme";
 import { usePageMeta } from "@/hooks/use-seo";
 import { getCatalogueData } from "@/services/catalogue";
+import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import { CataloguePlanCard } from "@/components/pricing/CataloguePlanCard";
 import { TrialStartCard } from "@/components/pricing/TrialStartCard";
 import { VatLine } from "@/components/pricing/VatNote";
@@ -27,6 +28,7 @@ export default function Pricing() {
   const { t } = useTranslation();
   const { lang } = useTheme();
   usePageMeta(t("pricingCatalogue.pageTitle"), t("pricingCatalogue.pageSubtitle"));
+  usePublicPageSeo("/pricing");
 
   // First stage of the payment funnel; track() sends nothing unless analytics cookies are allowed.
   useEffect(() => {

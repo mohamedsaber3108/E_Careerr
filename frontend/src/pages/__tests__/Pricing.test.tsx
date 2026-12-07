@@ -71,11 +71,11 @@ describe("Pricing (C-50)", () => {
 
   it("contact form opens on the quote topic", () => {
     renderAt("/contact?topic=quote");
-    expect((screen.getByLabelText("Topic") as HTMLSelectElement).value).toBe("Request a quote");
+    expect((screen.getByLabelText("Topic") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Request a quote");
   });
 
   it("contact form default topic stays General inquiry", () => {
     renderAt("/contact");
-    expect((screen.getByLabelText("Topic") as HTMLSelectElement).value).toBe("General inquiry");
+    expect((screen.getByLabelText("Topic") as HTMLSelectElement).selectedOptions[0].textContent).toBe("General inquiry");
   });
 });

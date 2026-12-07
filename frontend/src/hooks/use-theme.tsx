@@ -44,6 +44,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const [lang, setLang] = useState<Lang>(() => {
     if (typeof window === "undefined") return "en";
+    // ?lang=ar or ?lang=en (the hreflang alternates) wins over the saved choice.
+    const asked = new URLSearchParams(window.location.search).get("lang");
+    if (asked === "ar" || asked === "en") return asked;
     return (localStorage.getItem(LANG_KEY) as Lang) || "en";
   });
 

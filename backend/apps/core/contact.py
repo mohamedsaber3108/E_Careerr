@@ -62,6 +62,25 @@ class ContactSerializer(serializers.Serializer):
         return _CONTROL.sub("", value)
 
 
+def sender_hash(email: str) -> str:
+    """Pseudonymous key of a sender: the first 16 hex characters of sha256 of the lower-cased e-mail address.
+
+    Stored in the staff notification's `entity_ref` (``contact:<hash>``) and in the audit row target, so the
+    messages of one address can be found for export and erasure without a new table.
+    """
+    return hashlib.sha256((email or "").strip().lower().encode()).hexdigest()[:16]
+
+
+CONTACT_REF_PREFIX = "contact:"
+
+
+def contact_messages_for(email: str):
+    """Staff notifications that hold contact messages sent from this e-mail address."""
+    from apps.core.models import AdminNotification
+
+    return AdminNotification.objects.filter(entity_ref=f"{CONTACT_REF_PREFIX}{sender_hash(email)}")
+
+
 def support_recipient() -> str:
     return getattr(settings, "CONTACT_RECIPIENT_EMAIL", "") or "support@usamif.com"
 
@@ -82,7 +101,7 @@ class ContactView(APIView):
             return Response({"success": True, "data": {"received": True}, "message": "Message received.", "errors": None})
 
         topic_label = TOPICS[d["topic"]]
-        sender_hash = hashlib.sha256(d["email"].lower().encode()).hexdigest()[:16]
+        key = sender_hash(d["email"])
         body = f"Topic: {topic_label}\nName: {d['name']}\nEmail: {d['email']}\nLanguage: {d.get('locale', 'en')}\n\n{d['message']}\n"
 
         mailed = False
@@ -97,10 +116,10 @@ class ContactView(APIView):
 
         notified = raise_notification(
             category="users", severity="info", title=f"Contact form: {topic_label}"[:200],
-            dedupe_key=f"contact:{sender_hash}:{int(time.time() * 1000)}", body=body, entity_ref=f"contact:{sender_hash}",
+            dedupe_key=f"contact:{key}:{int(time.time() * 1000)}", body=body, entity_ref=f"{CONTACT_REF_PREFIX}{key}",
         ) is not None
 
-        audit.record(request=request, action="contact.message", target=f"contact:{sender_hash}",
+        audit.record(request=request, action="contact.message", target=f"{CONTACT_REF_PREFIX}{key}",
                      result="allowed" if (mailed or notified) else "error",
                      after={"topic": d["topic"], "mailed": mailed, "notified": notified, "locale": d.get("locale", "en")})
 

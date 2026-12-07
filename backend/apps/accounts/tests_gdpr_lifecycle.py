@@ -47,6 +47,19 @@ def _file(name, tag):
     return ContentFile(f"CV of {tag}".encode(), name=name)
 
 
+def _contact_message(email, text):
+    """A message sent through the public contact form from this address (no user link, only the sender hash)."""
+    from apps.core.contact import CONTACT_REF_PREFIX, sender_hash
+    from apps.core.models import AdminNotification
+
+    key = sender_hash(email)
+    return AdminNotification.objects.create(
+        category="users", severity="info", title="Contact form: General inquiry",
+        body=f"Topic: General inquiry\nName: X\nEmail: {email}\n\n{text}\n",
+        dedupe_key=f"contact:{key}:{text[:12]}", entity_ref=f"{CONTACT_REF_PREFIX}{key}", last_seen=timezone.now(),
+    )
+
+
 def seed(user, tag):
     """Personal data in every place the user's own data lives. `tag` is a unique marker string."""
     from apps.career.models import CareerProfile, CoverLetter, CareerGoal
@@ -84,6 +97,7 @@ def seed(user, tag):
     ApplyClick.objects.create(user=user, job=job)
     EmailLog.objects.create(user=user, recipient=user.email, subject=f"Subject {tag}")
     Resume.objects.create(user=user, title=f"Resume {tag}", personal_info={"name": tag}, summary=f"summary {tag}")
+    _contact_message(user.email, f"please call me, {tag}")
     pkg, _ = Package.objects.get_or_create(slug="gdpr-pkg", defaults=dict(name="P", price_amount=100, currency="EGP",
                                                                          audience="individual"))
     services.create_order(user=user, package=pkg)
@@ -244,7 +258,8 @@ def _export(user):
 def test_export_has_every_registry_category_and_only_the_requesters_data(pair):
     victim, bystander = pair
     _, data = _export(victim)
-    assert set(data["categories"]) == {c.key for c in gdpr_data.CATEGORIES}
+    assert set(data["categories"]) == {c.key for c in gdpr_data.CATEGORIES} | {"contact_messages"}
+    assert len(data["categories"]["contact_messages"]) == 1 and "ZQVICTIM41" in data["categories"]["contact_messages"][0]["text"]
     assert data["account"]["email"] == "victim-zq41@example.test"
     text = json.dumps(data)
     assert "ZQVICTIM41" in text
@@ -290,3 +305,40 @@ def test_registry_models_and_fk_fields_exist():
         assert set(cat.fk) <= names, cat.key
         assert set(cat.blank) <= names, cat.key
         assert cat.action in (gdpr_data.DELETE, gdpr_data.ANONYMISE, gdpr_data.KEEP)
+
+
+# ------------------------------------------------------------------ contact messages follow the account e-mail
+
+
+def test_erasure_removes_the_contact_messages_sent_from_the_account_email(pair):
+    from apps.core.models import AdminNotification
+
+    victim, bystander = pair
+    _contact_message(victim.email, "second message ZQVICTIM41")
+    _contact_message("someone-else@example.test", "unrelated ZQOTHER")
+    assert AdminNotification.objects.filter(entity_ref__startswith="contact:").count() == 4
+
+    _delete_through_endpoint(victim)
+
+    left = list(AdminNotification.objects.filter(entity_ref__startswith="contact:").values_list("body", flat=True))
+    assert not any("ZQVICTIM41" in b or "victim-zq41" in b for b in left)
+    assert any("ZQBYSTANDER42" in b for b in left) and any("ZQOTHER" in b for b in left)
+    assert len(left) == 2
+
+
+def test_erasure_by_email_works_through_the_privacy_request_path_too(pair):
+    from apps.core.models import AdminNotification
+
+    victim, _ = pair
+    gdpr_data.erase_user_data(victim)  # what both the deletion task and the privacy request flow call
+    assert not AdminNotification.objects.filter(body__contains="ZQVICTIM41").exists()
+
+
+def test_erasing_twice_after_the_email_was_anonymised_does_not_touch_other_messages(pair):
+    from apps.core.models import AdminNotification
+
+    victim, bystander = pair
+    gdpr_data.erase_user_data(victim)
+    before = AdminNotification.objects.filter(entity_ref__startswith="contact:").count()
+    gdpr_data.erase_user_data(victim)
+    assert AdminNotification.objects.filter(entity_ref__startswith="contact:").count() == before

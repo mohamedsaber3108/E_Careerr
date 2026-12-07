@@ -161,7 +161,7 @@ export function AuthNavbar() {
                   />
                 </form>
               )}
-              <nav className="flex items-center gap-0.5">
+              <nav className="flex items-center gap-0.5" aria-label={isAr ? "التنقل الرئيسي" : "Main"}>
                 {primaryNav.map((item) => {
                   const active = item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to);
                   return (
@@ -316,7 +316,7 @@ export function AuthNavbar() {
                 </div>
               )}
 
-              <nav className="flex flex-col gap-1">
+              <nav className="flex flex-col gap-1" aria-label={isAr ? "قائمة الجوال" : "Mobile menu"}>
                 {!isAuthenticated ? (
                   <>
                     {MOBILE_PUBLIC_GROUPS.map((group) => (
