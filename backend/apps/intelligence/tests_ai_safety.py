@@ -97,7 +97,10 @@ def test_job_descriptions_and_pages_are_data_in_summary_tailor_interviews_and_ex
 
     page = SimpleNamespace(status_code=200, content=f"<html><body>{INJECTION}</body></html>".encode())
     service = SimpleNamespace(generate=lambda req: sent.append(req.prompt) or LLMResponse(content="{}", model="m"))
+    # The robots gate has its own module-level safe_fetch binding and a shared robots cache, so patching
+    # apps.core.safe_fetch alone only reaches it when compliance is first imported inside the patch (test order).
     with patch("apps.core.safe_fetch.safe_fetch", return_value=page), \
+            patch("apps.scraper.compliance.fetch_allowed", return_value=True), \
             patch("apps.intelligence.service.get_ai_service", return_value=service):
         crawl4ai_extractor.Crawl4AIExtractor().extract_job_details("https://jobs.example/1")
     _assert_wrapped(sent[-1], "web_page")

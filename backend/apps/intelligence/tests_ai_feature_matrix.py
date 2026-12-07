@@ -69,7 +69,8 @@ def test_crawl4ai_extraction_always_goes_through_the_gateway():
     page = SimpleNamespace(status_code=200, content=b"<html><body>Acme careers</body></html>")
     with patch.object(mod.Crawl4AIExtractor, "is_available", new=True), \
             patch("apps.intelligence.service.get_ai_service", return_value=service), \
-            patch("apps.core.safe_fetch.safe_fetch", return_value=page):
+            patch("apps.core.safe_fetch.safe_fetch", return_value=page), \
+            patch("apps.scraper.compliance.fetch_allowed", return_value=True):  # robots gate: own fetch binding and cache
         result = ext.extract_company_profile("https://acme.example/about")
     assert result.success and result.extraction_method == "fallback_ai" and result.data == {"name": "Acme"}
     req = service.generate.call_args.args[0]
