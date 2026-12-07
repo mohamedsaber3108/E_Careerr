@@ -470,8 +470,12 @@ def _resolve_company_and_role(user):
         return membership.company, membership.role
     profile = getattr(user, 'employer_profile', None)
     if profile is not None:
-        # A profile without a team row is treated as the company owner.
-        return profile.company, 'owner'
+        from .models import EmployerTeamMember
+
+        # A profile with no team row at all is the company owner. A user who has team rows but no active
+        # accepted one was removed or never accepted, and a leftover profile must not give them the owner role.
+        if not EmployerTeamMember.objects.filter(user=user).exists():
+            return profile.company, 'owner'
     return None, None
 
 
