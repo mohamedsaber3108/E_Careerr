@@ -161,3 +161,18 @@ def test_no_route_can_change_or_remove_audit_rows():
         for m in ("post", "put", "patch", "delete"):
             r = getattr(c, m)(url, data="{}", content_type="application/json")
             assert r.status_code in (404, 405), (m, url, r.status_code)
+
+
+@pytest.mark.django_db
+def test_the_denied_marker_is_set_only_after_the_row_was_written():
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from apps.core import audit
+
+    req = SimpleNamespace(user=None, method="POST", path="/api/v1/admin-api/x/", META={})
+    with mock.patch.object(AuditEvent.objects, "create", side_effect=RuntimeError("db down")):
+        assert audit.record(request=req, action="x.deny", result="denied") is None
+    assert not getattr(req, "_audit_denied_written", False)  # the middleware will still write the denied row
+    assert audit.record(request=req, action="x.deny", result="denied") is not None
+    assert req._audit_denied_written is True
