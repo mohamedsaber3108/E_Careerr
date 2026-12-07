@@ -12,6 +12,8 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 MPGS_NAMES = ("MPGS_MERCHANT_ID", "MPGS_API_PASSWORD", "MPGS_BASE_URL", "MPGS_WEBHOOK_SECRET")
+MPGS_NOTIFICATION_URL = "https://jobs.usamif.com/api/v1/payments/webhooks/mpgs/"
+MPGS_WEBHOOK_NAMES = ("MPGS_WEBHOOK_SECRET", "MPGS_WEBHOOK_SECRET_HEADER", "MPGS_WEBHOOK_ID_HEADER")
 SELLER_NAMES = ("BILLING_SELLER_NAME", "BILLING_SELLER_TAX_ID")
 MOCK_NAMES = ("ALEXBANK_ALLOW_MOCK", "PAYMENTS_USE_MOCK")
 
@@ -38,6 +40,8 @@ def checks() -> list[tuple[str, bool, str]]:
     out.append(("gateway base URL is https", base.startswith("https://"), "MPGS_BASE_URL or ALEXBANK_BASE_URL"))
     out.append(("webhook secret", bool(get_secret("ALEXBANK_WEBHOOK_SECRET")) or _env_or_setting("MPGS_WEBHOOK_SECRET"),
                 "ALEXBANK_WEBHOOK_SECRET or MPGS_WEBHOOK_SECRET"))
+    out.append(("MPGS notification URL registered in the bank portal (JSON/REST, Notification Secret)", True,
+                f"register {MPGS_NOTIFICATION_URL}; env {', '.join(MPGS_WEBHOOK_NAMES)}"))
     seller = [n for n in SELLER_NAMES if not _env_or_setting(n)]
     out.append(("seller details on invoices", not seller, "missing: " + (", ".join(seller) or "none")))
     out.append(("VAT setting", PricingSetting.objects.filter(key="vat").exists(), "PricingSetting vat"))

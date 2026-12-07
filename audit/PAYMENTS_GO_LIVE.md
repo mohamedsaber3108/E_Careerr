@@ -56,9 +56,14 @@ Network and URLs to give the bank:
 
 Already built: session creation (`POST /api/v1/payments/mpgs/session/`) and the server-side confirm by Retrieve
 Order (`mpgs_confirm.confirm_order`, with VAT line, add-on grant, receipt and funnel events).
-Still to build once sandbox credentials exist (engineering, not an owner item): the return-page endpoint that calls
-`confirm_order`, and the MPGS notification receiver that checks `MPGS_WEBHOOK_SECRET` in the
-`MPGS_WEBHOOK_SECRET_HEADER` header. Neither can be tested without a sandbox merchant.
+Also built: the MPGS notification receiver `POST /api/v1/payments/webhooks/mpgs/` (`apps/payments/mpgs_webhook.py`).
+It compares the `MPGS_WEBHOOK_SECRET_HEADER` header with `MPGS_WEBHOOK_SECRET` in constant time (401 plus a
+`webhook.rejected` audit row on mismatch), dedupes by the `MPGS_WEBHOOK_ID_HEADER` header (table
+`payments_webhook_event`, provider `mpgs`), reads only the order reference from the body, and lets
+`confirm_order` (Retrieve Order) decide paid. It answers 200 for duplicates and unknown orders, 503 when the gateway
+is unreachable (MPGS retries), and only records when `PAYMENTS_ENABLED` is off. Per-IP limit `MPGS_WEBHOOK_THROTTLE_RATE`
+(default `120/min`). Still to build: the return-page endpoint that calls `confirm_order`.
+Neither can be tested against the real gateway without a sandbox merchant.
 Needed from the owner, by NAME:
 
 | Name | Required | What |
@@ -66,13 +71,16 @@ Needed from the owner, by NAME:
 | `MPGS_MERCHANT_ID` | yes | MPGS merchant id |
 | `MPGS_API_PASSWORD` | yes | integration password |
 | `MPGS_BASE_URL` | yes | test or live gateway host, `https://` |
-| `MPGS_WEBHOOK_SECRET` | yes for go-live | notification secret |
+| `MPGS_WEBHOOK_SECRET` | yes for go-live | the Notification Secret typed in the bank portal |
+| `MPGS_WEBHOOK_SECRET_HEADER` | has a default | header that carries the secret, default `X-Notification-Secret` |
+| `MPGS_WEBHOOK_ID_HEADER` | has a default | header that carries the notification id, default `X-Notification-Id` |
 | `MPGS_MERCHANT_NAME` | optional | shown on the hosted page |
 | `MPGS_RETURN_URL` | has a default | `https://jobs.usamif.com/payment/result` |
 
 Also from the owner: which operation the merchant is set up for (`PAY` or `AUTHORIZE`, setting
-`MPGS_SALE_OPERATION`). The notification URL to register in the merchant portal is fixed when the receiver
-above is built (planned `https://jobs.usamif.com/api/v1/payments/mpgs/notification/`).
+`MPGS_SALE_OPERATION`). Register in the bank portal webhook page: Notification URL
+`https://jobs.usamif.com/api/v1/payments/webhooks/mpgs/`, API format JSON/REST, and the Notification Secret
+(the same value as `MPGS_WEBHOOK_SECRET`).
 
 ### 1c. Owner decisions that are not credentials
 
