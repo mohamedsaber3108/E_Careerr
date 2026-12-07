@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="usam-grid">
+  <div class="usam-card"><div class="label">{% translate "Status" %}</div><div class="value">{{ d.get_status_display }}</div>
+    {% if overdue %}<div class="usam-note">{% translate "The answer deadline has passed." %}</div>{% endif %}</div>
+  <div class="usam-card"><div class="label">{% translate "Amount" %}</div><div class="value">{{ amount }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Payment" %}</div>
+    <div class="value" style="font-size:1rem"><a href="{% url 'admin:payments_transactions' %}?q={{ d.payment.reference|urlencode }}">{{ d.payment.reference }}</a></div>
+    <div class="usam-note">{% translate "Order" %}: {{ d.payment.order.reference }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Answer by" %}</div><div class="value" style="font-size:1rem">{{ d.respond_by|date:"Y-m-d H:i"|default:"-" }}</div></div>
+</div>
+<div class="usam-section">
+  <table class="usam-table">
+    <tr><th>{% translate "Reason" %}</th><td>{{ d.reason }}</td></tr>
+    <tr><th>{% translate "Gateway reference" %}</th><td>{{ d.gateway_reference|default:"-" }}</td></tr>
+    <tr><th>{% translate "Source" %}</th><td>{{ d.get_source_display }}</td></tr>
+    <tr><th>{% translate "Entered by" %}</th><td>{{ d.created_by.email|default:"-" }}</td></tr>
+    <tr><th>{% translate "Evidence notes" %}</th><td style="white-space:pre-wrap">{{ d.evidence_notes|default:"-" }}</td></tr>
+  </table>
+</div>
+{% if pending %}
+<div class="usam-section"><h2>{% translate "Waiting for a second approver" %}</h2>
+  <ul>{% for r in pending %}<li>#{{ r.pk }}: {{ r.summary }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if can_manage and not closed %}
+<div class="usam-section">
+  <h2>{% translate "Actions" %}</h2>
+  <p class="usam-note">{% translate "Evidence and a won dispute move no money. Lost and accepted mean the gateway takes the money back, so they need a second approver." %}</p>
+  <form method="post" class="usam-form">{% csrf_token %}
+    <label>{% translate "Note or reason" %}<br><textarea name="note" rows="3" cols="60" required></textarea></label><br>
+    <button class="usam-btn" name="action" value="evidence" type="submit">{% translate "Save evidence" %}</button>
+    <button class="usam-btn" name="action" value="won" type="submit">{% translate "Mark as won" %}</button>
+    <button class="usam-btn alt" name="action" value="lost" type="submit">{% translate "Ask to mark as lost" %}</button>
+    <button class="usam-btn alt" name="action" value="accepted" type="submit">{% translate "Ask to accept (not contest)" %}</button>
+  </form>
+</div>
+{% endif %}
+<p><a href="{% url 'admin:payments_dispute_changelist' %}">{% translate "All disputes" %}</a></p>
+{% endblock %}

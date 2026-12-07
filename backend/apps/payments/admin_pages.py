@@ -38,7 +38,7 @@ from apps.core.audit import AuditWriteFailed, record_strict
 
 from . import admin_pricing, analytics, catalogue_cache, services, student_evidence  # noqa: F401  (admin_pricing registers its approval actions)
 from . import admin_promotions  # noqa: F401  (registers pricing.promotion_activate)
-from .models import (FinancialAuditLog, Invoice, Order, Package, Payment, PaymentAttempt, Plan, PlanFeature,
+from .models import (SourceCode, FinancialAuditLog, Invoice, Order, Package, Payment, PaymentAttempt, Plan, PlanFeature,
                      PlanPrice, Refund, RefundRequest, StudentVerification)
 
 PRICE_PERM = "pricing.manage"
@@ -326,12 +326,17 @@ def transaction_center(request):
     matches = resolve_references(q)
     detail = _tx_summary(matches[0]) if matches else None
     recent = []
+    source = (request.GET.get("source") or "").strip().upper()[:10]
     if not q:
-        recent = list(Payment.objects.select_related("order", "order__package").order_by("-created_at")[:25])
+        recent_qs = Payment.objects.select_related("order", "order__package").order_by("-created_at")
+        if source:
+            recent_qs = recent_qs.filter(order__product_code=source)
+        recent = list(recent_qs[:25])
     pending = RefundRequest.objects.filter(status=RefundRequest.Status.PENDING).select_related(
         "payment", "requested_by").order_by("created_at")[:25]
     ctx = _ctx(request, _("Transaction centre"), q=q, matches=matches, detail=detail, recent=recent,
-               pending_requests=pending, searched=bool(q), can_manage=_role_ok(request, "finance.manage"))
+               pending_requests=pending, searched=bool(q), can_manage=_role_ok(request, "finance.manage"),
+               source=source, sources=SourceCode.objects.order_by("code"))
     return TemplateResponse(request, "admin/payments/transaction_center.html", ctx)
 
 

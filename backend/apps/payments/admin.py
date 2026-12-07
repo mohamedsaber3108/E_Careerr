@@ -866,9 +866,10 @@ class AdjustmentRequestAdmin(ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(ModelAdmin):
-    list_display = ("reference", "platform_code", "user", "company", "package", "total", "currency", "status", "created_at",
-                    "timeline")
-    list_filter = (("status", ChoicesDropdownFilter), "platform_code", "currency", ("created_at", RangeDateFilter))
+    list_display = ("reference", "platform_code", "product_code", "user", "company", "package", "total", "currency",
+                    "status", "created_at", "timeline")
+    list_filter = (("status", ChoicesDropdownFilter), "platform_code", "product_code", "currency",
+                   ("created_at", RangeDateFilter))
     search_fields = ("reference", "user__email")
     list_select_related = ("user", "company", "package")
     readonly_fields = ("reference",)
@@ -1006,3 +1007,5 @@ _register_core_subscriptions()
 # Plan x feature matrix and grants pages.
 from . import admin_matrix  # noqa: E402,F401
 from . import admin_coupons  # noqa: E402,F401
+
+from . import admin_pay2  # noqa: E402,F401

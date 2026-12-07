@@ -114,10 +114,14 @@ class CheckoutView(APIView):
                                 status=status.HTTP_403_FORBIDDEN)
             company = member_of  # None for a user with no company: billed to the user, as before
         coupon_code = str(request.data.get("coupon") or "").strip()
+        # Source attribution (master spec 9.2): body "source", query ?src=, or the session value set on landing.
+        session = getattr(request, "session", None)
+        source = (request.data.get("source") or request.query_params.get("src")
+                  or (session.get("checkout_source") if session is not None else "") or "")
         if promotions.enabled(request.user):
             try:
                 order = promotions.create_order(user=request.user, package=pkg, company=company,
-                                                coupon_code=coupon_code)
+                                                coupon_code=coupon_code, product_code=source)
             except promotions.PromotionError as e:
                 if coupon_code:
                     _report_failed_coupon(request, coupon_code)
@@ -130,7 +134,7 @@ class CheckoutView(APIView):
                              "errors": {"code": "coupon_refused", "reason": "promotions_disabled"}},
                             status=status.HTTP_400_BAD_REQUEST)
         else:
-            order = services.create_order(user=request.user, package=pkg, company=company)
+            order = services.create_order(user=request.user, package=pkg, company=company, product_code=source)
         payment = Payment.objects.create(
             order=order, amount=order.total, currency=order.currency,
             provider=provider_name, status=Payment.Status.PENDING,

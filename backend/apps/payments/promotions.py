@@ -114,6 +114,16 @@ def _window_problem(obj_start, obj_end, now) -> str | None:
     return None
 
 
+def assignment_ok(coupon: Coupon, user) -> bool:
+    """A code with a live assignment (admin voucher) can only be used by the user, or a member of the company,
+    it was assigned to. A code with no live assignment is open to everyone, as before."""
+    live = coupon.assignments.filter(revoked_at__isnull=True)
+    if not live.exists():
+        return True
+    cid = flags.company_of(user)
+    return live.filter(Q(user=user) | Q(company_id=cid) if cid else Q(user=user)).exists()
+
+
 def coupon_problem(coupon: Coupon, user, package: Package, subtotal: int) -> str | None:
     now = _now()
     if not coupon.active:
@@ -121,6 +131,8 @@ def coupon_problem(coupon: Coupon, user, package: Package, subtotal: int) -> str
     w = _window_problem(coupon.start_at, coupon.expires_at, now)
     if w:
         return w
+    if not assignment_ok(coupon, user):
+        return "not_assigned"
     if coupon.max_redemptions and coupon_uses(coupon) >= coupon.max_redemptions:
         return "exhausted"
     if coupon.per_user_limit and coupon_uses(coupon, user) >= coupon.per_user_limit:
@@ -242,11 +254,13 @@ def quote(user, package: Package, coupon_code: str = "", *, auto_promotions: boo
 
 # ── order with redemption ───────────────────────────────────────────────────
 
-def create_order(*, user, package: Package, company=None, coupon_code: str = "") -> Order:
+def create_order(*, user, package: Package, company=None, coupon_code: str = "", product_code: str = "") -> Order:
     """Price a package with the rules above and reserve the redemptions, in one transaction.
 
     Raises PromotionError(reason) when a typed coupon is refused. Re-checks under row locks.
     """
+    from .services import clean_source_code
+
     with transaction.atomic():
         pre = quote(user, package, coupon_code)
         if not pre.ok:
@@ -261,7 +275,7 @@ def create_order(*, user, package: Package, company=None, coupon_code: str = "")
         order = Order.objects.create(
             platform_code=package.platform_code, user=user, company=company, package=package, coupon=q.coupon,
             subtotal=q.subtotal, discount=q.discount, total=q.total, currency=package.currency,
-            status=Order.Status.CREATED)
+            status=Order.Status.CREATED, product_code=clean_source_code(product_code))
         if q.coupon:
             CouponRedemption.objects.create(coupon=q.coupon, user=user, order=order,
                                             discount_amount=q.coupon_discount)
