@@ -105,7 +105,7 @@ def test_a_safe_incoming_request_id_is_echoed():
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("bad", ["x" * 65, "has space", "line\nbreak", "semi;colon", "<script>", "", "ünï"])
+@pytest.mark.parametrize("bad", ["x" * 65, "has space", "line\nbreak", "ok\n", "semi;colon", "<script>", "", "ünï"])
 def test_an_unsafe_incoming_request_id_is_replaced(bad):
     assert request_id.clean_request_id(bad) is None
     if "\n" in bad or not bad:
