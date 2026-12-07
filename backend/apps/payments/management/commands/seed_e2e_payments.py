@@ -17,6 +17,9 @@ PACKAGE_SLUG = "e2e-pro-monthly"
 PRICE_MINOR = 11400  # 100.00 + 14% VAT
 ADMIN_PASSWORD = "E2EAdminPass!2345"
 ADMINS = ("e2e-admin-maker@example.test", "e2e-admin-checker@example.test")
+# Test-only authenticator secrets (base32) and recovery codes, valid only for these throwaway accounts.
+TOTP_SECRETS = {ADMINS[0]: "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU", ADMINS[1]: "MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK"}
+RECOVERY_CODES = {ADMINS[0]: ("e2emaker01", "e2emaker02"), ADMINS[1]: ("e2echeck01", "e2echeck02")}
 
 
 class Command(BaseCommand):
@@ -42,9 +45,16 @@ class Command(BaseCommand):
             plan=plan, package=pkg, interval="month",
             defaults={"amount": PRICE_MINOR, "version": 1, "is_active": True})
         User = get_user_model()
+        from apps.core.management.commands.seed_e2e import seed_staff_device
+
         for email in ADMINS:
             user, _ = User.objects.get_or_create(email=email, defaults={"role": "admin"})
             user.role = "admin"
+            user.is_staff = True
             user.set_password(ADMIN_PASSWORD)
             user.save()
+            # The e2e settings require two-step sign-in and refunds need step-up, so each staff user gets a
+            # confirmed test device (fixed test secret, fixed single-use recovery codes). The spec signs in with
+            # a TOTP code and opens the step-up window with a recovery code, as a real staff member would.
+            seed_staff_device(user, TOTP_SECRETS[email], RECOVERY_CODES[email])
         self.stdout.write("seed_e2e_payments: ok")
