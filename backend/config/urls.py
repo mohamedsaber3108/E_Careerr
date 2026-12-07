@@ -11,9 +11,22 @@ from apps.core.views import HealthCheckView, DetailedHealthCheckView
 from apps.core.readiness import ReadinessView
 from apps.core import seo
 
+from django.views.generic import RedirectView
+from apps.core.admin_upgrade import upgrade_admin_site
+
+# Owner order: the Django admin at /admin/ is the only admin. Every model gets the Unfold look, role checks,
+# read-only finance records, hidden secrets, export and an audit row (apps/core/admin_upgrade.py).
+upgrade_admin_site(admin.site)
+
 urlpatterns = [
-    # Admin (path from ENV for security)
-    path(settings.ADMIN_URL, admin.site.urls),
+    # The old React console moved into the Django admin: every /admin/console link lands on /admin/.
+    path("admin/console", RedirectView.as_view(url="/admin/", permanent=False, query_string=False)),
+    path("admin/console/", RedirectView.as_view(url="/admin/", permanent=False, query_string=False)),
+    path("admin/console/<path:rest>", RedirectView.as_view(url="/admin/", permanent=False, query_string=False)),
+    # Admin language switch (English / Arabic); nginx already sends /admin/ to Django.
+    path("admin/i18n/", include("django.conf.urls.i18n")),
+    # One admin URL only.
+    path("admin/", admin.site.urls),
 
     # Health check
     path("health/", HealthCheckView.as_view(), name="health-check"),

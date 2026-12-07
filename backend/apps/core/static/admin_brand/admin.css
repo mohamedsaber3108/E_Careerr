@@ -1,0 +1,19 @@
+/* USAM Jobs admin: brand fonts and RTL polish on top of Unfold. Fonts are the web app's Cairo files (OFL). */
+@font-face { font-family: "Cairo"; font-weight: 400; font-display: swap; src: url("fonts/cairo-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Cairo"; font-weight: 600; font-display: swap; src: url("fonts/cairo-arabic-600-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Cairo"; font-weight: 700; font-display: swap; src: url("fonts/cairo-arabic-700-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Cairo"; font-weight: 400; font-display: swap; src: url("fonts/cairo-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Cairo"; font-weight: 600; font-display: swap; src: url("fonts/cairo-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Cairo"; font-weight: 700; font-display: swap; src: url("fonts/cairo-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+
+/* Arabic text uses Cairo, Latin stays on Inter (Unfold's font). */
+html[dir="rtl"] body, html[lang^="ar"] body { font-family: "Cairo", "Inter", ui-sans-serif, system-ui, sans-serif; }
+html:not([dir="rtl"]) body { font-family: "Inter", "Cairo", ui-sans-serif, system-ui, sans-serif; }
+
+/* Numbers, codes and references stay left-to-right inside Arabic pages. */
+html[dir="rtl"] td.field-reference, html[dir="rtl"] code, html[dir="rtl"] .readonly code { direction: ltr; unicode-bidi: isolate; }
+
+/* Phones: tables scroll sideways instead of squashing columns. */
+@media (max-width: 768px) {
+  #changelist-form .results, #result_list { overflow-x: auto; display: block; }
+}

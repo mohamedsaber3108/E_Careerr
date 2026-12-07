@@ -102,6 +102,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "apps.core.admin_locale.AdminLocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -366,6 +367,9 @@ GIT_SHA = config("GIT_SHA", default="")
 
 # ── Internationalization ─────────────────────────────────────────────────────
 LANGUAGE_CODE = "en-us"
+# Admin languages (apps/core/admin_locale.py applies the choice on /admin/ pages only).
+LANGUAGES = [("en", "English"), ("ar", "العربية")]
+LOCALE_PATHS = [BASE_DIR / "locale"]  # noqa: F405
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
@@ -444,31 +448,65 @@ MFA_ISSUER = config("MFA_ISSUER", default="E-Career")
 MFA_PEPPER = config("MFA_PEPPER", default="")
 
 # ── Unfold Admin Theme ───────────────────────────────────────────────────────
+# Brand: teal #0A3836 (site --primary), bright emerald #2DBE92 (dark-mode brand), warm paper #F8F6F1.
+# Fonts: Inter (Latin) and Cairo (Arabic), the same files as the web app (apps/core/static/admin_brand/).
+from django.templatetags.static import static as _static  # noqa: E402
+from django.utils.translation import gettext_lazy as _  # noqa: E402
+
 UNFOLD = {
-    "SITE_TITLE": "USAM Admin",
-    "SITE_HEADER": "USAM Career Compass",
+    "SITE_TITLE": "USAM Jobs Admin",
+    "SITE_HEADER": "USAM Jobs",
+    "SITE_SUBHEADER": _("Admin"),
     "SITE_URL": "/",
-    "SITE_ICON": None,
-    "STYLES": [],
-    "SCRIPTS": [],
-    "COLORS": {
-        "primary": {
-            "50": "240 253 250",
-            "100": "204 251 241",
-            "200": "153 246 228",
-            "300": "94 234 212",
-            "400": "45 212 191",
-            "500": "10 56 54",
-            "600": "9 50 48",
-            "700": "8 44 42",
-            "800": "7 38 36",
-            "900": "6 32 30",
-            "950": "5 26 24",
-        },
+    "SITE_ICON": {
+        "light": lambda request: _static("admin_brand/usam-mark.svg"),
+        "dark": lambda request: _static("admin_brand/usam-mark.svg"),
     },
-    "TABS": [],
+    "SITE_FAVICONS": [
+        {"rel": "icon", "sizes": "any", "type": "image/svg+xml",
+         "href": lambda request: _static("admin_brand/usam-mark.svg")},
+    ],
+    "SHOW_LANGUAGES": True,
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
+    "STYLES": [lambda request: _static("admin_brand/admin.css")],
+    "SCRIPTS": [],
+    "COLORS": {
+        "base": {
+            "50": "hsl(40 30% 97%)",
+            "100": "hsl(40 20% 94%)",
+            "200": "hsl(160 10% 88%)",
+            "300": "hsl(165 8% 78%)",
+            "400": "hsl(168 6% 60%)",
+            "500": "hsl(170 6% 45%)",
+            "600": "hsl(172 8% 35%)",
+            "700": "hsl(172 12% 26%)",
+            "800": "hsl(172 20% 16%)",
+            "900": "hsl(174 30% 9%)",
+            "950": "hsl(174 38% 6%)",
+        },
+        "primary": {
+            "50": "hsl(170 45% 96%)",
+            "100": "hsl(170 42% 90%)",
+            "200": "hsl(168 40% 80%)",
+            "300": "hsl(165 45% 65%)",
+            "400": "hsl(162 55% 52%)",
+            "500": "hsl(162 62% 46%)",
+            "600": "hsl(178 66% 19%)",
+            "700": "hsl(178 72% 13%)",
+            "800": "hsl(178 78% 10%)",
+            "900": "hsl(178 80% 8%)",
+            "950": "hsl(178 85% 5%)",
+        },
+    },
+    "SIDEBAR": {
+        "show_search": True,
+        "command_search": True,
+        "show_all_applications": False,
+        "navigation": "apps.core.admin_upgrade.sidebar_navigation",
+    },
+    "COMMAND": {"search_models": True, "show_history": False},
+    "TABS": [],
     "ENVIRONMENT": "config.admin_dashboard.environment_callback",
     "DASHBOARD_CALLBACK": "config.admin_dashboard.dashboard_callback",
 }
