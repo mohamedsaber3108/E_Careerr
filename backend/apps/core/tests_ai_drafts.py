@@ -119,6 +119,28 @@ def test_approvals_list_labels_the_draft_and_carries_a_preview():
     assert "build apis" in row["preview"]["before"].lower() and row["requested_by"] == ""
 
 
+def test_preview_only_for_a_viewer_with_the_approve_permission_and_never_raw_payloads():
+    _generate(_job("pv-1"))
+    approvals.register(approvals.ApprovalAction(
+        key="admin_agent.test_view", request_permission="jobs.moderate", approve_permission="jobs.moderate",
+        execute=lambda r: {}, risk="medium", ai_draft=True))
+    try:
+        approvals.create_request(user=None, action="admin_agent.test_view", payload={"email": "x@y.test"}, summary="s")
+        approvers = User.objects.create_user(email="only-approvals@example.test", password=None)
+        from apps.core.models import CustomRole
+        role = CustomRole.objects.create(name="Approvals only", permissions=["approvals.decide"])
+        AdminRoleAssignment.objects.create(user=approvers, role=f"custom:{role.pk}")
+        url = "/api/v1/admin-api/approvals/?status=pending"
+        weak = {r["action"]: r for r in _client(approvers).get(url).json()["data"]["results"]}
+        assert weak["job_summary.publish"]["preview"] is None
+        full = {r["action"]: r for r in _client(_boss()).get(url).json()["data"]["results"]}
+        assert full["job_summary.publish"]["preview"]["kind"] == "text"
+        assert full["admin_agent.test_view"]["preview"] is None
+        assert "x@y.test" not in str(weak) + str(full)
+    finally:
+        approvals.ACTIONS.pop("admin_agent.test_view", None)
+
+
 def test_other_actions_are_not_labelled_as_ai_drafts():
     approvals.create_request(user=_boss(), action="export.large", payload={}, summary="big export")
     rows = _client(_boss()).get("/api/v1/admin-api/approvals/").json()["data"]["results"]
