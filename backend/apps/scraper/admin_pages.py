@@ -101,6 +101,7 @@ class AdminAction:
     fields: tuple = ()  # (name, label, required, choices or None)
     needs_ids: bool = True
     danger: bool = False
+    stepup: str = ""  # an apps.core.admin_stepup.ACTIONS key: ask for a fresh password or code before running
 
 
 ACTIONS: dict[str, AdminAction] = {}
@@ -194,6 +195,45 @@ def _register_source_actions():
     _reg(key="proposal_approve", area="source", title=_("Approve source proposals (creates a paused source)"),
          permission="sources.manage", load=prop_load, label=lambda o: f"{o.name} ({o.origin})", run=prop_approve,
          fields=(("compliance_note", _("Compliance note (robots, terms review)"), True, None),))
+
+    def backfill(request, obj, reason, extra):
+        """M13.2d: one bounded backfill run through the normal run service (scrape_single_source)."""
+        from datetime import date
+
+        from apps.core.audit import AuditWriteFailed, record_strict
+        from apps.core.flags import is_enabled
+        from apps.scraper import run_limits
+        from apps.scraper.compliance import SourceNotCompliant, assert_can_activate
+        from apps.scraper.tasks import scrape_single_source
+
+        try:
+            start, end = date.fromisoformat(extra["backfill_from"]), date.fromisoformat(extra["backfill_to"])
+            run_limits.parse_window(start, end)
+        except ValueError as exc:
+            return Outcome(False, str(exc))
+        if obj.archived_at:
+            return Outcome(False, str(_("The source is archived.")), "archived")
+        if not is_enabled("scraping"):
+            return Outcome(False, str(_("Scraping is stopped. Switch `scraping` back on first.")), "scraping_stopped")
+        try:
+            assert_can_activate(obj)
+        except SourceNotCompliant as exc:
+            return Outcome(False, exc.reason, exc.code)
+        try:
+            with transaction.atomic():
+                record_strict(request=request, action="sources.backfill", target=f"source:{obj.uuid}",
+                              status_code=202, reason=reason[:500],
+                              after={"from": start.isoformat(), "to": end.isoformat()})
+        except AuditWriteFailed:
+            return Outcome(False, str(_("The change was not saved because the audit log could not be written.")))
+        scrape_single_source.delay(str(obj.id), start.isoformat(), end.isoformat())
+        return Outcome(True, str(_("Backfill queued for %(a)s to %(b)s.")) % {"a": start, "b": end})
+
+    _reg(key="source_backfill", area="source", title=_("Backfill sources (bounded date range)"),
+         permission="sources.backfill", load=lambda ids: _source_loader(ids)[:api.MAX_BACKFILL], label=_src(),
+         run=backfill, stepup="scraping_config",
+         fields=(("backfill_from", _("Posted from (date)"), True, "date"),
+                 ("backfill_to", _("Posted to (date)"), True, "date")))
 
     def conflict_load(ids):
         from apps.jobs.models import CompanyIdentityConflict
@@ -419,6 +459,12 @@ def _action_view(area: str, fallback_url_name: str):
                     errors[name] = str(_("This field is required."))
             if len(reason) < 3:
                 errors["reason"] = str(_("A reason of at least 3 characters is required."))
+            if not errors and act.stepup:
+                from apps.core import admin_stepup
+
+                gate = admin_stepup.require(request, act.stepup)
+                if gate is not None:
+                    return gate
             if not errors:
                 done, failed = 0, 0
                 for obj in objs:
@@ -440,7 +486,8 @@ def _action_view(area: str, fallback_url_name: str):
         ctx = {**admin.site.each_context(request), "title": act.title, "action": act,
                "items": [act.label(o) for o in objs], "ids": ",".join(str(getattr(o, "pk", "")) for o in objs if o),
                "next": nxt, "errors": errors, "posted": request.POST,
-               "fields": [{"name": n, "label": lbl, "required": req, "choices": ch} for n, lbl, req, ch in act.fields]}
+               "fields": [{"name": n, "label": lbl, "required": req, "choices": None if ch == "date" else ch,
+                          "is_date": ch == "date"} for n, lbl, req, ch in act.fields]}
         return render(request, "admin/scraper/action_form.html", ctx, status=400 if errors else 200)
 
     return view

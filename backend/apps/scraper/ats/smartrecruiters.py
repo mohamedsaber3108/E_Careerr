@@ -11,7 +11,7 @@ Content was rephrased for compliance with licensing restrictions.
 """
 import requests
 
-from apps.scraper import politeness
+from apps.scraper import politeness, run_limits
 import structlog
 from typing import List, Dict
 from .base import BaseATSScraper
@@ -39,7 +39,7 @@ class SmartRecruitersScraper(BaseATSScraper):
         jobs: List[Dict] = []
         offset = 0
         try:
-            for _ in range(self.MAX_PAGES):
+            for _ in range(run_limits.page_cap(self.MAX_PAGES)):
                 response = politeness.call(requests.get,
                     url,
                     params={'limit': self.PAGE_LIMIT, 'offset': offset},
