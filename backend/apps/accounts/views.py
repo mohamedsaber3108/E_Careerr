@@ -325,6 +325,13 @@ class TokenRefreshView(APIView):
             old.set_jti()
             old.set_exp()
             old.set_iat()
+            # Register the rotated token so revoke_refresh_tokens (password reset/change) can blacklist it.
+            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+            from rest_framework_simplejwt.utils import datetime_from_epoch
+            OutstandingToken.objects.create(
+                user=user, jti=old["jti"], token=str(old), created_at=old.current_time,
+                expires_at=datetime_from_epoch(old["exp"]),
+            )
             tokens = {"access": str(old.access_token), "refresh": str(old)}
         except TokenError:
             response = Response(
@@ -509,6 +516,14 @@ class ChangePasswordView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @staticmethod
+    def _current_refresh(request):
+        """The caller's own refresh token: the body field, or in cookie mode the refresh cookie."""
+        refresh = request.data.get("refresh")
+        if not refresh and cookie_mode():
+            refresh = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+        return refresh
+
     @extend_schema(request=ChangePasswordSerializer, summary="Change password")
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
@@ -516,7 +531,7 @@ class ChangePasswordView(APIView):
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save()
         # Other sessions end. Send the current refresh token as "refresh" to keep this one.
-        revoke_refresh_tokens(request.user, keep_refresh=request.data.get("refresh"))
+        revoke_refresh_tokens(request.user, keep_refresh=self._current_refresh(request))
         return Response(
             {"success": True, "data": None, "message": "Password changed successfully.", "errors": None}
         )
