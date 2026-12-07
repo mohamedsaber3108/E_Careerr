@@ -200,7 +200,9 @@ class Quote:
 def quote(user, package: Package, coupon_code: str = "", *, auto_promotions: bool = True) -> Quote:
     """Final-price preview. Writes nothing. Stacking rule: the single best discount applies,
     unless the coupon is marked stackable, in which case it applies on top of the promotion."""
-    subtotal = int(package.price_amount)
+    from .price_schedule import checkout_price
+
+    subtotal = checkout_price(user, package)  # a renewing subscriber keeps a grandfathered price
     q = Quote(ok=True, subtotal=subtotal)
 
     best_promo, best_amount = None, 0

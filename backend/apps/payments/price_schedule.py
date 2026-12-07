@@ -19,6 +19,7 @@ import uuid
 from celery import shared_task
 from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import record
@@ -100,6 +101,29 @@ def renewal_price(subscription: Subscription) -> PlanPrice | None:
     if own is None or latest is None or latest.pk == own.pk:
         return own or latest
     return own if latest.grandfather_existing else latest
+
+
+def checkout_price(user, package: Package) -> int:
+    """What checkout charges for `package`: the renewal price when the buyer (or their company) already has a live
+    subscription on the same plan and interval, else the package's current price. Grandfathering lives here."""
+    default = int(package.price_amount)
+    sold = PlanPrice.objects.filter(package=package).order_by("-version").first()
+    if sold is None or user is None:
+        return default
+    subject = Q(subject_type="user", subject_id=str(user.pk))
+    company = getattr(getattr(user, "employer_profile", None), "company", None)
+    if company is not None:
+        subject |= Q(subject_type="company", subject_id=str(company.pk))
+    now = timezone.now()
+    sub = (Subscription.objects.filter(subject, plan_id=sold.plan_id, status__in=("active", "trial", "past_due"))
+           .filter(Q(current_period_end__isnull=True) | Q(current_period_end__gt=now))
+           .select_related("price").order_by("-current_period_start").first())
+    if sub is None:
+        return default
+    renewal = renewal_price(sub)
+    if renewal is None or renewal.interval != sold.interval or renewal.currency != package.currency:
+        return default
+    return int(renewal.amount)
 
 
 LOCK_KEY = "lock:payments:activate_due_prices"
