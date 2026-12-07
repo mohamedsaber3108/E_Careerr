@@ -134,6 +134,13 @@ Our privacy contact (once configured) will be shown in the [Legal Center](/legal
   extension tokens (stored as a hash, never the token itself).
 - **Contact form**: the name, email address and message you send from the Contact page. They are emailed to
   our support mailbox and also kept as a staff notification in the platform.
+- **Daily job picks**: to choose a few jobs for you each day we use your career profile and skills, the jobs
+  you saved or applied to (so they are not picked again) and the picks already made for you. This feature is
+  switched off until we enable it; nothing is picked for you while it is off.
+- **Campaign and win-back emails**: we send these only if you gave marketing consent. Every one carries a
+  one-click unsubscribe link, and you can withdraw consent in Settings.
+- **Report a problem**: when you use "Report a problem" we store your user id, the page path you were on and
+  the text you wrote.
 
 ## 3. What we do NOT currently do
 
@@ -156,8 +163,9 @@ Workday and iCIMS. What it does with data, as built:
   empty. It never submits a form, clicks for you, answers questions, uploads files, or touches login,
   password, captcha or consent boxes.
 - **What it sends**: only to jobs.usamif.com, over HTTPS: its access key, a one-time connect code when you
-  press Connect, and the host name of the employer site (for example boards.greenhouse.io) when the
-  "application submitted" page appears. E-Career matches that to the job you pressed Apply on, so the
+  press Connect, and the host and path of the employer's "application submitted" page (for example
+  boards.greenhouse.io and the path of that page) when it appears. The query string and the fragment
+  (anything after ? or #) are never sent. E-Career matches that to the job you pressed Apply on, so the
   application shows as confirmed in your tracker. No form content, files, page text or browsing history is sent.
 - **What it stores on your device**: the access key, in the extension's local storage only. It is removed
   when you disconnect, revoke access or uninstall. E-Career keeps only a hash of the key.
@@ -737,6 +745,14 @@ GitHub أو أدوات أخرى نحتفظ ببيانات الربط، ورمو�
 نموذج "اتصل بنا" نحتفظ بالاسم والبريد الإلكتروني والرسالة، وتُرسل إلى صندوق الدعم وتُحفظ أيضاً كإشعار
 للموظفين داخل المنصة.
 
+- **الترشيحات اليومية للوظائف**: لاختيار بضع وظائف لك كل يوم نستخدم ملفك المهني ومهاراتك، والوظائف التي
+  حفظتها أو قدّمت عليها (حتى لا تُرشَّح مجدداً)، والترشيحات التي سبق إعدادها لك. هذه الميزة متوقفة إلى أن
+  نفعّلها، ولا يُرشَّح لك شيء ما دامت متوقفة.
+- **رسائل الحملات واستعادة النشاط**: لا نرسلها إلا إذا منحتنا موافقتك على الرسائل التسويقية. وتحمل كل
+  رسالة رابط إلغاء اشتراك بنقرة واحدة، ويمكنك سحب موافقتك من الإعدادات.
+- **الإبلاغ عن مشكلة**: عند استخدام «الإبلاغ عن مشكلة» نحفظ معرّف المستخدم ومسار الصفحة التي كنت فيها
+  والنص الذي كتبته.
+
 ## 3. ما لا نقوم به حالياً
 
 لا نستخدم أدوات تتبع تحليلات أو إعلانات من طرف ثالث. لا نبيع بياناتك الشخصية لأي طرف ثالث. لا نستخدم
@@ -756,7 +772,8 @@ GitHub أو أدوات أخرى نحتفظ ببيانات الربط، ورمو�
   نموذجاً ولا تضغط نيابةً عنك ولا تجيب عن الأسئلة ولا ترفع ملفات ولا تلمس حقول تسجيل الدخول أو كلمة
   المرور أو الكابتشا أو الموافقات.
 - **ما ترسله**: إلى jobs.usamif.com فقط وعبر HTTPS: مفتاح الوصول الخاص بها، ورمز اتصال لمرة واحدة عند
-  الضغط على «اتصال»، واسم موقع صاحب العمل (مثل boards.greenhouse.io) عند ظهور صفحة «تم إرسال الطلب».
+  الضغط على «اتصال»، واسم موقع صاحب العمل ومسار صفحة «تم إرسال الطلب» (مثل boards.greenhouse.io ومسار تلك الصفحة) عند
+  ظهورها، ولا يُرسل أبداً ما يلي علامة ؟ أو # في العنوان (سلسلة الاستعلام والجزء بعد #).
   تطابق E-Career ذلك مع الوظيفة التي ضغطت عليها «قدّم»، فيظهر الطلب مؤكداً في متابعة طلباتك. لا يُرسل
   محتوى النماذج ولا الملفات ولا نص الصفحات ولا سجل التصفح.
 - **ما تخزّنه على جهازك**: مفتاح الوصول فقط، في التخزين المحلي للإضافة. يُحذف عند قطع الاتصال أو
