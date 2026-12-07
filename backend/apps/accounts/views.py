@@ -41,11 +41,13 @@ class AuthRateThrottle(AnonRateThrottle):
     scope = "auth"
 
 
-def get_tokens_for_user(user, mfa=False):
+def get_tokens_for_user(user, mfa=False, sess_start=None):
+    """New token pair. `sess_start` carries the sign-in time of a session that continues (MFA enrolment on a live
+    token), so the absolute session limit is not reset; without it the sign-in time is now."""
     refresh = RefreshToken.for_user(user)
     from apps.accounts import admin_session
 
-    admin_session.stamp(refresh)  # P01: the sign-in time, kept through every refresh
+    admin_session.stamp(refresh, sess_start)  # P01: the sign-in time, kept through every refresh
     if mfa:
         # Spec 01 task 2.1: set only after a TOTP or recovery code passed.
         refresh["mfa"] = True
