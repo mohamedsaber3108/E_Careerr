@@ -6,7 +6,8 @@
  *  - accept messages only from this extension (sender.id) and only from a tab that is either on a supported ATS host
  *    (fill and confirm messages) or on the E-Career site origin (connect messages), always over https;
  *  - the token is sent only to API_BASE, never anywhere else, and never handed to a content script or a page;
- *  - the confirm call sends the host of the sender's own page, not a value the page script supplies;
+ *  - the confirm call sends the host and path (no query, no fragment) of the sender's own page, not a value the
+ *    page script supplies;
  *  - the one-click connect swaps a one-time code for the token at API_BASE and stores it in chrome.storage.local;
  *  - nothing is evaluated, no remote code is loaded.
  */
@@ -28,8 +29,8 @@ function senderKind(sender) {
     return null;
   }
   if (url.protocol !== "https:") return null;
-  if (url.hostname === SITE_HOST) return { kind: "site", host: url.hostname };
-  if (globalThis.EcareerAtsConfirm.atsForHost(url.hostname)) return { kind: "ats", host: url.hostname };
+  if (url.hostname === SITE_HOST) return { kind: "site", host: url.hostname, path: url.pathname };
+  if (globalThis.EcareerAtsConfirm.atsForHost(url.hostname)) return { kind: "ats", host: url.hostname, path: url.pathname };
   return null;
 }
 
@@ -51,7 +52,7 @@ async function callApi(path, init) {
   return { ok: true, data: body.data || body };
 }
 
-async function handleAts(message, host) {
+async function handleAts(message, host, path) {
   if (message.type === "ecareer:profile") {
     const r = await callApi("/auth/extension/profile/", { method: "GET" });
     return r.ok ? { ok: true, profile: r.data } : r;
@@ -59,7 +60,7 @@ async function handleAts(message, host) {
   const r = await callApi("/jobs/apply-clicks/confirm/", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ host }),
+    body: JSON.stringify({ host, path }),
   });
   return r.ok ? { ok: true } : r;
 }
@@ -95,7 +96,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const from = senderKind(sender);
   if (!from || !message || typeof message.type !== "string") return false;
   let work;
-  if (from.kind === "ats" && ATS_TYPES.has(message.type)) work = handleAts(message, from.host);
+  if (from.kind === "ats" && ATS_TYPES.has(message.type)) work = handleAts(message, from.host, from.path);
   else if (from.kind === "site" && SITE_TYPES.has(message.type)) work = handleSite(message);
   else return false;
   work.then(sendResponse, () => sendResponse({ ok: false, reason: "error" }));

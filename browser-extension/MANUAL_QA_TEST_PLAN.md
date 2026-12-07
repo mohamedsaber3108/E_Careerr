@@ -75,7 +75,7 @@
 | T6.1 | Click Apply on E-Career, fill and submit the ATS form yourself | On the "application submitted" page a green banner says the application is tracked |
 | T6.2 | Open My Applications | The job shows "Confirmed on the employer site" |
 | T6.3 | Reload the confirmation page | No second application, no second banner |
-| T6.4 | Check the network tab | Only the page host is sent, never form content. Markers come from fixtures and must be confirmed on a live submission per ATS |
+| T6.4 | Check the network tab | Only the page host and path are sent (no query), never form content. Markers come from fixtures and must be confirmed on a live submission per ATS |
 
 ### T7 - Workable, SmartRecruiters, Teamtailor application forms
 

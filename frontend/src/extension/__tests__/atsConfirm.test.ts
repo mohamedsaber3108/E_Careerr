@@ -31,7 +31,8 @@ const CASES: [string, string][] = [
 
 describe("ATS confirmation detection (spec 06 req 3.4)", () => {
   it.each(CASES)("detects the %s confirmation page", (ats, host) => {
-    const pathname = ats === "ashby" ? "/acme/0b1c2d3e/application" : "/x/y";
+    const pathname = ({ ashby: "/acme/0b1c2d3e/application", workday: "/en-US/Site/job/Cairo/Eng_JR1/applicationSubmitted",
+      icims: "/jobs/1234/thanks" } as Record<string, string>)[ats] ?? "/x/y";
     expect(detectConfirmation(load(ats), at(host, pathname))).toBe(ats);
   });
 
@@ -56,6 +57,18 @@ describe("ATS confirmation detection (spec 06 req 3.4)", () => {
     expect(detectConfirmation(document, at("boards.greenhouse.io", "/acme/jobs/1/confirmation"))).toBe("greenhouse");
   });
 
+  it("Workday and iCIMS: a 'Thank you' heading on any other page is not a confirmation", () => {
+    for (const [host, ok] of [["acme.wd5.myworkdayjobs.com", "/en-US/Site/job/Cairo/Eng_JR1/applicationSubmitted"],
+      ["careers-acme.icims.com", "/jobs/1234/thanks"]] as const) {
+      const doc = load(host.includes("icims") ? "icims" : "workday");
+      expect(detectConfirmation(doc, at(host, ok))).not.toBeNull();
+      for (const p of ["/x/y", "/jobs/alerts", "/account/created", "/"]) expect(detectConfirmation(doc, at(host, p))).toBeNull();
+    }
+    document.body.innerHTML = "<h1>Thank you for signing up for job alerts</h1>";
+    expect(detectConfirmation(document, at("acme.wd5.myworkdayjobs.com", "/en-US/Site/alerts"))).toBeNull();
+    expect(detectConfirmation(document, at("careers-acme.icims.com", "/jobs/alerts"))).toBeNull();
+  });
+
   it("ignores an unrelated host and lookalike hosts", () => {
     expect(detectConfirmation(load("greenhouse"), at("example.com"))).toBeNull();
     expect(atsForHost("boards.greenhouse.io.evil.io")).toBeNull();
@@ -73,7 +86,7 @@ describe("ATS confirmation detection (spec 06 req 3.4)", () => {
     expect(src).not.toMatch(/\.value\b|FormData|innerText|input\.|textarea\.value/);
     const sender = readFileSync(path.join(extDir, "content-confirm.js"), "utf8");
     expect(sender).toContain('sendMessage({ type: "ecareer:confirm" })');
-    expect(readFileSync(path.join(extDir, "background.js"), "utf8")).toContain("JSON.stringify({ host })");
+    expect(readFileSync(path.join(extDir, "background.js"), "utf8")).toContain("JSON.stringify({ host, path })");
     expect(sender).not.toMatch(/\.value\b|FormData|\.click\(|\.submit\(/);
   });
 

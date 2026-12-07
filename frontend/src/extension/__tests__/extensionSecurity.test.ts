@@ -222,12 +222,12 @@ describe("service worker sender checks", () => {
     expect(w.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("confirm sends the sender's own host, never one the page supplies", async () => {
+  it("confirm sends the sender's own host and path (no query), never values the page supplies", async () => {
     const w = await loadWorker();
-    await w.send({ type: "ecareer:confirm", host: "evil.example" }, tabSender("https://jobs.lever.co/acme/1/thanks"));
+    await w.send({ type: "ecareer:confirm", host: "evil.example", path: "/evil" }, tabSender("https://jobs.lever.co/acme/1/thanks?token=abc#x"));
     const [url, init] = w.fetchMock.mock.calls[0] as unknown as [string, any];
     expect(url).toBe("https://jobs.usamif.com/api/v1/jobs/apply-clicks/confirm/");
-    expect(JSON.parse(init.body)).toEqual({ host: "jobs.lever.co" });
+    expect(JSON.parse(init.body)).toEqual({ host: "jobs.lever.co", path: "/acme/1/thanks" });
   });
 
   it("forgets the token when the site says it is revoked, and does nothing without a token", async () => {
