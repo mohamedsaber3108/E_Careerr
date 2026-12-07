@@ -97,7 +97,7 @@ def test_palette_hides_records_of_models_the_role_cannot_see(records):
     assert "Zebrafish Engineer" in _search(mod, "zebrafish").content.decode()
 
 
-def test_palette_lists_only_models_the_role_can_open():
+def test_palette_lists_only_models_the_role_can_open(db):
     ev = _client(_staff("pal-ev2@example.test", "employers.view"))
     mod = _client(_staff("pal-mod3@example.test", "jobs.moderate"))
     ev_body = _search(ev, "employer").content.decode()
@@ -449,7 +449,8 @@ def test_run_now_is_refused_without_sources_run_while_stopped_or_not_compliant(b
         FeatureFlag.objects.filter(key="scraping").update(is_enabled=True)
         cache.clear()
         Source.objects.filter(pk=source.pk).update(robots_allowed=False)
-        boss.post(url, {"ids": str(source.pk), "reason": "not compliant"})
+        with override_settings(SCRAPER_REQUIRE_COMPLIANCE=True):  # the compliance guard is off by default
+            boss.post(url, {"ids": str(source.pk), "reason": "not compliant"})
     assert delay.call_count == 0 and _audit("sources.run_now") == 0
 
 
@@ -484,7 +485,7 @@ def test_stop_all_needs_sources_stop_all_and_does_not_revoke_unless_asked(source
     url = reverse("admin:source_action", kwargs={"key": "stop_all"})
     assert manager.post(url, {"reason": "try", "terminate": "0"}).status_code == 403
     assert FeatureFlag.objects.get(key="scraping").is_enabled is True
-    stopper = _client(_staff("stop-ok@example.test", "sources.stop_all"))
+    stopper = _client(_staff("stop-ok@example.test", "sources.stop_all", "sources.view"))  # view opens the route
     with mock.patch("apps.core.admin_api_sources._revoke_running", return_value=2) as revoke:
         stopper.post(url, {"reason": "pause", "terminate": "0"})
         assert revoke.call_count == 0
