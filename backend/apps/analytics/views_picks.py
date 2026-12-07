@@ -16,27 +16,20 @@ for the user (403 `feature_disabled` otherwise):
             "can_apply_direct": true    always true: only jobs with a verified, open employer link are picked
         }]}}
 """
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsJobSeeker
+from apps.accounts.permissions import IsJobSeekerOrAdmin
 from apps.analytics import daily_picks
 from apps.core.flags import FeatureEnabled
 
 
-class IsCandidateOrAdmin(BasePermission):
-    """Job seekers (the existing IsJobSeeker rule, legacy "user" role included) and admins. Employers get 403."""
-
-    message = "Daily picks are for job seekers."
-
-    def has_permission(self, request, view):
-        user = request.user
-        return bool(IsJobSeeker().has_permission(request, view) or (user and user.is_authenticated and user.role == "admin"))
+IsCandidateOrAdmin = IsJobSeekerOrAdmin  # one candidate permission (P05): job seekers and admins, employers get 403
 
 
 class DailyPicksView(APIView):
-    permission_classes = [IsAuthenticated, IsCandidateOrAdmin, FeatureEnabled(daily_picks.FLAG, default=False)]
+    permission_classes = [IsAuthenticated, IsJobSeekerOrAdmin, FeatureEnabled(daily_picks.FLAG, default=False)]
 
     def get(self, request):
         user = request.user
