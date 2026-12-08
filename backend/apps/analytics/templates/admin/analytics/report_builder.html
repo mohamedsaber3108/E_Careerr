@@ -1,0 +1,104 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="max-w-full space-y-4">
+  <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">
+    {% translate "Choose what to count, how to group it and which chart to draw. The file is made by the governed export: it needs a reason and your authenticator code, personal data is masked, and every request and download is logged." %}
+    <a class="text-primary-600 underline" href="{{ list_url }}">{% translate "Scheduled and saved reports" %}</a>
+  </p>
+  {% if error %}<div class="p-3 border rounded-default text-sm bg-red-50" id="report-error">{{ error }}</div>{% endif %}
+
+  <div class="flex flex-wrap gap-2 text-sm" id="report-datasets">
+    {% for key, ds in catalogue.items %}
+      <a class="border rounded-default px-3 py-1 {% if key == spec.dataset %}bg-primary-600 text-white{% endif %}" href="?dataset={{ key }}">{{ ds.label }}</a>
+    {% empty %}<span>{% translate "Your role cannot read any report data." %}</span>{% endfor %}
+  </div>
+
+  {% for key, ds in catalogue.items %}{% if key == spec.dataset %}
+  <form method="post" class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 space-y-3" id="report-form">
+    {% csrf_token %}
+    <input type="hidden" name="dataset" value="{{ key }}">
+    {% if saved_obj %}<input type="hidden" name="report" value="{{ saved_obj.pk }}">{% endif %}
+    <div class="grid gap-4 md:grid-cols-2 text-sm">
+      <div>
+        <label for="group_by">{% translate "Group by (empty = list records)" %}</label><br>
+        <select name="group_by" id="group_by" class="border rounded-default px-2 py-1">
+          <option value="">{% translate "No grouping: list records" %}</option>
+          {% for dk, dl in ds.dims.items %}<option value="{{ dk }}" {% if spec.group_by == dk %}selected{% endif %}>{{ dl }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="days">{% translate "Window (days)" %}</label><br>
+        <input type="number" name="days" id="days" min="1" max="3650" value="{{ spec.days }}" class="border rounded-default px-2 py-1 w-28">
+      </div>
+      <fieldset>
+        <legend class="font-semibold">{% translate "Metrics (when grouped)" %}</legend>
+        {% for mk, ml in ds.metrics.items %}<label class="block"><input type="checkbox" name="metrics" value="{{ mk }}" {% if mk in spec.metrics %}checked{% endif %}> {{ ml }}</label>{% endfor %}
+      </fieldset>
+      <fieldset>
+        <legend class="font-semibold">{% translate "Columns (when listing records)" %}</legend>
+        {% for ck, cl in ds.columns.items %}<label class="block"><input type="checkbox" name="columns" value="{{ ck }}" {% if ck in spec.columns %}checked{% endif %}> {{ cl }}</label>{% endfor %}
+      </fieldset>
+      <div>
+        <label for="chart">{% translate "Chart (grouped reports)" %}</label><br>
+        <select name="chart" id="chart" class="border rounded-default px-2 py-1">
+          <option value="none" {% if spec.chart == "none" %}selected{% endif %}>{% translate "No chart" %}</option>
+          <option value="bar" {% if spec.chart == "bar" %}selected{% endif %}>{% translate "Bar chart" %}</option>
+          <option value="line" {% if spec.chart == "line" %}selected{% endif %}>{% translate "Line chart" %}</option>
+        </select>
+      </div>
+      <div>
+        <label for="name">{% translate "Template name (to save)" %}</label><br>
+        <input name="name" id="name" maxlength="120" value="{{ saved_obj.name|default:'' }}" class="border rounded-default px-2 py-1 w-full">
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <button name="action" value="preview" class="border rounded-default px-3 py-2">{% translate "Preview" %}</button>
+      <button name="action" value="save" class="border rounded-default px-3 py-2">{% translate "Save template" %}</button>
+    </div>
+    {% if can_run %}
+    <div class="border-t border-base-200 dark:border-base-800 pt-3 space-y-2 text-sm" id="report-export">
+      <h2 class="font-semibold">{% translate "Create the file (CSV, then PDF from the same file)" %}</h2>
+      <input name="title" maxlength="160" placeholder="{% translate 'Report title' %}" class="border rounded-default px-2 py-1 w-full">
+      <input name="reason" maxlength="500" placeholder="{% translate 'Reason for this export' %}" class="border rounded-default px-2 py-1 w-full">
+      {% if needs_code %}<input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="{% translate 'Authenticator code' %}" class="border rounded-default px-2 py-1 w-48">{% endif %}
+      <button name="action" value="export" class="border rounded-default px-3 py-2 bg-primary-600 text-white">{% translate "Request file" %}</button>
+    </div>
+    {% endif %}
+  </form>
+  {% endif %}{% endfor %}
+
+  {% if built %}
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 space-y-2" id="report-result">
+    <h2 class="font-semibold">{{ built.scope }}</h2>
+    <p class="text-xs">{% translate "Generated" %}: {{ built.generated_at }}. {% translate "Data is read live at this time." %}{% if built.truncated %} {% translate "Only the first rows are shown." %}{% endif %}</p>
+    {% if chart_json %}
+      {% if spec.chart == "line" %}{% component "unfold/components/chart/line.html" with data=chart_json %}{% endcomponent %}
+      {% else %}{% component "unfold/components/chart/bar.html" with data=chart_json %}{% endcomponent %}{% endif %}
+    {% endif %}
+    <table class="w-full text-sm">
+      <thead><tr>{% for h in built.header %}<th class="text-start p-2">{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in built.rows|slice:":200" %}<tr class="border-t border-base-200 dark:border-base-800">{% for c in r %}<td class="p-2">{{ c }}</td>{% endfor %}</tr>{% empty %}<tr><td class="p-2">{% translate "No rows." %}</td></tr>{% endfor %}</tbody>
+    </table>
+    <ul class="text-xs list-disc ms-5">{% for d in built.definitions %}<li>{{ d }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4" id="report-history">
+    <h2 class="font-semibold mb-2">{% translate "Run history" %}</h2>
+    <table class="w-full text-sm"><tbody>
+      {% for h in history %}
+      <tr class="border-t border-base-200 dark:border-base-800">
+        <td class="p-2">{{ h.run.created_at|date:"Y-m-d H:i" }}</td>
+        <td class="p-2">{{ h.run.title }}</td>
+        <td class="p-2">{{ h.status }}</td>
+        <td class="p-2">{{ h.rows }}</td>
+        <td class="p-2">{% if h.job_url %}<a class="underline" href="{{ h.job_url }}">{% translate "CSV / status" %}</a>{% endif %}</td>
+        <td class="p-2">{% if h.pdf_ok %}<form method="post" action="{% url 'admin:analytics_report_pdf' h.run.pk %}">{% csrf_token %}<button class="underline">PDF</button></form>{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td class="p-2">{% translate "No reports generated yet." %}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</div>
+{% endblock %}

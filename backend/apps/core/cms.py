@@ -120,9 +120,54 @@ def create_ai_draft(block: CmsBlock, *, content_en, content_ar, note: str = "") 
     return add_version(block, user=None, content_en=content_en, content_ar=content_ar, note=note, ai_generated=True)
 
 
+def submit_for_review(version: CmsVersion, user) -> CmsVersion:
+    """Author sends a draft (or a rejected version, after fixing it) to a reviewer."""
+    if version.status not in (CmsVersion.DRAFT, CmsVersion.REJECTED):
+        raise CmsError("Only a draft or a rejected version can be sent for review.", "bad_state")
+    version.status = CmsVersion.IN_REVIEW
+    version.reject_reason, version.rejected_by, version.rejected_at = "", None, None
+    version.save(update_fields=["status", "reject_reason", "rejected_by", "rejected_at"])
+    return version
+
+
+def reject(version: CmsVersion, user, reason: str) -> CmsVersion:
+    """Reviewer sends a version back to its author. A reason is required and is shown to the author."""
+    reason = (reason or "").strip()
+    if version.status != CmsVersion.IN_REVIEW:
+        raise CmsError("Only a version in review can be rejected.", "bad_state")
+    if not reason:
+        raise CmsError("Give a reason so the author knows what to change.", "validation_error", "reason")
+    version.status = CmsVersion.REJECTED
+    version.reject_reason, version.rejected_by, version.rejected_at = reason[:500], user, timezone.now()
+    version.save(update_fields=["status", "reject_reason", "rejected_by", "rejected_at"])
+    return version
+
+
+def archive(version: CmsVersion, user) -> CmsVersion:
+    """Take a version out of use. An archived version is never live. restore_archived() brings it back."""
+    if version.status == CmsVersion.ARCHIVED:
+        raise CmsError("This version is already archived.", "bad_state")
+    version.archived_from = version.status
+    version.status = CmsVersion.ARCHIVED
+    version.save(update_fields=["status", "archived_from"])
+    return version
+
+
+def restore_archived(version: CmsVersion, user) -> CmsVersion:
+    """Back to the state it had before archiving (a published version goes live again at its old time)."""
+    if version.status != CmsVersion.ARCHIVED:
+        raise CmsError("Only an archived version can be restored.", "bad_state")
+    back = version.archived_from if version.archived_from in dict(CmsVersion.STATUS_CHOICES) else CmsVersion.DRAFT
+    if back == CmsVersion.ARCHIVED:
+        back = CmsVersion.DRAFT
+    version.status, version.archived_from = back, ""
+    version.save(update_fields=["status", "archived_from"])
+    return version
+
+
 def approve(version: CmsVersion, user) -> CmsVersion:
-    if version.status != CmsVersion.DRAFT:
-        raise CmsError("Only a draft can be approved.", "bad_state")
+    if version.status not in (CmsVersion.DRAFT, CmsVersion.IN_REVIEW):
+        raise CmsError("Only a draft or a version in review can be approved.", "bad_state")
     version.status = CmsVersion.APPROVED
     version.approved_by, version.approved_at = user, timezone.now()
     version.save(update_fields=["status", "approved_by", "approved_at"])
@@ -133,6 +178,8 @@ def publish(version: CmsVersion, user, publish_at=None) -> CmsVersion:
     """Human drafts may be published by a publisher directly. AI drafts must be approved first."""
     if version.status == CmsVersion.PUBLISHED:
         raise CmsError("This version is already published. Use rollback to restore it.", "bad_state")
+    if version.status in (CmsVersion.ARCHIVED, CmsVersion.REJECTED):
+        raise CmsError("An archived or rejected version cannot be published. Restore or resubmit it first.", "bad_state")
     if version.ai_generated and version.status != CmsVersion.APPROVED:
         raise CmsError("AI-created content must be approved by a person before it is published.", "needs_approval")
     for loc in ("en", "ar"):

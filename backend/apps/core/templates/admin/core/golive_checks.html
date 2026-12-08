@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+    {% component "unfold/components/card.html" with title=_("Production settings") %}
+        <p class="mb-4">
+            {% if failed %}{% blocktranslate with n=failed %}{{ n }} check(s) fail. Fix them before go-live.{% endblocktranslate %}
+            {% elif warned %}{% blocktranslate with n=warned %}{{ n }} check(s) need a look.{% endblocktranslate %}
+            {% else %}{% translate "All checks pass." %}{% endif %}
+        </p>
+        {% component "unfold/components/table.html" with table=table card_included=1 striped=1 %}{% endcomponent %}
+    {% endcomponent %}
+
+    {% if completeness %}
+        {% component "unfold/components/card.html" with title=_("Feature completeness") %}
+            <ul class="list-disc ps-6">
+                <li>{% blocktranslate with n=completeness.unmapped %}{{ n }} route(s), task(s) or file(s) not in the feature inventory{% endblocktranslate %}</li>
+                <li>{% blocktranslate with n=completeness.stubs %}{{ n }} unfinished stub(s) in backend code{% endblocktranslate %}</li>
+            </ul>
+        {% endcomponent %}
+    {% endif %}
+</div>
+{% endblock %}

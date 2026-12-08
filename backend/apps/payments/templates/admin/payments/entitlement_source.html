@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<form method="get" class="usam-form">
+  <label>{% translate "User email or id" %}<br><input type="search" name="q" value="{{ q }}" size="34"></label>
+  <label>{% translate "or company id" %}<br><input name="company" value="{{ company }}" size="12"></label>
+  <button class="usam-btn" type="submit">{% translate "Show" %}</button>
+</form>
+{% if searched and not obj %}<p>{% translate "Nobody matches." %}</p>{% endif %}
+{% if data %}
+<div class="usam-grid">
+  <div class="usam-card"><div class="label">{% if kind == "company" %}{% translate "Company" %}{% else %}{% translate "User" %}{% endif %}</div>
+    <div class="value" style="font-size:1rem">{% if kind == "company" %}{{ obj }}{% else %}{{ obj.email }}{% endif %}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Plan" %}</div><div class="value" style="font-size:1rem">{{ data.plan|default:"-" }}</div>
+    <div class="usam-note">
+      {% if data.origin.kind == "subscription" %}{% translate "From a subscription, order" %} {{ data.origin.order }}
+      {% elif data.origin.kind == "subscription_no_order" %}{% translate "From a subscription with no order (set by an admin)" %}
+      {% elif data.origin.kind == "grant" %}{% translate "From an admin plan grant" %}
+      {% elif data.origin.kind == "legacy" %}{% translate "From the old subscription plan" %}
+      {% elif data.origin.kind == "free" %}{% translate "The free plan (no paid plan)" %}{% else %}{% translate "No plan" %}{% endif %}
+    </div></div>
+  <div class="usam-card"><div class="label">{% translate "Add-ons" %}</div><div class="value">{{ data.addons|length }}</div></div>
+</div>
+<div class="usam-section">
+  <table class="usam-table">
+    <tr><th>{% translate "Feature" %}</th><th>{% translate "Effective value" %}</th><th>{% translate "Source" %}</th><th>{% translate "Plan value" %}</th><th>{% translate "Add-on extra" %}</th><th>{% translate "Grants" %}</th></tr>
+    {% for r in data.rows %}
+    <tr><td>{{ r.label }}<div class="usam-note">{{ r.key }}</div></td>
+      <td>{% if r.unlimited %}{% translate "Unlimited" %}{% else %}{{ r.value }}{% endif %}</td>
+      <td><span class="usam-pill">{{ r.source_label }}</span></td>
+      <td>{% if r.plan_value is None %}-{% else %}{{ r.plan_value }}{% endif %}</td>
+      <td>{{ r.addon_extra|default:"-" }}</td>
+      <td>{% for g in r.grants %}{{ g.kind }}: {{ g.reason }}{% if g.expires_at %} ({{ g.expires_at|date:"Y-m-d" }}){% endif %}<br>{% empty %}-{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -12,8 +12,8 @@ describe("roleHome — role → default home", () => {
     expect(roleHome("employer")).toBe("/app/employer/dashboard");
   });
 
-  it("routes an admin to the admin console", () => {
-    expect(roleHome("admin")).toBe("/admin");
+  it("routes an admin to the Django admin at /admin/", () => {
+    expect(roleHome("admin")).toBe("/admin/");
   });
 
   it("routes a jobseeker (individual) to the candidate dashboard", () => {

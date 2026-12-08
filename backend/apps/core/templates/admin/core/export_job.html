@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/core/u360_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="u360">
+  <section class="u360-card">
+    <h2>{% blocktranslate with id=job.pk %}Export {{ id }}{% endblocktranslate %}</h2>
+    {% if expired %}<p class="u360-badge bad">{% translate "This export has expired." %}</p>{% endif %}
+    <dl class="u360-grid u360-kv">
+      <div><dt>{% translate "Status" %}</dt><dd><span class="u360-badge {% if job.status == 'done' %}ok{% elif job.status == 'failed' or job.status == 'expired' %}bad{% else %}warn{% endif %}">{{ job.get_status_display }}</span></dd></div>
+      <div><dt>{% translate "Data" %}</dt><dd>{{ params_model|default:job.kind }}</dd></div>
+      <div><dt>{% translate "Rows" %}</dt><dd>{{ job.row_count }}</dd></div>
+      <div><dt>{% translate "Requested by" %}</dt><dd>{{ job.requested_by.email|default:"-" }}</dd></div>
+      <div><dt>{% translate "Reason" %}</dt><dd>{{ job.reason }}</dd></div>
+      <div><dt>{% translate "Created" %}</dt><dd>{{ job.created_at }}</dd></div>
+      <div><dt>{% translate "Expires" %}</dt><dd>{{ job.expires_at|default:"-" }}</dd></div>
+      {% if job.error %}<div><dt>{% translate "Error" %}</dt><dd>{{ job.error }}</dd></div>{% endif %}
+      {% if approval %}<div><dt>{% translate "Approval" %}</dt><dd>{{ approval.get_status_display }}{% if approval.decided_by %} ({{ approval.decided_by.email }}){% endif %}</dd></div>{% endif %}
+    </dl>
+    {% if link %}
+      <p><a class="u360-btn" href="{{ link }}">{% blocktranslate %}Download now (this link works for {{ link_minutes }} minutes){% endblocktranslate %}</a></p>
+    {% endif %}
+    <form method="post" class="u360-form">
+      {% csrf_token %}
+      {% if available and mine %}<button class="u360-btn" type="submit" name="action" value="link">{% translate "Create a download link" %}</button>{% endif %}
+      {% if can_revoke %}
+        <label for="revoke-reason">{% translate "Reason to revoke" %}</label>
+        <input id="revoke-reason" type="text" name="reason" maxlength="400">
+        <button class="u360-btn danger" type="submit" name="action" value="revoke">{% translate "Revoke this export" %}</button>
+      {% endif %}
+    </form>
+  </section>
+</div>
+{% endblock %}

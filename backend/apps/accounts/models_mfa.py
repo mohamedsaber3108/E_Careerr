@@ -31,3 +31,26 @@ class StaffMFA(models.Model):
 
     def __str__(self):
         return f"MFA {self.user_id} ({'on' if self.confirmed else 'pending'})"
+
+
+class BreakGlassCode(models.Model):
+    """M20.3b: a one-time emergency code that lets one account skip the authenticator once, inside a short window.
+
+    Made only by `manage.py admin_break_glass` on the server. Only a hash is stored; the code is shown once.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="break_glass_codes")
+    code_hash = models.CharField(max_length=64)
+    reason = models.CharField(max_length=300)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    used_ip = models.CharField(max_length=45, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "accounts_break_glass_code"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"break-glass {self.user_id} ({self.created_at:%Y-%m-%d %H:%M})"

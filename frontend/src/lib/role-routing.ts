@@ -1,5 +1,6 @@
 import type { AppUser } from "@/services/auth";
 import { sanitizeReturnTo } from "@/lib/return-url";
+import { ADMIN_URL } from "@/lib/admin-url";
 
 /**
  * Single source of truth for "where does this role belong by default".
@@ -17,7 +18,7 @@ export function roleHome(role: AppRole | undefined | null): string {
     case "employer":
       return "/app/employer/dashboard";
     case "admin":
-      return "/admin";
+      return ADMIN_URL; // Django admin: callers load it with navigateOrAdmin (full page load)
     default:
       return "/app/dashboard";
   }

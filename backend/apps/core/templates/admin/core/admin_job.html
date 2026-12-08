@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrahead %}{{ block.super }}{% if active %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-4" id="admin-job">
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 space-y-3">
+    <p class="text-lg font-semibold" id="job-status">
+      {% if job.status == "queued" %}{% translate "Queued: waiting for a worker." %}
+      {% elif job.status == "running" %}{% translate "Running: this page refreshes by itself." %}
+      {% elif job.status == "done" %}{% translate "Done." %}
+      {% else %}{% translate "Failed." %}{% endif %}
+    </p>
+    <dl class="grid grid-cols-2 gap-2 text-sm">
+      <dt>{% translate "Asked" %}</dt><dd>{{ job.created_at|date:"Y-m-d H:i" }}</dd>
+      <dt>{% translate "Started" %}</dt><dd>{{ job.started_at|date:"Y-m-d H:i"|default:"-" }}</dd>
+      <dt>{% translate "Finished" %}</dt><dd>{{ job.finished_at|date:"Y-m-d H:i"|default:"-" }}</dd>
+      {% if job.result.count is not None %}<dt>{% translate "Audience size" %}</dt><dd>{{ job.result.count }}</dd>{% endif %}
+      {% if job.result.rows is not None %}<dt>{% translate "Rows" %}</dt><dd>{{ job.result.rows }}</dd>{% endif %}
+    </dl>
+    {% if job.status == "failed" %}<p class="text-red-600" role="alert">{% translate "The job failed. A health notification was raised for the technical team." %} ({{ job.error }})</p>{% endif %}
+    {% if can_download %}
+      <a class="inline-block border rounded-default px-3 py-2 bg-primary-600 text-white" id="job-download" href="{% url 'admin:admin_job_download' job.pk %}">{% translate "Download the file" %}</a>
+    {% elif expired %}
+      <p>{% translate "The file has expired. Run the job again." %}</p>
+    {% endif %}
+    <p><a class="text-primary-600 underline text-sm" href="{{ list_url }}">{% translate "All background jobs" %}</a></p>
+  </div>
+</div>
+{% endblock %}

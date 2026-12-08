@@ -22,6 +22,9 @@ class AssessmentAdmin(admin.ModelAdmin):
     
     list_display = ['title', 'assessment_type', 'difficulty', 'status', 'created_by_email', 'created_at']
     list_filter = ['assessment_type', 'difficulty', 'status', 'created_at']
+    list_select_related = ['created_by']
+    date_hierarchy = 'created_at'
+    ordering = ['-created_at']
     search_fields = ['title', 'description', 'created_by__email']
     readonly_fields = ['created_at', 'updated_at']
     
@@ -36,6 +39,10 @@ class AssessmentQuestionAdmin(admin.ModelAdmin):
     
     list_display = ['title', 'assessment_title', 'question_type', 'points', 'order']
     list_filter = ['question_type', 'assessment']
+    list_select_related = ['assessment']
+    date_hierarchy = 'created_at'
+    ordering = ['assessment', 'order']
+    raw_id_fields = ['assessment']
     search_fields = ['title', 'description', 'assessment__title']
     readonly_fields = ['order']
     
@@ -50,6 +57,10 @@ class AssessmentAttemptAdmin(admin.ModelAdmin):
     
     list_display = ['user_email', 'assessment_title', 'attempt_number', 'status', 'score', 'passed', 'submitted_at']
     list_filter = ['status', 'passed', 'submitted_at']
+    list_select_related = ['user', 'assessment']
+    date_hierarchy = 'created_at'
+    ordering = ['-created_at']
+    raw_id_fields = ['user', 'assessment']
     search_fields = ['user__email', 'assessment__title']
     readonly_fields = ['started_at', 'submitted_at', 'time_spent_minutes']
     
@@ -68,6 +79,10 @@ class SkillBadgeAdmin(admin.ModelAdmin):
     
     list_display = ['user_email', 'skill_name', 'level', 'verification_method', 'score', 'earned_at']
     list_filter = ['level', 'verification_method', 'earned_at']
+    list_select_related = ['user', 'skill']
+    date_hierarchy = 'earned_at'
+    ordering = ['-earned_at']
+    raw_id_fields = ['user', 'skill']
     search_fields = ['user__email', 'skill__name']
     readonly_fields = ['earned_at', 'verified_at']
     
@@ -86,6 +101,8 @@ class AssessmentTemplateAdmin(admin.ModelAdmin):
     
     list_display = ['title', 'target_role', 'difficulty', 'assessment_type', 'status', 'used_count']
     list_filter = ['difficulty', 'assessment_type', 'status']
+    date_hierarchy = 'created_at'
+    ordering = ['title']
     search_fields = ['title', 'description', 'target_role']
 
 
@@ -94,6 +111,11 @@ class AssessmentResultAdmin(admin.ModelAdmin):
     """Admin for AssessmentResult model."""
     
     list_display = ['attempt_info', 'total_score', 'max_score', 'passed']
+    list_filter = ['created_at']
+    list_select_related = ['attempt', 'attempt__user', 'attempt__assessment']
+    date_hierarchy = 'created_at'
+    ordering = ['-created_at']
+    raw_id_fields = ['attempt']
     search_fields = ['attempt__user__email', 'attempt__assessment__title']
     
     def attempt_info(self, obj):

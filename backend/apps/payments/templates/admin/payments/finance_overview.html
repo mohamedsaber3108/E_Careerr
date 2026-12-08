@@ -1,0 +1,72 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<form method="get" class="usam-form">
+  <label>{% translate "Period" %}
+    <select name="days" onchange="this.form.submit()">
+      {% for d in windows %}<option value="{{ d }}"{% if d == days %} selected{% endif %}>{{ d }} {% translate "days" %}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{% translate "Currency" %}
+    <select name="currency" onchange="this.form.submit()">
+      <option value="">{% translate "All" %}</option>
+      <option value="EGP"{% if currency == "EGP" %} selected{% endif %}>EGP</option>
+      <option value="USD"{% if currency == "USD" %} selected{% endif %}>USD</option>
+    </select>
+  </label>
+  <noscript><button class="usam-btn" type="submit">{% translate "Apply" %}</button></noscript>
+</form>
+
+<div class="usam-grid">
+  <div class="usam-card"><div class="label">{% translate "Gross revenue" %}</div><div class="value">{{ gross }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Refunded" %}</div><div class="value">{{ refunded }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Net revenue" %}</div><div class="value">{{ net }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "MRR" %}</div><div class="value">{{ mrr }}</div>
+    <div class="usam-note">{{ m.mrr.active_subscriptions }} {% translate "active subscriptions" %}{% if m.mrr.unpriced_subscriptions %}, {{ m.mrr.unpriced_subscriptions }} {% translate "without a price (not counted)" %}{% endif %}</div></div>
+  <div class="usam-card"><div class="label">{% translate "ARPU" %}</div><div class="value">{{ arpu }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Churn" %}</div><div class="value">{{ m.churn.rate_percent }}%</div>
+    <div class="usam-note">{{ m.churn.churned }} / {{ m.churn.base }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Coupon and promotion cost" %}</div><div class="value">{{ coupon_cost }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Refund requests waiting" %}</div><div class="value">{{ pending_refunds }}</div>
+    <div class="usam-note"><a href="{% url 'admin:payments_transactions' %}">{% translate "Open the transaction centre" %}</a></div></div>
+</div>
+
+<div class="usam-section">
+  <h2>{% translate "Pricing to checkout to paid" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Stage" %}</th><th>{% translate "Count" %}</th><th>{% translate "Of the previous stage" %}</th><th style="width:35%"></th></tr>
+    {% for s in funnel %}
+    <tr><td>{{ s.stage }}</td><td>{{ s.count }}</td><td>{{ s.percent_of_previous }}%</td>
+      <td><div class="usam-bar-wrap"><div class="usam-bar" style="width: {{ s.width }}%"></div></div></td></tr>
+    {% endfor %}
+  </table>
+  <p class="usam-note">{% translate "Conversion (paid / orders created)" %}: {{ m.conversion_percent }}%. {% translate "Pricing views are consent-gated browser events, so that count is a lower bound." %}</p>
+</div>
+
+<div class="usam-section">
+  <h2>{% translate "Payments" %}</h2>
+  <p>{{ overview.payments_succeeded }} {% translate "succeeded" %}, {{ overview.payments_failed }} {% translate "failed" %}
+     ({{ overview.payment_success_rate }}%). {% translate "Webhooks" %}: {{ overview.webhook_health.processed }} {% translate "processed" %},
+     {{ overview.webhook_health.failed }} {% translate "failed" %}.</p>
+</div>
+
+<div class="usam-section">
+  <h2>{% translate "Revenue by package" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Package" %}</th><th>{% translate "Orders" %}</th><th>{% translate "Revenue" %}</th></tr>
+    {% for r in by_package %}<tr><td>{{ r.package__name }}</td><td>{{ r.count }}</td><td>{{ r.total_text }}</td></tr>
+    {% empty %}<tr><td colspan="3">{% translate "No paid orders in this period." %}</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="usam-section">
+  <h2>{% translate "Revenue by product" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Product" %}</th><th>{% translate "Orders" %}</th><th>{% translate "Revenue" %}</th></tr>
+    {% for r in by_platform %}<tr><td>{{ r.platform_name }} ({{ r.platform_code }})</td><td>{{ r.count }}</td><td>{{ r.total_text }}</td></tr>
+    {% empty %}<tr><td colspan="3">{% translate "No paid orders in this period." %}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

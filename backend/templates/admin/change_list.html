@@ -1,0 +1,3 @@
+{% extends "admin/change_list.html" %}
+{% comment %}Adds the saved views dropdown (apps/core/admin_360.py) above every list; the rest is Unfold's own list.{% endcomment %}
+{% block date_hierarchy %}{% include "admin/core/u360_saved_views.html" %}{{ block.super }}{% endblock %}

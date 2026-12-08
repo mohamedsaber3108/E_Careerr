@@ -3,8 +3,10 @@ Admin configuration for Rashid AI Assistant using django-unfold.
 Phase 3C: Admin Dashboard Extensions
 """
 
+from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import display
 try:
@@ -23,7 +25,13 @@ from .models import (
     RashidConversation,
     RashidMessage,
     RashidStoryBank,
-    RashidUsage
+    RashidUsage,
+    KnowledgeChunk,
+    KnowledgeCollection,
+    KnowledgeDocument,
+    KnowledgeDocumentVersion,
+    RashidMemory,
+    RashidRule,
 )
 
 
@@ -34,6 +42,7 @@ class RashidConfigAdmin(ModelAdmin):
     Enhanced with unfold styling.
     """
     list_display = ['ai_provider', 'bedrock_model_id', 'temperature', 'max_tokens', 'is_active', 'updated_at']
+    list_filter = ['ai_provider', 'is_active']
     readonly_fields = ['updated_at']
     
     fieldsets = (
@@ -76,6 +85,8 @@ class RashidProfileAdmin(ModelAdmin):
     list_display = ['user', 'experience_level', 'current_role', 'target_role', 'onboarding_complete', 'last_updated']
     list_filter = ['onboarding_complete', 'experience_level']
     search_fields = ['user__email', 'current_role', 'target_role']
+    list_select_related = ['user']
+    ordering = ['-last_updated']
     readonly_fields = ['last_updated']
     
     fieldsets = (
@@ -134,6 +145,8 @@ class RashidConversationAdmin(ModelAdmin):
     list_display = ['id', 'user', 'mode', 'title', 'is_active', 'started_at', 'updated_at']
     list_filter = ['mode', 'is_active']
     search_fields = ['user__email', 'title']
+    list_select_related = ['user']
+    date_hierarchy = 'started_at'
     readonly_fields = ['id', 'started_at', 'updated_at']
     inlines = [RashidMessageInline]
     
@@ -156,6 +169,9 @@ class RashidMessageAdmin(ModelAdmin):
     list_display = ['id', 'conversation', 'role', 'tokens_used', 'created_at']
     list_filter = ['role']
     search_fields = ['conversation__user__email']
+    list_select_related = ['conversation__user']
+    date_hierarchy = 'created_at'
+    ordering = ['-created_at']
     readonly_fields = ['conversation', 'role', 'tokens_used', 'created_at']
     
     # Don't show content in admin (it's encrypted)
@@ -175,6 +191,8 @@ class RashidStoryBankAdmin(ModelAdmin):
     Enhanced with unfold styling.
     """
     list_display = ['user', 'situation_preview', 'created_at', 'updated_at']
+    list_select_related = ['user']
+    date_hierarchy = 'created_at'
     search_fields = ['user__email', 'situation', 'task', 'action', 'result']
     readonly_fields = ['created_at', 'updated_at']
     
@@ -207,6 +225,9 @@ class RashidUsageAdmin(ModelAdmin):
     list_display = ['user', 'date', 'tokens_used']
     list_filter = ['date']
     search_fields = ['user__email']
+    list_select_related = ['user']
+    date_hierarchy = 'date'
+    ordering = ['-date']
     readonly_fields = ['user', 'date', 'tokens_used']
     
     def has_add_permission(self, request):
@@ -222,3 +243,137 @@ class RashidUsageAdmin(ModelAdmin):
 def get_active_conversations_count():
     """Badge count for active conversations"""
     return RashidConversation.objects.filter(is_active=True).count()
+
+
+# ── Rashid knowledge base, rules and memory (spec 05) ─────────────────────────
+class _ReadOnlyAdmin(ModelAdmin):
+    """List and detail only. These rows are made by the system (versions, passages, memory)."""
+
+    def has_add_permission(self, request, *args):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class RashidRuleForm(forms.ModelForm):
+    class Meta:
+        model = RashidRule
+        fields = ['name', 'instruction', 'condition', 'priority', 'audience', 'language', 'is_active']
+
+    def clean_condition(self):
+        from .brain import rules
+
+        cond = self.cleaned_data.get('condition') or {}
+        message = rules.validate_condition(cond)
+        if message:
+            raise forms.ValidationError(message)
+        return cond
+
+
+@admin.register(RashidRule)
+class RashidRuleAdmin(ModelAdmin):
+    """Rules Rashid must follow. Every change is audited by the admin upgrade layer."""
+
+    form = RashidRuleForm
+    list_display = ['name', 'priority', 'audience', 'language', 'is_active', 'updated_by', 'updated_at']
+    list_filter = ['is_active', 'audience', 'language']
+    list_editable = ['is_active']
+    search_fields = ['name', 'instruction']
+    list_select_related = ['updated_by']
+    ordering = ['-priority', 'name']
+    readonly_fields = ['created_by', 'updated_by', 'created_at', 'updated_at']
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(KnowledgeCollection)
+class KnowledgeCollectionAdmin(ModelAdmin):
+    list_display = ['kind', 'title_en', 'title_ar', 'is_active', 'document_count', 'created_at']
+    list_filter = ['is_active']
+    search_fields = ['kind', 'title_en', 'title_ar']
+    readonly_fields = ['created_at']
+
+    @admin.display(description=_('Documents'))
+    def document_count(self, obj):
+        return obj.documents.count()
+
+
+@admin.register(KnowledgeDocument)
+class KnowledgeDocumentAdmin(ModelAdmin):
+    """Knowledge documents. Saves go through the knowledge service, so a text change makes a new version
+    and the passages are rebuilt."""
+
+    list_display = ['title', 'collection', 'language', 'version', 'is_active', 'as_of', 'source_label', 'updated_at']
+    list_filter = ['collection', 'language', 'is_active']
+    search_fields = ['title', 'content', 'source_label', 'source_key']
+    list_select_related = ['collection']
+    date_hierarchy = 'updated_at'
+    ordering = ['collection__kind', 'title']
+    readonly_fields = ['version', 'source_key', 'source_hash', 'created_by', 'updated_by', 'created_at', 'updated_at']
+    fieldsets = (
+        (None, {'fields': ('collection', 'title', 'language', 'is_active')}),
+        (_('Text'), {'fields': ('content',)}),
+        (_('Source'), {'fields': ('source_label', 'source_url', 'as_of')}),
+        (_('Record'), {'fields': ('version', 'source_key', 'source_hash', 'created_by', 'updated_by',
+                                  'created_at', 'updated_at')}),
+    )
+    _EDITABLE = ('collection', 'title', 'language', 'content', 'source_label', 'source_url', 'as_of', 'is_active')
+
+    def save_model(self, request, obj, form, change):
+        from .brain import knowledge
+
+        fields = {k: form.cleaned_data[k] for k in self._EDITABLE if k in form.cleaned_data and k != 'collection'}
+        if change:
+            current = KnowledgeDocument.objects.get(pk=obj.pk)
+            if 'collection' in form.cleaned_data:
+                fields['collection'] = form.cleaned_data['collection']
+            saved = knowledge.update_document(current, user=request.user, **fields)
+        else:
+            saved = knowledge.create_document(collection=form.cleaned_data['collection'], user=request.user, **fields)
+        obj.__dict__.update(saved.__dict__)
+
+
+@admin.register(KnowledgeDocumentVersion)
+class KnowledgeDocumentVersionAdmin(_ReadOnlyAdmin):
+    list_display = ['document', 'version', 'title', 'changed_by', 'created_at']
+    list_filter = ['document__collection']
+    search_fields = ['title', 'document__title']
+    list_select_related = ['document', 'changed_by']
+    date_hierarchy = 'created_at'
+    ordering = ['-created_at']
+
+
+@admin.register(KnowledgeChunk)
+class KnowledgeChunkAdmin(_ReadOnlyAdmin):
+    """Passages used for search. The vector itself is not shown."""
+
+    list_display = ['document', 'position', 'text_preview', 'embedding_model']
+    list_filter = ['document__collection', 'embedding_model']
+    search_fields = ['text', 'document__title']
+    list_select_related = ['document']
+    exclude = ['embedding']
+
+    @admin.display(description=_('Text'))
+    def text_preview(self, obj):
+        return (obj.text[:80] + '...') if len(obj.text) > 80 else obj.text
+
+
+@admin.register(RashidMemory)
+class RashidMemoryAdmin(_ReadOnlyAdmin):
+    """What Rashid remembers about a user. The text is private and is never shown here."""
+
+    list_display = ['user', 'kind', 'created_at']
+    list_filter = ['kind']
+    search_fields = ['user__email']
+    list_select_related = ['user']
+    date_hierarchy = 'created_at'
+    fields = ['user', 'kind', 'created_at']
+    readonly_fields = fields

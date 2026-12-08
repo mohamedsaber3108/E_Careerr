@@ -50,3 +50,6 @@ CELERY_TASK_EAGER_PROPAGATES = True
 
 # Scraper politeness: no real waiting in tests.
 SCRAPER_MIN_INTERVAL_SECONDS = 0
+
+# Tests do not build the hashed static manifest; admin pages need plain static storage.
+STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"

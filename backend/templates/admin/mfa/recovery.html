@@ -1,0 +1,22 @@
+{% extends 'unfold/layouts/unauthenticated.html' %}
+
+{% load i18n static unfold %}
+
+{% block content %}
+    {% translate 'Save your recovery codes' as heading %}
+    {% include "unfold/helpers/unauthenticated_title.html" with title=heading subtitle=_('Two-step sign-in is on') %}
+
+    <p class="mb-4 text-sm">{% translate 'Each recovery code works once, if you lose your phone. They are shown only now. Store them somewhere safe.' %}</p>
+
+    <ul class="grid grid-cols-2 gap-2 mb-6 font-mono text-sm" dir="ltr" id="recovery-codes">
+        {% for code in recovery_codes %}
+            <li class="bg-base-100 dark:bg-base-800 px-3 py-2 rounded-default select-all">{{ code }}</li>
+        {% endfor %}
+    </ul>
+
+    <div class="flex flex-col gap-3">
+        {% component "unfold/components/button.html" with href=continue_url variant="primary" class="w-full" %}
+            {% translate 'I saved them, continue' %}
+        {% endcomponent %}
+    </div>
+{% endblock %}

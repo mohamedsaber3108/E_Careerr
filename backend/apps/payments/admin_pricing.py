@@ -10,6 +10,7 @@ need a second approver. Nothing here seeds or changes a live price.
 """
 from __future__ import annotations
 
+import uuid as uuid_mod
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -21,19 +22,23 @@ from rest_framework import status
 from rest_framework.views import APIView
 
 from apps.accounts.mfa import RequiresStepUp
+from apps.analytics import segments
+from apps.analytics.models import Segment
 from apps.core import approvals, rbac
 from apps.core.models import FeatureFlag
 from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body, _fail, _ok
 
 from . import catalogue_cache, catalogue_switches, entitlements as ent, price_schedule
 from .catalogue_suggested import ADMIN_SOURCE, SUGGESTED_SOURCE
-from .models import (Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
+from .models import (AddonSpec, Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
 PERM = "pricing.manage"
 SETTING_KEYS = ("ai_credit_weights", "vat", "max_discount_percent")
 VAT_MODES = ("inclusive", "exclusive")
 VAT_AUDIENCES = ("individual", "employer")
 SEGMENT_PREFIXES = ("audience:", "plan:")
+SAVED_SEGMENT_PREFIX = "segment:"
+MAX_SEGMENT_GRANTS = 5000
 
 
 class _Bad(Exception):
@@ -391,8 +396,8 @@ def _execute_price(req) -> dict:
 
 
 def _execute_mass_grant(req) -> dict:
-    g = create_grant(req.payload, granted_by=req.requested_by)
-    return {"grant": str(g.uuid)}
+    made = create_grants(req.payload, granted_by=req.requested_by)
+    return {"grant": str(made[0].uuid), "count": len(made)}
 
 
 approvals.register(approvals.ApprovalAction(
@@ -459,9 +464,47 @@ class PlanPriceView(APIView):
         return _ok({"price": _price_row(price), "approval_id": req.pk}, status.HTTP_201_CREATED)
 
 
+def saved_segment_members(target_id: str) -> tuple[Segment, list[int]]:
+    """The saved analytics.Segment behind `segment:<id>` and the ids of its members right now. Raises _Bad.
+
+    A saved-segment grant is a SNAPSHOT taken when it is approved: one user grant per member. The safer choice
+    for a mass grant: the approver approves a fixed audience, and editing the definition or users drifting into
+    the segment later cannot widen it. Segments hold users only, so a company is never a member.
+    """
+    raw = target_id[len(SAVED_SEGMENT_PREFIX):]
+    seg = Segment.objects.filter(pk=int(raw)).first() if raw.isdigit() else None
+    if seg is None:
+        raise _Bad("Saved segment not found.", "bad_grant", "target_id")
+    try:
+        ids = list(segments.queryset(seg.definition).values_list("pk", flat=True).distinct()[:MAX_SEGMENT_GRANTS + 1])
+    except segments.SegmentError:
+        raise _Bad("The saved segment definition is not valid.", "bad_grant", "target_id")
+    if not ids:
+        raise _Bad("The saved segment has no members.", "bad_grant", "target_id")
+    if len(ids) > MAX_SEGMENT_GRANTS:
+        raise _Bad(f"The saved segment has more than {MAX_SEGMENT_GRANTS} members.", "bad_grant", "target_id")
+    return seg, ids
+
+
 def create_grant(data: dict, granted_by) -> Grant:
     """Validate and store one grant. Raises _Bad. Used by the direct path and by the approval executor."""
+    if str(data.get("target_id") or "").startswith(SAVED_SEGMENT_PREFIX) and data.get("target_type") == "segment":
+        raise _Bad("A saved-segment grant is stored per member: use create_grants.", "bad_grant", "target_id")
     return Grant.objects.create(granted_by=granted_by, **clean_grant(data))
+
+
+def create_grants(data: dict, granted_by) -> list[Grant]:
+    """create_grant, plus saved segments: one user grant per member, all sharing payload.batch and payload.segment."""
+    fields = clean_grant(data)
+    if not (fields["target_type"] == "segment" and fields["target_id"].startswith(SAVED_SEGMENT_PREFIX)):
+        return [Grant.objects.create(granted_by=granted_by, **fields)]
+    seg, ids = saved_segment_members(fields["target_id"])
+    batch = uuid_mod.uuid4().hex
+    base = {k: v for k, v in fields.items() if k not in ("target_type", "target_id", "payload_json", "reason")}
+    payload = {**fields["payload_json"], "segment": seg.pk, "batch": batch}
+    reason = f"[{seg.name}] {fields['reason']}"[:300]
+    return Grant.objects.bulk_create([Grant(target_type="user", target_id=str(i), payload_json=payload,
+                                            reason=reason, granted_by=granted_by, **base) for i in ids])
 
 
 def clean_grant(data: dict) -> dict:
@@ -483,15 +526,25 @@ def clean_grant(data: dict) -> dict:
         from apps.jobs.models import Company
         if not Company.objects.filter(pk=target_id).exists():
             raise _Bad("Company not found.", "bad_grant", "target_id")
-    if target_type == "segment" and not target_id.startswith(SEGMENT_PREFIXES):
-        raise _Bad("A segment is audience:<name> or plan:<slug>.", "bad_grant", "target_id")
+    if target_type == "segment" and not target_id.startswith(SEGMENT_PREFIXES + (SAVED_SEGMENT_PREFIX,)):
+        raise _Bad("A segment is audience:<name>, plan:<slug> or segment:<saved segment id>.", "bad_grant",
+                   "target_id")
+    if target_type == "segment" and target_id.startswith(SAVED_SEGMENT_PREFIX):
+        saved_segment_members(target_id)  # unknown id, bad definition, empty or too large: refuse now
     feature = plan = None
     payload = data.get("payload") if isinstance(data.get("payload"), dict) else {}
-    if kind == "plan":
+    spec = None
+    if kind == "addon":
+        spec = AddonSpec.objects.select_related("package").filter(package__slug=data.get("addon")).first()
+        if spec is None or not spec.grants_json:
+            raise _Bad("add-on not found.", "bad_grant", "addon")
+        # Snapshot of what the add-on gives now, like a purchase: a later edit of the spec changes nobody.
+        payload = {"package": spec.package.slug, "grants": dict(spec.grants_json)}
+    elif kind == "plan":
         plan = Plan.objects.filter(slug=data.get("plan")).first()
         if plan is None:
             raise _Bad("plan not found.", "bad_grant", "plan")
-    else:
+    elif kind != "addon":
         key = "ai_credits" if kind == "ai_credits" else data.get("feature")
         feature = Feature.objects.filter(key=key).first()
         if feature is None:
@@ -505,8 +558,6 @@ def clean_grant(data: dict) -> dict:
             if "value" not in payload:
                 raise _Bad("payload.value is required.", "bad_grant", "payload")
             payload = {"value": clean_value(feature, payload["value"])}
-        elif kind == "addon":
-            raise _Bad("Add-ons are granted by purchase or as extra_limit.", "bad_grant", "kind")
     reason = str(data.get("reason") or "").strip()
     if not reason:
         raise _Bad("A reason is required.", "reason_required", "reason")
@@ -519,6 +570,8 @@ def clean_grant(data: dict) -> dict:
             expires_at = timezone.make_aware(expires_at)
         if expires_at <= timezone.now():
             raise _Bad("expires_at must be in the future.", "bad_expiry", "expires_at")
+    elif spec is not None and spec.duration_days:
+        expires_at = timezone.now() + timedelta(days=spec.duration_days)  # the add-on's own period
     return dict(target_type=target_type, target_id=target_id, kind=kind, feature=feature, plan=plan,
                 payload_json=payload, reason=reason[:300], expires_at=expires_at)
 
@@ -549,7 +602,8 @@ class GrantListCreateView(APIView):
                 with transaction.atomic():
                     req = approvals.create_request(
                         user=request.user, action="pricing.mass_grant", payload={k: body.get(k) for k in (
-                            "target_type", "target_id", "kind", "feature", "plan", "payload", "reason", "expires_at")},
+                            "target_type", "target_id", "kind", "feature", "plan", "addon", "payload", "reason",
+                            "expires_at")},
                         summary=f"Grant {body.get('kind')} to {body.get('target_type')} {body.get('target_id') or ''}: "
                                 f"{str(body.get('reason'))[:120]}", request=request)
             except approvals.ApprovalError as e:

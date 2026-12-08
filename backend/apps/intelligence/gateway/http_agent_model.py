@@ -256,7 +256,10 @@ def build_http_agent_model(route: ResolvedRoute, *, task: str = "chat", feature:
             for _attempt in range(1 + max(0, rt.retries)):
                 started = time.time()
                 try:
-                    parts, tin, tout = _ADAPTERS[rt.provider](rt, system, turns, info)
+                    from .redaction import apply_turns
+
+                    r_system, r_turns = apply_turns(system, turns, rt.provider)  # per-provider policy (spec 11.1)
+                    parts, tin, tout = _ADAPTERS[rt.provider](rt, r_system, r_turns, info)
                     _record(rt, task, feature, tin, tout, int((time.time() - started) * 1000))
                     return ModelResponse(parts=parts or [TextPart("")], usage=RequestUsage(input_tokens=tin, output_tokens=tout),
                                          model_name=rt.model_id)

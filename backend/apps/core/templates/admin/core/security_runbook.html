@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="flex flex-col gap-4">
+    {% component "unfold/components/card.html" with title=title %}
+        <pre dir="ltr" style="white-space: pre-wrap; font-family: inherit; text-align: start">{{ text }}</pre>
+    {% endcomponent %}
+    {% if back_url %}<p><a class="underline" href="{{ back_url }}">{% translate "Back to the security centre" %}</a></p>{% endif %}
+</div>
+{% endblock %}

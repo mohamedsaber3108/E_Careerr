@@ -1,0 +1,41 @@
+{% extends 'unfold/layouts/unauthenticated.html' %}
+
+{% load i18n static unfold %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    {{ form.media }}
+{% endblock %}
+
+{% block content %}
+    {% translate 'Set up two-step sign-in' as heading %}
+    {% include "unfold/helpers/unauthenticated_title.html" with title=heading subtitle=site_title|default:_('Django site admin') %}
+
+    {% if message %}
+        <div class="flex flex-col gap-4 mb-8 *:mb-0">
+            {% include "unfold/helpers/messages/error.html" with error=message %}
+        </div>
+    {% endif %}
+
+    <p class="mb-4 text-sm">{% translate 'Every staff account needs a second step. Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy or 1Password), then enter the 6-digit code it shows.' %}</p>
+
+    <div class="flex justify-center mb-4">
+        <div class="bg-white p-2 rounded-default border border-base-200 w-48 h-48" role="img" aria-label="{% translate 'QR code for your authenticator app' %}">{{ qr|safe }}</div>
+    </div>
+
+    <p class="mb-1 text-sm">{% translate 'Cannot scan? Enter this key in the app (time-based, 6 digits):' %}</p>
+    <p class="mb-6 font-mono text-sm break-all select-all" dir="ltr">{{ secret_grouped }}</p>
+
+    <form action="{{ app_path }}" method="post" id="mfa-enrol-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        {% include "unfold/helpers/field.html" with field=form.code %}
+
+        <div class="flex flex-col gap-3 mt-6">
+            {% component "unfold/components/button.html" with submit=1 variant="primary" class="submit-row w-full" %}
+                {% translate 'Confirm and turn on' %} <span class="material-symbols-outlined relative right-0 transition-all group-hover:-right-1 text-sm">arrow_forward</span>
+            {% endcomponent %}
+        </div>
+    </form>
+{% endblock %}

@@ -15,6 +15,10 @@ class SalaryDataAdmin(admin.ModelAdmin):
     
     list_display = ['job_title', 'company_name', 'salary_range', 'frequency', 'is_verified', 'extracted_at']
     list_filter = ['frequency', 'is_verified', 'source', 'extracted_at']
+    list_select_related = ['job', 'job__company']
+    date_hierarchy = 'extracted_at'
+    ordering = ['-extracted_at']
+    raw_id_fields = ['job']
     search_fields = ['job__title', 'job__company__name', 'salary_currency']
     readonly_fields = ['last_updated_at', 'annualized_salary_min', 'annualized_salary_max']
     
@@ -41,6 +45,8 @@ class MarketRateAdmin(admin.ModelAdmin):
     
     list_display = ['role', 'location', 'experience_level', 'median_salary', 'sample_size', 'data_last_updated']
     list_filter = ['experience_level', 'currency', 'data_last_updated']
+    date_hierarchy = 'data_last_updated'
+    ordering = ['role', 'location']
     search_fields = ['role', 'location']
     readonly_fields = ['data_last_updated']
     
@@ -55,6 +61,10 @@ class SalaryBenchmarkAdmin(admin.ModelAdmin):
     
     list_display = ['user_email', 'role', 'location', 'percentile_rank', 'is_underpaid', 'calculated_at']
     list_filter = ['is_underpaid', 'experience_level', 'calculated_at']
+    list_select_related = ['user']
+    date_hierarchy = 'calculated_at'
+    ordering = ['-calculated_at']
+    raw_id_fields = ['user']
     search_fields = ['user__email', 'role', 'location']
     readonly_fields = ['calculated_at']
     
@@ -69,6 +79,10 @@ class SalaryInsightAdmin(admin.ModelAdmin):
     
     list_display = ['title', 'insight_type', 'user_email', 'priority', 'is_actionable', 'generated_at']
     list_filter = ['insight_type', 'priority', 'is_actionable', 'ai_model', 'generated_at']
+    list_select_related = ['user']
+    date_hierarchy = 'generated_at'
+    ordering = ['-generated_at']
+    raw_id_fields = ['user', 'employer']
     search_fields = ['title', 'description', 'user__email']
     readonly_fields = ['generated_at']
     
@@ -83,6 +97,10 @@ class SalaryAlertAdmin(admin.ModelAdmin):
     
     list_display = ['title', 'alert_type', 'user_email', 'impact', 'is_read', 'is_resolved', 'created_at']
     list_filter = ['alert_type', 'impact', 'is_read', 'is_resolved', 'created_at']
+    list_select_related = ['user']
+    date_hierarchy = 'created_at'
+    ordering = ['-created_at']
+    raw_id_fields = ['user']
     search_fields = ['title', 'description', 'user__email']
     readonly_fields = ['created_at']
     

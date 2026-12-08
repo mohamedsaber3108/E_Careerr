@@ -10,7 +10,11 @@ Spec 01 task 8: controlled exports.
 """
 from __future__ import annotations
 
+import base64
 import csv
+import hashlib
+import io
+import logging
 import os
 from datetime import timedelta
 
@@ -23,8 +27,80 @@ from apps.core import approvals
 from apps.core.audit import record_strict
 from apps.core.models import ExportJob
 
+logger = logging.getLogger(__name__)
+
 LINK_SALT = "core.export.link"
 LINK_MAX_AGE = 900
+ENC_MAGIC = b"USAMENC1:"  # files without this prefix are old plaintext exports and still download
+
+
+# ── encryption at rest (master spec 21.2) ────────────────────────────────────
+def _fernet():
+    """Fernet from FIELD_ENCRYPTION_KEY; when it is not a valid Fernet key (or empty) a key is derived from it
+    (or from SECRET_KEY) with SHA-256. shortcut: no key rotation; a changed key makes older files unreadable."""
+    from cryptography.fernet import Fernet
+
+    raw = str(getattr(settings, "FIELD_ENCRYPTION_KEY", "") or "")
+    if raw:
+        try:
+            return Fernet(raw.encode())
+        except ValueError:
+            pass
+    seed = (raw or str(settings.SECRET_KEY)).encode()
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"usam.export.v1" + seed).digest()))
+
+
+def encrypt_bytes(data: bytes) -> bytes:
+    return ENC_MAGIC + _fernet().encrypt(data)
+
+
+def read_export_bytes(path: str) -> bytes:
+    """Plain bytes of an export file. Old unencrypted files are returned as they are."""
+    with open(path, "rb") as fh:
+        blob = fh.read()
+    if not blob.startswith(ENC_MAGIC):
+        return blob
+    return _fernet().decrypt(blob[len(ENC_MAGIC):])
+
+
+# ── unusual volume alert (master spec 21.2) ──────────────────────────────────
+def alert_rows() -> int:
+    return int(getattr(settings, "ADMIN_EXPORT_ALERT_ROWS", 20000))
+
+
+def alert_count() -> int:
+    return int(getattr(settings, "ADMIN_EXPORT_ALERT_COUNT", 10))
+
+
+def check_unusual_volume(user) -> bool:
+    """One staff user: more than ADMIN_EXPORT_ALERT_ROWS rows or ADMIN_EXPORT_ALERT_COUNT exports in the last 24 h
+    raises one deduped high security notification and an audit row that the security summary reads."""
+    if user is None:
+        return False
+    try:
+        from django.db.models import Count, Sum
+
+        from apps.core.admin_notifications import raise_notification
+        from apps.core.audit import record
+
+        since = timezone.now() - timedelta(hours=24)
+        agg = ExportJob.objects.filter(requested_by=user, created_at__gte=since).exclude(status="failed") \
+            .aggregate(n=Count("id"), rows=Sum("row_count"))
+        n, rows = agg["n"] or 0, agg["rows"] or 0
+        if n <= alert_count() and rows <= alert_rows():
+            return False
+        title = f"Unusual export volume by {user.email}"
+        raise_notification(
+            category="security", severity="high", title=title,
+            body=f"{n} exports and {rows} rows in the last 24 hours (limits: {alert_count()} exports, "
+                 f"{alert_rows()} rows).",
+            dedupe_key=f"export-volume:{user.pk}", entity_ref=f"user:{user.pk}")
+        record(actor=user, action="exports.volume_alert", target=f"user:{user.pk}", result="allowed",
+               reason="unusual export volume", after={"exports_24h": n, "rows_24h": rows})
+        return True
+    except Exception:
+        logger.exception("export_volume_check_failed")
+        return False
 
 
 def threshold() -> int:
@@ -116,12 +192,17 @@ def run_export(job_id: int) -> ExportJob:
         path = os.path.join(export_dir(), f"export-{job.pk}.csv")
         count = 0
         who = job.requested_by.email if job.requested_by_id else "unknown"
-        with open(path, "w", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh)
-            w.writerow([f"# Confidential. Exported by {who} at {timezone.now().isoformat()} (export {job.pk})."])
-            for i, row in enumerate(writer(qs)):
-                w.writerow([safe_cell(c) for c in row])
-                count += 1 if i else 0
+        buf = io.StringIO(newline="")
+        w = csv.writer(buf)
+        w.writerow([f"# Confidential. Exported by {who} at {timezone.now().isoformat()} (export {job.pk})."])
+        for i, row in enumerate(writer(qs)):
+            w.writerow([safe_cell(c) for c in row])
+            count += 1 if i else 0
+        plain = buf.getvalue().encode("utf-8")
+        with open(path, "wb") as fh:  # encrypted at rest; the sha256 of the plaintext stays in the job for audit
+            fh.write(encrypt_bytes(plain))
+        os.chmod(path, 0o600)
+        job.params = {**(job.params or {}), "sha256": hashlib.sha256(plain).hexdigest()}
         job.file_path, job.row_count, job.status = path, count, "done"
         job.expires_at = timezone.now() + timedelta(hours=ttl_hours())
     except Exception as exc:
@@ -176,6 +257,7 @@ def request_export(*, user, kind: str, params: dict, reason: str, request=None) 
                       result="allowed", reason=reason[:500], after={"rows": count, "status": job.status})
         if job.status == "queued":
             start(job)
+    check_unusual_volume(user)
     return job
 
 

@@ -1,0 +1,22 @@
+{% load i18n %}
+<section>
+  <h2>{% translate "Status of each AI feature" %}</h2>
+  {% if cards %}
+  <div class="grid">
+    {% for c in cards %}
+    <div class="card">
+      <strong>{{ c.feature }}</strong>
+      {% if c.enabled is None %}<span class="pill off">{% translate "No flag" %}</span>
+      {% elif c.enabled %}<span class="pill">{% translate "Enabled" %}</span>
+      {% else %}<span class="pill off">{% translate "Disabled" %}</span>{% endif %}
+      <div class="muted">{% translate "Model" %}: {{ c.model|default:"-" }}{% if c.provider %} ({{ c.provider }}){% endif %}</div>
+      <div class="muted">{% translate "Last success" %}: {% if c.last_success %}{{ c.last_success|date:"Y-m-d H:i" }}{% else %}-{% endif %}</div>
+      <div class="muted">{% translate "Error rate, last 24 hours" %}:
+        {% if c.error_rate is None %}-{% else %}<span class="{% if c.error_rate > 5 %}bad{% else %}ok{% endif %}">{{ c.error_rate }}%</span> ({{ c.calls_24h }} {% translate "calls" %}){% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">{% translate "No AI calls have been recorded yet." %}</p>
+  {% endif %}
+</section>

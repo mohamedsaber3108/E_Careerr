@@ -46,6 +46,10 @@ def _keep_reference(obj) -> None:
         raise ReferenceImmutable(f"{type(obj).__name__} reference {stored} cannot change")
 
 
+class ProductCodeImmutable(ValueError):
+    """An order's source code was about to change. Once set it never changes (master spec 9.2)."""
+
+
 class Currency(models.TextChoices):
     EGP = "EGP", "Egyptian Pound"
     USD = "USD", "US Dollar"
@@ -111,6 +115,7 @@ class Coupon(UUIDModel):
     first_purchase_only = models.BooleanField(default=False)
     min_amount = models.BigIntegerField(default=0, help_text="Minor units")
     stackable = models.BooleanField(default=False)
+    batch = models.CharField(max_length=40, blank=True, db_index=True, help_text="Set on batch-generated codes")
 
     class Meta:
         db_table = "payments_coupon"
@@ -154,6 +159,9 @@ class Order(UUIDModel):
     currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.EGP)
     status = models.CharField(max_length=12, choices=Status.choices,
                               default=Status.CREATED, db_index=True)
+    # Master spec 9.2: where the sale came from (a code from payments.SourceCode, e.g. C). Blank = not attributed.
+    # Set once at checkout and never changed afterwards.
+    product_code = models.CharField(max_length=10, blank=True, default="", db_index=True)
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -167,6 +175,11 @@ class Order(UUIDModel):
 
     def save(self, *args, **kwargs):
         _keep_reference(self)
+        fields = kwargs.get("update_fields")
+        if self.pk is not None and (fields is None or "product_code" in fields):
+            stored = type(self).objects.filter(pk=self.pk).values_list("product_code", flat=True).first()
+            if stored and stored != self.product_code:
+                raise ProductCodeImmutable(f"Order {self.reference} source code {stored} cannot change")
         if not self.reference:
             self.reference = generate_reference(self.platform_code, Category.ORDER)
         super().save(*args, **kwargs)
@@ -481,3 +494,6 @@ class FinancialAuditLog(UUIDModel):
 
     def __str__(self):
         return f"{self.action} {self.entity_ref}"
+
+
+from .models_pay2 import CouponAssignment, Dispute, DunningAttempt, SourceCode  # noqa: E402,F401

@@ -1,0 +1,57 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<form method="get" class="usam-form">
+  <label>{% translate "Period" %}
+    <select name="days" onchange="this.form.submit()">
+      {% for d in windows %}<option value="{{ d }}"{% if d == days %} selected{% endif %}>{{ d }} {% translate "days" %}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{% translate "Currency" %}
+    <select name="currency" onchange="this.form.submit()">
+      <option value="">{% translate "All" %}</option>
+      <option value="EGP"{% if currency == "EGP" %} selected{% endif %}>EGP</option>
+      <option value="USD"{% if currency == "USD" %} selected{% endif %}>USD</option>
+    </select>
+  </label>
+  <label>{% translate "Source code" %}
+    <select name="source" onchange="this.form.submit()">
+      <option value="">{% translate "All" %}</option>
+      {% for s in sources %}<option value="{{ s.code }}"{% if s.code == source %} selected{% endif %}>{{ s.code }} - {{ s.label }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button class="usam-btn" type="submit">{% translate "Apply" %}</button></noscript>
+</form>
+<p class="usam-note">{% translate "Each number comes from rows in the database. A stage with no data source yet shows Not tracked, never a guess. Counts are rows in the period, not unique visitors. The source code filter applies to the stages that come from orders." %}</p>
+
+<div class="usam-section">
+  <table class="usam-table">
+    <tr><th>{% translate "Stage" %}</th><th>{% translate "Count" %}</th><th>{% translate "Of the previous main stage" %}</th><th style="width:25%"></th><th>{% translate "Where the number comes from" %}</th></tr>
+    {% for s in stages %}
+    <tr><td>{{ s.label }}</td>
+      <td>{% if s.tracked %}{{ s.count }}{% else %}<span class="usam-pill">{% translate "Not tracked" %}</span>{% endif %}</td>
+      <td>{% if s.percent_of_previous is not None %}{{ s.percent_of_previous }}%{% endif %}</td>
+      <td>{% if s.tracked %}<div class="usam-bar-wrap"><div class="usam-bar" style="width:{{ s.width }}%"></div></div>{% endif %}</td>
+      <td class="usam-note">{{ s.source }}{% if s.note %} {{ s.note }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if missing %}
+<div class="usam-section">
+  <h2>{% translate "Stages that need a data source" %}</h2>
+  <ul>{% for s in missing %}<li>{{ s.label }}: {{ s.source }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="usam-section">
+  <h2>{% translate "Orders by source code" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Source code" %}</th><th>{% translate "Orders" %}</th><th>{% translate "Paid" %}</th></tr>
+    {% for r in by_source %}<tr><td>{{ r.code|default:"-" }}</td><td>{{ r.orders }}</td><td>{{ r.paid }}</td></tr>
+    {% empty %}<tr><td colspan="3">{% translate "No order in this period." %}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

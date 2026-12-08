@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { totp } from "./helpers/django-admin";
 
 /**
  * Browser E2E: payments end to end, CI ONLY (spec 07 task 13). It needs the real backend and a browser, so it is
@@ -19,8 +20,8 @@ import { test, expect, type APIRequestContext, type Browser, type Page } from "@
  * Known gaps in the app that this spec works around, not hides:
  *  - Billing for an individual lists plan and transactions, not invoices (EmployerBilling has an invoice list), so
  *    the invoice and its 14% VAT line are read from the invoice API and the printable invoice page.
- *  - The finance console starts a refund (first admin); there is no screen yet for the second admin to approve, so
- *    the second admin approves with the API using their own sign-in.
+ *  - Refunds are started and approved with the admin API, each admin using their own sign-in; the Django admin at
+ *    /admin/ is the only admin screen and is covered by journey-admin-mfa and role-staff.
  */
 
 const API = process.env.E2E_API_URL ?? "http://localhost:8000/api/v1";
@@ -29,6 +30,12 @@ const PASSWORD = "E2ETestPass!2345";
 const ADMIN_PASSWORD = "E2EAdminPass!2345";
 const MAKER = "e2e-admin-maker@example.test";
 const CHECKER = "e2e-admin-checker@example.test";
+// Test-only values; the same ones backend seed_e2e_payments writes (throwaway accounts, DEBUG-only seed).
+const TOTP_SECRETS: Record<string, string> = {
+  [MAKER]: "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU",
+  [CHECKER]: "MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK",
+};
+const RECOVERY_CODES: Record<string, string> = { [MAKER]: "e2emaker01", [CHECKER]: "e2echeck01" };
 const PACKAGE_NAME = "E2E Pro monthly";
 const PLAN_NAME = "E2E Pro";
 
@@ -70,14 +77,33 @@ async function accessToken(page: Page): Promise<string> {
 async function apiLogin(request: APIRequestContext, email: string) {
   const res = await request.post(`${API}/auth/login/`, { data: { email, password: ADMIN_PASSWORD } });
   expect(res.ok(), `login ${email}`).toBeTruthy();
-  const data = unwrap<{ access: string; refresh?: string }>(await res.json());
+  let data = unwrap<{ access?: string; refresh?: string; mfa_required?: boolean; mfa_token?: string }>(await res.json());
+  if (data.mfa_required) {
+    // The e2e settings require two-step sign-in for staff: second step with a TOTP code from the seeded device.
+    const second = await request.post(`${API}/auth/mfa/verify/`, {
+      data: { mfa_token: data.mfa_token, code: totp(TOTP_SECRETS[email]) },
+    });
+    expect(second.ok(), `two-step sign-in ${email}`).toBeTruthy();
+    data = unwrap(await second.json());
+  }
   expect(data.access).toBeTruthy();
-  return data;
+  return data as { access: string; refresh?: string };
+}
+
+/** Open the step-up window the way a real staff member does: POST /auth/mfa/step-up/ with a code. The seeded
+ *  single-use recovery code is used because the TOTP code of this 30 s step was already spent on the sign-in. */
+async function stepUp(request: APIRequestContext, email: string, token: string) {
+  const res = await request.post(`${API}/auth/mfa/step-up/`, {
+    headers: auth(token),
+    data: { code: RECOVERY_CODES[email] },
+  });
+  expect(res.ok(), `step-up ${email}`).toBeTruthy();
 }
 
 /** A page already signed in as a staff user, in its own browser context. */
 async function staffPage(browser: Browser, request: APIRequestContext, email: string) {
   const tokens = await apiLogin(request, email);
+  await stepUp(request, email, tokens.access); // refund and decide both need a fresh step-up
   const context = await browser.newContext();
   await context.addInitScript(
     ([access, refresh]) => {
@@ -167,7 +193,7 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
     const printable = await request.get(`${API}/payments/invoices/${invoice!.reference}/?view=html&lang=en`, { headers: auth(token) });
     expect(await printable.text()).toContain("14%");
 
-    // 6. Finance console: the first admin starts the refund; above the threshold it needs a second admin.
+    // 6. Finance: the first admin starts the refund; above the threshold it needs a second admin.
     const maker = await staffPage(browser, request, MAKER);
     const checker = await staffPage(browser, request, CHECKER);
     try {
@@ -177,12 +203,13 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
       const paymentRef = rows.find((r) => r.provider_reference === providerRef)?.reference;
       expect(paymentRef, "the paid payment is in the finance list").toBeTruthy();
 
-      await maker.page.goto("/admin/finance");
-      const row = maker.page.locator("tr", { hasText: paymentRef! });
-      await expect(row).toBeVisible({ timeout: 15_000 });
-      maker.page.once("dialog", (d) => d.accept("e2e refund"));
-      await row.getByRole("button", { name: /^refund$/i }).click();
-      await expect(maker.page.getByText(/second staff member must approve/i)).toBeVisible({ timeout: 10_000 });
+      // The refund is started through the API (the old React finance screen is gone; the Django admin at /admin/
+      // lists payments read-only). Above the threshold it answers 202 and waits for a second staff member.
+      const started = await request.post(`${API}/payments/admin/refund/`, {
+        headers: auth(maker.token),
+        data: { payment_reference: paymentRef, reason: "e2e refund" },
+      });
+      expect(started.status()).toBe(202);
 
       const pending = unwrap<Array<{ reference: string; payment: string; status: string }>>(
         await (await request.get(`${API}/payments/admin/refund-requests/`, { headers: auth(maker.token) })).json(),
@@ -196,9 +223,11 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
       const other = await request.post(decide, { headers: auth(checker.token), data: { decision: "approve" } });
       expect(other.status()).toBe(200);
 
-      // The second admin sees the payment as refunded in the console.
-      await checker.page.goto("/admin/finance");
-      await expect(checker.page.locator("tr", { hasText: paymentRef! })).toContainText(/refunded/i, { timeout: 15_000 });
+      // The second admin sees the payment as refunded in the finance list.
+      const after = unwrap<Array<{ reference: string; status: string }>>(
+        await (await request.get(`${API}/payments/admin/transactions/`, { headers: auth(checker.token) })).json(),
+      );
+      expect(after.find((r) => r.reference === paymentRef)?.status).toMatch(/refunded/i);
     } finally {
       await maker.context.close();
       await checker.context.close();

@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { MOTION } from "@/lib/motion-tokens";
 import { useToast } from "@/hooks/use-toast";
 import { postAuthDestination } from "@/lib/role-routing";
+import { navigateOrAdmin } from "@/lib/admin-url";
 import { readNextParam } from "@/lib/return-url";
 import { acceptPolicy, setConsent, listPolicies } from "@/services/legal";
 import { MfaRequiredError } from "@/services/auth";
@@ -93,7 +94,7 @@ export default function Login() {
   // Already-authenticated visitors (e.g. hitting /login directly) go to the
   // destination that matches their role, not a one-size-fits-all dashboard.
   useEffect(() => {
-    if (isAuthenticated) navigate(postAuthDestination(user?.role, from), { replace: true });
+    if (isAuthenticated) navigateOrAdmin(navigate, postAuthDestination(user?.role, from));
   }, [isAuthenticated, navigate, from, user?.role]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -150,7 +151,7 @@ export default function Login() {
       }
       // Otherwise route by the freshly-returned role so employers/admins land
       // on their own home instead of the individual dashboard.
-      navigate(postAuthDestination(authedUser?.role, from), { replace: true });
+      navigateOrAdmin(navigate, postAuthDestination(authedUser?.role, from));
     } catch (err: any) {
       if (err instanceof MfaRequiredError) {
         setMfaToken(err.mfaToken);
@@ -173,7 +174,7 @@ export default function Login() {
     setLoading(true);
     try {
       const authedUser = await completeMfaSignIn(mfaToken, mfaCode.trim());
-      navigate(postAuthDestination(authedUser?.role, from), { replace: true });
+      navigateOrAdmin(navigate, postAuthDestination(authedUser?.role, from));
     } catch (err: any) {
       toast({
         title: isAr ? "الرمز غير صحيح" : "Code not accepted",

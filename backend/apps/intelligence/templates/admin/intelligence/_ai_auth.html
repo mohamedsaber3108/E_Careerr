@@ -1,0 +1,9 @@
+{% load i18n %}{% csrf_token %}
+<label>{% translate "Reason (saved in the audit log)" %}
+  <input type="text" name="reason" maxlength="500" autocomplete="off">
+</label>
+{% if stepup_needed %}
+<label>{% translate "Authenticator code (if asked)" %}
+  <input type="text" name="otp_code" inputmode="numeric" autocomplete="one-time-code" maxlength="12">
+</label>
+{% endif %}

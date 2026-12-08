@@ -87,12 +87,16 @@ def embed(texts: list[str], *, model: str = "", input_type: str = "search_docume
         route = ResolvedRoute(provider="bedrock", model_id=model or DEFAULT_BEDROCK_MODEL, source="env",
                               task="embeddings")
     start = time.time()
+    from . import redaction
+
+    classes = redaction.policy_for(route.provider)
+    sent = [redaction.redact(t, classes) for t in texts] if classes else texts  # per-provider policy (spec 11.1)
     try:
         if route.provider == "bedrock":
-            vectors, tokens = _bedrock(route, texts, input_type)
+            vectors, tokens = _bedrock(route, sent, input_type)
             cost = float(BEDROCK_COST_PER_1K * Decimal(tokens) / 1000)
         elif route.provider == "openai_compat":
-            vectors, tokens = _openai(route, texts)
+            vectors, tokens = _openai(route, sent)
             cost = float(route.cost_in_per_1k * Decimal(tokens) / 1000)
         else:
             raise AIProviderError(f"Provider {route.provider} cannot make embeddings here. Use Bedrock or an "

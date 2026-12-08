@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/core/u360_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="u360">
+  <div class="u360-head">
+    <div>
+      <strong>{{ company.name }}</strong>
+      <span class="u360-badge {% if company.is_active %}ok{% else %}bad{% endif %}">{% if company.is_active %}{% translate "Active" %}{% else %}{% translate "Suspended" %}{% endif %}</span>
+    </div>
+    {% if queue_url %}<a class="u360-btn light" href="{{ queue_url }}">{% translate "Employer verification queue" %}</a>{% endif %}
+  </div>
+  <nav class="u360-nav">{% for s in sections %}<a href="#{{ s.id }}">{{ s.title }}</a>{% endfor %}</nav>
+  {% for s in sections %}{% include "admin/core/u360_section.html" %}{% endfor %}
+</div>
+{% endblock %}

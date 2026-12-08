@@ -1,0 +1,126 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<form method="get" class="usam-form">
+  <input type="search" name="q" value="{{ q }}" size="48" autofocus
+         placeholder="{% translate 'Order, payment, attempt, gateway reference, invoice or refund id' %}">
+  <button class="usam-btn" type="submit">{% translate "Search" %}</button>
+</form>
+{% if not searched %}
+<form method="get" class="usam-form">
+  <label>{% translate "Source code" %}
+    <select name="source" onchange="this.form.submit()">
+      <option value="">{% translate "All" %}</option>
+      {% for s in sources %}<option value="{{ s.code }}"{% if s.code == source %} selected{% endif %}>{{ s.code }} - {{ s.label }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+{% endif %}
+
+{% if searched and not detail %}
+<p>{% translate "Nothing matches this id." %}</p>
+{% endif %}
+
+{% if matches|length > 1 %}
+<p class="usam-note">{% translate "Other matches" %}:
+  {% for ref in matches %}{% if not forloop.first %}<a href="?q={{ ref|urlencode }}">{{ ref }}</a> {% endif %}{% endfor %}</p>
+{% endif %}
+
+{% if detail %}
+<div class="usam-grid">
+  <div class="usam-card"><div class="label">{% translate "Order" %}</div><div class="value">{{ detail.order.reference }}</div>
+    <div class="usam-note">{{ detail.order.get_status_display }} / {{ detail.order.platform_code }}</div>
+    <div class="usam-note">{% translate "Source code" %}: {{ detail.order.product_code|default:"-" }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Customer" %}</div><div class="value" style="font-size:1rem">{{ detail.order.user.email }}</div>
+    <div class="usam-note">{% if detail.order.company %}{{ detail.order.company }}{% endif %}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Package" %}</div><div class="value" style="font-size:1rem">{{ detail.order.package.name }}</div>
+    <div class="usam-note">{% translate "Coupon" %}: {{ detail.order.coupon.code|default:"-" }}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Total" %}</div><div class="value">{{ detail.total }}</div>
+    <div class="usam-note">{% translate "Discount" %}: {{ detail.discount }}</div></div>
+</div>
+
+<div class="usam-section">
+  <h2>{% translate "Payments" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Reference" %}</th><th>{% translate "Status" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Gateway" %}</th><th>{% translate "Gateway reference" %}</th><th>{% translate "Refundable" %}</th></tr>
+    {% for row in detail.payments %}
+    <tr><td><a href="{% url 'admin:payments_payment_change' row.p.pk %}">{{ row.p.reference }}</a></td><td>{{ row.p.status }}</td><td>{{ row.amount }}</td>
+        <td>{{ row.p.provider|default:"-" }}</td><td>{{ row.p.provider_reference|default:"-" }}</td><td>{{ row.refundable_text }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="usam-section">
+  <h2>{% translate "Timeline" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "When" %}</th><th>{% translate "Step" %}</th><th>{% translate "What happened" %}</th><th>{% translate "Reference" %}</th><th>{% translate "Amount" %}</th></tr>
+    {% for e in detail.events %}
+    <tr><td>{{ e.at|date:"Y-m-d H:i:s" }}</td><td><span class="usam-pill">{{ e.kind }}</span></td><td>{{ e.title }}{% if e.error %} ({{ e.error }}){% endif %}</td>
+        <td>{{ e.reference|default:"" }}</td><td>{{ e.amount_text }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if can_manage %}
+<div class="usam-section">
+  <h2>{% translate "Ask for a refund" %}</h2>
+  <p class="usam-note">{% translate "A refund is a request. A different staff member must approve it before any money moves." %}</p>
+  {% for row in detail.payments %}{% if row.refundable %}
+  <form method="post" class="usam-form">{% csrf_token %}
+    <input type="hidden" name="action" value="request_refund">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="payment_reference" value="{{ row.p.reference }}">
+    <label>{{ row.p.reference }}<br><input name="amount" placeholder="{% translate 'Amount (blank = all)' %}: {{ row.refundable_text }}" size="28"></label>
+    <label>{% translate "Reason" %}<br><input name="reason" required size="40"></label>
+    <button class="usam-btn" type="submit">{% translate "Request refund" %}</button>
+  </form>
+  {% endif %}{% endfor %}
+</div>
+{% endif %}
+
+{% if detail.refund_requests %}
+<div class="usam-section">
+  <h2>{% translate "Refund requests on this transaction" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Reference" %}</th><th>{% translate "Status" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Requested by" %}</th><th>{% translate "Reason" %}</th></tr>
+    {% for r in detail.refund_requests %}
+    <tr><td>{{ r.reference }}</td><td>{{ r.status }}</td><td>{{ r.amount }}</td><td>{{ r.requested_by.email }}</td><td>{{ r.reason }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endif %}
+
+{% if not searched %}
+<div class="usam-section">
+  <h2>{% translate "Refund requests waiting for a second person" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Reference" %}</th><th>{% translate "Payment" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Requested by" %}</th><th>{% translate "Reason" %}</th><th></th></tr>
+    {% for r in pending_requests %}
+    <tr><td>{{ r.reference }}</td><td><a href="?q={{ r.payment.reference|urlencode }}">{{ r.payment.reference }}</a></td><td>{{ r.amount }} {{ r.currency }}</td>
+        <td>{{ r.requested_by.email }}</td><td>{{ r.reason }}</td>
+        <td>{% if can_manage %}
+          <form method="post" class="usam-form" style="margin:0">{% csrf_token %}
+            <input type="hidden" name="action" value="decide_refund"><input type="hidden" name="q" value="">
+            <input type="hidden" name="reference" value="{{ r.reference }}">
+            <button class="usam-btn" name="decision" value="approve" type="submit">{% translate "Approve" %}</button>
+            <button class="usam-btn alt" name="decision" value="reject" type="submit">{% translate "Reject" %}</button>
+          </form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6">{% translate "No refund request is waiting." %}</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="usam-section">
+  <h2>{% translate "Latest payments" %}</h2>
+  <table class="usam-table">
+    <tr><th>{% translate "Reference" %}</th><th>{% translate "Order" %}</th><th>{% translate "Package" %}</th><th>{% translate "Status" %}</th><th>{% translate "Source" %}</th><th>{% translate "Provider" %}</th><th>{% translate "When" %}</th></tr>
+    {% for p in recent %}
+    <tr><td><a href="?q={{ p.reference|urlencode }}">{{ p.reference }}</a></td><td>{{ p.order.reference }}</td><td>{{ p.order.package.name }}</td>
+        <td>{{ p.status }}</td><td>{{ p.order.product_code|default:"-" }}</td><td>{{ p.provider|default:"-" }}</td><td>{{ p.created_at|date:"Y-m-d H:i" }}</td></tr>
+    {% empty %}<tr><td colspan="7">{% translate "No payment yet." %}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

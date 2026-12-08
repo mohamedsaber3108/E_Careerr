@@ -1,0 +1,530 @@
+"""
+Django admin pages for AI (spec 01b, master spec section 11): "AI Model & API Key" and "AI usage".
+
+The pages write through the same models and gateway the old console API used (config_views.py). Every change needs
+the `ai.config` role, a reason, a recent authenticator code (step-up) and leaves an AuditEvent row in the same
+transaction. The API key is write-only: it is read from the POST body once, stored encrypted by the model, and never
+placed in a template context, a message, a log line, an audit row or an export.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import admin, messages
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Max, Q, Sum
+from django.http import HttpResponseNotAllowed
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from apps.accounts import mfa
+from apps.core.admin_gates import gated, table_probe
+from apps.core.admin_upgrade import register_admin_view, register_page
+from apps.core.audit import AuditWriteFailed, record, record_strict
+from apps.intelligence import gateway
+from apps.intelligence.config_views import PRODUCT_AREAS, PROVIDERS, TASKS, _budget_row, _check_provider_fields, _key_source
+from apps.intelligence.gateway import budget as gw_budget
+from apps.intelligence.gateway.sanitize import scrub
+from apps.intelligence.models import (
+    AI_TASKS, AIBudget, AIGatewayConfig, AIModelRoute, AIProviderCredential, AIUsage,
+)
+
+logger = logging.getLogger(__name__)
+
+PERMISSION = "ai.config"
+CONFIG_TEMPLATE = "admin/intelligence/ai_config.html"
+USAGE_TEMPLATE = "admin/intelligence/ai_usage.html"
+
+
+# ── helpers ───────────────────────────────────────────────────────────────────
+def _step_up_ok(request) -> bool:
+    """The check the old AI config API used (mfa.RequiresStepUp). A code typed on the form opens the window."""
+    if mfa.RequiresStepUp().has_permission(request, None):
+        return True
+    code = str(request.POST.get("otp_code") or "").strip()
+    device = mfa.get_device(request.user)
+    if code and device is not None and device.confirmed:
+        result = mfa.verify_code(device, code, request=request, context="step_up")
+        if result.ok:
+            device.refresh_from_db()
+            mfa.open_step_up(device)
+            return True
+    return False
+
+
+def _post_key(request) -> str:
+    return str(request.POST.get("api_key") or "").strip()
+
+
+def _clean(text: str, key: str = "") -> str:
+    return scrub(text, (key,), limit=500) if text else ""
+
+
+def _decimal(raw, *, lo=None, hi=None, allow_blank=True):
+    raw = str(raw if raw is not None else "").strip()
+    if raw == "":
+        if allow_blank:
+            return None
+        raise ValueError(_("A number is required."))
+    try:
+        value = Decimal(raw)
+    except InvalidOperation as exc:
+        raise ValueError(_("Enter a valid number.")) from exc
+    if (lo is not None and value < lo) or (hi is not None and value > hi):
+        raise ValueError(_("The number is out of range."))
+    return value
+
+
+def _int(raw, *, lo, hi):
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError) as exc:
+        raise ValueError(_("Enter a whole number.")) from exc
+    if not lo <= value <= hi:
+        raise ValueError(_("The number is out of range."))
+    return value
+
+
+def _fail(request, text: str):
+    messages.error(request, text)
+    return False
+
+
+def _audit(request, action, target, reason, before=None, after=None):
+    record_strict(request=request, action=action, target=target[:300], result="allowed", status_code=200,
+                  reason=reason[:500], before=before, after=after)
+
+
+# ── page data (real queries only) ─────────────────────────────────────────────
+def credential_rows():
+    rows = []
+    for c in AIProviderCredential.objects.select_related("created_by").order_by("provider", "label"):
+        rows.append({
+            "id": c.pk, "provider": c.provider, "provider_label": c.get_provider_display(), "label": c.label,
+            "base_url": c.base_url, "last4": c.key_last4, "has_key": bool(c.key_last4), "is_active": c.is_active,
+            "rotated_at": c.rotated_at, "updated_at": c.updated_at,
+            "history": [{"last4": h.get("last4", ""), "at": h.get("at", "")}
+                        for h in reversed(list(c.rotation_history or [])[-10:])],
+        })
+    return rows
+
+
+def route_rows():
+    return [{"id": r.pk, "task": r.task, "task_label": r.get_task_display(), "credential": r.credential,
+             "provider": r.credential.provider, "model_id": r.model_id, "temperature": r.temperature,
+             "max_tokens": r.max_tokens, "timeout_s": r.timeout_s, "retries": r.retries,
+             "fallback": r.fallback_route, "is_active": r.is_active}
+            for r in AIModelRoute.objects.select_related("credential", "fallback_route").order_by("task", "-is_active")]
+
+
+def active_source() -> dict:
+    """01b-2.4: which key serves AI right now. Per task: an admin route, or the environment fallback."""
+    cfg = _key_source()
+    active = {r.task: r for r in AIModelRoute.objects.select_related("credential").filter(is_active=True)}
+    per_task = []
+    for task, label in AI_TASKS:
+        r = active.get(task)
+        if cfg["gateway_enabled"] and r is not None and r.credential.is_active:
+            c = r.credential
+            per_task.append({"task": label, "source": "admin", "detail": f"{c.get_provider_display()} / {r.model_id}"
+                             + (f" (...{c.key_last4})" if c.key_last4 else "")})
+        else:
+            per_task.append({"task": label, "source": "env", "detail": _("Server environment (Bedrock)")})
+    return {"gateway_enabled": cfg["gateway_enabled"], "environment": cfg["legacy_credentials"], "per_task": per_task}
+
+
+def status_cards():
+    """01b-5.1: per AI feature: flag, model in use, last success, error rate over 24 h."""
+    from apps.core.models import FeatureFlag
+
+    now = timezone.now()
+    flags = {f.key: f.is_enabled for f in FeatureFlag.objects.all()}
+    day = now - timedelta(hours=24)
+    recent = {r["feature"]: r for r in AIUsage.objects.filter(created_at__gte=day).values("feature").annotate(
+        total=Count("id"), bad=Count("id", filter=Q(ok=False)))}
+    cards = []
+    for row in AIUsage.objects.values("feature").annotate(last=Max("created_at")).order_by("feature"):
+        feat = row["feature"]
+        last_ok = AIUsage.objects.filter(feature=feat, ok=True).order_by("-created_at").first()
+        r = recent.get(feat)
+        total = r["total"] if r else 0
+        cards.append({"feature": feat or "-", "enabled": flags.get(feat), "model": last_ok.model_id if last_ok else "",
+                      "provider": last_ok.provider if last_ok else "", "last_success": last_ok.created_at if last_ok else None,
+                      "calls_24h": total,
+                      "error_rate": round(100 * r["bad"] / total, 1) if r and total else None})
+    return cards
+
+
+# ── write handlers: each returns True when something was saved ────────────────
+def _toggle_gateway(request, reason):
+    enabled = request.POST.get("enabled") == "1"
+    with transaction.atomic():
+        cfg = AIGatewayConfig.get()
+        before = cfg.enabled
+        cfg.enabled, cfg.updated_by = enabled, request.user
+        cfg.save()
+        _audit(request, "ai.gateway.enabled", "ai-gateway", reason, {"enabled": before}, {"enabled": enabled})
+    messages.success(request, _("The AI gateway is now on.") if enabled else _("The AI gateway is now off."))
+    return True
+
+
+def _test_result_for_form(request, provider, model, key, base_url):
+    result = gateway.test_connection(provider=provider, model_id=model, api_key=key, base_url=base_url)
+    result["error"] = _clean(result.get("error", ""), key)
+    return result
+
+
+def _save_credential(request, reason, ctx):
+    key = _post_key(request)
+    cred_id = request.POST.get("cred_id") or ""
+    cred = AIProviderCredential.objects.filter(pk=cred_id).first() if cred_id else None
+    if cred_id and cred is None:
+        return _fail(request, _("This credential does not exist."))
+    provider = request.POST.get("provider") if cred is None else cred.provider
+    base_url = str(request.POST.get("base_url", cred.base_url if cred else "") or "").strip()
+    body = {"provider": provider, "base_url": base_url}
+    if (msg := _check_provider_fields(body, partial=cred is not None)):
+        return _fail(request, msg)
+    if provider not in PROVIDERS:
+        return _fail(request, _("Choose a provider."))
+    label = str(request.POST.get("label", cred.label if cred else "") or "").strip()
+    if not label or len(label) > 80:
+        return _fail(request, _("A label of 1 to 80 characters is required."))
+    if cred is None and provider != "bedrock" and not key and not base_url.startswith("http://localhost"):
+        return _fail(request, _("An API key is required for this provider."))
+    is_active = request.POST.get("is_active") == "on"
+    if key and request.POST.get("save_anyway") != "on":  # 01b-3.2: a failed test blocks the save
+        model = str(request.POST.get("test_model_id") or "").strip()
+        if not model:
+            return _fail(request, _("Give a model id to test the key with, or tick 'save anyway'."))
+        result = _test_result_for_form(request, provider, model, key, base_url)
+        ctx["test_result"] = result
+        if not result["ok"]:
+            return _fail(request, _("The test call failed, so nothing was saved. Fix the key or tick 'save anyway'."))
+    try:
+        with transaction.atomic():
+            if cred is None:
+                cred = AIProviderCredential(provider=provider, created_by=request.user)
+                before = None
+            else:
+                cred = AIProviderCredential.objects.select_for_update().get(pk=cred.pk)
+                before = {"label": cred.label, "base_url": cred.base_url, "is_active": cred.is_active,
+                          "key_last4": cred.key_last4}
+            cred.label, cred.base_url, cred.is_active = label, base_url, is_active
+            if key:
+                cred.set_key(key, request.user)
+            cred.save()
+            _audit(request, "ai.credential.update" if before else "ai.credential.create", f"ai-credential:{cred.pk}",
+                   reason, before, {"provider": provider, "label": label, "base_url": base_url, "is_active": is_active,
+                                    "key_last4": cred.key_last4, "key_replaced": bool(key)})
+    except IntegrityError:
+        return _fail(request, _("Could not save. Try again."))
+    messages.success(request, _("Credential saved."))
+    return True
+
+
+def _delete_credential(request, reason):
+    with transaction.atomic():
+        cred = AIProviderCredential.objects.select_for_update().filter(pk=request.POST.get("cred_id") or 0).first()
+        if cred is None:
+            return _fail(request, _("This credential does not exist."))
+        if cred.routes.exists():
+            return _fail(request, _("Remove the routes that use this credential first."))
+        # Spec 6.4: deleting an AI key needs a second person. The key stays until they approve.
+        from apps.core import admin_sensitive
+
+        if admin_sensitive.request_ai_credential_delete(request, cred, reason) is None:
+            return _fail(request, _("You cannot request this action."))
+    messages.success(request, _("The deletion was sent to a second approver. The key stays until it is approved."))
+    return True
+
+
+def _route_row(r):
+    return {"task": r.task, "credential_id": r.credential_id, "model_id": r.model_id, "temperature": r.temperature,
+            "max_tokens": r.max_tokens, "timeout_s": r.timeout_s, "retries": r.retries,
+            "fallback_route_id": r.fallback_route_id, "is_active": r.is_active}
+
+
+def _save_route(request, reason):
+    p = request.POST
+    task = p.get("task")
+    if task not in TASKS:
+        return _fail(request, _("Choose a task."))
+    cred = AIProviderCredential.objects.filter(pk=p.get("credential_id") or 0).first()
+    if cred is None:
+        return _fail(request, _("Choose a credential."))
+    model_id = str(p.get("model_id") or "").strip()
+    if not model_id or len(model_id) > 200:
+        return _fail(request, _("A model id is required."))
+    try:
+        temperature = _decimal(p.get("temperature"), lo=0, hi=2)
+        max_tokens = None if not str(p.get("max_tokens") or "").strip() else _int(p.get("max_tokens"), lo=1, hi=200000)
+        timeout_s = _int(p.get("timeout_s") or 30, lo=1, hi=600)
+        retries = _int(p.get("retries") or 1, lo=0, hi=5)
+        cost_in = _decimal(p.get("cost_in_per_1k") or "0", lo=0, hi=1000, allow_blank=False)
+        cost_out = _decimal(p.get("cost_out_per_1k") or "0", lo=0, hi=1000, allow_blank=False)
+    except ValueError as exc:
+        return _fail(request, str(exc))
+    active = p.get("is_active") == "on"
+    try:
+        with transaction.atomic():
+            route = AIModelRoute.objects.select_for_update().filter(pk=p.get("route_id")).first() \
+                if p.get("route_id") else None
+            before = _route_row(route) if route else None
+            fb = None
+            if p.get("fallback_route_id"):
+                fb = AIModelRoute.objects.filter(pk=p["fallback_route_id"]).first()
+                if fb is None or (route and fb.pk == route.pk):
+                    return _fail(request, _("The fallback route is not valid."))
+            if route is None:
+                route = AIModelRoute(is_active=False)
+            route.task, route.credential, route.model_id = task, cred, model_id
+            route.temperature = None if temperature is None else float(temperature)
+            route.max_tokens, route.timeout_s, route.retries = max_tokens, timeout_s, retries
+            route.cost_in_per_1k, route.cost_out_per_1k, route.fallback_route = cost_in, cost_out, fb
+            if active:  # one active route per task: the new one replaces the old one
+                AIModelRoute.objects.filter(task=task, is_active=True).exclude(pk=route.pk).update(is_active=False)
+            route.is_active = active
+            route.save()
+            _audit(request, "ai.route.save", f"ai-route:{route.pk} {task}", reason, before, _route_row(route))
+    except IntegrityError:
+        return _fail(request, _("Another route for this task is active. Try again."))
+    messages.success(request, _("Model route saved."))
+    return True
+
+
+def _delete_route(request, reason):
+    with transaction.atomic():
+        r = AIModelRoute.objects.select_for_update().filter(pk=request.POST.get("route_id") or 0).first()
+        if r is None:
+            return _fail(request, _("This route does not exist."))
+        info, pk = {"task": r.task, "model_id": r.model_id}, r.pk
+        AIModelRoute.objects.filter(fallback_route_id=pk).update(fallback_route=None)
+        r.delete()
+        _audit(request, "ai.route.delete", f"ai-route:{pk}", reason, info, None)
+    messages.success(request, _("Model route deleted."))
+    return True
+
+
+def _save_budget(request, reason):
+    p = request.POST
+    scope = p.get("scope")
+    if scope not in ("global", "feature"):
+        return _fail(request, _("Choose a budget scope."))
+    key = str(p.get("feature_key") or "").strip()[:60] if scope == "feature" else ""
+    if scope == "feature" and not key:
+        return _fail(request, _("A feature key is required for a feature budget."))
+    try:
+        limit = _decimal(p.get("monthly_limit_usd"), lo=0, hi=10_000_000, allow_blank=False)
+        daily = _decimal(p.get("daily_limit_usd"), lo=0, hi=10_000_000)
+    except ValueError as exc:
+        return _fail(request, str(exc))
+    if daily is not None and daily > limit:
+        return _fail(request, _("The daily limit cannot be above the monthly limit."))
+    hard = p.get("hard_stop") == "on"
+    with transaction.atomic():
+        existing = AIBudget.objects.filter(scope=scope, feature_key=key).first()
+        before = _budget_row(existing) if existing else None
+        b, _created = AIBudget.objects.update_or_create(
+            scope=scope, feature_key=key,
+            defaults={"monthly_limit_usd": limit, "daily_limit_usd": daily, "hard_stop": hard})
+        _audit(request, "ai.budget.set", f"ai-budget:{scope}:{key}", reason, before, _budget_row(b))
+    messages.success(request, _("Budget saved."))
+    return True
+
+
+def _delete_budget(request, reason):
+    with transaction.atomic():
+        b = AIBudget.objects.select_for_update().filter(pk=request.POST.get("budget_id") or 0).first()
+        if b is None:
+            return _fail(request, _("This budget does not exist."))
+        info = {"scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": str(b.monthly_limit_usd)}
+        pk = b.pk
+        b.delete()
+        _audit(request, "ai.budget.delete", f"ai-budget:{pk}", reason, info, None)
+    messages.success(request, _("Budget deleted."))
+    return True
+
+
+def _run_test(request, ctx):
+    """01b-3.1: a live minimal call through the gateway test service. Needs step-up like the old API (it spends money)."""
+    p = request.POST
+    key = _post_key(request)
+    model = str(p.get("model_id") or "").strip()
+    if not model:
+        return _fail(request, _("Give a model id to test."))
+    cred = AIProviderCredential.objects.filter(pk=p.get("credential_id") or 0).first()
+    if cred is not None:
+        provider, base_url, key = cred.provider, cred.base_url, (key or cred.api_key or "")
+    else:
+        provider, base_url = str(p.get("provider") or ""), str(p.get("base_url") or "").strip()
+        if provider not in PROVIDERS:
+            return _fail(request, _("Choose a provider."))
+    result = gateway.test_connection(provider=provider, model_id=model, api_key=key, base_url=base_url)
+    result["error"] = _clean(result.get("error", ""), key)
+    ctx["test_result"] = result
+    record(request=request, action="ai.credential.test", target=f"ai-provider:{provider}", result="allowed",
+           status_code=200, reason=f"ok={result['ok']} model={model}"[:500])
+    (messages.success if result["ok"] else messages.error)(
+        request, _("Connection works.") if result["ok"] else _("The test call failed."))
+    return True
+
+
+def _run_route_tests(request, ctx):
+    task = str(request.POST.get("task") or "")
+    if task and task not in TASKS:
+        return _fail(request, _("Choose a task."))
+    results = gateway.test_routes(task)
+    for r in results:
+        r["error"] = _clean(r.get("error", ""))
+    ctx["route_results"] = results
+    record(request=request, action="ai.route.test", target=f"ai-routes:{task or 'all'}", result="allowed",
+           status_code=200, reason=f"ok={sum(1 for r in results if r['ok'])}/{len(results)}"[:500])
+    return True
+
+
+def redaction_rows():
+    from apps.intelligence.gateway import redaction as red
+
+    rows = []
+    for key, label in AIProviderCredential.PROVIDERS:
+        on = set(red.policy_for(key))
+        rows.append({"provider": key, "label": label,
+                     "classes": [{"key": k, "label": _(v), "on": k in on} for k, v in red.CLASSES.items()]})
+    return rows
+
+
+def _save_redaction(request, reason):
+    """Spec 11.1: the PII classes stripped before text goes to one provider."""
+    from apps.intelligence.gateway import redaction as red
+    from apps.intelligence.models import AIRedactionPolicy
+
+    provider = request.POST.get("provider")
+    if provider not in dict(AIProviderCredential.PROVIDERS):
+        return _fail(request, _("Choose a provider."))
+    chosen = [c for c in request.POST.getlist("classes") if c in red.CLASSES]
+    with transaction.atomic():
+        row = AIRedactionPolicy.objects.filter(provider=provider).first()
+        before = list(row.classes) if row else []
+        AIRedactionPolicy.objects.update_or_create(provider=provider,
+                                                   defaults={"classes": chosen, "updated_by": request.user})
+        _audit(request, "ai.redaction.save", f"ai-redaction:{provider}", reason, {"classes": before},
+               {"classes": chosen})
+    messages.success(request, _("Data-sharing policy saved."))
+    return True
+
+
+WRITE_ACTIONS = {
+    "save_redaction": _save_redaction,
+    "toggle_gateway": _toggle_gateway, "delete_credential": _delete_credential, "save_route": _save_route,
+    "delete_route": _delete_route, "save_budget": _save_budget, "delete_budget": _delete_budget,
+}
+
+
+# ── views ─────────────────────────────────────────────────────────────────────
+def _config_context(request, ctx):
+    base = {
+        **admin.site.each_context(request), "title": _("AI Model & API Key"),
+        "source": active_source(), "credentials": credential_rows(), "routes": route_rows(),
+        "budgets": [_budget_row(b) for b in AIBudget.objects.all()],
+        "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
+        "redaction": redaction_rows(), "gateway_on": AIGatewayConfig.get().enabled, "stepup_needed": mfa.mfa_required_setting(),
+        "feature_keys": sorted({k for feats in PRODUCT_AREAS.values() for k in feats}),
+    }
+    return {**base, **ctx}
+
+
+def ai_config_view(request):
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+    ctx: dict = {}
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        reason = _clean(str(request.POST.get("reason") or "").strip(), _post_key(request))
+        needs_reason = action != "test_routes" and action != "test_connection"
+        if not _step_up_ok(request):
+            messages.error(request, _("Confirm with your authenticator code first, then try again."))
+        elif needs_reason and not reason:
+            messages.error(request, _("A reason is required."))
+        else:
+            try:
+                if action == "save_credential":
+                    saved = _save_credential(request, reason, ctx)
+                elif action == "test_connection":
+                    saved = _run_test(request, ctx)
+                elif action == "test_routes":
+                    saved = _run_route_tests(request, ctx)
+                elif action in WRITE_ACTIONS:
+                    saved = WRITE_ACTIONS[action](request, reason)
+                else:
+                    saved = _fail(request, _("Unknown action."))
+            except AuditWriteFailed:
+                saved = _fail(request, _("The change was not saved because the audit log could not be written. "
+                                         "Try again."))
+            if saved and not ctx:
+                return redirect(reverse("admin:ai_config"))
+        if ctx:  # a test result is shown on the same page (never redirected, so it is not lost)
+            return render(request, CONFIG_TEMPLATE, _config_context(request, ctx))
+        return redirect(reverse("admin:ai_config"))
+    return render(request, CONFIG_TEMPLATE, _config_context(request, ctx))
+
+
+def _user_label(u):
+    return getattr(u, "email", "") or str(u.pk)
+
+
+def usage_context(request, days: int) -> dict:
+    """01b-4.3: usage per feature and per user, with the remaining budget."""
+    from django.contrib.auth import get_user_model
+
+    since = timezone.now() - timedelta(days=days)
+    qs = AIUsage.objects.filter(created_at__gte=since)
+    agg = dict(calls=Count("id"), tokens_in=Sum("tokens_in"), tokens_out=Sum("tokens_out"), cost=Sum("cost_usd"),
+               errors=Count("id", filter=Q(ok=False)))
+    budgets = {(b.scope, b.feature_key): b for b in AIBudget.objects.all()}
+    by_feature = []
+    for r in qs.values("feature").annotate(**agg).order_by("-calls"):
+        b = budgets.get(("feature", r["feature"]))
+        row = {**r, "feature": r["feature"] or "-", "budget": None, "remaining": None}
+        if b is not None:
+            info = _budget_row(b)
+            row["budget"], row["remaining"] = info["monthly_limit_usd"], info["remaining_usd"]
+        by_feature.append(row)
+    users = {u.pk: u for u in get_user_model().objects.filter(
+        pk__in=qs.exclude(user__isnull=True).values("user_id").distinct()[:500])}
+    by_user = [{**r, "email": _user_label(users[r["user_id"]]) if r["user_id"] in users else str(r["user_id"])}
+               for r in qs.exclude(user__isnull=True).values("user_id").annotate(**agg).order_by("-calls")[:25]]
+    glob = budgets.get(("global", ""))
+    return {
+        **admin.site.each_context(request), "title": _("AI usage and budgets"), "days": days,
+        "by_feature": by_feature, "by_user": by_user, "cards": status_cards(),
+        "global_budget": _budget_row(glob) if glob else None,
+        "month_spend": gw_budget.month_spend(),
+        "usage_list_url": reverse("admin:intelligence_aiusage_changelist"),
+    }
+
+
+def ai_usage_view(request):
+    try:
+        days = max(1, min(int(request.GET.get("days", 30)), 366))
+    except ValueError:
+        days = 30
+    return render(request, USAGE_TEMPLATE, usage_context(request, days))
+
+
+# Gate (spec 01 req 1.2): the old "ai" module had no flag; probe = the gateway config tables answer.
+register_admin_view, register_page = gated(register_admin_view, register_page,
+                                           probe=table_probe("intelligence.AIGatewayConfig", "intelligence.AIModelRoute",
+                                                             "intelligence.AIUsage"))
+register_admin_view("ai-config/", ai_config_view, name="ai_config", permission=PERMISSION)
+register_admin_view("ai-usage/", ai_usage_view, name="ai_usage", permission=PERMISSION)
+register_page("ai", title_en="AI Model & API Key", title_ar="موديل الذكاء الاصطناعي ومفتاح الـAPI",
+              icon="key", url_name="admin:ai_config", permission=PERMISSION)
+register_page("ai", title_en="AI usage and budgets", title_ar="استهلاك الذكاء الاصطناعي والميزانيات",
+              icon="monitoring", url_name="admin:ai_usage", permission=PERMISSION)
+
+from . import admin_ai2_pages  # noqa: E402,F401  (AI evaluation set and assistant history pages)

@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-4">
+  <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% translate "Heavy work (report runs, reconciliation files, large segment counts) runs in the background. Only your own jobs show here." %}</p>
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4 overflow-x-auto">
+    <table class="w-full text-sm" id="admin-jobs">
+      <thead><tr>
+        <th class="p-2 text-start">{% translate "Job" %}</th><th class="p-2 text-start">{% translate "Status" %}</th>
+        <th class="p-2 text-start">{% translate "Asked" %}</th><th class="p-2 text-start">{% translate "Result" %}</th>
+      </tr></thead>
+      <tbody>
+      {% for j in jobs %}
+        <tr class="border-t border-base-200 dark:border-base-800">
+          <td class="p-2"><a class="underline" href="{% url 'admin:admin_job_detail' j.pk %}">{{ j.label }} #{{ j.pk }}</a></td>
+          <td class="p-2">{{ j.get_status_display }}</td>
+          <td class="p-2">{{ j.created_at|date:"Y-m-d H:i" }}</td>
+          <td class="p-2">{% if j.status == "done" and j.file_path %}<a class="underline" href="{% url 'admin:admin_job_download' j.pk %}">{% translate "Download" %}</a>{% elif j.result.count is not None %}{{ j.result.count }}{% else %}-{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="p-2" colspan="4">{% translate "No background jobs yet." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

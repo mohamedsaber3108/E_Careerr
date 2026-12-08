@@ -1,0 +1,73 @@
+{% load i18n %}
+<form method="get" class="flex flex-wrap items-end gap-3">
+    <label class="flex flex-col text-sm">{% translate "Status" %}
+        <select name="status" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900">
+            {% for s in status_choices %}<option value="{{ s }}" {% if s == filters.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></label>
+    <label class="flex flex-col text-sm">{% translate "Category" %}
+        <select name="category" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900">
+            <option value="">---</option>
+            {% for value, label in category_choices %}<option value="{{ value }}" {% if value == filters.category %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
+    <label class="flex flex-col text-sm">{% translate "Severity" %}
+        <select name="severity" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900">
+            <option value="">---</option>
+            {% for s in severity_choices %}<option value="{{ s }}" {% if s == filters.severity %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></label>
+    <button type="submit" class="border border-base-200 rounded-default px-4 py-2 font-semibold">{% translate "Filter" %}</button>
+</form>
+
+{% for row in notification_rows %}
+    {% with n=row.obj %}
+    <div class="bg-white border border-base-200 rounded-default p-5 dark:bg-base-900 dark:border-base-800">
+        <div class="flex flex-wrap items-center gap-3">
+            <h3 class="font-semibold">{{ n.title }}</h3>
+            {{ row.sev_badge }} {{ row.status_badge }}
+            <span class="text-xs">{{ row.category_label }}</span>
+            {% if n.count > 1 %}<span class="text-xs font-semibold">&times;{{ n.count }}</span>{% endif %}
+        </div>
+        {% if n.body %}<p class="mt-2 text-sm">{{ n.body }}</p>{% endif %}
+        <p class="mt-2 text-sm text-base-500">
+            {% translate "First seen" %}: {{ n.first_seen|date:"Y-m-d H:i" }} &middot;
+            {% translate "Last seen" %}: {{ n.last_seen|date:"Y-m-d H:i" }}
+            {% if n.assignee %}&middot; {% translate "Assigned to" %}: {{ n.assignee.email }}{% endif %}
+            {% if n.snoozed_until %}&middot; {% translate "Snoozed until" %}: {{ n.snoozed_until|date:"Y-m-d H:i" }}{% endif %}
+            {% if n.entity_ref %}&middot; <code>{{ n.entity_ref }}</code>{% endif %}
+            {% if n.delivery_status %}&middot; {% translate "E-mail delivery" %}: {{ n.delivery_status }}{% endif %}
+        </p>
+        {% for note in n.notes %}
+            <p class="mt-1 text-sm"><span class="font-semibold">{{ note.by }}</span> {{ note.at|slice:":16" }}: {{ note.text }}</p>
+        {% endfor %}
+        {% if n.status != "resolved" %}
+            <form method="post" class="flex flex-wrap items-end gap-3 mt-4">
+                {% csrf_token %}
+                <input type="hidden" name="notification" value="{{ n.pk }}">
+                <label class="flex flex-col text-sm">{% translate "Action" %}
+                    <select name="action" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900">
+                        <option value="ack">{% translate "Acknowledge" %}</option>
+                        <option value="assign">{% translate "Assign" %}</option>
+                        <option value="snooze">{% translate "Snooze" %}</option>
+                        <option value="resolve">{% translate "Resolve" %}</option>
+                        <option value="note">{% translate "Add note" %}</option>
+                    </select></label>
+                <label class="flex flex-col text-sm">{% translate "Assignee e-mail" %}
+                    <input name="assignee_email" type="email" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900"></label>
+                <label class="flex flex-col text-sm">{% translate "Snooze hours" %}
+                    <input name="hours" type="number" min="1" max="720" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900 w-28"></label>
+                <label class="flex flex-col text-sm grow">{% translate "Note (needed to resolve)" %}
+                    <input name="note" maxlength="500" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900"></label>
+                <button type="submit" class="rounded-default px-4 py-2 font-semibold bg-primary-600 text-white">{% translate "Apply" %}</button>
+            </form>
+        {% else %}
+            <form method="post" class="flex flex-wrap items-end gap-3 mt-4">
+                {% csrf_token %}
+                <input type="hidden" name="notification" value="{{ n.pk }}">
+                <input type="hidden" name="action" value="reopen">
+                <button type="submit" class="rounded-default px-4 py-2 font-semibold border border-base-200">{% translate "Reopen" %}</button>
+            </form>
+        {% endif %}
+    </div>
+    {% endwith %}
+{% empty %}
+    <p class="text-sm text-base-500">{% translate "No alerts match." %}</p>
+{% endfor %}

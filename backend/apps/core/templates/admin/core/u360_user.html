@@ -1,0 +1,115 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/core/u360_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="u360">
+  <div class="u360-head">
+    <div>
+      <strong>{{ target.email }}</strong>
+      <span class="u360-badge {% if target.is_active %}ok{% else %}bad{% endif %}">{% if target.is_active %}{% translate "Active" %}{% else %}{% translate "Suspended" %}{% endif %}</span>
+    </div>
+    {% if change_url %}<a class="u360-btn light" href="{{ change_url }}">{% translate "Open the user record" %}</a>{% endif %}
+  </div>
+  <nav class="u360-nav">
+    {% for s in sections %}<a href="#{{ s.id }}">{{ s.title }}</a>{% endfor %}
+    <a href="#plan-card">{% translate "Plan, entitlements and grants" %}</a>
+    {% if can_manage %}<a href="#actions">{% translate "Actions" %}</a>{% endif %}
+  </nav>
+
+  {% for s in sections %}{% include "admin/core/u360_section.html" %}{% endfor %}
+
+  <section class="u360-card" id="plan-card">
+    <h2>{% translate "Plan, entitlements and grants" %}</h2>
+    <h3>{% translate "Plan subscriptions" %}</h3>
+    {% if plan.subs %}
+    <div class="u360-scroll"><table class="u360-table">
+      <thead><tr><th>{% translate "Plan" %}</th><th>{% translate "Status" %}</th><th>{% translate "Started" %}</th><th>{% translate "Notes" %}</th><th></th></tr></thead>
+      <tbody>{% for s in plan.subs %}<tr>
+        <td>{{ s.plan.name }}</td><td>{{ s.status }}</td><td>{{ s.started_at }}</td><td>{{ s.notes|default:"-" }}</td>
+        <td>{% if can_manage and s.status != "cancelled" %}
+          <form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="subscription_end"><input type="hidden" name="sub_uuid" value="{{ s.uuid }}">
+            {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn danger" type="submit">{% translate "End" %}</button></form>{% endif %}</td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="u360-empty">{% translate "No plan subscription." %}</p>{% endif %}
+
+    <h3>{% translate "What this person can use now" %}</h3>
+    <p class="u360-empty">{% translate "Plan" %}: {{ plan.snapshot.plan|default:"-" }}</p>
+    {% if plan.snapshot.features %}
+    <div class="u360-scroll"><table class="u360-table">
+      <thead><tr><th>{% translate "Feature" %}</th><th>{% translate "Value" %}</th><th>{% translate "Source" %}</th><th>{% translate "Used" %}</th></tr></thead>
+      <tbody>{% for f in plan.snapshot.features %}<tr><td>{{ f.key }}</td><td>{{ f.value }}</td><td>{{ f.source }}{% if f.switched_off %} ({% translate "switched off" %}){% endif %}</td><td>{{ f.used|default_if_none:"-" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="u360-empty">{% translate "No entitlement rows." %}</p>{% endif %}
+
+    <h3>{% translate "Feature switches for this user" %}</h3>
+    {% if plan.overrides %}
+    <div class="u360-scroll"><table class="u360-table">
+      <thead><tr><th>{% translate "Feature" %}</th><th>{% translate "On" %}</th><th>{% translate "Reason" %}</th><th>{% translate "Expires" %}</th><th></th></tr></thead>
+      <tbody>{% for o in plan.overrides %}<tr>
+        <td>{{ o.flag.key }}</td><td>{{ o.enabled }}</td><td>{{ o.reason|default:"-" }}</td><td>{{ o.expires_at|default:"-" }}</td>
+        <td>{% if can_manage %}<form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="feature_grant_remove"><input type="hidden" name="override_id" value="{{ o.pk }}">
+          {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn danger" type="submit">{% translate "Remove" %}</button></form>{% endif %}</td>
+      </tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="u360-empty">{% translate "No feature switches for this user." %}</p>{% endif %}
+
+    <h3>{% translate "Grants" %}</h3>
+    {% if plan.grants %}
+    <div class="u360-scroll"><table class="u360-table">
+      <thead><tr><th>{% translate "Kind" %}</th><th>{% translate "What" %}</th><th>{% translate "Reason" %}</th><th>{% translate "Expires" %}</th><th>{% translate "State" %}</th><th></th></tr></thead>
+      <tbody>{% for row in plan.grants %}{% with g=row.g %}<tr>
+        <td>{{ g.kind }}</td><td>{% if g.plan %}{{ g.plan.slug }}{% elif g.feature %}{{ g.feature.key }} {{ g.payload_json }}{% endif %}</td>
+        <td>{{ g.reason|default:"-" }}</td><td>{{ g.expires_at|default:"-" }}</td>
+        <td><span class="u360-badge {% if row.live %}ok{% endif %}">{% if g.revoked_at %}{% translate "Revoked" %}{% elif row.live %}{% translate "Live" %}{% else %}{% translate "Expired" %}{% endif %}</span></td>
+        <td>{% if can_manage and row.live %}<form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="entitlement_revoke"><input type="hidden" name="grant_uuid" value="{{ g.uuid }}">
+          {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn danger" type="submit">{% translate "Revoke" %}</button></form>{% endif %}</td>
+      </tr>{% endwith %}{% endfor %}</tbody></table></div>
+    {% else %}<p class="u360-empty">{% translate "No grants for this user." %}</p>{% endif %}
+  </section>
+
+  {% if can_manage %}
+  <section class="u360-card" id="actions">
+    <h2>{% translate "Actions" %}</h2>
+    <p class="u360-empty">{% translate "Every action is written to the audit log. Staff accounts can only be changed by a Super Admin." %}</p>
+    <div class="u360-actions">
+      <details><summary>{% if target.is_active %}{% translate "Suspend this account" %}{% else %}{% translate "Reactivate this account" %}{% endif %}</summary>
+        <form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="{% if target.is_active %}suspend{% else %}reactivate{% endif %}">
+          {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn {% if target.is_active %}danger{% endif %}" type="submit">{% translate "Confirm" %}</button></form></details>
+
+      <details><summary>{% translate "Send a password reset e-mail" %}</summary>
+        <p class="u360-empty">{% translate "The person gets the normal reset link. Nobody can see the password." %}</p>
+        <form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="password_reset">
+          {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn" type="submit">{% translate "Send" %}</button></form></details>
+
+      <details><summary>{% translate "Add a note" %}</summary>
+        <form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="note">
+          <label>{% translate "Note (staff only)" %}</label><textarea name="text" rows="3" maxlength="2000" required></textarea>
+          <button class="u360-btn" type="submit">{% translate "Add note" %}</button></form></details>
+
+      <details><summary>{% translate "Grant a plan subscription" %}</summary>
+        <form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="subscription_grant">
+          <label>{% translate "Plan" %}</label><select name="plan_uuid" required>{% for p in plan.plans %}<option value="{{ p.uuid }}">{{ p.name }}</option>{% endfor %}</select>
+          {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn" type="submit">{% translate "Grant" %}</button></form></details>
+
+      <details><summary>{% translate "Switch a feature on or off for this user" %}</summary>
+        <form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="feature_grant">
+          <label>{% translate "Feature" %}</label><select name="feature_key" required>{% for k in plan.flag_keys %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select>
+          <label>{% translate "State" %}</label><select name="enabled"><option value="true">{% translate "On" %}</option><option value="false">{% translate "Off" %}</option></select>
+          <label>{% translate "Expires (optional)" %}</label><input type="datetime-local" name="expires_at">
+          {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn" type="submit">{% translate "Save" %}</button></form></details>
+
+      <details><summary>{% translate "Grant an entitlement" %}</summary>
+        <form method="post" class="u360-form">{% csrf_token %}<input type="hidden" name="action" value="entitlement_grant">
+          <label>{% translate "Kind" %}</label><select name="kind"><option value="extra_limit">extra_limit</option><option value="ai_credits">ai_credits</option><option value="feature_override">feature_override</option><option value="plan">plan</option></select>
+          <label>{% translate "Feature (not for plan or AI credits)" %}</label><select name="feature"><option value=""></option>{% for k in plan.features %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select>
+          <label>{% translate "Plan (kind plan only)" %}</label><select name="plan"><option value=""></option>{% for k in plan.pricing_plans %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select>
+          <label>{% translate "Amount (extra_limit, ai_credits)" %}</label><input type="number" name="amount" min="1">
+          <label>{% translate "Value (feature_override)" %}</label><input type="text" name="value">
+          <label>{% translate "Expires (optional)" %}</label><input type="datetime-local" name="expires_at">
+          {% include "admin/core/u360_confirm_fields.html" %}<button class="u360-btn" type="submit">{% translate "Grant" %}</button></form></details>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

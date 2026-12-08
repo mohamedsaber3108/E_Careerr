@@ -196,6 +196,14 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.process_renewal_grace',
         'schedule': crontab(hour=4, minute=0),  # 4:00 AM daily
     },
+    'monitoring-system-resources': {  # CPU, memory and disk thresholds raise admin alerts
+        'task': 'apps.monitoring.tasks.check_system_resources',
+        'schedule': 300.0,
+    },
+    'payments-dunning': {  # failed-renewal reminders; does nothing while the 'dunning' flag is off
+        'task': 'apps.payments.tasks.run_dunning',
+        'schedule': crontab(hour=4, minute=30),
+    },
     'payments-renewal-reminders': {
         'task': 'apps.payments.tasks.send_renewal_reminders',
         'schedule': crontab(hour=9, minute=0),  # 9:00 AM daily
@@ -275,6 +283,14 @@ app.conf.beat_schedule.update({
     'analytics-send-due-reports': {
         'task': 'apps.analytics.tasks.send_due_reports',
         'schedule': crontab(minute=15, hour='*/1'),
+    },
+})
+
+# Scheduled segment refresh (spec 10.4): counts due segments and keeps the membership history.
+app.conf.beat_schedule.update({
+    'analytics-refresh-due-segments': {
+        'task': 'apps.analytics.tasks.refresh_due_segments',
+        'schedule': crontab(minute=25),
     },
 })
 

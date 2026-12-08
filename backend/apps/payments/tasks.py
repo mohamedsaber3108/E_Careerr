@@ -41,3 +41,12 @@ def process_renewal_grace() -> dict | None:
     from . import reconciliation
 
     return reconciliation.process_grace()
+
+
+@shared_task(name="apps.payments.tasks.run_dunning")
+@single_instance("payments.run_dunning", ttl=1800)
+def run_dunning() -> dict | None:
+    """Daily: schedule and send reminders for past-due subscriptions. No-op unless PAYMENTS_ENABLED and dunning are on."""
+    from . import dunning
+
+    return dunning.run()

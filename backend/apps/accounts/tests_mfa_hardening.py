@@ -58,6 +58,7 @@ def _code(secret, offset=0):
 # Files that mention IsAdminUser or is_staff, and why each is safe. A new file must be added here on purpose.
 STAFF_WORD_ALLOWED = {
     "accounts/mfa.py": "defines IsStaffMFA and the Django-session gate",
+    "core/admin_upgrade.py": "admin role checks call mfa.django_block_reason before any role code",
     "accounts/permissions.py": "IsAdmin calls the MFA gate inside has_permission",
     "accounts/managers.py": "creates users (is_staff default for superusers), no access check",
     "accounts/admin.py": "form field list of the Django admin user page",
@@ -68,6 +69,7 @@ STAFF_WORD_ALLOWED = {
     "rashid/views.py": "comment, and the PATCH calls the MFA gate",
     "core/apps.py": "comment",
     "core/role_views.py": "comment",
+    "core/admin_sensitive.py": "sets is_superuser only after a second Super Admin approves; the approval needs roles.manage, no access check",
     "core/custom_role_views.py": "lists superusers for the holders view, no access check",
     "jobs/template_views.py": "comment",
     "accounts/views_mfa.py": "returns an is_staff field in the status answer; no access decision",

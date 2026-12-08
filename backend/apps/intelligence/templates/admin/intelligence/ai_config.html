@@ -1,0 +1,286 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/intelligence/_ai_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="aic">
+
+  {% if test_result %}
+  <section>
+    <h2>{% translate "Connection test" %}</h2>
+    <p class="{% if test_result.ok %}ok{% else %}bad{% endif %}">
+      {% if test_result.ok %}{% translate "Connection works." %}{% else %}{% translate "The test call failed." %}{% endif %}
+    </p>
+    <table>
+      <tr><th>{% translate "Provider" %}</th><td>{{ test_result.provider }}</td></tr>
+      <tr><th>{% translate "Model" %}</th><td>{{ test_result.model }}</td></tr>
+      <tr><th>{% translate "Latency" %}</th><td>{{ test_result.latency_ms }} ms</td></tr>
+      {% if test_result.error %}<tr><th>{% translate "Error" %}</th><td>{{ test_result.error }}</td></tr>{% endif %}
+    </table>
+  </section>
+  {% endif %}
+
+  {% if route_results %}
+  <section>
+    <h2>{% translate "Route check" %}</h2>
+    <table>
+      <tr><th>{% translate "Task" %}</th><th>{% translate "Provider" %}</th><th>{% translate "Model" %}</th>
+          <th>{% translate "Result" %}</th><th>{% translate "Latency" %}</th><th>{% translate "Error" %}</th></tr>
+      {% for r in route_results %}
+      <tr><td>{{ r.task }}</td><td>{{ r.provider }}</td><td>{{ r.model }}</td>
+          <td>{% if r.ok is None %}-{% elif r.ok %}<span class="ok">{% translate "OK" %}</span>{% else %}<span class="bad">{% translate "Failed" %}</span>{% endif %}</td>
+          <td>{{ r.latency_ms }} ms</td><td>{{ r.error }}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>{% translate "Active key source" %}</h2>
+    <p>
+      {% translate "AI gateway" %}:
+      {% if source.gateway_enabled %}<span class="pill">{% translate "On: admin keys and routes are used" %}</span>
+      {% else %}<span class="pill off">{% translate "Off: the server environment is used" %}</span>{% endif %}
+      <span class="muted">({% translate "Environment access" %}: {{ source.environment }})</span>
+    </p>
+    <table>
+      <tr><th>{% translate "Task" %}</th><th>{% translate "Source" %}</th><th>{% translate "Provider and model" %}</th></tr>
+      {% for t in source.per_task %}
+      <tr><td>{{ t.task }}</td>
+          <td>{% if t.source == "admin" %}{% translate "Admin key" %}{% else %}{% translate "Environment fallback" %}{% endif %}</td>
+          <td>{{ t.detail }}</td></tr>
+      {% endfor %}
+    </table>
+    <form method="post" class="row" style="margin-block-start:.75rem">
+      <input type="hidden" name="action" value="toggle_gateway">
+      <input type="hidden" name="enabled" value="{% if gateway_on %}0{% else %}1{% endif %}">
+      {% include "admin/intelligence/_ai_auth.html" %}
+      <button type="submit" class="{% if gateway_on %}danger{% endif %}">
+        {% if gateway_on %}{% translate "Turn the gateway off" %}{% else %}{% translate "Turn the gateway on" %}{% endif %}
+      </button>
+    </form>
+  </section>
+
+  {% include "admin/intelligence/_ai_cards.html" %}
+
+  <section>
+    <h2>{% translate "Providers and API keys" %}</h2>
+    <p class="muted">{% translate "A key is write-only. It is never shown again; only the last 4 characters are kept for reference." %}</p>
+    <table>
+      <tr><th>{% translate "Provider" %}</th><th>{% translate "Label" %}</th><th>{% translate "Base URL" %}</th>
+          <th>{% translate "Key (last 4)" %}</th><th>{% translate "Active" %}</th><th>{% translate "Updated" %}</th>
+          <th>{% translate "Rotation history" %}</th><th></th></tr>
+      {% for c in credentials %}
+      <tr>
+        <td>{{ c.provider_label }}</td><td>{{ c.label }}</td><td>{{ c.base_url|default:"-" }}</td>
+        <td>{% if c.has_key %}...{{ c.last4 }}{% else %}-{% endif %}</td>
+        <td>{% if c.is_active %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td>
+        <td>{{ c.updated_at|date:"Y-m-d H:i" }}</td>
+        <td>{% for h in c.history %}<div class="muted">...{{ h.last4 }} · {{ h.at|slice:":16" }}</div>{% empty %}-{% endfor %}</td>
+        <td>
+          <form method="post">
+            <input type="hidden" name="action" value="delete_credential">
+            <input type="hidden" name="cred_id" value="{{ c.id }}">
+            {% include "admin/intelligence/_ai_auth.html" %}
+            <button type="submit" class="danger">{% translate "Delete" %}</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="muted">{% translate "No provider credentials yet." %}</td></tr>
+      {% endfor %}
+    </table>
+
+    <h2 style="margin-block-start:1.25rem">{% translate "Add a credential or replace a key" %}</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="save_credential">
+      <div class="row">
+        <label>{% translate "Existing credential (to replace its key)" %}
+          <select name="cred_id">
+            <option value="">{% translate "New credential" %}</option>
+            {% for c in credentials %}<option value="{{ c.id }}">{{ c.provider_label }} - {{ c.label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>{% translate "Provider (new only)" %}
+          <select name="provider">
+            {% for key, name in providers %}<option value="{{ key }}">{{ name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>{% translate "Label" %}<input type="text" name="label" maxlength="80"></label>
+        <label>{% translate "Base URL (OpenAI-compatible)" %}<input type="url" name="base_url" placeholder="https://"></label>
+      </div>
+      <div class="row">
+        <label>{% translate "API key (write-only)" %}<input type="password" name="api_key" autocomplete="new-password" value=""></label>
+        <label>{% translate "Model id to test the key with" %}<input type="text" name="test_model_id"></label>
+        <label class="check"><input type="checkbox" name="is_active" checked> {% translate "Active" %}</label>
+        <label class="check"><input type="checkbox" name="save_anyway"> {% translate "Save anyway if the test fails" %}</label>
+      </div>
+      <div class="row">
+        {% include "admin/intelligence/_ai_auth.html" %}
+        <button type="submit">{% translate "Test and save" %}</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2>{% translate "Test connection" %}</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="test_connection">
+      <div class="row">
+        <label>{% translate "Stored credential" %}
+          <select name="credential_id">
+            <option value="">{% translate "Use the provider and key below" %}</option>
+            {% for c in credentials %}<option value="{{ c.id }}">{{ c.provider_label }} - {{ c.label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>{% translate "Provider" %}
+          <select name="provider">{% for key, name in providers %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select>
+        </label>
+        <label>{% translate "Base URL" %}<input type="url" name="base_url"></label>
+        <label>{% translate "API key (optional, write-only)" %}<input type="password" name="api_key" autocomplete="new-password" value=""></label>
+        <label>{% translate "Model id" %}<input type="text" name="model_id"></label>
+      </div>
+      <div class="row">
+        {% csrf_token %}
+        {% if stepup_needed %}
+        <label>{% translate "Authenticator code (if asked)" %}<input type="text" name="otp_code" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+        {% endif %}
+        <button type="submit" class="alt">{% translate "Test connection" %}</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2>{% translate "Model per task" %}</h2>
+    <table>
+      <tr><th>{% translate "Task" %}</th><th>{% translate "Credential" %}</th><th>{% translate "Model" %}</th>
+          <th>{% translate "Temperature" %}</th><th>{% translate "Max tokens" %}</th><th>{% translate "Timeout (s)" %}</th>
+          <th>{% translate "Retries" %}</th><th>{% translate "Fallback" %}</th><th>{% translate "Active" %}</th><th></th></tr>
+      {% for r in routes %}
+      <tr>
+        <td>{{ r.task_label }}</td><td>{{ r.credential.label }}</td><td>{{ r.model_id }}</td>
+        <td>{{ r.temperature|default_if_none:"-" }}</td><td>{{ r.max_tokens|default_if_none:"-" }}</td>
+        <td>{{ r.timeout_s }}</td><td>{{ r.retries }}</td>
+        <td>{% if r.fallback %}{{ r.fallback.model_id }}{% else %}-{% endif %}</td>
+        <td>{% if r.is_active %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td>
+        <td>
+          <form method="post">
+            <input type="hidden" name="action" value="delete_route">
+            <input type="hidden" name="route_id" value="{{ r.id }}">
+            {% include "admin/intelligence/_ai_auth.html" %}
+            <button type="submit" class="danger">{% translate "Delete" %}</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="10" class="muted">{% translate "No model routes yet. Until a task has an active route, the server environment is used." %}</td></tr>
+      {% endfor %}
+    </table>
+
+    <h2 style="margin-block-start:1.25rem">{% translate "Set a model for a task" %}</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="save_route">
+      <div class="row">
+        <label>{% translate "Task" %}<select name="task">{% for key, name in tasks %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
+        <label>{% translate "Credential" %}
+          <select name="credential_id">{% for c in credentials %}<option value="{{ c.id }}">{{ c.provider_label }} - {{ c.label }}</option>{% endfor %}</select>
+        </label>
+        <label>{% translate "Model id" %}<input type="text" name="model_id"></label>
+        <label>{% translate "Fallback route" %}
+          <select name="fallback_route_id"><option value="">-</option>
+            {% for r in routes %}<option value="{{ r.id }}">{{ r.task_label }}: {{ r.model_id }}</option>{% endfor %}</select>
+        </label>
+        <label>{% translate "Route to replace (optional)" %}
+          <select name="route_id"><option value="">{% translate "New route" %}</option>
+            {% for r in routes %}<option value="{{ r.id }}">{{ r.task_label }}: {{ r.model_id }}</option>{% endfor %}</select>
+        </label>
+      </div>
+      <div class="row">
+        <label>{% translate "Temperature (0 to 2)" %}<input type="text" name="temperature"></label>
+        <label>{% translate "Max tokens" %}<input type="number" name="max_tokens" min="1"></label>
+        <label>{% translate "Timeout (s)" %}<input type="number" name="timeout_s" value="30" min="1" max="600"></label>
+        <label>{% translate "Retries" %}<input type="number" name="retries" value="1" min="0" max="5"></label>
+        <label>{% translate "Cost in per 1000 tokens (USD)" %}<input type="text" name="cost_in_per_1k" value="0"></label>
+        <label>{% translate "Cost out per 1000 tokens (USD)" %}<input type="text" name="cost_out_per_1k" value="0"></label>
+        <label class="check"><input type="checkbox" name="is_active" checked> {% translate "Active" %}</label>
+      </div>
+      <div class="row">
+        {% include "admin/intelligence/_ai_auth.html" %}
+        <button type="submit">{% translate "Save route" %}</button>
+      </div>
+    </form>
+
+    <form method="post" class="row" style="margin-block-start:.75rem">
+      <input type="hidden" name="action" value="test_routes">
+      {% csrf_token %}
+      {% if stepup_needed %}
+      <label>{% translate "Authenticator code (if asked)" %}<input type="text" name="otp_code" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+      {% endif %}
+      <button type="submit" class="alt">{% translate "Check every active route" %}</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>{% translate "Budgets" %}</h2>
+    <table>
+      <tr><th>{% translate "Scope" %}</th><th>{% translate "Feature" %}</th><th>{% translate "Monthly limit (USD)" %}</th>
+          <th>{% translate "Daily limit (USD)" %}</th><th>{% translate "Spent this month" %}</th><th>{% translate "Remaining" %}</th>
+          <th>{% translate "Hard stop" %}</th><th></th></tr>
+      {% for b in budgets %}
+      <tr>
+        <td>{{ b.scope }}</td><td>{{ b.feature_key|default:"-" }}</td><td>{{ b.monthly_limit_usd }}</td>
+        <td>{{ b.daily_limit_usd|default_if_none:"-" }}</td><td>{{ b.spent_usd }}</td><td>{{ b.remaining_usd }}</td>
+        <td>{% if b.hard_stop %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td>
+        <td>
+          <form method="post">
+            <input type="hidden" name="action" value="delete_budget">
+            <input type="hidden" name="budget_id" value="{{ b.id }}">
+            {% include "admin/intelligence/_ai_auth.html" %}
+            <button type="submit" class="danger">{% translate "Delete" %}</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="muted">{% translate "No budgets set." %}</td></tr>
+      {% endfor %}
+    </table>
+
+    <h2 style="margin-block-start:1.25rem">{% translate "Set a budget" %}</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="save_budget">
+      <div class="row">
+        <label>{% translate "Scope" %}
+          <select name="scope"><option value="global">{% translate "Global" %}</option><option value="feature">{% translate "One feature" %}</option></select>
+        </label>
+        <label>{% translate "Feature key (feature scope)" %}<input type="text" name="feature_key" list="ai-feature-keys" maxlength="60"></label>
+        <datalist id="ai-feature-keys">{% for k in feature_keys %}<option value="{{ k }}">{% endfor %}</datalist>
+        <label>{% translate "Monthly limit (USD)" %}<input type="text" name="monthly_limit_usd"></label>
+        <label>{% translate "Daily limit (USD, optional)" %}<input type="text" name="daily_limit_usd"></label>
+        <label class="check"><input type="checkbox" name="hard_stop" checked> {% translate "Hard stop when the limit is reached" %}</label>
+      </div>
+      <div class="row">
+        {% include "admin/intelligence/_ai_auth.html" %}
+        <button type="submit">{% translate "Save budget" %}</button>
+      </div>
+    </form>
+    <p class="muted"><a href="{% url 'admin:ai_usage' %}">{% translate "See usage per feature and per user" %}</a>
+      | <a href="{% url 'admin:ai_eval' %}">{% translate "AI evaluation set" %}</a></p>
+  </section>
+
+  <section id="redaction-policy">
+    <h2>{% translate "Data sharing: what is removed before text is sent to each provider" %}</h2>
+    <p class="muted">{% translate "Ticked kinds of personal data are replaced with a placeholder in every prompt sent to that provider. A provider with nothing ticked gets the text as it is." %}</p>
+    {% for p in redaction %}
+    <form method="post" class="row" data-provider="{{ p.provider }}">
+      <input type="hidden" name="action" value="save_redaction">
+      <input type="hidden" name="provider" value="{{ p.provider }}">
+      <strong style="min-inline-size:12rem">{{ p.label }}</strong>
+      {% for c in p.classes %}<label class="check"><input type="checkbox" name="classes" value="{{ c.key }}" {% if c.on %}checked{% endif %}> {{ c.label }}</label>{% endfor %}
+      {% include "admin/intelligence/_ai_auth.html" %}
+      <button type="submit">{% translate "Save" %}</button>
+    </form>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

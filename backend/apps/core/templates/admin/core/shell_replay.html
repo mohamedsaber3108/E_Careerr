@@ -1,0 +1,15 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="max-w-lg mx-auto">
+    {% component "unfold/components/card.html" with title=title %}
+        <p class="mb-4">{% translate "Confirmed. Continue with the action you started." %}</p>
+        <form method="post" action="{{ next }}">
+            {% csrf_token %}
+            {% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            {% component "unfold/components/button.html" with submit=1 variant="primary" %}{% translate "Continue" %}{% endcomponent %}
+        </form>
+    {% endcomponent %}
+</div>
+{% endblock %}

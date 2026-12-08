@@ -25,9 +25,9 @@ for (const locale of LOCALES) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await signUp(page, uniqueEmail(`e2e-cand-${locale}-${vp.width}`), "individual");
       await walkPages(page, PATHS, locale, vp.name);
-      // A candidate never reaches the admin console.
+      // A candidate never reaches the Django admin.
       await page.goto("/admin");
-      await expect(page).not.toHaveURL(/\/admin$/);
+      await expect(page).toHaveURL(/\/admin\/login\//);
     });
   }
 }

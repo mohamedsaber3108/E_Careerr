@@ -1,0 +1,67 @@
+/* USAM Jobs admin: brand fonts and RTL polish on top of Unfold. Fonts are the web app's Cairo files (OFL). */
+@font-face { font-family: "Cairo"; font-weight: 400; font-display: swap; src: url("fonts/cairo-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Cairo"; font-weight: 600; font-display: swap; src: url("fonts/cairo-arabic-600-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Cairo"; font-weight: 700; font-display: swap; src: url("fonts/cairo-arabic-700-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "Cairo"; font-weight: 400; font-display: swap; src: url("fonts/cairo-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Cairo"; font-weight: 600; font-display: swap; src: url("fonts/cairo-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Cairo"; font-weight: 700; font-display: swap; src: url("fonts/cairo-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
+
+/* Arabic text uses Cairo, Latin stays on Inter (Unfold's font). */
+html[dir="rtl"] body, html[lang^="ar"] body { font-family: "Cairo", "Inter", ui-sans-serif, system-ui, sans-serif; }
+html:not([dir="rtl"]) body { font-family: "Inter", "Cairo", ui-sans-serif, system-ui, sans-serif; }
+
+/* Numbers, codes and references stay left-to-right inside Arabic pages. */
+html[dir="rtl"] td.field-reference, html[dir="rtl"] code, html[dir="rtl"] .readonly code { direction: ltr; unicode-bidi: isolate; }
+
+/* Brand: emerald #2DBE92 carries primary actions in dark mode (text is the deep teal for contrast). */
+.dark .bg-primary-600, .dark button.bg-primary-600, .dark a.bg-primary-600 { background-color: #2DBE92 !important; color: #0A3836 !important; }
+.dark .bg-primary-600:hover { background-color: #4ccfa8 !important; }
+.dark .bg-primary-600 .material-symbols-outlined { color: inherit; }
+html:not(.dark) .bg-primary-600 { background-color: #0A3836; }
+
+/* Calm status colours: no pure red on KPI numbers. */
+.text-red-600 { color: #B42318; }
+.dark .text-red-600 { color: #F97066; }
+.text-amber-600 { color: #B54708; }
+.dark .text-amber-600 { color: #FDB022; }
+
+/* Login: brand mark above the title. */
+div:has(> #login-form)::before { content: ""; display: block; width: 56px; height: 56px; margin-bottom: 1.5rem;
+  background: url("usam-mark.svg") center / contain no-repeat; }
+
+/* RTL: icons keep a gap on the inline-end side, and chevrons mirror. */
+html[dir="rtl"] .material-symbols-outlined.mr-2, html[dir="rtl"] .material-symbols-outlined.mr-3 { margin-right: 0; margin-inline-end: .5rem; }
+html[dir="rtl"] nav a > .material-symbols-outlined:first-child, html[dir="rtl"] #nav-sidebar a > span.material-symbols-outlined:first-child { margin-inline-start: .5rem; }
+html[dir="rtl"] #login-form .material-symbols-outlined { transform: scaleX(-1); }
+html[dir="rtl"] th, html[dir="rtl"] td { text-align: start; }
+html[dir="rtl"] .usam-panel { box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+
+/* RTL: breadcrumb chevrons and back arrows point the reading direction; names with e-mail brackets stay in order. */
+html[dir="rtl"] h1 .material-symbols-outlined { transform: scaleX(-1); }
+html[dir="rtl"] a.block.h-\[18px\] > .material-symbols-outlined { transform: scaleX(-1); }
+html[dir="rtl"] a.block.h-\[18px\] { margin-right: 0; margin-inline-end: .75rem; }
+html[dir="rtl"] body.login .ml-auto { margin-left: 0; margin-inline-start: auto; }
+
+/* Calm destructive button. */
+.bg-red-600 { background-color: #B42318; }
+.dark .bg-red-600 { background-color: #D92D20; }
+
+/* Phones: the header shows icons only, so it never grows wider than the screen. */
+@media (max-width: 1023px) {
+  .usam-shell .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .usam-shell { gap: 0; }
+  .ml-auto > span.rounded-default.uppercase { display: none; }
+}
+html[dir="rtl"] h1 .material-symbols-outlined + :is(a, span) { direction: ltr; unicode-bidi: isolate; }
+
+/* Mobile rows: keep the row checkbox clear of its label. */
+@media (max-width: 1023px) {
+  #result_list td.action-checkbox, #result_list td.action-checkbox-column { gap: .5rem; }
+  #result_list input[type="checkbox"] { margin-inline-end: .5rem; }
+  body { overflow-x: hidden; }
+}
+
+/* Phones: tables scroll sideways instead of squashing columns. */
+@media (max-width: 768px) {
+  #changelist-form .results, #result_list { overflow-x: auto; display: block; }
+}

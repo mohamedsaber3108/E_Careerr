@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-4">
+  <div class="flex flex-wrap items-center gap-3 text-sm">
+    <span>{% translate "Period (days)" %}:</span>
+    {% for w in windows %}<a class="underline {% if w == days %}font-bold{% endif %}" href="?days={{ w }}">{{ w }}</a>{% endfor %}
+    <a class="text-primary-600 underline" href="{{ dictionary_url }}?dashboard={{ name }}">{% translate "What each number means" %}</a>
+    <span class="text-font-subtle-light dark:text-font-subtle-dark">{% translate "Calculated" %}: {{ generated_at }}</span>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" id="metrics">
+    {% for r in rows %}
+    <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4" data-metric="{{ r.key }}" title="{{ r.definition }}">
+      <div class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{{ r.label }}</div>
+      {% if r.pairs is not None %}
+        <div class="text-lg font-semibold">{% for cur, amount in r.pairs %}{{ cur }}: {{ amount }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</div>
+      {% elif r.value is None %}
+        <div class="text-2xl font-semibold">-</div>
+      {% else %}
+        <div class="text-2xl font-semibold">{{ r.value }}{% if "rate" in r.key %}%{% endif %}</div>
+      {% endif %}
+      <div class="mt-1 text-xs text-font-subtle-light dark:text-font-subtle-dark">{{ r.definition }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if top_events %}
+  <div class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4">
+    <h2 class="font-semibold mb-2">{% translate "Most frequent events" %}</h2>
+    <table class="w-full text-sm"><tbody>
+    {% for e in top_events %}<tr class="border-t border-base-200"><td class="p-2">{{ e.event }}</td><td class="p-2">{{ e.count }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

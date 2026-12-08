@@ -74,7 +74,7 @@ from apps.core.export_views import (
 from apps.core.flag_override_views import FlagOverrideDetailView, FlagOverrideListCreateView
 from apps.core.custom_role_views import (
     CustomRoleCloneView, CustomRoleDetailView, CustomRoleListCreateView,
-    CustomRolePreviewView, PermissionHoldersView,
+    CustomRolePreviewView, CustomRoleResetView, PermissionHoldersView,
 )
 from apps.core.admin_api_analytics import (
     DashboardView, DictionaryView, ReportDetailView, ReportListCreateView, ReportRunView,
@@ -184,6 +184,7 @@ urlpatterns = [
     path("roles/custom/", CustomRoleListCreateView.as_view(), name="admin-custom-roles"),
     path("roles/custom/<int:role_id>/", CustomRoleDetailView.as_view(), name="admin-custom-role"),
     path("roles/custom/<int:role_id>/clone/", CustomRoleCloneView.as_view(), name="admin-custom-role-clone"),
+    path("roles/custom/<int:role_id>/reset/", CustomRoleResetView.as_view(), name="admin-custom-role-reset"),
     path("roles/custom/<int:role_id>/preview/", CustomRolePreviewView.as_view(), name="admin-custom-role-preview"),
     path("roles/permissions/<str:code>/holders/", PermissionHoldersView.as_view(), name="admin-permission-holders"),
     path("roles/assignments/", AdminRoleAssignmentCreateView.as_view(), name="admin-role-assign"),
