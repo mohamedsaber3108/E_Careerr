@@ -118,6 +118,11 @@ def world(django_db_setup, django_db_blocker):
         ctx = transaction.atomic()
         ctx.__enter__()
         try:
+            # Gated admin consoles (spec 01 req 1.2) are switched on here so every screen can be opened.
+            from apps.core.models import FeatureFlag
+
+            for key in ("cms_console", "analytics_console", "security_console", "admin_saved_views"):
+                FeatureFlag.objects.update_or_create(key=key, defaults={"label": key, "is_enabled": True})
             users = {}
             for role in ROLES:
                 u = User.objects.create_user(email=f"smoke-{role}@example.test".replace("_", "-"),
@@ -167,12 +172,12 @@ def _client(world, role):
 
 
 def _holds(world, role, code):
-    """The role holds the code AND may open the admin site at all (rbac.admin_site_has_permission, A-01: only roles
-    with django_admin.access get past the sign-in gate; every other role is sent to the login page)."""
+    """The role holds the code AND may open the admin site at all (rbac.admin_site_has_permission: the Django admin is
+    the only admin, so any staff user with at least one admin permission gets past the sign-in gate)."""
     if role not in rbac.ROLE_BUNDLES:
         return False
     perms = rbac.user_permissions(world["users"][role])
-    return code in perms and "django_admin.access" in perms
+    return code in perms and bool(perms)
 
 
 def _app_overrides(ma, method):
