@@ -278,6 +278,12 @@ def test_credential_in_use_cannot_be_deleted(client, boss, fake_test):
     assert AIProviderCredential.objects.exists()
     AIModelRoute.objects.all().delete()
     _post(client, action="delete_credential", cred_id=cred.pk)
+    assert AIProviderCredential.objects.exists()  # spec 6.4: waits for a second approver
+    from apps.core import approvals
+    from apps.core.models import ApprovalRequest
+
+    req = ApprovalRequest.objects.get(action="ai.credential_delete")
+    approvals.decide(approval_id=req.pk, approver=_staff("ai-second@example.test", superuser=True), approve=True)
     assert not AIProviderCredential.objects.exists()
     assert AuditEvent.objects.filter(action="ai.credential.delete").exists()
 

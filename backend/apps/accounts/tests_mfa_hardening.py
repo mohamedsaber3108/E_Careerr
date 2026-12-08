@@ -69,6 +69,7 @@ STAFF_WORD_ALLOWED = {
     "rashid/views.py": "comment, and the PATCH calls the MFA gate",
     "core/apps.py": "comment",
     "core/role_views.py": "comment",
+    "core/admin_sensitive.py": "sets is_superuser only after a second Super Admin approves; the approval needs roles.manage, no access check",
     "core/custom_role_views.py": "lists superusers for the holders view, no access check",
     "jobs/template_views.py": "comment",
     "accounts/views_mfa.py": "returns an is_staff field in the status answer; no access decision",

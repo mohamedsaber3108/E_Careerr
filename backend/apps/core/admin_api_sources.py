@@ -25,7 +25,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.mfa import RequiresStepUp
 from apps.core import rbac
-from apps.core.audit import record_strict
+from apps.core.audit import record, record_strict
 from apps.core.flags import FeatureEnabled
 from apps.core.role_views import _audit_down, _AuditWriteFailed, _body, _fail, _ok
 
@@ -122,10 +122,16 @@ def _no_reason():
     return _fail("A reason is required.", "reason_required", status.HTTP_400_BAD_REQUEST, "reason")
 
 
-def _get_source(source_uuid):
+def _get_source(source_uuid, request=None):
+    """The source, or None. With `request`, a source outside the user's resource limit counts as not found."""
     from apps.jobs.models import Source
 
-    return Source.objects.filter(uuid=source_uuid).first()
+    s = Source.objects.filter(uuid=source_uuid).first()
+    if s is not None and request is not None:
+        limit = rbac.resource_limit(request.user, "sources")
+        if limit is not None and str(s.uuid) not in limit:
+            return None
+    return s
 
 
 def _unique_slug(name: str) -> str:
@@ -214,13 +220,13 @@ class SourceDetailView(APIView):
         return perms
 
     def get(self, request, source_uuid):
-        s = _get_source(source_uuid)
+        s = _get_source(source_uuid, request)
         if s is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         return _ok(source_row(s))
 
     def patch(self, request, source_uuid):
-        s = _get_source(source_uuid)
+        s = _get_source(source_uuid, request)
         if s is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         if s.archived_at:
@@ -257,7 +263,7 @@ class SourceTestView(APIView):
         from apps.scraper.compliance import check_robots
         from apps.scraper.orchestrator import orchestrator
 
-        s = _get_source(source_uuid)
+        s = _get_source(source_uuid, request)
         if s is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
         robots = check_robots(s)
@@ -293,7 +299,8 @@ class _Transition(ABC, APIView):
                 from apps.jobs.models import Source
 
                 s = Source.objects.select_for_update().filter(uuid=source_uuid).first()
-                if s is None:
+                limit = rbac.resource_limit(request.user, "sources")
+                if s is None or (limit is not None and str(s.uuid) not in limit):
                     return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
                 before = {"status": _source_status(s), "lifecycle_state": s.lifecycle_state}
                 refusal = self.apply(s)
@@ -365,9 +372,14 @@ class SourceRunNowView(APIView):
         reason = _reason(request)
         if not reason:
             return _no_reason()
-        s = _get_source(source_uuid)
+        s = _get_source(source_uuid, request)
         if s is None:
             return _fail("Not found.", "not_found", status.HTTP_404_NOT_FOUND)
+        # Spec 01 6.1: sources.run held with the "assigned" scope runs only the sources listed on the assignment.
+        if not rbac.can_act_on(request.user, "sources.run", "sources", s.uuid):
+            record(request=request, action="sources.run_now", target=f"source:{s.uuid}", result="denied",
+                   status_code=403, reason="source_not_assigned")
+            return _fail("This source is not assigned to you.", "not_assigned", status.HTTP_403_FORBIDDEN)
         if s.archived_at:
             return _fail("The source is archived.", "archived", status.HTTP_409_CONFLICT)
         if not _scraping_on():

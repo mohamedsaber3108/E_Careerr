@@ -154,6 +154,15 @@ class UserAdmin(ModelAdmin, BaseUserAdmin):
             return "off", _("Not enrolled")
         return ("enrolled", _("Enrolled")) if device.confirmed else ("pending", _("Started, not confirmed"))
 
+    def save_model(self, request, obj, form, change):
+        # Spec 6.4: making somebody a Super Admin needs a second Super Admin. The flag is not saved here.
+        if change and obj.is_superuser and "is_superuser" in form.changed_data:
+            from apps.core import admin_sensitive
+
+            obj.is_superuser = False
+            admin_sensitive.request_superuser(request, obj)
+        super().save_model(request, obj, form, change)
+
     @admin.action(description=_("Promote to admin role"))
     def make_admin(self, request, queryset):
         count = queryset.update(role="admin")

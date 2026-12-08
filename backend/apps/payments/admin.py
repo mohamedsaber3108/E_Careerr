@@ -658,6 +658,20 @@ class PricingSettingAdmin(ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         obj.updated_by = request.user
+        from apps.core import admin_sensitive
+
+        if obj.key in admin_sensitive.PAYMENT_SETTING_KEYS:
+            # Spec 6.4: payment settings change only after a second person approves. The stored value stays as it is.
+            wanted = obj.value_json
+            current = PricingSetting.objects.filter(key=obj.key).values_list("value_json", flat=True).first()
+            if wanted != current:
+                obj.value_json = current if current is not None else {}
+                req = admin_sensitive.request_payment_setting(request, obj.key, wanted)
+                if req is not None:
+                    messages.info(request, _("This payment setting needs a second approver (request #%(id)s).")
+                                  % {"id": req.pk}, fail_silently=True)
+            super().save_model(request, obj, form, change)
+            return
         if obj.key == "referral_program" and (obj.value_json or {}).get("enabled"):
             before = PricingSetting.objects.filter(key=obj.key).values_list("value_json", flat=True).first() or {}
             if not before.get("enabled"):  # switching the program on is a mass promotion

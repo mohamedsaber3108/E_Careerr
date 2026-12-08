@@ -234,11 +234,12 @@ def _delete_credential(request, reason):
             return _fail(request, _("This credential does not exist."))
         if cred.routes.exists():
             return _fail(request, _("Remove the routes that use this credential first."))
-        info = {"provider": cred.provider, "label": cred.label, "key_last4": cred.key_last4}
-        pk = cred.pk
-        cred.delete()
-        _audit(request, "ai.credential.delete", f"ai-credential:{pk}", reason, info, None)
-    messages.success(request, _("Credential deleted."))
+        # Spec 6.4: deleting an AI key needs a second person. The key stays until they approve.
+        from apps.core import admin_sensitive
+
+        if admin_sensitive.request_ai_credential_delete(request, cred, reason) is None:
+            return _fail(request, _("You cannot request this action."))
+    messages.success(request, _("The deletion was sent to a second approver. The key stays until it is approved."))
     return True
 
 

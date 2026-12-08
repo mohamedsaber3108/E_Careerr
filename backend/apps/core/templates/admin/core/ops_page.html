@@ -19,6 +19,7 @@
 
     {% for section in sections %}
         {% component "unfold/components/card.html" with title=section.title %}
+            {% if section.intro %}<p class="mb-3 text-sm text-base-600 dark:text-base-300">{{ section.intro }}</p>{% endif %}
             {% if section.table.rows %}
                 {% component "unfold/components/table.html" with table=section.table card_included=1 striped=1 %}{% endcomponent %}
             {% else %}
