@@ -18,7 +18,7 @@ from .ats import (
 )
 from .orchestrator import orchestrator, scrape_all_sources_orchestrated
 from .strategy_router import StrategyRouter
-from . import ops
+from . import ops, run_limits
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score
 from .pipeline.deduplicator import generate_job_hash, generate_job_slug
@@ -37,7 +37,7 @@ from apps.verification.engine import VerificationEngine
 from apps.verification.stages import ATSFingerprintStage
 
 
-def _execute_source(source: Source, started_at):
+def _execute_source(source: Source, started_at, window=None):
     """Run one source and record the result on it. Returns (found, added), or None when the run failed.
     Shared by the 6-hourly sweep, the per-source dispatcher and run-now, so all three leave the same trail
     (last_run_at, last_run_status, error_count, run history, failure alert)."""
@@ -50,7 +50,12 @@ def _execute_source(source: Source, started_at):
         source.save(update_fields=['last_run_at', 'last_run_status'])
 
         # Scrape based on ATS platform
-        jobs = scrape_source(source)
+        run_limits.enforce_rate(source)  # M13.2b: only when the source has its own rate limit
+        with run_limits.page_limit(source):
+            jobs = scrape_source(source)
+        jobs, _dropped = run_limits.apply_filters(jobs, source)  # category, location, language filters
+        if window is not None:  # M13.2d: a backfill keeps only jobs posted inside its date range
+            jobs = run_limits.apply_window(jobs, window)
         jobs = _apply_quota(jobs, source)
 
         # Process and store jobs
@@ -677,10 +682,11 @@ def sweep_stale_jobs():
 
 @shared_task(bind=True, max_retries=12)  # a held lock is retried every 5 minutes for an hour (the lock TTL)
 @single_instance("scraper.scrape_source", ttl=3600, key=lambda self, source_id, *a, **k: source_id, retry_in=300)
-def scrape_single_source(self, source_id: str):
+def scrape_single_source(self, source_id: str, backfill_from: str = "", backfill_to: str = ""):
     """
     Scrape a single source by ID.
-    Useful for manual testing or on-demand scraping.
+    Useful for manual testing or on-demand scraping. With backfill_from / backfill_to (ISO dates, at most
+    run_limits.MAX_BACKFILL_DAYS apart) only jobs posted inside that range are kept (M13.2d).
     """
     from apps.core.flags import is_enabled
 
@@ -691,7 +697,15 @@ def scrape_single_source(self, source_id: str):
     except Source.DoesNotExist:
         return {'error': f'Source {source_id} not found'}
     
-    result = _execute_source(source, timezone.now())
+    window = None
+    if backfill_from or backfill_to:
+        from datetime import date
+
+        try:
+            window = run_limits.parse_window(date.fromisoformat(backfill_from), date.fromisoformat(backfill_to))
+        except ValueError as exc:
+            return {'error': f'bad backfill range: {exc}'}
+    result = _execute_source(source, timezone.now(), window=window)
     if result is None:
         return {'source': source.name, 'error': source.last_error[:300]}
     return {

@@ -284,6 +284,36 @@ class BusinessContactAdmin(ModelAdmin):
         self.message_user(request, _("%(n)s contact(s) marked verified.") % {"n": count})
 
 
+class CsvListField(forms.Field):
+    """A list of short words typed as `a, b, c` (stored as a JSON list). Empty = no filter."""
+
+    widget = forms.TextInput
+
+    def prepare_value(self, value):
+        return ", ".join(value) if isinstance(value, (list, tuple)) else (value or "")
+
+    def to_python(self, value):
+        if isinstance(value, list):
+            return [str(v).strip() for v in value if str(v).strip()]
+        items = [x.strip() for x in str(value or "").replace("\n", ",").split(",")]
+        items = [x for x in items if x]
+        if len(items) > 50 or any(len(x) > 80 for x in items):
+            raise forms.ValidationError(_("At most 50 entries of 80 characters each."))
+        return items
+
+
+class SourceForm(forms.ModelForm):
+    """Per-source filters and run limits (M13.2b): categories, locations, languages as comma lists."""
+
+    categories = CsvListField(required=False, label=_("Allowed categories"), help_text=_("Comma separated. Empty means all."))
+    locations = CsvListField(required=False, label=_("Allowed locations"), help_text=_("Comma separated. Empty means all."))
+    languages = CsvListField(required=False, label=_("Allowed languages"), help_text=_("Comma separated. Empty means all."))
+
+    class Meta:
+        model = Source
+        fields = "__all__"
+
+
 @admin.register(Source)
 class SourceAdmin(ModelAdmin):
     """
@@ -310,7 +340,9 @@ class SourceAdmin(ModelAdmin):
         "robots_checked_at", "robots_allowed", "migrated_to",
     ]
     prepopulated_fields = {"slug": ("name",)}
-    actions = ["enable_sources", "disable_sources", "run_sources_now", "test_sources", "archive_sources"]
+    form = SourceForm
+    actions = ["enable_sources", "disable_sources", "run_sources_now", "backfill_sources", "test_sources",
+               "archive_sources"]
 
     @display(description=_("Active Jobs"))
     def job_count(self, obj):
@@ -335,6 +367,10 @@ class SourceAdmin(ModelAdmin):
     @admin.action(description=_("Run selected sources now"), permissions=["change"])
     def run_sources_now(self, request, queryset):
         return action_redirect(request, "source_run_now", queryset)
+
+    @admin.action(description=_("Backfill selected sources (date range, step-up)"), permissions=["change"])
+    def backfill_sources(self, request, queryset):
+        return action_redirect(request, "source_backfill", queryset)
 
     @admin.action(description=_("Test selected sources (dry run)"), permissions=["change"])
     def test_sources(self, request, queryset):

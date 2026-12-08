@@ -264,15 +264,15 @@ class PlatformConfigAdmin(UnfoldModelAdmin):
 class AdminNotificationAdmin(ReadOnlyAdmin):
     """Staff alerts. Acknowledge here; assign, snooze, resolve and notes are on /admin/ops/notifications/."""
 
-    list_display = ["title", "show_severity", "category", "show_status", "count", "assignee", "first_seen",
-                    "last_seen"]
+    list_display = ["title", "show_severity", "category", "show_status", "count", "assignee", "delivery_status",
+                    "first_seen", "last_seen"]
     search_fields = ["title", "body", "dedupe_key", "entity_ref", "assignee__email"]
     list_filter = [("category", ChoicesDropdownFilter), ("severity", ChoicesDropdownFilter),
                    ("status", ChoicesDropdownFilter), ("last_seen", RangeDateTimeFilter)]
     list_filter_submit = True
     list_select_related = ["assignee"]
     ordering = ["-last_seen"]
-    actions = ["acknowledge_selected"]
+    actions = ["acknowledge_selected", "reopen_selected"]
 
     @display(description=_("Severity"), ordering="severity", label=SEVERITY_LABELS)
     def show_severity(self, obj):
@@ -281,6 +281,17 @@ class AdminNotificationAdmin(ReadOnlyAdmin):
     @display(description=_("Status"), ordering="status", label=STATUS_LABELS)
     def show_status(self, obj):
         return obj.status
+
+    @action(description=_("Reopen selected"))
+    def reopen_selected(self, request, queryset):
+        from .admin_ops_views import NotificationActionView
+        from .admin_pages_ops import _outcome, _wrap
+
+        done = 0
+        for pk in list(queryset.filter(status="resolved").values_list("pk", flat=True)[:200]):
+            ok, _msg = _outcome(NotificationActionView().post(_wrap(request, {"action": "reopen"}), pk))
+            done += 1 if ok else 0
+        self.message_user(request, _("Reopened %(n)s alert(s).") % {"n": done})
 
     @action(description=_("Acknowledge selected"))
     def acknowledge_selected(self, request, queryset):

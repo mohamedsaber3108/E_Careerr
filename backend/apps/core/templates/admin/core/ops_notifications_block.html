@@ -33,6 +33,7 @@
             {% if n.assignee %}&middot; {% translate "Assigned to" %}: {{ n.assignee.email }}{% endif %}
             {% if n.snoozed_until %}&middot; {% translate "Snoozed until" %}: {{ n.snoozed_until|date:"Y-m-d H:i" }}{% endif %}
             {% if n.entity_ref %}&middot; <code>{{ n.entity_ref }}</code>{% endif %}
+            {% if n.delivery_status %}&middot; {% translate "E-mail delivery" %}: {{ n.delivery_status }}{% endif %}
         </p>
         {% for note in n.notes %}
             <p class="mt-1 text-sm"><span class="font-semibold">{{ note.by }}</span> {{ note.at|slice:":16" }}: {{ note.text }}</p>
@@ -56,6 +57,13 @@
                 <label class="flex flex-col text-sm grow">{% translate "Note (needed to resolve)" %}
                     <input name="note" maxlength="500" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900"></label>
                 <button type="submit" class="rounded-default px-4 py-2 font-semibold bg-primary-600 text-white">{% translate "Apply" %}</button>
+            </form>
+        {% else %}
+            <form method="post" class="flex flex-wrap items-end gap-3 mt-4">
+                {% csrf_token %}
+                <input type="hidden" name="notification" value="{{ n.pk }}">
+                <input type="hidden" name="action" value="reopen">
+                <button type="submit" class="rounded-default px-4 py-2 font-semibold border border-base-200">{% translate "Reopen" %}</button>
             </form>
         {% endif %}
     </div>

@@ -21,7 +21,9 @@
     {% for f in fields %}
       <div class="mb-4">
         <label class="block text-sm font-medium mb-1" for="id_{{ f.name }}">{{ f.label }}{% if f.required %} *{% endif %}</label>
-        {% if f.choices %}
+        {% if f.is_date %}
+          <input type="date" class="border border-base-300 rounded-default px-3 py-2 w-full dark:bg-base-900" name="{{ f.name }}" id="id_{{ f.name }}" required value="{% for k, v in posted.items %}{% if k == f.name %}{{ v }}{% endif %}{% endfor %}">
+        {% elif f.choices %}
           <select class="border border-base-300 rounded-default px-3 py-2 w-full dark:bg-base-900" name="{{ f.name }}" id="id_{{ f.name }}">
             {% for value, text in f.choices %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
           </select>
