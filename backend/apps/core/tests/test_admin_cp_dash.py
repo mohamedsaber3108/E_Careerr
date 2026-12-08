@@ -97,6 +97,10 @@ def test_counts_match_the_database(boss):
 
 
 def test_quick_links_only_for_pages_the_role_may_open(boss, moderator):
+    from apps.core.models import FeatureFlag
+
+    # The security centre is gated by its console switch (off by default); a quick link shows only when it is on.
+    FeatureFlag.objects.update_or_create(key="security_console", defaults={"label": "Security console", "is_enabled": True})
     boss_titles = {q["title"] for q in _home(boss).context["quick_links"]}
     assert {"Go-live checks", "Security centre", "Finance overview", "Scraper operations"} <= boss_titles
     mod_titles = {q["title"] for q in _home(moderator).context["quick_links"]}
