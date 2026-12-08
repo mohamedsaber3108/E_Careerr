@@ -497,7 +497,8 @@ def roles_page(request):
         else:
             edited = row.version > 1 or list(row.permissions) != list(default_perms) or bool(row.scopes)
             name = format_html('<a class="text-primary-600 underline" href="?role={}">{}</a>', row.pk, label)
-            version = f"v{row.version}" + (f" ({_('edited')})" if edited else "")
+            edited_text = _("edited")
+            version = f"v{row.version}" + (f" ({edited_text})" if edited else "")
         built_rows.append([name, level, len(perms), n, version,
                            ", ".join(perm_label(c) for c in perms[:6]) + (" ..." if len(perms) > 6 else "")])
     custom_rows = []

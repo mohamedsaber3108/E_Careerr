@@ -282,7 +282,8 @@ def _winback_draft(request, draft_id):
             messages.error(request, _("The change was not saved because the audit log is unavailable."))
         return HttpResponseRedirect(here)
     appr = _approval(d)
-    ctx = _ctx(request, f"{_('Win-back draft')} #{d.pk}", d=d, state=winback.state_of(d, appr),
+    draft_title = _("Win-back draft")
+    ctx = _ctx(request, f"{draft_title} #{d.pk}", d=d, state=winback.state_of(d, appr),
                editable=winback.editable(d, appr), approval=appr, results=winback.results(d) if d.approved_at else None,
                settings=winback.settings_view(), can_manage=_role_ok(request, "notifications.manage"),
                can_decide=_role_ok(request, "approvals.decide"), mine=bool(appr and appr.requested_by_id == request.user.pk),

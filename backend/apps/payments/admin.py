@@ -475,7 +475,8 @@ class PromotionAdmin(ModelAdmin):
     @display(description=_("Budget (spent or reserved / cap)"))
     def budget_text(self, obj):
         spent = promotions.promotion_spend(obj)
-        return f"{admin_pages.money(spent)} / {admin_pages.money(obj.budget_cap) if obj.budget_cap else _('no cap')}"
+        cap = admin_pages.money(obj.budget_cap) if obj.budget_cap else _("no cap")
+        return f"{admin_pages.money(spent)} / {cap}"
 
     @display(description=_("Spent or reserved"))
     def spend_text(self, obj):
