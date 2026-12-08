@@ -398,11 +398,19 @@ def wrap_admin_login(original):
     a user without one enrols first on an Unfold page (QR code, first code, recovery codes shown once)."""
 
     def login(request, extra_context=None):
+        from django.urls import reverse
+
         from apps.accounts import mfa_admin_pages
 
         user = getattr(request, "user", None)
         reason = django_block_reason(request) if user is not None and user.is_authenticated else None
         if reason is None:
+            if request.method == "POST" and not request.POST.get("next"):
+                # The Unfold sign-in form has no hidden "next" field, so Django would send a fresh sign-in to
+                # LOGIN_REDIRECT_URL (/accounts/profile/, a 404). Land on the admin index instead.
+                post = request.POST.copy()
+                post["next"] = request.GET.get("next") or reverse("admin:index")
+                request.POST = post
             return original(request, extra_context)
         return mfa_admin_pages.render(request, user, reason)
 
