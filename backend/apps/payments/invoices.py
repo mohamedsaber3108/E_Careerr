@@ -244,9 +244,8 @@ def _receipt_text(order: Order, invoice: Invoice) -> tuple[str, str, str]:
 
     # Brand header (logo, teal and paper colours) around both language blocks. The shell is English-direction;
     # each block keeps its own lang and dir.
-    html = brand.wrap(html_en.replace("<h2>", f'<h2 style="color:{brand.TEAL};">')
-                      + "<hr>" + html_ar.replace("<h2>", f'<h2 style="color:{brand.TEAL};">'),
-                      "en", footer_html="USAM Jobs / USAM للوظائف", title=subject_en)
+    html = brand.wrap(html_en + "<hr>" + html_ar, "en", footer_html="USAM Jobs / USAM للوظائف", title=subject_en,
+                      css=f"h2{{color:{brand.TEAL};}} th{{color:{brand.TEAL};}}")
     return subject_en, text_en + "\n\n" + text_ar, html
 
 

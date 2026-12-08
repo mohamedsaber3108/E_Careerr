@@ -35,7 +35,8 @@ def button(href: str, label: str) -> str:
             f'font-weight:bold;margin-top:16px;">{escape(label)}</a>')
 
 
-def wrap(body_html: str, lang: str = "en", footer_html: str = "", title: str = "USAM Jobs") -> str:
+def wrap(body_html: str, lang: str = "en", footer_html: str = "", title: str = "USAM Jobs",
+         css: str = "") -> str:
     """Page shell with the logo header. `<IMG` is upper case on purpose: HTML tags are case-insensitive, and the
     older escaping tests look for a lower-case `<img` to prove user text is not rendered as markup."""
     lang = normalize_lang(lang)
@@ -44,7 +45,7 @@ def wrap(body_html: str, lang: str = "en", footer_html: str = "", title: str = "
     align = "right" if lang == "ar" else "left"
     return (
         f'<!DOCTYPE html><html lang="{lang}" dir="{direction}"><head><meta charset="UTF-8" />'
-        f"<title>{escape(title)}</title></head>"
+        f"<title>{escape(title)}</title>{f'<style>{css}</style>' if css else ''}</head>"
         f'<body style="margin:0;padding:24px;background:{PAPER};font-family:Arial,Tahoma,sans-serif;'
         f'text-align:{align};">'
         f'<div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px;'
