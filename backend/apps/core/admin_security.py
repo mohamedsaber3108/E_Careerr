@@ -170,6 +170,19 @@ def access_rows(request) -> list:
     ]
 
 
+def break_glass_rows(limit: int = 20) -> list:
+    """M20.3b: the latest break-glass codes (never the code itself): who, why, when, state."""
+    from apps.accounts import break_glass
+    from apps.accounts.models_mfa import BreakGlassCode
+
+    labels = {"active": _badge(_("Active"), "bad"), "used": _badge(_("Used"), "warn"),
+              "expired": _badge(_("Expired"), "off"), "revoked": _badge(_("Revoked"), "off")}
+    now = timezone.now()
+    return [[r.user.email, r.reason, f"{r.created_at:%Y-%m-%d %H:%M}", f"{r.expires_at:%Y-%m-%d %H:%M}",
+             f"{r.used_at:%Y-%m-%d %H:%M}" if r.used_at else "-", labels[break_glass.state(r, now)]]
+            for r in BreakGlassCode.objects.select_related("user").order_by("-created_at")[:limit]]
+
+
 def security_centre(request):
     from django.contrib import admin
 
@@ -179,6 +192,8 @@ def security_centre(request):
         "rules_table": {"headers": [_("Group"), _("What it watches"), _("Threshold"), _("Last 24 hours")], "rows": rows},
         "detection_ran": ran, "hours": SUMMARY_HOURS, "runs": _latest_runs(),
         "access_table": {"headers": [_("Setting"), _("Value")], "rows": access_rows(request)},
+        "break_glass_table": {"headers": [_("Account"), _("Reason"), _("Issued (UTC)"), _("Expires (UTC)"),
+                                          _("Used (UTC)"), _("State")], "rows": break_glass_rows()},
         "runbooks": runbooks(), "audit_url": _url("admin:core_auditevent_changelist"),
         "notifications_url": _url("admin:core_adminnotification_changelist")})
 

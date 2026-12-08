@@ -32,6 +32,15 @@
         {% component "unfold/components/table.html" with table=access_table card_included=1 striped=1 %}{% endcomponent %}
     {% endcomponent %}
 
+    {% component "unfold/components/card.html" with title=_("Break-glass codes") %}
+        <p class="mb-4">{% translate "A one-time code made on the server lets one Super Admin skip the authenticator once. Each issue and each use raises a critical notification and an audit row. The code itself is never shown here." %}</p>
+        {% if break_glass_table.rows %}
+            {% component "unfold/components/table.html" with table=break_glass_table card_included=1 striped=1 %}{% endcomponent %}
+        {% else %}
+            <p>{% translate "No break-glass code has been issued." %}</p>
+        {% endif %}
+    {% endcomponent %}
+
     {% component "unfold/components/card.html" with title=_("Runbooks") %}
         <ul class="list-disc ps-6">
             {% for rb in runbooks %}<li><a class="underline" href="{{ rb.url }}">{{ rb.title }}</a></li>

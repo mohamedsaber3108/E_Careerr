@@ -135,7 +135,7 @@ See the "Counts" section at the end.
 | 08-4.1a | Candidate, company, scraping, revenue dashboards; data dictionary | `/admin/analytics-candidate/`, `analytics-company/`, `analytics-scraping/`, `analytics-revenue/`, `analytics-dictionary/` | Done | CMS `test_dashboards_and_dictionary_render_real_numbers_and_refuse_other_roles`, `test_dashboard_numbers_match_the_service` |
 | 08-4.1b | Segment builder: AND/OR, exclusions, preview counts | `/admin/analytics-segments/`, `/admin/analytics/segment/` | Done | CMS `test_segment_builder_previews_and_saves`, `test_segment_admin_add_and_saved_report_with_schedule` |
 | 08-4.1c | Report builder with scheduled delivery | `/admin/analytics/savedreport/` | Done | CMS `test_segment_admin_add_and_saved_report_with_schedule` |
-| 08-4.2 | PostHog decision record | n/a | Not done | Optional item; no decision record exists. |
+| 08-4.2 | PostHog decision record | n/a | Done | `docs/decisions/0007-posthog.md`: options, cost, MIT licence (core), privacy, decision: not adopted now, in-house funnels cover it. |
 | 08-5.1 | Win-back: detect, AI draft, human approval, caps, opt-out, holdout results | `/admin/analytics-winback/`, `/admin/analytics/winbackdraft/`, `winbacktarget/` | Done | CMS `test_winback_pages_show_rules_and_lists_without_sending`, `test_winback_ai_draft_stays_draft_and_needs_the_switch`, `test_winback_edit_refuses_offers_then_submit_and_second_person_decides`, `test_winback_results_and_daily_picks_are_shown_read_only` |
 
 ## Spec 09: monitoring and security (admin side)
@@ -183,7 +183,7 @@ See the "Counts" section at the end.
 | M4.2 | UI quality bar: skeleton, empty, failure states, keyboard focus, contrast, reduced motion | Unfold components | Not done (task A6) | Not verified. Empty-state text exists on the ops pages but no accessibility test exists. |
 | M4.3a | Dark and Light mode, saved per admin | Unfold switch | Not done | Same gap as 01-1.1g: not saved on the admin profile. |
 | M4.3b | English and Arabic, real RTL | see 01-1.1h | Done | Same tests as 01-1.1h |
-| M4.4 | Server-side pagination and filtering; heavy work in background | Django changelists | Not done | Changelists paginate on the server (PPL changelist tests), but exports and reports run in the request (see 01-8.1, M10.6). |
+| M4.4 | Server-side pagination and filtering; heavy work in background | Django changelists, `apps/core/admin_jobs.py` | Done | Report runs (SavedReport action), reconciliation CSV and segment previews above `SEGMENT_SYNC_USER_LIMIT` users run as Celery task `run_admin_job` on the `AdminJob` model, with `/admin/jobs/` status pages (queued, running, done, failed) and an encrypted, audited, expiring download. Other slow pages join with `register_kind`; none was measured above 2 s. Tests: `apps/core/tests/test_admin_cp_infra2.py`. |
 
 ## Master spec: section 5 users and identity
 
@@ -216,7 +216,7 @@ See the "Counts" section at the end.
 |---|---|---|---|---|
 | M7.1 | Hero, CTA, sections, featured jobs and companies, footer, banners, SEO, preview, drafts, schedule, versions, restore, approval before publishing | `/admin/core/cmsblock/`, `/admin/cms-preview/` | Done | CMS tests as in 04-4.1. Limit: no desktop/mobile preview, no version compare. |
 | M7.2a | Author, editor, approver, timestamps, rollback, activity log | `CmsVersion` fields | Done | CMS `test_approve_publish_schedule_and_rollback_through_the_editor` |
-| M7.2b | States draft, review, scheduled, published, archived, rejected | `CmsVersion.STATUS_CHOICES` | Not done | Only draft, approved, published (scheduling by `publish_at`). No review, archived or rejected state. |
+| M7.2b | States draft, review, scheduled, published, archived, rejected | `CmsVersion.STATUS_CHOICES`, `apps/core/cms.py`, CMS editor | Done | Added in review, rejected (reason required, shown to the author, resubmit) and archived (never live, restorable to its old state; taking published content offline needs content.publish and step-up). Draft, approved, published, rollback and scheduling unchanged. Tests: `test_admin_cp_infra2.py`. |
 | M7.3a | Link validation, redirect management | `/admin/core/redirect/` | Done | CMS `test_redirects_reject_unsafe_targets_loops_and_save_good_ones` |
 | M7.3b | Admin domain and path change through a privileged workflow | `ADMIN_URL` setting (`config/settings/base.py:433`) | Not done | `ADMIN_URL` is read nowhere; `config/urls.py` hard-codes `admin/`. No domain-change workflow. |
 
@@ -302,7 +302,7 @@ See the "Counts" section at the end.
 | M20.1 | Admin address managed by a protected setting, domain change workflow | `ADMIN_URL` | Not done | See M7.3b. |
 | M20.2 | Hidden URL is not auth | n/a | Done | MFA, role and allowlist protect the site; no secrecy relied on. |
 | M20.3a | Mandatory MFA, step-up, session limits, lockout, IP allowlist | `apps/accounts/mfa.py`, `admin_session.py`, `AdminIPAllowlistMiddleware` | Done | SEC `test_ip_allowlist_is_off_without_a_setting`, `test_ip_allowlist_limits_only_the_admin_paths`; `apps/accounts/tests_staff_session_safety.py` |
-| M20.3b | Passkeys/WebAuthn, device and session management page, break-glass access | none | Not done | No WebAuthn code (grep). Break-glass is only a server command (`reset_staff_mfa`) and an environment switch, with no admin flow, alert or expiry. Sessions are revoked on suspend (PPL suspend test); no page lists a staff member's sessions. |
+| M20.3b | Passkeys/WebAuthn, device and session management page, break-glass access | `apps/accounts/break_glass.py`, `admin_break_glass` command | Not done (owner decision) | Break-glass done: `manage.py admin_break_glass` makes a one-time, time-limited code (hash only), skip of the authenticator once for that Super Admin, audit rows, critical notification, e-mail, listed on the Security centre; runbook `docs/runbooks/admin-break-glass.md`. WebAuthn: no library installed (webauthn, fido2, django-otp-webauthn absent), no dependency added; `docs/decisions/0006-admin-webauthn.md` waits for owner approval. Staff sessions list page: not built here. |
 | M21.1 | Secrets and sensitive fields hidden from pages and exports | `is_sensitive`, `sensitive_fields` | Done | PPL `test_no_secret_shows_on_the_people_pages`; AI `test_key_is_not_in_the_export`; PAY `test_webhook_events_are_listed_read_only_and_payload_is_hidden`; JOBS `test_source_credential_never_shows_secret` |
 | M21.2 | Export controls | see 01-8.1 | Not done (task U9) | Same gap. |
 | M21.3 | Upload security: type allow-list, real type check, re-encode, random name | `/admin/core/media/` (`MediaForm.clean_file`, `apps/core/admin_cms.py:321`) | Not done (untested) | The admin form reuses `UploadValidator` and `sanitize_image`. `apps/core/tests_upload_hardening.py` posts to the old API (`/api/v1/admin-api/media/`); CMS only opens the media pages. No test uploads a bad file through `/admin/core/media/add/`. |

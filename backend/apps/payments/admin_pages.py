@@ -375,23 +375,19 @@ def reconciliation_page(request):
     from .reconciliation import RECONCILIATION_FLAG
 
     verify = request.GET.get("provider_verify") == "1"
-    data = analytics.reconcile(provider_verify=verify)
     if request.GET.get("export") == "csv":
+        # M4.4: building the exception list is heavy, so the CSV is made by a background job.
         if not (_role_ok(request, "finance.manage") and _role_ok(request, "exports.run")):
             raise PermissionDenied
-        buf = io.StringIO()
-        writer = csv.writer(buf)
-        writer.writerow(analytics.EXPORT_COLUMNS)
-        for e in data["all_exceptions"]:
-            writer.writerow([e.get(c, "") for c in analytics.EXPORT_COLUMNS])
-        with transaction.atomic():
-            FinancialAuditLog.objects.create(actor=request.user, action="reconciliation.exported",
-                                             entity_type="Reconciliation", entity_ref=timezone.now().date().isoformat(),
-                                             after={"rows": len(data["all_exceptions"]), "counts": data["counts"]})
-            _audit_page(request, "admin.export", "payments.Reconciliation", "reconciliation export")
-        resp = HttpResponse(buf.getvalue(), content_type="text/csv")
-        resp["Content-Disposition"] = 'attachment; filename="usam-reconciliation.csv"'
-        return resp
+        from apps.core import admin_jobs
+
+        try:
+            job = admin_jobs.enqueue("reconciliation.csv", {"provider_verify": verify}, request=request)
+        except AuditWriteFailed:
+            messages.error(request, _("The change was not saved because the audit log is unavailable."))
+            return redirect("admin:payments_reconciliation")
+        return admin_jobs.started(request, job)
+    data = analytics.reconcile(provider_verify=verify)
     FinancialAuditLog.objects.create(actor=request.user, action="reconciliation.viewed", entity_type="Reconciliation",
                                      entity_ref=timezone.now().date().isoformat(),
                                      after={"exceptions": data["exception_count"], "counts": data["counts"]})

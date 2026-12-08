@@ -27,7 +27,9 @@ class CmsBlock(UUIDModel):
 
 class CmsVersion(models.Model):
     DRAFT, APPROVED, PUBLISHED = "draft", "approved", "published"
-    STATUS_CHOICES = [(DRAFT, "Draft"), (APPROVED, "Approved"), (PUBLISHED, "Published")]
+    IN_REVIEW, REJECTED, ARCHIVED = "in_review", "rejected", "archived"
+    STATUS_CHOICES = [(DRAFT, "Draft"), (IN_REVIEW, "In review"), (APPROVED, "Approved"), (REJECTED, "Rejected"),
+                      (PUBLISHED, "Published"), (ARCHIVED, "Archived")]
 
     block = models.ForeignKey(CmsBlock, on_delete=models.CASCADE, related_name="versions")
     number = models.PositiveIntegerField()
@@ -45,6 +47,12 @@ class CmsVersion(models.Model):
                                      related_name="+")
     published_at = models.DateTimeField(null=True, blank=True)
     publish_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # M7.2b: review, rejection (reason goes back to the author) and archive (restorable to the state it left)
+    reject_reason = models.CharField(max_length=500, blank=True)
+    rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+    rejected_at = models.DateTimeField(null=True, blank=True)
+    archived_from = models.CharField(max_length=10, blank=True)
 
     class Meta:
         db_table = "core_cms_version"

@@ -22,26 +22,38 @@
         <tr class="border-t border-base-200 dark:border-base-800">
           <td class="p-2"><a class="underline" href="?v={{ v.number }}">v{{ v.number }}</a>{% if live and live.pk == v.pk %} <strong>({% translate "live" %})</strong>{% endif %}</td>
           <td class="p-2">{{ v.get_status_display }}{% if v.ai_generated %} <em>({% translate "AI draft" %})</em>{% endif %}</td>
-          <td class="p-2">{{ v.note }}</td>
+          <td class="p-2">{{ v.note }}{% if v.status == "rejected" and v.reject_reason %}<br><strong>{% translate "Rejected" %}:</strong> {{ v.reject_reason }}{% endif %}</td>
           <td class="p-2">{{ v.created_by.email|default:"-" }}</td>
           <td class="p-2">{{ v.publish_at|date:"Y-m-d H:i"|default:"-" }}</td>
           <td class="p-2">
             <form method="post" class="flex flex-wrap items-end gap-2">
               {% csrf_token %}
               <input type="hidden" name="number" value="{{ v.number }}">
-              {% if v.status == "draft" %}
+              {% if v.status == "draft" or v.status == "rejected" %}
+                <button name="action" value="submit" class="border rounded-default px-2 py-1">{% translate "Send for review" %}</button>
+              {% endif %}
+              {% if v.status == "draft" or v.status == "in_review" %}
                 <button name="action" value="approve" class="border rounded-default px-2 py-1">{% translate "Approve" %}</button>
               {% endif %}
+              {% if v.status == "in_review" %}
+                <button name="action" value="reject" class="border rounded-default px-2 py-1">{% translate "Reject (reason needed)" %}</button>
+              {% endif %}
+              {% if v.status == "archived" %}
+                <button name="action" value="unarchive" class="border rounded-default px-2 py-1">{% translate "Restore from archive" %}</button>
+              {% else %}
+                <button name="action" value="archive" class="border rounded-default px-2 py-1">{% translate "Archive" %}</button>
+              {% endif %}
               {% if can_publish %}
-                {% if v.status != "published" %}
+                {% if v.status == "published" %}
+                  <button name="action" value="rollback" class="border rounded-default px-2 py-1">{% translate "Restore this version" %}</button>
+                {% elif v.status != "archived" and v.status != "rejected" %}
                   <input type="datetime-local" name="publish_at" class="border rounded-default px-2 py-1" title="{% translate 'Schedule (optional)' %}">
                   <button name="action" value="publish" class="border rounded-default px-2 py-1 bg-primary-600 text-white">{% translate "Publish / schedule" %}</button>
-                {% else %}
-                  <button name="action" value="rollback" class="border rounded-default px-2 py-1">{% translate "Restore this version" %}</button>
                 {% endif %}
                 {% if step_up_needed %}<input type="text" name="step_up_code" inputmode="numeric" autocomplete="one-time-code" size="8" placeholder="{% translate 'Code' %}" class="border rounded-default px-2 py-1">{% endif %}
-                <input type="text" name="reason" placeholder="{% translate 'Reason' %}" class="border rounded-default px-2 py-1">
               {% endif %}
+              {% if step_up_needed and not can_publish %}<input type="text" name="step_up_code" inputmode="numeric" autocomplete="one-time-code" size="8" placeholder="{% translate 'Code' %}" class="border rounded-default px-2 py-1">{% endif %}
+              <input type="text" name="reason" placeholder="{% translate 'Reason' %}" class="border rounded-default px-2 py-1">
             </form>
           </td>
         </tr>
