@@ -30,7 +30,12 @@ importlib.import_module("config.urls")  # upgrade_admin_site() runs when the URL
 User = get_user_model()
 UNBUILT_FILE = os.environ.get("ADMIN_SMOKE_UNBUILT_FILE", "/tmp/ecareer-admin-smoke-unbuilt.txt")
 PLAIN_STATIC = "django.contrib.staticfiles.storage.StaticFilesStorage"
-ROLES = list(rbac.ROLE_BUNDLES) + ["_no_role_staff", "_non_staff"]
+# The full matrix (every built-in role x every screen, about 4,000 cases) takes hours on CI's Postgres, so CI runs a
+# representative set: full access, a narrow role in each area family, a staff user with no role and a non-staff user.
+# Set ADMIN_FULL_MATRIX=1 to run every role (done locally before each release).
+_ALL_ROLES = list(rbac.ROLE_BUNDLES) + ["_no_role_staff", "_non_staff"]
+_CI_ROLES = ["super_admin", "job_moderator", "finance_operator", "_no_role_staff", "_non_staff"]
+ROLES = _ALL_ROLES if os.environ.get("ADMIN_FULL_MATRIX") == "1" else [r for r in _CI_ROLES if r in _ALL_ROLES]
 MODELS = sorted(admin.site._registry, key=lambda m: m._meta.label)
 LABELS = [m._meta.label for m in MODELS]
 DENIED = (302, 403)
@@ -177,6 +182,8 @@ def _holds(world, role, code):
     if role not in rbac.ROLE_BUNDLES:
         return False
     perms = rbac.user_permissions(world["users"][role])
+    if code == "*":  # pages for any staff user with at least one admin permission (own theme, own jobs)
+        return bool(perms)
     return code in perms and bool(perms)
 
 
@@ -290,6 +297,10 @@ CUSTOM_NAMES = sorted({n for n, _r in _named_urls(_admin_resolver())
                        if n not in _STANDARD and not n.startswith(_MODEL_PREFIXES)} | set(EXTRA))
 
 
+# POST-or-query endpoints: saving a list view needs a form, revealing a masked value needs the row.
+_NEEDS_INPUT = {"saved_view_save", "usam_pii_reveal"}
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("name", CUSTOM_NAMES)
 @pytest.mark.parametrize("role", ROLES)
@@ -301,6 +312,8 @@ def test_custom_page(world, role, name):
     c = _client(world, role)
     r = c.get(url)
     assert r.status_code != 500, f"{role} {url} -> 500"
+    if name in _NEEDS_INPUT:  # a bare GET has nothing to act on; their own tests cover the real calls
+        return
     code = EXTRA.get(name)
     if code is None:
         if role == "super_admin":

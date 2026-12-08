@@ -287,9 +287,22 @@ def _role_ok(request, code: str) -> bool:
     user = getattr(request, "user", None)
     if not (user and user.is_authenticated and user.is_active and user.is_staff):
         return False
-    if mfa.django_block_reason(request) is not None:
+    # One admin page asks this hundreds of times (sidebar, each model's add/change/delete buttons). Remember the
+    # answers for the life of this request only, so a role change still counts from the next request on.
+    cache = getattr(request, "_usam_role_cache", None)
+    if cache is None or cache.get("_uid") != user.pk:
+        cache = {"_uid": user.pk}
+        try:
+            request._usam_role_cache = cache
+        except AttributeError:
+            pass
+    if "_mfa" not in cache:
+        cache["_mfa"] = mfa.django_block_reason(request) is None
+    if not cache["_mfa"]:
         return False
-    return has_admin_permission(user, code)
+    if code not in cache:
+        cache[code] = has_admin_permission(user, code)
+    return cache[code]
 
 
 class UpgradeMixin:
