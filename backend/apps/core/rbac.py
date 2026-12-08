@@ -47,6 +47,7 @@ PERMISSIONS: dict[str, str] = {
     "candidates.view": "See candidate profiles, CV status, activity and drop-off flags",
     "candidates.manage": "Send a support nudge to a candidate",
     "employers.view": "See company teams, jobs, applicants, usage and quality metrics",
+    "email.config": "Set the email sending providers and their credentials (step-up)",
 }
 
 # Arabic labels for the admin UI (spec 01 requirement 2.1).
@@ -84,9 +85,10 @@ PERMISSION_LABELS_AR: dict[str, str] = {
     "candidates.view": "عرض ملفات المرشحين وحالة السيرة الذاتية ونشاطهم ومؤشرات التسرّب",
     "candidates.manage": "إرسال تذكير دعم إلى مرشح",
     "employers.view": "عرض فرق الشركات ووظائفها والمتقدمين والاستخدام ومؤشرات الجودة",
+    "email.config": "ضبط مزوّدي إرسال البريد وبيانات اعتمادهم (يتطلب تأكيد الهوية)",
 }
 
-_LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage", "ai.config")]
+_LEVEL2 = [p for p in PERMISSIONS if p not in ("roles.manage", "finance.refund", "ai.manage", "ai.config", "email.config")]
 
 # role -> (level, label, permissions)
 ROLE_BUNDLES: dict[str, tuple[int, str, list[str]]] = {

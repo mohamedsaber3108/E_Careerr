@@ -25,6 +25,18 @@ TRACKING_PIXEL = (
 )
 
 
+def _center_mark(tracking_id, field):
+    """Open or click of an Email Center message (apps.emails.models_center.CenterRecipient)."""
+    from .center_service import mark
+    from .models_center import CenterRecipient
+
+    rec = CenterRecipient.objects.filter(tracking_id=tracking_id).first()
+    if rec is None:
+        logger.warning(f"Tracking ID not found: {tracking_id}")
+    else:
+        mark(rec, field)
+
+
 @method_decorator(csrf_exempt, name='dispatch')
 class TrackOpenView(View):
     """
@@ -43,7 +55,7 @@ class TrackOpenView(View):
                 logger.info(f"Email opened: {email_log.recipient} - {email_log.subject}")
         
         except EmailLog.DoesNotExist:
-            logger.warning(f"Tracking ID not found: {tracking_id}")
+            _center_mark(tracking_id, "opened_at")  # a Center campaign mail has its own tracking row
         
         # Return transparent pixel
         return HttpResponse(TRACKING_PIXEL, content_type='image/gif')
@@ -109,7 +121,7 @@ class TrackClickView(View):
                 logger.info("Email link clicked: log %s", email_log.pk)
         
         except EmailLog.DoesNotExist:
-            logger.warning(f"Tracking ID not found: {tracking_id}")
+            _center_mark(tracking_id, "clicked_at")
         
         return HttpResponseRedirect(destination)
 
@@ -242,3 +254,29 @@ class EmailPreviewView(View):
         html_content = Template(template.html_body).render(Context(context))
         
         return HttpResponse(html_content, content_type='text/html')
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class CenterUnsubscribeView(View):
+    """One-click unsubscribe of an Email Center message. GET shows the result, POST is the RFC 8058 request.
+
+    The signed token holds the recipient's tracking id, so one address cannot unsubscribe another.
+    """
+
+    def post(self, request, token):
+        return self.get(request, token)
+
+    def get(self, request, token):
+        from .center_service import apply_unsubscribe, recipient_from_unsub_token
+
+        rec = recipient_from_unsub_token(token)
+        if rec is None:
+            return HttpResponse(
+                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Link not valid</title></head><body>"
+                "<p>This unsubscribe link is not valid or has expired.</p>"
+                "<p dir=\"rtl\" lang=\"ar\">رابط إلغاء الاشتراك غير صالح أو انتهت مدته.</p></body></html>", status=400)
+        apply_unsubscribe(rec)
+        return HttpResponse(
+            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Unsubscribed</title></head><body>"
+            "<p>You have been unsubscribed and will not receive more email from us.</p>"
+            "<p dir=\"rtl\" lang=\"ar\">تم إلغاء اشتراكك ولن تصلك رسائل أخرى منا.</p></body></html>")

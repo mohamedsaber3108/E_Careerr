@@ -99,6 +99,12 @@ class RegisterView(APIView):
                 )
             except Exception:
                 logger.warning("register event emit failed", exc_info=True)
+            try:  # Email Center: an invited person who signs up marks the invitation accepted (never blocks sign-up)
+                from apps.emails.center_service import accept_for_user
+
+                accept_for_user(user, str(request.data.get("invite") or "") or None)
+            except Exception:
+                logger.warning("invitation accept failed", exc_info=True)
             tokens = get_tokens_for_user(user)
             user_data = UserMeSerializer(user, context={"request": request}).data
             return attach_cookies(Response(
