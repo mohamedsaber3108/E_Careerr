@@ -240,7 +240,13 @@ def _receipt_text(order: Order, invoice: Invoice) -> tuple[str, str, str]:
     doc = invoice_document(invoice)
     subject_en, text_en, html_en = render(doc, "en")
     _subject_ar, text_ar, html_ar = render(doc, "ar")
-    return subject_en, text_en + "\n\n" + text_ar, html_en + "<hr>" + html_ar
+    from apps.core import email_brand as brand
+
+    # Brand header (logo, teal and paper colours) around both language blocks. The shell is English-direction;
+    # each block keeps its own lang and dir.
+    html = brand.wrap(html_en + "<hr>" + html_ar, "en", footer_html="USAM Jobs / USAM للوظائف", title=subject_en,
+                      css=f"h2{{color:{brand.TEAL};}} th{{color:{brand.TEAL};}}")
+    return subject_en, text_en + "\n\n" + text_ar, html
 
 
 def send_receipt(order: Order) -> bool:

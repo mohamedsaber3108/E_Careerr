@@ -21075,9 +21075,8 @@ msgstr "سحب من البطاقة"
 msgid "Charge detail"
 msgstr "تفاصيل السحب"
 
-#, python-format
 # Email & Invitations Center (apps/emails/admin_center.py, center_service.py, templates/admin/emails)
-
+#, python-format
 msgid "None: no provider is switched on and no environment sender is set."
 msgstr "لا يوجد: لم يُفعَّل أي مزوّد ولم يُضبط مرسل في البيئة."
 
@@ -21105,7 +21104,9 @@ msgstr "الدعوات"
 msgid "Suppression list"
 msgstr "قائمة الحظر"
 
-msgid "Environment (server mail settings). It is used only because no provider is switched on here."
+msgid ""
+"Environment (server mail settings). It is used only because no provider is "
+"switched on here."
 msgstr "البيئة (إعدادات بريد الخادم). تُستخدم فقط لأنه لا يوجد مزوّد مُفعَّل هنا."
 
 msgid "Email sending settings"
@@ -21139,8 +21140,11 @@ msgstr "إعدادات الإدارة: %(order)s"
 msgid "Contact added."
 msgstr "تمت إضافة جهة الاتصال."
 
-msgid "Draft saved. It is labelled AI draft and is not sent until a person approves it."
-msgstr "تم حفظ المسودة. هي موسومة كمسودة ذكاء اصطناعي ولن تُرسل حتى يوافق عليها شخص."
+msgid ""
+"Draft saved. It is labelled AI draft and is not sent until a person approves "
+"it."
+msgstr ""
+"تم حفظ المسودة. هي موسومة كمسودة ذكاء اصطناعي ولن تُرسل حتى يوافق عليها شخص."
 
 msgid "Campaign started."
 msgstr "بدأت الحملة."
@@ -21262,8 +21266,11 @@ msgstr "لا يمكن بدء إلا حملة في حالة مسودة."
 msgid "The template must be approved before it is sent."
 msgstr "يجب اعتماد القالب قبل إرساله."
 
-msgid "Fill in the company name and address under Legal entity before sending marketing email."
-msgstr "أدخل اسم الشركة وعنوانها في إعدادات الكيان القانوني قبل إرسال بريد تسويقي."
+msgid ""
+"Fill in the company name and address under Legal entity before sending "
+"marketing email."
+msgstr ""
+"أدخل اسم الشركة وعنوانها في إعدادات الكيان القانوني قبل إرسال بريد تسويقي."
 
 msgid "The audience is empty."
 msgstr "الجمهور فارغ."
@@ -21274,7 +21281,8 @@ msgstr "لا يمكن تغيير هذه الحملة من حالتها الحا�
 msgid "There is no approved invitation template."
 msgstr "لا يوجد قالب دعوة معتمد."
 
-msgid "Fill in the company name and address under Legal entity before sending email."
+msgid ""
+"Fill in the company name and address under Legal entity before sending email."
 msgstr "أدخل اسم الشركة وعنوانها في إعدادات الكيان القانوني قبل إرسال البريد."
 
 msgid "Invitations can only give the candidate or company role."
@@ -21334,8 +21342,10 @@ msgstr "خدمة الذكاء الاصطناعي غير متاحة الآن. ح�
 msgid "The AI answer could not be read. Try again."
 msgstr "تعذّرت قراءة إجابة الذكاء الاصطناعي. حاول مرة أخرى."
 
-msgid "The AI draft used a variable that is not allowed, or was empty. Try again."
-msgstr "استخدمت مسودة الذكاء الاصطناعي متغيرًا غير مسموح أو كانت فارغة. حاول مرة أخرى."
+msgid ""
+"The AI draft used a variable that is not allowed, or was empty. Try again."
+msgstr ""
+"استخدمت مسودة الذكاء الاصطناعي متغيرًا غير مسموح أو كانت فارغة. حاول مرة أخرى."
 
 msgid "[Company name not set]"
 msgstr "[اسم الشركة غير مضبوط]"
@@ -21349,8 +21359,12 @@ msgstr "في قائمة الحظر."
 msgid "Contacts"
 msgstr "جهات الاتصال"
 
-msgid "The legal entity name and address are not filled in. Marketing email cannot be sent until they are (Legal entity configuration)."
-msgstr "لم يتم إدخال اسم الكيان القانوني وعنوانه. لا يمكن إرسال بريد تسويقي قبل ذلك (إعدادات الكيان القانوني)."
+msgid ""
+"The legal entity name and address are not filled in. Marketing email cannot "
+"be sent until they are (Legal entity configuration)."
+msgstr ""
+"لم يتم إدخال اسم الكيان القانوني وعنوانه. لا يمكن إرسال بريد تسويقي قبل ذلك "
+"(إعدادات الكيان القانوني)."
 
 msgid "Active contacts"
 msgstr "جهات الاتصال النشطة"
@@ -21373,8 +21387,12 @@ msgstr "الصفحات"
 msgid "Active source"
 msgstr "المصدر النشط"
 
-msgid "Amazon SES is tried first, SMTP is the backup. Credentials are encrypted and cannot be read back: leave a credential field empty to keep the stored one."
-msgstr "يُجرَّب Amazon SES أولًا ويكون SMTP احتياطيًا. بيانات الاعتماد مشفّرة ولا يمكن عرضها مجددًا: اترك الحقل فارغًا للإبقاء على المحفوظ."
+msgid ""
+"Amazon SES is tried first, SMTP is the backup. Credentials are encrypted and "
+"cannot be read back: leave a credential field empty to keep the stored one."
+msgstr ""
+"يُجرَّب Amazon SES أولًا ويكون SMTP احتياطيًا. بيانات الاعتماد مشفّرة ولا يمكن "
+"عرضها مجددًا: اترك الحقل فارغًا للإبقاء على المحفوظ."
 
 msgid "Send test email to me"
 msgstr "أرسل لي رسالة اختبار"
@@ -21444,8 +21462,10 @@ msgstr "معاينة الاستيراد"
 msgid "You confirmed these people agreed to receive email."
 msgstr "أكدت أن هؤلاء الأشخاص وافقوا على استلام البريد."
 
-msgid "Consent is not confirmed: these contacts cannot receive marketing campaigns."
-msgstr "الموافقة غير مؤكدة: لا يمكن لجهات الاتصال هذه استلام الحملات التسويقية."
+msgid ""
+"Consent is not confirmed: these contacts cannot receive marketing campaigns."
+msgstr ""
+"الموافقة غير مؤكدة: لا يمكن لجهات الاتصال هذه استلام الحملات التسويقية."
 
 msgid "Error rows"
 msgstr "الصفوف الخاطئة"
@@ -21513,21 +21533,32 @@ msgstr "المستخدمون الآن"
 msgid "definition not valid"
 msgstr "التعريف غير صالح"
 
-msgid "No saved segments. Build one under Analytics, segments (rules include: never signed in, email not verified, no CV, paid or free plan, role)."
-msgstr "لا توجد شرائح محفوظة. أنشئ واحدة من التحليلات ثم الشرائح (القواعد تشمل: لم يسجل الدخول قط، البريد غير موثّق، بلا سيرة ذاتية، خطة مدفوعة أو مجانية، الدور)."
+msgid ""
+"No saved segments. Build one under Analytics, segments (rules include: never "
+"signed in, email not verified, no CV, paid or free plan, role)."
+msgstr ""
+"لا توجد شرائح محفوظة. أنشئ واحدة من التحليلات ثم الشرائح (القواعد تشمل: لم "
+"يسجل الدخول قط، البريد غير موثّق، بلا سيرة ذاتية، خطة مدفوعة أو مجانية، "
+"الدور)."
 
 msgid "Open the full list (search, filter, export)"
 msgstr "افتح القائمة الكاملة (بحث وتصفية وتصدير)"
 
 #, python-format
-msgid "Ready to add: %(ok)s. Rows with errors: %(bad)s. Duplicates skipped: %(dup)s."
-msgstr "جاهز للإضافة: %(ok)s. صفوف بها أخطاء: %(bad)s. مكرّرات تم تخطيها: %(dup)s."
+msgid ""
+"Ready to add: %(ok)s. Rows with errors: %(bad)s. Duplicates skipped: %(dup)s."
+msgstr ""
+"جاهز للإضافة: %(ok)s. صفوف بها أخطاء: %(bad)s. مكرّرات تم تخطيها: %(dup)s."
 
 msgid "Write a draft with AI"
 msgstr "اكتب مسودة بالذكاء الاصطناعي"
 
-msgid "The result is saved as a draft labelled AI draft. It is never sent until a person reads it and approves it below."
-msgstr "تُحفظ النتيجة كمسودة موسومة كمسودة ذكاء اصطناعي. لا تُرسل أبدًا حتى يقرأها شخص ويعتمدها أدناه."
+msgid ""
+"The result is saved as a draft labelled AI draft. It is never sent until a "
+"person reads it and approves it below."
+msgstr ""
+"تُحفظ النتيجة كمسودة موسومة كمسودة ذكاء اصطناعي. لا تُرسل أبدًا حتى يقرأها شخص "
+"ويعتمدها أدناه."
 
 msgid "Allowed variables:"
 msgstr "المتغيرات المسموحة:"
@@ -21610,8 +21641,12 @@ msgstr "شكاوى"
 msgid "Waiting"
 msgstr "بالانتظار"
 
-msgid "Rates are shares of the messages sent. Opens use a tracking pixel, so mail apps that block images are not counted."
-msgstr "النسب هي حصص من الرسائل المُرسلة. تعتمد الفتحات على بكسل تتبّع، لذلك لا تُحتسب تطبيقات البريد التي تحجب الصور."
+msgid ""
+"Rates are shares of the messages sent. Opens use a tracking pixel, so mail "
+"apps that block images are not counted."
+msgstr ""
+"النسب هي حصص من الرسائل المُرسلة. تعتمد الفتحات على بكسل تتبّع، لذلك لا تُحتسب "
+"تطبيقات البريد التي تحجب الصور."
 
 msgid "Per person"
 msgstr "لكل شخص"
@@ -21630,8 +21665,12 @@ msgstr "فوق %(t)s شخص يجب أن يوافق شخص ثانٍ على الإ
 msgid "Invite someone"
 msgstr "ادعُ شخصًا"
 
-msgid "The person gets a link that expires. Staff roles cannot be given by invitation. A plan is granted, and audited, only after they sign up."
-msgstr "يحصل الشخص على رابط ينتهي. لا يمكن منح أدوار الموظفين بالدعوة. تُمنح الخطة، مع التدقيق، بعد التسجيل فقط."
+msgid ""
+"The person gets a link that expires. Staff roles cannot be given by "
+"invitation. A plan is granted, and audited, only after they sign up."
+msgstr ""
+"يحصل الشخص على رابط ينتهي. لا يمكن منح أدوار الموظفين بالدعوة. تُمنح الخطة، "
+"مع التدقيق، بعد التسجيل فقط."
 
 msgid "Plan to grant (optional)"
 msgstr "الخطة الممنوحة (اختياري)"
@@ -21644,6 +21683,47 @@ msgstr "إعادة الإرسال"
 
 msgid "No invitation yet."
 msgstr "لا توجد دعوة بعد."
+
+#, python-format
+msgid "Payment webhooks and email delivery"
+msgstr "Webhooks الدفع وتسليم البريد الإلكتروني"
+
+msgid "Payment webhooks: last event"
+msgstr "Webhooks الدفع: آخر حدث"
+
+msgid "No event yet"
+msgstr "لا يوجد حدث بعد"
+
+#, python-format
+msgid "%(n)s events in the last 24 hours"
+msgstr "%(n)s حدثًا خلال آخر 24 ساعة"
+
+msgid "Payment webhooks: failed, 24 hours"
+msgstr "Webhooks الدفع: الفاشلة خلال 24 ساعة"
+
+msgid "Events with status failed"
+msgstr "أحداث حالتها فاشلة"
+
+msgid "No failed event"
+msgstr "لا يوجد حدث فاشل"
+
+msgid "Payment webhooks"
+msgstr "Webhooks الدفع"
+
+msgid "Email delivery"
+msgstr "تسليم البريد الإلكتروني"
+
+msgid "Email delivery: sent, 24 hours"
+msgstr "تسليم البريد: المرسلة خلال 24 ساعة"
+
+msgid "Email delivery: failed, 24 hours"
+msgstr "تسليم البريد: الفاشلة خلال 24 ساعة"
+
+msgid "Check the email accounts and the error text in the email log"
+msgstr "راجع حسابات البريد ونص الخطأ في سجل البريد"
+
+msgid "No failed email"
+msgstr "لا توجد رسالة فاشلة"
 
 #~ msgid ""
 #~ "\n"

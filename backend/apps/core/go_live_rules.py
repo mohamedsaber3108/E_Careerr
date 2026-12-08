@@ -175,6 +175,8 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/legal/", "legal_public"),
         ("health/", "platform_plumbing"),
         ("sitemap.xml", "platform_plumbing"),
+        ("jobs/<slug>/?", "job_search"),                    # gap audit G3: server-side head of the public job page
+        ("companies/<slug>/?", "companies_directory"),      # gap audit G3: same for the public company page
         ("media/", "platform_plumbing"),
         ("admin/", "platform_plumbing"),
         ("emails/", "platform_plumbing"),
