@@ -1,0 +1,48 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  <section>
+    <h2>{% translate "Active source" %}</h2>
+    <p>{{ source }}</p>
+    <p class="muted">{% translate "Amazon SES is tried first, SMTP is the backup. Credentials are encrypted and cannot be read back: leave a credential field empty to keep the stored one." %}</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="test">
+      <button type="submit" class="alt">{% translate "Send test email to me" %}</button></form>
+  </section>
+  {% for c in cards %}
+  <section id="provider-{{ c.kind }}">
+    <h2>{{ c.label }}{% if c.cfg and c.cfg.is_active %} · {% translate "on" %}{% endif %}</h2>
+    <p class="muted">{% blocktranslate with n=c.sent_today %}Sent today through this provider: {{ n }}.{% endblocktranslate %}
+      {% if c.cfg and c.cfg.last_test_at %}{% translate "Last test:" %} {{ c.cfg.last_test_at|date:"Y-m-d H:i" }} {% if c.cfg.last_test_ok %}{% translate "passed" %}{% else %}{% translate "failed" %}: {{ c.cfg.last_test_note }}{% endif %}{% endif %}</p>
+    {% if can_config %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="save"><input type="hidden" name="kind" value="{{ c.kind }}">
+      <label><input type="checkbox" name="is_active" {% if c.cfg.is_active %}checked{% endif %}> {% translate "Switched on" %}</label>
+      <label>{% translate "Order (1 is tried first)" %}</label><input type="number" name="priority" min="1" max="9" value="{{ c.cfg.priority|default:1 }}">
+      <label>{% translate "From address" %}</label><input type="email" name="from_email" value="{{ c.cfg.from_email }}">
+      <label>{% translate "From name" %}</label><input type="text" name="from_name" value="{{ c.cfg.from_name }}">
+      <label>{% translate "Reply-to address" %}</label><input type="email" name="reply_to" value="{{ c.cfg.reply_to }}">
+      <label>{% translate "Daily cap" %}</label><input type="number" name="daily_cap" min="1" value="{{ c.cfg.daily_cap|default:500 }}">
+      {% if c.kind == "ses" %}
+      <label>{% translate "AWS region (empty: server default)" %}</label><input type="text" name="ses_region" value="{{ c.cfg.ses_region }}">
+      <label>{% translate "Access key id (empty: keep stored or use the server's AWS role)" %}</label><input type="password" name="access_id" autocomplete="off" value="">
+      {% else %}
+      <label>{% translate "SMTP host" %}</label><input type="text" name="smtp_host" value="{{ c.cfg.smtp_host }}">
+      <label>{% translate "SMTP port" %}</label><input type="number" name="smtp_port" value="{{ c.cfg.smtp_port|default:587 }}">
+      <label><input type="checkbox" name="smtp_use_tls" {% if c.tls %}checked{% endif %}> {% translate "Use TLS" %}</label>
+      <label>{% translate "User name (empty: keep stored)" %}</label><input type="password" name="access_id" autocomplete="off" value="">
+      {% endif %}
+      <label>{% translate "Secret or password (empty: keep stored)" %}</label><input type="password" name="secret" autocomplete="new-password" value="">
+      <p class="muted">{% if c.has_secret %}{% blocktranslate with l=c.last4 %}A secret is stored, ending in {{ l }}.{% endblocktranslate %}{% else %}{% translate "No secret stored." %}{% endif %}</p>
+      <label>{% translate "Authenticator code (to change credentials)" %}</label><input type="text" name="otp_code" autocomplete="one-time-code" inputmode="numeric">
+      <button type="submit">{% translate "Save" %}</button>
+    </form>
+    {% else %}
+    <p class="muted">{% translate "Only a Super Admin can change provider settings and credentials." %}
+      {% if c.cfg %}{{ c.cfg.from_email }}{% endif %}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

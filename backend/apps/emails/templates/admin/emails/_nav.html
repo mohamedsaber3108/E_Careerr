@@ -1,0 +1,10 @@
+{% load i18n %}
+<nav class="muted">
+  <a href="{% url 'admin:email_center_home' %}">{% translate "Overview" %}</a>
+  <a href="{% url 'admin:email_center_settings' %}">{% translate "Sending settings" %}</a>
+  <a href="{% url 'admin:email_center_contacts' %}">{% translate "Contacts" %}</a>
+  <a href="{% url 'admin:emails_centertemplate_changelist' %}">{% translate "Templates" %}</a>
+  <a href="{% url 'admin:email_center_ai' %}">{% translate "AI writer" %}</a>
+  <a href="{% url 'admin:email_center_campaigns' %}">{% translate "Campaigns" %}</a>
+  <a href="{% url 'admin:email_center_invitations' %}">{% translate "Invitations" %}</a>
+</nav>
