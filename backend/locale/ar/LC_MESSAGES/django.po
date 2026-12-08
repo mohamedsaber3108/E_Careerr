@@ -21045,3 +21045,94 @@ msgstr "اختر العملة"
 
 msgid "Record picture"
 msgstr "صورة السجل"
+
+# Security keys (WebAuthn), admin-cp webauthn
+msgid "Security keys"
+msgstr "مفاتيح الأمان"
+
+msgid "Your security keys"
+msgstr "مفاتيح الأمان الخاصة بك"
+
+msgid "Keys of other staff (Super Admin)"
+msgstr "مفاتيح بقية الموظفين (المشرف العام)"
+
+msgid "A security key or passkey is an optional second way to finish the two-step sign-in. The authenticator app and your recovery codes keep working."
+msgstr "مفتاح الأمان أو مفتاح المرور وسيلة ثانية اختيارية لإكمال تسجيل الدخول بخطوتين. يبقى تطبيق المصادقة ورموز الاسترداد يعملان."
+
+msgid "Added (UTC)"
+msgstr "تاريخ الإضافة (UTC)"
+
+msgid "Last used (UTC)"
+msgstr "آخر استخدام (UTC)"
+
+msgid "You have no security key yet."
+msgstr "ليس لديك مفتاح أمان بعد."
+
+msgid "Set up the authenticator app first. Then you can add a key."
+msgstr "أعدّ تطبيق المصادقة أولاً، ثم يمكنك إضافة مفتاح."
+
+msgid "Name of the new key"
+msgstr "اسم المفتاح الجديد"
+
+msgid "For example: office YubiKey"
+msgstr "مثال: مفتاح المكتب"
+
+msgid "Add a security key"
+msgstr "إضافة مفتاح أمان"
+
+msgid "The key could not be added. Try again."
+msgstr "تعذّرت إضافة المفتاح. حاول مرة أخرى."
+
+msgid "Give the key a name."
+msgstr "اكتب اسماً للمفتاح."
+
+msgid "This browser cannot use security keys."
+msgstr "هذا المتصفح لا يدعم مفاتيح الأمان."
+
+msgid "You already have the maximum number of security keys. Remove one to add another."
+msgstr "لديك الحد الأقصى من مفاتيح الأمان. احذف مفتاحاً لإضافة آخر."
+
+msgid "Remove a key when a person lost it. A reason is required and goes to the audit log. The person can still sign in with the authenticator app."
+msgstr "احذف المفتاح عندما يفقده صاحبه. السبب مطلوب ويُسجَّل في سجل التدقيق. يمكن للشخص الدخول بتطبيق المصادقة."
+
+msgid "No other staff member has a security key."
+msgstr "لا يملك أي موظف آخر مفتاح أمان."
+
+msgid "Or use a security key or passkey instead of a code."
+msgstr "أو استخدم مفتاح أمان أو مفتاح مرور بدلاً من الرمز."
+
+msgid "Use security key"
+msgstr "استخدام مفتاح الأمان"
+
+msgid "The key could not be verified. Try again."
+msgstr "تعذّر التحقق من المفتاح. حاول مرة أخرى."
+
+msgid "This browser cannot use security keys. Use your authenticator code."
+msgstr "هذا المتصفح لا يدعم مفاتيح الأمان. استخدم رمز تطبيق المصادقة."
+
+msgid "The security key was removed."
+msgstr "تم حذف مفتاح الأمان."
+
+msgid "That key was not found."
+msgstr "لم يتم العثور على هذا المفتاح."
+
+msgid "The security key was added."
+msgstr "تمت إضافة مفتاح الأمان."
+
+msgid "Set up the authenticator app first."
+msgstr "أعدّ تطبيق المصادقة أولاً."
+
+msgid "You already have the maximum number of security keys."
+msgstr "لديك الحد الأقصى من مفاتيح الأمان."
+
+msgid "This key is already registered."
+msgstr "هذا المفتاح مسجّل مسبقاً."
+
+msgid "The request expired. Try again."
+msgstr "انتهت صلاحية الطلب. حاول مرة أخرى."
+
+msgid "The request was not understood."
+msgstr "تعذّر فهم الطلب."
+
+msgid "No security key is registered."
+msgstr "لا يوجد مفتاح أمان مسجّل."
