@@ -46,7 +46,9 @@ for _name, _ds in report_builder.DATASETS.items():
 
 def read_file_table(path: str) -> tuple[list, list]:
     """Header and rows of a finished governed export file (the watermark line is skipped)."""
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.reader(fh))
+    import io
+
+    text = exports.read_export_bytes(path).decode("utf-8")  # export files are encrypted at rest (spec 21.2)
+    rows = list(csv.reader(io.StringIO(text, newline="")))
     rows = [r for r in rows if r]
     return (rows[1], rows[2:]) if len(rows) >= 2 else ([], [])

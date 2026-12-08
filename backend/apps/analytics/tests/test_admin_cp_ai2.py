@@ -224,7 +224,7 @@ def test_export_through_the_governed_export_then_pdf_and_history():
     exports.run_export(job.pk)  # the worker's step
     job.refresh_from_db()
     assert job.status == "done" and job.row_count >= 1
-    text = open(job.file_path, encoding="utf-8").read()
+    text = exports.read_export_bytes(job.file_path).decode("utf-8")  # files are encrypted at rest (spec 21.2)
     assert text.startswith("# Confidential. Exported by")  # watermark of the governed export
     page = c.get(reverse("admin:analytics_report_builder")).content.decode()
     assert "report-history" in page and "Users by role" in page and "done" in page

@@ -343,7 +343,8 @@ PENDING_RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.payments.student_evidence.purge_student_evidence", "billing_checkout"),   # p02
         ("apps.scraper.tasks.sweep_stale_jobs", "admin_content_data"),                   # p03
         ("apps.payments.tasks.process_renewal_grace", "billing_checkout"),
-        ("apps.payments.tasks.run_dunning", "billing_checkout"),               # p09
+        ("apps.payments.tasks.run_dunning", "billing_checkout"),
+        ("apps.analytics.tasks.refresh_due_segments", "analytics"),               # p09
         ("apps.payments.tasks.reconcile_daily", "billing_checkout"),                     # p09
         ("apps.payments.tasks.send_renewal_reminders", "billing_checkout"),              # p09
         ("apps.analytics.tasks.build_daily_picks", "daily_picks"),                       # p10
