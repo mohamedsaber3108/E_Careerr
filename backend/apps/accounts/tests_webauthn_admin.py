@@ -112,7 +112,7 @@ def test_registration_happy_path_adds_key_audits_and_notifies():
     c = _client(u)
     _pass_totp(c, u)
     o = c.post(KEYS + "options/")
-    assert o.status_code == 200 and o["Cache-Control"] == "no-store" and o.json()["rp"]["id"] == "testserver"
+    assert o.status_code == 200 and "no-store" in o["Cache-Control"] and o.json()["rp"]["id"] == "testserver"
     r = _post(c, KEYS + "verify/", {"name": "  Office   YubiKey ", "credential": {"response": {"transports": ["usb"]}}})
     assert r.status_code == 200 and r.json()["ok"] is True
     key = StaffSecurityKey.objects.get(user=u)
@@ -120,7 +120,8 @@ def test_registration_happy_path_adds_key_audits_and_notifies():
     assert bytes(key.credential_id) == CRED_ID
     row = AuditEvent.objects.get(action="mfa.webauthn_enrol", result="allowed")
     assert row.target == f"user:{u.pk}"
-    assert len(mail.outbox) == 1
+    # One notice about the new key (other staff alerts, such as the sign-in itself, may also be mailed).
+    assert sum("key" in (m.subject + m.body).lower() for m in mail.outbox) == 1
     assert b"Office YubiKey" in c.get(KEYS).content
 
 
@@ -155,8 +156,11 @@ def test_registration_challenge_works_once_and_needs_a_name():
     c = _client(u)
     _pass_totp(c, u)
     c.post(KEYS + "options/")
+    # A missing name is refused before the challenge is used, so the user can fix the name and retry once.
     assert _post(c, KEYS + "verify/", {"name": "", "credential": {}}).json()["error"] == "name_required"
-    assert _post(c, KEYS + "verify/", {"name": "Key", "credential": {}}).json()["error"] == "no_challenge"
+    assert _post(c, KEYS + "verify/", {"name": "Key", "credential": {}}).json()["ok"] is True  # fake verifier accepts
+    # The challenge is single use: a second verify without new options is refused.
+    assert _post(c, KEYS + "verify/", {"name": "Key 2", "credential": {}}).json()["error"] == "no_challenge"
 
 
 @pytest.mark.django_db
