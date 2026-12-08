@@ -219,8 +219,8 @@ class AdminRoleAssignmentCreateView(APIView):
                 )
                 _audited(request=request, action="roles.grant", target=f"user:{target.pk} role:{role}",
                          result="allowed", status_code=201, reason=reason[:500],
-                         before={"roles": before}, after={"roles": sorted(rbac.user_roles(target)),
-                                                          "resource_limits": limits})
+                         before={"roles": before},
+                         after={"roles": sorted(rbac.user_roles(target)), **({"resource_limits": limits} if limits else {})})
         except IntegrityError:
             return _fail("The user already holds this role.", "already_held", status.HTTP_409_CONFLICT)
         except _AuditWriteFailed:

@@ -163,7 +163,8 @@ THRESHOLD_CODES = frozenset({"finance.refund"})  # max_amount is in EGP (whole p
 # Resource-level restrictions on a role assignment: kind -> codes the limit applies to.
 RESOURCE_KINDS: dict[str, frozenset[str]] = {
     "sources": frozenset({"sources.manage", "sources.view", "sources.run", "sources.backfill", "sources.stop_all"}),
-    "companies": frozenset({"employers.verify", "employers.view"}),
+    # the company admin list itself is gated by jobs.moderate (admin_upgrade.APP_CODES)
+    "companies": frozenset({"employers.verify", "employers.view", "jobs.moderate"}),
 }
 
 

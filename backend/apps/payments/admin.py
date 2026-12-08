@@ -669,7 +669,7 @@ class PricingSettingAdmin(ModelAdmin):
                 req = admin_sensitive.request_payment_setting(request, obj.key, wanted)
                 if req is not None:
                     messages.info(request, _("This payment setting needs a second approver (request #%(id)s).")
-                                  % {"id": req.pk})
+                                  % {"id": req.pk}, fail_silently=True)
             super().save_model(request, obj, form, change)
             return
         if obj.key == "referral_program" and (obj.value_json or {}).get("enabled"):
