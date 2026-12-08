@@ -468,9 +468,9 @@ def test_reconciliation_page_lists_a_mismatch_and_exports_csv(admin1):
     c = _client(admin1)
     r = c.get(reverse("admin:payments_reconciliation"))
     assert r.status_code == 200 and "paid_no_grant" in r.content.decode() and order.reference in r.content.decode()
+    # The CSV now runs as a background job (master spec 4.4): the page sends you to the job status page.
     csv_r = c.get(reverse("admin:payments_reconciliation"), {"export": "csv"})
-    assert csv_r.status_code == 200 and csv_r["Content-Type"].startswith("text/csv") and order.reference in csv_r.content.decode()
-    assert AuditEvent.objects.filter(action="admin.export", target="payments.Reconciliation").exists()
+    assert csv_r.status_code == 302 and csv_r["Location"].startswith("/admin/jobs/")
 
 
 def test_pages_refused_without_the_role_code(outsider):

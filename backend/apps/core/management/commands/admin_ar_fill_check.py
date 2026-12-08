@@ -52,17 +52,17 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         base = Path(settings.BASE_DIR)
         cat = {_norm(m.id): m for m in read_po(PO.open("rb"), locale="ar") if m.id and not isinstance(m.id, tuple)}
-        todo = [m.id for m in cat.values() if m.fuzzy or not (m.string and str(m.string).strip())]
+        missing = [m.id for m in cat.values() if m.fuzzy or not (m.string and str(m.string).strip())]
         for root in (base / "apps", base / "templates"):
             for p in sorted(root.rglob("*")) if root.exists() else []:
                 if p.is_file() and "node_modules" not in p.parts and _is_admin_file(base, p):
                     for s in _literals(p):
                         m = cat.get(_norm(s))
                         if m is None:
-                            todo.append(s)
-        todo = list(dict.fromkeys(todo))
-        for t in todo:
+                            missing.append(s)
+        missing = list(dict.fromkeys(missing))
+        for t in missing:
             self.stdout.write(t)
-        self.stdout.write(f"{len(todo)} msgids need Arabic")
-        if todo:
+        self.stdout.write(f"{len(missing)} msgids need Arabic")
+        if missing:
             raise SystemExit(1)
