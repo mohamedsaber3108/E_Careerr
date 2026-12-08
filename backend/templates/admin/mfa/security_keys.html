@@ -1,0 +1,85 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static unfold %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+    {% component "unfold/components/card.html" with title=_("Your security keys") %}
+        <p class="mb-4">{% translate "A security key or passkey is an optional second way to finish the two-step sign-in. The authenticator app and your recovery codes keep working." %}</p>
+        {% if keys %}
+            <div class="overflow-x-auto mb-4">
+                <table class="w-full text-start">
+                    <thead><tr>
+                        <th class="text-start pe-4">{% translate "Name" %}</th>
+                        <th class="text-start pe-4">{% translate "Added (UTC)" %}</th>
+                        <th class="text-start pe-4">{% translate "Last used (UTC)" %}</th>
+                        <th></th>
+                    </tr></thead>
+                    <tbody>
+                    {% for key in keys %}
+                        <tr>
+                            <td class="pe-4 py-1">{{ key.name }}</td>
+                            <td class="pe-4 py-1">{{ key.created_at|date:"Y-m-d H:i" }}</td>
+                            <td class="pe-4 py-1">{% if key.last_used_at %}{{ key.last_used_at|date:"Y-m-d H:i" }}{% else %}{% translate "Never" %}{% endif %}</td>
+                            <td class="py-1 text-end">
+                                <form method="post" class="inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="remove_own">
+                                    <input type="hidden" name="key_id" value="{{ key.pk }}">
+                                    <button type="submit" class="underline text-red-700 dark:text-red-400">{% translate "Remove" %}</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="mb-4">{% translate "You have no security key yet." %}</p>
+        {% endif %}
+
+        {% if needs_totp %}
+            <p>{% translate "Set up the authenticator app first. Then you can add a key." %}</p>
+        {% elif can_add %}
+            <div class="flex flex-col gap-3 max-w-md">
+                <label for="webauthn-name" class="font-medium">{% translate "Name of the new key" %}</label>
+                <input type="text" id="webauthn-name" maxlength="{{ name_max }}" autocomplete="off"
+                       class="border border-base-200 dark:border-base-700 rounded-default px-3 py-2 w-full bg-transparent"
+                       placeholder="{% translate 'For example: office YubiKey' %}">
+                <p id="webauthn-message" class="text-sm text-red-700 dark:text-red-400" role="alert" hidden></p>
+                <button type="button" id="webauthn-register" class="bg-primary-600 text-white rounded-default font-medium px-3 py-2 text-sm text-start">
+                    <span class="material-symbols-outlined text-sm align-middle me-1">key</span>{% translate "Add a security key" %}
+                </button>
+            </div>
+            <script src="{% static 'admin_brand/webauthn.js' %}" defer
+                    data-mode="register" data-button-id="webauthn-register" data-message-id="webauthn-message"
+                    data-name-id="webauthn-name" data-options-url="{{ options_url }}" data-verify-url="{{ verify_url }}"
+                    data-next-url="{% url 'admin:security_keys' %}"
+                    data-t-failed="{% translate 'The key could not be added. Try again.' %}"
+                    data-t-name-required="{% translate 'Give the key a name.' %}"
+                    data-t-unsupported="{% translate 'This browser cannot use security keys.' %}"></script>
+        {% else %}
+            <p>{% translate "You already have the maximum number of security keys. Remove one to add another." %}</p>
+        {% endif %}
+    {% endcomponent %}
+
+    {% if staff_keys is not None %}
+    {% component "unfold/components/card.html" with title=_("Keys of other staff (Super Admin)") %}
+        <p class="mb-4">{% translate "Remove a key when a person lost it. A reason is required and goes to the audit log. The person can still sign in with the authenticator app." %}</p>
+        {% for key in staff_keys %}
+            <form method="post" class="flex flex-wrap items-center gap-3 mb-3">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove_staff">
+                <input type="hidden" name="key_id" value="{{ key.pk }}">
+                <span class="min-w-48">{{ key.user.email }} · {{ key.name }}</span>
+                <input type="text" name="reason" required maxlength="300" aria-label="{% translate 'Reason' %}"
+                       placeholder="{% translate 'Reason' %}"
+                       class="border border-base-200 dark:border-base-700 rounded-default px-3 py-1 bg-transparent grow">
+                <button type="submit" class="underline text-red-700 dark:text-red-400">{% translate "Remove" %}</button>
+            </form>
+        {% empty %}
+            <p>{% translate "No other staff member has a security key." %}</p>
+        {% endfor %}
+    {% endcomponent %}
+    {% endif %}
+</div>
+{% endblock %}

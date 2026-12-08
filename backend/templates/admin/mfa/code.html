@@ -31,4 +31,20 @@
             {% endcomponent %}
         </div>
     </form>
+
+    {% if has_keys %}
+        <div class="mt-8 pt-6 border-t border-base-200 dark:border-base-800">
+            <p class="mb-3 text-sm">{% translate 'Or use a security key or passkey instead of a code.' %}</p>
+            <p id="webauthn-message" class="mb-3 text-sm text-red-700 dark:text-red-400" role="alert" hidden></p>
+            <button type="button" id="webauthn-login" class="w-full border border-base-200 dark:border-base-700 rounded-default font-medium px-3 py-2 text-sm text-start">
+                <span class="material-symbols-outlined text-sm align-middle me-1">key</span>{% translate 'Use security key' %}
+            </button>
+            <script src="{% static 'admin_brand/webauthn.js' %}" defer
+                    data-mode="login" data-button-id="webauthn-login" data-message-id="webauthn-message"
+                    data-options-url="{{ key_url }}options" data-verify-url="{{ key_url }}verify"
+                    data-next-url="{{ next }}"
+                    data-t-failed="{% translate 'The key could not be verified. Try again.' %}"
+                    data-t-unsupported="{% translate 'This browser cannot use security keys. Use your authenticator code.' %}"></script>
+        </div>
+    {% endif %}
 {% endblock %}
