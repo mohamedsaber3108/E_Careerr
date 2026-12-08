@@ -10,7 +10,7 @@ import io
 
 from django import forms
 from django.contrib import admin
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
@@ -72,10 +72,35 @@ def render(request, user, reason: str):
     return _code(request, user, nxt)
 
 
+def _key_ceremony(request, user, nxt):
+    """JSON side of 'Use security key' on the two-step page (?webauthn=options, then ?webauthn=verify)."""
+    from apps.accounts import webauthn_admin as wa
+    from apps.accounts.webauthn_admin_pages import json_error
+
+    try:
+        if request.GET.get("webauthn") == "options":
+            response = JsonResponse(wa.begin_login(request))
+        else:
+            wa.finish_login(request, request.body)
+            response = JsonResponse({"ok": True, "next": nxt})
+    except wa.WebAuthnError as exc:
+        return json_error(exc, 403)
+    except ImportError:  # the package is missing on this server: the code page keeps working
+        return json_error(wa.WebAuthnError("verify_failed"), 503)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 def _code(request, user, nxt):
     title = _("Two-step sign-in")
+    from apps.accounts import webauthn_admin as wa
+
+    if request.method == "POST" and request.GET.get("webauthn") in ("options", "verify"):
+        return _key_ceremony(request, user, nxt)
     if request.method != "POST":
-        return _respond(request, "admin/mfa/code.html", 200, title=title)
+        sep = "&" if "?" in request.get_full_path() else "?"
+        return _respond(request, "admin/mfa/code.html", 200, title=title, has_keys=wa.has_keys(user),
+                        key_url=request.get_full_path() + sep + "webauthn=")
     form = CodeForm(request.POST)
     posted = str(request.POST.get("code") or "")
     if break_glass.looks_like_code(posted) and break_glass.consume(user, posted, request):
@@ -86,7 +111,9 @@ def _code(request, user, nxt):
         mfa.mark_django_session(request, user)
         return HttpResponseRedirect(nxt)
     status = 429 if result.status == "locked" else 403
-    return _respond(request, "admin/mfa/code.html", status, title=title, form=form, message=_failure_message(result))
+    sep = "&" if "?" in request.get_full_path() else "?"
+    return _respond(request, "admin/mfa/code.html", status, title=title, form=form, message=_failure_message(result),
+                    has_keys=wa.has_keys(user), key_url=request.get_full_path() + sep + "webauthn=")
 
 
 def _enrol(request, user, nxt):
