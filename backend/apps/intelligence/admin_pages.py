@@ -386,7 +386,39 @@ def _run_route_tests(request, ctx):
     return True
 
 
+def redaction_rows():
+    from apps.intelligence.gateway import redaction as red
+
+    rows = []
+    for key, label in AIProviderCredential.PROVIDERS:
+        on = set(red.policy_for(key))
+        rows.append({"provider": key, "label": label,
+                     "classes": [{"key": k, "label": _(v), "on": k in on} for k, v in red.CLASSES.items()]})
+    return rows
+
+
+def _save_redaction(request, reason):
+    """Spec 11.1: the PII classes stripped before text goes to one provider."""
+    from apps.intelligence.gateway import redaction as red
+    from apps.intelligence.models import AIRedactionPolicy
+
+    provider = request.POST.get("provider")
+    if provider not in dict(AIProviderCredential.PROVIDERS):
+        return _fail(request, _("Choose a provider."))
+    chosen = [c for c in request.POST.getlist("classes") if c in red.CLASSES]
+    with transaction.atomic():
+        row = AIRedactionPolicy.objects.filter(provider=provider).first()
+        before = list(row.classes) if row else []
+        AIRedactionPolicy.objects.update_or_create(provider=provider,
+                                                   defaults={"classes": chosen, "updated_by": request.user})
+        _audit(request, "ai.redaction.save", f"ai-redaction:{provider}", reason, {"classes": before},
+               {"classes": chosen})
+    messages.success(request, _("Data-sharing policy saved."))
+    return True
+
+
 WRITE_ACTIONS = {
+    "save_redaction": _save_redaction,
     "toggle_gateway": _toggle_gateway, "delete_credential": _delete_credential, "save_route": _save_route,
     "delete_route": _delete_route, "save_budget": _save_budget, "delete_budget": _delete_budget,
 }
@@ -399,7 +431,7 @@ def _config_context(request, ctx):
         "source": active_source(), "credentials": credential_rows(), "routes": route_rows(),
         "budgets": [_budget_row(b) for b in AIBudget.objects.all()],
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
-        "gateway_on": AIGatewayConfig.get().enabled, "stepup_needed": mfa.mfa_required_setting(),
+        "redaction": redaction_rows(), "gateway_on": AIGatewayConfig.get().enabled, "stepup_needed": mfa.mfa_required_setting(),
         "feature_keys": sorted({k for feats in PRODUCT_AREAS.values() for k in feats}),
     }
     return {**base, **ctx}
@@ -493,3 +525,5 @@ register_page("ai", title_en="AI Model & API Key", title_ar="موديل الذك
               icon="key", url_name="admin:ai_config", permission=PERMISSION)
 register_page("ai", title_en="AI usage and budgets", title_ar="استهلاك الذكاء الاصطناعي والميزانيات",
               icon="monitoring", url_name="admin:ai_usage", permission=PERMISSION)
+
+from . import admin_ai2_pages  # noqa: E402,F401  (AI evaluation set and assistant history pages)

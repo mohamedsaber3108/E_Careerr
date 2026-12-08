@@ -57,7 +57,7 @@ class SegmentForm(forms.ModelForm):
 
     class Meta:
         model = Segment
-        fields = ["name", "description"]
+        fields = ["name", "description", "refresh_schedule"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -85,7 +85,7 @@ class SegmentForm(forms.ModelForm):
 @admin.register(Segment)
 class SegmentAdmin(ModelAdmin):
     form = SegmentForm
-    list_display = ["name", "description", "rule_count", "audience", "updated_at"]
+    list_display = ["name", "description", "rule_count", "audience", "refresh_schedule", "last_refreshed_at", "updated_at"]
     search_fields = ["name", "description"]
     ordering = ["name"]
     date_hierarchy = "created_at"

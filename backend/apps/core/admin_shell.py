@@ -103,6 +103,16 @@ def copilot(request):
         a["url"] = _url("admin:core_approvalrequest_change", a.get("id")) or _url("admin:core_approvalrequest_changelist")
     if response.status_code >= 400:
         data.setdefault("detail", str(_("The assistant could not answer.")))
+    elif data.get("response"):
+        try:  # per-admin history (spec 11.2); `message_id` is what the thumbs up/down refers to
+            from apps.intelligence import admin_chat
+
+            row = admin_chat.record_turn(request.user, message, str(data["response"]), module=ctx["module"],
+                                         record=ctx["record"], approvals=data.get("approvals"))
+            data["message_id"] = row.pk
+            data["answered_at"] = row.created_at.isoformat()
+        except Exception:
+            logger.warning("admin chat history was not saved", exc_info=True)
     return JsonResponse(data, status=response.status_code)
 
 

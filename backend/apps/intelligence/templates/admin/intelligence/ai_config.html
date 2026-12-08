@@ -264,7 +264,23 @@
         <button type="submit">{% translate "Save budget" %}</button>
       </div>
     </form>
-    <p class="muted"><a href="{% url 'admin:ai_usage' %}">{% translate "See usage per feature and per user" %}</a></p>
+    <p class="muted"><a href="{% url 'admin:ai_usage' %}">{% translate "See usage per feature and per user" %}</a>
+      | <a href="{% url 'admin:ai_eval' %}">{% translate "AI evaluation set" %}</a></p>
+  </section>
+
+  <section id="redaction-policy">
+    <h2>{% translate "Data sharing: what is removed before text is sent to each provider" %}</h2>
+    <p class="muted">{% translate "Ticked kinds of personal data are replaced with a placeholder in every prompt sent to that provider. A provider with nothing ticked gets the text as it is." %}</p>
+    {% for p in redaction %}
+    <form method="post" class="row" data-provider="{{ p.provider }}">
+      <input type="hidden" name="action" value="save_redaction">
+      <input type="hidden" name="provider" value="{{ p.provider }}">
+      <strong style="min-inline-size:12rem">{{ p.label }}</strong>
+      {% for c in p.classes %}<label class="check"><input type="checkbox" name="classes" value="{{ c.key }}" {% if c.on %}checked{% endif %}> {{ c.label }}</label>{% endfor %}
+      {% include "admin/intelligence/_ai_auth.html" %}
+      <button type="submit">{% translate "Save" %}</button>
+    </form>
+    {% endfor %}
   </section>
 </div>
 {% endblock %}
