@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from apps.core import flags
 
+from .finance_labels import FINANCE_LABELS
 from .models import FinancialAuditLog, Invoice, InvoiceItem, Order, PricingSetting
 
 log = logging.getLogger(__name__)
@@ -187,9 +188,10 @@ _T = {
            "reference": "Invoice", "order": "Order", "date": "Date", "item": "Item", "amount": "Amount",
            "net": "Net", "vat": "VAT {rate}% (included)", "vat_none": "VAT not included", "discount": "Discount",
            "total": "Total paid", "not_set": "not set", "thanks": "Thank you. We received your payment."},
-    "ar": {"title": "فاتورة", "receipt": "إيصال", "seller": "البائع", "tax_id": "الرقم الضريبي", "buyer": "المشتري",
+    "ar": {"title": FINANCE_LABELS["invoice"][1], "receipt": FINANCE_LABELS["receipt"][1], "seller": "البائع",
+           "tax_id": "الرقم الضريبي", "buyer": "المشتري",
            "reference": "الفاتورة", "order": "الطلب", "date": "التاريخ", "item": "البند", "amount": "المبلغ",
-           "net": "الصافي", "vat": "ضريبة القيمة المضافة {rate}٪ (مشمولة)", "vat_none": "الضريبة غير مشمولة",
+           "net": "الصافي", "vat": FINANCE_LABELS["vat"][1] + " {rate}٪ (مشمولة)", "vat_none": "الضريبة غير مشمولة",
            "discount": "الخصم", "total": "الإجمالي المدفوع", "not_set": "غير محدد",
            "thanks": "شكراً لك. استلمنا دفعتك."},
 }
