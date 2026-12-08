@@ -29,7 +29,7 @@ interface AuthContextValue {
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<NormalizedUser>;
   completeMfaSignIn: (mfaToken: string, code: string) => Promise<NormalizedUser>;
-  signUp: (email: string, password: string, firstName: string, lastName: string, accountType?: "individual" | "company") => Promise<NormalizedUser>;
+  signUp: (email: string, password: string, firstName: string, lastName: string, accountType?: "individual" | "company", invite?: string) => Promise<NormalizedUser>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
@@ -95,9 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(async (
     email: string, password: string, firstName: string, lastName: string,
-    accountType: "individual" | "company" = "individual",
+    accountType: "individual" | "company" = "individual", invite?: string,
   ) => {
-    const data = await apiRegister(email, password, password, firstName, lastName, accountType);
+    const data = await apiRegister(email, password, password, firstName, lastName, accountType, invite);
     const u = normalizeUser(data.user);
     setUser(u);
     return u; // role is already correct from the backend (employer for company)

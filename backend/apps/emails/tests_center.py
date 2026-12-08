@@ -546,6 +546,14 @@ def test_invite_sends_signed_link_and_accepts_through_normal_signup(client, boss
     assert inv.status == "accepted" and inv.accepted_user == user and user.role == "employer"
 
 
+def test_invite_link_points_at_the_real_sign_up_route_with_invite_and_email():
+    from urllib.parse import parse_qs, urlparse
+
+    u = urlparse(svc.signup_url("a+b@example.test", "tok/en=1"))
+    assert u.path == "/login"  # the route in frontend/src/App.tsx whose page (Login) has the register mode
+    assert parse_qs(u.query) == {"invite": ["tok/en=1"], "email": ["a+b@example.test"]}
+
+
 def test_invitation_by_address_without_link_and_plan_grant(boss, legal):
     from apps.payments.models import Grant, Plan
 

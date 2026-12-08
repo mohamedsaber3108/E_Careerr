@@ -164,7 +164,7 @@ NOT_PERSONAL: dict[str, str] = {
     "core.CmsVersion": "staff",
     "analytics.Segment": "staff",
     "emails.EmailProviderConfig": "updated_by: staff sending settings",
-    "emails.EmailContact": "created_by: staff; the contact is a marketing address, not an account (erased on request via the suppression flow)",
+    "emails.EmailContact": "created_by: staff; created_by: staff; the contact row itself is deleted by email in gdpr_data._erase_email_center",
     "emails.ContactImportBatch": "created_by: staff import preview",
     "emails.CenterTemplate": "created_by / approved_by: staff",
     "emails.CenterCampaign": "created_by: staff",
@@ -346,6 +346,29 @@ def _erase_contact_messages(email: str) -> int:
     return n
 
 
+def _erase_email_center(email: str) -> dict[str, int]:
+    """Email Center rows that hold the account address (case-insensitive), whether or not they link to the user.
+
+    * EmailContact: deleted (the marketing address itself).
+    * CenterRecipient / CenterInvitation: kept as counters for campaigns, address and name removed.
+    * OutreachSuppression is deliberately NOT touched. It stores the plain address (unique email column, matched
+      with iexact by every sender), so it cannot be hashed without breaking the check. Keeping the row is what
+      guarantees we never mail this person again; it holds only the address, a reason and a short detail.
+      shortcut: plain address on the suppression list; hash it when that list gets a hash column.
+    """
+    if not email or email.endswith("@anonymized.local"):
+        return {"email_center_contacts": 0, "email_center_recipients_by_email": 0, "email_center_invitations_by_email": 0}
+    from apps.emails.models_center import CenterInvitation, CenterRecipient, EmailContact
+
+    n_contacts, _ = EmailContact.objects.filter(email__iexact=email).delete()
+    n_recipients = CenterRecipient.objects.filter(email__iexact=email).update(
+        user=None, email="removed@anonymized.local", name="", message_id="")
+    n_invites = CenterInvitation.objects.filter(email__iexact=email).update(
+        accepted_user=None, email="removed@anonymized.local", name="")
+    return {"email_center_contacts": n_contacts, "email_center_recipients_by_email": n_recipients,
+            "email_center_invitations_by_email": n_invites}
+
+
 def _anonymise_user(user) -> None:
     if getattr(user, "avatar", None):
         try:
@@ -386,6 +409,12 @@ def erase_user_data(user, *, anonymise_user: bool = True) -> dict[str, int]:
     except Exception as exc:
         logger.error("gdpr: erasing contact messages failed: %s", exc, exc_info=True)
         errors.append(f"contact_messages: {exc}")
+    try:
+        with transaction.atomic():
+            results.update(_erase_email_center(account_email))
+    except Exception as exc:
+        logger.error("gdpr: erasing email center rows failed: %s", exc, exc_info=True)
+        errors.append(f"email_center: {exc}")
     try:
         with transaction.atomic():
             results["data_export_files"] = _erase_export_files(user)

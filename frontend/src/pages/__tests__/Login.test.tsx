@@ -285,6 +285,30 @@ describe("Login Page", () => {
     });
   });
 
+  describe("invitation link (/login?invite=<token>&email=<address>)", () => {
+    it("opens the sign-up form with the address filled in and sends the invite token to signUp", async () => {
+      hooks.signUp.mockResolvedValue({ role: "jobseeker" });
+      renderLogin("/login?invite=tok%2Fen%3D1&email=new%40example.test");
+      await waitFor(() => expect(legalMocks.listPolicies).toHaveBeenCalled());
+
+      expect(screen.getByLabelText(/^Email$/i)).toHaveValue("new@example.test");
+      fireEvent.change(screen.getByLabelText(/First name/i), { target: { value: "Jane" } });
+      fireEvent.change(screen.getByLabelText(/Last name/i), { target: { value: "Doe" } });
+      fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "password123" } });
+      fireEvent.click(screen.getByLabelText(/Terms of Service/i));
+      fireEvent.click(screen.getByRole("button", { name: /Create account/i }));
+
+      await waitFor(() => expect(hooks.signUp).toHaveBeenCalledWith(
+        "new@example.test", "password123", "Jane", "Doe", "individual", "tok/en=1",
+      ));
+    });
+
+    it("stays on the sign-in form without an invite", () => {
+      renderLogin("/login?email=someone%40example.test");
+      expect(screen.getByLabelText(/^Email$/i)).toHaveValue("");
+    });
+  });
+
   describe("deep-link return destination (USAM Master integration)", () => {
     it("honors a safe ?next= deep link after signing in", async () => {
       hooks.signIn.mockResolvedValue({ role: "jobseeker" });
