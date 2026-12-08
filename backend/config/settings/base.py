@@ -304,6 +304,8 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# The built SPA index.html. Django serves it with the job or company head put in (apps/core/seo_head.py).
+FRONTEND_DIST_INDEX = config("FRONTEND_DIST_INDEX", default="/var/www/usam/frontend/dist/index.html")
 # ── Synthetic monitoring (spec 09 req 1.1). Own site only; off by default ────
 MONITORING_SYNTHETIC_ENABLED = config("MONITORING_SYNTHETIC_ENABLED", default=False, cast=bool)
 # None = defaults built from FRONTEND_URL. Or a list of

@@ -21076,6 +21076,47 @@ msgid "Charge detail"
 msgstr "تفاصيل السحب"
 
 #, python-format
+
+msgid "Payment webhooks and email delivery"
+msgstr "Webhooks الدفع وتسليم البريد الإلكتروني"
+
+msgid "Payment webhooks: last event"
+msgstr "Webhooks الدفع: آخر حدث"
+
+msgid "No event yet"
+msgstr "لا يوجد حدث بعد"
+
+#, python-format
+msgid "%(n)s events in the last 24 hours"
+msgstr "%(n)s حدثًا خلال آخر 24 ساعة"
+
+msgid "Payment webhooks: failed, 24 hours"
+msgstr "Webhooks الدفع: الفاشلة خلال 24 ساعة"
+
+msgid "Events with status failed"
+msgstr "أحداث حالتها فاشلة"
+
+msgid "No failed event"
+msgstr "لا يوجد حدث فاشل"
+
+msgid "Payment webhooks"
+msgstr "Webhooks الدفع"
+
+msgid "Email delivery"
+msgstr "تسليم البريد الإلكتروني"
+
+msgid "Email delivery: sent, 24 hours"
+msgstr "تسليم البريد: المرسلة خلال 24 ساعة"
+
+msgid "Email delivery: failed, 24 hours"
+msgstr "تسليم البريد: الفاشلة خلال 24 ساعة"
+
+msgid "Check the email accounts and the error text in the email log"
+msgstr "راجع حسابات البريد ونص الخطأ في سجل البريد"
+
+msgid "No failed email"
+msgstr "لا توجد رسالة فاشلة"
+
 #~ msgid ""
 #~ "\n"
 #~ "                    Export %(len)s selected item.\n"

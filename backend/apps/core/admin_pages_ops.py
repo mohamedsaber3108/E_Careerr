@@ -783,6 +783,48 @@ def _resource_rows() -> list[list]:
              _badge(text[r["status"]], kind[r["status"]])] for r in rows]
 
 
+def _stamp(value) -> str:
+    return timezone.localtime(value).strftime("%Y-%m-%d %H:%M") if value else "-"
+
+
+def _delivery_rows() -> list[list]:
+    """Payment-webhook and email-delivery lines (M19.1): real counts of the last 24 hours, read-only."""
+    from datetime import timedelta
+
+    from django.db.models import Max
+
+    from apps.emails.models import EmailLog
+    from apps.payments.models import WebhookEvent
+
+    since = timezone.now() - timedelta(hours=24)
+    rows = []
+    try:
+        events = WebhookEvent.objects
+        last = events.aggregate(m=Max("received_at"))["m"]
+        failed = events.filter(received_at__gte=since, status=WebhookEvent.Status.FAILED).count()
+        total = events.filter(received_at__gte=since).count()
+        rows.append([_("Payment webhooks: last event"), _badge(_stamp(last) if last else _("No event yet"),
+                                                                 "good" if last else "info"),
+                     _("%(n)s events in the last 24 hours") % {"n": total}])
+        rows.append([_("Payment webhooks: failed, 24 hours"), _badge(failed, "bad" if failed else "good"),
+                     _("Events with status failed") if failed else _("No failed event")])
+    except Exception:
+        logger.exception("ops_health_webhooks_failed")
+        rows.append([_("Payment webhooks"), _badge(_("Not available"), "info"), ""])
+    try:
+        logs = EmailLog.objects.filter(sent_at__gte=since)
+        failed = logs.filter(failed=True).count()
+        sent = logs.filter(failed=False).count()
+        rows.append([_("Email delivery: sent, 24 hours"), _badge(sent, "good" if sent or not failed else "info"), ""])
+        rows.append([_("Email delivery: failed, 24 hours"), _badge(failed, "bad" if failed else "good"),
+                     _("Check the email accounts and the error text in the email log") if failed
+                     else _("No failed email")])
+    except Exception:
+        logger.exception("ops_health_email_failed")
+        rows.append([_("Email delivery"), _badge(_("Not available"), "info"), ""])
+    return rows
+
+
 def health_page(request):
     from apps.core.admin_api_health import SystemHealthSummaryView
     from apps.core.models import PipelineHealth
@@ -820,6 +862,8 @@ def health_page(request):
         {"title": _("Server resources (CPU, memory, disk)"), "table": {
             "headers": [_("Resource"), _("Use"), _("Alert at"), _("Status")], "rows": _resource_rows()},
          "empty": _("The server resources could not be read.")},
+        {"title": _("Payment webhooks and email delivery"), "table": {
+            "headers": [_("Check"), _("Status"), _("Details")], "rows": _delivery_rows()}},
         {"title": _("Certificates and backups"), "table": table(
             [c for c in checks if id(c) not in taken and not any(w in c["name"] for w in ("Celery",))])},
         {"title": _("Synthetic checks"), "table": {
