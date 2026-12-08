@@ -196,6 +196,10 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.process_renewal_grace',
         'schedule': crontab(hour=4, minute=0),  # 4:00 AM daily
     },
+    'monitoring-system-resources': {  # CPU, memory and disk thresholds raise admin alerts
+        'task': 'apps.monitoring.tasks.check_system_resources',
+        'schedule': 300.0,
+    },
     'payments-dunning': {  # failed-renewal reminders; does nothing while the 'dunning' flag is off
         'task': 'apps.payments.tasks.run_dunning',
         'schedule': crontab(hour=4, minute=30),

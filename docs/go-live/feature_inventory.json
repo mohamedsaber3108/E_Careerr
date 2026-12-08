@@ -776,6 +776,7 @@
     "apps.analytics.tasks.send_due_reports",
     "apps.monitoring.tasks.send_security_summary",
     "apps.monitoring.tasks.sweep_incidents",
+    "apps.monitoring.tasks.check_system_resources",
     "apps.notifications.tasks.resume_campaign_sends",
     "apps.monitoring.tasks.beat_heartbeat"
    ]
