@@ -154,6 +154,8 @@ MODEL_LABELS_AR: dict[str, str] = {
     "monitoring.TestRun": "تشغيلات الاختبارات",
     "monitoring.TestFailure": "إخفاقات الاختبارات",
     "monitoring.TestFlake": "الاختبارات غير المستقرة",
+    "monitoring.MaintenanceWindow": "نوافذ الصيانة",
+    "monitoring.OnCallContact": "جهات اتصال المناوبة",
     # ── notifications ─────────────────────────────────────────────────────────
     "notifications.NotificationBatch": "دفعات الإشعارات",
     "notifications.NotificationPreference": "تفضيلات الإشعارات",
