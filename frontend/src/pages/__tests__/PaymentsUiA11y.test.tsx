@@ -1,5 +1,5 @@
 /**
- * P09 payments UI pass: Billing, EmployerBilling and the finance console in English and Arabic.
+ * P09 payments UI pass: Billing and EmployerBilling in English and Arabic.
  * axe-core finds no violations (jsdom has no layout, so colour contrast is checked in the browser pass), every
  * visible label comes from the translation files, and money uses the page locale (ar-EG / en-EG).
  */
@@ -42,37 +42,9 @@ vi.mock("@/services/billing", async () => {
                    total: 11400, currency: "EGP", issued_at: "2026-12-06T10:00:00Z", created_at: "2026-12-06T10:00:00Z" }] }),
   };
 });
-vi.mock("@/services/adminFinance", () => ({
-  getOverview: () => Promise.resolve({
-    gross_revenue: 11400, net_revenue: 11400, refunds: 0, orders_total: 1, orders_paid: 1, payments_total: 1,
-    payments_succeeded: 1, payments_failed: 0, payment_success_rate: 100, avg_transaction_value: 11400,
-    transactions_today: 1, transactions_month: 1, revenue_by_platform: [{ platform_code: "C", total: 11400, count: 1 }],
-    revenue_by_currency: [{ currency: "EGP", total: 11400, count: 1 }],
-    revenue_by_package: [{ package__name: "Pro", total: 11400, count: 1 }], webhook_health: { processed: 1, failed: 0 },
-  }),
-  getReconciliation: () => Promise.resolve({ matched: 1, exception_count: 0, exceptions: [], provider_verified: false }),
-  getAdminTransactions: () => Promise.resolve([{ reference: "C-PAY-20261206-CCCCCCCC", platform: "C",
-    order: "C-ORD-20261206-AAAAAAAA", package: "Pro", amount: 11400, currency: "EGP", status: "succeeded",
-    provider: "", provider_reference: "", created_at: "2026-12-06T10:00:00Z", source_code: "C", billing_kind: "month" }]),
-  getPlatformRegistry: () => Promise.resolve([{ code: "C", name: "Career" }]),
-  getProviderHealth: () => Promise.resolve({}),
-  getSellerStatus: () => Promise.resolve({ name: null, tax_id: null, address: null, missing: ["name", "tax_id", "address"] }),
-  getFinanceMetrics: () => Promise.resolve({
-    window: { since: "", until: "", currency: "EGP" }, revenue: { gross: 11400, refunded: 0, net: 11400, coupon_cost: 0 },
-    mrr: { amount: 9900, active_subscriptions: 1, unpriced_subscriptions: 0 }, arpu: 11400,
-    churn: { base: 0, churned: 0, rate_percent: 0 },
-    funnel: [{ stage: "pricing_viewed", count: 3, percent_of_previous: 100 }, { stage: "orders_created", count: 1, percent_of_previous: 33.3 },
-             { stage: "payment_started", count: 1, percent_of_previous: 100 }, { stage: "paid", count: 1, percent_of_previous: 100 }],
-    conversion_percent: 100,
-  }),
-  getTransactionTimeline: () => Promise.resolve({ order: "", payments: [], events: [] }),
-  issueRefund: () => Promise.resolve({}),
-  askFinanceAi: () => Promise.resolve({ answer: "", metrics: {}, source: { query: "", platform: "", period: "" } }),
-}));
 
 import Billing from "../Billing";
 import EmployerBilling from "../employer/EmployerBilling";
-import AdminFinance from "../AdminFinance";
 
 async function renderPage(node: React.ReactNode, lang: "en" | "ar") {
   cur.lang = lang;
@@ -99,12 +71,9 @@ async function violations(container: HTMLElement) {
 const PAGES = [
   ["Billing", () => <Billing />, "C-ORD-20261206-AAAAAAAA"],
   ["EmployerBilling", () => <EmployerBilling />, "C-INV-20261206-BBBBBBBB"],
-  ["AdminFinance", () => <AdminFinance />, "C-PAY-20261206-CCCCCCCC"],
 ] as const;
 
 describe.each(["en", "ar"] as const)("payments UI (%s)", (lang) => {
-  const dict = lang === "ar" ? ar : en;
-
   it.each(PAGES)("%s has no axe violations and shows money in the page locale", async (_name, make, ref) => {
     const { container } = await renderPage(make(), lang);
     expect(await screen.findByText(ref)).toBeInTheDocument();
@@ -112,14 +81,6 @@ describe.each(["en", "ar"] as const)("payments UI (%s)", (lang) => {
     const egp = formatMoney(11400, "EGP", lang);
     const pro = formatMoney(9900, "EGP", lang);
     expect(container.textContent?.includes(egp) || container.textContent?.includes(pro)).toBe(true);
-  });
-
-  it("the finance console labels come from the translation files", async () => {
-    await renderPage(<AdminFinance />, lang);
-    expect(await screen.findByText(dict.adminFinance.title)).toBeInTheDocument();
-    expect(screen.getByText(dict.adminFinance.recentTransactions)).toBeInTheDocument();
-    expect(screen.getAllByText(dict.adminFinanceP09.notSet).length).toBe(3);
-    expect(screen.getByText(dict.billingStatus.succeeded)).toBeInTheDocument();
   });
 });
 

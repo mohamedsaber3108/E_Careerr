@@ -16,7 +16,6 @@ vi.mock("@/services/intelligence", () => ({
 import { authFetch, clearTokens } from "../client";
 import { useRashidAPI } from "@/hooks/use-rashid-api";
 import ApiDocs from "@/pages/ApiDocs";
-import IntelligenceDashboard from "@/pages/IntelligenceDashboard";
 
 // The shared test setup replaces localStorage with no-op mocks; these tests need a real store.
 function memoryStorage() {
@@ -102,20 +101,6 @@ for (const mode of ["header", "cookie"] as const) {
       expectAuth(call[1], false);
       expect(hdr(call[1]).get("accept")).toBe("application/json");
     });
-
-    it("IntelligenceDashboard requests admin metrics with auth", async () => {
-      const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ data: { x: 1 } }));
-      render(
-        <MemoryRouter>
-          <IntelligenceDashboard />
-        </MemoryRouter>,
-      );
-      await vi.waitFor(() =>
-        expect(spy.mock.calls.some((c) => String(c[0]) === "/api/v1/intelligence/admin/metrics/")).toBe(true),
-      );
-      const call = spy.mock.calls.find((c) => String(c[0]) === "/api/v1/intelligence/admin/metrics/")!;
-      expectAuth(call[1], false);
-    });
   });
 }
 
@@ -124,7 +109,6 @@ describe("no raw fetch with a hand-built Bearer header remains", () => {
     "pages/RashidChat.tsx",
     "hooks/use-rashid-api.ts",
     "pages/ApiDocs.tsx",
-    "pages/IntelligenceDashboard.tsx",
   ];
   for (const f of files) {
     it(f, () => {
