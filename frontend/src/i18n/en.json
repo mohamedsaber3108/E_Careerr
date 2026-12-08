@@ -1055,6 +1055,14 @@
     "componentError": "Component Error",
     "componentBody": "This component failed to load"
   },
+  "paymentResult": {
+    "checking": { "title": "Confirming your payment", "body": "We are checking with the payment gateway. Please keep this page open." },
+    "verified": { "title": "Payment confirmed", "body": "The gateway confirmed your payment. Your purchase is active." },
+    "review": { "title": "Payment under review", "body": "The payment needs a manual check. Nothing more is needed from you. We will contact you." },
+    "failed": { "title": "Payment not completed", "body": "We could not confirm a payment for this order. If you were charged, contact support with the order reference." },
+    "timeout": { "title": "Still waiting for the gateway", "body": "The gateway has not confirmed the payment yet. Check your billing page in a few minutes." },
+    "back": "Back to billing"
+  },
   "paymentsDisabled": {
     "title": "Payments are not open yet",
     "reason": "Online payment is not switched on right now. Nothing was charged. Please try again later.",

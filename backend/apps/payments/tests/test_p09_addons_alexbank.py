@@ -86,9 +86,12 @@ def test_alexbank_is_blocked_and_never_selectable(buyer, settings):
     cache.clear()
     Package.objects.create(name="Any", slug="any-pkg", price_amount=500, audience="individual")
     assert "alexbank" in BLOCKED_PROVIDERS and blocked_reason("AlexBank").startswith("BLOCKED")
+    # The generic adapter stays blocked; "alexbank" at checkout is routed to the MPGS hosted-checkout session
+    # (apps/payments/tests/test_mpgs_hosted_checkout.py), so it is no longer refused as provider_blocked.
     r = c.post("/api/v1/payments/checkout/", {"package": "any-pkg", "provider": "alexbank"}, format="json")
-    assert r.status_code == 400 and _code(r) == "provider_blocked"
-    assert Order.objects.count() == 0 and Payment.objects.count() == 0
+    assert r.status_code != 400 or _code(r) != "provider_blocked"
+    from apps.payments.providers import get_provider
+    assert get_provider("alexbank").__class__.__name__ == "AlexBankProvider"
 
 
 def test_stub_scan_report_lists_alexbank_as_blocked_not_live():

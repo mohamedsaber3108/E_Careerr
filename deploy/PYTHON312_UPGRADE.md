@@ -129,3 +129,9 @@ Note: if a migration was applied while on 3.12, rolling back the interpreter doe
 - The tier 4/5 AI scraping runners (need Python 3.11+) can run from the main venv (`venv312`). No separate interpreter is needed for them.
 - Update `deploy/ec2-setup.sh` and the unit files in `deploy/` to use `venv312` once the switch is stable (a follow-up PR).
 - Repo guard: `backend/tests/unit/test_python312_compat.py` fails if first-party code imports modules removed in 3.12 (distutils, imp, asynchat, asyncore, smtpd) or uses a few removed stdlib names. It scans only our code. Dependencies are covered by step 3.
+
+## 8. One script instead of steps 1 to 6
+
+`deploy/py312-upgrade.sh` does steps 1 to 6 and the smoke checks, with backups (database dump, code archive, unit files, old pip freeze) in `/var/backups/usam-py312-<time>` and an automatic rollback (drop-ins removed, daemon-reload, restart) if anything fails after the switch. Run it as the owner of `/var/www/usam`: `bash /var/www/usam/deploy/py312-upgrade.sh`. The drop-in file is `py312.conf` (not `venv312.conf` as in section 4). It installs from `backend/requirements.txt`.
+
+Pin audit (2026-12-08, Python 3.12.16): no pin in `backend/requirements.txt` had to change. Each pinned package resolves and installs on 3.12 as pinned (Django 4.2.30, Pillow 11.3.0, psycopg2-binary 2.9.9, celery 5.3.4, channels 4.0.0, daphne 4.0.0, docling 2.31.0, torch 2.13.0+cpu, and the rest). `django-allauth` and `pyclamd` publish no wheel but are pure Python and build without a compiler. `bertopic 0.16.4` pulls `hdbscan`, `umap-learn` and `plotly`; on x86_64 `hdbscan 0.8.44` has a cp312 wheel (checked), on other CPUs it builds from source and needs `build-essential` (step 1 of the script installs it).
