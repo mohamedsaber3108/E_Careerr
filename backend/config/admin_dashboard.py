@@ -109,7 +109,7 @@ def environment_callback(request):
 
     # Unfold reads (label, style); a dict rendered an empty grey pill.
     return {
-        "development": ("Development", "info"),
-        "staging": ("Staging", "warning"),
-        "production": ("Production", "danger"),
+        "development": (_("Development"), "info"),
+        "staging": (_("Staging"), "warning"),
+        "production": (_("Production"), "danger"),
     }.get(env, (env.title(), "info"))

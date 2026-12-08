@@ -394,7 +394,38 @@ class UpgradeMixin:
             opts["fields"] = fields
             if fields:
                 out.append((name, opts))
-        return out
+        from apps.core.admin_i18n import translate_fieldsets
+
+        return translate_fieldsets(out)
+
+    # Arabic for labels, help texts, choices, fieldset titles and filters (apps/core/admin_i18n.py)
+    def get_form(self, request, obj=None, **kwargs):
+        from apps.core.admin_i18n import translate_form_fields
+
+        return translate_form_fields(super().get_form(request, obj, **kwargs))
+
+    def get_inline_instances(self, request, obj=None):
+        from apps.core.admin_i18n import translate_form_fields
+
+        inlines = super().get_inline_instances(request, obj)
+        for inline in inlines:
+            if getattr(inline, "_usam_tr", False):
+                continue
+            original = inline.get_formset
+
+            def get_formset(req, instance=None, _original=original, **kw):
+                formset = _original(req, instance, **kw)
+                translate_form_fields(formset.form)
+                return formset
+
+            inline.get_formset = get_formset
+            inline._usam_tr = True
+        return inlines
+
+    def get_changelist_instance(self, request):
+        from apps.core.admin_i18n import translate_changelist
+
+        return translate_changelist(super().get_changelist_instance(request))
 
     def get_readonly_fields(self, request, obj=None):
         hidden = self._hidden()
@@ -572,6 +603,9 @@ def upgrade_admin_site(site=None):
     """Re-register every model with the upgraded admin. Safe to call more than once."""
     site = site or admin.site
     _patch_site_urls(site)
+    from apps.core import admin_i18n
+
+    admin_i18n.install_helpers()
     for model, model_admin in list(site._registry.items()):
         original = type(model_admin)
         if getattr(original, "usam_upgraded", False):
@@ -582,6 +616,7 @@ def upgrade_admin_site(site=None):
             site._registry[model] = new_cls(model, site)
         except Exception:  # keep the original admin rather than lose the model from the admin
             logger.exception("admin_upgrade_failed model=%s", model._meta.label)
+    admin_i18n.install_names(site)
     return site
 
 
@@ -596,7 +631,8 @@ bilingual = lazy(_bilingual, str)
 def model_label(model) -> str:
     from apps.core.admin_labels_ar import MODEL_LABELS_AR
 
-    en = str(model._meta.verbose_name_plural).capitalize() if model._meta.verbose_name_plural else model.__name__
+    en = getattr(model._meta, "_usam_en_plural", None) or str(model._meta.verbose_name_plural or model.__name__)
+    en = en.capitalize()
     return _bilingual(en, MODEL_LABELS_AR.get(model._meta.label, ""))
 
 

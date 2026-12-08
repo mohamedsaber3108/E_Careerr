@@ -250,3 +250,19 @@ MODEL_LABELS_AR: dict[str, str] = {
     "analytics.WinbackTarget": "المستهدفون لاستعادة النشاط",
     "analytics.WinbackDraft": "مسودات استعادة النشاط",
 }
+
+# App names shown in breadcrumbs and the app list, by app label (applied by apps/core/admin_i18n.install_names).
+APP_LABELS_AR: dict[str, str] = {
+    "admin": "الإدارة", "auth": "المصادقة والتفويض", "contenttypes": "أنواع المحتوى", "sessions": "الجلسات",
+    "sites": "المواقع", "token_blacklist": "قائمة الرموز الملغاة", "account": "الحسابات",
+    "socialaccount": "الحسابات الاجتماعية", "core": "النظام الأساسي", "monitoring": "المراقبة والرصد",
+    "accounts": "الحسابات", "jobs": "الوظائف", "users": "المستخدمون", "analytics": "التحليلات",
+    "rashid": "راشد، المرشد المهني بالذكاء الاصطناعي", "emails": "نظام البريد الإلكتروني",
+    "employers": "بوابة أصحاب العمل", "scraper": "جامع الوظائف", "profiles": "الملفات الشخصية",
+    "search": "البحث", "verification": "التحقق من التقديم المباشر", "skills": "المهارات والمهن",
+    "events": "الأحداث", "intelligence": "الذكاء الاصطناعي", "vectors": "المتجهات الدلالية",
+    "career": "الذكاء المهني", "salary": "ذكاء الرواتب", "assessment": "منصة التقييم",
+    "interviews": "المقابلات", "notifications": "تفضيلات الإشعارات", "resume": "منشئ السيرة الذاتية",
+    "payments": "المدفوعات والنظام المالي", "legal": "القانون والخصوصية والموافقة",
+    "outreach": "التواصل (وضع تجريبي)", "django_celery_beat": "المهام الدورية",
+}
