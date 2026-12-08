@@ -774,6 +774,7 @@
     "api/v1/admin-api/test-runs"
    ],
    "beat": [
+    "apps.emails.tasks.dispatch_center_campaigns",
     "apps.events.tasks.aggregate_daily_analytics",
     "apps.monitoring.tasks.run_synthetic_checks",
     "apps.analytics.tasks.resume_winback_sends",

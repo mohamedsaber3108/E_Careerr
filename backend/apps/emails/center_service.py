@@ -353,9 +353,13 @@ def audience_rows(campaign: CenterCampaign) -> list[dict]:
                 continue
             rows[email] = {"email": email, "name": u.get_full_name() or "", "language": "en", "contact": None, "user": u}
     if rows:
-        bad = {e.lower() for e in OutreachSuppression.objects.filter(email__in=list(rows)).values_list("email", flat=True)}
-        for e in bad:
-            rows.pop(e, None)
+        from django.db.models.functions import Lower
+
+        keys = list(rows)
+        for i in range(0, len(keys), 500):
+            for e in (OutreachSuppression.objects.annotate(low=Lower("email")).filter(low__in=keys[i:i + 500])
+                      .values_list("low", flat=True)):
+                rows.pop(e, None)
     return list(rows.values())
 
 

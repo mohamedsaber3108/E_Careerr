@@ -88,6 +88,11 @@ CATEGORIES: tuple[Category, ...] = (
     Category("notification_preferences", "notifications.NotificationPreference", DELETE),
     Category("email_log", "emails.EmailLog", ANONYMISE,
              blank={"recipient": "removed@anonymized.local", "subject": "", "error_message": ""}, fk=("user",)),
+    # Email Center: a campaign or invitation row keeps its counts, but the person behind it is removed.
+    Category("email_center_recipients", "emails.CenterRecipient", ANONYMISE,
+             blank={"user": None, "email": "removed@anonymized.local", "name": "", "message_id": ""}),
+    Category("email_center_invitations", "emails.CenterInvitation", ANONYMISE, fk=("accepted_user",),
+             blank={"accepted_user": None, "email": "removed@anonymized.local", "name": ""}),
     # --- analytics and usage logs
     Category("event_log", "events.EventLog", ANONYMISE,
              blank={"user": None, "ip_address": None, "user_agent": "", "session_id": "", "data": {}}),
@@ -158,6 +163,11 @@ NOT_PERSONAL: dict[str, str] = {
     "core.CmsBlock": "created_by: staff",
     "core.CmsVersion": "staff",
     "analytics.Segment": "staff",
+    "emails.EmailProviderConfig": "updated_by: staff sending settings",
+    "emails.EmailContact": "created_by: staff; the contact is a marketing address, not an account (erased on request via the suppression flow)",
+    "emails.ContactImportBatch": "created_by: staff import preview",
+    "emails.CenterTemplate": "created_by / approved_by: staff",
+    "emails.CenterCampaign": "created_by: staff",
     "analytics.WinbackDraft": "staff",
     "analytics.SavedReport": "staff saved reports (admin 'saved views')",
     "rashid.KnowledgeDocument": "staff",

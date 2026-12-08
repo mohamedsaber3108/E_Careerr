@@ -86,6 +86,10 @@ app.conf.beat_schedule = {
         'task': 'apps.emails.tasks.reset_email_account_counters',
         'schedule': crontab(hour=0, minute=0),  # Midnight daily
     },
+    'email-center-dispatch': {
+        'task': 'apps.emails.tasks.dispatch_center_campaigns',
+        'schedule': crontab(minute='*'),  # every minute: the campaign rate limit is per minute
+    },
     'send-re-engagement': {
         'task': 'apps.emails.tasks.send_re_engagement_emails',
         'schedule': crontab(hour=10, minute=0, day_of_week=0),  # Sunday 10 AM
