@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTheme } from "@/hooks/use-theme";
 import { createAddonOrder, createPaymentSession, formatMoney } from "@/services/billing";
+import { launchHostedCheckout } from "@/services/hostedCheckout";
 import { getCatalogueData } from "@/services/catalogue";
 
 /**
@@ -21,7 +22,8 @@ export function AddonShelf({ audience }: { audience: "individual" | "employer" }
   const buy = useMutation({
     mutationFn: async (slug: string) => {
       const order = await createAddonOrder(slug);
-      await createPaymentSession(order.order);
+      const session = await createPaymentSession(order.order);
+      await launchHostedCheckout(session); // opens the gateway's hosted payment page
       return order;
     },
     onSuccess: (o) => setMessage({ ok: true, text: t("pricingCatalogue.addonOrderCreated", { ref: o.order, amount: formatMoney(o.amount, o.currency) }) }),

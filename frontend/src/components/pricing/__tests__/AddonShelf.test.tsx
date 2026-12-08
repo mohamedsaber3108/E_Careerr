@@ -7,7 +7,8 @@ import i18n from "i18next";
 import en from "@/i18n/en.json";
 import ar from "@/i18n/ar.json";
 
-const m = vi.hoisted(() => ({ getCatalogueData: vi.fn(), createAddonOrder: vi.fn(), createPaymentSession: vi.fn(), lang: "en" }));
+const m = vi.hoisted(() => ({ getCatalogueData: vi.fn(), createAddonOrder: vi.fn(), createPaymentSession: vi.fn(), launch: vi.fn(), lang: "en" }));
+vi.mock("@/services/hostedCheckout", () => ({ launchHostedCheckout: m.launch }));
 vi.mock("@/services/catalogue", () => ({ getCatalogueData: m.getCatalogueData }));
 vi.mock("@/services/billing", () => ({
   createAddonOrder: m.createAddonOrder, createPaymentSession: m.createPaymentSession,
@@ -60,6 +61,7 @@ describe("AddonShelf", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Buy" }));
     await waitFor(() => expect(m.createAddonOrder).toHaveBeenCalledWith("addon-featured-boost"));
     expect(m.createPaymentSession).toHaveBeenCalledWith("ORD-1");
+    expect(m.launch).toHaveBeenCalledWith({ order: "ORD-1", session_id: "S1" });
     expect(await screen.findByRole("status")).toHaveTextContent("Order ORD-1 created for 149.00 EGP");
     expect(screen.getAllByRole("button")).toHaveLength(1); // bundles have no buy button
   });

@@ -82,6 +82,7 @@ def test_checkout_alexbank_returns_gateway_session_for_listed_user(pkg, gw):
     _u, cl = _client("staff@example.test")
     data, ref = _start(cl, gw)
     assert data["session_id"] == "SESSION0001" and data["checkout_url"] == ""
+    assert data["gateway_base"] == "https://gw.example.test"
     o = Order.objects.get(reference=ref)
     assert o.status == Order.Status.PENDING and o.total == 25000
     p = Payment.objects.get(order=o)

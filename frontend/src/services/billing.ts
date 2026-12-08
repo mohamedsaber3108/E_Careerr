@@ -136,6 +136,6 @@ export async function createAddonOrder(addon: string): Promise<{ order: string; 
 }
 
 /** Opens the gateway session for an order that is already created. */
-export async function createPaymentSession(order: string): Promise<{ order: string; session_id: string }> {
+export async function createPaymentSession(order: string): Promise<{ order: string; session_id: string; gateway_base: string }> {
   return apiRequest(`/payments/mpgs/session/`, { method: "POST", body: { order } });
 }

@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
+import { isCheckoutAvailable, payPlanWithHostedCheckout } from "@/services/hostedCheckout";
 import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
 import { CancelAtPeriodEnd } from "@/components/billing/CancelAtPeriodEnd";
@@ -79,9 +80,15 @@ export default function EmployerBilling() {
   });
   // Payments are switched off on the server: say so up front, and after a refused checkout.
   const payOff = payOffAfterTry || invoicesQ.data?.payments_enabled === false;
+  const hostedQ = useQuery({ queryKey: ["checkout-available"], queryFn: isCheckoutAvailable, retry: false });
+  const useHosted = hostedQ.data === true; // server: payments on, checkout switch on, this user allowed
   const checkoutMut = useMutation({
-    mutationFn: (slug: string) => checkout(slug, "stripe"),
+    mutationFn: async (slug: string) => {
+      if (useHosted) { await payPlanWithHostedCheckout(slug); return { order: "", checkout_url: "" }; }
+      return checkout(slug, "stripe");
+    },
     onSuccess: (res) => {
+      if (useHosted) return; // leaving for the hosted payment page; /payment/result verifies it
       if (res.checkout_url) {
         window.location.href = res.checkout_url;
       } else {

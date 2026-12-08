@@ -77,6 +77,8 @@ def start_session(user, ref):
     )
     return Response({"success": True, "data": {
         "order": order.reference, "session_id": session.session_id,
+        # Public gateway host (not a secret): the browser loads <base>/static/checkout/checkout.min.js from it.
+        "gateway_base": str(settings.MPGS_BASE_URL).rstrip("/"),
     }})
 
 
