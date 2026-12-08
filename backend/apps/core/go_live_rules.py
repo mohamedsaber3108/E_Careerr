@@ -209,6 +209,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/app/notifications", "notification_center"),
         ("/app/notification-preferences", "notification_center"),
         ("/app/billing", "billing_checkout"),
+        ("/payment/result", "billing_checkout"),  # hosted checkout return page
         ("/app/employer/billing", "billing_checkout"),
         ("/pricing", "billing_checkout"),
         ("/api-docs", "api_access"),

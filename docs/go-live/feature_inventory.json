@@ -533,6 +533,7 @@
    ],
    "frontend": [
     "/app/billing",
+    "/payment/result",
     "/app/employer/billing",
     "/pricing",
     "/app/referrals"
