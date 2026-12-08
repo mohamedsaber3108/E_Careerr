@@ -177,6 +177,16 @@ def install_helpers():
     _patch("unfold.templatetags.unfold_list", "display_for_label", _wrap_display_for_label)
 
 
+def _display_name(en, ar):
+    """Arabic name when the admin language is Arabic (explicit name first, then the catalogue), else English."""
+    if not is_arabic():
+        return en
+    return ar or _lookup(en)
+
+
+_lazy_name = lazy(_display_name, str)
+
+
 def install_names(site):
     """Arabic-aware model and app names for breadcrumbs, titles, buttons and the sidebar."""
     from apps.core.admin_labels_ar import APP_LABELS_AR, MODEL_LABELS_AR
@@ -190,14 +200,9 @@ def install_names(site):
         meta._usam_en_plural, meta._usam_en_single = en_plural, en_single
         ar_plural = MODEL_LABELS_AR.get(meta.label, "")
 
-        def plural(en=en_plural, ar=ar_plural):
-            return ar if (ar and is_arabic()) else (_lookup(en) if is_arabic() else en)
-
-        def single(en=en_single):
-            return _lookup(en) if is_arabic() else en
-
-        meta.verbose_name_plural = lazy(plural, str)()
-        meta.verbose_name = lazy(single, str)()
+        # Module-level functions keep the lazy names picklable (Unfold caches search results that hold them).
+        meta.verbose_name_plural = _lazy_name(en_plural, ar_plural)
+        meta.verbose_name = _lazy_name(en_single, "")
         meta._usam_names = True
     for config in apps.get_app_configs():
         if getattr(config, "_usam_names", False):
@@ -206,10 +211,7 @@ def install_names(site):
             en = str(config.verbose_name)
         ar = APP_LABELS_AR.get(config.label, "")
 
-        def app_name(en=en, ar=ar):
-            return ar if (ar and is_arabic()) else (_lookup(en) if is_arabic() else en)
-
-        config.verbose_name = lazy(app_name, str)()
+        config.verbose_name = _lazy_name(en, ar)
         config._usam_names = True
 
 
