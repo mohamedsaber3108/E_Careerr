@@ -55,7 +55,7 @@ def _alert(user, title: str, body: str, key: str):
 
 def issue(user, *, minutes: int, reason: str) -> tuple[str, BreakGlassCode]:
     """Make a code for one account. Earlier unused codes of that account are revoked. Returns (plain code, row)."""
-    if not user.is_active or not (user.is_superuser or "super_admin" in _roles(user)):
+    if not user.is_active or "super_admin" not in _roles(user):
         raise BreakGlassError("Break-glass is only for an active Super Admin account.")
     if not (1 <= minutes <= MAX_MINUTES):
         raise BreakGlassError(f"Minutes must be between 1 and {MAX_MINUTES}.")
