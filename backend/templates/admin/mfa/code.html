@@ -1,0 +1,50 @@
+{% extends 'unfold/layouts/unauthenticated.html' %}
+
+{% load i18n static unfold %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    {{ form.media }}
+{% endblock %}
+
+{% block content %}
+    {% translate 'Two-step sign-in' as heading %}
+    {% include "unfold/helpers/unauthenticated_title.html" with title=heading subtitle=site_title|default:_('Django site admin') %}
+
+    {% if message %}
+        <div class="flex flex-col gap-4 mb-8 *:mb-0">
+            {% include "unfold/helpers/messages/error.html" with error=message %}
+        </div>
+    {% endif %}
+
+    <p class="mb-6 text-sm">{% translate 'Enter the 6-digit code from your authenticator app, or a recovery code.' %}</p>
+
+    <form action="{{ app_path }}" method="post" id="mfa-code-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        {% include "unfold/helpers/field.html" with field=form.code %}
+
+        <div class="flex flex-col gap-3 mt-6">
+            {% component "unfold/components/button.html" with submit=1 variant="primary" class="submit-row w-full" %}
+                {% translate 'Verify' %} <span class="material-symbols-outlined relative right-0 transition-all group-hover:-right-1 text-sm">arrow_forward</span>
+            {% endcomponent %}
+        </div>
+    </form>
+
+    {% if has_keys %}
+        <div class="mt-8 pt-6 border-t border-base-200 dark:border-base-800">
+            <p class="mb-3 text-sm">{% translate 'Or use a security key or passkey instead of a code.' %}</p>
+            <p id="webauthn-message" class="mb-3 text-sm text-red-700 dark:text-red-400" role="alert" hidden></p>
+            <button type="button" id="webauthn-login" class="w-full border border-base-200 dark:border-base-700 rounded-default font-medium px-3 py-2 text-sm text-start">
+                <span class="material-symbols-outlined text-sm align-middle me-1">key</span>{% translate 'Use security key' %}
+            </button>
+            <script src="{% static 'admin_brand/webauthn.js' %}" defer
+                    data-mode="login" data-button-id="webauthn-login" data-message-id="webauthn-message"
+                    data-options-url="{{ key_url }}options" data-verify-url="{{ key_url }}verify"
+                    data-next-url="{{ next }}"
+                    data-t-failed="{% translate 'The key could not be verified. Try again.' %}"
+                    data-t-unsupported="{% translate 'This browser cannot use security keys. Use your authenticator code.' %}"></script>
+        </div>
+    {% endif %}
+{% endblock %}

@@ -197,3 +197,12 @@ def run_export_job(job_id: int):
 
     job = exports.run_export(job_id)
     return {"id": job.pk, "status": job.status, "rows": job.row_count}
+
+
+@shared_task
+def run_admin_job(job_id: int):
+    """M4.4: one background admin job (report run, reconciliation CSV, large segment preview)."""
+    from apps.core import admin_jobs
+
+    job = admin_jobs.run(job_id)
+    return {"id": job.pk, "status": job.status}

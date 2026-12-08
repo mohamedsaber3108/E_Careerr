@@ -1,0 +1,10 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="max-w-lg mx-auto">
+    {% component "unfold/components/card.html" with title=title %}
+        <p>{% translate "This page is switched off or its health check is failing. Try again later or ask a Super Admin." %}</p>
+    {% endcomponent %}
+</div>
+{% endblock %}

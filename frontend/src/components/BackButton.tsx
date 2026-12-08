@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { hasInAppHistory, parentRoute } from "@/lib/back-navigation";
+import { navigateOrAdmin } from "@/lib/admin-url";
 
 /** Shared Back logic: previous in-app page, else the parent route. */
 export function useBack(fallback?: string) {
@@ -11,7 +12,7 @@ export function useBack(fallback?: string) {
   const location = useLocation();
   return useCallback(() => {
     if (hasInAppHistory(location.key)) navigate(-1);
-    else navigate(fallback ?? parentRoute(location.pathname), { replace: true });
+    else navigateOrAdmin(navigate, fallback ?? parentRoute(location.pathname));
   }, [navigate, location.key, location.pathname, fallback]);
 }
 

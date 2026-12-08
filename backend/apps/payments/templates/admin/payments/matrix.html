@@ -1,0 +1,87 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full">
+  <p class="mb-4 text-sm text-font-subtle-light dark:text-font-subtle-dark">
+    {% translate "Every catalogue feature against every plan. Empty means the plan does not include it. For limits: -1 is unlimited and 0 is not included." %}
+    <a class="text-primary-600 underline" href="{{ grants_url }}">{% translate "Grants" %}</a>
+  </p>
+
+  <form method="post" class="mb-6">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="cells">
+    <div class="overflow-x-auto border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900">
+      <table class="w-full text-sm" id="matrix-table">
+        <thead>
+          <tr class="text-start">
+            <th class="p-3 text-start">{% translate "Feature" %}</th>
+            <th class="p-3 text-start">{% translate "Type" %}</th>
+            <th class="p-3 text-start">{% translate "Gates these endpoints" %}</th>
+            <th class="p-3 text-start">{% translate "Global switch" %}</th>
+            {% for p in plans %}<th class="p-3 text-start">{{ p.name_en }}<br><span class="text-xs">{{ p.slug }}</span></th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+        {% for row in rows %}
+          <tr class="border-t border-base-200 dark:border-base-800" data-feature="{{ row.feature.key }}">
+            <td class="p-3"><strong>{{ row.feature.key }}</strong><br>{{ row.feature.label_en }}<br><span dir="rtl">{{ row.feature.label_ar }}</span></td>
+            <td class="p-3">{{ row.feature.type }}{% if row.feature.period != "none" %} / {{ row.feature.period }}{% endif %}</td>
+            <td class="p-3 text-xs">{% for e in row.feature.gating_endpoints %}<code class="block">{{ e }}</code>{% empty %}-{% endfor %}</td>
+            <td class="p-3 whitespace-nowrap">
+              {% if row.enabled %}<span class="text-green-700">{% translate "On" %}</span>{% else %}<span class="text-red-700">{% translate "Off" %}</span>{% endif %}
+              {% if row.flag_id %}<a class="text-xs underline" href="{% url 'admin:core_featureflag_change' row.flag_id %}">{% translate "Switch record" %}</a>{% endif %}
+              <button type="submit" form="switch-{{ row.feature.key }}" class="text-xs underline">{% if row.enabled %}{% translate "Turn off" %}{% else %}{% translate "Turn on" %}{% endif %}</button>
+            </td>
+            {% for c in row.cells %}
+            <td class="p-3">
+              {% if row.feature.type == "bool" %}
+                <select name="{{ c.name }}" class="border rounded-default px-2 py-1">
+                  <option value="" {% if not c.text %}selected{% endif %}>-</option>
+                  <option value="on" {% if c.text == "on" %}selected{% endif %}>{% translate "On" %}</option>
+                  <option value="off" {% if c.text == "off" %}selected{% endif %}>{% translate "Off" %}</option>
+                </select>
+              {% elif row.feature.type == "enum" %}
+                <select name="{{ c.name }}" class="border rounded-default px-2 py-1">
+                  <option value="" {% if not c.text %}selected{% endif %}>-</option>
+                  {% for v in row.feature.enum_values %}<option value="{{ v }}" {% if c.text == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                </select>
+              {% else %}
+                <input type="text" inputmode="numeric" name="{{ c.name }}" value="{{ c.text }}" size="6" class="border rounded-default px-2 py-1">
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mt-4 flex flex-wrap items-end gap-3">
+      <label class="text-sm">{% translate "Reason (required)" %}<br>
+        <input type="text" name="reason" maxlength="300" required class="border rounded-default px-2 py-1 w-96"></label>
+      <button type="submit" class="bg-primary-600 text-white rounded-default px-4 py-2">{% translate "Save matrix" %}</button>
+    </div>
+  </form>
+
+  {% for row in rows %}
+  <form id="switch-{{ row.feature.key }}" method="post" class="hidden">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="switch">
+    <input type="hidden" name="feature" value="{{ row.feature.key }}">
+    <input type="hidden" name="enabled" value="{% if row.enabled %}0{% else %}1{% endif %}">
+    <input type="hidden" name="reason" class="switch-reason">
+  </form>
+  {% endfor %}
+</div>
+<script>
+  // The switch forms take the reason typed in the matrix form, asking for one if it is empty.
+  document.querySelectorAll('form[id^="switch-"]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      var typed = document.querySelector('input[name="reason"][required]').value.trim();
+      var r = typed || window.prompt('{% translate "Reason (required)" %}') || '';
+      if (!r) { e.preventDefault(); return; }
+      f.querySelector('.switch-reason').value = r;
+    });
+  });
+</script>
+{% endblock %}

@@ -149,14 +149,14 @@ def test_django_admin_needs_a_code_after_the_password(settings):
 
 
 @pytest.mark.django_db
-def test_django_admin_without_a_device_points_to_the_web_app(settings):
-    with override_settings(ADMIN_MFA_REQUIRED=True):
+def test_django_admin_without_a_device_enrols_on_the_sign_in_page(settings):
+    with override_settings(ADMIN_MFA_REQUIRED=True, STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage"):
         u = _staff("dj-two@example.test", role="admin")
         c = _django_client(u)
         base = "/" + settings.ADMIN_URL.lstrip("/")
         assert c.get(base).status_code == 302
         r = c.get(base + "login/")
-        assert r.status_code == 200 and b"admin/console" in r.content and b"<form" not in r.content
+        assert r.status_code == 200 and b"<svg" in r.content and b"admin/console" not in r.content
 
 
 @pytest.mark.django_db

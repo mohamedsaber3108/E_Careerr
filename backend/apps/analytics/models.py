@@ -13,6 +13,9 @@ class Segment(models.Model):
     definition = models.JSONField(default=dict)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
                                    related_name="+")
+    REFRESH = [("none", "Not scheduled"), ("daily", "Daily"), ("weekly", "Weekly")]
+    refresh_schedule = models.CharField(max_length=8, choices=REFRESH, default="none", blank=True)
+    last_refreshed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -22,6 +25,21 @@ class Segment(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class SegmentSnapshot(models.Model):
+    """Membership history (spec 10.4): the exact audience size each time a segment was refreshed."""
+
+    segment = models.ForeignKey(Segment, on_delete=models.CASCADE, related_name="snapshots")
+    count = models.PositiveIntegerField()
+    taken_at = models.DateTimeField(auto_now_add=True)
+    trigger = models.CharField(max_length=10, default="manual")  # manual | scheduled
+    taken_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="+")
+
+    class Meta:
+        db_table = "analytics_segmentsnapshot"
+        ordering = ["-taken_at"]
 
 
 class WinbackDraft(models.Model):
@@ -89,6 +107,8 @@ class SavedReport(models.Model):
     formats = models.CharField(max_length=5, choices=FORMATS, default="csv")
     last_sent_at = models.DateTimeField(null=True, blank=True)
     last_status = models.CharField(max_length=200, blank=True)
+    # Report-builder choices (spec 10.6): {"dataset", "columns", "group_by", "metric", "chart"}. Empty = dashboard report.
+    spec = models.JSONField(default=dict, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
                                    related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -99,6 +119,22 @@ class SavedReport(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ReportRun(models.Model):
+    """One generation of a built report. The file is made by the governed export (core.ExportJob), so its status,
+    approval, expiry and download audit are the export's."""
+
+    report = models.ForeignKey(SavedReport, null=True, blank=True, on_delete=models.SET_NULL, related_name="runs")
+    title = models.CharField(max_length=160)
+    spec = models.JSONField(default=dict)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    export_job = models.ForeignKey("core.ExportJob", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "analytics_reportrun"
+        ordering = ["-created_at"]
 
 
 

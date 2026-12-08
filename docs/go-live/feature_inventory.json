@@ -526,12 +526,14 @@
     "apps.payments.tasks.expire_trials",
     "apps.payments.student_evidence.purge_student_evidence",
     "apps.payments.tasks.process_renewal_grace",
+    "apps.payments.tasks.run_dunning",
     "apps.payments.tasks.reconcile_daily",
     "apps.payments.tasks.send_renewal_reminders",
     "apps.payments.price_schedule.activate_due_prices"
    ],
    "frontend": [
     "/app/billing",
+    "/payment/result",
     "/app/employer/billing",
     "/pricing",
     "/app/referrals"
@@ -647,6 +649,9 @@
    ],
    "frontend": [
     "/app/employer/analytics"
+   ],
+   "beat": [
+    "apps.analytics.tasks.refresh_due_segments"
    ]
   },
   {
@@ -670,8 +675,7 @@
     "api/v1/admin-api/home"
    ],
    "frontend": [
-    "/admin",
-    "/admin/console/:module?"
+    "/admin/*"
    ],
    "beat": [
     "apps.core.tasks.cleanup_old_gdpr_exports"
@@ -742,9 +746,7 @@
     "api/v1/intelligence/",
     "api/v1/rashid/admin"
    ],
-   "frontend": [
-    "/admin/intelligence"
-   ],
+   "frontend": [],
    "beat": [
     "intelligence.detect_skill_trends",
     "intelligence.run_topic_modeling",
@@ -778,6 +780,7 @@
     "apps.analytics.tasks.send_due_reports",
     "apps.monitoring.tasks.send_security_summary",
     "apps.monitoring.tasks.sweep_incidents",
+    "apps.monitoring.tasks.check_system_resources",
     "apps.notifications.tasks.resume_campaign_sends",
     "apps.monitoring.tasks.beat_heartbeat"
    ]
@@ -790,9 +793,7 @@
    "api": [
     "api/v1/payments/admin"
    ],
-   "frontend": [
-    "/admin/finance"
-   ]
+   "frontend": []
   },
   {
    "key": "admin_legal",
@@ -802,9 +803,7 @@
    "api": [
     "api/v1/legal/admin"
    ],
-   "frontend": [
-    "/admin/legal"
-   ]
+   "frontend": []
   }
  ],
  "infra": [

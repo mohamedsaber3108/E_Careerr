@@ -40,6 +40,15 @@ def resume_winback_sends() -> int:
 
 
 @shared_task
+@single_instance("analytics.refresh_segments", ttl=3600)
+def refresh_due_segments() -> int:
+    """Hourly: count every scheduled segment that is due and keep the membership history (spec 10.4)."""
+    from apps.analytics import segments
+
+    return segments.refresh_due()
+
+
+@shared_task
 @single_instance("analytics.daily_picks", ttl=3600)
 def build_daily_picks() -> int:
     """Build today's picks for entitled users (spec 08 task 3). No-op while the daily_picks switch is off."""

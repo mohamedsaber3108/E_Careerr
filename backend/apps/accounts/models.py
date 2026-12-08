@@ -74,4 +74,4 @@ class User(AbstractUser):
 
 
 from .extension_tokens import ExtensionToken  # noqa: E402, F401
-from .models_mfa import StaffMFA  # noqa: E402, F401
+from .models_mfa import BreakGlassCode, StaffMFA, StaffSecurityKey  # noqa: E402, F401

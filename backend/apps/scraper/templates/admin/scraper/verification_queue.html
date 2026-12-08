@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<form method="get" class="mb-4 flex flex-wrap gap-2 items-center">
+  <select name="state" class="border border-base-300 rounded-default px-2 py-1 dark:bg-base-900" onchange="this.form.submit()">
+    {% for s in states %}<option value="{{ s }}" {% if s == state %}selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Company, email or domain' %}" class="border border-base-300 rounded-default px-3 py-1 dark:bg-base-900">
+  <button type="submit" class="px-3 py-1 rounded-default border border-base-300">{% translate "Search" %}</button>
+</form>
+{% if error %}<p class="text-red-600 mb-4">{{ error }}</p>{% endif %}
+
+<div class="bg-white border border-base-200 rounded-default p-4 overflow-x-auto dark:bg-base-900 dark:border-base-800" data-testid="verification-rows">
+  <table class="w-full text-sm text-start">
+    <thead><tr>
+      <th class="text-start p-2">{% translate "Company" %}</th><th class="text-start p-2">{% translate "Employer" %}</th>
+      <th class="text-start p-2">{% translate "Domain email match" %}</th><th class="text-start p-2">{% translate "Requested" %}</th>
+      <th class="text-start p-2">{% translate "Note from employer" %}</th><th class="text-start p-2">{% translate "State" %}</th>
+      <th class="text-start p-2">{% translate "Last decision reason" %}</th><th class="p-2"></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="p-2">{% if r.company_url %}<a href="{{ r.company_url }}">{{ r.company.name }}</a>{% else %}{{ r.company.name }}{% endif %}<div class="text-xs">{{ r.company.domain }}</div></td>
+        <td class="p-2">{{ r.employer.email }}<div class="text-xs">{{ r.employer.job_title }}</div></td>
+        <td class="p-2">{% if r.domain_email_match is None %}-{% elif r.domain_email_match %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td>
+        <td class="p-2">{{ r.requested_at|default:"-" }}</td>
+        <td class="p-2">{{ r.note|default:"-"|truncatechars:120 }}</td>
+        <td class="p-2">{{ r.state }}</td>
+        <td class="p-2">{{ r.decision_note|default:"-" }}</td>
+        <td class="p-2 whitespace-nowrap">
+          {% if can_decide %}
+            {% if r.state == "verified" %}<a href="{{ r.revoke_url }}">{% translate "Revoke" %}</a>
+            {% else %}<a href="{{ r.approve_url }}">{% translate "Approve" %}</a>{% if r.state != "rejected" %} &middot; <a href="{{ r.reject_url }}">{% translate "Reject" %}</a>{% endif %}{% endif %}
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td class="p-2" colspan="8">{% translate "Nothing in this state." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if meta.total_pages and meta.total_pages > 1 %}
+    <p class="text-sm mt-3">{% blocktranslate with p=meta.page t=meta.total_pages %}Page {{ p }} of {{ t }}{% endblocktranslate %}
+      {% if meta.page > 1 %}<a href="?state={{ state }}&q={{ q|urlencode }}&page={{ meta.page|add:'-1' }}">{% translate "Previous" %}</a>{% endif %}
+      {% if meta.page < meta.total_pages %}<a href="?state={{ state }}&q={{ q|urlencode }}&page={{ meta.page|add:'1' }}">{% translate "Next" %}</a>{% endif %}</p>
+  {% endif %}
+</div>
+{% endblock %}

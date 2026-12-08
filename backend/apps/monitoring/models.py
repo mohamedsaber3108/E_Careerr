@@ -345,12 +345,81 @@ class Issue(models.Model):
     report_text = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
+    # M18.3: where and when the problem shows up, and how many people it touches
+    first_seen_at = models.DateTimeField(null=True, blank=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    error_code = models.CharField(max_length=80, blank=True, default="")
+    build_commit = models.CharField(max_length=40, blank=True, default="", help_text="Build or commit the problem was seen on")
+    affected_users = models.PositiveIntegerField(default=0, help_text="How many users are affected (0 = not known)")
+    impact = models.CharField(max_length=300, blank=True, default="", help_text="Short description of the impact")
+    # M18.4: a known issue keeps its alerts quiet until it expires (empty = until staff end it)
+    known_issue = models.BooleanField(default=False, db_index=True)
+    known_until = models.DateTimeField(null=True, blank=True)
+    alert_key = models.CharField(max_length=200, blank=True, default="", db_index=True,
+                                 help_text="Dedupe key of the staff alert this known issue covers")
 
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self):
         return f"#{self.pk} {self.title}"
+
+    def save(self, *args, **kwargs):
+        now = timezone.now()
+        if self.first_seen_at is None:
+            self.first_seen_at = self.created_at or now
+        if self.last_seen_at is None:
+            self.last_seen_at = self.first_seen_at
+        super().save(*args, **kwargs)
+
+    @property
+    def known_active(self) -> bool:
+        return bool(self.known_issue and (self.known_until is None or self.known_until > timezone.now()))
+
+
+class MaintenanceWindow(models.Model):
+    """Planned maintenance (M17.2b). Staff alerts raised inside an active window are still recorded but nobody is
+    emailed. `categories` is a comma list of alert categories; empty covers all of them."""
+
+    name = models.CharField(max_length=120)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    categories = models.CharField(max_length=200, blank=True, default="",
+                                  help_text="Comma list of alert categories (health, scraping, ...). Empty = all.")
+    reason = models.CharField(max_length=300, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-starts_at']
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def covering(cls, category: str, now=None):
+        now = now or timezone.now()
+        for w in cls.objects.filter(is_active=True, starts_at__lte=now, ends_at__gt=now):
+            cats = [c.strip() for c in w.categories.split(",") if c.strip()]
+            if not cats or category in cats:
+                return w
+        return None
+
+
+class OnCallContact(models.Model):
+    """Who gets an email for a high or critical staff alert when nobody is assigned to it (M17.2b)."""
+
+    name = models.CharField(max_length=120)
+    email = models.EmailField(unique=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return f"{self.name} <{self.email}>"
 
 
 class TestRun(models.Model):

@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import QuerySet
 from apps.core.models import UUIDModel
@@ -745,6 +746,10 @@ class Source(UUIDModel):
     languages = models.JSONField(default=list, blank=True)
     max_jobs_per_day = models.PositiveIntegerField(null=True, blank=True)
     max_jobs_per_week = models.PositiveIntegerField(null=True, blank=True)
+    max_pages_per_run = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)],
+        help_text="Most listing pages one run may fetch from a paginated board (M13.2b). Empty = connector default.",
+    )
     retry_max = models.PositiveSmallIntegerField(default=3)
     crawl_delay_seconds = models.FloatField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True, db_index=True)

@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="max-w-xl mx-auto">
+    {% component "unfold/components/card.html" with title=title %}
+        <p class="mb-2 text-sm">{{ record }}</p>
+        <p class="mb-1 text-xs uppercase opacity-70">{{ field }}</p>
+        <p class="mb-4 text-lg font-semibold" dir="ltr">{{ value }}</p>
+        <p class="mb-4 text-xs opacity-70">{% translate "This view was recorded in the audit log." %}</p>
+        {% component "unfold/components/button.html" with href=back_url variant="default" %}{% translate "Back to the list" %}{% endcomponent %}
+    {% endcomponent %}
+</div>
+{% endblock %}

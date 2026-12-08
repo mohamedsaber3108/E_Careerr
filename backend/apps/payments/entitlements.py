@@ -226,7 +226,19 @@ def resolve(subject, key: str) -> Resolved:
         value = int(value) + extra
 
     real_plan = plan if isinstance(plan, Plan) else None
-    for g in _live_grants(subject, real_plan):
+    live = list(_live_grants(subject, real_plan))
+    for g in live:
+        if g.kind != Grant.Kind.ADDON:
+            continue
+        # An admin-granted add-on counts exactly like a purchased one (add-on stage, before other grants), no order.
+        given = (g.payload_json or {}).get("grants") or {}
+        if feature.type == "limit" and value != -1:
+            value = int(value) + int(given.get(key, 0) or 0)
+        if key in given:
+            source = "grant"
+    for g in live:
+        if g.kind == Grant.Kind.ADDON:
+            continue
         gkey = "ai_credits" if g.kind == Grant.Kind.AI_CREDITS else (g.feature.key if g.feature_id else None)
         if gkey != key:
             continue

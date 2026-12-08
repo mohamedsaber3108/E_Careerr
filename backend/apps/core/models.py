@@ -734,6 +734,9 @@ class AdminRoleAssignment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # Spec 01 task 1.3: a role can expire. Null means it never expires.
     expires_at = models.DateTimeField(null=True, blank=True)
+    # Spec 01 6.2 resource-level restriction: {"sources": [uuid, ...], "companies": [uuid, ...]}. A kind that is
+    # missing or empty means no limit for that kind. Read through rbac.resource_limit / rbac.assigned_ids.
+    resource_limits = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "core_admin_role_assignment"
@@ -761,6 +764,12 @@ class CustomRole(models.Model):
     history = models.JSONField(default=list, blank=True)
     is_template = models.BooleanField(default=False)
     active = models.BooleanField(default=True)
+    # Spec 01 6.1 scope and context per permission: {"sources.run": {"scope": "assigned"},
+    # "finance.refund": {"max_amount": 5000}}. A code that is not listed means scope all, no threshold.
+    scopes = models.JSONField(default=dict, blank=True)
+    # Spec 01 6.3: a row with builtin_key set is the editable copy of ROLE_BUNDLES[builtin_key]. rbac reads it for
+    # every holder of the built-in role and falls back to the code constant when no row exists.
+    builtin_key = models.CharField(max_length=40, blank=True, default="", db_index=True)
     cloned_from = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="clones"
     )
@@ -845,6 +854,10 @@ class AdminNotification(models.Model):
     )
     notes = models.JSONField(default=list, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    # M17.2b: email delivery of high and critical alerts, and reopening
+    delivery_status = models.CharField(max_length=24, blank=True, default="")  # sent, failed, no_recipients, maintenance, known_issue
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    reopened_count = models.PositiveIntegerField(default=0)
 
     class Meta:
         db_table = "core_admin_notification"
@@ -958,3 +971,4 @@ from apps.core.saved_views import SavedView  # noqa: E402,F401  (P01 saved views
 from apps.core.redirects import Redirect  # noqa: E402,F401  (P01 redirects)
 from apps.core.permission_denies import StaffPermissionDeny  # noqa: E402,F401  (P01 deny rules)
 from apps.core.ui_preferences import StaffUiPreference  # noqa: E402,F401  (P01 console preferences)
+from apps.core.models_admin_job import AdminJob  # noqa: E402,F401  (M4.4 background admin jobs)

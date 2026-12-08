@@ -1,0 +1,88 @@
+{% load i18n %}
+<form method="get" class="flex flex-wrap items-end gap-3">
+    <label class="flex flex-col text-sm">{% translate "Status" %}
+        <select name="status" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900">
+            {% for s in status_choices %}<option value="{{ s }}" {% if s == filters.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></label>
+    <label class="flex flex-col text-sm">{% translate "Type" %}
+        <select name="action" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900">
+            <option value="">---</option>
+            {% for s in action_choices %}<option value="{{ s }}" {% if s == filters.action %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></label>
+    <label class="flex flex-col text-sm">{% translate "Risk" %}
+        <select name="risk" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900">
+            <option value="">---</option>
+            {% for s in risk_choices %}<option value="{{ s }}" {% if s == filters.risk %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></label>
+    <label class="flex flex-col text-sm">{% translate "Search" %}
+        <input name="q" value="{{ filters.q }}" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900"></label>
+    <button type="submit" class="border border-base-200 rounded-default px-4 py-2 font-semibold">{% translate "Filter" %}</button>
+</form>
+
+{% for row in approval_rows %}
+    {% with a=row.obj %}
+    <div class="bg-white border border-base-200 rounded-default p-5 dark:bg-base-900 dark:border-base-800">
+        <div class="flex flex-wrap items-center gap-3">
+            <h3 class="font-semibold">{{ a.summary }}</h3>
+            {{ row.risk_badge }} {{ row.status_badge }}
+            {% if row.ai_draft %}<span class="text-xs">{% translate "AI draft" %}</span>{% endif %}
+        </div>
+        <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 mt-3 text-sm">
+            <div><dt class="inline font-semibold">{% translate "Type" %}:</dt> <dd class="inline"><code>{{ a.action }}</code></dd></div>
+            <div><dt class="inline font-semibold">{% translate "Requested by" %}:</dt> <dd class="inline">{{ a.requested_by.email|default:"system" }}</dd></div>
+            <div><dt class="inline font-semibold">{% translate "Requested" %}:</dt> <dd class="inline">{{ a.created_at|date:"Y-m-d H:i" }}</dd></div>
+            <div><dt class="inline font-semibold">{% translate "Expires" %}:</dt> <dd class="inline">{{ a.expires_at|date:"Y-m-d H:i" }}</dd></div>
+            {% if a.decided_by %}<div><dt class="inline font-semibold">{% translate "Decided by" %}:</dt> <dd class="inline">{{ a.decided_by.email }} {{ a.decided_at|date:"Y-m-d H:i" }}</dd></div>{% endif %}
+            {% if a.decision_note %}<div><dt class="inline font-semibold">{% translate "Note" %}:</dt> <dd class="inline">{{ a.decision_note }}</dd></div>{% endif %}
+        </dl>
+        {% if row.affected %}
+            <p class="mt-2 text-sm"><span class="font-semibold">{% translate "Affected records" %}:</span>
+                {% for item in row.affected %}<code class="me-2">{{ item }}</code>{% endfor %}</p>
+        {% endif %}
+        {% if row.preview %}
+            <div class="mt-2 text-sm bg-base-50 dark:bg-base-800 rounded-default p-3">
+                {% if row.preview.kind == "unavailable" %}
+                    <p class="text-base-500">{% translate "The draft could not be loaded." %}</p>
+                {% else %}
+                    {% if row.preview.title %}<p class="font-semibold">{{ row.preview.title }}</p>{% endif %}
+                    {% if row.preview.fields %}
+                    <dl class="grid grid-cols-1 gap-y-2">
+                        {% for label, text in row.preview.fields %}
+                        <div><dt class="font-semibold">{{ label }}</dt><dd class="whitespace-pre-wrap">{{ text }}</dd></div>
+                        {% endfor %}
+                    </dl>
+                    {% endif %}
+                    {% if row.preview.kind == "text" %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
+                        <div><p class="font-semibold">{% translate "Now" %}</p><p class="whitespace-pre-wrap">{{ row.preview.before|default:"-" }}</p></div>
+                        <div><p class="font-semibold">{% translate "AI draft" %}</p><p class="whitespace-pre-wrap">{{ row.preview.after|default:"-" }}</p></div>
+                    </div>
+                    {% endif %}
+                    {% if row.preview.pairs %}
+                    <table class="w-full text-start mt-1">
+                        <thead><tr><th class="text-start">{% translate "Now" %}</th><th class="text-start">{% translate "AI draft" %}</th></tr></thead>
+                        <tbody>{% for before, after in row.preview.pairs %}<tr><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody>
+                    </table>
+                    {% endif %}
+                {% endif %}
+            </div>
+        {% endif %}
+        {% if row.can_decide %}
+            <form method="post" class="flex flex-wrap items-end gap-3 mt-4">
+                {% csrf_token %}
+                <input type="hidden" name="approval" value="{{ a.pk }}">
+                <label class="flex flex-col text-sm grow">{% translate "Reason" %}
+                    <input name="note" maxlength="500" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900"></label>
+                <label class="flex flex-col text-sm">{% translate "Authenticator code" %}
+                    <input name="code" autocomplete="one-time-code" class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900"></label>
+                <button type="submit" name="decision" value="approve" class="rounded-default px-4 py-2 font-semibold bg-primary-600 text-white">{% translate "Approve" %}</button>
+                <button type="submit" name="decision" value="reject" class="border border-base-200 rounded-default px-4 py-2 font-semibold">{% translate "Reject" %}</button>
+            </form>
+        {% elif row.own and a.status == "pending" %}
+            <p class="mt-3 text-sm text-base-500">{% translate "You asked for this, so someone else must decide it." %}</p>
+        {% endif %}
+    </div>
+    {% endwith %}
+{% empty %}
+    <p class="text-sm text-base-500">{% translate "No approval requests match." %}</p>
+{% endfor %}

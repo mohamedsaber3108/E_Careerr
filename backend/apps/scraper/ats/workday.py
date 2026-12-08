@@ -23,7 +23,7 @@ but is never the default path.
 """
 import requests
 
-from apps.scraper import politeness
+from apps.scraper import politeness, run_limits
 from typing import List, Dict, Optional, Tuple
 from .base import BaseATSScraper
 
@@ -62,7 +62,7 @@ class WorkdayScraper(BaseATSScraper):
         jobs: List[Dict] = []
         offset = 0
         try:
-            while offset < MAX_TOTAL:
+            while offset < run_limits.page_ceiling(MAX_TOTAL, PAGE_SIZE):
                 resp = politeness.call(requests.post,
                     api,
                     json={"appliedFacets": {}, "limit": PAGE_SIZE,

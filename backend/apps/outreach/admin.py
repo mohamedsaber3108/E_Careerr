@@ -11,7 +11,9 @@ from apps.outreach.models import (
 @admin.register(OutreachTemplate)
 class OutreachTemplateAdmin(ModelAdmin):
     list_display = ["name", "subject", "is_active", "created_at"]
-    list_filter = ["is_active"]
+    list_filter = ["is_active", "created_at"]
+    date_hierarchy = "created_at"
+    ordering = ["name"]
     search_fields = ["name", "subject"]
     readonly_fields = ["uuid", "created_at", "updated_at"]
 
@@ -24,8 +26,11 @@ class OutreachCampaignAdmin(ModelAdmin):
     because no real-send code exists in this app."""
     list_display = ["name", "template", "status_badge", "rate_limit_per_day",
                      "message_count", "created_by", "created_at"]
-    list_filter = ["status"]
-    search_fields = ["name"]
+    list_filter = ["status", "created_at"]
+    list_select_related = ["template", "created_by"]
+    date_hierarchy = "created_at"
+    ordering = ["-created_at"]
+    search_fields = ["name", "template__name"]
     readonly_fields = ["uuid", "created_at", "updated_at"]
     autocomplete_fields = ["template", "created_by"]
 
@@ -44,7 +49,9 @@ class OutreachCampaignAdmin(ModelAdmin):
 @admin.register(OutreachSuppression)
 class OutreachSuppressionAdmin(ModelAdmin):
     list_display = ["email", "reason", "created_at"]
-    list_filter = ["reason"]
+    list_filter = ["reason", "created_at"]
+    date_hierarchy = "created_at"
+    ordering = ["-created_at"]
     search_fields = ["email"]
     readonly_fields = ["uuid", "created_at", "updated_at"]
 
@@ -54,7 +61,10 @@ class OutreachMessageAdmin(ModelAdmin):
     """Read-mostly - every row here is an audit record of a dry-run
     evaluation, not an action to take."""
     list_display = ["contact_email", "campaign", "status_badge", "created_at"]
-    list_filter = ["status", "campaign"]
+    list_filter = ["status", "campaign", "created_at"]
+    list_select_related = ["contact", "campaign"]
+    date_hierarchy = "created_at"
+    ordering = ["-created_at"]
     search_fields = ["contact__email", "campaign__name"]
     readonly_fields = ["uuid", "created_at", "updated_at", "rendered_subject", "rendered_body"]
     autocomplete_fields = ["campaign", "contact"]
@@ -74,6 +84,10 @@ class OutreachMessageAdmin(ModelAdmin):
 @admin.register(OutreachResponse)
 class OutreachResponseAdmin(ModelAdmin):
     list_display = ["message", "response_type", "created_at"]
-    list_filter = ["response_type"]
+    list_filter = ["response_type", "created_at"]
+    list_select_related = ["message"]
+    date_hierarchy = "created_at"
+    ordering = ["-created_at"]
+    search_fields = ["message__contact__email", "detail"]
     readonly_fields = ["uuid", "created_at", "updated_at"]
     autocomplete_fields = ["message"]

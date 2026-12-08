@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<p class="usam-note">{% translate "A sale can carry one of these codes. It is read from the checkout request, checked against this list, saved on the order, and never changed afterwards. An unknown or switched-off code is ignored and the order is simply not attributed." %}</p>
+<div class="usam-section">
+  <table class="usam-table">
+    <tr><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th><th>{% translate "State" %}</th><th>{% translate "Orders" %}</th><th></th></tr>
+    {% for r in rows %}
+    <tr><td>{{ r.sc.code }}</td><td>{{ r.sc.label }}</td>
+      <td>{% if r.sc.is_active %}{% translate "On" %}{% else %}{% translate "Off" %}{% endif %}</td>
+      <td><a href="{% url 'admin:payments_order_changelist' %}?product_code__exact={{ r.sc.code|urlencode }}">{{ r.orders }}</a></td>
+      <td><form method="post" class="usam-form" style="margin:0">{% csrf_token %}
+        <input type="hidden" name="action" value="toggle"><input type="hidden" name="uuid" value="{{ r.sc.uuid }}">
+        <button class="usam-btn alt" type="submit">{% if r.sc.is_active %}{% translate "Switch off" %}{% else %}{% translate "Switch on" %}{% endif %}</button>
+      </form></td></tr>
+    {% empty %}<tr><td colspan="5">{% translate "No source code yet." %}</td></tr>{% endfor %}
+  </table>
+</div>
+<div class="usam-section">
+  <h2>{% translate "Add a source code" %}</h2>
+  <form method="post" class="usam-form">{% csrf_token %}
+    <input type="hidden" name="action" value="add">
+    <label>{% translate "Code" %}<br><input name="code" required maxlength="10" size="10"></label>
+    <label>{% translate "Name" %}<br><input name="label" required maxlength="80" size="40"></label>
+    <button class="usam-btn" type="submit">{% translate "Add" %}</button>
+  </form>
+</div>
+{% endblock %}

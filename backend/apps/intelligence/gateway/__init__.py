@@ -19,7 +19,7 @@ import time
 
 from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
 
-from . import budget, usage
+from . import budget, redaction, usage
 from .embeddings import embed
 from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIProviderError
 from .providers import PROVIDERS, ResolvedRoute
@@ -98,7 +98,8 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
     last_exc: Exception | None = None
     for route in chain:
         try:
-            resp = _call(route, request)
+            # per-provider redaction policy (spec 11.1): the text a provider gets has its configured classes cut
+            resp = _call(route, redaction.apply_request(request, route.provider))
         except AIProviderError as e:
             last_exc = e
             usage.record(route=route, task=task, feature=feature, user_id=request.user_id,

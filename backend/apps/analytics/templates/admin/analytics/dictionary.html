@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-4">
+  <form method="get" class="flex flex-wrap items-end gap-3">
+    <label class="text-sm">{% translate "Dashboard" %}<br>
+      <select name="dashboard" class="border rounded-default px-2 py-1">
+        <option value="">{% translate "All" %}</option>
+        {% for d in dashboards %}<option value="{{ d }}" {% if d == dash %}selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select></label>
+    <button class="border rounded-default px-3 py-2">{% translate "Show" %}</button>
+  </form>
+  <div class="overflow-x-auto border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900">
+    <table class="w-full text-sm" id="dictionary">
+      <thead><tr>
+        <th class="p-3 text-start">{% translate "Metric" %}</th><th class="p-3 text-start">{% translate "Dashboard" %}</th>
+        <th class="p-3 text-start">English</th><th class="p-3 text-start">العربية</th><th class="p-3 text-start">{% translate "Computed from" %}</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr class="border-t border-base-200 dark:border-base-800" data-metric="{{ r.key }}">
+          <td class="p-3"><strong>{{ r.key }}</strong><br>{{ r.label_en }}<br><span dir="rtl">{{ r.label_ar }}</span></td>
+          <td class="p-3">{{ r.dashboard }}</td>
+          <td class="p-3">{{ r.definition_en }}</td>
+          <td class="p-3" dir="rtl">{{ r.definition_ar }}</td>
+          <td class="p-3"><code>{{ r.source }}</code></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

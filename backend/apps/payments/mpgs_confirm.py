@@ -16,7 +16,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
-from . import addons, funnel, invoices
+from . import addons, card_retry, funnel, invoices
 from .models import FinancialAuditLog, Order, Payment
 from .providers.mpgs_operations import retrieve_order
 from .references import is_own_order_id
@@ -123,4 +123,6 @@ def confirm_order(order_reference, result_indicator=None) -> str:
         transaction.on_commit(lambda: addons.fulfil_safely(order))
         transaction.on_commit(lambda: invoices.finalize_paid_order(order))
         transaction.on_commit(lambda: funnel.on_paid(order))
+        # Saved card token, only if the gateway returned one for this verified payment (none today; see card_retry).
+        transaction.on_commit(lambda: card_retry.capture_safely(order, payment, gw, PROVIDER))
         return PAID

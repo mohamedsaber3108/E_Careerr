@@ -41,6 +41,13 @@ class PaymentsEnabled(BasePermission):
 
         if not getattr(settings, "PAYMENTS_ENABLED", False):
             raise PaymentsDisabled()
+        # Test mode for staff only: while PAYMENTS_TEST_USERS (comma-separated emails) is not empty, only those
+        # accounts may start a checkout. Empty (the default) changes nothing. Same 503 answer as "off".
+        allow = getattr(settings, "PAYMENTS_TEST_USERS", None) or []
+        if allow:
+            email = str(getattr(request.user, "email", "") or "").strip().lower()
+            if email not in {str(e).strip().lower() for e in allow}:
+                raise PaymentsDisabled()
         return True
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -92,7 +99,8 @@ class CheckoutView(APIView):
     def post(self, request):
         package_slug = request.data.get("package")
         provider_name = (request.data.get("provider") or "stripe").lower()
-        reason = blocked_reason(provider_name)
+        # alexbank is the MPGS hosted-checkout path (session + return + notification), not the generic adapter.
+        reason = "" if provider_name == "alexbank" else blocked_reason(provider_name)
         if reason:  # refuse before any order or payment row exists
             return Response({"success": False, "message": "This payment provider is not available.",
                              "errors": {"code": "provider_blocked", "reason": reason}},
@@ -114,10 +122,14 @@ class CheckoutView(APIView):
                                 status=status.HTTP_403_FORBIDDEN)
             company = member_of  # None for a user with no company: billed to the user, as before
         coupon_code = str(request.data.get("coupon") or "").strip()
+        # Source attribution (master spec 9.2): body "source", query ?src=, or the session value set on landing.
+        session = getattr(request, "session", None)
+        source = (request.data.get("source") or request.query_params.get("src")
+                  or (session.get("checkout_source") if session is not None else "") or "")
         if promotions.enabled(request.user):
             try:
                 order = promotions.create_order(user=request.user, package=pkg, company=company,
-                                                coupon_code=coupon_code)
+                                                coupon_code=coupon_code, product_code=source)
             except promotions.PromotionError as e:
                 if coupon_code:
                     _report_failed_coupon(request, coupon_code)
@@ -130,7 +142,17 @@ class CheckoutView(APIView):
                              "errors": {"code": "coupon_refused", "reason": "promotions_disabled"}},
                             status=status.HTTP_400_BAD_REQUEST)
         else:
-            order = services.create_order(user=request.user, package=pkg, company=company)
+            order = services.create_order(user=request.user, package=pkg, company=company, product_code=source)
+        if provider_name == "alexbank" and order.total > 0:
+            from .mpgs_views import start_session
+
+            order.status = Order.Status.PENDING
+            order.save(update_fields=["status", "updated_at"])
+            funnel.checkout_started(order, provider=provider_name)
+            resp = start_session(request.user, order.reference)
+            if resp.status_code == 200:
+                resp.data["data"].update({"provider": "alexbank", "checkout_url": ""})
+            return resp
         payment = Payment.objects.create(
             order=order, amount=order.total, currency=order.currency,
             provider=provider_name, status=Payment.Status.PENDING,
@@ -166,6 +188,22 @@ class CheckoutView(APIView):
             "checkout_url": result.checkout_url,
             "provider_reference": result.provider_reference,
         }})
+
+
+class CheckoutAvailableView(APIView):
+    """GET: may THIS user start a card payment now? True only when PAYMENTS_ENABLED, the `checkout` switch and the
+    test-users gate (PAYMENTS_TEST_USERS) all allow it. The upgrade button shows only on true."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.core import flags
+
+        try:
+            PaymentsEnabled().has_permission(request, self)
+            ok = bool(flags.is_enabled("checkout", default=False))
+        except PaymentsDisabled:
+            ok = False
+        return Response({"success": True, "data": {"available": ok}})
 
 
 class AddonPurchaseView(APIView):

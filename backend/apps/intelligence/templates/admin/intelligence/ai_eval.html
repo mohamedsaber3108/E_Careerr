@@ -1,0 +1,70 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/intelligence/_ai_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="aic">
+  <section>
+    <p class="muted">{% translate "Each case is a prompt with plain checks on the answer. A run sends every enabled case through the AI gateway and stores the result. Nothing is published or changed by a run." %}
+      <a href="{{ config_url }}">{% translate "AI Model & API Key" %}</a></p>
+    <p class="muted" id="feedback-summary">{% blocktranslate with up=feedback.up down=feedback.down total=feedback.total %}Assistant answers rated helpful: {{ up }}, not helpful: {{ down }}, of {{ total }} answers.{% endblocktranslate %}</p>
+    <form method="post" class="row" id="eval-run">
+      <input type="hidden" name="action" value="run">
+      <label>{% translate "Task (its active route is tested)" %}
+        <select name="task">{% for t in tasks %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
+      {% include "admin/intelligence/_ai_auth.html" %}
+      <button type="submit">{% translate "Run all enabled cases" %}</button>
+    </form>
+    <form method="post" class="row">
+      <input type="hidden" name="action" value="seed">
+      {% include "admin/intelligence/_ai_auth.html" %}
+      <button type="submit" class="alt">{% translate "Add starter cases" %}</button>
+    </form>
+  </section>
+
+  <section id="eval-results">
+    <h2>{% translate "Results" %}</h2>
+    {% if shown %}
+    <p>{{ shown.created_at|date:"Y-m-d H:i" }} / {{ shown.route }} / <strong>{{ shown.passed }}/{{ shown.total }}</strong> {% translate "passed" %}</p>
+    <table>
+      <tr><th>{% translate "Case" %}</th><th>{% translate "Result" %}</th><th>{% translate "Failed checks" %}</th><th>{% translate "Answer (start)" %}</th></tr>
+      {% for r in results %}
+      <tr><td>{{ r.case_name }}</td><td>{% if r.passed %}{% translate "Pass" %}{% else %}{% translate "Fail" %}{% endif %}</td>
+          <td>{{ r.failed_checks|join:"; " }}{% if r.error %} {{ r.error }}{% endif %}</td><td>{{ r.output_excerpt }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">{% translate "No run yet." %}</p>{% endif %}
+    <p>{% for r in runs %}<a href="?run={{ r.pk }}">{{ r.created_at|date:"m-d H:i" }} ({{ r.passed }}/{{ r.total }})</a> {% endfor %}</p>
+  </section>
+
+  <section id="eval-cases">
+    <h2>{% translate "Cases" %}</h2>
+    <table>
+      <tr><th>{% translate "Name" %}</th><th>{% translate "Category" %}</th><th>{% translate "Enabled" %}</th><th></th></tr>
+      {% for c in cases %}
+      <tr><td>{{ c.name }}</td><td>{{ c.get_category_display }}</td><td>{{ c.enabled|yesno }}</td>
+          <td><a href="?case={{ c.pk }}">{% translate "Edit" %}</a>
+            <form method="post" style="display:inline">
+              <input type="hidden" name="action" value="delete_case"><input type="hidden" name="case_id" value="{{ c.pk }}">
+              {% include "admin/intelligence/_ai_auth.html" %}<button type="submit" class="danger">{% translate "Delete" %}</button>
+            </form></td></tr>
+      {% empty %}<tr><td colspan="4" class="muted">{% translate "No cases yet." %}</td></tr>{% endfor %}
+    </table>
+    <h2 style="margin-block-start:1.25rem">{% if edit %}{% translate "Edit case" %}{% else %}{% translate "Add a case" %}{% endif %}</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="save_case">
+      {% if edit %}<input type="hidden" name="case_id" value="{{ edit.pk }}">{% endif %}
+      <div class="row">
+        <label>{% translate "Name" %}<input type="text" name="name" maxlength="120" value="{{ edit.name|default:'' }}"></label>
+        <label>{% translate "Category" %}<select name="category">{% for k, l in categories %}<option value="{{ k }}" {% if edit.category == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <label class="check"><input type="checkbox" name="enabled" {% if not edit or edit.enabled %}checked{% endif %}> {% translate "Enabled" %}</label>
+      </div>
+      <label>{% translate "Prompt" %}<textarea name="prompt" rows="4" maxlength="4000">{{ edit.prompt|default:'' }}</textarea></label>
+      <label>{% translate "Expected checks, one per line: contains, not_contains, regex, not_regex or max_chars, then a colon and the value" %}
+        <textarea name="checks" rows="3" dir="ltr">{{ edit_checks }}</textarea></label>
+      <div class="row">{% include "admin/intelligence/_ai_auth.html" %}<button type="submit">{% translate "Save case" %}</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

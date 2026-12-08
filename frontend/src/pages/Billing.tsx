@@ -24,6 +24,7 @@ import { AddonShelf } from "@/components/pricing/AddonShelf";
 import { VatNote } from "@/components/pricing/VatNote";
 import { CancelAtPeriodEnd } from "@/components/billing/CancelAtPeriodEnd";
 import { PaymentsDisabledNotice } from "@/components/PaymentsDisabledNotice";
+import { isCheckoutAvailable, payPlanWithHostedCheckout } from "@/services/hostedCheckout";
 import {
   listPackages, checkout, listTransactions, formatMoney, formatBillingDate, isPaymentsDisabled,
   type Package, type TransactionRow,
@@ -67,10 +68,19 @@ export default function Billing() {
     queryFn: listTransactions,
   });
 
+  // The server says whether THIS user may pay by card now (payments on, checkout switch on, test-user list).
+  // Only then the button opens the gateway's hosted payment page; otherwise it behaves as before.
+  const hosted = useQuery({ queryKey: ["checkout-available"], queryFn: isCheckoutAvailable, retry: false });
+  const useHosted = hosted.data === true;
+
   const buy = useMutation({
-    mutationFn: (slug: string) => checkout(slug),
+    mutationFn: async (slug: string) => {
+      if (useHosted) { await payPlanWithHostedCheckout(slug); return { order: "", checkout_url: "" }; }
+      return checkout(slug);
+    },
     onMutate: (slug) => setBuying(slug),
     onSuccess: (res) => {
+      if (useHosted) return; // the browser is leaving for the hosted payment page; /payment/result verifies it
       if (res.checkout_url) {
         window.location.href = res.checkout_url; // hosted provider checkout
       } else {

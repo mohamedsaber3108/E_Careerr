@@ -209,6 +209,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/app/notifications", "notification_center"),
         ("/app/notification-preferences", "notification_center"),
         ("/app/billing", "billing_checkout"),
+        ("/payment/result", "billing_checkout"),  # hosted checkout return page
         ("/app/employer/billing", "billing_checkout"),
         ("/pricing", "billing_checkout"),
         ("/api-docs", "api_access"),
@@ -222,11 +223,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/app/employer/company", "employer_branding"),
         ("/app/employer/register", "employer_branding"),
         ("/app/employer/analytics", "analytics"),
-        ("/admin", "admin_users_security"),
-        ("/admin/console/:module?", "admin_users_security"),
-        ("/admin/intelligence", "admin_ai_control"),
-        ("/admin/finance", "admin_finance"),
-        ("/admin/legal", "admin_legal"),
+        ("/admin/*", "admin_users_security"),  # the Django admin (/admin/) is the only admin
         ("/login", "identity_account"),
         ("/reset-password", "identity_account"),
         ("/app/dashboard", "identity_account"),
@@ -346,11 +343,14 @@ PENDING_RULES: dict[str, list[tuple[str, str]]] = {
     "beat": [
         ("apps.payments.student_evidence.purge_student_evidence", "billing_checkout"),   # p02
         ("apps.scraper.tasks.sweep_stale_jobs", "admin_content_data"),                   # p03
-        ("apps.payments.tasks.process_renewal_grace", "billing_checkout"),               # p09
+        ("apps.payments.tasks.process_renewal_grace", "billing_checkout"),
+        ("apps.payments.tasks.run_dunning", "billing_checkout"),
+        ("apps.analytics.tasks.refresh_due_segments", "analytics"),               # p09
         ("apps.payments.tasks.reconcile_daily", "billing_checkout"),                     # p09
         ("apps.payments.tasks.send_renewal_reminders", "billing_checkout"),              # p09
         ("apps.analytics.tasks.build_daily_picks", "daily_picks"),                       # p10
         ("apps.monitoring.tasks.sweep_incidents", "admin_operations"),                   # p10
+        ("apps.monitoring.tasks.check_system_resources", "admin_operations"),
         ("apps.notifications.tasks.resume_campaign_sends", "admin_operations"),          # p10
         ("apps.payments.price_schedule.activate_due_prices", "billing_checkout"),         # p02 (batch5 integration)
         ("apps.scraper.tasks.dispatch_due_sources", "admin_content_data"),                # p03 (batch5 integration)

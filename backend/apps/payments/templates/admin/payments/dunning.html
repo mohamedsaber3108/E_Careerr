@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/payments/_style.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="usam-grid">
+  <div class="usam-card"><div class="label">{% translate "Dunning switch" %}</div><div class="value">{% if flag_on %}{% translate "On" %}{% else %}{% translate "Off" %}{% endif %}</div>
+    <div class="usam-note">{% translate "Nothing is scheduled or sent while it is off. Switch it in Feature flags (key: dunning)." %}</div></div>
+  <div class="usam-card"><div class="label">{% translate "Reminder days after the period ends" %}</div><div class="value" style="font-size:1rem">{% for d in days %}{{ d }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+    <div class="usam-note">{% translate "Change it in the pricing setting named dunning (days)." %}</div></div>
+  {% for key, n in counts.items %}<div class="usam-card"><div class="label">{{ key }}</div><div class="value">{{ n }}</div></div>{% endfor %}
+</div>
+<form method="get" class="usam-form">
+  <label>{% translate "State" %}
+    <select name="state" onchange="this.form.submit()">
+      <option value="">{% translate "All" %}</option>
+      {% for value, label in states %}<option value="{{ value }}"{% if value == state %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+<p class="usam-note">{% translate "Each step first tries the saved card (only when payments are enabled, the dunning switch is on, and the owner has an active saved payment method), then mails a reminder if the charge did not renew the plan." %}</p>
+<div class="usam-section">
+  <table class="usam-table">
+    <tr><th>{% translate "Subscription owner" %}</th><th>{% translate "Plan" %}</th><th>{% translate "Step" %}</th><th>{% translate "Due" %}</th><th>{% translate "State" %}</th><th>{% translate "Sent" %}</th><th>{% translate "Card charge" %}</th><th>{% translate "Charge detail" %}</th><th>{% translate "Note" %}</th></tr>
+    {% for a in rows %}
+    <tr><td>{{ a.owner }}</td><td>{{ a.subscription.plan.name_en }}</td><td>{{ a.step }}</td><td>{{ a.due_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ a.get_state_display }}</td><td>{{ a.sent_at|date:"Y-m-d H:i"|default:"-" }}</td><td>{{ a.charge_result|default:"-" }}</td><td>{{ a.charge_order.reference|default:"" }} {{ a.charge_note }}</td><td>{{ a.note }}</td></tr>
+    {% empty %}<tr><td colspan="9">{% translate "The queue is empty." %}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

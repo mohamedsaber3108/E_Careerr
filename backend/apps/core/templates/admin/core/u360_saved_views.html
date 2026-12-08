@@ -1,0 +1,24 @@
+{% load i18n %}{% if u360_saved_views %}
+<div class="u360-saved" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-block-end:.75rem">
+  <details style="position:relative">
+    <summary style="cursor:pointer;padding-block:.35rem;padding-inline:.75rem;border:1px solid rgba(127,127,127,.4);border-radius:.375rem;font-size:.8125rem">{% translate "Saved views" %} ({{ u360_saved_views.views|length }})</summary>
+    <div style="position:absolute;inset-inline-start:0;z-index:50;min-width:16rem;padding:.75rem;border:1px solid rgba(127,127,127,.35);border-radius:.5rem;background:var(--color-base-0,#fff);box-shadow:0 4px 12px rgba(0,0,0,.12)">
+      {% for v in u360_saved_views.views %}
+        <div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center;margin-block-end:.25rem">
+          <a href="{{ v.url }}">{{ v.name }}</a>
+          <form method="post" action="{{ v.delete_url }}" style="display:inline">{% csrf_token %}<input type="hidden" name="next" value="{{ u360_saved_views.next }}"><button type="submit" style="border:0;background:none;cursor:pointer" title="{% translate 'Delete' %}">&times;</button></form>
+        </div>
+      {% empty %}<p style="font-size:.8125rem;opacity:.7;margin:0">{% translate "No saved views yet." %}</p>{% endfor %}
+      {% if u360_saved_views.has_filters %}
+      <form method="post" action="{{ u360_saved_views.save_url }}" style="margin-block-start:.5rem;display:grid;gap:.4rem">{% csrf_token %}
+        <input type="hidden" name="module" value="{{ u360_saved_views.module }}">
+        <input type="hidden" name="query" value="{{ u360_saved_views.query }}">
+        <input type="hidden" name="next" value="{{ u360_saved_views.next }}">
+        <input type="text" name="name" maxlength="80" required placeholder="{% translate 'Name this view' %}" style="padding:.35rem .5rem;border:1px solid rgba(127,127,127,.4);border-radius:.375rem;background:transparent;color:inherit">
+        <button type="submit" style="padding:.4rem .75rem;border:0;border-radius:.375rem;background:#0A3836;color:#fff;cursor:pointer">{% translate "Save the current filters" %}</button>
+      </form>
+      {% else %}<p style="font-size:.75rem;opacity:.7;margin:.5rem 0 0">{% translate "Filter the list first, then save it here." %}</p>{% endif %}
+    </div>
+  </details>
+</div>
+{% endif %}

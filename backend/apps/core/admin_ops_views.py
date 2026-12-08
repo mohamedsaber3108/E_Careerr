@@ -261,6 +261,13 @@ class NotificationActionView(APIView):
                 if not 1 <= hours <= 24 * 30:
                     return _fail("hours must be between 1 and 720.", "bad_hours", status.HTTP_400_BAD_REQUEST, "hours")
                 n.status, n.snoozed_until = "snoozed", now + timedelta(hours=hours)
+            elif action == "reopen":
+                from apps.core.admin_notifications import reopen_notification
+
+                if not reopen_notification(n):
+                    return _fail("Only a resolved alert can be reopened, and not while another alert with the same "
+                                 "key is open.", "cannot_reopen", status.HTTP_409_CONFLICT, "action")
+                n.refresh_from_db()
             elif action == "resolve":
                 if not note:
                     return _fail("A note is required to resolve.", "note_required", status.HTTP_400_BAD_REQUEST, "note")

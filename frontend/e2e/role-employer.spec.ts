@@ -25,9 +25,9 @@ for (const locale of LOCALES) {
       await signUp(page, uniqueEmail(`e2e-emp-${locale}-${vp.width}`), "company");
       await expect(page).toHaveURL(/\/app\/employer\/register/, { timeout: 15_000 });
       await walkPages(page, PATHS, locale, vp.name);
-      // An employer never reaches the admin console.
+      // An employer never reaches the Django admin.
       await page.goto("/admin");
-      await expect(page).not.toHaveURL(/\/admin$/);
+      await expect(page).toHaveURL(/\/admin\/login\//);
     });
   }
 }

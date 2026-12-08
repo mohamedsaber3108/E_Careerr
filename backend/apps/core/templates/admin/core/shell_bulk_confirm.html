@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    {% component "unfold/components/card.html" with title=title %}
+        <p class="mb-4">
+            {% blocktranslate with n=count what=action_name model=model_label %}You are about to run "{{ what }}" on {{ n }} {{ model }}.{% endblocktranslate %}
+        </p>
+        <ul class="mb-4 list-disc ps-6">
+            {% for item in sample %}<li>{{ item }}</li>{% endfor %}
+            {% if count > sample|length %}<li>{% blocktranslate with n=count %}and others, {{ n }} in total{% endblocktranslate %}</li>{% endif %}
+        </ul>
+        <form method="post" action="{{ post_url }}">
+            {% csrf_token %}
+            {% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            <input type="hidden" name="usam_bulk_confirmed" value="1">
+            <div class="flex gap-3">
+                {% component "unfold/components/button.html" with submit=1 variant="primary" %}{% translate "Yes, run it" %}{% endcomponent %}
+                {% component "unfold/components/button.html" with href=back_url variant="default" %}{% translate "Cancel" %}{% endcomponent %}
+            </div>
+        </form>
+    {% endcomponent %}
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/intelligence/_ai_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="aic">
+  <section>
+    <p class="muted">{% blocktranslate %}Only you can read this conversation. Messages are removed after {{ days }} days. Rate an answer so the team can see what helped.{% endblocktranslate %}</p>
+    {% csrf_token %}
+    <div id="chat-history">
+      {% for m in messages_list %}
+      <div class="row" data-role="{{ m.role }}" style="align-items:flex-start">
+        <strong style="min-inline-size:7rem">{% if m.role == "user" %}{% translate "You" %}{% else %}{% translate "Assistant" %}{% endif %}</strong>
+        <div style="flex:1;white-space:pre-wrap">{{ m.text }}
+          <div class="muted">{{ m.created_at|date:"Y-m-d H:i" }}{% if m.module %} / {{ m.module }}{% endif %}{% if m.record %} / {{ m.record }}{% endif %}
+            {% for s in m.sources %} / {% translate "approval request" %} #{{ s.id }}{% endfor %}</div>
+        </div>
+        {% if m.role == "assistant" %}
+        <form method="post" action="{% url 'admin:ai_chat_feedback' m.pk %}" class="chat-feedback" data-id="{{ m.pk }}">
+          {% csrf_token %}
+          <button name="value" value="1" class="alt" title="{% translate 'Helpful' %}" {% if m.feedback == 1 %}disabled{% endif %}>&#128077;</button>
+          <button name="value" value="-1" class="alt" title="{% translate 'Not helpful' %}" {% if m.feedback == -1 %}disabled{% endif %}>&#128078;</button>
+        </form>
+        {% endif %}
+      </div>
+      {% empty %}<p class="muted">{% translate "No messages yet. Ask the assistant from the chat button in the header." %}</p>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

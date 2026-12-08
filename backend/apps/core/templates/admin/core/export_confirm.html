@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/core/u360_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="u360">
+  <section class="u360-card">
+    <h2>{% translate "Export preview" %}</h2>
+    {% if error %}<p class="u360-badge bad">{{ error }}</p>{% endif %}
+    {% if too_big %}
+      <p>{% blocktranslate %}This list is larger than {{ max_rows }} rows. Narrow the filters and export again.{% endblocktranslate %}</p>
+      <a class="u360-btn light" href="{{ back_url }}">{% translate "Back to the list" %}</a>
+    {% else %}
+      <dl class="u360-grid u360-kv">
+        <div><dt>{% translate "Rows to export" %}</dt><dd>{{ count }}</dd></div>
+        <div><dt>{% translate "Approval" %}</dt>
+          <dd>{% if needs_approval %}{% blocktranslate %}A second person must approve (more than {{ threshold }} rows){% endblocktranslate %}{% else %}{% translate "Not needed" %}{% endif %}</dd></div>
+        <div><dt>{% translate "File lifetime" %}</dt><dd>{% blocktranslate %}{{ ttl_hours }} hours. Each download link works for {{ link_minutes }} minutes.{% endblocktranslate %}</dd></div>
+      </dl>
+      <p class="u360-empty">{% translate "Secrets are never exported. E-mail addresses, phone numbers and addresses are masked. The file starts with a watermark line (who, when, export id). The request and each download are written to the audit log." %}</p>
+      <p class="u360-empty">{% translate "Columns" %}: {{ columns|join:", " }}</p>
+      <form method="post" action="{{ form_action }}" class="u360-form">
+        {% csrf_token %}
+        <input type="hidden" name="usam_confirm" value="1">
+        {% for pk in export_items %}<input type="hidden" name="export_items" value="{{ pk }}">{% endfor %}
+        <label for="reason">{% translate "Reason for this export" %}</label>
+        <textarea id="reason" name="reason" rows="3" required minlength="5" maxlength="500">{{ reason }}</textarea>
+        {% if needs_code %}
+          <label for="code">{% translate "Authenticator code" %}</label>
+          <input id="code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+        {% endif %}
+        <div>
+          <button class="u360-btn" type="submit">{% translate "Request export" %}</button>
+          <a class="u360-btn light" href="{{ back_url }}">{% translate "Cancel" %}</a>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

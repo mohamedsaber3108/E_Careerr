@@ -12,7 +12,7 @@ export function hasInAppHistory(key: string): boolean {
 /** Sensible parent page when there is no in-app history. */
 export function parentRoute(pathname: string): string {
   if (pathname.startsWith("/app/employer/")) return "/app/employer/dashboard";
-  if (pathname.startsWith("/admin/")) return "/admin";
+  if (pathname.startsWith("/admin/")) return "/admin/"; // BackButton hands this to the SPA route that loads the Django admin
   if (pathname.startsWith("/legal/")) return "/legal";
   if (/^\/app\/jobs\/[^/]+/.test(pathname)) return "/app/jobs";
   if (/^\/jobs\/[^/]+/.test(pathname)) return "/jobs";

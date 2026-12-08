@@ -175,7 +175,9 @@ def test_routes_one_active_per_task_fallback_and_in_use_delete(monkeypatch):
     assert c.delete(f"{BASE}credentials/{cid}/", {"reason": "r"}, format="json").status_code == 409
     for rid in AIModelRoute.objects.values_list("pk", flat=True):
         assert c.delete(f"{BASE}routes/{rid}/", {"reason": "r"}, format="json").status_code == 200
-    assert c.delete(f"{BASE}credentials/{cid}/", {"reason": "r"}, format="json").status_code == 200
+    # Spec 6.4: deleting an AI key needs a second person; the key stays until they approve.
+    assert c.delete(f"{BASE}credentials/{cid}/", {"reason": "r"}, format="json").status_code == 202
+    assert AIProviderCredential.objects.filter(pk=cid).exists()
 
 
 @pytest.mark.django_db

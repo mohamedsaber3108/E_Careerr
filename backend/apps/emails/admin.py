@@ -32,7 +32,7 @@ class EmailAccountAdmin(ModelAdmin):
         'name', 'email', 'rotation_order', 'daily_status',
         'total_sent', 'is_active', 'last_used_at'
     ]
-    list_filter = ['is_active']
+    list_filter = ['is_active', 'tracking_enabled']
     list_editable = ['rotation_order', 'is_active']
     search_fields = ['name', 'email']
     ordering = ['rotation_order']
@@ -77,6 +77,7 @@ class EmailTemplateAdmin(ModelAdmin):
     
     list_display = ['name', 'template_type', 'is_active', 'total_sent', 'last_sent_at', 'preview_link']
     list_filter = ['template_type', 'is_active']
+    ordering = ['name']
     search_fields = ['name', 'subject']
     list_editable = ['is_active']
     
@@ -114,11 +115,13 @@ class EmailLogAdmin(ModelAdmin):
         'recipient', 'subject', 'template', 'sent_at',
         'opened_status', 'clicked_status', 'failed_status'
     ]
-    list_filter = ['template', 'opened', 'clicked', 'failed', 'sent_at']
-    search_fields = ['recipient', 'subject']
+    list_filter = ['template', 'mail_type', 'opened', 'clicked', 'failed', 'sent_at']
+    list_select_related = ['template', 'user', 'account']
+    ordering = ['-sent_at']
+    search_fields = ['recipient', 'subject', 'user__email']
     readonly_fields = [
         'user', 'account', 'template', 'recipient', 'subject',
-        'sent_at', 'tracking_id', 'opened', 'opened_at',
+        'sent_at', 'tracking_id', 'mail_type', 'opened', 'opened_at',
         'clicked', 'clicked_at', 'failed', 'error_message'
     ]
     date_hierarchy = 'sent_at'

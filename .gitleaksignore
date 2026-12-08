@@ -46,3 +46,5 @@ bf85fe13ae1525f5dd6577068f1f4b84fb7449fb:backend/apps/core/tests_limits_abuse.py
 883611e4ee20007e1ea24ebaec2f341ad22e46d7:backend/apps/core/tests_limit_bypass.py:generic-api-key:436
 # backend/apps/scraper/tests_source_secret.py:10 - made-up ABCDE... token to test that source credentials are stored encrypted, not a secret.
 5c83c1b90b01c1e52836a18af29e6457b777953d:backend/apps/scraper/tests_source_secret.py:generic-api-key:10
+# backend/apps/core/tests/test_admin_cp_360.py:197 - pricing catalogue feature key ("cv_tailor360") in a test fixture, not a secret.
+584671ba6549d4aff1f969c44315cf132680ab94:backend/apps/core/tests/test_admin_cp_360.py:generic-api-key:197
