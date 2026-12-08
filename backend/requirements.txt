@@ -13,6 +13,7 @@ python-decouple==3.8
 Pillow==11.3.0  # docling 2.31 needs pillow<12; move to 12/13 with the docling upgrade (docs/decisions/0005)
 factory-boy==3.3.0
 qrcode==8.2  # QR code on the admin two-step enrolment page (SVG output, pure python)
+webauthn==3.0.1  # py_webauthn (Duo Labs, BSD-3-Clause): security keys for the admin two-step sign-in (docs/decisions/0006). Python >=3.10; needs cryptography>=49, cbor2>=6.1.2, pyOpenSSL>=26.3.0
 
 # Database
 psycopg2-binary==2.9.9

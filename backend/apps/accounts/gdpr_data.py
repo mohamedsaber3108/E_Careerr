@@ -129,11 +129,13 @@ CATEGORIES: tuple[Category, ...] = (
     Category("promotion_redemptions", "payments.PromotionRedemption", KEEP, note="finance"),
     Category("coupon_redemptions", "payments.CouponRedemption", KEEP, note="finance"),
     Category("coupon_assignments", "payments.CouponAssignment", DELETE),
+    Category("saved_payment_methods", "payments.PaymentMethodToken", DELETE, note="gateway token only; no card data"),
 )
 
 # Models with a user link that are not personal data about the user (they record what STAFF did, or are shared
 # configuration). Every other user-linked model must be in CATEGORIES (checked by a test).
 NOT_PERSONAL: dict[str, str] = {
+    "accounts.StaffSecurityKey": "staff security keys; staff accounts are not erased through this flow",
     "accounts.BreakGlassCode": "staff emergency sign-in codes; staff accounts are not erased through this flow",
     "analytics.ReportRun": "created_by: staff report runs",
     "analytics.SegmentSnapshot": "counts only; created_by: staff",

@@ -41,7 +41,7 @@ from apps.core.models import ApprovalRequest
 from . import disputes, dunning, entitlement_source, payment_funnel
 from .admin_pages import money
 from .models import (Coupon, CouponAssignment, CouponRedemption, Dispute, DunningAttempt, FinancialAuditLog, Order,
-                     Payment, SourceCode)
+                     Payment, PaymentMethodToken, SourceCode)
 
 VIEW, MANAGE, PRICE = "finance.view", "finance.manage", "pricing.manage"
 CODE_RE = re.compile(r"^[A-Z][A-Z0-9]{0,9}$")
@@ -234,7 +234,7 @@ class DisputeAdmin(ModelAdmin):
 def dunning_queue(request):
     _need(request, VIEW)
     state = request.GET.get("state") or ""
-    qs = DunningAttempt.objects.select_related("subscription", "subscription__plan").order_by("due_at")
+    qs = DunningAttempt.objects.select_related("subscription", "subscription__plan", "charge_order").order_by("due_at")
     if state in DunningAttempt.State.values:
         qs = qs.filter(state=state)
     rows = list(qs[:200])
@@ -248,10 +248,31 @@ def dunning_queue(request):
 
 @admin.register(DunningAttempt)
 class DunningAttemptAdmin(ModelAdmin):
-    list_display = ("subscription", "step", "due_at", "state", "sent_at", "note")
-    list_filter = (("state", ChoicesDropdownFilter), ("due_at", RangeDateFilter))
+    list_display = ("subscription", "step", "due_at", "state", "sent_at", "charge_result", "note")
+    list_filter = (("state", ChoicesDropdownFilter), "charge_result",
+                   ("due_at", RangeDateFilter))
     search_fields = ("subscription__subject_id", "note")
     list_select_related = ("subscription",)
+
+
+@admin.register(PaymentMethodToken)
+class PaymentMethodTokenAdmin(ModelAdmin):
+    """Saved payment methods. Read-only: the token reference is encrypted and never shown. The only action is revoke."""
+
+    list_display = ("user", "company", "provider", "brand", "last4", "expiry_month", "expiry_year", "created_at",
+                    "revoked_at")
+    list_filter = ("provider", ("created_at", RangeDateFilter))
+    search_fields = ("user__email", "last4")
+    list_select_related = ("user", "company")
+    actions = ["revoke_tokens"]
+
+    @admin.action(description=gettext_lazy("Revoke the selected saved payment methods"))
+    def revoke_tokens(self, request, queryset):
+        _need(request, MANAGE)
+        done = queryset.filter(revoked_at__isnull=True).update(revoked_at=timezone.now(), revoked_by=request.user,
+                                                                updated_at=timezone.now())
+        messages.success(request, _("%(n)s saved payment method(s) revoked. They will not be charged again.")
+                         % {"n": done})
 
 
 # ── entitlement source (8.2) ──────────────────────────────────────────────────

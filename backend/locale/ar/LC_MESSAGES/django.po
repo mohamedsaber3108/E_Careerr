@@ -20801,40 +20801,6 @@ msgstr "إدارة المجموعة"
 msgid "Manage user"
 msgstr "إدارة المستخدم"
 
-#, python-format
-#~ msgid ""
-#~ "\n"
-#~ "                    Export %(len)s selected item.\n"
-#~ "                "
-#~ msgid_plural ""
-#~ "\n"
-#~ "                    Export %(len)s selected items.\n"
-#~ "                "
-#~ msgstr[0] ""
-#~ "\n"
-#~ "                    لا عناصر محددة للتصدير.\n"
-#~ "                "
-#~ msgstr[1] ""
-#~ "\n"
-#~ "                    تصدير العنصر المحدد.\n"
-#~ "                "
-#~ msgstr[2] ""
-#~ "\n"
-#~ "                    تصدير العنصرين المحددين.\n"
-#~ "                "
-#~ msgstr[3] ""
-#~ "\n"
-#~ "                    تصدير %(len)s عناصر محددة.\n"
-#~ "                "
-#~ msgstr[4] ""
-#~ "\n"
-#~ "                    تصدير %(len)s عنصرًا محددًا.\n"
-#~ "                "
-#~ msgstr[5] ""
-#~ "\n"
-#~ "                    تصدير %(len)s عنصر محدد.\n"
-#~ "                "
-
 msgid "This exporter will export the following fields"
 msgstr "سيصدّر هذا المُصدِّر الحقول التالية"
 
@@ -20845,8 +20811,8 @@ msgid ""
 "Please correct these errors in your data where possible, then reupload it "
 "using the form above."
 msgstr ""
-"يُرجى تصحيح هذه الأخطاء في بياناتك قدر الإمكان، ثم أعد رفعها باستخدام "
-"النموذج أعلاه."
+"يُرجى تصحيح هذه الأخطاء في بياناتك قدر الإمكان، ثم أعد رفعها باستخدام النموذج "
+"أعلاه."
 
 msgid "Row"
 msgstr "الصف"
@@ -20858,15 +20824,6 @@ msgid ""
 "Choose a date from the list below to revert to a previous version of this "
 "object"
 msgstr "اختر تاريخًا من القائمة أدناه للرجوع إلى نسخة سابقة من هذا الكائن"
-
-#~ msgid "entry"
-#~ msgid_plural "entries"
-#~ msgstr[0] "لا إدخالات"
-#~ msgstr[1] "إدخال واحد"
-#~ msgstr[2] "إدخالان"
-#~ msgstr[3] "إدخالات"
-#~ msgstr[4] "إدخالًا"
-#~ msgstr[5] "إدخال"
 
 msgid "This object doesn't have a change history."
 msgstr "ليس لهذا الكائن سجل تغييرات."
@@ -20893,24 +20850,13 @@ msgstr "سجل التغييرات"
 msgid "Select action to run"
 msgstr "اختر الإجراء المراد تنفيذه"
 
-#, python-brace-format
-#~ msgid ""
-#~ "Raw passwords are not stored, so there is no way to see this user’s "
-#~ "password, but you can change the password using <a href=\"{}\" class="
-#~ "\"text-primary-600 dark:text-primary-500\">this form</a>."
-#~ msgstr ""
-#~ "لا تُخزَّن كلمات المرور الخام، لذلك لا يمكن عرض كلمة مرور هذا المستخدم، لكن "
-#~ "يمكنك تغييرها باستخدام <a href=\"{}\" class=\"text-primary-600 dark:text-"
-#~ "primary-500\">هذا النموذج</a>."
-
 msgid "Select value"
 msgstr "اختر قيمة"
 
 msgid "Dataset not found. No action performed."
 msgstr "لم يتم العثور على مجموعة البيانات. لم يُنفَّذ أي إجراء."
 
-msgid ""
-"After you've created a user, you’ll be able to edit more user options."
+msgid "After you've created a user, you’ll be able to edit more user options."
 msgstr "بعد إنشاء المستخدم ستتمكن من تعديل المزيد من خياراته."
 
 msgid "Expand row"
@@ -20961,6 +20907,227 @@ msgstr "لا توجد نتائج مطابقة لبحثك"
 msgid "Loading more results..."
 msgstr "جارٍ تحميل المزيد من النتائج..."
 
+msgid "No results found"
+msgstr "لم يتم العثور على نتائج"
+
+msgid ""
+"This page yielded into no results. Create a new item or reset your filters."
+msgstr "لا توجد نتائج في هذه الصفحة. أنشئ عنصرًا جديدًا أو أعد ضبط المرشحات."
+
+msgid "Reset filters"
+msgstr "إعادة ضبط المرشحات"
+
+msgid "Click to download"
+msgstr "انقر للتنزيل"
+
+msgid "Go back"
+msgstr "رجوع"
+
+msgid "Search apps and models..."
+msgstr "ابحث في التطبيقات والنماذج..."
+
+msgid "Light"
+msgstr "فاتح"
+
+msgid "Dark"
+msgstr "داكن"
+
+msgid "Return to site"
+msgstr "العودة إلى الموقع"
+
+msgid "Choose file to upload"
+msgstr "اختر ملفًا للرفع"
+
+msgid "Toggle password visibility"
+msgstr "إظهار كلمة المرور أو إخفاؤها"
+
+msgid "Add row"
+msgstr "إضافة صف"
+
+msgid "Select all objects on this page for an action"
+msgstr "تحديد كل العناصر في هذه الصفحة لتنفيذ إجراء"
+
+msgid "Select currency"
+msgstr "اختر العملة"
+
+msgid "Record picture"
+msgstr "صورة السجل"
+
+# Security keys (WebAuthn), admin-cp webauthn
+msgid "Security keys"
+msgstr "مفاتيح الأمان"
+
+msgid "Your security keys"
+msgstr "مفاتيح الأمان الخاصة بك"
+
+msgid "Keys of other staff (Super Admin)"
+msgstr "مفاتيح بقية الموظفين (المشرف العام)"
+
+msgid ""
+"A security key or passkey is an optional second way to finish the two-step "
+"sign-in. The authenticator app and your recovery codes keep working."
+msgstr ""
+"مفتاح الأمان أو مفتاح المرور وسيلة ثانية اختيارية لإكمال تسجيل الدخول "
+"بخطوتين. يبقى تطبيق المصادقة ورموز الاسترداد يعملان."
+
+msgid "Added (UTC)"
+msgstr "تاريخ الإضافة (UTC)"
+
+msgid "Last used (UTC)"
+msgstr "آخر استخدام (UTC)"
+
+msgid "You have no security key yet."
+msgstr "ليس لديك مفتاح أمان بعد."
+
+msgid "Set up the authenticator app first. Then you can add a key."
+msgstr "أعدّ تطبيق المصادقة أولاً، ثم يمكنك إضافة مفتاح."
+
+msgid "Name of the new key"
+msgstr "اسم المفتاح الجديد"
+
+msgid "For example: office YubiKey"
+msgstr "مثال: مفتاح المكتب"
+
+msgid "Add a security key"
+msgstr "إضافة مفتاح أمان"
+
+msgid "The key could not be added. Try again."
+msgstr "تعذّرت إضافة المفتاح. حاول مرة أخرى."
+
+msgid "Give the key a name."
+msgstr "اكتب اسماً للمفتاح."
+
+msgid "This browser cannot use security keys."
+msgstr "هذا المتصفح لا يدعم مفاتيح الأمان."
+
+msgid ""
+"You already have the maximum number of security keys. Remove one to add "
+"another."
+msgstr "لديك الحد الأقصى من مفاتيح الأمان. احذف مفتاحاً لإضافة آخر."
+
+msgid ""
+"Remove a key when a person lost it. A reason is required and goes to the "
+"audit log. The person can still sign in with the authenticator app."
+msgstr ""
+"احذف المفتاح عندما يفقده صاحبه. السبب مطلوب ويُسجَّل في سجل التدقيق. يمكن للشخص "
+"الدخول بتطبيق المصادقة."
+
+msgid "No other staff member has a security key."
+msgstr "لا يملك أي موظف آخر مفتاح أمان."
+
+msgid "Or use a security key or passkey instead of a code."
+msgstr "أو استخدم مفتاح أمان أو مفتاح مرور بدلاً من الرمز."
+
+msgid "Use security key"
+msgstr "استخدام مفتاح الأمان"
+
+msgid "The key could not be verified. Try again."
+msgstr "تعذّر التحقق من المفتاح. حاول مرة أخرى."
+
+msgid "This browser cannot use security keys. Use your authenticator code."
+msgstr "هذا المتصفح لا يدعم مفاتيح الأمان. استخدم رمز تطبيق المصادقة."
+
+msgid "The security key was removed."
+msgstr "تم حذف مفتاح الأمان."
+
+msgid "That key was not found."
+msgstr "لم يتم العثور على هذا المفتاح."
+
+msgid "The security key was added."
+msgstr "تمت إضافة مفتاح الأمان."
+
+msgid "Set up the authenticator app first."
+msgstr "أعدّ تطبيق المصادقة أولاً."
+
+msgid "You already have the maximum number of security keys."
+msgstr "لديك الحد الأقصى من مفاتيح الأمان."
+
+msgid "This key is already registered."
+msgstr "هذا المفتاح مسجّل مسبقاً."
+
+msgid "The request expired. Try again."
+msgstr "انتهت صلاحية الطلب. حاول مرة أخرى."
+
+msgid "The request was not understood."
+msgstr "تعذّر فهم الطلب."
+
+msgid "No security key is registered."
+msgstr "لا يوجد مفتاح أمان مسجّل."
+
+msgid "Revoke the selected saved payment methods"
+msgstr "إلغاء وسائل الدفع المحفوظة المحددة"
+
+msgid "%(n)s saved payment method(s) revoked. They will not be charged again."
+msgstr "تم إلغاء %(n)s من وسائل الدفع المحفوظة. لن يُسحب منها مرة أخرى."
+
+msgid ""
+"Each step first tries the saved card (only when payments are enabled, the "
+"dunning switch is on, and the owner has an active saved payment method), "
+"then mails a reminder if the charge did not renew the plan."
+msgstr ""
+"تحاول كل خطوة أولًا البطاقة المحفوظة (فقط عند تفعيل المدفوعات وتشغيل مفتاح "
+"المطالبة ووجود وسيلة دفع محفوظة نشطة لدى المالك)، ثم ترسل تذكيرًا بالبريد إذا "
+"لم يُجدَّد الاشتراك."
+
+msgid "Card charge"
+msgstr "سحب من البطاقة"
+
+msgid "Charge detail"
+msgstr "تفاصيل السحب"
+
+#, python-format
+#~ msgid ""
+#~ "\n"
+#~ "                    Export %(len)s selected item.\n"
+#~ "                "
+#~ msgid_plural ""
+#~ "\n"
+#~ "                    Export %(len)s selected items.\n"
+#~ "                "
+#~ msgstr[0] ""
+#~ "\n"
+#~ "                    لا عناصر محددة للتصدير.\n"
+#~ "                "
+#~ msgstr[1] ""
+#~ "\n"
+#~ "                    تصدير العنصر المحدد.\n"
+#~ "                "
+#~ msgstr[2] ""
+#~ "\n"
+#~ "                    تصدير العنصرين المحددين.\n"
+#~ "                "
+#~ msgstr[3] ""
+#~ "\n"
+#~ "                    تصدير %(len)s عناصر محددة.\n"
+#~ "                "
+#~ msgstr[4] ""
+#~ "\n"
+#~ "                    تصدير %(len)s عنصرًا محددًا.\n"
+#~ "                "
+#~ msgstr[5] ""
+#~ "\n"
+#~ "                    تصدير %(len)s عنصر محدد.\n"
+#~ "                "
+
+#~ msgid "entry"
+#~ msgid_plural "entries"
+#~ msgstr[0] "لا إدخالات"
+#~ msgstr[1] "إدخال واحد"
+#~ msgstr[2] "إدخالان"
+#~ msgstr[3] "إدخالات"
+#~ msgstr[4] "إدخالًا"
+#~ msgstr[5] "إدخال"
+
+#, python-brace-format
+#~ msgid ""
+#~ "Raw passwords are not stored, so there is no way to see this user’s "
+#~ "password, but you can change the password using <a href=\"{}\" class="
+#~ "\"text-primary-600 dark:text-primary-500\">this form</a>."
+#~ msgstr ""
+#~ "لا تُخزَّن كلمات المرور الخام، لذلك لا يمكن عرض كلمة مرور هذا المستخدم، لكن "
+#~ "يمكنك تغييرها باستخدام <a href=\"{}\" class=\"text-primary-600 dark:text-"
+#~ "primary-500\">هذا النموذج</a>."
+
 #, python-format
 #~ msgid ""
 #~ "\n"
@@ -20995,53 +21162,6 @@ msgstr "جارٍ تحميل المزيد من النتائج..."
 #~ "                تم العثور على %(counter)s نتيجة في %(time)s ثانية\n"
 #~ "            "
 
-msgid "No results found"
-msgstr "لم يتم العثور على نتائج"
-
-msgid ""
-"This page yielded into no results. Create a new item or reset your "
-"filters."
-msgstr "لا توجد نتائج في هذه الصفحة. أنشئ عنصرًا جديدًا أو أعد ضبط المرشحات."
-
-msgid "Reset filters"
-msgstr "إعادة ضبط المرشحات"
-
-msgid "Click to download"
-msgstr "انقر للتنزيل"
-
-msgid "Go back"
-msgstr "رجوع"
-
-msgid "Search apps and models..."
-msgstr "ابحث في التطبيقات والنماذج..."
-
-msgid "Light"
-msgstr "فاتح"
-
-msgid "Dark"
-msgstr "داكن"
-
-msgid "Return to site"
-msgstr "العودة إلى الموقع"
-
-msgid "Choose file to upload"
-msgstr "اختر ملفًا للرفع"
-
-msgid "Toggle password visibility"
-msgstr "إظهار كلمة المرور أو إخفاؤها"
-
 #, python-format
 #~ msgid "View selected %(model)s"
 #~ msgstr "عرض %(model)s المحدّد"
-
-msgid "Add row"
-msgstr "إضافة صف"
-
-msgid "Select all objects on this page for an action"
-msgstr "تحديد كل العناصر في هذه الصفحة لتنفيذ إجراء"
-
-msgid "Select currency"
-msgstr "اختر العملة"
-
-msgid "Record picture"
-msgstr "صورة السجل"

@@ -5,19 +5,24 @@ A subscription that missed its renewal is PAST_DUE (reconciliation.process_grace
 period end and mails the owner at each step. The schedule is the admin-editable PricingSetting `dunning`
 {"days": [1, 3, 5]}.
 
-shortcut: a step is a reminder to update the payment, not an automatic card charge. Retrying a charge needs a
-saved payment method from the gateway, which does not exist while payments are stubbed. Add the charge call at the
-marked place in `_send_step` when the gateway vault is live.
+Card retry (card_retry.py): a step first tries the owner's saved gateway token, once per step, only while
+PAYMENTS_ENABLED and the switch are both on. A verified charge renews through the normal paid path and the step is
+resolved without a mail; a failed or missing charge falls back to the reminder mail and the next scheduled step.
+With PAYMENTS_ENABLED off nothing is charged or mailed and one audit row "dunning.charge_skipped_payments_off" is kept.
 """
 from __future__ import annotations
 
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
+from apps.core import flags
+
+from . import card_retry
 from .models import DunningAttempt, FinancialAuditLog, PricingSetting, Subscription
-from .reconciliation import _on, _recipients
+from .reconciliation import _recipients
 
 log = logging.getLogger(__name__)
 
@@ -52,16 +57,20 @@ def _send_step(att: DunningAttempt) -> bool:
             log.exception("dunning mail failed for subscription %s", sub.pk)
             ok = False
         delivered = delivered or bool(ok)
-    # A charge retry would go here (see the module note).
     return delivered
 
 
 def run(now=None) -> dict | None:
     """Daily. None when the switch is off. Otherwise {"scheduled": n, "sent": n, "failed": n, "resolved": n}."""
-    if not _on(FLAG):
+    if not flags.is_enabled(FLAG, default=False):
         return None
     now = now or timezone.now()
-    out = {"scheduled": 0, "sent": 0, "failed": 0, "resolved": 0}
+    if not getattr(settings, "PAYMENTS_ENABLED", False):
+        if Subscription.objects.filter(status=Subscription.Status.PAST_DUE).exists():
+            FinancialAuditLog.objects.create(action="dunning.charge_skipped_payments_off", entity_type="Subscription",
+                                             entity_ref="", context={"reason": "PAYMENTS_ENABLED is off"})
+        return None
+    out = {"scheduled": 0, "sent": 0, "failed": 0, "resolved": 0, "charged": 0, "charge_failed": 0}
     past_due = (Subscription.objects.filter(status=Subscription.Status.PAST_DUE, current_period_end__isnull=False)
                 .select_related("plan"))
     for sub in past_due:
@@ -75,10 +84,19 @@ def run(now=None) -> dict | None:
     due = (DunningAttempt.objects.filter(state=DunningAttempt.State.SCHEDULED, due_at__lte=now)
            .select_related("subscription__plan"))
     for att in due:
+        charge = card_retry.charge_attempt(att, now)
+        if charge == card_retry.SUCCEEDED:
+            att.state, att.note = DunningAttempt.State.RESOLVED, "Renewed by charging the saved card"
+            att.save(update_fields=["state", "note", "updated_at"])
+            out["charged"] += 1
+            continue
+        out["charge_failed"] += int(bool(charge))
         ok = _send_step(att)
         att.state = DunningAttempt.State.SENT if ok else DunningAttempt.State.FAILED
         att.sent_at = now if ok else None
         att.note = "Reminder mailed" if ok else "No mail could be sent"
+        if charge:
+            att.note = f"{att.note}; card charge {charge}"[:300]
         att.save(update_fields=["state", "sent_at", "note", "updated_at"])
         FinancialAuditLog.objects.create(action="dunning.step", entity_type="Subscription",
                                          entity_ref=str(att.subscription_id), context={"step": att.step, "ok": ok})

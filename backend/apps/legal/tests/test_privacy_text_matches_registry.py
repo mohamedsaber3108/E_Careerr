@@ -46,7 +46,7 @@ COVERED_BY = {
     "marketing_preferences": ["marketing"], "privacy_requests": ["data request", "privacy center"],
     "orders": ["order/payment records", "orders and invoices"], "subscriptions": ["order/payment records", "orders and invoices"],
     "referral_code": ["account data"], "referrals": ["account data"], "student_verifications": ["account data"],
-    "promotion_redemptions": ["orders and invoices"], "coupon_redemptions": ["orders and invoices"], "coupon_assignments": ["orders and invoices"],
+    "promotion_redemptions": ["orders and invoices"], "coupon_redemptions": ["orders and invoices"], "coupon_assignments": ["orders and invoices"], "saved_payment_methods": ["orders and invoices"],
     # P10 categories (added to the registry when P10 merges), each mapped by its own wording.
     "daily_picks": ["daily job picks"], "campaign_deliveries": ["campaign and win-back emails"],
     "problem_reports": ["report a problem"],

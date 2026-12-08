@@ -33,6 +33,29 @@ class StaffMFA(models.Model):
         return f"MFA {self.user_id} ({'on' if self.confirmed else 'pending'})"
 
 
+class StaffSecurityKey(models.Model):
+    """An optional WebAuthn security key or passkey, a second factor next to the TOTP device (ADR 0006).
+
+    Only the public key is stored. The credential id is unique. The sign count is checked at every sign-in.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="security_keys")
+    credential_id = models.BinaryField(unique=True)
+    public_key = models.BinaryField()
+    sign_count = models.PositiveBigIntegerField(default=0)
+    transports = models.JSONField(default=list, blank=True)
+    name = models.CharField(max_length=60)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "accounts_staff_security_key"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"security key {self.pk} of user {self.user_id}"
+
+
 class BreakGlassCode(models.Model):
     """M20.3b: a one-time emergency code that lets one account skip the authenticator once, inside a short window.
 

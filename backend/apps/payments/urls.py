@@ -7,8 +7,10 @@ app_name = "payments"
 urlpatterns = [
     path("packages/", views.PackageListView.as_view(), name="packages"),
     path("checkout/", views.CheckoutView.as_view(), name="checkout"),
+    path("checkout/available/", views.CheckoutAvailableView.as_view(), name="checkout-available"),
     path("addons/", views.AddonPurchaseView.as_view(), name="addon-purchase"),
     path("mpgs/session/", mpgs_views.MpgsSessionView.as_view(), name="mpgs-session"),
+    path("mpgs/return/", mpgs_views.MpgsReturnView.as_view(), name="mpgs-return"),
     path("orders/<str:reference>/", views.OrderStatusView.as_view(), name="order-status"),
     path("invoices/", views.invoice_list, name="invoices"),
     path("subscription/cancel-at-period-end/", views.subscription_cancel_at_period_end,

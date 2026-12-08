@@ -74,6 +74,7 @@ const ForIndividuals = lazy(() => import("./pages/AudiencePage"));
 const ForBusinesses = lazy(() => import("./pages/AudiencePage").then((m) => ({ default: m.ForBusinessesPage })));
 const Contact = lazy(() => import("./pages/Contact"));
 const Billing = lazy(() => import("./pages/Billing"));
+const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const Referrals = lazy(() => import("./pages/Referrals"));
 const ForYou = lazy(() => import("./pages/ForYou"));
 const OnboardingWizard = lazy(() => import("./pages/OnboardingWizard"));
@@ -146,6 +147,7 @@ export function AnimatedRoutes() {
         <Route path="/app/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
         <Route path="/app/settings" element={<RequireAuth><Settings /></RequireAuth>} />
         <Route path="/app/billing" element={<RequireAuth><Billing /></RequireAuth>} />
+        <Route path="/payment/result" element={<RequireAuth><PaymentResult /></RequireAuth>} />
         <Route path="/app/referrals" element={<RequireAuth><Referrals /></RequireAuth>} />
         <Route path="/app/applications" element={<RequireAuth><Applications /></RequireAuth>} />
         {/* Owner order: the Django admin at /admin/ is the only admin. Every old SPA admin path leaves for it with a full page load. */}

@@ -341,6 +341,9 @@ WINBACK_MEASURE_DAYS = config("WINBACK_MEASURE_DAYS", default=14, cast=int)
 # This site's own merchant id only. Nothing is shared with other USAM sites.
 # Everything stays off until PAYMENTS_ENABLED=true. Values come from env only.
 PAYMENTS_ENABLED = config("PAYMENTS_ENABLED", default=False, cast=bool)
+# Staff test mode: comma-separated emails. When set, ONLY these users can start a checkout (all others get the
+# same 503 as "payments off"). Empty = no restriction. Use with the MPGS TEST base URL; see deploy/test-payment-steps.md.
+PAYMENTS_TEST_USERS = [e.strip().lower() for e in config("PAYMENTS_TEST_USERS", default="").split(",") if e.strip()]
 PAYMENTS_PLATFORM_PREFIX = config("PAYMENTS_PLATFORM_PREFIX", default="C")
 MPGS_MERCHANT_ID = config("MPGS_MERCHANT_ID", default="")
 MPGS_API_PASSWORD = config("MPGS_API_PASSWORD", default="")

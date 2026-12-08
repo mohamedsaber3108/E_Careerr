@@ -44,6 +44,19 @@ class PaymentProvider(ABC):
     def refund_payment(self, *, provider_reference: str, amount: int) -> ProviderResult:
         raise ProviderError(f"{self.name} does not support refunds")
 
+    # Saved payment method by gateway token (dunning card retry). Both are OPTIONAL: a gateway that cannot do it
+    # keeps these defaults. No card data ever passes through here, only the gateway's own token reference.
+    def saved_method_from_result(self, gateway_result) -> dict | None:
+        """From a VERIFIED payment's gateway result, return {"token", "brand", "last4", "expiry_month",
+        "expiry_year"} when the gateway returned a reusable token, else None. Default: None."""
+        return None
+
+    def charge_saved_method(self, *, token: str, amount: int, currency: str, reference: str,
+                            idempotency_key: str, metadata: dict | None = None) -> ProviderResult:
+        """Charge a saved token off-session. The same idempotency_key must never charge twice. The caller
+        verifies the result with verify_payment before granting anything."""
+        raise ProviderError(f"{self.name} does not support charging a saved payment method")
+
     @abstractmethod
     def parse_webhook(self, *, body: bytes, headers: dict) -> dict:
         """Verify the signature and return a normalized event dict:

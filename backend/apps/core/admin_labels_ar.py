@@ -52,6 +52,7 @@ MODEL_LABELS_AR: dict[str, str] = {
     "payments.Dispute": "النزاعات",
     "payments.DunningAttempt": "محاولات المطالبة بالدفع",
     "payments.CouponAssignment": "تعيينات القسائم",
+    "payments.PaymentMethodToken": "وسائل الدفع المحفوظة",
     "core.ActivityLog": "سجل النشاط",
     "core.ApprovalRequest": "طلبات الموافقة",
     "core.AdminRoleAssignment": "تعيينات أدوار الإدارة",

@@ -25,6 +25,7 @@ from apps.accounts.admin_people import (
     DropOffFilter, MergeActionForm, MfaStatusFilter, PlanFilter, RoleInlineMixin, action_reason,
 )
 from apps.accounts import admin_merge
+from apps.accounts import webauthn_admin_pages  # noqa: F401  (registers /admin/security-keys/)
 from apps.accounts.models import User
 from apps.core.admin_stepup import submit_for_approval
 from apps.core.models import AdminUserNote
