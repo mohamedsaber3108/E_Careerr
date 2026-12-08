@@ -496,4 +496,4 @@ class FinancialAuditLog(UUIDModel):
         return f"{self.action} {self.entity_ref}"
 
 
-from .models_pay2 import CouponAssignment, Dispute, DunningAttempt, SourceCode  # noqa: E402,F401
+from .models_pay2 import CouponAssignment, Dispute, DunningAttempt, PaymentMethodToken, SourceCode  # noqa: E402,F401
