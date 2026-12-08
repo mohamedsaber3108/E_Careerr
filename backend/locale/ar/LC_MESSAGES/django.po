@@ -21075,6 +21075,42 @@ msgstr "سحب من البطاقة"
 msgid "Charge detail"
 msgstr "تفاصيل السحب"
 
+#: apps/payments/finance_labels.py
+msgid "VAT"
+msgstr "ضريبة القيمة المضافة"
+
+#: apps/payments/finance_labels.py
+msgid "Total incl. VAT"
+msgstr "الإجمالي شامل ضريبة القيمة المضافة"
+
+#: apps/payments/finance_labels.py
+msgid "Receipt"
+msgstr "إيصال"
+
+#: apps/payments/finance_labels.py
+msgid "Credit note"
+msgstr "إشعار دائن"
+
+#: apps/payments/finance_labels.py
+msgid "Order reference"
+msgstr "رقم الطلب"
+
+#: apps/payments/finance_labels.py
+msgid "Payment method"
+msgstr "وسيلة الدفع"
+
+#: apps/payments/finance_labels.py
+msgid "Billing period"
+msgstr "فترة الفوترة"
+
+#: apps/payments/finance_labels.py
+msgid "Renewal date"
+msgstr "تاريخ التجديد"
+
+#: apps/payments/finance_labels.py
+msgid "Amount due"
+msgstr "المبلغ المستحق"
+
 # Email & Invitations Center (apps/emails/admin_center.py, center_service.py, templates/admin/emails)
 #, python-format
 msgid "None: no provider is switched on and no environment sender is set."
@@ -21725,6 +21761,7 @@ msgstr "راجع حسابات البريد ونص الخطأ في سجل الب�
 msgid "No failed email"
 msgstr "لا توجد رسالة فاشلة"
 
+#, python-format
 #~ msgid ""
 #~ "\n"
 #~ "                    Export %(len)s selected item.\n"

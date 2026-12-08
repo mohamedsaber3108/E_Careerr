@@ -949,13 +949,27 @@
     "forbiddenBody": "اطلب من مالك الشركة أو أحد المشرفين الاطلاع على الباقة والاستخدام والفواتير.",
     "invoicesTitle": "الفواتير",
     "invoicesEmpty": "لا توجد فواتير بعد.",
-    "invoiceRef": "الفاتورة",
+    "invoiceRef": "فاتورة",
     "invoiceDate": "التاريخ",
     "invoiceStatus": "الحالة",
     "invoiceTotal": "الإجمالي",
     "invoiceOpen": "المستند",
     "invoiceOpenFailed": "تعذّر فتح الفاتورة.",
     "invoiceView": "عرض"
+  },
+  "financeLabels": {
+    "subtotal": "المجموع الفرعي",
+    "vat": "ضريبة القيمة المضافة",
+    "total_incl_vat": "الإجمالي شامل ضريبة القيمة المضافة",
+    "invoice": "فاتورة",
+    "receipt": "إيصال",
+    "refund": "استرداد",
+    "credit_note": "إشعار دائن",
+    "order_reference": "رقم الطلب",
+    "payment_method": "وسيلة الدفع",
+    "billing_period": "فترة الفوترة",
+    "renewal_date": "تاريخ التجديد",
+    "amount_due": "المبلغ المستحق"
   },
   "billingStatus": {
     "created": "تم الإنشاء",
