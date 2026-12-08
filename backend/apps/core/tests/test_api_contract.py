@@ -48,6 +48,9 @@ PUBLIC_BY_DESIGN = {
 # the dependency check fails on purpose. route -> reason. Any other 5xx on these routes still fails.
 EXTERNAL_503 = {
     "api/v1/monitoring/health/": "dependency check (Redis, Celery) reports 503 when a dependency is down",
+    # Payments are switched off in tests (PAYMENTS_ENABLED false): the card gateway return check answers the same
+    # documented 503 payments_disabled as checkout, so no browser treats a return as a paid order.
+    "api/v1/payments/mpgs/return/": "payments switched off: 503 payments_disabled, the same answer as checkout",
 }
 
 
