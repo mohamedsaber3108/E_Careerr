@@ -99,7 +99,8 @@ class CheckoutView(APIView):
     def post(self, request):
         package_slug = request.data.get("package")
         provider_name = (request.data.get("provider") or "stripe").lower()
-        reason = blocked_reason(provider_name)
+        # alexbank is the MPGS hosted-checkout path (session + return + notification), not the generic adapter.
+        reason = "" if provider_name == "alexbank" else blocked_reason(provider_name)
         if reason:  # refuse before any order or payment row exists
             return Response({"success": False, "message": "This payment provider is not available.",
                              "errors": {"code": "provider_blocked", "reason": reason}},
@@ -142,6 +143,16 @@ class CheckoutView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
         else:
             order = services.create_order(user=request.user, package=pkg, company=company, product_code=source)
+        if provider_name == "alexbank" and order.total > 0:
+            from .mpgs_views import start_session
+
+            order.status = Order.Status.PENDING
+            order.save(update_fields=["status", "updated_at"])
+            funnel.checkout_started(order, provider=provider_name)
+            resp = start_session(request.user, order.reference)
+            if resp.status_code == 200:
+                resp.data["data"].update({"provider": "alexbank", "checkout_url": ""})
+            return resp
         payment = Payment.objects.create(
             order=order, amount=order.total, currency=order.currency,
             provider=provider_name, status=Payment.Status.PENDING,
@@ -177,6 +188,22 @@ class CheckoutView(APIView):
             "checkout_url": result.checkout_url,
             "provider_reference": result.provider_reference,
         }})
+
+
+class CheckoutAvailableView(APIView):
+    """GET: may THIS user start a card payment now? True only when PAYMENTS_ENABLED, the `checkout` switch and the
+    test-users gate (PAYMENTS_TEST_USERS) all allow it. The upgrade button shows only on true."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.core import flags
+
+        try:
+            PaymentsEnabled().has_permission(request, self)
+            ok = bool(flags.is_enabled("checkout", default=False))
+        except PaymentsDisabled:
+            ok = False
+        return Response({"success": True, "data": {"available": ok}})
 
 
 class AddonPurchaseView(APIView):
