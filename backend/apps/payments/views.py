@@ -41,6 +41,13 @@ class PaymentsEnabled(BasePermission):
 
         if not getattr(settings, "PAYMENTS_ENABLED", False):
             raise PaymentsDisabled()
+        # Test mode for staff only: while PAYMENTS_TEST_USERS (comma-separated emails) is not empty, only those
+        # accounts may start a checkout. Empty (the default) changes nothing. Same 503 answer as "off".
+        allow = getattr(settings, "PAYMENTS_TEST_USERS", None) or []
+        if allow:
+            email = str(getattr(request.user, "email", "") or "").strip().lower()
+            if email not in {str(e).strip().lower() for e in allow}:
+                raise PaymentsDisabled()
         return True
 from rest_framework.response import Response
 from rest_framework.views import APIView
