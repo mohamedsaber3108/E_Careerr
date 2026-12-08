@@ -188,6 +188,11 @@ IMMUTABLE_MODELS |= {
     "monitoring.SyntheticCheckResult", "monitoring.TestRun", "monitoring.TestFailure", "monitoring.ScanReport",
     "monitoring.SecuritySummaryRun", "monitoring.ScanFinding", "monitoring.TestFlake", "core.ExportJob",
 }
+# Already read-only in their own admin classes; listed here as defence in depth.
+IMMUTABLE_MODELS |= {
+    "users.RecommendationFeedback", "notifications.CampaignSend", "notifications.CampaignDelivery",
+    "career.OnboardingProgress", "career.CareerBrain", "career.CoverLetter",
+}
 
 
 def is_immutable(model) -> bool:

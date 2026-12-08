@@ -258,9 +258,32 @@ def _register_source_actions():
 
     _reg(key="stop_all", area="source", title=_("Pause ALL scraping now"), permission="sources.stop_all",
          load=lambda ids: [None], label=lambda o: str(_("All scraping (global switch)")), run=stop_all,
-         needs_ids=False, danger=True,
+         needs_ids=False, danger=True, stepup="scraping_config",
          fields=(("terminate", _("Also stop tasks that are running now (emergency)"), False,
                   (("0", _("No, let running tasks finish")), ("1", _("Yes, terminate them")))),))
+
+    def resume_all(request, obj, reason, extra):
+        """Turn the global `scraping` switch back on. Mirrors StopAllView: the FeatureFlag row is saved (its
+        post_save signal clears the flag cache) and the audit row is written in the same transaction."""
+        from apps.core.audit import AuditWriteFailed, record_strict
+        from apps.core.models import FeatureFlag
+
+        try:
+            with transaction.atomic():
+                flag, _created = FeatureFlag.objects.select_for_update().get_or_create(
+                    key="scraping", defaults={"label": "Scraping", "category": "scraping", "is_enabled": True})
+                before = {"scraping_enabled": flag.is_enabled}
+                flag.is_enabled = True
+                flag.save(update_fields=["is_enabled"])
+                record_strict(request=request, action="sources.resume_all", target="scraping", status_code=200,
+                              reason=reason[:500], before=before, after={"scraping_enabled": True})
+        except AuditWriteFailed:
+            return Outcome(False, str(_("The change was not saved because the audit log could not be written.")))
+        return Outcome(True)
+
+    _reg(key="resume_all", area="source", title=_("Resume all scraping"), permission="sources.stop_all",
+         load=lambda ids: [None], label=lambda o: str(_("All scraping (global switch)")), run=resume_all,
+         needs_ids=False, stepup="scraping_config")
 
 
 def _register_company_actions():
@@ -541,7 +564,7 @@ def scraper_operations(request):
                   "retry_url": action_url("dead_letter_retry", [d.pk], here),
                   "dismiss_url": action_url("dead_letter_dismiss", [d.pk], here)} for d in dead],
         "can_run": _role_ok(request, "sources.run"), "can_stop": _role_ok(request, "sources.stop_all"),
-        "stop_url": action_url("stop_all", [], here),
+        "stop_url": action_url("stop_all", [], here), "resume_url": action_url("resume_all", [], here),
         "sources_url": _model_url_list("admin:jobs_source_changelist"),
         "dead_letters_url": _model_url_list("admin:scraper_scraperdeadletter_changelist"),
     }
