@@ -18,14 +18,14 @@
     </select>
   </label>
 </form>
-<p class="usam-note">{% translate "Each step is a reminder to update the payment. An automatic card charge is not made, because there is no saved payment method while payments are stubbed." %}</p>
+<p class="usam-note">{% translate "Each step first tries the saved card (only when payments are enabled, the dunning switch is on, and the owner has an active saved payment method), then mails a reminder if the charge did not renew the plan." %}</p>
 <div class="usam-section">
   <table class="usam-table">
-    <tr><th>{% translate "Subscription owner" %}</th><th>{% translate "Plan" %}</th><th>{% translate "Step" %}</th><th>{% translate "Due" %}</th><th>{% translate "State" %}</th><th>{% translate "Sent" %}</th><th>{% translate "Note" %}</th></tr>
+    <tr><th>{% translate "Subscription owner" %}</th><th>{% translate "Plan" %}</th><th>{% translate "Step" %}</th><th>{% translate "Due" %}</th><th>{% translate "State" %}</th><th>{% translate "Sent" %}</th><th>{% translate "Card charge" %}</th><th>{% translate "Charge detail" %}</th><th>{% translate "Note" %}</th></tr>
     {% for a in rows %}
     <tr><td>{{ a.owner }}</td><td>{{ a.subscription.plan.name_en }}</td><td>{{ a.step }}</td><td>{{ a.due_at|date:"Y-m-d H:i" }}</td>
-      <td>{{ a.get_state_display }}</td><td>{{ a.sent_at|date:"Y-m-d H:i"|default:"-" }}</td><td>{{ a.note }}</td></tr>
-    {% empty %}<tr><td colspan="7">{% translate "The queue is empty." %}</td></tr>{% endfor %}
+      <td>{{ a.get_state_display }}</td><td>{{ a.sent_at|date:"Y-m-d H:i"|default:"-" }}</td><td>{{ a.charge_result|default:"-" }}</td><td>{{ a.charge_order.reference|default:"" }} {{ a.charge_note }}</td><td>{{ a.note }}</td></tr>
+    {% empty %}<tr><td colspan="9">{% translate "The queue is empty." %}</td></tr>{% endfor %}
   </table>
 </div>
 {% endblock %}
