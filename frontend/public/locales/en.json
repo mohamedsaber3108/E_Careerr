@@ -1,4 +1,7 @@
 {
+  "maturity": {
+    "beta": "Beta"
+  },
   "nav": {
     "jobs": "Jobs",
     "companies": "Companies",
