@@ -25,6 +25,9 @@ from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIPIIBloc
 from .providers import PROVIDERS, ResolvedRoute
 from .resolve import enabled, invalidate, resolve
 from .sanitize import scrub
+import logging
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "generate", "embed", "test_connection", "task_for", "invalidate", "enabled", "resolve",
@@ -74,7 +77,7 @@ def _alert(route: ResolvedRoute, err: Exception) -> None:
             entity_ref=f"route:{route.route_id or 'env'}",
         )
     except Exception:
-        pass
+        logger.warning("__init__._alert: suppressed error", exc_info=True)
 
 
 def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:

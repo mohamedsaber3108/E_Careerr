@@ -134,7 +134,7 @@ class JobSearchView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.get: suppressed error", exc_info=True)
         
         # Execute search
         try:
@@ -345,7 +345,7 @@ class JobAutocompleteView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.get: suppressed error", exc_info=True)
         
         try:
             suggestions = search_service.autocomplete_jobs(

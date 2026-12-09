@@ -14,6 +14,9 @@ import contextlib
 import contextvars
 from dataclasses import dataclass
 from decimal import Decimal
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -58,7 +61,7 @@ def _charge(user_id, feature: str) -> None:
 
         ai_credits.charge(user_id, CHARGE_ACTION.get(feature, feature))
     except Exception:
-        pass
+        logger.warning("agent_usage._charge: suppressed error", exc_info=True)
 
 
 def record_run(agent, result, *, task: str, feature: str, user_id: int | None = None,

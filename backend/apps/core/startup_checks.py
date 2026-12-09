@@ -118,6 +118,20 @@ def assert_no_mock_providers_in_production_env() -> None:
         )
 
 
+# Settings modules meant for a developer machine only (DEBUG is True in each).
+DEV_ONLY_SETTINGS_MODULES = ("config.settings.development", "config.settings.e2e")
+
+
+def assert_dev_settings_not_in_production() -> None:
+    """SEC-20: refuse to start when a dev-only settings module is loaded while DEBUG is off."""
+    module = str(getattr(settings, "SETTINGS_MODULE", "") or "")
+    if not settings.DEBUG and module in DEV_ONLY_SETTINGS_MODULES:
+        raise ImproperlyConfigured(
+            f"The development settings module {module} is loaded while DEBUG is off. "
+            "Set DJANGO_SETTINGS_MODULE=config.settings.production on the server."
+        )
+
+
 def assert_no_mock_providers_in_production() -> None:
     if settings.DEBUG:
         return

@@ -184,7 +184,7 @@ class LoginView(APIView):
                 user=user, session_key=request.session.session_key,
             )
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
 
         # First sign-in of this account (must run before the sign-in event below is stored)
         try:
@@ -192,7 +192,7 @@ class LoginView(APIView):
 
             product_events.first_login(user, request)
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
 
         # Emit USER_LOGGED_IN event
         try:
@@ -206,7 +206,7 @@ class LoginView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
         from apps.accounts import mfa as _mfa
 
         if _mfa.mfa_required_setting() and _mfa.is_staff_user(user) and _mfa.has_confirmed_device(user):
@@ -265,7 +265,7 @@ class LogoutView(APIView):
                     request=request,
                 )
             except Exception:
-                pass
+                logger.warning("views.post: suppressed error", exc_info=True)
         except TokenError as e:
             return Response(
                 {"success": False, "data": None, "message": str(e), "errors": None},
@@ -479,7 +479,7 @@ class MeView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.patch: suppressed error", exc_info=True)
         serializer.save()
         return Response(
             {"success": True, "data": serializer.data, "message": "Profile updated.", "errors": None}
@@ -809,5 +809,5 @@ class ExtensionProfileView(APIView):
             if linkedin:
                 profile_data['linkedin_url'] = str(linkedin)
         except Exception:
-            pass
+            logger.warning("views.get: suppressed error", exc_info=True)
         return Response({'success': True, 'data': profile_data, 'message': '', 'errors': None})

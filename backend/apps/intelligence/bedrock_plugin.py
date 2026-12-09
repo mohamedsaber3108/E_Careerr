@@ -16,6 +16,9 @@ from typing import Any
 from django.conf import settings
 
 from .llm_plugin import LLMPlugin, LLMRequest, LLMResponse
+import logging
+
+logger = logging.getLogger(__name__)
 
 logger = structlog.get_logger()
 
@@ -130,7 +133,7 @@ class BedrockLLMPlugin(LLMPlugin):
                 from django.contrib.auth import get_user_model
                 user = get_user_model().objects.get(pk=request.user_id)
             except Exception:
-                pass
+                logger.warning("bedrock_plugin._track_usage: suppressed error", exc_info=True)
 
         emit(
             event_type=AI_MODEL_CALLED,

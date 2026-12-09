@@ -12,6 +12,9 @@ from django.core.cache import cache
 
 from .llm_plugin import LLMRequest, LLMResponse
 from .circuit_breaker import ai_circuit_breaker
+import logging
+
+logger = logging.getLogger(__name__)
 
 logger = structlog.get_logger()
 
@@ -117,7 +120,7 @@ class AIService:
             current = cache.get(key, 0)
             cache.set(key, current + tokens, timeout=86400)
         except Exception:
-            pass
+            logger.warning("service._track_user_tokens: suppressed error", exc_info=True)
 
 
 _ai_service: AIService | None = None
