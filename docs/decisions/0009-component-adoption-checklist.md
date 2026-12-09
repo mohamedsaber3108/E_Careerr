@@ -1,6 +1,6 @@
 # 0009. Component adoption checklist
 
-Date: 2026-12-09. Status: decided. Checklist row: SHC-16.
+Date: 2026-12-09. Status: decided by the Lead under owner order 017 (matrix row SHC-16, "adopt as a doc"); owner sign-off on the checklist itself is pending. Checklist row: SHC-16.
 
 ## Question
 
