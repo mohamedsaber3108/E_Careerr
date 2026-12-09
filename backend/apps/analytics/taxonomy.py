@@ -15,12 +15,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.legal.consent_purposes import ANALYTICS, FUNCTIONAL  # catalogue ids, values unchanged
+
 MAX_BATCH = 20
 MAX_STR_LEN = 100
 MAX_PROPS = 10
-
-ANALYTICS = "analytics"
-FUNCTIONAL = "functional"
 
 # Defence in depth: never accepted even if someone adds them to a spec later.
 FORBIDDEN_KEYS = frozenset({
