@@ -172,6 +172,19 @@ def _toggle_gateway(request, reason):
     return True
 
 
+def _toggle_no_pii(request, reason):
+    """SEC-24: the 'no PII to the model' mode. Same guards as every write here: ai.config, step-up, reason, audit."""
+    enabled = request.POST.get("no_pii_mode") == "1"
+    with transaction.atomic():
+        cfg = AIGatewayConfig.get()
+        before = cfg.no_pii_mode
+        cfg.no_pii_mode, cfg.updated_by = enabled, request.user
+        cfg.save()
+        _audit(request, "ai.no_pii_mode", "ai-gateway", reason, {"no_pii_mode": before}, {"no_pii_mode": enabled})
+    messages.success(request, _("No-PII mode is now on.") if enabled else _("No-PII mode is now off."))
+    return True
+
+
 def _test_result_for_form(request, provider, model, key, base_url):
     result = gateway.test_connection(provider=provider, model_id=model, api_key=key, base_url=base_url)
     result["error"] = _clean(result.get("error", ""), key)
@@ -420,7 +433,7 @@ def _save_redaction(request, reason):
 
 WRITE_ACTIONS = {
     "save_redaction": _save_redaction,
-    "toggle_gateway": _toggle_gateway, "delete_credential": _delete_credential, "save_route": _save_route,
+    "toggle_gateway": _toggle_gateway, "toggle_no_pii": _toggle_no_pii, "delete_credential": _delete_credential, "save_route": _save_route,
     "delete_route": _delete_route, "save_budget": _save_budget, "delete_budget": _delete_budget,
 }
 
@@ -432,7 +445,8 @@ def _config_context(request, ctx):
         "source": active_source(), "credentials": credential_rows(), "routes": route_rows(),
         "budgets": [_budget_row(b) for b in AIBudget.objects.all()],
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
-        "redaction": redaction_rows(), "gateway_on": AIGatewayConfig.get().enabled, "stepup_needed": mfa.mfa_required_setting(),
+        "redaction": redaction_rows(), "gateway_on": AIGatewayConfig.get().enabled,
+        "no_pii_on": AIGatewayConfig.get().no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
         "feature_keys": sorted({k for feats in PRODUCT_AREAS.values() for k in feats}),
     }
     return {**base, **ctx}

@@ -176,6 +176,9 @@ class AIGatewayConfig(models.Model):
     """Single row. `enabled` is OFF by default."""
 
     enabled = models.BooleanField(default=False)
+    # SEC-24: when on, every prompt is PII-redacted before it leaves the server and a call that still holds an
+    # email or phone after redaction is refused. OFF by default.
+    no_pii_mode = models.BooleanField(default=False)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
