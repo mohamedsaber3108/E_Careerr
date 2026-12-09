@@ -781,6 +781,10 @@
     "rasheed": "Rasheed, AI career coach",
     "rasheed3d": "Rasheed 3D career coach"
   },
+  "careerGraph": {
+    "loadFailed": "We could not load this. Check your connection and try again.",
+    "retry": "Try again"
+  },
   "intel": {
     "title": "Intelligence Dashboard",
     "back": "Back to admin",
