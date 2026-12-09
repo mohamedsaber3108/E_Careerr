@@ -8,9 +8,17 @@ model-field updates and the caller decides whether to save them.
 Text is passed through untouched, so Arabic (and any other Unicode) survives a
 round trip. Serialise with ``ensure_ascii=False`` to keep it readable.
 
-shortcut: validation checks the shapes this mapper reads (types, list sizes),
-not the full jsonresume.org JSON Schema; upgrade if strict conformance is needed.
+Validation errors are dicts ``{"path", "code", "message"}``: the code is stable,
+the message is translated (gettext) for the active language.
+
+shortcut: validation checks the shapes this mapper reads (types, sizes, url
+schemes, depth), not the full jsonresume.org JSON Schema; upgrade if strict
+conformance is needed.
 """
+from urllib.parse import urlparse
+
+from django.utils.translation import gettext as _
+
 SCHEMA_URL = "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json"
 
 # JSON Resume top-level sections that have no Resume field. They are reported, never stored.
@@ -20,20 +28,41 @@ LIST_SECTIONS = (
 ) + UNMAPPED_SECTIONS
 
 MAX_ITEMS = 200
+MAX_PROFILES = 20
+MAX_KEYWORDS = 50
 MAX_TEXT = 20000
+MAX_URL = 2048
+MAX_DEPTH = 6  # document > section list > item > keywords list is 4 levels
+MAX_BODY_BYTES = 512 * 1024
+URL_SCHEMES = ("http", "https")
 
 UPDATE_FIELDS = (
     "personal_info", "summary", "experience", "education", "skills",
     "projects", "certifications", "languages", "interests",
 )
 
+# section -> (string keys, url keys, string-list keys)
+ITEM_SHAPES = {
+    "work": (("name", "position", "startDate", "endDate", "summary"), ("url",), ()),
+    "education": (("institution", "area", "studyType", "startDate", "endDate", "score"), ("url",), ()),
+    "projects": (("name", "description"), ("url",), ("keywords",)),
+    "skills": (("name",), (), ()),
+    "languages": (("language",), (), ()),
+    "certificates": (("name",), ("url",), ()),
+    "interests": (("name",), (), ()),
+    "awards": ((), ("url",), ()),
+    "volunteer": ((), ("url",), ()),
+    "publications": ((), ("url",), ()),
+    "references": ((), (), ()),
+}
+
 
 class JsonResumeError(ValueError):
-    """Raised by from_json_resume; ``errors`` is a list of readable messages."""
+    """Raised by from_json_resume; ``errors`` is a list of {path, code, message} dicts."""
 
     def __init__(self, errors):
         self.errors = list(errors)
-        super().__init__("; ".join(self.errors))
+        super().__init__("; ".join(e["message"] for e in self.errors))
 
 
 def _s(value):
@@ -41,54 +70,65 @@ def _s(value):
 
 
 def _strs(items):
-    return [x for x in (i if isinstance(i, str) else "" for i in items or []) if x]
+    if not isinstance(items, list):
+        return []
+    return [i for i in items if isinstance(i, str) and i]
+
+
+def _dicts(items):
+    return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+
+
+def _g(obj, key):
+    """String value of obj[key], '' when missing or null."""
+    return obj.get(key) or ""
 
 
 def to_json_resume(resume):
-    """Build a JSON Resume dict from a Resume instance. Read-only."""
-    info = resume.personal_info or {}
-    basics = {"name": _s(info.get("full_name")), "summary": resume.summary or ""}
+    """Build a JSON Resume dict from a Resume instance. Read-only; skips malformed stored entries."""
+    info = resume.personal_info if isinstance(resume.personal_info, dict) else {}
+    basics = {"name": _s(info.get("full_name")), "summary": _s(resume.summary)}
     for src, dst in (("email", "email"), ("phone", "phone"), ("website", "url")):
-        if info.get(src):
+        if _s(info.get(src)):
             basics[dst] = info[src]
-    if info.get("location"):
+    if _s(info.get("location")):
         basics["location"] = {"address": info["location"]}
     profiles = [
         {"network": net, "url": info[key]}
         for key, net in (("linkedin", "LinkedIn"), ("github", "GitHub"))
-        if info.get(key)
+        if _s(info.get(key))
     ]
     if profiles:
         basics["profiles"] = profiles
 
     work = []
-    for e in resume.experience or []:
+    for e in _dicts(resume.experience):
         item = {"name": _s(e.get("company")), "position": _s(e.get("title")),
                 "summary": _s(e.get("description"))}
-        if e.get("start_date"):
+        if _s(e.get("start_date")):
             item["startDate"] = e["start_date"]
-        if e.get("end_date") and not e.get("current"):
+        if _s(e.get("end_date")) and not e.get("current"):
             item["endDate"] = e["end_date"]
         work.append(item)
 
     education = []
-    for e in resume.education or []:
+    for e in _dicts(resume.education):
         item = {"institution": _s(e.get("school")), "studyType": _s(e.get("degree")),
                 "area": _s(e.get("field"))}
-        if e.get("start_date"):
+        if _s(e.get("start_date")):
             item["startDate"] = e["start_date"]
-        if e.get("end_date") and not e.get("current"):
+        if _s(e.get("end_date")) and not e.get("current"):
             item["endDate"] = e["end_date"]
-        if e.get("gpa"):
+        if _s(e.get("gpa")):
             item["score"] = e["gpa"]
         education.append(item)
 
     projects = []
-    for p in resume.projects or []:
+    for p in _dicts(resume.projects):
         item = {"name": _s(p.get("name")), "description": _s(p.get("description"))}
-        if p.get("url"):
+        if _s(p.get("url")):
             item["url"] = p["url"]
-        if p.get("technologies"):
+        if _strs(p.get("technologies")):
             item["keywords"] = _strs(p["technologies"])
         projects.append(item)
 
@@ -110,58 +150,115 @@ def to_json_resume(resume):
     }
 
 
+def _too_deep(data):
+    """True when the document nests deeper than MAX_DEPTH. Iterative, so it cannot recurse."""
+    stack = [(data, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, dict):
+            children = node.values()
+        elif isinstance(node, list):
+            children = node
+        else:
+            continue
+        if depth > MAX_DEPTH:
+            return True
+        stack.extend((c, depth + 1) for c in children if isinstance(c, (dict, list)))
+    return False
+
+
 def validate_json_resume(data):
-    """Return a list of error strings (empty when the shapes are acceptable)."""
-    if not isinstance(data, dict):
-        return ["Document must be a JSON object."]
+    """Return a list of {path, code, message} dicts (empty when the shapes are acceptable)."""
     errors = []
 
-    def check_obj(path, obj):
-        for k, v in obj.items():
-            if isinstance(v, str) and len(v) > MAX_TEXT:
-                errors.append(f"{path}.{k} is too long.")
+    def err(path, code, message):
+        errors.append({"path": path, "code": code, "message": message % {"path": path}})
+
+    def check_str(path, value, limit=MAX_TEXT):
+        if value is None:
+            return
+        if not isinstance(value, str):
+            err(path, "not_string", _("%(path)s must be a string."))
+        elif len(value) > limit:
+            err(path, "too_long", _("%(path)s is too long."))
+
+    def check_url(path, value):
+        if value is None or value == "":
+            return
+        check_str(path, value, MAX_URL)
+        if isinstance(value, str) and len(value) <= MAX_URL:
+            parsed = urlparse(value)
+            if (parsed.scheme.lower() not in URL_SCHEMES or not parsed.netloc
+                    or any(c.isspace() or ord(c) < 32 for c in value)):
+                err(path, "bad_url", _("%(path)s must be a valid http or https URL."))
+
+    def check_list(path, value, limit):
+        """True when value is a usable list of at most `limit` items."""
+        if value is None:
+            return False
+        if not isinstance(value, list):
+            err(path, "not_list", _("%(path)s must be a list."))
+            return False
+        if len(value) > limit:
+            err(path, "too_many_items", _("%(path)s has too many items."))
+            return False
+        return True
+
+    def check_obj(path, value):
+        if value is None:
+            return False
+        if not isinstance(value, dict):
+            err(path, "not_object", _("%(path)s must be an object."))
+            return False
+        return True
+
+    if not isinstance(data, dict):
+        err("document", "not_object", _("Document must be a JSON object."))
+        return errors
+    if _too_deep(data):
+        err("document", "too_deep", _("Document is nested too deeply."))
+        return errors
 
     basics = data.get("basics")
-    if basics is not None:
-        if not isinstance(basics, dict):
-            errors.append("basics must be an object.")
-        else:
-            check_obj("basics", basics)
-            for k in ("name", "email", "phone", "url", "summary", "label"):
-                if k in basics and not isinstance(basics[k], str):
-                    errors.append(f"basics.{k} must be a string.")
-            loc = basics.get("location")
-            if loc is not None and not isinstance(loc, dict):
-                errors.append("basics.location must be an object.")
-            profiles = basics.get("profiles", [])
-            if not isinstance(profiles, list) or not all(isinstance(p, dict) for p in profiles):
-                errors.append("basics.profiles must be a list of objects.")
+    if check_obj("basics", basics):
+        for k in ("name", "email", "phone", "summary", "label"):
+            check_str(f"basics.{k}", basics.get(k))
+        check_url("basics.url", basics.get("url"))
+        loc = basics.get("location")
+        if check_obj("basics.location", loc):
+            check_str("basics.location.address", loc.get("address"))
+        profiles = basics.get("profiles")
+        if check_list("basics.profiles", profiles, MAX_PROFILES):
+            for n, p in enumerate(profiles):
+                path = f"basics.profiles[{n}]"
+                if not isinstance(p, dict):
+                    err(path, "not_object", _("%(path)s must be an object."))
+                    continue
+                check_str(f"{path}.network", p.get("network"))
+                check_url(f"{path}.url", p.get("url"))
+
     for name in LIST_SECTIONS:
         items = data.get(name)
-        if items is None:
+        if not check_list(name, items, MAX_ITEMS):
             continue
-        if not isinstance(items, list):
-            errors.append(f"{name} must be a list.")
-        elif len(items) > MAX_ITEMS:
-            errors.append(f"{name} has more than {MAX_ITEMS} items.")
-        elif not all(isinstance(i, dict) for i in items):
-            errors.append(f"{name} must contain only objects.")
-        else:
-            for n, item in enumerate(items):
-                check_obj(f"{name}[{n}]", item)
-    for name, keys in (
-        ("work", ("name", "position", "startDate", "endDate", "summary")),
-        ("education", ("institution", "area", "studyType", "startDate", "endDate", "score")),
-        ("projects", ("name", "description", "url")),
-        ("skills", ("name",)), ("languages", ("language",)),
-        ("certificates", ("name",)), ("interests", ("name",)),
-    ):
-        items = data.get(name)
-        if isinstance(items, list) and all(isinstance(i, dict) for i in items):
-            for n, item in enumerate(items):
-                for k in keys:
-                    if k in item and not isinstance(item[k], str):
-                        errors.append(f"{name}[{n}].{k} must be a string.")
+        str_keys, url_keys, list_keys = ITEM_SHAPES[name]
+        for n, item in enumerate(items):
+            path = f"{name}[{n}]"
+            if not isinstance(item, dict):
+                err(path, "not_object", _("%(path)s must be an object."))
+                continue
+            for k in str_keys:
+                check_str(f"{path}.{k}", item.get(k))
+            for k in url_keys:
+                check_url(f"{path}.{k}", item.get(k))
+            for k in list_keys:
+                kw = item.get(k)
+                if check_list(f"{path}.{k}", kw, MAX_KEYWORDS):
+                    for j, v in enumerate(kw):
+                        if not isinstance(v, str):
+                            err(f"{path}.{k}[{j}]", "not_string", _("%(path)s must be a string."))
+                        else:
+                            check_str(f"{path}.{k}[{j}]", v)
     return errors
 
 
@@ -181,42 +278,41 @@ def from_json_resume(data):
     out = {}
     basics = data.get("basics")
     if isinstance(basics, dict):
-        info = {"full_name": basics.get("name", ""), "email": basics.get("email", ""),
-                "phone": basics.get("phone", ""),
-                "location": (basics.get("location") or {}).get("address", "")}
+        info = {"full_name": _g(basics, "name"), "email": _g(basics, "email"),
+                "phone": _g(basics, "phone"),
+                "location": _g(basics.get("location") or {}, "address")}
         if basics.get("url"):
             info["website"] = basics["url"]
-        for p in basics.get("profiles", []):
-            net = str(p.get("network", "")).lower()
+        for p in basics.get("profiles") or []:
+            net = _g(p, "network").lower()
             if net in ("linkedin", "github") and p.get("url"):
                 info[net] = p["url"]
         out["personal_info"] = info
         if "summary" in basics:
-            out["summary"] = basics["summary"]
-    if "work" in data:
+            out["summary"] = _g(basics, "summary")
+    if data.get("work") is not None:
         out["experience"] = [
-            {"id": f"jr-work-{n}", "company": w.get("name", ""), "title": w.get("position", ""),
-             "start_date": w.get("startDate", ""), "end_date": w.get("endDate", ""),
+            {"id": f"jr-work-{n}", "company": _g(w, "name"), "title": _g(w, "position"),
+             "start_date": _g(w, "startDate"), "end_date": _g(w, "endDate"),
              "current": bool(w.get("startDate")) and not w.get("endDate"),
-             "description": w.get("summary", "")}
-            for n, w in enumerate(data["work"] or [])
+             "description": _g(w, "summary")}
+            for n, w in enumerate(data["work"])
         ]
-    if "education" in data:
+    if data.get("education") is not None:
         rows = []
-        for n, e in enumerate(data["education"] or []):
-            row = {"id": f"jr-edu-{n}", "school": e.get("institution", ""),
-                   "degree": e.get("studyType", ""), "field": e.get("area", ""),
-                   "start_date": e.get("startDate", ""), "end_date": e.get("endDate", ""),
+        for n, e in enumerate(data["education"]):
+            row = {"id": f"jr-edu-{n}", "school": _g(e, "institution"),
+                   "degree": _g(e, "studyType"), "field": _g(e, "area"),
+                   "start_date": _g(e, "startDate"), "end_date": _g(e, "endDate"),
                    "current": bool(e.get("startDate")) and not e.get("endDate")}
             if e.get("score"):
                 row["gpa"] = e["score"]
             rows.append(row)
         out["education"] = rows
-    if "projects" in data:
+    if data.get("projects") is not None:
         rows = []
-        for n, p in enumerate(data["projects"] or []):
-            row = {"id": f"jr-proj-{n}", "name": p.get("name", ""),
-                   "description": p.get("description", "")}
+        for n, p in enumerate(data["projects"]):
+            row = {"id": f"jr-proj-{n}", "name": _g(p, "name"), "description": _g(p, "description")}
             if p.get("url"):
                 row["url"] = p["url"]
             kw = _strs(p.get("keywords"))
@@ -226,8 +322,8 @@ def from_json_resume(data):
         out["projects"] = rows
     for section, field, key in (("skills", "skills", "name"), ("certificates", "certifications", "name"),
                                 ("languages", "languages", "language"), ("interests", "interests", "name")):
-        if section in data:
-            out[field] = [v for v in (i.get(key, "") for i in data[section] or []) if v]
+        if data.get(section) is not None:
+            out[field] = [v for v in (_g(i, key) for i in data[section]) if v]
     return out
 
 

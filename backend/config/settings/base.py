@@ -205,6 +205,8 @@ REST_FRAMEWORK = {
         "legal_public": "120/minute",
         # Client product-event batches (analytics/events/). Each event in a batch counts as one hit.
         "analytics_events": "60/minute",
+        # JSON Resume import preview (resume/json_resume): parses and diffs a user-supplied document. [SHC-07]
+        "json_resume_preview": "20/minute",
     },
     # How many reverse proxies sit in front of Django (nginx = 1). DRF then takes the client address from the
     # right-hand end of X-Forwarded-For, which the proxy wrote. With this unset, a caller could send any

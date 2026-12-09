@@ -21942,3 +21942,39 @@ msgstr "تم حفظ الدعوة لكن تعذر إرسال البريد. راج
 #, python-format
 #~ msgid "View selected %(model)s"
 #~ msgstr "عرض %(model)s المحدّد"
+
+#, python-format
+msgid "%(path)s must be a string."
+msgstr "يجب أن يكون %(path)s نصاً."
+
+#, python-format
+msgid "%(path)s is too long."
+msgstr "%(path)s أطول من الحد المسموح."
+
+#, python-format
+msgid "%(path)s must be a valid http or https URL."
+msgstr "يجب أن يكون %(path)s رابطاً صحيحاً يبدأ بـ http أو https."
+
+#, python-format
+msgid "%(path)s must be a list."
+msgstr "يجب أن يكون %(path)s قائمة."
+
+#, python-format
+msgid "%(path)s has too many items."
+msgstr "%(path)s يحتوي على عناصر أكثر من الحد المسموح."
+
+#, python-format
+msgid "%(path)s must be an object."
+msgstr "يجب أن يكون %(path)s كائناً."
+
+msgid "Document must be a JSON object."
+msgstr "يجب أن يكون المستند كائن JSON."
+
+msgid "Document is nested too deeply."
+msgstr "المستند متداخل بعمق أكبر من المسموح."
+
+msgid "Request body is too large."
+msgstr "حجم الطلب أكبر من المسموح."
+
+msgid "Request body is not valid JSON."
+msgstr "محتوى الطلب ليس JSON صالحاً."

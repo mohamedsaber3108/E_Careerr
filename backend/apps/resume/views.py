@@ -8,7 +8,9 @@ import json
 import logging
 from django.utils import timezone
 from rest_framework import status, serializers as drf_serializers
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.throttling import SimpleRateThrottle
+from django.utils.translation import gettext as _
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from apps.core.flags import FeatureEnabled
 from apps.accounts.permissions import IsJobSeekerOrAdmin
@@ -335,23 +337,57 @@ def export_json_resume(request, resume_id):
     return response
 
 
+class JsonResumePreviewThrottle(SimpleRateThrottle):
+    """Own per-user budget for import previews; rate in DEFAULT_THROTTLE_RATES["json_resume_preview"]."""
+    scope = "json_resume_preview"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {'scope': self.scope, 'ident': request.user.pk or self.get_ident(request)}
+
+
+def _json_resume_error(code, message, http_status=status.HTTP_400_BAD_REQUEST):
+    return _json_resume_errors([{'path': 'document', 'code': code, 'message': message}], http_status)
+
+
+def _json_resume_errors(errors, http_status=status.HTTP_400_BAD_REQUEST):
+    # Already in the API envelope (success/data/message/errors), so the renderer passes it through unchanged.
+    return Response({'success': False, 'data': None, 'message': errors[0]['message'], 'errors': errors},
+                    status=http_status)
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
+@throttle_classes([JsonResumePreviewThrottle])
 def preview_json_resume_import(request, resume_id):
     """Validate a JSON Resume document and return what an import would change. Writes nothing."""
+    # Size first: refuse before the body is read or parsed (we parse it ourselves, below).
+    try:
+        declared = int(request.META.get('CONTENT_LENGTH') or 0)
+    except ValueError:
+        declared = 0
+    if declared > json_resume.MAX_BODY_BYTES:
+        return _json_resume_error('payload_too_large', _("Request body is too large."),
+                                  status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
     try:
         resume = Resume.objects.get(uuid=resume_id, user=request.user)
     except Resume.DoesNotExist:
         return Response({'success': False, 'error': 'Resume not found'}, status=status.HTTP_404_NOT_FOUND)
+    if len(request.body) > json_resume.MAX_BODY_BYTES:  # chunked uploads carry no Content-Length
+        return _json_resume_error('payload_too_large', _("Request body is too large."),
+                                  status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
     try:
-        updates = json_resume.from_json_resume(request.data)
+        doc = json.loads(request.body)
+    except (ValueError, RecursionError):
+        return _json_resume_error('invalid_json', _("Request body is not valid JSON."))
+    try:
+        updates = json_resume.from_json_resume(doc)
     except json_resume.JsonResumeError as e:
-        return Response({'success': False, 'errors': e.errors}, status=status.HTTP_400_BAD_REQUEST)
+        return _json_resume_errors(e.errors)
     return Response({
         'success': True,
         'data': {
             'diff': json_resume.diff_updates(resume, updates),
-            'unmapped_sections': json_resume.unmapped_sections(request.data),
+            'unmapped_sections': json_resume.unmapped_sections(doc),
         },
     })
 
