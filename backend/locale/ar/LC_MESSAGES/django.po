@@ -10319,6 +10319,42 @@ msgstr "اكتشاف مواهب"
 msgid "Talent Pool visibility"
 msgstr "ظهور مجموعة المواهب"
 
+#: apps/legal/consent_purposes.py
+msgid "AI-assisted processing"
+msgstr "المعالجة بمساعدة الذكاء الاصطناعي"
+
+#: apps/legal/consent_purposes.py
+msgid "Legitimate interest: session, security and login state. Cannot be declined."
+msgstr "المصلحة المشروعة: الجلسة والأمان وحالة تسجيل الدخول. لا يمكن رفضها."
+
+#: apps/legal/consent_purposes.py
+msgid "Consent: remembers preferences such as language and theme."
+msgstr "الموافقة: تذكّر التفضيلات مثل اللغة والمظهر."
+
+#: apps/legal/consent_purposes.py
+msgid "Consent: product analytics events and the checkout funnel."
+msgstr "الموافقة: أحداث تحليلات المنتج ومسار الدفع."
+
+#: apps/legal/consent_purposes.py
+msgid "Consent: marketing cookies. Not currently in active use."
+msgstr "الموافقة: ملفات تعريف الارتباط التسويقية. غير مستخدمة حالياً."
+
+#: apps/legal/consent_purposes.py
+msgid "Consent: promotional email, withdrawable at any time."
+msgstr "الموافقة: البريد الترويجي، ويمكن سحبها في أي وقت."
+
+#: apps/legal/consent_purposes.py
+msgid "Consent: promotional text messages, withdrawable at any time."
+msgstr "الموافقة: الرسائل النصية الترويجية، ويمكن سحبها في أي وقت."
+
+#: apps/legal/consent_purposes.py
+msgid "Consent: lets verified employers discover your profile."
+msgstr "الموافقة: تتيح لأصحاب العمل الموثّقين العثور على ملفك الشخصي."
+
+#: apps/legal/consent_purposes.py
+msgid "Consent: AI features process your profile and CV data."
+msgstr "الموافقة: تعالج ميزات الذكاء الاصطناعي بيانات ملفك الشخصي وسيرتك الذاتية."
+
 #: apps/core/admin_catalogue_ids.py:2124
 msgid "Talent Score"
 msgstr "درجة الموهبة"

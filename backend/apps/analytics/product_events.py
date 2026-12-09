@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 from apps.events import types as T
+from apps.legal.consent_purposes import ANALYTICS
 from apps.events.emitter import emit
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ def allowed(user) -> bool:
         return True
     if latest is None:
         return not getattr(settings, "ANALYTICS_SERVER_EVENTS_REQUIRE_CONSENT", False)
-    return (latest.categories or {}).get("analytics") is True
+    return (latest.categories or {}).get(ANALYTICS) is True
 
 
 def _emit(event_type, category, user, target_type="", target_id="", data=None, request=None):
