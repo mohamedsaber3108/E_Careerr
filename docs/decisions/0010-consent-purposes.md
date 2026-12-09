@@ -1,4 +1,4 @@
-# 0009 Consent purpose catalogue
+# 0010 Consent purpose catalogue
 
 Status: accepted (SHC-15)
 
