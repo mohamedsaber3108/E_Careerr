@@ -355,10 +355,16 @@ def _erase_event_targets(user) -> int:
     """Event rows written by anyone whose target is this user (for example first_login, profile_completed):
     the target id is the user's primary key, so it is blanked. The event_log category above only covers
     rows where the user is the actor."""
+    from apps.career.models import CareerProfile
     from apps.events.models import EventLog
 
-    return (EventLog.objects.filter(target_type__iexact="user", target_id=str(user.pk))
-            .update(target_id=""))
+    ids = {str(user.pk)}
+    if getattr(user, "uuid", None):
+        ids.add(str(user.uuid))
+    # profile events (profiles/views.py) point at the user's career profile uuid with target_type "user"
+    ids.update(str(u) for u in CareerProfile.objects.filter(user=user).values_list("uuid", flat=True))
+    return (EventLog.objects.filter(target_type__iexact="user", target_id__in=ids)
+            .update(target_id="", data={}))
 
 
 def _erase_email_center(email: str) -> dict[str, int]:

@@ -60,7 +60,14 @@ def test_erasure_blanks_events_that_target_the_user_even_when_written_by_someone
                             target_type="User", target_id=str(user.pk))
     EventLog.objects.create(event_type="first_login", category="user", target_type="user", target_id=str(other.pk))
     EventLog.objects.create(event_type="job_saved", category="job", target_type="job", target_id=str(user.pk))
-    assert _erase_event_targets(user) == 2
+    from apps.career.models import CareerProfile
+
+    profile = CareerProfile.objects.create(user=user)
+    EventLog.objects.create(event_type="user.profile_updated", category="user", target_type="user",
+                            target_id=str(profile.uuid), data={"email": "schema@example.test"})
+    assert _erase_event_targets(user) == 3
+    assert not EventLog.objects.filter(target_id=str(profile.uuid)).exists()
+    assert not EventLog.objects.filter(data__email="schema@example.test").exists()
     assert not EventLog.objects.filter(target_type__iexact="user", target_id=str(user.pk)).exists()
     assert EventLog.objects.filter(target_type="user", target_id=str(other.pk)).count() == 1
     assert EventLog.objects.filter(target_type="job", target_id=str(user.pk)).count() == 1  # a job id, not the user
