@@ -159,6 +159,16 @@ Replace the host. Each must pass before you call it done.
 | Payments | checkout button | refused or hidden. Sandbox payment cannot be tested: no gateway credentials yet. |
 | Celery | `journalctl -u celery-usam -n 20 --no-pager` | no errors |
 
+## 5b. Search pages: sitemap, robots, job and company head (gap audit G2, G3)
+
+The Django code (`apps/core/seo.py`, `apps/core/seo_head.py`) is live after the normal deploy, but nginx still serves the static `sitemap.xml` and `robots.txt` and the plain `index.html` until this snippet is installed. Setting: `FRONTEND_DIST_INDEX` (default `/var/www/usam/frontend/dist/index.html`, the built SPA index).
+
+1. Copy the snippet: `sudo cp deploy/nginx/usam-seo.conf /etc/nginx/snippets/usam-seo.conf`
+2. Back up the site file: `sudo cp /etc/nginx/sites-enabled/<site> /home/ubuntu/backups/<site>.pre-seo`
+3. In the HTTPS `server` block, above `location / {`, add the line `include /etc/nginx/snippets/usam-seo.conf;`
+4. `sudo nginx -t`. Reload only if it says "syntax is ok": `sudo systemctl reload nginx`. If it fails, put the backup file back and do not reload.
+5. Check: `curl -s https://jobs.usamif.com/sitemap.xml` lists `/jobs/<slug>` and `/companies/<slug>` URLs. `curl -s https://jobs.usamif.com/jobs/<a real slug>` shows that job's title, `og:title` and, for an open job, `application/ld+json`. `curl -s -o /dev/null -w "%{http_code}" https://jobs.usamif.com/jobs/no-such-job` prints 404 and the body is still the SPA. Open `/jobs` and a job in a browser: the site loads as before.
+
 ## 6. Rollback
 
 Use this if a smoke check fails and you cannot fix it fast.

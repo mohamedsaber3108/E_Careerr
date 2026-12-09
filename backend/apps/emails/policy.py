@@ -64,6 +64,12 @@ def blocked_reason(user, to_email: str, template_type) -> str | None:
     kind = template_type or ""
     if kind in MANDATORY_TYPES:
         return None
+    if kind in OPTIONAL_TYPES and to_email:
+        # Unsubscribed, bounced or complained addresses (outreach suppression list) get no optional mail at all.
+        from apps.outreach.models import OutreachSuppression
+
+        if OutreachSuppression.objects.filter(email__iexact=to_email).exists():
+            return "suppressed"
     if user is not None and getattr(user, "pk", None):
         from apps.notifications.models import NotificationPreference
 

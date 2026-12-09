@@ -277,61 +277,50 @@ def _safe_link(url: str) -> str:
 
 
 def _build_notification_html(notification: UserNotification) -> str:
-    """Build HTML email content for a single notification. Every user-supplied value is escaped."""
+    """Build HTML email content for a single notification (brand header, EN or AR). Every user value is escaped."""
+    from apps.core import email_brand as brand
     from apps.emails.service import site_links
 
+    lang = brand.user_lang(getattr(notification, "user", None))
     link = _safe_link(notification.related_url)
-    button = (
-        f'<a href="{escape(link, quote=True)}" style="display: inline-block; padding: 10px 20px; '
-        f'background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; '
-        f'margin-top: 15px;">View Details</a>' if link else ''
+    button = brand.button(link, brand.TEXT[lang]["view"]) if link else ""
+    manage = "إدارة التفضيلات" if lang == "ar" else "Manage preferences"
+    why = ("وصلتك هذه الرسالة لأنك فعّلت الإشعارات الفورية." if lang == "ar"
+           else "You received this because you have instant notifications enabled.")
+    body = (
+        f'<h2 style="color:{brand.TEAL};margin:0 0 12px;">{escape(notification.title)}</h2>'
+        f'<p style="color:#444;font-size:16px;line-height:1.5;">{escape(notification.message)}</p>{button}'
     )
-    return f"""
-    <html>
-    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <h2 style="color: #2c3e50;">{escape(notification.title)}</h2>
-        <p style="color: #555; font-size: 16px; line-height: 1.5;">{escape(notification.message)}</p>
-        {button}
-        <hr style="margin-top: 30px; border: none; border-top: 1px solid #eee;">
-        <p style="color: #999; font-size: 12px;">
-            You received this because you have instant notifications enabled.
-            <a href="{escape(site_links()['unsubscribe_url'], quote=True)}">Manage preferences</a>
-        </p>
-    </body>
-    </html>
-    """
+    footer = (f'{escape(why)} <a href="{escape(site_links()["unsubscribe_url"], quote=True)}" '
+              f'style="color:{brand.TEAL};">{escape(manage)}</a>')
+    return brand.wrap(body, lang, footer, title=notification.title)
 
 
 def _build_digest_html(user, notifications) -> str:
-    """Build HTML email content for a digest of notifications. Every user-supplied value is escaped."""
+    """Build HTML email content for a digest of notifications (brand header, EN or AR). Every user value is escaped."""
+    from apps.core import email_brand as brand
     from apps.emails.service import site_links
 
+    lang = brand.user_lang(user)
     items_html = ""
     for n in notifications[:20]:  # Cap at 20 items
-        items_html += f"""
-        <tr>
-            <td style="padding: 10px; border-bottom: 1px solid #eee;">
-                <strong>{escape(n.title)}</strong><br>
-                <span style="color: #666; font-size: 14px;">{escape(n.message[:100])}</span>
-            </td>
-        </tr>
-        """
-
-    return f"""
-    <html>
-    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <h2 style="color: #2c3e50;">Your Notification Digest</h2>
-        <p style="color: #555;">You have {notifications.count()} new notifications:</p>
-        <table style="width: 100%; border-collapse: collapse;">
-            {items_html}
-        </table>
-        <hr style="margin-top: 30px; border: none; border-top: 1px solid #eee;">
-        <p style="color: #999; font-size: 12px;">
-            <a href="{escape(site_links()['unsubscribe_url'], quote=True)}">Manage notification preferences</a>
-        </p>
-    </body>
-    </html>
-    """
+        items_html += (
+            f'<tr><td style="padding:10px;border-bottom:1px solid #eee;">'
+            f'<strong style="color:{brand.TEAL};">{escape(n.title)}</strong><br>'
+            f'<span style="color:#666;font-size:14px;">{escape(n.message[:100])}</span></td></tr>'
+        )
+    count = notifications.count()
+    heading = "ملخص إشعاراتك" if lang == "ar" else "Your Notification Digest"
+    intro = f"لديك {count} إشعارات جديدة:" if lang == "ar" else f"You have {count} new notifications:"
+    manage = "إدارة تفضيلات الإشعارات" if lang == "ar" else "Manage notification preferences"
+    body = (
+        f'<h2 style="color:{brand.TEAL};margin:0 0 12px;">{escape(heading)}</h2>'
+        f'<p style="color:#444;">{escape(intro)}</p>'
+        f'<table style="width:100%;border-collapse:collapse;">{items_html}</table>'
+    )
+    footer = (f'<a href="{escape(site_links()["unsubscribe_url"], quote=True)}" '
+              f'style="color:{brand.TEAL};">{escape(manage)}</a>')
+    return brand.wrap(body, lang, footer, title=heading)
 
 
 def _build_digest_text(notifications) -> str:

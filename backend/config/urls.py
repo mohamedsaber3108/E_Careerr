@@ -2,14 +2,14 @@
 Root URL configuration for USAM Career Compass backend.
 """
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, re_path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from apps.core.permissions import StaffDocsAccess
 from apps.core.views import HealthCheckView, DetailedHealthCheckView
 from apps.core.readiness import ReadinessView
-from apps.core import seo
+from apps.core import seo, seo_head
 
 from django.views.generic import RedirectView
 from apps.core.admin_upgrade import upgrade_admin_site
@@ -91,6 +91,10 @@ urlpatterns = [
     # The old django.contrib.sitemaps route raised on reverse('home'), so it is replaced.
     path("robots.txt", seo.robots_txt, name="robots-txt"),
     path("sitemap.xml", seo.sitemap_xml, name="sitemap-xml"),
+    # Public job and company pages: the built SPA index.html with the page's own head (apps/core/seo_head.py).
+    # nginx sends exactly these two paths here (deploy/nginx/usam-seo.conf).
+    re_path(r"^jobs/(?P<slug>[^/]+)/?$", seo_head.job_page, name="seo-job-page"),
+    re_path(r"^companies/(?P<slug>[^/]+)/?$", seo_head.company_page, name="seo-company-page"),
 ]
 
 # JSON for /api/, a plain page elsewhere; neither shows a stack trace.

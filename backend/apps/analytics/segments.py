@@ -133,6 +133,20 @@ def _event_count(op, value, now):
     return Q(pk__in=ids)
 
 
+def _email_verified(op, value, now):
+    from allauth.account.models import EmailAddress
+
+    q = Q(pk__in=EmailAddress.objects.filter(verified=True).values("user_id"))
+    return q if value else ~q
+
+
+def _has_cv(op, value, now):
+    from apps.resume.models import Resume
+
+    q = Q(pk__in=Resume.objects.values("user_id"))
+    return q if value else ~q
+
+
 def _eq(field):
     return lambda op, value, now: Q(**{field: value})
 
@@ -156,6 +170,8 @@ FIELDS = {
     "abandoned_cv": ({"older"}, _days, _abandoned_cv, "Abandoned CV (days since last edit)"),
     "failed_renewal": ({"within"}, _days, _failed_renewal, "Failed payment (days)"),
     "event": ({"at_least"}, _event, _event_count, "Did event"),
+    "email_verified": ({"is"}, _bool, _email_verified, "Email address verified"),
+    "has_cv": ({"is"}, _bool, _has_cv, "Has a CV"),
 }
 
 

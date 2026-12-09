@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from apps.core import flags
 
+from .finance_labels import FINANCE_LABELS
 from .models import FinancialAuditLog, Invoice, InvoiceItem, Order, PricingSetting
 
 log = logging.getLogger(__name__)
@@ -187,9 +188,10 @@ _T = {
            "reference": "Invoice", "order": "Order", "date": "Date", "item": "Item", "amount": "Amount",
            "net": "Net", "vat": "VAT {rate}% (included)", "vat_none": "VAT not included", "discount": "Discount",
            "total": "Total paid", "not_set": "not set", "thanks": "Thank you. We received your payment."},
-    "ar": {"title": "فاتورة", "receipt": "إيصال", "seller": "البائع", "tax_id": "الرقم الضريبي", "buyer": "المشتري",
+    "ar": {"title": FINANCE_LABELS["invoice"][1], "receipt": FINANCE_LABELS["receipt"][1], "seller": "البائع",
+           "tax_id": "الرقم الضريبي", "buyer": "المشتري",
            "reference": "الفاتورة", "order": "الطلب", "date": "التاريخ", "item": "البند", "amount": "المبلغ",
-           "net": "الصافي", "vat": "ضريبة القيمة المضافة {rate}٪ (مشمولة)", "vat_none": "الضريبة غير مشمولة",
+           "net": "الصافي", "vat": FINANCE_LABELS["vat"][1] + " {rate}٪ (مشمولة)", "vat_none": "الضريبة غير مشمولة",
            "discount": "الخصم", "total": "الإجمالي المدفوع", "not_set": "غير محدد",
            "thanks": "شكراً لك. استلمنا دفعتك."},
 }
@@ -240,7 +242,13 @@ def _receipt_text(order: Order, invoice: Invoice) -> tuple[str, str, str]:
     doc = invoice_document(invoice)
     subject_en, text_en, html_en = render(doc, "en")
     _subject_ar, text_ar, html_ar = render(doc, "ar")
-    return subject_en, text_en + "\n\n" + text_ar, html_en + "<hr>" + html_ar
+    from apps.core import email_brand as brand
+
+    # Brand header (logo, teal and paper colours) around both language blocks. The shell is English-direction;
+    # each block keeps its own lang and dir.
+    html = brand.wrap(html_en + "<hr>" + html_ar, "en", footer_html="USAM Jobs / USAM للوظائف", title=subject_en,
+                      css=f"h2{{color:{brand.TEAL};}} th{{color:{brand.TEAL};}}")
+    return subject_en, text_en + "\n\n" + text_ar, html
 
 
 def send_receipt(order: Order) -> bool:

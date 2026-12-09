@@ -50,13 +50,18 @@ export default function Login() {
   //    being used as a navigation target.
   const from = ((location.state as any)?.from as string | undefined) ?? readNextParam(location.search) ?? undefined;
 
-  const [mode, setMode] = useState<AuthMode>("login");
+  // An invitation link (/login?invite=<token>&email=<address>) opens the sign-up form with the address filled in.
+  const query = new URLSearchParams(location.search);
+  const invite = query.get("invite") || undefined;
+  const inviteEmail = query.get("email") || "";
+
+  const [mode, setMode] = useState<AuthMode>(invite ? "register" : "login");
   // Staff accounts with an authenticator: the password step answers with a token,
   // then the user enters the 6-digit code (spec 01 task 2.1).
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [accountType, setAccountType] = useState<AccountType>("individual");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(invite ? inviteEmail : "");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -127,7 +132,7 @@ export default function Login() {
       const authedUser =
         mode === "login"
           ? await signIn(email, password)
-          : await signUp(email, password, firstName, lastName, accountType);
+          : await signUp(email, password, firstName, lastName, accountType, invite);
 
       if (mode === "register") {
         // Record Terms + Privacy acceptance (required) and the two

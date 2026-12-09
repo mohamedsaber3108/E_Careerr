@@ -49,6 +49,8 @@ COVERED_BY = {
     "promotion_redemptions": ["orders and invoices"], "coupon_redemptions": ["orders and invoices"], "coupon_assignments": ["orders and invoices"], "saved_payment_methods": ["orders and invoices"],
     # P10 categories (added to the registry when P10 merges), each mapped by its own wording.
     "daily_picks": ["daily job picks"], "campaign_deliveries": ["campaign and win-back emails"],
+    "email_center_recipients": ["campaign and win-back emails"], "email_center_invitations": ["campaign and win-back emails"],
+    "email_center_import_batches": ["campaign and win-back emails"],
     "problem_reports": ["report a problem"],
 }
 

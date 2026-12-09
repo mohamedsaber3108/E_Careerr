@@ -175,6 +175,8 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/legal/", "legal_public"),
         ("health/", "platform_plumbing"),
         ("sitemap.xml", "platform_plumbing"),
+        ("jobs/<slug>/?", "job_search"),                    # gap audit G3: server-side head of the public job page
+        ("companies/<slug>/?", "companies_directory"),      # gap audit G3: same for the public company page
         ("media/", "platform_plumbing"),
         ("admin/", "platform_plumbing"),
         ("emails/", "platform_plumbing"),
@@ -258,6 +260,8 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.emails.tasks.send_weekly_career_digest", "job_alerts"),
         ("apps.emails.tasks.send_re_engagement_emails", "job_alerts"),
         ("apps.emails.tasks.reset_email_account_counters", "job_alerts"),
+        ("apps.emails.tasks.dispatch_center_campaigns", "admin_operations"),
+        ("apps.emails.tasks.purge_import_batches", "admin_operations"),
         ("apps.notifications.tasks.send_notification_digest", "notification_center"),
         ("apps.payments.tasks.expire_trials", "billing_checkout"),
         ("apps.scraper.tasks.verify_employer_posted_job", "job_posts_active"),

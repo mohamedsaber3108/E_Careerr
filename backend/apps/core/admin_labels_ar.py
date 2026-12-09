@@ -78,6 +78,8 @@ MODEL_LABELS_AR: dict[str, str] = {
     "django_celery_beat.SolarSchedule": "الجداول الشمسية",
     # ── emails ────────────────────────────────────────────────────────────────
     "emails.EmailAccount": "حسابات البريد",
+    "emails.EmailContact": "جهات اتصال البريد",
+    "emails.CenterTemplate": "قوالب مركز البريد",
     "emails.EmailLog": "سجل الرسائل الإلكترونية",
     "emails.EmailTemplate": "قوالب البريد الإلكتروني",
     # ── employers ─────────────────────────────────────────────────────────────

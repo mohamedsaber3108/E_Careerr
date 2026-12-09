@@ -172,3 +172,5 @@ class EmailLogAdmin(ModelAdmin):
     def has_change_permission(self, request, obj=None):
         """Disable log editing."""
         return False
+
+from . import admin_center  # noqa: E402,F401  (Email & Invitations Center pages)

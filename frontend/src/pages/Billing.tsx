@@ -212,7 +212,7 @@ export default function Billing() {
               <table className="w-full text-body">
                 <thead className="border-b text-caption text-muted-foreground">
                   <tr>
-                    <th className="p-3 text-start">{isAr ? "المرجع" : "Reference"}</th>
+                    <th className="p-3 text-start">{t("financeLabels.order_reference")}</th>
                     <th className="p-3 text-start">{isAr ? "الوصف" : "Description"}</th>
                     <th className="p-3 text-start">{isAr ? "المبلغ" : "Amount"}</th>
                     <th className="p-3 text-start">{isAr ? "الحالة" : "Status"}</th>

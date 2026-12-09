@@ -30,11 +30,12 @@ export async function register(
   password_confirm: string,
   first_name: string,
   last_name: string,
-  account_type: "individual" | "company" = "individual"
+  account_type: "individual" | "company" = "individual",
+  invite?: string
 ): Promise<AuthResponse> {
   const data = await apiRequest<AuthResponse>("/auth/register/", {
     method: "POST",
-    body: { email, password, password_confirm, first_name, last_name, account_type },
+    body: { email, password, password_confirm, first_name, last_name, account_type, ...(invite ? { invite } : {}) },
     auth: false,
   });
   storeAuth(data);

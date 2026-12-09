@@ -1,0 +1,35 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  <section>
+    <h2>{% translate "Write a draft with AI" %}</h2>
+    <p class="muted">{% translate "The result is saved as a draft labelled AI draft. It is never sent until a person reads it and approves it below." %}
+      {% translate "Allowed variables:" %} {% for v in variables %}&#123;{{ v }}&#125; {% endfor %}</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate">
+      <label>{% translate "Short brief" %}</label><textarea name="brief" rows="3" maxlength="500" style="width:100%;max-width:34rem" required></textarea>
+      <label>{% translate "Language" %}</label><select name="language"><option value="en">{% translate "English" %}</option><option value="ar">{% translate "Arabic" %}</option><option value="both">{% translate "English and Arabic" %}</option></select>
+      <label>{% translate "Template type" %}</label><select name="kind">{% for k, label in kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
+      <button type="submit">{% translate "Write draft" %}</button></form>
+  </section>
+  <section>
+    <h2>{% translate "Drafts waiting for approval" %}</h2>
+    {% for t in drafts %}
+    <div class="pv" id="draft-{{ t.pk }}" {% if open_id == t.pk|stringformat:"s" %}style="outline:2px solid #2DBE92"{% endif %}>
+      <p><strong>{{ t.name }}</strong> {% if t.is_ai_draft %}<span class="card">{% translate "AI draft" %}</span>{% endif %}
+        <span class="muted">{{ t.get_kind_display }} · {{ t.ai_model }}</span></p>
+      {% if t.subject_en %}<p dir="ltr"><b>{{ t.subject_en }}</b><br>{{ t.body_en|linebreaksbr }}</p>{% endif %}
+      {% if t.subject_ar %}<p dir="rtl"><b>{{ t.subject_ar }}</b><br>{{ t.body_ar|linebreaksbr }}</p>{% endif %}
+      <p><a href="{% url 'admin:emails_centertemplate_change' t.pk %}">{% translate "Edit" %}</a> ·
+         <a href="{% url 'admin:email_center_preview' t.pk %}?lang=en">{% translate "Preview EN" %}</a> ·
+         <a href="{% url 'admin:email_center_preview' t.pk %}?lang=ar">{% translate "Preview AR" %}</a></p>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><input type="hidden" name="template" value="{{ t.pk }}">
+        <label>{% translate "Why is this ready to send? (required)" %}</label><input type="text" name="note" maxlength="300" required>
+        <button type="submit" class="alt">{% translate "Approve" %}</button></form>
+    </div>
+    {% empty %}<p class="muted">{% translate "No draft is waiting." %}</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

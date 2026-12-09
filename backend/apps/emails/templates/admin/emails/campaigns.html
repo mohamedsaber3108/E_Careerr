@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  <section>
+    <h2>{% translate "New campaign" %}</h2>
+    <form method="post">{% csrf_token %}
+      <label>{% translate "Name" %}</label><input type="text" name="name" required maxlength="150">
+      <label>{% translate "Template (approved only)" %}</label><select name="template" required>{% for t in templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select>
+      <label>{% translate "Language" %}</label><select name="language">{% for k, label in languages %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
+      <label>{% translate "Contact tags (comma separated)" %}</label><input type="text" name="tags">
+      <label>{% translate "Saved user segment" %}</label><select name="segment"><option value="">-</option>{% for s in segments %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select>
+      <label>{% translate "Messages per minute" %}</label><input type="number" name="per_minute" value="60" min="1" max="10000">
+      <label>{% translate "Send at (empty: as soon as you start it)" %}</label><input type="datetime-local" name="scheduled_at">
+      <button type="submit">{% translate "Save draft" %}</button></form>
+  </section>
+  <section>
+    <h2>{% translate "Campaigns" %}</h2>
+    <table><tr><th>{% translate "Name" %}</th><th>{% translate "Status" %}</th><th>{% translate "Audience" %}</th><th>{% translate "Sent" %}</th><th>{% translate "Opened" %}</th><th>{% translate "Clicked" %}</th><th>{% translate "Bounced" %}</th></tr>
+    {% for c, st in rows %}<tr><td><a href="{% url 'admin:email_center_campaign' c.pk %}">{{ c.name }}</a></td><td>{{ c.get_status_display }}</td>
+      <td>{{ st.audience }}</td><td>{{ st.sent }}</td><td>{{ st.opened }}</td><td>{{ st.clicked }}</td><td>{{ st.bounced }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">{% translate "No campaign yet." %}</td></tr>{% endfor %}</table>
+  </section>
+</div>
+{% endblock %}

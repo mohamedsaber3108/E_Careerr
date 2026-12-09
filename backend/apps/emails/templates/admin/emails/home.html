@@ -1,0 +1,21 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  {% if not footer_ok %}<section><p>{% translate "The legal entity name and address are not filled in. Marketing email cannot be sent until they are (Legal entity configuration)." %}</p></section>{% endif %}
+  <section>
+    <h2>{% translate "Now" %}</h2>
+    <div class="cards">
+      <div class="card"><b>{{ contacts }}</b>{% translate "Active contacts" %}</div>
+      <div class="card"><b>{{ suppressed }}</b>{% translate "Suppressed addresses" %}</div>
+      <div class="card"><b>{{ pending_invites }}</b>{% translate "Pending invitations" %}</div>
+      {% for label, n in campaigns %}{% if n %}<div class="card"><b>{{ n }}</b>{{ label }}</div>{% endif %}{% endfor %}
+    </div>
+    <p class="muted">{% translate "Sending through:" %}
+      {% for kind, source in active_source %}{{ kind }} ({{ source }}){% if not forloop.last %}, {% endif %}{% empty %}{% translate "no provider set up" %}{% endfor %}</p>
+  </section>
+  <section><h2>{% translate "Pages" %}</h2><ul>{% for label, url in links %}<li><a href="{{ url }}">{{ label }}</a></li>{% endfor %}</ul></section>
+</div>
+{% endblock %}
