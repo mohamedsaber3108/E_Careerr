@@ -20,6 +20,20 @@ COVERAGE = [
     ("upgrade_view", "upgrade_viewed", "client", "frontend/src/components/UpgradePrompt.tsx", 'track("upgrade_viewed"'),
     ("checkout_start", "checkout_started", "server", "backend/apps/payments/funnel.py", 'emit_funnel("checkout_started"'),
     ("payment_success", "payment_succeeded", "server", "backend/apps/analytics/signals.py", "PAYMENT_SUCCEEDED"),
+    # SHC-17: the 5 events added to reach the 17 minimum, derived from the existing taxonomy (the row names none).
+    ("signup", "user_registered", "server", "backend/apps/accounts/views.py", "event_type=USER_REGISTERED"),
+    ("first_login", "first_login", "server", "backend/apps/analytics/product_events.py", "T.FIRST_LOGIN"),
+    ("profile_completed", "profile_completed", "server", "backend/apps/analytics/product_events.py",
+     "T.PROFILE_COMPLETED"),
+    ("search", "search_performed", "server", "backend/apps/search/views.py", "event_type=SEARCH_PERFORMED"),
+    ("interview_completed", "interview_session_completed", "server", "backend/apps/analytics/product_events.py",
+     "T.INTERVIEW_SESSION_COMPLETED"),
 ]
+
+# Events that record money or a user's rights are written on the server, never from the browser, and carry a
+# dedupe_key so a retry cannot count twice. Rights events (consent change, data export, erasure) have no
+# emitter yet: SHC-17 leaves them out of the 17 and lists them here for the next slice.
+SERVER_ONLY_MONEY = {"checkout_started", "payment_succeeded"}
+RIGHTS_EVENTS_NOT_YET_EMITTED = ("consent_changed", "data_export_requested", "account_erased")
 
 KNOWN_GAPS: set = set()
