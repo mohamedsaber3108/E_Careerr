@@ -253,6 +253,19 @@ def supports(provider: str) -> bool:
     return provider in _ADAPTERS
 
 
+def _restore_own_name(parts: list, system: str, turns: list[dict]) -> list:
+    """No-PII mode: put the acting user's own name back into [NAME] in reply text (AI-11, see redaction)."""
+    if not any(isinstance(p, TextPart) and "[NAME]" in p.content for p in parts):
+        return parts
+    from .agent_usage import current
+    from .redaction import own_name_for_reply, turn_texts
+
+    name = own_name_for_reply(current().user_id, turn_texts(system, turns))
+    if not name:
+        return parts
+    return [TextPart(p.content.replace("[NAME]", name)) if isinstance(p, TextPart) else p for p in parts]
+
+
 def build_http_agent_model(route: ResolvedRoute, *, task: str = "chat", feature: str = "agent") -> FunctionModel:
     """A pydantic-ai model for `route`. A failing primary goes to the route's fallback, as text calls do."""
     chain: list[ResolvedRoute] = []
@@ -273,8 +286,10 @@ def build_http_agent_model(route: ResolvedRoute, *, task: str = "chat", feature:
 
                     r_system, r_turns = apply_turns(system, turns, rt.provider)  # per-provider policy (spec 11.1)
                     parts, tin, tout = _ADAPTERS[rt.provider](rt, r_system, r_turns, info)
+                    # estimate on what the provider really received and returned, then put the user's own name back
                     sent, got = ("", "") if (tin or tout) else _sent_and_got(r_system, r_turns, parts)
                     _record(rt, task, feature, tin, tout, int((time.time() - started) * 1000), sent, got)
+                    parts = _restore_own_name(parts, system, turns)
                     return ModelResponse(parts=parts or [TextPart("")], usage=RequestUsage(input_tokens=tin, output_tokens=tout),
                                          model_name=rt.model_id)
                 except AIProviderError as exc:

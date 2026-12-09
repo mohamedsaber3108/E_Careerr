@@ -15,6 +15,7 @@ SDK clients and keys live only inside this package. apps/intelligence/tests/test
 """
 from __future__ import annotations
 
+import dataclasses
 import time
 
 from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
@@ -103,6 +104,10 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
         try:
             # per-provider redaction policy (spec 11.1): the text a provider gets has its configured classes cut
             resp = _call(route, redaction.apply_request(request, route.provider))
+            # no-PII mode: the user's own name goes back into [NAME] in the reply that only this user sees (AI-11)
+            fixed = redaction.restore_own_name(request.user_id, [request.prompt, request.system_prompt], resp.content)
+            if fixed != resp.content:
+                resp = dataclasses.replace(resp, content=fixed)
         except AIProviderError as e:
             last_exc = e
             usage.record(route=route, task=task, feature=feature, user_id=request.user_id,
