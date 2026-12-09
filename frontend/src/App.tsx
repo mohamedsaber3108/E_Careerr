@@ -73,6 +73,7 @@ const Features = lazy(() => import("./pages/Features"));
 const ForIndividuals = lazy(() => import("./pages/AudiencePage"));
 const ForBusinesses = lazy(() => import("./pages/AudiencePage").then((m) => ({ default: m.ForBusinessesPage })));
 const Contact = lazy(() => import("./pages/Contact"));
+const Help = lazy(() => import("./pages/Help"));
 const Billing = lazy(() => import("./pages/Billing"));
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const Referrals = lazy(() => import("./pages/Referrals"));
@@ -115,6 +116,7 @@ export function AnimatedRoutes() {
         <Route path="/for-businesses" element={<ForBusinesses />} />
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/help" element={<Help />} />
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />

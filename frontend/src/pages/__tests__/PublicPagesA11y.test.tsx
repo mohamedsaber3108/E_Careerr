@@ -42,6 +42,7 @@ import About from "../About";
 import Contact from "../Contact";
 import ForIndividuals, { ForBusinessesPage } from "../AudiencePage";
 import LegalCenter from "../legal/LegalCenter";
+import Help from "../Help";
 
 const PAGES: { path: PublicPagePath; el: () => JSX.Element }[] = [
   { path: "/", el: () => <Index /> },
@@ -52,6 +53,7 @@ const PAGES: { path: PublicPagePath; el: () => JSX.Element }[] = [
   { path: "/about", el: () => <About /> },
   { path: "/contact", el: () => <Contact /> },
   { path: "/legal", el: () => <LegalCenter /> },
+  { path: "/help", el: () => <Help /> },
 ];
 
 function setLang(lang: "en" | "ar") {
