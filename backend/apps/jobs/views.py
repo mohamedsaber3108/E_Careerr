@@ -78,7 +78,7 @@ class JobSaveView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
         
         return Response(
             {"success": True, "data": {"is_saved": True}, "message": "Job saved successfully.", "errors": None},
@@ -116,7 +116,7 @@ class JobUnsaveView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
         
         return Response(
             {"success": True, "data": {"is_saved": False}, "message": "Job unsaved.", "errors": None},
@@ -585,7 +585,7 @@ class JobListView(generics.ListCreateAPIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.list: suppressed error", exc_info=True)
 
         return response
 
@@ -633,12 +633,12 @@ class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.retrieve: suppressed error", exc_info=True)
         # Increment denormalized counter
         try:
             Job.objects.filter(pk=instance.pk).update(view_count=instance.view_count + 1)
         except Exception:
-            pass
+            logger.warning("views.retrieve: suppressed error", exc_info=True)
         serializer = self.get_serializer(instance, context={"request": request})
         return Response(
             {"success": True, "data": serializer.data, "message": "", "errors": None}
@@ -722,12 +722,12 @@ class JobApplyView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
         # Increment denormalized counter
         try:
             Job.objects.filter(pk=job.pk).update(click_count=job.click_count + 1)
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
         payload = {
             # O19-8.2: the verified employer URL when there is one;
             # otherwise no apply URL at all (never an unverified link).
@@ -769,7 +769,7 @@ class SimilarJobsView(generics.ListAPIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.list: suppressed error", exc_info=True)
         
         queryset = self.filter_queryset(self.get_queryset())
         serializer = self.get_serializer(queryset, many=True)
@@ -897,7 +897,7 @@ class ApplyClickConfirmView(APIView):
                      target_id=result["job_slug"],
                      data={"click_id": result["click_id"], "host": host, "path": path, "source": "extension"})
             except Exception:
-                pass  # a lost analytics event must not undo the confirmation
+                logger.warning("views.post: suppressed error", exc_info=True)
             record(request=request, actor=request.user, action="jobs.apply_click.confirm",
                    target=f"apply_click:{result['click_id']}", result="allowed", status_code=200,
                    reason="extension saw the ATS confirmation page", after={"host": host, "path": path})
@@ -970,7 +970,7 @@ class JobSubmitApplicationView(APIView):
             if hasattr(job, 'employer_posting') and job.employer_posting:
                 custom_form_fields = job.employer_posting.custom_form_fields or []
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
 
         # Validate required fields (knockout fields are implicitly required)
         validation_errors = {}
@@ -1076,7 +1076,7 @@ class JobSubmitApplicationView(APIView):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.post: suppressed error", exc_info=True)
 
         response_data = {
             "application_id": application.id,

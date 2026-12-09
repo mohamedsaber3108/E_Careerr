@@ -21,6 +21,9 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 from rest_framework.permissions import BasePermission
+import logging
+
+logger = logging.getLogger(__name__)
 
 CACHE_TTL = 30
 PREFIX = "core:flag:v1:"
@@ -74,7 +77,7 @@ def company_of(user) -> str | None:
         if profile.company_id:
             return str(profile.company_id)
     except Exception:
-        pass
+        logger.warning("flags.company_of: suppressed error", exc_info=True)
     try:
         from apps.employers.models import EmployerTeamMember
 
@@ -143,7 +146,7 @@ def _override_changed(sender, instance, **kwargs):
     try:
         clear_cache(instance.flag.key)
     except Exception:  # the flag row is already gone (cascade); its own signal cleared the cache
-        pass
+        logger.debug("flags._override_changed: flag already gone", exc_info=True)
 
 
 def refusal(key: str, request, default: bool = True):

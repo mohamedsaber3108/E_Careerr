@@ -20,5 +20,12 @@ class AIBudgetExceeded(AIGatewayError):
         self.scope = scope
 
 
+class AIPIIBlocked(AIGatewayError):
+    """No-PII mode is on and the text still holds an email or phone after redaction. The text is never in the message."""
+
+    def __init__(self, kind: str = "contact"):
+        super().__init__(f"AI call refused: no-PII mode is on and the text still contains a {kind}.")
+
+
 class AINotConfigured(AIGatewayError):
     """No usable route for this task."""

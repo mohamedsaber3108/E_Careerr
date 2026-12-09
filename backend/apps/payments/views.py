@@ -57,6 +57,9 @@ from . import funnel, promotions, services, webhook_events
 from .providers import get_provider, ProviderError
 from .providers.base import blocked_reason
 from .serializers import PackageSerializer, OrderSerializer
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def _report_failed_coupon(request, code: str) -> None:
@@ -69,7 +72,7 @@ def _report_failed_coupon(request, code: str) -> None:
     try:
         record_failed_coupon(request=request, user=request.user, code_hint=f"{code[:2]}…({len(code)})")
     except Exception:  # noqa: BLE001 - monitoring must never change the checkout answer
-        pass
+        logger.warning("views._report_failed_coupon: suppressed error", exc_info=True)
 
 
 class PackageListView(generics.ListAPIView):

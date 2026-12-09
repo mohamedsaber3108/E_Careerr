@@ -156,7 +156,7 @@ class ProactiveRashidService:
             if top_tags:
                 return list(top_tags)
         except Exception:
-            pass
+            logger.warning("proactive_service._check_trending_skills: suppressed error", exc_info=True)
         return ['Python', 'AI/ML', 'Cloud Computing']
     
     def _check_interview_reminder(self, user) -> int:
@@ -178,7 +178,7 @@ class ProactiveRashidService:
             if career_brain.confidence_score < 0.8:
                 return career_brain.confidence_score
         except Exception:
-            pass
+            logger.warning("proactive_service._check_completeness_reminder: suppressed error", exc_info=True)
         return 0.0
     
     def generate_notification(self, user_id: int, trigger_type: str, context: Dict) -> str:

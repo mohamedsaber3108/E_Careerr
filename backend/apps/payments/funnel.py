@@ -36,7 +36,8 @@ def emit_funnel(name: str, user, **props) -> bool:
         from apps.events.emitter import emit_sync
 
         emit_sync(event_type=name, category=spec.category, user=user, target_type="package",
-                  target_id=str(data.get(spec.target_key, ""))[:100], data=data)
+                  target_id=str(data.get(spec.target_key, ""))[:100], data=data,
+                  consent_purpose=ANALYTICS)
         return True
     except Exception:  # noqa: BLE001
         log.exception("funnel event %s failed", name)

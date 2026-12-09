@@ -578,7 +578,7 @@ class InterviewViewSet(viewsets.ModelViewSet):
                     if skills:
                         context_parts.append(f"Skills: {', '.join(skills)}")
         except Exception:
-            pass
+            logger.warning("views._build_user_context: suppressed error", exc_info=True)
         
         return '; '.join(context_parts) if context_parts else None
 

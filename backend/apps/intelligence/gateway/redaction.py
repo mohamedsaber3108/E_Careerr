@@ -13,6 +13,7 @@ import re
 
 from apps.intelligence import pii
 
+from .errors import AIPIIBlocked
 from .sanitize import _PATTERNS as _SECRET_PATTERNS
 
 # class key -> label shown on the page
@@ -72,8 +73,40 @@ def policy_for(provider: str) -> list[str]:
     return [c for c in (row or []) if c in CLASSES]
 
 
+def no_pii_text(text: str) -> str:
+    """SEC-24: the existing PII redaction (pii.redact_pii), then a check that no email or phone is left.
+
+    Raises AIPIIBlocked when one is left. The refusal never carries the text.
+    """
+    if not text:
+        return text
+    out = pii.redact_pii(text)
+    if pii._EMAIL.search(out):
+        raise AIPIIBlocked("email address")
+    if any(pii._is_phone(m.group(0)) for m in pii._PHONE.finditer(out)):
+        raise AIPIIBlocked("phone number")
+    return out
+
+
+def _no_pii_on() -> bool:
+    from .resolve import no_pii
+
+    return no_pii()
+
+
+def apply_texts(texts: list[str], provider: str) -> list[str]:
+    """Texts for an embedding call: no-PII mode first (when on), then the provider's policy."""
+    if _no_pii_on():
+        texts = [no_pii_text(t) for t in texts]
+    classes = policy_for(provider)
+    return [redact(t, classes) for t in texts] if classes else texts
+
+
 def apply_request(request, provider: str):
     """A copy of the LLMRequest with the provider's classes stripped from prompt and system prompt."""
+    if _no_pii_on():
+        request = dataclasses.replace(request, prompt=no_pii_text(request.prompt),
+                                      system_prompt=no_pii_text(request.system_prompt))
     classes = policy_for(provider)
     if not classes:
         return request
@@ -83,6 +116,8 @@ def apply_request(request, provider: str):
 
 def apply_turns(system: str, turns: list[dict], provider: str) -> tuple[str, list[dict]]:
     """The same for an agent turn list (see http_agent_model._neutral). Tool call arguments are cut too."""
+    if _no_pii_on():
+        system, turns = _no_pii_turns(system, turns)
     classes = policy_for(provider)
     if not classes:
         return system, turns
@@ -92,6 +127,25 @@ def apply_turns(system: str, turns: list[dict], provider: str) -> tuple[str, lis
                     "results": [{**r, "content": redact(str(r.get("content", "")), classes)} for r in t.get("results", [])],
                     "calls": [{**c, "args": _cut_args(c.get("args"), classes)} for c in t.get("calls", [])]})
     return redact(system, classes), cut
+
+
+def _no_pii_turns(system: str, turns: list[dict]) -> tuple[str, list[dict]]:
+    cut = []
+    for t in turns:
+        cut.append({**t, "text": [no_pii_text(x) for x in t.get("text", [])],
+                    "results": [{**r, "content": no_pii_text(str(r.get("content", "")))} for r in t.get("results", [])],
+                    "calls": [{**c, "args": _no_pii_args(c.get("args"))} for c in t.get("calls", [])]})
+    return no_pii_text(system), cut
+
+
+def _no_pii_args(value):
+    if isinstance(value, str):
+        return no_pii_text(value)
+    if isinstance(value, dict):
+        return {k: _no_pii_args(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_no_pii_args(v) for v in value]
+    return value
 
 
 def _cut_args(value, classes):

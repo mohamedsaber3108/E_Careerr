@@ -41,7 +41,7 @@ class VoiceInterviewService:
 
             record_voice(task, ok=ok, error=error, user_id=user_id)
         except Exception:
-            pass
+            logger.warning("voice_service._count: suppressed error", exc_info=True)
 
     def _stt_provider(self):
         from apps.intelligence.gateway.voice import AwsSpeechToText, get_registered
