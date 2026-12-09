@@ -109,7 +109,7 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
                          error=type(e).__name__)
             _alert(route, e)
             continue
-        usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp)
+        usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp, request=request)
         ai_credits.charge(request.user_id, feature)  # only a successful call costs credits
         return resp
     assert last_exc is not None

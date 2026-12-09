@@ -9,20 +9,45 @@ from django.core.cache import cache
 logger = logging.getLogger(__name__)
 
 
+def _counts(route, response, request) -> tuple[int, int, float, bool]:
+    """Tokens and cost of one call: the provider's own numbers, else a per-script estimate (flagged).
+
+    The estimate is used only when the call worked, returned text, and the provider reported no usage at all.
+    """
+    tin = getattr(response, "tokens_in", 0) or 0
+    tout = getattr(response, "tokens_out", 0) or 0
+    cost = getattr(response, "cost_usd", 0) or 0
+    content = getattr(response, "content", "") or ""
+    if tin or tout or not content:
+        return tin, tout, cost, False
+    from .tokens import estimate_tokens
+
+    tin = estimate_tokens(f"{getattr(request, 'system_prompt', '') or ''}{getattr(request, 'prompt', '') or ''}")
+    tout = estimate_tokens(content)
+    if not cost:  # a priced route costs money even when the provider did not say how many tokens
+        cost = float(route.cost_in_per_1k * Decimal(tin) / 1000 + route.cost_out_per_1k * Decimal(tout) / 1000)
+    return tin, tout, cost, True
+
+
 def record(*, route, task: str, feature: str, user_id: int | None, response=None, error: str = "",
-           staff_id: int | None = None) -> None:
+           staff_id: int | None = None, request=None) -> None:
     try:
         from apps.intelligence.models import AIUsage
 
+        tin, tout, cost, estimated = _counts(route, response, request)
         AIUsage.objects.create(
             task=task[:20], feature=(feature or "")[:60], user_id=user_id, staff_id=staff_id, provider=route.provider,
             source=route.source, model_id=(route.model_id or "")[:200],
-            tokens_in=getattr(response, "tokens_in", 0) or 0, tokens_out=getattr(response, "tokens_out", 0) or 0,
-            cost_usd=Decimal(str(round(getattr(response, "cost_usd", 0) or 0, 6))),
+            tokens_in=tin, tokens_out=tout, tokens_estimated=estimated,
+            cost_usd=Decimal(str(round(cost, 6))),
             latency_ms=getattr(response, "latency_ms", 0) or 0, ok=not error, error_class=error[:60],
         )
+        if response is not None and not error:
+            from .tokens import add_to_tally
+
+            add_to_tally(tin, tout, estimated)  # the caller's own record of this request (Rashid daily cap)
         # the spend sums are cached for a few seconds; a successful paid call should move them
-        if response is not None and getattr(response, "cost_usd", 0):
+        if response is not None and cost:
             from .budget import _month_start
 
             cache.delete_many([f"ai:spend:{_month_start():%Y%m}:*", f"ai:spend:{_month_start():%Y%m}:{feature}"])

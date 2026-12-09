@@ -46,14 +46,11 @@ def strip_fallback_label(text: str) -> str:
 
 
 def estimate_tokens(text: str) -> int:
-    """
-    Estimate token count from text.
-    Uses ~4 characters per token approximation for Arabic/English text.
-    This is more accurate than word-based estimation.
-    """
-    if not text:
-        return 0
-    return max(1, len(text) // 4)
+    """Estimated token count (Arabic counted at ~2.25 chars per token, the rest at 4). Used only where the
+    provider reports no usage; see apps/intelligence/gateway/tokens.py."""
+    from apps.intelligence.gateway.tokens import estimate_tokens as _estimate
+
+    return _estimate(text)
 
 
 class RashidService:
@@ -328,6 +325,9 @@ class RashidService:
         # Call the model. With the brain on, a missing model or a failed call is answered from the knowledge
         # base (spec 05 task 5); with it off, the old fixed replies stay exactly as they were.
         served_by_model = False
+        from apps.intelligence.gateway.tokens import start_tally
+
+        tally = start_tally()  # the provider-reported tokens of this reply's model calls (AI-09)
         brain_on = brain.brain_enabled(conversation.user)
         try:
             if self._ai_limit_reached():
@@ -370,9 +370,13 @@ class RashidService:
         # Calculate latency
         latency_ms = int((time.time() - start_time) * 1000)
         
-        # Estimate tokens used. Canned and error replies cost the user nothing.
-        input_tokens = estimate_tokens(user_message) if served_by_model else 0
-        output_tokens = estimate_tokens(response) if served_by_model else 0
+        # Tokens used: the provider's numbers when the gateway recorded them, else a per-script estimate.
+        # Canned and error replies cost the user nothing.
+        if served_by_model and tally.total:
+            input_tokens, output_tokens = tally.tokens_in, tally.tokens_out
+        else:
+            input_tokens = estimate_tokens(user_message) if served_by_model else 0
+            output_tokens = estimate_tokens(response) if served_by_model else 0
         total_tokens = input_tokens + output_tokens
         
         # Save assistant message
