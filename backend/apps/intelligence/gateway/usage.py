@@ -42,10 +42,11 @@ def record(*, route, task: str, feature: str, user_id: int | None, response=None
             cost_usd=Decimal(str(round(cost, 6))),
             latency_ms=getattr(response, "latency_ms", 0) or 0, ok=not error, error_class=error[:60],
         )
-        if response is not None and not error:
+        if response is not None and (tin or tout):
             from .tokens import add_to_tally
 
-            add_to_tally(tin, tout, estimated)  # the caller's own record of this request (Rashid daily cap)
+            # the caller's own record of this request (Rashid daily cap); a failed call the provider billed counts too
+            add_to_tally(tin, tout, estimated)
         # the spend sums are cached for a few seconds; a successful paid call should move them
         if response is not None and cost:
             from .budget import _month_start

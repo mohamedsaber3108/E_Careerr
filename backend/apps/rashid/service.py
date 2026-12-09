@@ -375,7 +375,9 @@ class RashidService:
         if served_by_model and tally.total:
             input_tokens, output_tokens = tally.tokens_in, tally.tokens_out
         else:
-            input_tokens = estimate_tokens(user_message) if served_by_model else 0
+            # what the model was sent: system prompt, history and the new message (not only the new message)
+            sent = "\n".join([system_prompt] + [m["content"] for m in messages])
+            input_tokens = estimate_tokens(sent) if served_by_model else 0
             output_tokens = estimate_tokens(response) if served_by_model else 0
         total_tokens = input_tokens + output_tokens
         

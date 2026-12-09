@@ -42,7 +42,6 @@ class Tally:
         self.tokens_in = 0
         self.tokens_out = 0
         self.estimated = False
-        self.calls = 0
 
     @property
     def total(self) -> int:
@@ -52,7 +51,6 @@ class Tally:
         self.tokens_in += tin
         self.tokens_out += tout
         self.estimated = self.estimated or estimated
-        self.calls += 1
 
 
 _tally: contextvars.ContextVar[Tally | None] = contextvars.ContextVar("ai_token_tally", default=None)
