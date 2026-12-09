@@ -657,7 +657,7 @@ class ScraperOrchestrator:
             try:
                 tier_name = decide_route(source).tier.name
             except Exception:
-                pass
+                logger.warning("orchestrator._process_jobs: suppressed error", exc_info=True)
             run_row = ScraperRun.record(source, summary, strategy_tier=tier_name,
                                         started_at=run_started_at, finished_at=timezone.now())
             from .ops import check_anomalies
@@ -673,7 +673,7 @@ class ScraperOrchestrator:
             else:
                 logger.info("scrape_run_metrics: %s", summary)
         except Exception:
-            pass
+            logger.warning("orchestrator._process_jobs: suppressed error", exc_info=True)
 
         return added_count
 

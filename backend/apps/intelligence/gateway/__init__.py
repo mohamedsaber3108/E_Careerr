@@ -21,14 +21,17 @@ from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
 
 from . import budget, redaction, usage
 from .embeddings import embed
-from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIProviderError
+from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIPIIBlocked, AIProviderError
 from .providers import PROVIDERS, ResolvedRoute
 from .resolve import enabled, invalidate, resolve
 from .sanitize import scrub
+import logging
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "generate", "embed", "test_connection", "task_for", "invalidate", "enabled", "resolve",
-    "AIBudgetExceeded", "AIGatewayError", "AINotConfigured", "AIProviderError", "ResolvedRoute",
+    "AIBudgetExceeded", "AIGatewayError", "AINotConfigured", "AIPIIBlocked", "AIProviderError", "ResolvedRoute",
 ]
 
 _ALIAS_TASK = {"haiku": "fast", "sonnet": "chat"}
@@ -74,7 +77,7 @@ def _alert(route: ResolvedRoute, err: Exception) -> None:
             entity_ref=f"route:{route.route_id or 'env'}",
         )
     except Exception:
-        pass
+        logger.warning("__init__._alert: suppressed error", exc_info=True)
 
 
 def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:

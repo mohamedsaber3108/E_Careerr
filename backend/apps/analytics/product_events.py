@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 from apps.events import types as T
+from apps.legal.consent_purposes import ANALYTICS
 from apps.events.emitter import emit
 
 logger = logging.getLogger(__name__)
@@ -28,15 +29,16 @@ def allowed(user) -> bool:
         return True
     if latest is None:
         return not getattr(settings, "ANALYTICS_SERVER_EVENTS_REQUIRE_CONSENT", False)
-    return (latest.categories or {}).get("analytics") is True
+    return (latest.categories or {}).get(ANALYTICS) is True
 
 
-def _emit(event_type, category, user, target_type="", target_id="", data=None, request=None):
+def _emit(event_type, category, user, target_type="", target_id="", data=None, request=None, dedupe_key=None):
     if user is None or not allowed(user):
         return
     try:
         emit(event_type=event_type, category=category, user=user, target_type=target_type,
-             target_id=str(target_id)[:100], data=data or {}, request=request)
+             target_id=str(target_id)[:100], data=data or {}, request=request,
+             dedupe_key=dedupe_key, consent_purpose=ANALYTICS)
     except Exception:
         logger.exception("product event %s failed", event_type)
 
@@ -50,12 +52,13 @@ def first_login(user, request=None) -> bool:
             return False
     except Exception:
         return False
-    _emit(T.FIRST_LOGIN, "user", user, "user", user.pk, {"role": getattr(user, "role", "")}, request)
+    _emit(T.FIRST_LOGIN, "user", user, "user", user.pk, {"role": getattr(user, "role", "")}, request,
+          dedupe_key=f"first_login:{user.pk}")
     return True
 
 
 def profile_completed(user) -> None:
-    _emit(T.PROFILE_COMPLETED, "user", user, "user", user.pk)
+    _emit(T.PROFILE_COMPLETED, "user", user, "user", user.pk, dedupe_key=f"profile_completed:{user.pk}")
 
 
 def interview_started(user, session, request=None) -> None:

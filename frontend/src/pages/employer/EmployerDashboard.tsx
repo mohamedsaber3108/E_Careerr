@@ -8,7 +8,8 @@ import { Link, Navigate } from "react-router-dom";
 import {
   Plus, Briefcase, Users, Eye, Clock, AlertCircle, Search, Loader2, RotateCcw, CheckCircle2,
 } from "lucide-react";
-import { getEmployerBilling, getEmployerProfile, getEmployerStats, getJobPostings, requestVerification } from "@/services/employer";
+import { getEmployerBilling, getEmployerProfile, getEmployerStats, getJobPostings, requestVerification, type EmployerStats } from "@/services/employer";
+import { QueryState } from "@/components/states/QueryState";
 import { PlanUsagePanel } from "@/components/pricing/PlanUsagePanel";
 // Named imports: the build ships only this block of each language file.
 import { employerDashboard as enBlock } from "@/i18n/en.json";
@@ -63,7 +64,7 @@ export default function EmployerDashboard() {
     },
   });
 
-  const { data: stats } = useQuery({
+  const statsQuery = useQuery({
     queryKey: ["employer-stats"],
     queryFn: getEmployerStats,
     enabled: !!profile?.is_verified,
@@ -75,6 +76,8 @@ export default function EmployerDashboard() {
     enabled: !!profile?.is_verified,
   });
 
+  const stats = statsQuery.data;
+
   // Seats used / limit from the employer billing snapshot (GET /employer/profile/billing/).
   const { data: billing } = useQuery({
     queryKey: ["employer-billing"],
@@ -83,6 +86,15 @@ export default function EmployerDashboard() {
     retry: false,
   });
   const seats = billing?.usage;
+
+  const renderStats = (stats: EmployerStats | undefined) => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <StatCard icon={Briefcase} value={stats?.jobs?.active_jobs ?? 0} label={isAr ? "وظائف نشطة" : "Active Jobs"} />
+      <StatCard icon={Users} value={stats?.applications?.total_applications ?? 0} label={isAr ? "إجمالي المتقدمين" : "Total Applicants"} accent="text-success" />
+      <StatCard icon={Eye} value={stats?.engagement?.total_views ?? 0} label={isAr ? "إجمالي المشاهدات" : "Total Views"} accent="text-info" />
+      <StatCard icon={AlertCircle} value={stats?.applications?.new_last_7_days ?? 0} label={d.new7} accent="text-warning-foreground" />
+    </div>
+  );
 
   // Loading
   if (profileLoading) {
@@ -219,11 +231,15 @@ export default function EmployerDashboard() {
         />
 
         {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <StatCard icon={Briefcase} value={stats?.jobs?.active_jobs ?? 0} label={isAr ? "وظائف نشطة" : "Active Jobs"} />
-          <StatCard icon={Users} value={stats?.applications?.total_applications ?? 0} label={isAr ? "إجمالي المتقدمين" : "Total Applicants"} accent="text-success" />
-          <StatCard icon={Eye} value={stats?.engagement?.total_views ?? 0} label={isAr ? "إجمالي المشاهدات" : "Total Views"} accent="text-info" />
-          <StatCard icon={AlertCircle} value={stats?.applications?.new_last_7_days ?? 0} label={d.new7} accent="text-warning-foreground" />
+        <div className="mb-8">
+          {profile?.is_verified ? (
+            // A failed stats call shows an error with Retry, never four zeros.
+            <QueryState query={statsQuery} isEmpty={() => false} compact>
+              {(stats) => renderStats(stats)}
+            </QueryState>
+          ) : (
+            renderStats(undefined)
+          )}
         </div>
 
         {seats && (

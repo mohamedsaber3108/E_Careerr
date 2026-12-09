@@ -5,6 +5,9 @@ from datetime import datetime
 from typing import Any
 
 from apps.jobs.visibility import is_publicly_visible
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def job_to_search_document(job) -> dict[str, Any]:
@@ -25,7 +28,7 @@ def job_to_search_document(job) -> dict[str, Any]:
         try:
             tags = list(job.tags.values_list("name", flat=True))
         except Exception:
-            pass
+            logger.warning("document.job_to_search_document: suppressed error", exc_info=True)
 
     doc: dict[str, Any] = {
         "id": str(job.id),

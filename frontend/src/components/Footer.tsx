@@ -41,8 +41,15 @@ export function Footer() {
     { to: "/features", en: "Explore all features", ar: "استكشف كل الميزات", gated: false },
     { to: "/pricing", en: "Pricing", ar: "الأسعار", gated: false },
     { to: "/about", en: "About USAM", ar: "عن USAM", gated: false },
-    { to: "/contact", en: "Contact", ar: "تواصل معنا", gated: false },
-    { to: "/api-docs", en: "API Docs", ar: "وثائق الواجهة", gated: false },
+  ];
+  const resources = [
+    { to: "/help", en: "Help center", ar: "مركز المساعدة" },
+    { to: "/api-docs", en: "API Docs", ar: "وثائق الواجهة" },
+    { to: "/legal", en: "Legal center", ar: "المركز القانوني" },
+  ];
+  const connect = [
+    { to: "/contact", en: "Contact us", ar: "تواصل معنا" },
+    { to: "/contact?topic=quote", en: "Request a quote", ar: "اطلب عرض سعر" },
   ];
   const legal = [
     { to: "/legal/terms", en: "Terms of Service", ar: "شروط الخدمة" },
@@ -65,9 +72,9 @@ export function Footer() {
       {/* top hairline accent */}
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary-foreground/25 to-transparent" aria-hidden />
       <div className="container relative z-10 py-16">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-3 lg:grid-cols-6">
           {/* Brand */}
-          <div className="md:col-span-3 max-w-sm">
+          <div className="col-span-full max-w-sm">
             <Logo variant="onDark" className="h-9 mb-4" />
             <p className="text-body opacity-75 leading-relaxed">
               {isAr
@@ -77,7 +84,7 @@ export function Footer() {
           </div>
 
           {/* For Individuals */}
-          <div className="md:col-span-2">
+          <div>
             <h2 className="font-medium mb-3">{isAr ? "للأفراد" : "For Individuals"}</h2>
             <nav className="flex flex-col gap-2" aria-label={isAr ? "للأفراد" : "For individuals"}>
               {individuals.map((l) => (
@@ -89,7 +96,7 @@ export function Footer() {
           </div>
 
           {/* For Employers */}
-          <div className="md:col-span-2">
+          <div>
             <h2 className="font-medium mb-3">{isAr ? "لأصحاب العمل" : "For Employers"}</h2>
             <nav className="flex flex-col gap-2" aria-label={isAr ? "لأصحاب العمل" : "For employers"}>
               {employers.map((l) => (
@@ -101,7 +108,7 @@ export function Footer() {
           </div>
 
           {/* Company */}
-          <div className="md:col-span-2">
+          <div>
             <h2 className="font-medium mb-3">{isAr ? "الشركة" : "Company"}</h2>
             <nav className="flex flex-col gap-2" aria-label={isAr ? "الشركة" : "Company"}>
               {company.map((l) => (
@@ -112,8 +119,40 @@ export function Footer() {
             </nav>
           </div>
 
+          {/* Resources */}
+          <div>
+            <h2 className="font-medium mb-3">{isAr ? "المصادر" : "Resources"}</h2>
+            <nav className="flex flex-col gap-2" aria-label={isAr ? "المصادر" : "Resources"}>
+              {resources.map((l) => (
+                <Link key={l.to} to={l.to} className={linkCls}>
+                  {isAr ? l.ar : l.en}
+                </Link>
+              ))}
+            </nav>
+          </div>
+
+          {/* Connect */}
+          <div>
+            <h2 className="font-medium mb-3">{isAr ? "تواصل" : "Connect"}</h2>
+            <nav className="flex flex-col gap-2" aria-label={isAr ? "تواصل" : "Connect"}>
+              {connect.map((l) => (
+                <Link key={l.to} to={l.to} className={linkCls}>
+                  {isAr ? l.ar : l.en}
+                </Link>
+              ))}
+              {isAuthenticated && reportEnabled && (
+                <>
+                  <button type="button" onClick={() => setReportOpen(true)} className={`${linkCls} text-start`}>
+                    {isAr ? "الإبلاغ عن مشكلة" : "Report a problem"}
+                  </button>
+                  <ReportProblemDialog open={reportOpen} onOpenChange={setReportOpen} />
+                </>
+              )}
+            </nav>
+          </div>
+
           {/* Legal — real, working routes only; no `#` placeholders. */}
-          <div className="md:col-span-3">
+          <div>
             <h2 className="font-medium mb-3">{isAr ? "القانونية" : "Legal"}</h2>
             <nav className="flex flex-col gap-2" aria-label={isAr ? "القانونية" : "Legal"}>
               {legal.map((l) => (
@@ -127,14 +166,6 @@ export function Footer() {
               <button type="button" onClick={openCookiePreferences} className={`${linkCls} text-start`}>
                 {isAr ? "إعدادات ملفات تعريف الارتباط" : "Cookie settings"}
               </button>
-              {isAuthenticated && reportEnabled && (
-                <>
-                  <button type="button" onClick={() => setReportOpen(true)} className={`${linkCls} text-start`}>
-                    {isAr ? "الإبلاغ عن مشكلة" : "Report a problem"}
-                  </button>
-                  <ReportProblemDialog open={reportOpen} onOpenChange={setReportOpen} />
-                </>
-              )}
             </nav>
           </div>
         </div>

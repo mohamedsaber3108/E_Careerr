@@ -241,6 +241,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/for-businesses", "marketing_site"),
         ("/about", "marketing_site"),
         ("/contact", "marketing_site"),
+        ("/help", "marketing_site"),
         ("*", "marketing_site"),
     ],
     "beat": [

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from apps.analytics.taxonomy import SERVER_EVENTS
+from apps.legal.consent_purposes import ANALYTICS
 
 log = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ def _consented(user) -> bool:
     from apps.legal.models import CookieConsent
 
     latest = CookieConsent.objects.filter(user=user).order_by("-created_at").first()
-    return bool(latest and (latest.categories or {}).get("analytics") is True)
+    return bool(latest and (latest.categories or {}).get(ANALYTICS) is True)
 
 
 def emit_funnel(name: str, user, **props) -> bool:
@@ -35,7 +36,8 @@ def emit_funnel(name: str, user, **props) -> bool:
         from apps.events.emitter import emit_sync
 
         emit_sync(event_type=name, category=spec.category, user=user, target_type="package",
-                  target_id=str(data.get(spec.target_key, ""))[:100], data=data)
+                  target_id=str(data.get(spec.target_key, ""))[:100], data=data,
+                  consent_purpose=ANALYTICS)
         return True
     except Exception:  # noqa: BLE001
         log.exception("funnel event %s failed", name)

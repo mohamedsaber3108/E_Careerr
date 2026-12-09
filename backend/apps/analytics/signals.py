@@ -26,7 +26,8 @@ def _emit(name, order):
         if not _consented(order.user):
             return
         emit(event_type=name, category="payment", user=order.user, target_type="package",
-             target_id=str(order.package_id), data={"platform": order.platform_code})
+             target_id=str(order.package_id), data={"platform": order.platform_code},
+             dedupe_key=f"{name}:order:{order.pk}", consent_purpose="analytics")
     except Exception:
         logger.exception("analytics event %s failed", name)
 

@@ -89,6 +89,19 @@ def record(pairs, today: date | None = None) -> int:
         cache.delete(LOCK_KEY)
 
 
+def grouped(days: int = 7, today: date | None = None) -> dict:
+    """Last `days` days: counts by directive, by blocked host, and the pairs, each sorted high to low."""
+    rows = summary(days=days, top=MAX_KEYS_PER_DAY * max(days, 1), today=today)["top"]
+    by_directive: dict = {}
+    by_blocked: dict = {}
+    for r in rows:
+        by_directive[r["directive"]] = by_directive.get(r["directive"], 0) + r["count"]
+        by_blocked[r["blocked"]] = by_blocked.get(r["blocked"], 0) + r["count"]
+    order = lambda d: dict(sorted(d.items(), key=lambda kv: (-kv[1], kv[0])))  # noqa: E731
+    return {"days": days, "total": sum(by_directive.values()), "by_directive": order(by_directive),
+            "by_blocked": order(by_blocked), "pairs": rows}
+
+
 def summary(days: int = 7, top: int = 20, today: date | None = None) -> dict:
     """Counts of the last `days` days: total and the `top` directive and host pairs."""
     today = today or date.today()

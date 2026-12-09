@@ -408,7 +408,7 @@ class RecommendationEngine:
                 from apps.matching.engine import unified_matching_engine
                 return max(0.0, min(unified_matching_engine.score(profile, job) / 100.0, 1.0))
             except Exception:
-                pass
+                logger.warning("recommendation_engine._calculate_content_score: suppressed error", exc_info=True)
 
         # Fallback: skill Jaccard only (engine unavailable for this profile).
         try:
@@ -421,7 +421,7 @@ class RecommendationEngine:
                 union = len(user_skills | job_skills)
                 return inter / union if union else 0.0
         except Exception:
-            pass
+            logger.warning("recommendation_engine._calculate_content_score: suppressed error", exc_info=True)
         return 0.0
 
     def _explain_match(self, job: Job) -> Dict[str, Any]:
@@ -447,7 +447,7 @@ class RecommendationEngine:
                 if overlap:
                     reasons.append(f"يطابق {overlap} من مهاراتك ({pct}% من متطلبات الوظيفة)")
         except Exception:
-            pass
+            logger.warning("recommendation_engine._explain_match: suppressed error", exc_info=True)
 
         # Experience alignment
         user_profile = getattr(self.user, "career_profile", None)

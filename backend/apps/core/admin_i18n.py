@@ -21,6 +21,9 @@ from django.apps import apps
 from django.utils import translation
 from django.utils.functional import Promise, lazy
 from django.utils.safestring import SafeData
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def is_arabic() -> bool:
@@ -78,7 +81,7 @@ def translate_form_fields(form_class):
             try:
                 field.choices = _tr_choices(list(field.choices))
             except Exception:  # callable or lazy choices that cannot be read here stay as they are
-                pass
+                logger.warning("admin_i18n.translate_form_fields: suppressed error", exc_info=True)
     return form_class
 
 
