@@ -31,7 +31,7 @@ COVERED_BY = {
     "salary_benchmarks": ["profile"], "salary_insights": ["profile"], "salary_alerts": ["profile"],
     "github_connection": ["github"], "portfolio_analyses": ["github"],
     "cover_letters": ["cover letters"], "job_applications": ["application data", "job applications"],
-    "apply_clicks": ["apply clicks"], "saved_jobs": ["saved jobs"], "job_alerts": ["job alerts"],
+    "apply_clicks": ["apply clicks"], "tracker_cards": ["apply clicks"], "saved_jobs": ["saved jobs"], "job_alerts": ["job alerts"],
     "job_match_scores": ["job match scores"], "recommendation_feedback": ["saved items", "job match scores"],
     "rashid_profile": ["rasheed"], "rashid_conversations": ["rasheed"], "rashid_memory": ["rasheed"],
     "rashid_story_bank": ["rasheed"], "rashid_usage": ["rasheed"],

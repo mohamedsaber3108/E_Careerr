@@ -1204,3 +1204,33 @@ class ApplyClick(models.Model):
 
     def __str__(self):
         return f"{self.user_id} → {self.job_id} ({self.channel})"
+
+
+class TrackerCard(models.Model):
+    """FT-05: one card on a candidate's own application board (one per user and job).
+
+    The stage is the candidate's own. A click on Apply only ever puts a card in 'opened'; 'applied' needs the
+    candidate's confirmation (or an application record the candidate already confirmed).
+    """
+
+    STAGES = ["saved", "opened", "applied", "interview", "offer", "closed"]
+    STAGE_CHOICES = [(s, s.capitalize()) for s in STAGES]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tracker_cards")
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="tracker_cards")
+    stage = models.CharField(max_length=12, choices=STAGE_CHOICES, default="saved")
+    notes = models.TextField(blank=True, default="", max_length=2000)
+    reminder_at = models.DateTimeField(null=True, blank=True)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    stage_changed_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "jobs_trackercard"
+        ordering = ["-updated_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "job"], name="uniq_trackercard_user_job")]
+        indexes = [models.Index(fields=["reminder_at", "reminder_sent_at"])]
+
+    def __str__(self):
+        return f"{self.user_id} → {self.job_id} ({self.stage})"
