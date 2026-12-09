@@ -21,14 +21,14 @@ from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
 
 from . import budget, redaction, usage
 from .embeddings import embed
-from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIProviderError
+from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIPIIBlocked, AIProviderError
 from .providers import PROVIDERS, ResolvedRoute
 from .resolve import enabled, invalidate, resolve
 from .sanitize import scrub
 
 __all__ = [
     "generate", "embed", "test_connection", "task_for", "invalidate", "enabled", "resolve",
-    "AIBudgetExceeded", "AIGatewayError", "AINotConfigured", "AIProviderError", "ResolvedRoute",
+    "AIBudgetExceeded", "AIGatewayError", "AINotConfigured", "AIPIIBlocked", "AIProviderError", "ResolvedRoute",
 ]
 
 _ALIAS_TASK = {"haiku": "fast", "sonnet": "chat"}
