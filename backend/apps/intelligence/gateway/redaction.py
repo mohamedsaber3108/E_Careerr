@@ -80,7 +80,7 @@ def no_pii_text(text: str) -> str:
     """
     if not text:
         return text
-    out = pii.redact_pii(text)
+    out = pii.redact_pii(text, names_addresses=True)
     if pii._EMAIL.search(out):
         raise AIPIIBlocked("email address")
     if any(pii._is_phone(m.group(0)) for m in pii._PHONE.finditer(out)):

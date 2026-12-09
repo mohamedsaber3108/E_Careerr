@@ -36,7 +36,8 @@ boto3 Bedrock clients that the gateway's Bedrock provider and a few legacy calle
   - Per-provider redaction policy (`AIRedactionPolicy`, classes email, phone, ID number, card number, API key), same page.
   - **No-PII mode (SEC-24)**: switch on the same page, default OFF. When on, every prompt, system prompt, embedding
     text and agent turn runs through `apps/intelligence/pii.py` before it leaves the server, and a call whose text
-    still holds an email or phone is refused (`AIPIIBlocked`). Names and addresses are not removed by `pii.py`.
+    still holds an email or phone is refused (`AIPIIBlocked`). Since AI-11 the same step also masks names and addresses (`apps/intelligence/pii_names.py`,
+    `redact_pii(names_addresses=True)`, markers `[NAME]` and `[ADDRESS]`): Arabic titles and kinship words plus name tokens, "اسمي", "my name is", "Name:", CV header lines, names from the user profile, Arabic and English street, building, flat, area words and postal codes. Job titles, companies and cities stay. This is masking, not legal compliance: patterns miss unusual names and addresses. Measured on the labelled set in `tests/test_ai11_arabic_pii.py`; minimum thresholds precision 0.90, recall 0.85.
     Voice audio cannot be redacted (see 2).
   - Budgets and per-feature switches (`AIBudget`, `FeatureFlag`).
   - Usage rows (`AIUsage`) keep tokens, cost, latency and error class. They do not keep the text or the key.
