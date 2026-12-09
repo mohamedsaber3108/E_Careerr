@@ -37,7 +37,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 
-EVAL_DIR = Path(__file__).parent / "tests" / "eval"
+EVAL_DIR = Path(__file__).parent / "eval"
 CASES_FILE = EVAL_DIR / "gate_cases.json"
 KB_FILE = EVAL_DIR / "kb.json"
 MODE_THRESHOLD = 0.9

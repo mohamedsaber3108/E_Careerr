@@ -11,7 +11,7 @@ import pytest
 from django.core.cache import cache
 from django.core.management import call_command
 
-from apps.rashid import eval_gate
+from apps.rashid.tests import eval_gate
 from apps.rashid.models import RashidConversation
 
 pytestmark = pytest.mark.rashid_gate

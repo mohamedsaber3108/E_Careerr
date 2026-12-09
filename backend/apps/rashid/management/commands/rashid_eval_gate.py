@@ -12,7 +12,8 @@ from django.core.cache import cache
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.rashid.eval_gate import format_report, run_gate
+# The gate lives with the tests: it swaps the model for a fake, which production code may not do.
+from apps.rashid.tests.eval_gate import format_report, run_gate
 
 
 class Command(BaseCommand):
