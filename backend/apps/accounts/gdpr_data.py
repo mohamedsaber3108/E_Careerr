@@ -351,6 +351,16 @@ def _erase_contact_messages(email: str) -> int:
     return n
 
 
+def _erase_event_targets(user) -> int:
+    """Event rows written by anyone whose target is this user (for example first_login, profile_completed):
+    the target id is the user's primary key, so it is blanked. The event_log category above only covers
+    rows where the user is the actor."""
+    from apps.events.models import EventLog
+
+    return (EventLog.objects.filter(target_type__iexact="user", target_id=str(user.pk))
+            .update(target_id=""))
+
+
 def _erase_email_center(email: str) -> dict[str, int]:
     """Email Center rows that hold the account address (case-insensitive), whether or not they link to the user.
 
@@ -432,6 +442,12 @@ def erase_user_data(user, *, anonymise_user: bool = True) -> dict[str, int]:
     except Exception as exc:
         logger.error("gdpr: erasing email center rows failed: %s", exc, exc_info=True)
         errors.append(f"email_center: {exc}")
+    try:
+        with transaction.atomic():
+            results["event_targets"] = _erase_event_targets(user)
+    except Exception as exc:
+        logger.error("gdpr: erasing event targets failed: %s", exc, exc_info=True)
+        errors.append(f"event_targets: {exc}")
     try:
         with transaction.atomic():
             results["data_export_files"] = _erase_export_files(user)

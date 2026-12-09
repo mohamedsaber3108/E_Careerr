@@ -51,6 +51,21 @@ def test_erasure_registry_blanks_the_new_identifying_columns():
     assert cat.blank["usam_id"] is None and cat.blank["dedupe_key"] is None
 
 
+def test_erasure_blanks_events_that_target_the_user_even_when_written_by_someone_else(user):
+    from apps.accounts.gdpr_data import _erase_event_targets
+
+    other = User.objects.create_user(email="other@example.test", password=None)
+    EventLog.objects.create(event_type="first_login", category="user", target_type="user", target_id=str(user.pk))
+    EventLog.objects.create(event_type="profile_completed", category="user", user=other,
+                            target_type="User", target_id=str(user.pk))
+    EventLog.objects.create(event_type="first_login", category="user", target_type="user", target_id=str(other.pk))
+    EventLog.objects.create(event_type="job_saved", category="job", target_type="job", target_id=str(user.pk))
+    assert _erase_event_targets(user) == 2
+    assert not EventLog.objects.filter(target_type__iexact="user", target_id=str(user.pk)).exists()
+    assert EventLog.objects.filter(target_type="user", target_id=str(other.pk)).count() == 1
+    assert EventLog.objects.filter(target_type="job", target_id=str(user.pk)).count() == 1  # a job id, not the user
+
+
 def test_coverage_lists_17_distinct_events_and_money_is_server_side():
     names = [row[1] for row in event_coverage.COVERAGE]
     assert len(names) == 17 and len(set(names)) == 17
