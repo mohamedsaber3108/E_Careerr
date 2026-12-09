@@ -14,6 +14,7 @@ import contextlib
 import contextvars
 from dataclasses import dataclass
 from decimal import Decimal
+from types import SimpleNamespace
 import logging
 
 logger = logging.getLogger(__name__)
@@ -89,6 +90,26 @@ def record_run(agent, result, *, task: str, feature: str, user_id: int | None = 
     except Exception:
         cost = 0.0
     route = ResolvedRoute(provider="bedrock", model_id=model_id.removeprefix("bedrock:"), source="env", task=task)
+    text_in, text_out = ("", "")
+    if not (tin or tout):  # the run reported no usage: usage.record estimates it per script and flags the row
+        text_in, text_out = _run_text(result)
     usage.record(route=route, task=task, feature=feature, user_id=user_id, staff_id=staff_id,
-                 response=LLMResponse(content="", model=route.model_id, tokens_in=tin, tokens_out=tout,
-                                      latency_ms=latency_ms, cost_usd=cost))
+                 response=LLMResponse(content=text_out, model=route.model_id, tokens_in=tin, tokens_out=tout,
+                                      latency_ms=latency_ms, cost_usd=cost),
+                 request=SimpleNamespace(system_prompt="", prompt=text_in))
+
+
+def _run_text(result) -> tuple[str, str]:
+    """(everything sent to the model, the answer) of an agent run, for the estimate only. Never stored."""
+    sent: list[str] = []
+    try:
+        for m in list(result.all_messages())[:-1]:  # the last message is the answer, counted as output
+            sent.append(str(getattr(m, "instructions", "") or ""))
+            for p in getattr(m, "parts", []):
+                c = getattr(p, "content", None)
+                sent.append(c if isinstance(c, str) else "")
+                args = getattr(p, "args", None)
+                sent.append(args if isinstance(args, str) else "")
+    except Exception:
+        logger.warning("agent_usage._run_text: suppressed error", exc_info=True)
+    return "\n".join(s for s in sent if s), str(getattr(result, "output", "") or "")

@@ -106,10 +106,10 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
         except AIProviderError as e:
             last_exc = e
             usage.record(route=route, task=task, feature=feature, user_id=request.user_id,
-                         error=type(e).__name__)
+                         error=type(e).__name__, response=getattr(e, "partial", None), request=request)
             _alert(route, e)
             continue
-        usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp)
+        usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp, request=request)
         ai_credits.charge(request.user_id, feature)  # only a successful call costs credits
         return resp
     assert last_exc is not None
