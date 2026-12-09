@@ -39,6 +39,7 @@ Design:
 from __future__ import annotations
 
 import logging
+import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
@@ -73,6 +74,8 @@ class ToolContext:
     user_message: str = ""
     # the run's deps object; the agent wrapper marks it tainted after each data-returning tool
     taint_sink: Any = None
+    # the request this call belongs to (a fresh id per context when no agent run supplies one)
+    run_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
     def require_auth(self) -> Optional[str]:
         """Returns an error string if unauthenticated, else None."""
@@ -173,8 +176,8 @@ class ToolRegistry:
             # the user's own newest message asks for it, or is a short "yes" to this very change (same tool and
             # same arguments)
             if (ctx.untrusted_args or ctx.carried_untrusted) and not user_confirmed(
-                    ctx.user_id, name, ctx.user_message, ctx.args):
-                remember_pending(ctx.user_id, name, ctx.args)
+                    ctx.user_id, name, ctx.user_message, ctx.args, ctx.run_id):
+                remember_pending(ctx.user_id, name, ctx.args, ctx.run_id)
                 logger.warning("tool_blocked_untrusted_args %s", name)
                 return ToolResult(text=confirm_message(name, ctx.args, ctx.language))
 

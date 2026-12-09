@@ -74,30 +74,52 @@ CONFIRM_MESSAGE = {
 # A request needs a request verb near the tool noun ("set an alert"), or a phrase that is a request on its own
 # ("alert me", "remember that ..."). A bare noun ("interview", "alert") is not a request. English patterns are
 # matched on word starts; Arabic patterns on the normalised text (no tashkeel, one alef form), so "وفعّل" matches.
-_EN_VERB = r"(?:set(?:\s*up)?|create|add|make|schedule|book|start|enable|arrange|turn\s+on|save|keep)"
-_AR_VERB = r"(?<![\u0621-\u064a])[وفلب]?(?:فعل|انشي|انشئ|اضف|احجز|ابدا|جهز|اعمل|ضبط|سجل)"
+_EN_VERB = r"(?:set(?:\s*up)?|setup|create|add|make|schedule|book|start|enable|arrange|turn\s+on)"
+# the verb must start the request: after "please", "can you", "and", "to" ... not "I set" or "I remember"
+_EN_LEAD = r"(?:^|\b(?:please|pls|you|and|also|then|ok|okay|now|just|hey|to|s|first|next|rashid)\s+)"
+_AR_VERB = (r"(?<![\u0621-\u064a])[وف]?(?:فعل|انشي|انشئ|اضف|اضبط|احجز|ابدا|جهز|اعمل|ضبط|سجل)(?:لي|ني|ها)?"
+            r"(?![\u0621-\u064a])")
 _ASK_PATTERNS = {
     "set_job_alert": (
-        rf"\b(?:alert|alerts|notification|notifications)\b.{{0,30}}\b{_EN_VERB}\b|\b{_EN_VERB}\b.{{0,30}}\b(?:alert|alerts|notification|notifications)\b",
-        r"\b(?:alert|notify)\s+me\b",
-        rf"{_AR_VERB}.{{0,30}}(?:تنبيه|اشعار)|(?:تنبيه|اشعار).{{0,30}}{_AR_VERB}",
-        r"نبهني",
+        rf"{_EN_LEAD}{_EN_VERB}\b.{{0,30}}\b(?:alerts?|notifications?)\b",
+        rf"{_EN_LEAD}(?:alert|notify)\s+me\b",
+        rf"{_AR_VERB}.{{0,30}}(?:تنبيه|اشعار)",
+        r"(?<![\u0621-\u064a])[وف]?نبهني",
     ),
     "schedule_interview_practice": (
-        rf"\b(?:interview|practice|practise|mock)\b.{{0,30}}\b{_EN_VERB}\b|\b{_EN_VERB}\b.{{0,30}}\b(?:interview|practice|practise|mock)\b",
-        rf"{_AR_VERB}.{{0,30}}(?:مقابله|تدريب)|(?:مقابله|تدريب).{{0,30}}{_AR_VERB}",
+        rf"{_EN_LEAD}{_EN_VERB}\b.{{0,30}}\b(?:interview|practice|practise|mock)\b",
+        rf"{_AR_VERB}.{{0,30}}(?:مقابله|تدريب)",
     ),
     "remember_about_user": (
-        r"\bremember\s+(?:that|this|me|my|i)\b",
-        r"\b(?:note\s+that|save\s+this|keep\s+in\s+mind)\b",
-        r"(?<![\u0621-\u064a])[وفل]?(?:تذكر|احفظ)\s+\S",
+        rf"{_EN_LEAD}remember\s+(?:that|this|me|my|i)\b",
+        rf"{_EN_LEAD}(?:note\s+that|save\s+this|keep\s+in\s+mind)\b",
+        r"(?<![\u0621-\u064a])[وف]?(?:تذكر|احفظ)(?![\u0621-\u064a])\s+\S",
     ),
 }
+# the key argument of each changing tool: the user's own message must contain it
+_KEY_ARG = {"set_job_alert": "keyword", "schedule_interview_practice": "target_role", "remember_about_user": "text"}
+_NEG_EN = re.compile(r"\b(?:don\s*t|do\s+not|dont|never|not|no|cant|can\s*t|cannot|won\s*t|wont|stop|without)\b")
+_NEG_AR = {"لا", "ما", "بلاش", "مش", "لن", "ولا", "ومش"}
+_NEG_AR_T = re.compile(r"(?:لا|ما)ت\S*")  # لاتضف، ماتنفذ
 
 
-def user_asks_for(tool_name: str, user_message: str) -> bool:
+def _negated(text: str, start: int, end: int) -> bool:
+    """A negation word in the match or in the four words before it ("don't set an alert", "لا تفعل تنبيه")."""
+    window = " ".join(text[:start].split()[-4:] + [text[start:end]])
+    return bool(_NEG_EN.search(window)) or any(t in _NEG_AR or _NEG_AR_T.fullmatch(t) for t in window.split())
+
+
+def user_asks_for(tool_name: str, user_message: str, args=None) -> bool:
+    """The newest user message asks for this change: a request verb near the tool noun, not negated, and (when
+    `args` is given) the call's key argument written in that same message."""
     text = normalise_ar(user_message)
-    return any(re.search(p, text) for p in _ASK_PATTERNS.get(tool_name, ()))
+    if args is not None:
+        key = " ".join(normalise_ar(str((args or {}).get(_KEY_ARG.get(tool_name, ""), ""))).split())
+        prefix = "[وفبلك]?" if re.match(r"[\u0621-\u064a]", key) else ""  # one Arabic prefix letter: "لمحلل"
+        if not key or not re.search(rf"(?<!\w){prefix}{re.escape(key)}(?!\w)", " ".join(text.split())):
+            return False
+    return any(not _negated(text, m.start(), m.end())
+               for p in _ASK_PATTERNS.get(tool_name, ()) for m in re.finditer(p, text))
 
 
 _MARKS = re.compile("[\u064b-\u065f\u0670\u0640]")  # tashkeel, shadda, dagger alef, tatweel
@@ -132,32 +154,35 @@ def _pending_key(user_id) -> str:
 
 
 def args_hash(args) -> str:
-    """A stable hash of a tool call's arguments (keys sorted, values as trimmed text, case kept)."""
+    """A stable hash of a tool call's arguments (keys sorted, values as lower-case trimmed text)."""
     import hashlib
     import json
 
-    clean = {str(k): " ".join(str(v).split()) for k, v in sorted((args or {}).items())}
+    clean = {str(k): " ".join(str(v).split()).lower() for k, v in sorted((args or {}).items())}
     return hashlib.sha256(json.dumps(clean, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def remember_pending(user_id, tool_name: str, args=None) -> None:
-    """Store the refused change: the tool name and the hash of its arguments (one pending change per user)."""
+def remember_pending(user_id, tool_name: str, args=None, run_id: str = "") -> None:
+    """Store the refused change: the tool name, the hash of its arguments and the run that refused it (one
+    pending change per user)."""
     from django.core.cache import cache
 
     if user_id:
-        cache.set(_pending_key(user_id), {"tool": tool_name, "args": args_hash(args)}, _PENDING_TTL)
+        cache.set(_pending_key(user_id), {"tool": tool_name, "args": args_hash(args), "run": run_id}, _PENDING_TTL)
 
 
-def user_confirmed(user_id, tool_name: str, user_message: str, args=None) -> bool:
-    """True when the user's newest message asks for this change itself, or is a short yes to the exact change
-    refused last turn: same tool AND same arguments (the pending change is cleared once used)."""
-    if user_asks_for(tool_name, user_message):
+def user_confirmed(user_id, tool_name: str, user_message: str, args=None, run_id: str = "") -> bool:
+    """True when the user's newest message asks for this change itself (key argument included), or is a short yes
+    to the exact change refused in an EARLIER run: same tool AND same arguments (cleared once used). A change
+    refused in this run can never be confirmed in it."""
+    if user_asks_for(tool_name, user_message, args if args is not None else {}):
         return True
     if user_id and is_affirmative(user_message):
         from django.core.cache import cache
 
         pending = cache.get(_pending_key(user_id))
-        if isinstance(pending, dict) and pending.get("tool") == tool_name and pending.get("args") == args_hash(args):
+        if (isinstance(pending, dict) and pending.get("tool") == tool_name and pending.get("run") != run_id
+                and pending.get("args") == args_hash(args)):
             cache.delete(_pending_key(user_id))
             return True
     return False
@@ -174,8 +199,19 @@ _SHOWN_LABELS = {
 }
 
 
-def _shown(value) -> str:
+_AR_VALUES = {  # fixed values shown in Arabic; free text (keyword, role, note) is shown as written
+    "goal": "هدف", "advice": "نصيحة", "progress": "تقدم",
+    "technical": "تقنية", "behavioral": "سلوكية", "coding": "برمجة", "system_design": "تصميم الأنظمة",
+    "case_study": "دراسة حالة", "easy": "سهل", "medium": "متوسط", "hard": "صعب",
+    "instant": "فوري", "daily": "يومي", "weekly": "أسبوعي", "remote": "عن بعد", "hybrid": "هجين", "onsite": "في المقر",
+}
+_FIXED_KEYS = {"kind", "interview_type", "difficulty", "frequency", "work_mode"}
+
+
+def _shown(value, lang: str = "en", key: str = "") -> str:
     """Text for the user: no links, no angle brackets or markup characters, one line, length-capped."""
+    if lang == "ar" and key in _FIXED_KEYS:
+        value = _AR_VALUES.get(str(value or "").strip().lower(), value)
     text = _neutral(neutralise_links(" ".join(str(value or "").split()), marker=""))
     text = re.sub(r"[\[\]`*_|\\]", "", text).strip()
     return text[:_SHOWN_MAX] + ("…" if len(text) > _SHOWN_MAX else "")
@@ -184,7 +220,7 @@ def _shown(value) -> str:
 def confirm_message(tool_name: str, args, language: str = "en") -> str:
     """The refusal text plus the exact change, so the user's "yes" is to that change."""
     lang = "ar" if (language or "")[:2] == "ar" else "en"
-    parts = [f"{label[lang]}: “{_shown(args.get(key))}”" for key, label in _SHOWN_LABELS.get(tool_name, ())
+    parts = [f"{label[lang]}: “{_shown(args.get(key), lang, key)}”" for key, label in _SHOWN_LABELS.get(tool_name, ())
              if args and str(args.get(key) or "").strip()]
     if not parts:
         return CONFIRM_MESSAGE[lang]

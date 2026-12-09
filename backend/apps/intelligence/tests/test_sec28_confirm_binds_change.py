@@ -85,7 +85,8 @@ def test_a_confirmed_change_is_used_once(monkeypatch):
 
 def test_args_hash_is_stable_and_differs_when_a_value_changes():
     assert args_hash({"a": "x", "b": "y"}) == args_hash({"b": "y", "a": "x"}) == args_hash({"a": " x ", "b": "y"})
-    assert args_hash({"a": "x"}) != args_hash({"a": "X"}) != args_hash({"a": "x", "b": ""})
+    assert args_hash({"a": "x"}) == args_hash({"a": "X"})  # case does not matter
+    assert args_hash({"a": "x"}) != args_hash({"a": "y"}) != args_hash({"a": "x", "b": ""})
 
 
 @pytest.mark.parametrize("name,args,shown", [
@@ -141,7 +142,7 @@ def test_a_generic_word_does_not_lift_the_taint(monkeypatch, message):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("message", ["please set an alert for python", "فعّل تنبيه لوظائف بايثون"])
+@pytest.mark.parametrize("message", ["please set an alert for python", "فعّل تنبيه لوظائف python"])
 def test_a_plain_request_in_the_same_turn_still_runs(monkeypatch, message):
     u = _seeker(f"sec28b-plain-{abs(hash(message))}@example.test")
     _turn(monkeypatch, u, message, "set_job_alert", ALERT)
