@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import { Network, Search, Loader2, Target, Route as RouteIcon, Sparkles, AlertTriangle } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -92,6 +93,7 @@ export default function CareerGraph() {
               title={isAr ? "المهارات المطلوبة" : "Required skills"}
               loading={roleSkills.isPending}
               error={roleSkills.isError}
+              onRetry={() => roleSkills.mutate(submitted)}
               items={skillList}
               empty={isAr ? "لا توجد بيانات مهارات لهذا الدور بعد." : "No skill data for this role yet."}
               tone="primary"
@@ -101,6 +103,7 @@ export default function CareerGraph() {
               title={isAr ? "فجوات مهاراتك" : "Your skill gaps"}
               loading={gaps.isPending}
               error={gaps.isError}
+              onRetry={() => gaps.mutate(submitted)}
               items={gapList}
               empty={isAr ? "لا توجد فجوات محسوبة (أكمل ملفك لنتائج أدق)." : "No computed gaps yet (complete your profile for sharper results)."}
               tone="warning"
@@ -110,6 +113,7 @@ export default function CareerGraph() {
               title={isAr ? "مسارات النمو" : "Growth paths"}
               loading={paths.isPending}
               error={paths.isError}
+              onRetry={() => paths.mutate(submitted)}
               items={pathList}
               empty={isAr ? "لا توجد مسارات مقترحة بعد." : "No suggested paths yet."}
               tone="neutral"
@@ -122,12 +126,14 @@ export default function CareerGraph() {
 }
 
 function GraphCard({
-  icon: Icon, title, loading, error, items, empty, tone,
+  icon: Icon, title, loading, error, items, empty, tone, onRetry,
 }: {
+  onRetry: () => void;
   icon: React.ComponentType<{ className?: string }>;
   title: string; loading: boolean; error: boolean; items: string[]; empty: string;
   tone: "primary" | "warning" | "neutral";
 }) {
+  const { t } = useTranslation();
   const chip =
     tone === "warning"
       ? "bg-warning/10 text-warning-foreground border-warning/20"
@@ -145,7 +151,10 @@ function GraphCard({
         {loading ? (
           <div className="flex items-center gap-2 text-muted-foreground py-6"><Loader2 className="h-4 w-4 animate-spin" /> …</div>
         ) : error ? (
-          <div className="flex items-center gap-2 text-muted-foreground py-6"><AlertTriangle className="h-4 w-4" /> —</div>
+          <div role="alert" className="flex flex-col items-start gap-3 text-muted-foreground py-4">
+            <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" /> {t("careerGraph.loadFailed")}</span>
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>{t("careerGraph.retry")}</Button>
+          </div>
         ) : items.length === 0 ? (
           <p className="text-body text-muted-foreground py-2">{empty}</p>
         ) : (

@@ -874,7 +874,7 @@ class UserTimelineView(APIView):
                     "timestamp": evt.created_at,
                 })
         except (ImportError, Exception):
-            pass
+            logger.warning("admin_api_views.get: suppressed error", exc_info=True)
 
         # Sort combined events by timestamp descending
         events.sort(key=lambda e: e["timestamp"], reverse=True)
@@ -1895,7 +1895,7 @@ class DecisionSupportAlertsView(APIView):
                     "value": round(today_cost, 2),
                 })
         except Exception:
-            pass
+            logger.warning("admin_api_views.get: suppressed error", exc_info=True)
 
         try:
             # REAL BUG FIX: this previously imported `apps.scraper.models.
@@ -1926,7 +1926,7 @@ class DecisionSupportAlertsView(APIView):
                     "value": len(stale),
                 })
         except Exception:
-            pass
+            logger.warning("admin_api_views.get: suppressed error", exc_info=True)
 
         # §7/§11 anomaly detection: historical-average-vs-current-run,
         # normalized-but-not-created, verified-but-not-direct-apply-verified.
@@ -1937,7 +1937,7 @@ class DecisionSupportAlertsView(APIView):
         try:
             alerts.extend(_scraper_anomaly_alerts(now))
         except Exception:
-            pass
+            logger.warning("admin_api_views.get: suppressed error", exc_info=True)
 
         try:
             from django.core.cache import cache
@@ -1986,7 +1986,7 @@ class DecisionSupportAlertsView(APIView):
                     "value": overdue,
                 })
         except Exception:
-            pass
+            logger.warning("admin_api_views.get: suppressed error", exc_info=True)
 
         return Response({
             "alerts": alerts,
@@ -2176,7 +2176,7 @@ class AdminRashidStatsView(APIView):
                 if e.data:
                     today_ai_cost += float(e.data.get("cost_usd", 0))
         except Exception:
-            pass
+            logger.warning("admin_api_views.get: suppressed error", exc_info=True)
 
         return Response({
             "success": True,

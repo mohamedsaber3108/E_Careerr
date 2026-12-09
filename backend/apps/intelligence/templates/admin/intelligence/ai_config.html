@@ -60,6 +60,16 @@
         {% if gateway_on %}{% translate "Turn the gateway off" %}{% else %}{% translate "Turn the gateway on" %}{% endif %}
       </button>
     </form>
+    <p style="margin-block-start:1rem">{% translate "No-PII mode: every prompt is stripped of emails, phone numbers and ID numbers before it leaves the server, and a call that still holds an email or phone is refused. Voice audio cannot be stripped." %}
+      <strong>{% if no_pii_on %}{% translate "Now on." %}{% else %}{% translate "Now off." %}{% endif %}</strong></p>
+    <form method="post" class="row">
+      <input type="hidden" name="action" value="toggle_no_pii">
+      <input type="hidden" name="no_pii_mode" value="{% if no_pii_on %}0{% else %}1{% endif %}">
+      {% include "admin/intelligence/_ai_auth.html" %}
+      <button type="submit" class="{% if no_pii_on %}danger{% endif %}">
+        {% if no_pii_on %}{% translate "Turn no-PII mode off" %}{% else %}{% translate "Turn no-PII mode on" %}{% endif %}
+      </button>
+    </form>
   </section>
 
   {% include "admin/intelligence/_ai_cards.html" %}

@@ -13,6 +13,9 @@ from apps.accounts.mfa import IsStaffMFA
 from rest_framework.response import Response
 
 from apps.core.flags import FeatureEnabled
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def _reply_language(message: str, ui_language: str = "") -> str:
@@ -139,7 +142,7 @@ def chat_with_rashid(request):
                 },
             )
         except Exception:
-            pass
+            logger.warning("views.chat_with_rashid: suppressed error", exc_info=True)
 
         return Response({
             "response": output,

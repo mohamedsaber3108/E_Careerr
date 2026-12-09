@@ -3,6 +3,9 @@ from datetime import datetime, time, timezone
 from rest_framework import serializers
 from django.contrib.humanize.templatetags.humanize import naturaltime
 from apps.jobs.models import Company, Source, Tag, Job, JobTag
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -397,7 +400,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             if hasattr(obj, 'employer_posting') and obj.employer_posting:
                 return obj.employer_posting.custom_form_fields or []
         except Exception:
-            pass
+            logger.warning("serializers.get_custom_form_fields: suppressed error", exc_info=True)
         return []
 
 

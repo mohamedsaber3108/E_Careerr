@@ -1,79 +1,110 @@
 """
-Content-Security-Policy-Report-Only middleware (directive item 18).
+Content-Security-Policy middleware (directive item 18, matrix row SEC-14).
 
-Report-Only, not enforcing: this platform has never shipped a CSP before,
-so switching straight to an enforcing policy risks silently breaking a
-legitimate integration this audit missed. Report-Only lets the policy run
-in production, collect real violation reports, and be promoted to
-enforcing (`Content-Security-Policy`) once a reporting period confirms the
-allow-list is complete — a deliberate, reversible rollout step, not a
-finished security control yet.
+Mode switch: setting CSP_ENFORCE (env, default False).
+  - False: the policy is sent as `Content-Security-Policy-Report-Only` (nothing is blocked).
+  - True : the same policy is sent as the enforcing `Content-Security-Policy` header, and the Report-Only
+           header is dropped (it would only repeat the same reports).
+Both carry `report-uri` to /api/v1/monitoring/csp-report/ (apps/monitoring/csp_reports.py), so the owner can
+read `manage.py csp_report_summary` before flipping the switch.
 
-Origin inventory (verified against actual code, not assumed):
-  - 'self'                         frontend's own origin (static build + API same-origin via nginx proxy)
-  - api (same-origin via nginx /api/ proxy, see deploy/nginx.conf)        — connect-src
-  - wss:/ws: same-origin           Django Channels WebSocket (apps/rashid, RashidChat.tsx derives wss://<host> from window.location)
-  - https://fonts.googleapis.com   Google Fonts stylesheet (frontend/src/index.css @import)
-  - https://fonts.gstatic.com      Google Fonts actual font files (loaded by the stylesheet above)
-  - https://checkout.stripe.com    Stripe Hosted Checkout — reached via a full-page
-                                    navigation (window.location.href = checkout_url in
-                                    Billing.tsx), never an embedded iframe/script, so it
-                                    only needs frame-src/navigate-level allowance, not
-                                    script-src
-  - https://accounts.google.com    Google OAuth (django-allauth SOCIALACCOUNT_PROVIDERS
-                                    'google' is configured; the browser redirects here for
-                                    the OAuth consent flow)
-  - media/S3 (same-origin today): CVs/avatars are served from this platform's own
-                                    /media/ path (local disk + nginx alias, confirmed in
-                                    apps/core upload pipeline investigation) — NOT a
-                                    separate S3/CloudFront origin today, so no additional
-                                    img-src/media-src origin is needed for file serving.
-                                    AWS S3 IS used server-side (boto3, apps/interviews
-                                    voice_service.py and others) but never loaded directly
-                                    by the browser — those calls happen in the Django
-                                    backend, not from client-side JS, so no browser-facing
-                                    CSP origin applies to them.
+Scope: this header is set on responses Django produces (API, Django admin, static through WhiteNoise). The SPA's
+index.html is served by nginx, so its policy needs the same string in nginx (owner/deploy step, see docs).
 
-No other third-party script/style/frame origins were found in the frontend
-(confirmed: no analytics/tracking SDKs exist per the Legal/Privacy audit;
-no CDN script tags in index.html; AlexBank provider is non-production
-SCAFFOLD with no frontend-facing origin).
+The policy depends on the path (one profile each):
+  - default (API, everything else): scripts only from 'self' plus the card gateway origin (MPGS_BASE_URL, the
+    Hosted Checkout script is <MPGS_BASE_URL>/static/checkout/checkout.min.js, loaded by the SPA).
+  - /admin/ (Unfold): scripts 'self' + a per-response nonce + 'unsafe-eval'. Unfold's Alpine.js build evaluates
+    x-data expressions, which needs 'unsafe-eval'; Unfold, theme.js, shell.js and webauthn.js are all external
+    files, so 'unsafe-inline' is NOT allowed for scripts. Our own templates can add inline scripts with the nonce
+    (context processor `csp_nonce`, also `request.csp_nonce`).
+  - /api/docs/ and /api/redoc/ (staff only): drf-spectacular loads Swagger UI / Redoc from cdn.jsdelivr.net and
+    uses inline script, so that profile allows both.
+Styles keep 'unsafe-inline' everywhere: React and Unfold use style attributes, which a nonce cannot cover.
+
+Origin inventory (verified against code):
+  - 'self'                       SPA, API (nginx /api/ proxy), /media/ (local disk, no S3 origin in the browser)
+  - wss:/ws: same origin         Django Channels (Rashid chat derives wss://<host> from window.location)
+  - fonts.googleapis.com / fonts.gstatic.com   frontend/src/index.css @import
+  - checkout.stripe.com          Stripe hosted checkout (full-page navigation; frame/form-action only)
+  - accounts.google.com          Google OAuth redirect (django-allauth)
+  - MPGS_BASE_URL origin         Mastercard Gateway Hosted Checkout script, payment page, form posts
+No analytics/tracking SDKs exist.
 """
 from __future__ import annotations
 
-CSP_REPORT_ONLY_POLICY = "; ".join([
-    "default-src 'self'",
-    # 'unsafe-inline'/'unsafe-eval' are intentionally still permitted for
-    # script-src/style-src at this Report-Only stage — tightening further
-    # requires confirming the frontend build's actual inline-script/style
-    # usage first (Vite/React commonly inject inline styles); narrowing
-    # this is a follow-up once violation reports are reviewed, not
-    # something to guess at here.
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:",
-    "connect-src 'self' wss: ws:",
-    "frame-src https://checkout.stripe.com https://accounts.google.com",
-    "form-action 'self' https://checkout.stripe.com https://accounts.google.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-])
+import secrets
+from urllib.parse import urlparse
+
+from django.conf import settings
+
+REPORT_URI_PATH = "/api/v1/monitoring/csp-report/"
+DOCS_PREFIXES = ("/api/docs/", "/api/redoc/")
+ADMIN_PREFIX = "/admin/"
 
 
-class ContentSecurityPolicyReportOnlyMiddleware:
-    """Adds a `Content-Security-Policy-Report-Only` header to every
-    response. Report-only: violations are reported to the browser console
-    (and, once `report-uri`/`report-to` is configured with a real
-    collection endpoint, to that endpoint) but NOTHING is blocked. This is
-    additive — it does not replace or modify any existing security header
-    (HSTS, X-Frame-Options, etc. are set elsewhere and untouched).
-    """
+def gateway_origin() -> str:
+    """https origin of the MPGS gateway from settings, or '' when unset or not https."""
+    base = str(getattr(settings, "MPGS_BASE_URL", "") or "").strip()
+    parsed = urlparse(base)
+    if parsed.scheme != "https" or not parsed.netloc:
+        return ""
+    return f"https://{parsed.netloc}"
 
+
+def build_policy(path: str, nonce: str = "") -> str:
+    gw = gateway_origin()
+    gw_list = [gw] if gw else []
+    if path.startswith(DOCS_PREFIXES):
+        script = ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net"]
+        extra = ["worker-src 'self' blob:"]
+    elif path.startswith(ADMIN_PREFIX):
+        script = ["'self'", "'unsafe-eval'"] + ([f"'nonce-{nonce}'"] if nonce else [])
+        extra = []
+    else:
+        script = ["'self'"] + gw_list
+        extra = []
+    parts = [
+        "default-src 'self'",
+        "script-src " + " ".join(script),
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"
+        + (" https://cdn.jsdelivr.net" if path.startswith(DOCS_PREFIXES) else ""),
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob:" + (" https:" if path.startswith(DOCS_PREFIXES) else ""),
+        "connect-src 'self' wss: ws:",
+        " ".join(["frame-src", "https://checkout.stripe.com", "https://accounts.google.com", *gw_list]),
+        " ".join(["form-action", "'self'", "https://checkout.stripe.com", "https://accounts.google.com", *gw_list]),
+        "object-src 'none'",
+        "base-uri 'self'",
+        "frame-ancestors 'none'",
+        *extra,
+        f"report-uri {REPORT_URI_PATH}",
+    ]
+    return "; ".join(parts)
+
+
+class ContentSecurityPolicyMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        nonce = secrets.token_urlsafe(16)
+        request.csp_nonce = nonce
         response = self.get_response(request)
-        response["Content-Security-Policy-Report-Only"] = CSP_REPORT_ONLY_POLICY
+        policy = build_policy(request.path, nonce)
+        if getattr(settings, "CSP_ENFORCE", False):
+            response["Content-Security-Policy"] = policy
+            if "Content-Security-Policy-Report-Only" in response:
+                del response["Content-Security-Policy-Report-Only"]
+        else:
+            response["Content-Security-Policy-Report-Only"] = policy
         return response
+
+
+# Old name, still referenced by older settings files.
+ContentSecurityPolicyReportOnlyMiddleware = ContentSecurityPolicyMiddleware
+
+
+def csp_nonce(request):
+    """Template context processor: {{ csp_nonce }} for inline <script nonce="..."> blocks."""
+    return {"csp_nonce": getattr(request, "csp_nonce", "")}

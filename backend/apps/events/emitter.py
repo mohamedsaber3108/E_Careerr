@@ -80,26 +80,22 @@ def emit(
     target_id: str = "",
     data: dict[str, Any] | None = None,
     request=None,
+    product: str = "career",
+    dedupe_key: str | None = None,
+    consent_purpose: str = "",
 ):
     """
     Emit an event. Non-blocking — writes to DB via Celery task.
+
+    `dedupe_key` (unique per product) makes a repeated emit write one row only. `consent_purpose` is an id from
+    apps/legal/consent_purposes.py. `usam_id` is filled from the user's stable id.
 
     For high-frequency events in hot paths, use emit_async() instead.
     """
     from apps.events.tasks import write_event
 
-    session_id = ""
-    ip_address = None
-    user_agent = ""
-
-    if request:
-        session_id = request.session.session_key or ""
-        ip_address = _get_client_ip(request)
-        user_agent = request.META.get("HTTP_USER_AGENT", "")[:500]
-
-    user_id = None
-    if user and hasattr(user, "id") and user.is_authenticated:
-        user_id = user.id
+    session_id, ip_address, user_agent = _request_context(request)
+    user_id, usam_id = _user_ids(user)
 
     write_event.delay(
         event_type=event_type,
@@ -111,6 +107,10 @@ def emit(
         session_id=session_id,
         ip_address=ip_address,
         user_agent=user_agent,
+        product=product,
+        usam_id=usam_id,
+        dedupe_key=dedupe_key,
+        consent_purpose=consent_purpose,
     )
 
     logger.debug(
@@ -130,24 +130,17 @@ def emit_sync(
     target_id: str = "",
     data: dict[str, Any] | None = None,
     request=None,
+    product: str = "career",
+    dedupe_key: str | None = None,
+    consent_purpose: str = "",
 ):
-    """Emit an event synchronously (for critical events that must not be lost)."""
-    from apps.events.models import EventLog
+    """Emit an event synchronously (for critical events that must not be lost). Same fields as emit()."""
+    from apps.events.tasks import store_event
 
-    session_id = ""
-    ip_address = None
-    user_agent = ""
+    session_id, ip_address, user_agent = _request_context(request)
+    user_id, usam_id = _user_ids(user)
 
-    if request:
-        session_id = request.session.session_key or ""
-        ip_address = _get_client_ip(request)
-        user_agent = request.META.get("HTTP_USER_AGENT", "")[:500]
-
-    user_id = None
-    if user and hasattr(user, "id") and user.is_authenticated:
-        user_id = user.id
-
-    EventLog.objects.create(
+    store_event(
         event_type=event_type,
         category=category,
         user_id=user_id,
@@ -157,7 +150,26 @@ def emit_sync(
         session_id=session_id,
         ip_address=ip_address,
         user_agent=user_agent,
+        product=product,
+        usam_id=usam_id,
+        dedupe_key=dedupe_key,
+        consent_purpose=consent_purpose,
     )
+
+
+def _request_context(request):
+    if not request:
+        return "", None, ""
+    return (request.session.session_key or "", _get_client_ip(request),
+            request.META.get("HTTP_USER_AGENT", "")[:500])
+
+
+def _user_ids(user):
+    """(user id, stable USAM id as text). usam_id is the account's `uuid`; None when there is no signed-in user."""
+    if user and hasattr(user, "id") and user.is_authenticated:
+        uid = getattr(user, "uuid", None)
+        return user.id, str(uid) if uid else None
+    return None, None
 
 
 def _get_client_ip(request) -> str | None:

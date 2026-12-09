@@ -16,6 +16,9 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
+import logging
+
+logger = logging.getLogger(__name__)
 
 PII_NAME = re.compile(r"(^|_)(email|phone|mobile|address)$")
 # Staff-only or non-person tables: shown in full.
@@ -73,7 +76,7 @@ def _masked_column(modeladmin, name):
         modeladmin.model._meta.get_field(name)
         column.admin_order_field = name
     except Exception:
-        pass
+        logger.warning("admin_pii._masked_column: suppressed error", exc_info=True)
     column.__name__ = f"masked_{name}"
     return column
 

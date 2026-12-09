@@ -434,6 +434,80 @@ msgstr "أُعيد عدّ الشريحة."
 msgid "Segment builder"
 msgstr "منشئ الشرائح"
 
+#: apps/analytics/admin_forecasts.py
+msgid "Forecasts"
+msgstr "التوقعات"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Days ahead"
+msgstr "عدد الأيام القادمة"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Last update"
+msgstr "آخر تحديث"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Each forecast repeats the same weekday of the last week. The range is the 80% prediction interval taken from how far that rule missed in the past. A forecast is an estimate, not a promise."
+msgstr "كل توقع يكرر نفس يوم الأسبوع من الأسبوع الأخير. النطاق هو فترة التنبؤ بنسبة 80٪ ويؤخذ من مقدار خطأ هذه القاعدة في الماضي. التوقع تقدير وليس وعدا."
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+#, python-format
+msgid "No forecast is made with fewer than %(min_samples)s days of history."
+msgstr "لا يُصدر أي توقع إذا كان السجل أقل من %(min_samples)s يوما."
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Sample size (days of history)"
+msgstr "حجم العينة (أيام السجل)"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Latest day in the data"
+msgstr "آخر يوم في البيانات"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+#, python-format
+msgid "No forecast: only %(n)s days of history, at least %(minimum)s are needed."
+msgstr "لا يوجد توقع: السجل %(n)s يوما فقط والمطلوب %(minimum)s يوما على الأقل."
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Next days"
+msgstr "الأيام القادمة"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Forecast"
+msgstr "التوقع"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Range low"
+msgstr "حد أدنى للنطاق"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Range high"
+msgstr "حد أعلى للنطاق"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Actual against forecast, last days"
+msgstr "الفعلي مقابل التوقع في الأيام الأخيرة"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "forecast made without these days"
+msgstr "التوقع تم دون هذه الأيام"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "inside the range"
+msgstr "ضمن النطاق"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Actual"
+msgstr "الفعلي"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Inside the range"
+msgstr "ضمن النطاق"
+
+#: apps/analytics/templates/admin/analytics/forecasts.html
+msgid "Not enough history to compare against actual values yet."
+msgstr "السجل لا يكفي للمقارنة بالقيم الفعلية بعد."
+
 #: apps/analytics/admin_pages.py:168
 msgid "The AI service is not available right now. Nothing was drafted."
 msgstr "خدمة الذكاء الاصطناعي غير متاحة الآن. لم تُكتب أي مسودة."
@@ -18025,6 +18099,40 @@ msgstr "بوابة الذكاء الاصطناعي تعمل الآن."
 #: apps/intelligence/admin_pages.py:171
 msgid "The AI gateway is now off."
 msgstr "بوابة الذكاء الاصطناعي متوقفة الآن."
+
+#: apps/intelligence/admin_pages.py
+msgid "No-PII mode is now on."
+msgstr "وضع منع البيانات الشخصية يعمل الآن."
+
+#: apps/intelligence/admin_pages.py
+msgid "No-PII mode is now off."
+msgstr "وضع منع البيانات الشخصية متوقف الآن."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid ""
+"No-PII mode: every prompt is stripped of emails, phone numbers and ID numbers "
+"before it leaves the server, and a call that still holds an email or phone is "
+"refused. Voice audio cannot be stripped."
+msgstr ""
+"وضع منع البيانات الشخصية: تُحذف البريد الإلكتروني وأرقام الهاتف وأرقام الهوية "
+"من كل طلب قبل خروجه من الخادم، ويُرفض أي طلب ما زال يحتوي على بريد إلكتروني أو "
+"رقم هاتف. لا يمكن حذف البيانات من الصوت."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Now on."
+msgstr "يعمل الآن."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Now off."
+msgstr "متوقف الآن."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Turn no-PII mode off"
+msgstr "إيقاف وضع منع البيانات الشخصية"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Turn no-PII mode on"
+msgstr "تشغيل وضع منع البيانات الشخصية"
 
 #: apps/intelligence/admin_pages.py:186 apps/intelligence/admin_pages.py:234
 msgid "This credential does not exist."

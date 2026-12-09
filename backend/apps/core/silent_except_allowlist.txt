@@ -1,0 +1,4 @@
+# SEC-20: broad 'except Exception: pass' sites that are allowed to stay silent.
+# Format: apps-relative/path.py:function   # reason (one line per site, a reason is required)
+# Empty on purpose: every site found on 2026-12-09 now logs a warning. Narrow handlers
+# (DoesNotExist, ValueError, ImportError ...) are not checked by this test.

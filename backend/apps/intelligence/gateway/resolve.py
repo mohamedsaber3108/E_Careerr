@@ -15,7 +15,7 @@ from .providers import ResolvedRoute
 
 CACHE_SECONDS = 60
 _lock = threading.Lock()
-_cache: dict = {"at": 0.0, "enabled": False, "routes": {}}
+_cache: dict = {"at": 0.0, "enabled": False, "no_pii": False, "routes": {}}
 
 
 def invalidate() -> None:
@@ -49,12 +49,19 @@ def _load() -> None:
             resolved = _to_resolved(r)
             if resolved:
                 routes[r.task] = resolved
-    _cache.update(at=time.monotonic(), enabled=bool(cfg and cfg.enabled), routes=routes)
+    _cache.update(at=time.monotonic(), enabled=bool(cfg and cfg.enabled),
+                  no_pii=bool(cfg and cfg.no_pii_mode), routes=routes)
 
 
 def enabled() -> bool:
     _ensure()
     return bool(_cache["enabled"])
+
+
+def no_pii() -> bool:
+    """SEC-24 no-PII mode (works with the gateway off too: the legacy Bedrock path is covered)."""
+    _ensure()
+    return bool(_cache["no_pii"])
 
 
 def _ensure() -> None:
