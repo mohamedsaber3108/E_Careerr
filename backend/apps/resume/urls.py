@@ -17,6 +17,8 @@ urlpatterns = [
     path('resumes/<uuid:resume_id>/update/', views.update_resume, name='update-resume'),
     path('resumes/<uuid:resume_id>/delete/', views.delete_resume, name='delete-resume'),
     path('export/', views.export_resume, name='export-resume'),
+    path('resumes/<uuid:resume_id>/json-resume/', views.export_json_resume, name='export-json-resume'),
+    path('resumes/<uuid:resume_id>/json-resume/preview/', views.preview_json_resume_import, name='preview-json-resume'),
 
     # Profile sections (list + create on same path)
     path('profile-sections/', views.profile_sections_list_create, name='profile-sections-list-create'),

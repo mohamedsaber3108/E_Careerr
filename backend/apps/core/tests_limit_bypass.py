@@ -218,6 +218,8 @@ NOT_COVERED_HERE = {
     "cms": "admin CMS preview with throttle_classes = [] by design (staff only)",
     "contact": "public contact form, 5 an hour per address (ContactThrottle); the 429 is tested in tests_contact.py",
     "interviews": "websocket-style burst scope on the interview API (covered by its own tests)",
+    "json-resume": "per-user JSON Resume import preview (20 a minute, JsonResumePreviewThrottle); keyed on the "
+                   "signed-in user, the 429 is tested in apps/resume/tests_json_resume.py",
 }
 
 
