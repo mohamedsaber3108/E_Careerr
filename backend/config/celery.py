@@ -90,6 +90,10 @@ app.conf.beat_schedule = {
         'task': 'apps.emails.tasks.dispatch_center_campaigns',
         'schedule': crontab(minute='*'),  # every minute: the campaign rate limit is per minute
     },
+    'email-center-purge-imports': {
+        'task': 'apps.emails.tasks.purge_import_batches',
+        'schedule': crontab(hour=3, minute=30),  # daily: import batches older than 30 days hold addresses for no reason
+    },
     'send-re-engagement': {
         'task': 'apps.emails.tasks.send_re_engagement_emails',
         'schedule': crontab(hour=10, minute=0, day_of_week=0),  # Sunday 10 AM
