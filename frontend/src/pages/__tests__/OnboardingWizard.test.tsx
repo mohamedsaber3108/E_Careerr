@@ -62,6 +62,47 @@ function renderPage() {
   );
 }
 
+describe("OnboardingWizard goal hand-off (FE-20)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    mocks.lang = "en";
+    mocks.getState.mockResolvedValue(STATE);
+  });
+
+  it("links to the page of an allowlisted goal", async () => {
+    render(
+      <MemoryRouter initialEntries={["/app/onboarding?goal=interview"]}>
+        <OnboardingWizard />
+      </MemoryRouter>,
+    );
+    const link = await screen.findByRole("link", { name: "Continue to interview practice" });
+    expect(link.getAttribute("href")).toBe("/app/interviews");
+  });
+
+  it("shows the Arabic label when the language is Arabic", async () => {
+    mocks.lang = "ar";
+    render(
+      <MemoryRouter initialEntries={["/app/onboarding?goal=alerts"]}>
+        <OnboardingWizard />
+      </MemoryRouter>,
+    );
+    const link = await screen.findByRole("link", { name: /تنبيهات الوظائف/ });
+    expect(link.getAttribute("href")).toBe("/app/alerts");
+  });
+
+  it("ignores an unknown or malicious goal", async () => {
+    render(
+      <MemoryRouter initialEntries={["/app/onboarding?goal=https://evil.example/x"]}>
+        <OnboardingWizard />
+      </MemoryRouter>,
+    );
+    await screen.findByRole("button", { name: "Next" });
+    expect(screen.queryByText(/Continue to/)).toBeNull();
+    expect(document.querySelector('a[href*="evil"]')).toBeNull();
+  });
+});
+
 async function toGoals() {
   fireEvent.click(await screen.findByRole("button", { name: "Next" }));
   await screen.findByText("Python");

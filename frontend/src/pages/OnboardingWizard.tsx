@@ -4,7 +4,8 @@
  * number and job shown comes from the backend, nothing is invented here.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { clearGoal, goalPath, readGoalParam, readStoredGoal, type Goal } from "@/lib/goal-handoff";
 import { AppShell } from "@/components/shells/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -180,6 +181,16 @@ export default function OnboardingWizard() {
     if (STEPS[index] === "report" && !report) void loadReport();
   }, [index, report, loadReport]);
 
+  // Portal hand-off (FE-20): allowlisted goal only, mapped to a fixed internal path.
+  const { search } = useLocation();
+  const goal = readGoalParam(search) ?? readStoredGoal();
+  const goalLabels: Record<Goal, string> = {
+    search: t.goalSearch,
+    cv: t.goalCv,
+    interview: t.goalInterview,
+    alerts: t.goalAlerts,
+  };
+
   const labels = [t.stepCv, t.stepSkills, t.stepGoals, t.stepReport];
   const cvStatus = state?.cv.parse_status;
 
@@ -192,6 +203,13 @@ export default function OnboardingWizard() {
   return (
     <AppShell>
       <PageHeader title={t.title} subtitle={t.subtitle} />
+      {goal && (
+        <p className="mx-auto mb-4 w-full max-w-2xl">
+          <Link to={goalPath(goal)} onClick={clearGoal} className="font-medium text-primary">
+            {fmt(t.goalContinue, { page: goalLabels[goal] })}
+          </Link>
+        </p>
+      )}
       {off ? (
         <p role="status">{t.flagOff}</p>
       ) : loading ? (
