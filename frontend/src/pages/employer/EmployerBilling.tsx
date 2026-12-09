@@ -214,7 +214,7 @@ export default function EmployerBilling() {
                 <table className="w-full text-body">
                   <thead className="border-b text-caption text-muted-foreground">
                     <tr>
-                      <th className="p-2 text-start">{tr("employerBilling.invoiceRef")}</th>
+                      <th className="p-2 text-start">{tr("financeLabels.invoice")}</th>
                       <th className="p-2 text-start">{tr("employerBilling.invoiceDate")}</th>
                       <th className="p-2 text-start">{tr("employerBilling.invoiceStatus")}</th>
                       <th className="p-2 text-end">{tr("employerBilling.invoiceTotal")}</th>
