@@ -128,8 +128,9 @@ Our privacy contact (once configured) will be shown in the [Legal Center](/legal
 - **Rasheed (AI assistant) data**: your chat messages (stored encrypted), the memory items Rasheed keeps so
   it can help you later, your Rasheed profile and story bank, and daily usage counts. Messages are sent to
   AWS Bedrock to produce replies (see [Sub-processor Disclosure](/legal/subprocessors)).
-- **Documents and saved items**: cover letters you generate, saved jobs, job alerts, job match scores,
-  notifications, and a log of the emails we send you (recipient, subject, whether it was opened).
+- **Documents and saved items**: cover letters you generate, saved jobs, the cards of your application board
+  (their stage, the notes you type and any reminder date you set), job alerts, job match scores,
+  notifications (including your reminders), and a log of the emails we send you (recipient, subject, whether it was opened).
 - **Connected tools**: your GitHub connection and portfolio analysis if you connect them, and browser
   extension tokens (stored as a hash, never the token itself).
 - **Contact form**: the name, email address and message you send from the Contact page. They are emailed to
@@ -740,7 +741,8 @@ AR_TRANSLATIONS = {
 IP ونوع المتصفح ومعرّف الجلسة، وتحتفظ سجلات الموافقة واختيارات ملفات تعريف الارتباط بعنوان IP لحظة
 اختيارك). كما نجمع بيانات رشيد: رسائلك (مخزّنة مشفّرة) وعناصر الذاكرة وملفك لدى رشيد وعدّادات
 الاستخدام اليومية، وتُرسل الرسائل إلى AWS Bedrock لتوليد الردود. ونحتفظ برسائل التقديم التي تولّدها،
-والوظائف المحفوظة، وتنبيهات الوظائف، والإشعارات، وسجلاً بالرسائل الإلكترونية المرسلة إليك. وإن ربطت
+والوظائف المحفوظة، وبطاقات لوحة متابعة طلباتك (مرحلتها والملاحظات التي تكتبها وتاريخ التذكير الذي تحدده)،
+وتنبيهات الوظائف، والإشعارات (ومنها تذكيراتك)، وسجلاً بالرسائل الإلكترونية المرسلة إليك. وإن ربطت
 GitHub أو أدوات أخرى نحتفظ ببيانات الربط، ورموز إضافة المتصفح مخزّنة كقيمة مجزّأة (hash). وعند استخدام
 نموذج "اتصل بنا" نحتفظ بالاسم والبريد الإلكتروني والرسالة، وتُرسل إلى صندوق الدعم وتُحفظ أيضاً كإشعار
 للموظفين داخل المنصة.

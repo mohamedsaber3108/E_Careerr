@@ -71,6 +71,7 @@ CATEGORIES: tuple[Category, ...] = (
     Category("job_applications", "employers.JobApplication", ANONYMISE,
              blank={"cv_snapshot": "", "custom_form_responses": {}}),
     Category("apply_clicks", "jobs.ApplyClick", DELETE),
+    Category("tracker_cards", "jobs.TrackerCard", DELETE),
     # --- saved items, alerts, recommendations
     Category("saved_jobs", "users.SavedJob", DELETE),
     Category("job_alerts", "users.Alert", DELETE),
