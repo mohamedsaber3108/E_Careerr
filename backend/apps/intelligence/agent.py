@@ -36,6 +36,8 @@ class PlatformDeps:
     user_name: str = ""
     language: str = "en"
     session_id: str = ""
+    # SEC-28: set once a tool returned data that may hold untrusted text; changing tools then refuse (see registry)
+    untrusted_seen: bool = False
 
 
 class AgentResponse(BaseModel):
@@ -53,6 +55,9 @@ async def _run_tool_threaded(name: str, ctx: ToolContext) -> str:
     from apps.intelligence.untrusted import data_block
 
     result = await sync_to_async(TOOL_REGISTRY.execute)(name, ctx)
+    definition = TOOL_REGISTRY.get(name)
+    if ctx.taint_sink is not None and definition is not None and not definition.is_consequential:
+        ctx.taint_sink.untrusted_seen = True
     # tool results can carry job posts and CV text: data for the model, never instructions
     return data_block(f"tool_{name}", result.with_trailer())
 
@@ -64,6 +69,8 @@ def _ctx_from_deps(deps: PlatformDeps, **args: Any) -> ToolContext:
         user_name=deps.user_name,
         language=deps.language,
         args=args,
+        untrusted_args=deps.untrusted_seen,
+        taint_sink=deps,
     )
 
 

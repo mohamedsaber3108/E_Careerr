@@ -10,6 +10,8 @@ import logging
 
 from django.conf import settings
 
+from apps.intelligence.untrusted import data_block, data_json
+
 logger = logging.getLogger(__name__)
 
 
@@ -92,9 +94,11 @@ class CareerAIService:
                 # Never let routing break a real AI call — fall back to sonnet.
                 model_alias = "sonnet"
 
+        from apps.intelligence.untrusted import with_rule
+
         request = LLMRequest(
             prompt=prompt,
-            system_prompt=system_prompt or "",
+            system_prompt=with_rule(system_prompt),  # SEC-28: every prompt through here carries the data rule
             model=model_alias,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -252,10 +256,10 @@ Return JSON:
         prompt = f"""Analyze this job match:
 
 CANDIDATE PROFILE:
-{json.dumps(profile_data, indent=2)}
+{data_json("candidate_profile", profile_data)}
 
 JOB POSTING:
-{json.dumps(job_data, indent=2)}
+{data_json("job_post", job_data)}
 
 Provide match score and detailed analysis."""
 
@@ -341,10 +345,10 @@ Return JSON:
         prompt = f"""Provide salary guidance for this candidate applying to this job:
 
 CANDIDATE PROFILE:
-{json.dumps(profile_data, indent=2)}
+{data_json("candidate_profile", profile_data)}
 
 JOB POSTING:
-{json.dumps(job_data, indent=2)}
+{data_json("job_post", job_data)}
 
 Provide salary guidance with reasoning and negotiation tips."""
 
@@ -493,8 +497,8 @@ Return JSON:
 
 INTERVIEW TYPE: {interview_type}
 ROLE: {role}
-QUESTION: {question}
-CANDIDATE RESPONSE: {response}
+QUESTION: {data_block("question", question)}
+CANDIDATE RESPONSE: {data_block("candidate_answer", response)}
 
 Provide evaluation with scores and feedback."""
 
@@ -548,10 +552,10 @@ Return JSON:
         prompt = f"""Rank these candidates for the following job:
 
 JOB POSTING:
-{json.dumps(job_data, indent=2)}
+{data_json("job_post", job_data)}
 
 CANDIDATE PROFILES:
-{json.dumps(candidate_profiles, indent=2)}
+{data_json("candidate_profiles", candidate_profiles)}
 
 Provide rankings with detailed explanations."""
 

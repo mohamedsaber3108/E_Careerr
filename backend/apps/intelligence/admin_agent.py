@@ -443,7 +443,9 @@ def run_admin_tool(admin_id: int | None, name: str, args: dict | None = None) ->
     args = args or {}
     tool = ADMIN_TOOLS.get(name)
     user = get_user_model().objects.filter(pk=admin_id, is_active=True).first() if admin_id else None
-    if user is None or tool is None:
+    from apps.intelligence.untrusted import is_secret_tool
+
+    if user is None or tool is None or is_secret_tool(name):
         return "Refused: unknown admin or tool."
     if not flags.is_enabled(FLAG_KEY, user=user, default=False):
         _audit(user, name, "denied", "kill_switch_off", args)

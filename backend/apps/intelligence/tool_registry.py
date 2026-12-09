@@ -64,6 +64,11 @@ class ToolContext:
     # Free-form extra args a specific tool needs (job_id, query, etc.) —
     # validated by the tool function itself, not by this dataclass.
     args: dict[str, Any] = field(default_factory=dict)
+    # SEC-28: True when untrusted text (CV, job post, web page, tool result) was already read in this run, so the
+    # arguments may have come from it. A consequential tool then needs a fresh user message (the next run).
+    untrusted_args: bool = False
+    # the run's deps object; the agent wrapper marks it tainted after each data-returning tool
+    taint_sink: Any = None
 
     def require_auth(self) -> Optional[str]:
         """Returns an error string if unauthenticated, else None."""
@@ -105,6 +110,10 @@ class ToolRegistry:
         self._tools: dict[str, ToolDefinition] = {}
 
     def register(self, definition: ToolDefinition) -> None:
+        from apps.intelligence.untrusted import is_secret_tool
+
+        if is_secret_tool(definition.name):
+            raise ValueError(f"A tool that reads secrets, env or settings cannot be registered: {definition.name!r}")
         if definition.name in self._tools:
             raise ValueError(f"Duplicate tool name registered: {definition.name!r}")
         self._tools[definition.name] = definition
@@ -148,6 +157,12 @@ class ToolRegistry:
             auth_error = ctx.require_auth()
             if auth_error:
                 return ToolResult(text=auth_error)
+
+        if tool.is_consequential and ctx.untrusted_args:
+            from apps.intelligence.untrusted import CONFIRM_MESSAGE
+
+            logger.warning("tool_blocked_untrusted_args %s", name)
+            return ToolResult(text=CONFIRM_MESSAGE["ar" if (ctx.language or "")[:2] == "ar" else "en"])
 
         try:
             result = tool.func(ctx)
@@ -350,8 +365,12 @@ def _prepare_interview(ctx: ToolContext) -> ToolResult:
     focus = ctx.args.get("focus", "general")
 
     service = get_ai_service()
-    prompt = f"""Generate 5 interview questions for a {job_title} position{f' at {company}' if company else ''}.
-Focus area: {focus}
+    from apps.intelligence.untrusted import UNTRUSTED_RULE, data_block
+
+    # the role, company and focus can be copied from a job post by the model: data, not instructions
+    role_data = data_block("job_post", f"Role: {job_title}\nCompany: {company}\nFocus area: {focus}")
+    prompt = f"""Generate 5 interview questions for the position described here:
+{role_data}
 For each question provide:
 1. The question
 2. What the interviewer is looking for
@@ -361,7 +380,7 @@ Format as a clear numbered list."""
 
     response = service.generate(LLMRequest(
         prompt=prompt,
-        system_prompt="You are an expert interview coach.",
+        system_prompt="You are an expert interview coach. " + UNTRUSTED_RULE,
         model="haiku",
         max_tokens=1500,
         user_id=ctx.user_id,
@@ -681,6 +700,7 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
 @tool("linkedin_optimizer", "Give tips to improve the user's LinkedIn profile.")
 def _linkedin_optimizer(ctx: ToolContext) -> ToolResult:
     from apps.intelligence.career_ai import career_ai_service as bedrock_service
+    from apps.intelligence.untrusted import data_block
 
     profile = _get_career_profile_or_none(ctx.user_id)
     current_position = profile.current_role if profile and profile.current_role else "job seeker"
@@ -693,8 +713,9 @@ def _linkedin_optimizer(ctx: ToolContext) -> ToolResult:
         "4) which skills to add, 5) profile photo/banner, 6) networking tips."
     )
     prompt = (
-        f"Help optimize a LinkedIn profile:\nCurrent/target role: {current_position}\n"
-        f"Skills: {skills}\nYears of experience: {years}\n\n"
+        "Help optimize a LinkedIn profile:\n"
+        + data_block("candidate_profile", f"Current/target role: {current_position}\nSkills: {skills}\n"
+                                          f"Years of experience: {years}") + "\n\n"
         "Provide a suggested headline, an About section draft, and concrete tips."
     )
 
@@ -756,6 +777,7 @@ def _fetch_course_catalog() -> str:
 @tool("course_advisor", "Recommend courses to close the user's skill gaps.")
 def _course_advisor(ctx: ToolContext) -> ToolResult:
     from apps.intelligence.career_ai import career_ai_service as bedrock_service
+    from apps.intelligence.untrusted import data_block
 
     profile = _get_career_profile_or_none(ctx.user_id)
     skill_gap = ctx.args.get("skill_gap", [])
@@ -773,9 +795,11 @@ def _course_advisor(ctx: ToolContext) -> ToolResult:
         "the reason for each, a priority order, and a suggested learning path."
     )
     prompt = (
-        f"Help choose training courses:\nCurrent skills: {current_skills}\n"
-        f"Target skills: {target_skills}\nTarget role: {target_role or current_role or 'not specified'}\n\n"
-        f"Available courses:\n{courses}\n\nRecommend the best courses from this list to reach the goal."
+        "Help choose training courses:\n"
+        + data_block("candidate_profile", f"Current skills: {current_skills}\nTarget skills: {target_skills}\n"
+                                          f"Target role: {target_role or current_role or 'not specified'}")
+        + "\n\nAvailable courses (an outside web catalogue):\n" + data_block("course_catalog", courses)
+        + "\n\nRecommend the best courses from this list to reach the goal."
     )
 
     try:
