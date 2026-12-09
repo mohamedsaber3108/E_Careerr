@@ -167,9 +167,12 @@ class ToolRegistry:
                 return ToolResult(text=auth_error)
 
         if tool.is_consequential:
-            from apps.intelligence.untrusted import CONFIRM_MESSAGE, user_asks_for
+            from apps.intelligence.untrusted import CONFIRM_MESSAGE, remember_pending, user_confirmed
 
-            if ctx.untrusted_args or (ctx.carried_untrusted and not user_asks_for(name, ctx.user_message)):
+            # untrusted text was read (this step, this run or an earlier turn): the change goes ahead only when
+            # the user's own newest message asks for it, or is a short "yes" to this very change
+            if (ctx.untrusted_args or ctx.carried_untrusted) and not user_confirmed(ctx.user_id, name, ctx.user_message):
+                remember_pending(ctx.user_id, name)
                 logger.warning("tool_blocked_untrusted_args %s", name)
                 return ToolResult(text=CONFIRM_MESSAGE["ar" if (ctx.language or "")[:2] == "ar" else "en"])
 

@@ -294,7 +294,10 @@ class ProactiveRashidService:
                     temperature=0.7,
                     operation="rashid_proactive",
                 )
-                return response.strip()
+                from apps.intelligence.untrusted import guard_output
+
+                # a proactive message runs no tools, so no outside link is allowed in it; it is Arabic
+                return guard_output(response.strip(), "", "ar")
             
             return self._get_fallback_message(trigger_type, context)
             
