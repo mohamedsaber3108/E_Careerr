@@ -21722,10 +21722,10 @@ msgstr "لا توجد دعوة بعد."
 
 #, python-format
 msgid "Payment webhooks and email delivery"
-msgstr "Webhooks الدفع وتسليم البريد الإلكتروني"
+msgstr "خطافات الويب للدفع وتسليم البريد الإلكتروني"
 
 msgid "Payment webhooks: last event"
-msgstr "Webhooks الدفع: آخر حدث"
+msgstr "خطافات الويب للدفع: آخر حدث"
 
 msgid "No event yet"
 msgstr "لا يوجد حدث بعد"
@@ -21735,7 +21735,7 @@ msgid "%(n)s events in the last 24 hours"
 msgstr "%(n)s حدثًا خلال آخر 24 ساعة"
 
 msgid "Payment webhooks: failed, 24 hours"
-msgstr "Webhooks الدفع: الفاشلة خلال 24 ساعة"
+msgstr "خطافات الويب للدفع: الفاشلة خلال 24 ساعة"
 
 msgid "Events with status failed"
 msgstr "أحداث حالتها فاشلة"
@@ -21744,7 +21744,7 @@ msgid "No failed event"
 msgstr "لا يوجد حدث فاشل"
 
 msgid "Payment webhooks"
-msgstr "Webhooks الدفع"
+msgstr "خطافات الويب للدفع"
 
 msgid "Email delivery"
 msgstr "تسليم البريد الإلكتروني"
@@ -21760,6 +21760,61 @@ msgstr "راجع حسابات البريد ونص الخطأ في سجل الب�
 
 msgid "No failed email"
 msgstr "لا توجد رسالة فاشلة"
+
+msgid "Not configured"
+msgstr "غير مضبوط"
+
+msgid "Announcement"
+msgstr "إعلان"
+
+msgid "Candidate"
+msgstr "باحث عن عمل"
+
+msgid "Committed"
+msgstr "تم الاعتماد"
+
+msgid "Discarded"
+msgstr "تم التجاهل"
+
+msgid "Each person's language"
+msgstr "لغة كل شخص"
+
+msgid "English and Arabic"
+msgstr "الإنجليزية والعربية"
+
+msgid "Invitation"
+msgstr "دعوة"
+
+msgid "Job alerts"
+msgstr "تنبيهات الوظائف"
+
+msgid "Previewed"
+msgstr "تمت المعاينة"
+
+msgid "Re-activation"
+msgstr "إعادة التفعيل"
+
+msgid "Sending"
+msgstr "قيد الإرسال"
+
+msgid "Giving a plan with an invitation needs the pricing permission."
+msgstr "منح باقة مع الدعوة يحتاج إلى صلاحية إدارة الأسعار."
+
+msgid "Paused: the template is not approved any more."
+msgstr "تم الإيقاف المؤقت: القالب لم يعد معتمدًا."
+
+#, python-format
+msgid "The saved segment is larger than %(n)s people. Only the first %(n)s are included."
+msgstr "الشريحة المحفوظة أكبر من %(n)s شخص. تم تضمين أول %(n)s فقط."
+
+msgid "The invitation is saved but not sent yet: the daily limit is reached or the provider is busy. Use Resend later."
+msgstr "تم حفظ الدعوة لكنها لم تُرسل بعد: تم بلوغ الحد اليومي أو أن مزود الإرسال مشغول. استخدم إعادة الإرسال لاحقًا."
+
+msgid "The invitation is saved but was not sent: this address cannot receive email from us (suppressed or unsubscribed)."
+msgstr "تم حفظ الدعوة لكنها لم تُرسل: هذا العنوان لا يمكنه استلام بريد منا (محظور أو ألغى الاشتراك)."
+
+msgid "The invitation is saved but the email could not be sent. Check the sending settings and use Resend."
+msgstr "تم حفظ الدعوة لكن تعذر إرسال البريد. راجع إعدادات الإرسال ثم استخدم إعادة الإرسال."
 
 #, python-format
 #~ msgid ""
