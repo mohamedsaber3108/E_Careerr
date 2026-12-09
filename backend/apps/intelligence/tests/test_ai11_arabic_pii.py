@@ -1,13 +1,21 @@
 """AI-11: Arabic and English name and address masking in the PII step.
 
-Precision/recall are measured on the labelled lines below and printed (run with -s to see them).
-Minimum thresholds (documented in docs/DATA_FLOW.md): precision >= 0.90, recall >= 0.85.
+All numbers here are SELF-MEASURED by the author on short hand-written lines, not on real CVs and not by an
+independent party. Two sets, printed separately (run with -s):
+  CASES     the lines the patterns were written and tuned against (optimistic).
+  HELD_OUT  lines written afterwards and not used to tune the patterns (the more honest figure).
+Measures: marker precision (markers that were expected / markers produced), keep rate (strings that must stay and
+did stay), recall (strings that must go and did go). Thresholds are documented in docs/DATA_FLOW.md.
 Masking only: these numbers are no claim of legal compliance.
 """
 from apps.intelligence import pii
 
 MIN_PRECISION = 0.90
+MIN_KEEP = 0.90
 MIN_RECALL = 0.85
+HELD_MIN_PRECISION = 0.80  # the held-out set is allowed to score lower than the tuned set
+HELD_MIN_KEEP = 0.85
+HELD_MIN_RECALL = 0.70
 
 # (text, strings that must be gone, number of markers expected, strings that must stay)
 CASES = [
@@ -61,6 +69,37 @@ CASES = [
     ("Hello World\nthanks", [], 0, ["Hello World"]),
 ]
 
+HELD_OUT = [
+    # --- should redact
+    ("أرسل الطلب إلى المهندس طارق فؤاد اليوم", ["طارق", "فؤاد"], 1, ["الطلب", "اليوم"]),
+    ("اسمي نادين سمير مصطفى", ["نادين", "سمير", "مصطفى"], 1, []),
+    ("الاسم الكامل: عمرو عبد العزيز", ["عمرو", "العزيز"], 1, []),
+    ("بنت عبد الله محمد الفقي تقدمت للوظيفة", ["الفقي"], 1, ["للوظيفة"]),
+    ("الأستاذ فتحي الدسوقي مدير التدريب", ["فتحي"], 1, ["مدير التدريب"]),
+    ("Contact Dr. Hana Ibrahim for details", ["Hana"], 1, ["details"]),
+    ("My name is Ziad Farouk Nabil", ["Ziad", "Farouk", "Nabil"], 1, []),
+    ("Name: Mariam Adel\nEmail: m@x.org", ["Mariam"], 1, ["Email"]),
+    ("عنوان السكن: 7 شارع الجمهورية، الإسكندرية", ["الجمهورية"], 1, ["الإسكندرية"]),
+    ("Office: 14 Salah Salem Road, Nasr City", ["14 Salah Salem Road"], 1, ["Nasr City"]),
+    ("Flat 3, Floor 2, 9 Mohandessin Street", ["Flat 3", "Mohandessin"], 1, []),
+    ("العنوان برج الفردوس الدور الخامس شقة 21", ["الفردوس", "الخامس", "21"], 1, []),
+    ("حي الزمالك شارع 26 يوليو", ["الزمالك"], 1, []),
+    ("ص.ب 1234 الرياض", ["1234"], 1, ["الرياض"]),
+    ("اسـمـي كَريم نَبيل", ["كَريم", "نَبيل"], 1, []),
+    # --- must not redact
+    ("مدير مبيعات في شركة اتصالات مصر", [], 0, ["مدير مبيعات", "اتصالات مصر"]),
+    ("Project Manager at Careem, Dubai, 2020-2023", [], 0, ["Project Manager", "Careem", "Dubai"]),
+    ("نبحث عن محاسب لديه خبرة 3 سنوات في الرياض", [], 0, ["محاسب", "الرياض"]),
+    ("The role requires strong communication and a Bachelor degree", [], 0, ["communication", "Bachelor"]),
+    ("درست في جامعة عين شمس كلية الهندسة", [], 0, ["جامعة عين شمس"]),
+    ("أبو ظبي الإمارات مقر الشركة الرئيسي", [], 0, ["أبو ظبي"]),
+    ("تعمل في منطقة العمل الرئيسية للشركة", [], 0, ["منطقة العمل الرئيسية"]),
+    ("Responsibilities: manage a team, report to the Head of Sales", [], 0, ["Head of Sales", "manage a team"]),
+    ("هل تريد المتابعة أم لا؟", [], 0, ["أم لا"]),
+    ("Skills: Excel, SQL, Power BI. Languages: Arabic, English", [], 0, ["Excel", "Power BI"]),
+    ("يعمل في المنطقة الصناعية بالعاشر من رمضان", [], 0, ["المنطقة الصناعية"]),
+]
+
 MARKERS = ("[NAME]", "[ADDRESS]")
 
 
@@ -68,15 +107,10 @@ def _count(s):
     return sum(s.count(m) for m in MARKERS)
 
 
-def test_case_set_size():
-    assert len(CASES) >= 30
-
-
-def test_precision_recall_thresholds():
-    tp = produced = gone_ok = gone_all = 0
-    fp_keep = 0
+def _measure(cases):
+    tp = produced = gone_ok = gone_all = keep_ok = keep_all = 0
     failures = []
-    for text, gone, expected_markers, keep in CASES:
+    for text, gone, expected_markers, keep in cases:
         out = pii.redact_pii(text, names_addresses=True)
         n = _count(out)
         produced += n
@@ -88,17 +122,68 @@ def test_precision_recall_thresholds():
             else:
                 gone_ok += 1
         for k in keep:
-            if k not in out:
-                fp_keep += 1
+            keep_all += 1
+            if k in out:
+                keep_ok += 1
+            else:
                 failures.append(("over-redacted", text, k))
-    precision = (tp - fp_keep) / produced if produced else 1.0
-    recall = gone_ok / gone_all
-    print(f"AI-11 lines={len(CASES)} precision={precision:.3f} recall={recall:.3f} "
-          f"(markers={produced}, leaks={gone_all - gone_ok}, over-redacted={fp_keep})")
+    precision = tp / produced if produced else 1.0
+    return precision, keep_ok / keep_all, gone_ok / gone_all, failures
+
+
+def test_case_set_sizes():
+    assert len(CASES) >= 30
+    assert len(HELD_OUT) >= 15
+
+
+def test_precision_recall_thresholds():
+    precision, keep, recall, failures = _measure(CASES)
+    print(f"AI-11 tuned set lines={len(CASES)} precision={precision:.3f} keep_rate={keep:.3f} recall={recall:.3f}")
     for f in failures:
         print("  ", f)
     assert precision >= MIN_PRECISION, failures
+    assert keep >= MIN_KEEP, failures
     assert recall >= MIN_RECALL, failures
+
+
+def test_held_out_precision_recall():
+    precision, keep, recall, failures = _measure(HELD_OUT)
+    print(f"AI-11 held-out set lines={len(HELD_OUT)} precision={precision:.3f} keep_rate={keep:.3f} recall={recall:.3f}")
+    for f in failures:
+        print("  held-out", f)
+    assert precision >= HELD_MIN_PRECISION, failures
+    assert keep >= HELD_MIN_KEEP, failures
+    assert recall >= HELD_MIN_RECALL, failures
+
+
+def test_diacritics_and_tatweel_do_not_stop_a_match_and_text_outside_is_kept():
+    out = pii.redact_pii("مرحبا. اسـمـي أَحْمَد عَلي، وأعمل مهندسا.", names_addresses=True)
+    assert "[NAME]" in out and "أَحْمَد" not in out and "عَلي" not in out
+    assert out.startswith("مرحبا. ") and out.endswith("، وأعمل مهندسا.")
+    out = pii.redact_pii("شَارِع التحرير رَقم 5", names_addresses=True)
+    assert out == "[ADDRESS]"
+
+
+def test_kinship_takes_up_to_three_tokens_and_umm_needs_a_name():
+    out = pii.redact_pii("ابن محمد أحمد علي حسن يعمل", names_addresses=True)
+    assert "حسن" in out and "علي" not in out and "أحمد" not in out  # three tokens masked, the fourth is left
+    assert pii.redact_pii("أم محمد", names_addresses=True) == "[NAME]"
+    for plain in ("أم لا", "نعم أم لا", "أم الدنيا", "أم هذا"):
+        assert pii.redact_pii(plain, names_addresses=True) == plain
+
+
+def test_weak_area_words_need_a_name_or_number():
+    for plain in ("منطقة العمل الرئيسية", "حي على الفلاح", "مجمع في الوظيفة", "ميدان العمل"):
+        assert pii.redact_pii(plain, names_addresses=True) == plain
+    assert pii.redact_pii("ميدان 5", names_addresses=True) == "[ADDRESS]"
+    assert pii.redact_pii("حي المعادي", names_addresses=True) == "[ADDRESS]"
+
+
+def test_name_cues_off_masks_only_known_names():
+    text = "اسمي راشد. Name: Rashid. Ahmed Ali asked."
+    assert pii.redact_pii(text, names_addresses=True, name_cues=False) == text
+    assert pii.redact_pii(text, names_addresses=True, known_names=["Ahmed Ali"], name_cues=False).endswith(
+        "[NAME] asked.")
 
 
 def test_known_names_from_profile_are_masked():

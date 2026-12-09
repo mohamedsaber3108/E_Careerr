@@ -60,11 +60,12 @@ def _is_phone(raw: str) -> bool:
     return True
 
 
-def redact_pii(text: str, *, names_addresses: bool = False, known_names=()) -> str:
+def redact_pii(text: str, *, names_addresses: bool = False, known_names=(), name_cues: bool = True) -> str:
     """names_addresses=True also masks names and addresses ([NAME], [ADDRESS]); see pii_names.py (AI-11).
 
     Off by default, so existing callers keep their behaviour. The no-PII mode of the AI gateway turns it on.
     known_names: names from the user's profile, masked wherever they appear.
+    name_cues=False: mask only known_names, not names found by cues (for system prompts).
     """
     if not text:
         return text
@@ -75,7 +76,7 @@ def redact_pii(text: str, *, names_addresses: bool = False, known_names=()) -> s
     if names_addresses:
         from .pii_names import redact_names_addresses
 
-        out = redact_names_addresses(out, known_names)
+        out = redact_names_addresses(out, known_names, name_cues)
     return out
 
 
