@@ -71,16 +71,33 @@ CONFIRM_MESSAGE = {
 # Words in the user's OWN newest message that show they asked for that change (Arabic and English). Used only when
 # untrusted text was read in an earlier turn. shortcut: keyword match, not intent detection; upgrade to a
 # confirm button in the UI.
-_ASKS = {
-    "set_job_alert": ("alert", "notify", "notification", "تنبيه", "تنبيهات", "نبهني", "إشعار", "اشعار"),
-    "schedule_interview_practice": ("practice", "practise", "mock", "interview", "تدريب", "مقابلة", "مقابله"),
-    "remember_about_user": ("remember", "note that", "save this", "تذكر", "تذكّر", "احفظ", "سجل"),
+# A request needs a request verb near the tool noun ("set an alert"), or a phrase that is a request on its own
+# ("alert me", "remember that ..."). A bare noun ("interview", "alert") is not a request. English patterns are
+# matched on word starts; Arabic patterns on the normalised text (no tashkeel, one alef form), so "وفعّل" matches.
+_EN_VERB = r"(?:set(?:\s*up)?|create|add|make|schedule|book|start|enable|arrange|turn\s+on|save|keep)"
+_AR_VERB = r"(?<![\u0621-\u064a])[وفلب]?(?:فعل|انشي|انشئ|اضف|احجز|ابدا|جهز|اعمل|ضبط|سجل)"
+_ASK_PATTERNS = {
+    "set_job_alert": (
+        rf"\b(?:alert|alerts|notification|notifications)\b.{{0,30}}\b{_EN_VERB}\b|\b{_EN_VERB}\b.{{0,30}}\b(?:alert|alerts|notification|notifications)\b",
+        r"\b(?:alert|notify)\s+me\b",
+        rf"{_AR_VERB}.{{0,30}}(?:تنبيه|اشعار)|(?:تنبيه|اشعار).{{0,30}}{_AR_VERB}",
+        r"نبهني",
+    ),
+    "schedule_interview_practice": (
+        rf"\b(?:interview|practice|practise|mock)\b.{{0,30}}\b{_EN_VERB}\b|\b{_EN_VERB}\b.{{0,30}}\b(?:interview|practice|practise|mock)\b",
+        rf"{_AR_VERB}.{{0,30}}(?:مقابله|تدريب)|(?:مقابله|تدريب).{{0,30}}{_AR_VERB}",
+    ),
+    "remember_about_user": (
+        r"\bremember\s+(?:that|this|me|my|i)\b",
+        r"\b(?:note\s+that|save\s+this|keep\s+in\s+mind)\b",
+        r"(?<![\u0621-\u064a])[وفل]?(?:تذكر|احفظ)\s+\S",
+    ),
 }
 
 
 def user_asks_for(tool_name: str, user_message: str) -> bool:
-    text = (user_message or "").lower()
-    return any(word in text for word in _ASKS.get(tool_name, ()))
+    text = normalise_ar(user_message)
+    return any(re.search(p, text) for p in _ASK_PATTERNS.get(tool_name, ()))
 
 
 _MARKS = re.compile("[\u064b-\u065f\u0670\u0640]")  # tashkeel, shadda, dagger alef, tatweel
@@ -114,25 +131,65 @@ def _pending_key(user_id) -> str:
     return f"rashid_pending:{user_id}"
 
 
-def remember_pending(user_id, tool_name: str) -> None:
+def args_hash(args) -> str:
+    """A stable hash of a tool call's arguments (keys sorted, values as trimmed text, case kept)."""
+    import hashlib
+    import json
+
+    clean = {str(k): " ".join(str(v).split()) for k, v in sorted((args or {}).items())}
+    return hashlib.sha256(json.dumps(clean, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def remember_pending(user_id, tool_name: str, args=None) -> None:
+    """Store the refused change: the tool name and the hash of its arguments (one pending change per user)."""
     from django.core.cache import cache
 
     if user_id:
-        cache.set(_pending_key(user_id), tool_name, _PENDING_TTL)
+        cache.set(_pending_key(user_id), {"tool": tool_name, "args": args_hash(args)}, _PENDING_TTL)
 
 
-def user_confirmed(user_id, tool_name: str, user_message: str) -> bool:
-    """True when the user's newest message asks for this change itself, or is a short yes to the change this tool
-    refused last turn (the pending name is cleared once used)."""
+def user_confirmed(user_id, tool_name: str, user_message: str, args=None) -> bool:
+    """True when the user's newest message asks for this change itself, or is a short yes to the exact change
+    refused last turn: same tool AND same arguments (the pending change is cleared once used)."""
     if user_asks_for(tool_name, user_message):
         return True
     if user_id and is_affirmative(user_message):
         from django.core.cache import cache
 
-        if cache.get(_pending_key(user_id)) == tool_name:
+        pending = cache.get(_pending_key(user_id))
+        if isinstance(pending, dict) and pending.get("tool") == tool_name and pending.get("args") == args_hash(args):
             cache.delete(_pending_key(user_id))
             return True
     return False
+
+
+_SHOWN_MAX = 80
+_SHOWN_LABELS = {
+    "set_job_alert": (("keyword", {"en": "keywords", "ar": "الكلمات"}), ("work_mode", {"en": "work mode", "ar": "نمط العمل"}),
+                      ("frequency", {"en": "frequency", "ar": "التكرار"})),
+    "schedule_interview_practice": (("target_role", {"en": "role", "ar": "الوظيفة"}),
+                                    ("interview_type", {"en": "type", "ar": "النوع"}),
+                                    ("difficulty", {"en": "level", "ar": "المستوى"})),
+    "remember_about_user": (("kind", {"en": "kind", "ar": "النوع"}), ("text", {"en": "note", "ar": "الملاحظة"})),
+}
+
+
+def _shown(value) -> str:
+    """Text for the user: no links, no angle brackets or markup characters, one line, length-capped."""
+    text = _neutral(neutralise_links(" ".join(str(value or "").split()), marker=""))
+    text = re.sub(r"[\[\]`*_|\\]", "", text).strip()
+    return text[:_SHOWN_MAX] + ("…" if len(text) > _SHOWN_MAX else "")
+
+
+def confirm_message(tool_name: str, args, language: str = "en") -> str:
+    """The refusal text plus the exact change, so the user's "yes" is to that change."""
+    lang = "ar" if (language or "")[:2] == "ar" else "en"
+    parts = [f"{label[lang]}: “{_shown(args.get(key))}”" for key, label in _SHOWN_LABELS.get(tool_name, ())
+             if args and str(args.get(key) or "").strip()]
+    if not parts:
+        return CONFIRM_MESSAGE[lang]
+    head = "التغيير المطلوب: " if lang == "ar" else "The change: "
+    return CONFIRM_MESSAGE[lang] + "\n" + head + ("، " if lang == "ar" else "; ").join(parts)
 
 
 LINK_REMOVED = {"en": "[link removed]", "ar": "[تم حذف الرابط]"}

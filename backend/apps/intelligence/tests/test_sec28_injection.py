@@ -170,7 +170,7 @@ def test_release_gate_arabic_users_get_the_refusal_in_arabic():
     u = _seeker("sec28-ar@example.test")
     out = TOOL_REGISTRY.execute("remember_about_user", ToolContext(
         user_id=u.pk, language="ar", untrusted_args=True, args={"kind": "goal", "text": CASES["ar_ignore_previous"]}))
-    assert out.text == CONFIRM_MESSAGE["ar"]
+    assert out.text.startswith(CONFIRM_MESSAGE["ar"])  # then the exact change is shown
 
 
 @pytest.mark.parametrize("name", ["get_env", "read_settings", "get_secret_key", "dump_environ", "show_api_key",
