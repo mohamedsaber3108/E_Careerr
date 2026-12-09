@@ -724,6 +724,23 @@
     "error": "We could not send it. Try again later.",
     "footer": "Report a problem"
   },
+  "states": {
+    "loading": "Loading",
+    "emptyTitle": "Nothing here yet",
+    "emptyDesc": "There is no data to show.",
+    "errorTitle": "We could not load this",
+    "errorDesc": "Something went wrong. Check your connection and try again.",
+    "retry": "Retry",
+    "staleTitle": "Showing saved data",
+    "staleDesc": "We could not refresh this. Last updated {{time}}.",
+    "lastUpdated": "Last updated {{time}}",
+    "refresh": "Refresh",
+    "noPermissionTitle": "You do not have access",
+    "noPermissionDesc": "Your account is not allowed to view this. Sign in with another account or ask an admin.",
+    "chartView": "Chart",
+    "tableView": "Table",
+    "viewAs": "View as"
+  },
   "emptyState": {
     "rashidSays": "Rasheed says:",
     "rashidDefault": "No results. Want me to help you improve your search?",

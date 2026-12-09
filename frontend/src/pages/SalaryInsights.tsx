@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { formatNumber } from "@/lib/format";
+import { QueryState } from '@/components/states/QueryState';
 
 interface MarketRate {
   id: number;
@@ -262,12 +263,12 @@ export default function SalaryInsightsPage() {
   const isAr = lang === 'ar';
   const queryClient = useQueryClient();
 
-  const { data: insights } = useQuery({
+  const insightsQuery = useQuery({
     queryKey: ['salary-insights'],
     queryFn: () => apiRequest<SalaryInsight[]>('/salary/insights/'),
   });
 
-  const { data: alerts } = useQuery({
+  const alertsQuery = useQuery({
     queryKey: ['salary-alerts'],
     queryFn: () => apiRequest<SalaryAlert[]>('/salary/alerts/'),
   });
@@ -311,11 +312,16 @@ export default function SalaryInsightsPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {!insights || insights.length === 0 ? (
-                  <div className="text-center py-6 text-muted-foreground">
-                    {isAr ? 'لا توجد رؤى حالياً. قم بمقارنة راتبك أولاً.' : 'No insights yet. Run a benchmark comparison first.'}
-                  </div>
-                ) : (
+                <QueryState
+                  query={insightsQuery}
+                  compact
+                  empty={
+                    <div className="text-center py-6 text-muted-foreground">
+                      {isAr ? 'لا توجد رؤى حالياً. قم بمقارنة راتبك أولاً.' : 'No insights yet. Run a benchmark comparison first.'}
+                    </div>
+                  }
+                >
+                  {(insights) => (
                   <div className="space-y-3">
                     {insights.map((insight) => (
                       <div key={insight.id} className={`p-3 rounded-lg border ${priorityColor[insight.priority] || ''}`}>
@@ -329,7 +335,8 @@ export default function SalaryInsightsPage() {
                       </div>
                     ))}
                   </div>
-                )}
+                  )}
+                </QueryState>
               </CardContent>
             </Card>
 
@@ -342,11 +349,16 @@ export default function SalaryInsightsPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {!alerts || alerts.length === 0 ? (
-                  <div className="text-center py-6 text-muted-foreground">
-                    {isAr ? 'لا توجد تنبيهات حالياً' : 'No salary alerts right now'}
-                  </div>
-                ) : (
+                <QueryState
+                  query={alertsQuery}
+                  compact
+                  empty={
+                    <div className="text-center py-6 text-muted-foreground">
+                      {isAr ? 'لا توجد تنبيهات حالياً' : 'No salary alerts right now'}
+                    </div>
+                  }
+                >
+                  {(alerts) => (
                   <div className="space-y-3">
                     {alerts.map((alert) => (
                       <div
@@ -373,7 +385,8 @@ export default function SalaryInsightsPage() {
                       </div>
                     ))}
                   </div>
-                )}
+                  )}
+                </QueryState>
               </CardContent>
             </Card>
           </div>
