@@ -363,7 +363,8 @@ def _erase_event_targets(user) -> int:
         ids.add(str(user.uuid))
     # profile events (profiles/views.py) point at the user's career profile uuid with target_type "user"
     ids.update(str(u) for u in CareerProfile.objects.filter(user=user).values_list("uuid", flat=True))
-    return (EventLog.objects.filter(target_type__iexact="user", target_id__in=ids)
+    # exact values (writers use "user" and the Django admin "User"), so the (target_type, target_id) index is used
+    return (EventLog.objects.filter(target_type__in=("user", "User"), target_id__in=ids)
             .update(target_id="", data={}))
 
 
