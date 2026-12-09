@@ -15,6 +15,8 @@ Both now call through the same `TOOL_REGISTRY`.
 """
 from __future__ import annotations
 
+import uuid
+
 import structlog
 from dataclasses import dataclass, field
 from typing import Any
@@ -43,6 +45,8 @@ class PlatformDeps:
     user_message: str = ""
     # URLs that appeared in this run's tool results: the only outside links the reply may keep
     tool_urls: set = field(default_factory=set)
+    # one id per request: a change refused in this run can only be confirmed by a later turn (SEC-28)
+    run_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
 
 class AgentResponse(BaseModel):
@@ -81,6 +85,7 @@ def _ctx_from_deps(deps: PlatformDeps, **args: Any) -> ToolContext:
         carried_untrusted=deps.carried_untrusted,
         user_message=deps.user_message,
         taint_sink=deps,
+        run_id=deps.run_id,
     )
 
 
