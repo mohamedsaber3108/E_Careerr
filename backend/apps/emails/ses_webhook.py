@@ -5,8 +5,10 @@
 * A subscription confirmation is confirmed only after the same check (and only for the configured topic, when
   SES_SNS_TOPIC_ARN is set).
 * Idempotent: every SNS MessageId is stored once (SesEvent); a repeat is answered 200 and ignored.
+* SES_SNS_TOPIC_ARN must be set: with it empty every request is refused (403).
 * Hard bounces and complaints add the address to the suppression list (apps.outreach.OutreachSuppression) and mark the
-  contact. Soft bounces only mark the recipient row.
+  contact, but only when mail.messageId belongs to a CenterRecipient we sent and the address is that recipient's.
+  Soft bounces only mark the recipient row. (EmailLog keeps no provider message id, so it cannot be matched.)
 """
 from __future__ import annotations
 
@@ -46,10 +48,17 @@ def _fetch_cert(url: str) -> bytes:
     cached = cache.get("ses:cert:" + url)
     if cached:
         return cached
+    if cache.get("ses:certfail:" + url):  # a failed fetch is not tried again for a minute: no outbound call per request
+        raise RuntimeError("signing certificate fetch failed recently")
     import requests
 
-    r = requests.get(url, timeout=5)
-    r.raise_for_status()
+    try:
+        r = requests.get(url, timeout=5, allow_redirects=False)  # a redirect would leave the checked amazonaws.com host
+        if r.status_code != 200:
+            raise RuntimeError(f"signing certificate fetch answered {r.status_code}")
+    except Exception:
+        cache.set("ses:certfail:" + url, 1, 60)
+        raise
     cache.set("ses:cert:" + url, r.content, 86400)
     return r.content
 
@@ -95,6 +104,8 @@ def _handle_event(body: dict) -> str:
     mid = str(mail.get("messageId") or "")
     now = timezone.now()
     recs = list(_recipients(mid))
+    # Only a message this system sent can suppress an address, and only the address it was sent to.
+    known = {r.email.strip().lower() for r in recs}
     if kind == "delivery":
         for r in recs:
             svc.mark(r, "delivered_at")
@@ -105,7 +116,7 @@ def _handle_event(body: dict) -> str:
         for r in recs:
             svc.mark(r, "bounced_at")
         if hard:
-            for a in addrs:
+            for a in (x for x in addrs if x in known):
                 svc.suppress(a, "bounce", "ses hard bounce")
                 EmailContact.objects.filter(email=a).update(status=EmailContact.BOUNCED)
     elif kind == "complaint":
@@ -113,7 +124,7 @@ def _handle_event(body: dict) -> str:
                  for x in (body.get("complaint") or {}).get("complainedRecipients", []) if x.get("emailAddress")]
         for r in recs:
             svc.mark(r, "complained_at")
-        for a in addrs:
+        for a in (x for x in addrs if x in known):
             svc.suppress(a, "unsubscribe", "ses complaint")
             EmailContact.objects.filter(email=a).update(status=EmailContact.COMPLAINED)
     else:
@@ -132,8 +143,9 @@ def ses_webhook(request):
         return HttpResponse(status=400)
     if not verify(msg):
         return HttpResponse(status=403)
+    # SES_SNS_TOPIC_ARN is required: without it a validly signed message from anyone's AWS topic would be accepted.
     topic = getattr(settings, "SES_SNS_TOPIC_ARN", "")
-    if topic and msg.get("TopicArn") != topic:
+    if not topic or msg.get("TopicArn") != topic:
         return HttpResponse(status=403)
     kind = msg.get("Type")
     if kind == "SubscriptionConfirmation":
@@ -141,7 +153,7 @@ def ses_webhook(request):
             try:
                 import requests
 
-                requests.get(msg["SubscribeURL"], timeout=5)
+                requests.get(msg["SubscribeURL"], timeout=5, allow_redirects=False)
             except Exception:
                 logger.warning("ses_webhook subscription confirm failed")
                 return HttpResponse(status=502)

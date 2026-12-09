@@ -10,7 +10,7 @@
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="invite">
       <label>{% translate "Email" %}</label><input type="email" name="email" required>
       <label>{% translate "Name" %}</label><input type="text" name="name">
-      <label>{% translate "Language" %}</label><select name="language"><option value="en">English</option><option value="ar">العربية</option></select>
+      <label>{% translate "Language" %}</label><select name="language"><option value="en">{% translate "English" %}</option><option value="ar">{% translate "Arabic" %}</option></select>
       <label>{% translate "Role" %}</label><select name="role">{% for k, label in roles %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
       <label>{% translate "Plan to grant (optional)" %}</label><select name="plan"><option value="">-</option>{% for p in plans %}<option value="{{ p.slug }}">{{ p.slug }}</option>{% endfor %}</select>
       <button type="submit">{% translate "Send invitation" %}</button></form>

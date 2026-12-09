@@ -93,6 +93,11 @@ CATEGORIES: tuple[Category, ...] = (
              blank={"user": None, "email": "removed@anonymized.local", "name": "", "message_id": ""}),
     Category("email_center_invitations", "emails.CenterInvitation", ANONYMISE, fk=("accepted_user",),
              blank={"accepted_user": None, "email": "removed@anonymized.local", "name": ""}),
+    # A pasted or uploaded address list holds other people's addresses and names. It is purged after 30 days
+    # (center_service.purge_import_batches) and its entries for an erased address are blanked in _erase_email_center.
+    # Here only the staff member who made the import is unlinked.
+    Category("email_center_import_batches", "emails.ContactImportBatch", ANONYMISE, fk=("created_by",),
+             blank={"created_by": None}),
     # --- analytics and usage logs
     Category("event_log", "events.EventLog", ANONYMISE,
              blank={"user": None, "ip_address": None, "user_agent": "", "session_id": "", "data": {}}),
@@ -165,7 +170,6 @@ NOT_PERSONAL: dict[str, str] = {
     "analytics.Segment": "staff",
     "emails.EmailProviderConfig": "updated_by: staff sending settings",
     "emails.EmailContact": "created_by: staff; created_by: staff; the contact row itself is deleted by email in gdpr_data._erase_email_center",
-    "emails.ContactImportBatch": "created_by: staff import preview",
     "emails.CenterTemplate": "created_by / approved_by: staff",
     "emails.CenterCampaign": "created_by: staff",
     "analytics.WinbackDraft": "staff",
@@ -351,22 +355,34 @@ def _erase_email_center(email: str) -> dict[str, int]:
 
     * EmailContact: deleted (the marketing address itself).
     * CenterRecipient / CenterInvitation: kept as counters for campaigns, address and name removed.
+    * ContactImportBatch: the address is removed from the stored rows and error values.
     * OutreachSuppression is deliberately NOT touched. It stores the plain address (unique email column, matched
       with iexact by every sender), so it cannot be hashed without breaking the check. Keeping the row is what
       guarantees we never mail this person again; it holds only the address, a reason and a short detail.
       shortcut: plain address on the suppression list; hash it when that list gets a hash column.
     """
     if not email or email.endswith("@anonymized.local"):
-        return {"email_center_contacts": 0, "email_center_recipients_by_email": 0, "email_center_invitations_by_email": 0}
-    from apps.emails.models_center import CenterInvitation, CenterRecipient, EmailContact
+        return {"email_center_contacts": 0, "email_center_recipients_by_email": 0, "email_center_invitations_by_email": 0,
+                "email_center_import_batches_by_email": 0}
+    from apps.emails.models_center import CenterInvitation, CenterRecipient, ContactImportBatch, EmailContact
 
     n_contacts, _ = EmailContact.objects.filter(email__iexact=email).delete()
     n_recipients = CenterRecipient.objects.filter(email__iexact=email).update(
         user=None, email="removed@anonymized.local", name="", message_id="")
     n_invites = CenterInvitation.objects.filter(email__iexact=email).update(
         accepted_user=None, email="removed@anonymized.local", name="")
+    # Import batches keep addresses in JSON (rows: email, name; errors: the value as typed). Batches are purged after
+    # 30 days, so this walk is short; it is done in Python because JSON containment differs between databases.
+    needle, n_batches = email.strip().lower(), 0
+    for batch in ContactImportBatch.objects.all().iterator():
+        rows = [r for r in batch.rows if str((r or {}).get("email", "")).strip().lower() != needle]
+        errors = [{**e, "value": ""} if needle in str((e or {}).get("value", "")).lower() else e for e in batch.errors]
+        if len(rows) != len(batch.rows) or errors != batch.errors:
+            batch.rows, batch.errors = rows, errors
+            batch.save(update_fields=["rows", "errors"])
+            n_batches += 1
     return {"email_center_contacts": n_contacts, "email_center_recipients_by_email": n_recipients,
-            "email_center_invitations_by_email": n_invites}
+            "email_center_invitations_by_email": n_invites, "email_center_import_batches_by_email": n_batches}
 
 
 def _anonymise_user(user) -> None:

@@ -230,8 +230,16 @@ def test_unknown_job_and_company_slug_return_404_with_the_spa(site):
 def test_hidden_job_does_not_leak_its_title(site):
     acme = Company.objects.create(name="Acme", slug="acme-j4")
     _job("gap-hidden", acme, title="Secret Title", quality_state="rejected")
-    html = Client().get("/jobs/gap-hidden").content.decode()
-    assert "Secret Title" not in html and "USAM Generic" in html
+    r = Client().get("/jobs/gap-hidden")
+    html = r.content.decode()
+    assert r.status_code == 404 and "Secret Title" not in html and "USAM Generic" in html
+
+
+def test_jobposting_description_is_trimmed_to_5000_characters(site):
+    acme = Company.objects.create(name="Acme", slug="acme-j5")
+    _job("gap-long", acme, description="x" * 9000)
+    ld = _jsonld(Client().get("/jobs/gap-long").content.decode())
+    assert len(ld["description"]) == 5000
 
 
 def test_job_page_head_and_jsonld_are_xss_safe(site):
@@ -357,5 +365,5 @@ def test_delivery_lines_have_arabic_text():
 
     with translation.override("ar"), mock.patch.object(ops, "_badge", side_effect=lambda t, k="info": str(t)):
         rows = [[str(c) for c in r] for r in ops._delivery_rows()]
-    assert rows[0][0] == "Webhooks الدفع: آخر حدث" and rows[3][0].startswith("تسليم البريد")
+    assert rows[0][0] == "خطافات الويب للدفع: آخر حدث" and rows[3][0].startswith("تسليم البريد")
     assert rows[0][1] == "لا يوجد حدث بعد"

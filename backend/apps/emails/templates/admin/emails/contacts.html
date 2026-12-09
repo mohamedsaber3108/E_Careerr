@@ -14,7 +14,7 @@
     {% for e in batch.errors %}<tr><td>{{ e.line }}</td><td>{{ e.value }}</td><td>{{ e.reason }}</td></tr>{% endfor %}</table>{% endif %}
     {% if preview_rows %}<h3>{% translate "First rows to add" %}</h3>
     <table><tr><th>{% translate "Email" %}</th><th>{% translate "Name" %}</th><th>{% translate "Language" %}</th><th>{% translate "Tags" %}</th></tr>
-    {% for r in preview_rows %}<tr><td>{{ r.email }}</td><td>{{ r.name }}</td><td>{{ r.language }}</td><td>{{ r.tags|join:", " }}</td></tr>{% endfor %}</table>{% endif %}
+    {% for r in preview_rows %}<tr><td>{{ r.email }}</td><td>{{ r.name }}</td><td>{% if r.language == "ar" %}{% translate "Arabic" %}{% else %}{% translate "English" %}{% endif %}</td><td>{{ r.tags|join:", " }}</td></tr>{% endfor %}</table>{% endif %}
     <form method="post">{% csrf_token %}<input type="hidden" name="batch" value="{{ batch.pk }}">
       <button name="action" value="commit" class="alt">{% translate "Add these contacts" %}</button>
       <button name="action" value="discard" class="warn">{% translate "Discard" %}</button></form>
@@ -25,7 +25,7 @@
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
       <label>{% translate "Email" %}</label><input type="email" name="email" required>
       <label>{% translate "Name" %}</label><input type="text" name="name">
-      <label>{% translate "Language" %}</label><select name="language"><option value="en">English</option><option value="ar">العربية</option></select>
+      <label>{% translate "Language" %}</label><select name="language"><option value="en">{% translate "English" %}</option><option value="ar">{% translate "Arabic" %}</option></select>
       <label>{% translate "Tags (comma separated)" %}</label><input type="text" name="tags">
       <label>{% translate "Source (where did you get this address?)" %}</label><input type="text" name="source">
       <label><input type="checkbox" name="consent"> {% translate "This person agreed to receive our email" %}</label>
@@ -61,6 +61,6 @@
   </section>
   <section><h2>{% translate "Contacts" %} ({{ total }})</h2>
     <p><a href="{{ contacts_url }}">{% translate "Open the full list (search, filter, export)" %}</a></p>
-    <table>{% for c in recent %}<tr><td>{{ c.email }}</td><td>{{ c.name }}</td><td>{{ c.status }}</td><td>{{ c.tags|join:", " }}</td></tr>{% endfor %}</table></section>
+    <table>{% for c in recent %}<tr><td>{{ c.email }}</td><td>{{ c.name }}</td><td>{{ c.get_status_display }}</td><td>{{ c.tags|join:", " }}</td></tr>{% endfor %}</table></section>
 </div>
 {% endblock %}

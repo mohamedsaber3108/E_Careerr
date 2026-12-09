@@ -117,6 +117,13 @@ def _badge(text, kind="info") -> str:
                        colour, text)
 
 
+def _status_word(status):
+    """The shown word of a health status (the stored value stays English): Arabic on an Arabic screen."""
+    words = {"healthy": _("Healthy"), "warning": _("Warning"), "error": _("Error"),
+             "not_configured": _("Not configured")}
+    return words.get(status, status)
+
+
 SEVERITY_KIND = {"info": "info", "warning": "warn", "high": "bad", "critical": "bad", "medium": "warn", "low": "info"}
 STATUS_KIND = {"healthy": "good", "not_configured": "info", "warning": "warn", "error": "bad", "open": "bad",
                "acknowledged": "warn", "snoozed": "info", "resolved": "good", "pending": "warn",
@@ -842,7 +849,8 @@ def health_page(request):
 
     def table(items):
         return {"headers": [_("Check"), _("Status"), _("Details")],
-                "rows": [[c["name"], _badge(c["status"], STATUS_KIND.get(c["status"], "info")), c.get("message", "")]
+                "rows": [[c["name"], _badge(_status_word(c["status"]), STATUS_KIND.get(c["status"], "info")),
+                          c.get("message", "")]
                          for c in items]}
 
     server = lookup("Database", "Redis", "Email", "Malware")
@@ -873,7 +881,7 @@ def health_page(request):
                      for c in data["synthetic"]["checks"]]}, "empty": _("No synthetic check result yet.")},
     ]
     return _render(request, _("System health"), sections=sections,
-                   overall=_badge(data["overall"], STATUS_KIND.get(data["overall"], "info")),
+                   overall=_badge(_status_word(data["overall"]), STATUS_KIND.get(data["overall"], "info")),
                    facts=[(_("Open health and security alerts"), "-" if data["alerts"].get("open_total") is None else data["alerts"]["open_total"]),
                           (_("Error tracking configured"),
                            _("Yes") if data["error_tracking"]["dsn_configured"] else _("No"))],

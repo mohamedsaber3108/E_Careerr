@@ -14,9 +14,10 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 from encrypted_model_fields.fields import EncryptedCharField
 
-LANGUAGES = [("en", "English"), ("ar", "Arabic")]
+LANGUAGES = [("en", _("English")), ("ar", _("Arabic"))]
 
 
 class EmailProviderConfig(models.Model):
@@ -56,7 +57,8 @@ class EmailProviderConfig(models.Model):
 
 class EmailContact(models.Model):
     ACTIVE, UNSUBSCRIBED, BOUNCED, COMPLAINED = "active", "unsubscribed", "bounced", "complained"
-    STATUSES = [(ACTIVE, "Active"), (UNSUBSCRIBED, "Unsubscribed"), (BOUNCED, "Bounced"), (COMPLAINED, "Complained")]
+    STATUSES = [(ACTIVE, _("Active")), (UNSUBSCRIBED, _("Unsubscribed")), (BOUNCED, _("Bounced")),
+                (COMPLAINED, _("Complained"))]
 
     email = models.EmailField(unique=True)  # stored lower case
     name = models.CharField(max_length=150, blank=True)
@@ -87,7 +89,7 @@ class EmailContact(models.Model):
 
 class ContactImportBatch(models.Model):
     PREVIEWED, COMMITTED, DISCARDED = "previewed", "committed", "discarded"
-    STATUSES = [(PREVIEWED, "Previewed"), (COMMITTED, "Committed"), (DISCARDED, "Discarded")]
+    STATUSES = [(PREVIEWED, _("Previewed")), (COMMITTED, _("Committed")), (DISCARDED, _("Discarded"))]
 
     status = models.CharField(max_length=12, choices=STATUSES, default=PREVIEWED)
     filename = models.CharField(max_length=200, blank=True)
@@ -109,17 +111,17 @@ class ContactImportBatch(models.Model):
 class CenterTemplate(models.Model):
     INVITATION, WELCOME, REACTIVATION, JOB_ALERTS, ANNOUNCEMENT = (
         "invitation", "welcome", "reactivation", "job_alerts", "announcement")
-    KINDS = [(INVITATION, "Invitation"), (WELCOME, "Welcome"), (REACTIVATION, "Re-activation"),
-             (JOB_ALERTS, "Job alerts"), (ANNOUNCEMENT, "Announcement")]
+    KINDS = [(INVITATION, _("Invitation")), (WELCOME, _("Welcome")), (REACTIVATION, _("Re-activation")),
+             (JOB_ALERTS, _("Job alerts")), (ANNOUNCEMENT, _("Announcement"))]
     DRAFT, APPROVED = "draft", "approved"
-    STATUSES = [(DRAFT, "Draft"), (APPROVED, "Approved")]
+    STATUSES = [(DRAFT, _("Draft")), (APPROVED, _("Approved"))]
 
     name = models.CharField(max_length=120, unique=True)
     kind = models.CharField(max_length=20, choices=KINDS, db_index=True)
     subject_en = models.CharField(max_length=200)
-    subject_ar = models.CharField(max_length=200)
+    subject_ar = models.CharField(max_length=200, blank=True)  # one language is enough: clean() checks that
     body_en = models.TextField()
-    body_ar = models.TextField()
+    body_ar = models.TextField(blank=True)
     status = models.CharField(max_length=10, choices=STATUSES, default=DRAFT)
     is_ai_draft = models.BooleanField(default=False)
     ai_model = models.CharField(max_length=120, blank=True)
@@ -144,9 +146,9 @@ class CenterTemplate(models.Model):
 class CenterCampaign(models.Model):
     DRAFT, PENDING, SCHEDULED, SENDING, PAUSED, DONE, CANCELLED = (
         "draft", "pending_approval", "scheduled", "sending", "paused", "done", "cancelled")
-    STATUSES = [(DRAFT, "Draft"), (PENDING, "Waiting for approval"), (SCHEDULED, "Scheduled"), (SENDING, "Sending"),
-                (PAUSED, "Paused"), (DONE, "Done"), (CANCELLED, "Cancelled")]
-    LANG_CHOICES = LANGUAGES + [("auto", "Each person's language")]
+    STATUSES = [(DRAFT, _("Draft")), (PENDING, _("Waiting for approval")), (SCHEDULED, _("Scheduled")),
+                (SENDING, _("Sending")), (PAUSED, _("Paused")), (DONE, _("Done")), (CANCELLED, _("Cancelled"))]
+    LANG_CHOICES = LANGUAGES + [("auto", _("Each person's language"))]
 
     name = models.CharField(max_length=150)
     template = models.ForeignKey(CenterTemplate, on_delete=models.PROTECT, related_name="campaigns")
@@ -177,8 +179,10 @@ class CenterCampaign(models.Model):
 
 
 class CenterRecipient(models.Model):
-    PENDING, SENT, FAILED, SKIPPED = "pending", "sent", "failed", "skipped"
-    STATUSES = [(PENDING, "Pending"), (SENT, "Sent"), (FAILED, "Failed"), (SKIPPED, "Skipped")]
+    PENDING, SENDING, SENT, FAILED, SKIPPED = "pending", "sending", "sent", "failed", "skipped"
+    # SENDING: claimed by one worker for the moment between the claim and the answer of the provider.
+    STATUSES = [(PENDING, _("Pending")), (SENDING, _("Sending")), (SENT, _("Sent")), (FAILED, _("Failed")),
+                (SKIPPED, _("Skipped"))]
 
     campaign = models.ForeignKey(CenterCampaign, null=True, blank=True, on_delete=models.CASCADE,
                                  related_name="recipients")
@@ -194,6 +198,8 @@ class CenterRecipient(models.Model):
     message_id = models.CharField(max_length=200, blank=True, db_index=True)
     tracking_id = models.UUIDField(default=uuid.uuid4, unique=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)  # transient provider errors so far (retried, then failed)
     delivered_at = models.DateTimeField(null=True, blank=True)
     opened_at = models.DateTimeField(null=True, blank=True)
     clicked_at = models.DateTimeField(null=True, blank=True)
@@ -204,6 +210,7 @@ class CenterRecipient(models.Model):
     class Meta:
         ordering = ["pk"]
         indexes = [models.Index(fields=["campaign", "status"])]
+        constraints = [models.UniqueConstraint(fields=["campaign", "email"], name="center_recipient_campaign_email_uniq")]
 
     def __str__(self):
         return f"{self.email} ({self.status})"
@@ -211,8 +218,8 @@ class CenterRecipient(models.Model):
 
 class CenterInvitation(models.Model):
     PENDING, ACCEPTED, EXPIRED, REVOKED = "pending", "accepted", "expired", "revoked"
-    STATUSES = [(PENDING, "Pending"), (ACCEPTED, "Accepted"), (EXPIRED, "Expired"), (REVOKED, "Revoked")]
-    ROLES = [("candidate", "Candidate"), ("company", "Company")]  # staff roles are never given by invitation
+    STATUSES = [(PENDING, _("Pending")), (ACCEPTED, _("Accepted")), (EXPIRED, _("Expired")), (REVOKED, _("Revoked"))]
+    ROLES = [("candidate", _("Candidate")), ("company", _("Company"))]  # staff roles are never given by invitation
 
     email = models.EmailField(db_index=True)
     name = models.CharField(max_length=150, blank=True)

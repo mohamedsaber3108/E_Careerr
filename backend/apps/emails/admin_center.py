@@ -249,7 +249,7 @@ def campaigns_view(request):
         if c:
             return redirect("admin:email_center_campaign", pk=c.pk)
         return redirect("admin:email_center_campaigns")
-    rows = [(c, svc.stats(c)) for c in CenterCampaign.objects.select_related("template").order_by("-pk")[:50]]
+    rows = svc.campaigns_with_stats(CenterCampaign.objects.select_related("template").order_by("-pk"), 50)
     return render(request, T + "campaigns.html", _ctx(
         request, _("Email campaigns"), rows=rows, templates=CenterTemplate.objects.filter(status=CenterTemplate.APPROVED),
         segments=Segment.objects.order_by("name")[:100], languages=CenterCampaign.LANG_CHOICES))
@@ -272,14 +272,33 @@ def campaign_view(request, pk):
     if state in dict(CenterRecipient.STATUSES):
         people = people.filter(status=state)
     st = svc.stats(c)
-    preview_count = svc.audience_count(c) if c.status == CenterCampaign.DRAFT else None
+    preview_count, audience_cut = None, False
+    if c.status == CenterCampaign.DRAFT:
+        rows_now, audience_cut = svc.audience(c)
+        preview_count = len(rows_now)
     return render(request, T + "campaign.html", _ctx(
-        request, c.name, c=c, st=st, people=people[:200], preview_count=preview_count,
+        request, c.name, c=c, st=st, people=people[:200], preview_count=preview_count, audience_cut=audience_cut,
+        max_audience=svc.MAX_AUDIENCE,
         threshold=svc.approval_threshold(), footer_ok=svc.legal_footer() is not None,
         approvals_url=reverse("admin:ops_approvals") if _role_ok(request, "approvals.decide") else ""))
 
 
 # ── invitations ──────────────────────────────────────────────────────────────────────────────────────
+def _delivery_message(request, out: str, *, again: bool) -> None:
+    """Tell the person what really happened to the mail: sent, waiting, failed or skipped."""
+    if out == "sent":
+        messages.success(request, _("Invitation sent again.") if again else _("Invitation sent."))
+    elif out in ("wait", "retry"):
+        messages.warning(request, _("The invitation is saved but not sent yet: the daily limit is reached or the "
+                                    "provider is busy. Use Resend later."))
+    elif out == "skipped":
+        messages.warning(request, _("The invitation is saved but was not sent: this address cannot receive email "
+                                    "from us (suppressed or unsubscribed)."))
+    else:
+        messages.error(request, _("The invitation is saved but the email could not be sent. Check the sending "
+                                  "settings and use Resend."))
+
+
 def invitations_view(request):
     from apps.payments.models import Plan
 
@@ -287,13 +306,17 @@ def invitations_view(request):
         p, action = request.POST, request.POST.get("action")
         inv = CenterInvitation.objects.filter(pk=p.get("invitation") or 0).first()
         if action == "invite":
-            _guard_post(request, lambda: svc.create_invitation(
+            made = _guard_post(request, lambda: svc.create_invitation(
                 request.user, email=p.get("email", ""), role=p.get("role", ""), plan_slug=p.get("plan", ""),
-                language=p.get("language", "en"), name=p.get("name", ""), request=request), _("Invitation sent."))
+                language=p.get("language", "en"), name=p.get("name", ""), request=request))
+            if made:
+                _delivery_message(request, getattr(made, "delivery", ""), again=False)
         elif inv is None:
             messages.error(request, _("This invitation does not exist."))
         elif action == "resend":
-            _guard_post(request, lambda: svc.resend_invitation(inv, request.user, request), _("Invitation sent again."))
+            out = _guard_post(request, lambda: svc.resend_invitation(inv, request.user, request))
+            if out:
+                _delivery_message(request, out, again=True)
         elif action == "revoke":
             _guard_post(request, lambda: svc.revoke_invitation(inv, request.user, request), _("Invitation revoked."))
         return redirect("admin:email_center_invitations")
@@ -303,7 +326,7 @@ def invitations_view(request):
         rows = rows.filter(status=status)
     shown = []
     for i in rows[:100]:
-        shown.append((i, CenterInvitation.EXPIRED if i.is_expired else i.status))
+        shown.append((i, dict(CenterInvitation.STATUSES)[CenterInvitation.EXPIRED if i.is_expired else i.status]))
     return render(request, T + "invitations.html", _ctx(
         request, _("Invitations"), rows=shown, roles=CenterInvitation.ROLES, plans=Plan.objects.order_by("slug"),
         statuses=CenterInvitation.STATUSES))
@@ -390,8 +413,8 @@ class CenterTemplateAdmin(ModelAdmin):
     def save_model(self, request, obj, form, change):
         if not change:
             obj.created_by = request.user
-        elif obj.is_ai_draft and obj.status == CenterTemplate.APPROVED and form.changed_data:
-            obj.status = CenterTemplate.DRAFT  # an edited AI draft must be approved again
+        elif obj.status == CenterTemplate.APPROVED and form.changed_data:
+            obj.status = CenterTemplate.DRAFT  # any edit of an approved template needs a new approval
         super().save_model(request, obj, form, change)
 
 

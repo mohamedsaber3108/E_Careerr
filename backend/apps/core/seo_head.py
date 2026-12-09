@@ -102,7 +102,7 @@ def job_posting_json_ld(job, origin: str) -> dict:
         "@context": "https://schema.org",
         "@type": "JobPosting",
         "title": job.title,
-        "description": job.description or "",
+        "description": (job.description or "")[:5000],
         "datePosted": job.posted_at.isoformat() if job.posted_at else None,
         "validThrough": job.deadline.isoformat() if job.deadline else None,
         "hiringOrganization": org,
@@ -246,11 +246,9 @@ def job_page(request, slug):
         return _no_index()
     job = _find_job(slug)
     if job is None:
-        from apps.jobs.models import Job
-
-        # Unknown slug: the SPA with a 404 status, so it shows its own not-found page and crawlers do not index it.
-        exists = Job.objects.filter(slug=slug).exists()
-        return _spa(html, status=200 if exists else 404)
+        # Unknown, hidden or rejected slug: the SPA with a 404 status, so it shows its own not-found page, crawlers do
+        # not index it and the answer does not reveal which hidden jobs exist.
+        return _spa(html, status=404)
     lang = _lang(request)
     origin = _origin()
     description = meta_description(job.title, job.company.name, job.location, job.description, lang)

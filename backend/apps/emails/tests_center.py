@@ -557,13 +557,60 @@ def test_invite_link_points_at_the_real_sign_up_route_with_invite_and_email():
 def test_invitation_by_address_without_link_and_plan_grant(boss, legal):
     from apps.payments.models import Grant, Plan
 
+    from allauth.account.models import EmailAddress
+
     plan = Plan.objects.create(slug="pro-test", name_en="Pro", audience="individual", is_active=True)
     inv = svc.create_invitation(boss, email="g@example.test", plan_slug="pro-test")
     u = User.objects.create_user(email="g@example.test", password=None)
+    # Registering with the invited address proves nothing: no signed link and no verified address, no role, no plan.
+    assert svc.accept_for_user(u, None) is None
+    inv.refresh_from_db()
+    assert inv.status == "pending" and not Grant.objects.filter(target_id=str(u.pk)).exists()
+    EmailAddress.objects.create(user=u, email=u.email, verified=True, primary=True)
     svc.accept_for_user(u, None)
     inv.refresh_from_db()
     assert inv.status == "accepted" and Grant.objects.filter(target_id=str(u.pk), plan=plan).exists()
     assert AuditEvent.objects.filter(action="email_center.invite_accept").exists()
+
+
+def test_invitation_with_a_plan_needs_the_pricing_permission(client, ops, legal):
+    from apps.payments.models import Plan
+
+    Plan.objects.create(slug="pro-perm", name_en="Pro", audience="individual", is_active=True)
+    with pytest.raises(svc.CenterError):  # career_ops_manager has notifications.manage, not pricing.manage
+        svc.create_invitation(ops, email="p@example.test", plan_slug="pro-perm")
+    assert not CenterInvitation.objects.exists()
+
+
+def test_signed_link_accepts_without_verified_address(boss, legal):
+    inv = svc.create_invitation(boss, email="t@example.test", role="company")
+    u = User.objects.create_user(email="t@example.test", password=None, role="jobseeker")
+    assert svc.accept_for_user(u, svc.invite_token(inv)) is not None
+    u.refresh_from_db()
+    assert u.role == "employer"
+
+
+def test_invitation_checks_setup_before_creating_the_row(boss, ses, fake_ses):
+    # no legal entity filled in: nothing is created, so a retry is not blocked by a pending row
+    with pytest.raises(svc.CenterError, match="Legal entity"):
+        svc.create_invitation(boss, email="n@example.test")
+    assert not CenterInvitation.objects.exists()
+
+
+def test_invitations_page_shows_the_real_delivery_result(client, boss, legal):
+    def invite(**kw):
+        r = client.post(reverse("admin:email_center_invitations"), {"action": "invite", "role": "candidate", **kw},
+                        follow=True)
+        return [str(m) for m in r.context["messages"]]
+
+    ok = invite(email="ok@example.test")
+    assert any(m == "Invitation sent." for m in ok)
+    with mock.patch.object(svc, "deliver", return_value="wait"):
+        waiting = invite(email="wait@example.test")
+    assert any("not sent yet" in m for m in waiting) and not any(m == "Invitation sent." for m in waiting)
+    with mock.patch.object(svc, "deliver", return_value="failed"):
+        failed = invite(email="fail@example.test")
+    assert any("could not be sent" in m for m in failed)
 
 
 def test_staff_role_cannot_be_invited_and_existing_user_refused(boss, legal):
@@ -628,7 +675,8 @@ def _sns(key, message: dict, *, mid="sns-1", typ="Notification"):
 
 
 @pytest.fixture
-def sns_key():
+def sns_key(settings):
+    settings.SES_SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:1:t"  # the webhook refuses everything while this is empty
     key, pem = _keys()
     with mock.patch("apps.emails.ses_webhook._fetch_cert", return_value=pem):
         yield key
@@ -774,6 +822,9 @@ def test_unsubscribe_link_unsubscribes_contact_and_stops_all_mail(client, boss, 
     svc.launch(c, boss, 1)
     rec = c.recipients.get()
     token = svc.unsubscribe_token(rec)
+    page = client.get(f"/emails/u/{token}/")  # a link scanner opening the address changes nothing
+    assert page.status_code == 200 and b"<form" in page.content and 'dir="rtl"'.encode() in page.content
+    assert EmailContact.objects.get(email="u@example.test").status == "active"
     assert client.post(f"/emails/u/{token}/").status_code == 200  # RFC 8058 one-click POST
     contact.refresh_from_db()
     rec.refresh_from_db()
@@ -785,13 +836,14 @@ def test_unsubscribe_link_unsubscribes_contact_and_stops_all_mail(client, boss, 
     assert policy.blocked_reason(None, "u@example.test", "job_alert") == "suppressed"  # respected everywhere
     assert policy.blocked_reason(None, "u@example.test", "password_reset") is None  # mandatory mail still goes
     assert client.get("/emails/u/not-a-token/").status_code == 400
+    assert client.post("/emails/u/not-a-token/").status_code == 400
 
 
 def test_unsubscribe_token_of_one_person_cannot_unsubscribe_another(client, boss, legal):
     a, b = (CenterRecipient.objects.create(email=f"{n}@example.test") for n in "ab")
     _contact("a@example.test")
     _contact("b@example.test")
-    client.get(f"/emails/u/{svc.unsubscribe_token(a)}/")
+    client.post(f"/emails/u/{svc.unsubscribe_token(a)}/")
     assert EmailContact.objects.get(email="a@example.test").status == "unsubscribed"
     assert EmailContact.objects.get(email="b@example.test").status == "active"
 
@@ -802,6 +854,6 @@ def test_user_recipient_unsubscribe_sets_marketing_preference(client, boss):
     u = User.objects.create_user(email="usr@example.test", password=None)
     MarketingPreference.objects.create(user=u, email_marketing_opt_in=True)
     rec = CenterRecipient.objects.create(email=u.email, user=u)
-    client.get(f"/emails/u/{svc.unsubscribe_token(rec)}/")
+    client.post(f"/emails/u/{svc.unsubscribe_token(rec)}/")
     p = MarketingPreference.objects.get(user=u)
     assert not p.email_marketing_opt_in and p.unsubscribed_at

@@ -10,7 +10,7 @@
       {% translate "Allowed variables:" %} {% for v in variables %}&#123;{{ v }}&#125; {% endfor %}</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate">
       <label>{% translate "Short brief" %}</label><textarea name="brief" rows="3" maxlength="500" style="width:100%;max-width:34rem" required></textarea>
-      <label>{% translate "Language" %}</label><select name="language"><option value="en">English</option><option value="ar">العربية</option><option value="both">English + العربية</option></select>
+      <label>{% translate "Language" %}</label><select name="language"><option value="en">{% translate "English" %}</option><option value="ar">{% translate "Arabic" %}</option><option value="both">{% translate "English and Arabic" %}</option></select>
       <label>{% translate "Template type" %}</label><select name="kind">{% for k, label in kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
       <button type="submit">{% translate "Write draft" %}</button></form>
   </section>

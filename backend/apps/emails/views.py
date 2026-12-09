@@ -258,25 +258,48 @@ class EmailPreviewView(View):
 
 @method_decorator(csrf_exempt, name='dispatch')
 class CenterUnsubscribeView(View):
-    """One-click unsubscribe of an Email Center message. GET shows the result, POST is the RFC 8058 request.
+    """Unsubscribe from an Email Center message.
 
-    The signed token holds the recipient's tracking id, so one address cannot unsubscribe another.
+    GET only shows a confirm page (mail scanners and link previews open links; they must not unsubscribe anyone).
+    POST unsubscribes: the button on that page, and the RFC 8058 one-click request a mail client sends for the
+    List-Unsubscribe-Post header. The signed token holds the recipient's tracking id, so one address cannot
+    unsubscribe another. The token does not expire, so the link in an old mail keeps working.
     """
 
-    def post(self, request, token):
-        return self.get(request, token)
+    _STYLE = ("<style>body{font-family:Inter,Cairo,Arial,sans-serif;background:#f5f7fa;margin:0;padding:48px 16px;"
+              "color:#1f2937}.card{max-width:460px;margin:0 auto;background:#fff;border-radius:12px;padding:28px 24px;"
+              "box-shadow:0 1px 4px rgba(0,0,0,.12);text-align:center}.card+.card{margin-top:16px}h1{font-size:20px;"
+              "margin:0 0 10px}p{color:#4b5563;line-height:1.6;margin:0 0 14px}button{background:#2563eb;color:#fff;"
+              "border:0;border-radius:8px;padding:11px 22px;font-size:15px;cursor:pointer}</style>")
+
+    def _page(self, title, en, ar, button=False, status=200):
+        form = ('<div class="card"><form method="post"><button type="submit">Unsubscribe / إلغاء الاشتراك</button>'
+                "</form></div>" if button else "")
+        return HttpResponse(
+            '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            f'<meta name="robots" content="noindex"><title>{title}</title>{self._STYLE}</head><body>'
+            f'<div class="card"><p>{en}</p></div><div class="card" dir="rtl" lang="ar"><p>{ar}</p></div>'
+            f"{form}</body></html>", status=status)
 
     def get(self, request, token):
+        from .center_service import recipient_from_unsub_token
+
+        if recipient_from_unsub_token(token) is None:
+            return self._invalid()
+        return self._page(
+            "Unsubscribe", "Do you want to stop receiving email from USAM Career? Press the button to confirm.",
+            "هل تريد التوقف عن استلام رسائل البريد من USAM Career؟ اضغط الزر للتأكيد.", button=True)
+
+    def _invalid(self):
+        return self._page("Link not valid", "This unsubscribe link is not valid.", "رابط إلغاء الاشتراك غير صالح.",
+                          status=400)
+
+    def post(self, request, token):
         from .center_service import apply_unsubscribe, recipient_from_unsub_token
 
         rec = recipient_from_unsub_token(token)
         if rec is None:
-            return HttpResponse(
-                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Link not valid</title></head><body>"
-                "<p>This unsubscribe link is not valid or has expired.</p>"
-                "<p dir=\"rtl\" lang=\"ar\">رابط إلغاء الاشتراك غير صالح أو انتهت مدته.</p></body></html>", status=400)
+            return self._invalid()
         apply_unsubscribe(rec)
-        return HttpResponse(
-            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Unsubscribed</title></head><body>"
-            "<p>You have been unsubscribed and will not receive more email from us.</p>"
-            "<p dir=\"rtl\" lang=\"ar\">تم إلغاء اشتراكك ولن تصلك رسائل أخرى منا.</p></body></html>")
+        return self._page("Unsubscribed", "You have been unsubscribed and will not receive more email from us.",
+                          "تم إلغاء اشتراكك ولن تصلك رسائل أخرى منا.")

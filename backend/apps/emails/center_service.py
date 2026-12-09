@@ -15,6 +15,8 @@ import logging
 import re
 import secrets
 import smtplib
+import ssl
+import time
 from dataclasses import dataclass
 from datetime import timedelta
 from email.message import EmailMessage
@@ -26,6 +28,7 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -43,7 +46,10 @@ MAX_AUDIENCE = 50000
 INVITE_DAYS = 14
 UNSUB_SALT = "emails.center.unsubscribe"
 INVITE_SALT = "emails.center.invite"
-UNSUB_MAX_AGE = 60 * 60 * 24 * 365
+UNSUB_MAX_AGE = None  # an unsubscribe link in an old mail must keep working
+BATCH_BUDGET_SECONDS = 50  # one dispatch run stops sending after this long (the task runs every minute)
+CLAIM_STALE_MINUTES = 15   # a recipient claimed longer ago than this was interrupted (never sent twice: marked failed)
+MAX_ATTEMPTS = 5           # transient provider errors before a recipient is marked failed
 APPROVAL_ACTION = "email_center.campaign_send"
 
 
@@ -261,6 +267,16 @@ def parse_file(upload) -> list[dict]:
     return rows
 
 
+IMPORT_BATCH_DAYS = 30
+
+
+def purge_import_batches(now=None) -> int:
+    """Delete import batches (their pasted addresses and names) older than IMPORT_BATCH_DAYS. Returns how many.
+    Committed and discarded batches are finished; a preview nobody confirmed in 30 days is abandoned."""
+    cutoff = (now or timezone.now()) - timedelta(days=IMPORT_BATCH_DAYS)
+    return ContactImportBatch.objects.filter(created_at__lt=cutoff).delete()[0]
+
+
 def build_preview(rows: list[dict], *, user, filename: str = "", tags=(), source: str = "",
                   consent: bool = False) -> ContactImportBatch:
     if len(rows) > MAX_ROWS:
@@ -334,8 +350,14 @@ def add_contact(email: str, *, name="", language="en", tags=(), source="", conse
 def audience_rows(campaign: CenterCampaign) -> list[dict]:
     """People the campaign may reach now: tagged contacts with consent and users in the saved segment with marketing
     consent. Suppressed addresses never appear. One row per address."""
+    return audience(campaign)[0]
+
+
+def audience(campaign: CenterCampaign) -> tuple[list[dict], bool]:
+    """(rows, cut): `cut` is True when the saved segment has more people than MAX_AUDIENCE and the list was cut."""
     from apps.outreach.models import OutreachSuppression
 
+    cut = False
     wanted = set(_tags(campaign.audience_tags))
     rows: dict[str, dict] = {}
     if wanted:
@@ -344,12 +366,16 @@ def audience_rows(campaign: CenterCampaign) -> list[dict]:
                 rows[c.email] = {"email": c.email, "name": c.name, "language": c.language, "contact": c, "user": None}
     if campaign.segment_id:
         from apps.analytics import segments
-        from apps.legal.services import can_send_marketing
 
-        qs = segments.queryset(campaign.segment.definition).filter(is_active=True, is_deleted=False).exclude(email="")
-        for u in qs.order_by("pk").distinct()[:MAX_AUDIENCE]:
+        # The same rule as apps.legal.services.can_send_marketing (active user, a MarketingPreference row with the email
+        # opt-in on and no unsubscribe), asked of the database once instead of once per user.
+        qs = (segments.queryset(campaign.segment.definition).filter(is_active=True, is_deleted=False).exclude(email="")
+              .filter(marketing_preference__email_marketing_opt_in=True, marketing_preference__unsubscribed_at__isnull=True))
+        people = list(qs.order_by("pk").distinct()[:MAX_AUDIENCE + 1])
+        cut = len(people) > MAX_AUDIENCE
+        for u in people[:MAX_AUDIENCE]:
             email = u.email.strip().lower()
-            if email in rows or not can_send_marketing(u, "email"):
+            if email in rows:
                 continue
             rows[email] = {"email": email, "name": u.get_full_name() or "", "language": "en", "contact": None, "user": u}
     if rows:
@@ -360,7 +386,7 @@ def audience_rows(campaign: CenterCampaign) -> list[dict]:
             for e in (OutreachSuppression.objects.annotate(low=Lower("email")).filter(low__in=keys[i:i + 500])
                       .values_list("low", flat=True)):
                 rows.pop(e, None)
-    return list(rows.values())
+    return list(rows.values()), cut
 
 
 def audience_count(campaign: CenterCampaign) -> int:
@@ -395,7 +421,10 @@ def providers() -> list[Provider]:
 
 def sent_today(kind: str) -> int:
     start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    return CenterRecipient.objects.filter(provider=kind, status=CenterRecipient.SENT, sent_at__gte=start).count()
+    # In-flight rows count too (their provider is set before the send), so claims made at the same moment see each other.
+    return CenterRecipient.objects.filter(provider=kind).filter(
+        Q(status=CenterRecipient.SENT, sent_at__gte=start)
+        | Q(status=CenterRecipient.SENDING, claimed_at__gte=start)).count()
 
 
 def _secrets_of(prov: Provider) -> tuple:
@@ -444,7 +473,7 @@ def transmit(prov: Provider, msg: EmailMessage) -> str:
         cfg = prov.cfg
         with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=20) as server:
             if cfg.smtp_use_tls:
-                server.starttls()
+                server.starttls(context=ssl.create_default_context())
             if cfg.access_id_enc:
                 server.login(cfg.access_id_enc, cfg.secret_enc)
             server.send_message(msg)
@@ -585,12 +614,26 @@ def _eligibility(rec: CenterRecipient, *, marketing: bool) -> str:
 
 def deliver(rec: CenterRecipient, template: CenterTemplate, *, language_mode: str, footer, invite_link: str = "",
             marketing: bool = True) -> str:
-    """Send to one recipient. Returns sent | failed | skipped | wait (no provider has room: stop the batch)."""
+    """Send to one recipient. Returns sent | failed | skipped | wait (no provider has room: stop the batch) |
+    retry (throttled or busy: the recipient stays pending, stop the batch). A recipient another worker holds is not
+    touched; its current status is returned."""
     from .models_center import CenterRecipient as R
 
-    rec.refresh_from_db()
-    if rec.status != R.PENDING:
+    # Claim the row in one UPDATE ... WHERE status = pending: of two workers that reach the same recipient, one
+    # changes a row and sends, the other changes none and leaves it alone.
+    if not R.objects.filter(pk=rec.pk, status=R.PENDING).update(status=R.SENDING, claimed_at=timezone.now()):
+        rec.refresh_from_db(fields=["status"])
         return rec.status
+    rec.refresh_from_db()
+
+    def back_to_pending(attempts=None):
+        rec.status, rec.claimed_at = R.PENDING, None
+        fields = ["status", "claimed_at"]
+        if attempts is not None:
+            rec.attempts = attempts
+            fields.append("attempts")
+        rec.save(update_fields=fields)
+
     reason = _eligibility(rec, marketing=marketing)
     if reason:
         rec.status, rec.reason = R.SKIPPED, reason
@@ -598,6 +641,7 @@ def deliver(rec: CenterRecipient, template: CenterTemplate, *, language_mode: st
         return "skipped"
     room = [p for p in providers() if sent_today(p.kind) < p.daily_cap]
     if not room:
+        back_to_pending()
         return "wait"
     from .service import email_service
 
@@ -611,9 +655,11 @@ def deliver(rec: CenterRecipient, template: CenterTemplate, *, language_mode: st
                                          footer=footer, pixel_url=pixel)
     subject = policy.clean_subject(subject, rec.email)
     headers = {"List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
-    last = ""
+    last, transient = "", False
     for prov in room:
         msg = build_mime(prov, rec.email, subject, page, text, headers)
+        rec.provider = prov.kind  # counted against this provider's daily cap while the send is in flight
+        R.objects.filter(pk=rec.pk).update(provider=prov.kind)
         try:
             mid = transmit(prov, msg)
         except smtplib.SMTPRecipientsRefused as exc:  # best-effort SMTP bounce: a 5xx refusal suppresses the address
@@ -628,14 +674,34 @@ def deliver(rec: CenterRecipient, template: CenterTemplate, *, language_mode: st
             continue
         except Exception as exc:
             last = _scrub(f"{type(exc).__name__}: {exc}", prov)
+            transient = transient or _is_transient(exc)
             logger.warning("email_center send failed provider=%s", prov.kind)
             continue
         rec.status, rec.provider, rec.message_id, rec.sent_at = R.SENT, prov.kind, mid[:200], timezone.now()
         rec.save(update_fields=["status", "provider", "message_id", "sent_at"])
         return "sent"
+    if transient and rec.attempts + 1 < MAX_ATTEMPTS:  # throttled or busy: keep it PENDING, the next run tries again
+        back_to_pending(rec.attempts + 1)
+        return "retry"
     rec.status, rec.reason = R.FAILED, ("send_failed: " + last)[:60]
     rec.save(update_fields=["status", "reason"])
     return "failed"
+
+
+_THROTTLE_CODES = {"Throttling", "ThrottlingException", "TooManyRequestsException", "Throttled", "RequestLimitExceeded",
+                   "LimitExceededException", "ServiceUnavailable", "InternalFailure", "SlowDown"}
+
+
+def _is_transient(exc: Exception) -> bool:
+    """Throttling, timeouts, a dropped connection or a 4xx/5xx 'try later' answer: worth another try later."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    if isinstance(exc, ClientError):
+        status = int(exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0)
+        return exc.response.get("Error", {}).get("Code") in _THROTTLE_CODES or status == 429 or status >= 500
+    if isinstance(exc, smtplib.SMTPResponseException):
+        return 400 <= int(exc.smtp_code) < 500
+    return isinstance(exc, (BotoCoreError, smtplib.SMTPServerDisconnected, TimeoutError, ConnectionError))
 
 
 # ── campaigns ─────────────────────────────────────────────────────────────────────────────────────────
@@ -695,39 +761,43 @@ def launch(campaign: CenterCampaign, user, confirm_count, request=None) -> Cente
     from apps.core import approvals
     from apps.core.audit import record_strict
 
-    if campaign.status != CenterCampaign.DRAFT:
-        raise CenterError(_("Only a draft campaign can be started."))
-    if campaign.template.status != CenterTemplate.APPROVED:
-        raise CenterError(_("The template must be approved before it is sent."))
-    if legal_footer() is None:
-        raise CenterError(_("Fill in the company name and address under Legal entity before sending marketing email."))
-    if not providers():
-        raise CenterError(_("No sending provider is set up."))
-    rows = audience_rows(campaign)
-    if not rows:
-        raise CenterError(_("The audience is empty."))
-    try:
-        ok = int(confirm_count) == len(rows)
-    except (TypeError, ValueError):
-        ok = False
-    if not ok:
-        raise CenterError(_("Type the audience size shown to confirm (%(n)s).") % {"n": len(rows)})
     with transaction.atomic():
+        # Lock the campaign row: a double click waits here, then finds the campaign no longer a draft.
+        locked = CenterCampaign.objects.select_for_update().select_related("template").get(pk=campaign.pk)
+        if locked.status != CenterCampaign.DRAFT:
+            raise CenterError(_("Only a draft campaign can be started."))
+        if locked.template.status != CenterTemplate.APPROVED:
+            raise CenterError(_("The template must be approved before it is sent."))
+        if legal_footer() is None:
+            raise CenterError(_("Fill in the company name and address under Legal entity before sending marketing email."))
+        if not providers():
+            raise CenterError(_("No sending provider is set up."))
+        rows = audience_rows(locked)
+        if not rows:
+            raise CenterError(_("The audience is empty."))
+        try:
+            ok = int(confirm_count) == len(rows)
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            raise CenterError(_("Type the audience size shown to confirm (%(n)s).") % {"n": len(rows)})
+        have = set(locked.recipients.values_list("email", flat=True))  # rows of an earlier attempt are kept, not doubled
         CenterRecipient.objects.bulk_create([
-            CenterRecipient(campaign=campaign, contact=r["contact"], user=r["user"], email=r["email"], name=r["name"][:150],
-                            language=r["language"]) for r in rows])
-        campaign.audience_size = len(rows)
-        record_strict(request=request, actor=user, action="email_center.campaign_launch", target=f"email-campaign:{campaign.pk}",
+            CenterRecipient(campaign=locked, contact=r["contact"], user=r["user"], email=r["email"], name=r["name"][:150],
+                            language=r["language"]) for r in rows if r["email"] not in have], ignore_conflicts=True)
+        locked.audience_size = len(rows)
+        record_strict(request=request, actor=user, action="email_center.campaign_launch", target=f"email-campaign:{locked.pk}",
                       result="allowed", after={"audience": len(rows), "needs_approval": len(rows) > approval_threshold()})
         if len(rows) > approval_threshold():
             req = approvals.create_request(
-                user=user, action=APPROVAL_ACTION, payload={"campaign_id": campaign.pk},
-                summary=f"Send email campaign '{campaign.name}' to {len(rows)} people", request=request)
-            campaign.approval, campaign.status = req, CenterCampaign.PENDING
-            campaign.save(update_fields=["audience_size", "approval", "status"])
+                user=user, action=APPROVAL_ACTION, payload={"campaign_id": locked.pk},
+                summary=f"Send email campaign '{locked.name}' to {len(rows)} people", request=request)
+            locked.approval, locked.status = req, CenterCampaign.PENDING
+            locked.save(update_fields=["audience_size", "approval", "status"])
         else:
-            campaign.save(update_fields=["audience_size"])
-            _go(campaign)
+            locked.save(update_fields=["audience_size"])
+            _go(locked)
+    campaign.refresh_from_db()  # the caller's object shows what was saved
     return campaign
 
 
@@ -774,23 +844,52 @@ def set_state(campaign: CenterCampaign, user, action: str, request=None) -> None
                       result="allowed", before={"status": old}, after={"status": new})
 
 
-def send_batch(campaign: CenterCampaign) -> int:
-    """One minute of sending: at most `per_minute` pending recipients, never past a provider's daily cap."""
+def send_batch(campaign: CenterCampaign, deadline: float | None = None) -> int:
+    """One minute of sending: at most `per_minute` pending recipients, never past a provider's daily cap.
+
+    One run per campaign at a time (cache lock), each recipient claimed before it is sent (see deliver), and the run
+    stops at `deadline` (time.monotonic()), by default BATCH_BUDGET_SECONDS from now, so it ends before the next one."""
+    from apps.core import task_locks
+
     footer = legal_footer()
     if footer is None:
         return 0
+    lock = f"emails.center_campaign:{campaign.pk}"
+    token = task_locks.acquire(lock, 150)
+    if token is None:
+        return 0  # another run is sending this campaign
+    try:
+        return _send_locked(campaign, footer, deadline if deadline is not None else time.monotonic() + BATCH_BUDGET_SECONDS)
+    finally:
+        task_locks.release(lock, token)
+
+
+def _send_locked(campaign: CenterCampaign, footer, deadline: float) -> int:
+    live = (CenterRecipient.PENDING, CenterRecipient.SENDING)
+    template = CenterTemplate.objects.get(pk=campaign.template_id)  # fresh: it may have been edited since the run began
+    if template.status != CenterTemplate.APPROVED:
+        CenterCampaign.objects.filter(pk=campaign.pk, status=CenterCampaign.SENDING).update(
+            status=CenterCampaign.PAUSED, note=str(_("Paused: the template is not approved any more."))[:300])
+        return 0
+    # A claim older than this was interrupted (crash, kill). The mail may or may not have left, so it is never sent
+    # again: marked failed.
+    campaign.recipients.filter(status=CenterRecipient.SENDING,
+                               claimed_at__lt=timezone.now() - timedelta(minutes=CLAIM_STALE_MINUTES)).update(
+        status=CenterRecipient.FAILED, reason="interrupted")
     sent = 0
     ids = list(campaign.recipients.filter(status=CenterRecipient.PENDING).values_list("pk", flat=True)[:campaign.per_minute])
     for rid in ids:
+        if time.monotonic() >= deadline:
+            break
         campaign.refresh_from_db(fields=["status"])
         if campaign.status != CenterCampaign.SENDING:
             break
         rec = CenterRecipient.objects.select_related("contact", "user").get(pk=rid)
-        out = deliver(rec, campaign.template, language_mode=campaign.language, footer=footer)
-        if out == "wait":
+        out = deliver(rec, template, language_mode=campaign.language, footer=footer)
+        if out in ("wait", "retry"):
             break
         sent += out == "sent"
-    if campaign.status == CenterCampaign.SENDING and not campaign.recipients.filter(status=CenterRecipient.PENDING).exists():
+    if campaign.status == CenterCampaign.SENDING and not campaign.recipients.filter(status__in=live).exists():
         campaign.status, campaign.finished_at = CenterCampaign.DONE, timezone.now()
         campaign.save(update_fields=["status", "finished_at"])
     return sent
@@ -799,29 +898,52 @@ def send_batch(campaign: CenterCampaign) -> int:
 def dispatch_due(now=None) -> dict:
     """The Celery task body: start scheduled campaigns that are due, then send one batch of each running one."""
     now = now or timezone.now()
+    deadline = time.monotonic() + BATCH_BUDGET_SECONDS
     for c in CenterCampaign.objects.filter(status=CenterCampaign.SCHEDULED, scheduled_at__lte=now):
         c.status, c.started_at = CenterCampaign.SENDING, now
         c.save(update_fields=["status", "started_at"])
     total = 0
-    for c in CenterCampaign.objects.filter(status=CenterCampaign.SENDING).select_related("template"):
-        total += send_batch(c)
+    for c in CenterCampaign.objects.filter(status=CenterCampaign.SENDING):
+        if time.monotonic() >= deadline:
+            break
+        total += send_batch(c, deadline)
     expired = CenterInvitation.objects.filter(status=CenterInvitation.PENDING, expires_at__lte=now).update(
         status=CenterInvitation.EXPIRED)
     return {"sent": total, "invitations_expired": expired}
 
 
-def stats(campaign: CenterCampaign) -> dict:
-    qs = campaign.recipients
-    n = lambda **kw: qs.filter(**kw).count()  # noqa: E731
-    sent = n(status=CenterRecipient.SENT)
-    row = {"audience": campaign.audience_size, "sent": sent, "pending": n(status=CenterRecipient.PENDING),
-           "failed": n(status=CenterRecipient.FAILED), "skipped": n(status=CenterRecipient.SKIPPED),
-           "delivered": n(delivered_at__isnull=False), "opened": n(opened_at__isnull=False),
-           "clicked": n(clicked_at__isnull=False), "bounced": n(bounced_at__isnull=False),
-           "complained": n(complained_at__isnull=False), "unsubscribed": n(unsubscribed_at__isnull=False)}
+def _count_filters(prefix: str = "") -> dict:
+    """name -> Q of the campaign counters; `prefix` is "recipients__" when counted from the campaign side."""
+    p = prefix
+    return {"sent": Q(**{p + "status": CenterRecipient.SENT}),
+            # a recipient being sent right now still waits for its answer
+            "pending": Q(**{p + "status__in": [CenterRecipient.PENDING, CenterRecipient.SENDING]}),
+            "failed": Q(**{p + "status": CenterRecipient.FAILED}), "skipped": Q(**{p + "status": CenterRecipient.SKIPPED}),
+            "delivered": Q(**{p + "delivered_at__isnull": False}), "opened": Q(**{p + "opened_at__isnull": False}),
+            "clicked": Q(**{p + "clicked_at__isnull": False}), "bounced": Q(**{p + "bounced_at__isnull": False}),
+            "complained": Q(**{p + "complained_at__isnull": False}),
+            "unsubscribed": Q(**{p + "unsubscribed_at__isnull": False})}
+
+
+def _stats_row(campaign: CenterCampaign, counts: dict) -> dict:
+    row = {"audience": campaign.audience_size, **{k: counts[k] or 0 for k in _count_filters()}}
+    sent = row["sent"]
     for k in ("delivered", "opened", "clicked", "bounced", "complained", "unsubscribed"):
         row[f"{k}_rate"] = round(100 * row[k] / sent, 1) if sent else None
     return row
+
+
+def stats(campaign: CenterCampaign) -> dict:
+    """The counters of one campaign: one query."""
+    counts = campaign.recipients.aggregate(**{k: Count("pk", filter=q) for k, q in _count_filters().items()})
+    return _stats_row(campaign, counts)
+
+
+def campaigns_with_stats(queryset, limit: int = 50) -> list[tuple[CenterCampaign, dict]]:
+    """[(campaign, stats)] for an (unsliced) campaign queryset: one query for all the counters, not one per campaign."""
+    annotated = queryset.annotate(**{f"n_{k}": Count("recipients", filter=q)
+                                     for k, q in _count_filters("recipients__").items()})[:limit]
+    return [(c, _stats_row(c, {k: getattr(c, f"n_{k}") for k in _count_filters()})) for c in annotated]
 
 
 # ── tracking and unsubscribe ───────────────────────────────────────────────────────────────────────
@@ -870,12 +992,33 @@ def invite_token(inv: CenterInvitation) -> str:
     return signing.dumps({"i": inv.pk, "t": inv.token}, salt=INVITE_SALT)
 
 
-def _send_invitation(inv: CenterInvitation) -> str:
+def _ready_to_invite() -> tuple[str, str]:
+    """The legal footer, or CenterError when an invitation could not be sent at all. Asked before a row is made."""
     footer = legal_footer()
     if footer is None:
         raise CenterError(_("Fill in the company name and address under Legal entity before sending email."))
     if not providers():
         raise CenterError(_("No sending provider is set up."))
+    _invite_template()
+    return footer
+
+
+def _can_grant_plan(user) -> bool:
+    """A plan on an invitation is a grant: it needs the permission the payments grants page needs."""
+    from apps.core.rbac import has_admin_permission
+    from apps.payments.admin_pricing import PERM as GRANT_PERM
+
+    return bool(user) and has_admin_permission(user, GRANT_PERM)
+
+
+def _email_verified(user) -> bool:
+    from allauth.account.models import EmailAddress
+
+    return EmailAddress.objects.filter(user=user, email__iexact=user.email or "", verified=True).exists()
+
+
+def _send_invitation(inv: CenterInvitation) -> str:
+    footer = _ready_to_invite()
     rec = inv.recipient
     if rec is None or rec.status != CenterRecipient.PENDING:
         rec = CenterRecipient.objects.create(email=inv.email, name=inv.name, language=inv.language)
@@ -908,13 +1051,16 @@ def create_invitation(user, *, email, role="candidate", plan_slug="", language="
 
         if not Plan.objects.filter(slug=plan_slug).exists():
             raise CenterError(_("The plan does not exist."))
+        if not _can_grant_plan(user):
+            raise CenterError(_("Giving a plan with an invitation needs the pricing permission."))
+    _ready_to_invite()  # before the row exists: no pending invitation is left behind by a missing setting
     with transaction.atomic():
         inv = CenterInvitation.objects.create(
             email=addr, name=str(name or "").strip()[:150], language=_lang(language), role=role, plan_slug=plan_slug,
             token=secrets.token_urlsafe(32), expires_at=timezone.now() + timedelta(days=INVITE_DAYS), invited_by=user)
         record_strict(request=request, actor=user, action="email_center.invite_create", target=f"email-invitation:{inv.pk}",
                       result="allowed", after={"role": role, "plan": plan_slug})
-    _send_invitation(inv)
+    inv.delivery = _send_invitation(inv)  # sent | failed | skipped | wait | retry (not stored: the page shows it once)
     return inv
 
 
@@ -923,6 +1069,7 @@ def resend_invitation(inv: CenterInvitation, user, request=None) -> str:
 
     if inv.status in (CenterInvitation.ACCEPTED, CenterInvitation.REVOKED):
         raise CenterError(_("This invitation cannot be sent again."))
+    _ready_to_invite()
     with transaction.atomic():
         inv.status = CenterInvitation.PENDING
         inv.token = secrets.token_urlsafe(32)
@@ -951,11 +1098,12 @@ def accept_for_user(user, signed: str | None = None) -> CenterInvitation | None:
     """Called by the normal sign-up. Matches the signed link, else the address. Never raises into the sign-up."""
     from apps.core.audit import record
 
-    inv = None
+    inv, by_token = None, False
     if signed:
         try:
             data = signing.loads(signed, salt=INVITE_SALT, max_age=INVITE_DAYS * 86400 + 3600)
             inv = CenterInvitation.objects.filter(pk=data["i"], token=data["t"]).first()
+            by_token = inv is not None
         except (signing.BadSignature, KeyError, TypeError):
             inv = None
     if inv is None:
@@ -963,6 +1111,10 @@ def accept_for_user(user, signed: str | None = None) -> CenterInvitation | None:
     if inv is None or inv.status != CenterInvitation.PENDING or inv.expires_at <= timezone.now():
         return None
     if inv.email.lower() != (user.email or "").lower():
+        return None
+    # A role or a plan goes only to a person who proved they own the address: the signed link was sent to it, or the
+    # account's address is verified. Sign-up alone proves nothing (anyone can register an invited address first).
+    if not by_token and not _email_verified(user):
         return None
     inv.status, inv.accepted_at, inv.accepted_user = CenterInvitation.ACCEPTED, timezone.now(), user
     inv.save(update_fields=["status", "accepted_at", "accepted_user"])
@@ -972,7 +1124,9 @@ def accept_for_user(user, signed: str | None = None) -> CenterInvitation | None:
             user.role = want
             user.save(update_fields=["role"])
     note = ""
-    if inv.plan_slug:
+    if inv.plan_slug and not _can_grant_plan(inv.invited_by):  # the inviter may have lost the permission since
+        note = "plan grant refused: inviter lacks the pricing permission"
+    elif inv.plan_slug:
         try:
             from apps.payments.admin_pricing import create_grant
 
