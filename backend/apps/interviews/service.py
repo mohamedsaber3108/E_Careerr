@@ -104,11 +104,13 @@ Return ONLY valid JSON, no other text."""
         """
         start_time = time.time()
         
+        from apps.intelligence.untrusted import data_block
+
         prompt = f"""You are an expert interviewer evaluator. Evaluate the candidate's answer to this {interview_type} interview question for a {target_role} position.
 
-Question: {question}
+Question: {data_block("question", question)}
 
-Answer: {answer}
+Answer: {data_block("candidate_answer", answer)}
 
 Evaluate on these 6 dimensions (score each 0-10):
 1. Relevance - Does the answer address the question?

@@ -244,13 +244,14 @@ def analyze_portfolio_url(url: str) -> Dict[str, Any]:
 
     try:
         from apps.intelligence.career_ai import career_ai_service
+        from apps.intelligence.untrusted import data_block
         import json
         prompt = (
             f"Analyze this portfolio page and return JSON with: technologies (list), "
             f"projects (list of {{name, description, technologies}}), quality_score (0-1), "
             f"completeness_score (0-1), tech_stack ({{frontend, backend, database}} lists), "
             f"project_count (int), observations ({{strengths, growth_areas}} lists).\n\n"
-            f"URL: {url}\nContent:\n{page_text[:4000]}"
+            f"URL: {url}\nContent:\n{data_block('web_page', page_text[:4000])}"
         )
         ai_resp = career_ai_service.invoke_model(
             prompt=prompt,

@@ -132,9 +132,11 @@ Important:
 - Return ONLY valid JSON, no additional text
 """
         
+        from apps.intelligence.untrusted import data_block
+
         prompt = f"""Extract skills from this job description:
 
-{description[:8000]}  # Limit description length
+{data_block("job_post", description[:8000])}
 
 Return ONLY the JSON array, no additional text."""
         
