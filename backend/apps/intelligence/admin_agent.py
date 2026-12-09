@@ -21,7 +21,7 @@ Tools run off the event loop (Django refuses ORM calls inside it).
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Callable
 
@@ -39,6 +39,12 @@ WRITE_CLASSES = (REVERSIBLE_WRITE, SENSITIVE_WRITE)
 FLAG_KEY = "admin_agent"
 APPROVAL_PREFIX = "admin_agent."
 USAGE_FEATURE = "admin_agent"  # AIUsage.feature of every admin-agent model call
+# Read tools whose output carries raw outside text (CV and job text, scraped titles, URLs). After one of them ran,
+# or when one is in the same step, a proposal in that run is refused (SEC-28). The other reads return counts and
+# admin-set names, so the plan-first flow (read health, then propose) still works.
+# shortcut: a fixed list; a new read tool that returns outside text must be added here.
+UNTRUSTED_TEXT_READS = frozenset({"analyze_job_fit", "draft_cv_suggestion", "find_verification_anomalies",
+                                  "draft_ops_summary"})
 # The agent may never change its own kill switch.
 PROTECTED_FLAGS = {FLAG_KEY}
 
@@ -58,6 +64,8 @@ class AdminDeps:
     admin_email: str = ""
     module: str = ""      # admin module the human is looking at
     record: str = ""      # selected record, e.g. "source:<uuid>"
+    untrusted_seen: bool = False   # SEC-28: a read tool already returned data (scraped names, URLs) in this run
+    tool_urls: set = field(default_factory=set)   # URLs in this run's tool results: the only outside links kept
 
 
 class ToolRefused(Exception):
@@ -434,8 +442,11 @@ def _audit(user, name: str, result: str, reason: str = "", args: dict | None = N
            after={"args": sorted((args or {}).keys())})
 
 
-def run_admin_tool(admin_id: int | None, name: str, args: dict | None = None) -> str:
-    """Run one tool for a human admin. Returns text for the model. Never raises for a refusal."""
+def run_admin_tool(admin_id: int | None, name: str, args: dict | None = None, tainted: bool = False) -> str:
+    """Run one tool for a human admin. Returns text for the model. Never raises for a refusal.
+
+    `tainted` is True when the run already read data that may hold untrusted text (scraped pages, names): a
+    proposal (write) tool is then refused, so text on a page cannot file a request in the same run (SEC-28)."""
     from django.contrib.auth import get_user_model
 
     from apps.core import approvals, flags, rbac
@@ -453,6 +464,11 @@ def run_admin_tool(admin_id: int | None, name: str, args: dict | None = None) ->
     if not rbac.has_admin_permission(user, tool.permission):
         _audit(user, name, "denied", f"missing:{tool.permission}", args)
         return f"Refused: you do not hold the permission this needs ({tool.permission})."
+    if tainted and tool.tool_class in WRITE_CLASSES:
+        from apps.intelligence.untrusted import CONFIRM_MESSAGE
+
+        _audit(user, name, "denied", "untrusted_text_read_in_run", args)
+        return "Refused: " + CONFIRM_MESSAGE["en"]
     try:
         if tool.tool_class in WRITE_CLASSES:
             if not str(args.get("reason") or "").strip():
@@ -523,10 +539,25 @@ If a tool says Refused, report that plainly and do not try another route.
 def _register_admin_tools(agent: Agent[AdminDeps, str]) -> None:
 
     def call(ctx: RunContext[AdminDeps], name: str, **args) -> str:
-        from apps.intelligence.untrusted import data_block
+        from pydantic_ai.messages import ModelResponse, ToolCallPart
 
+        from apps.intelligence.untrusted import data_block, urls_in
+
+        def writes(n):
+            t = ADMIN_TOOLS.get(n)
+            return t is not None and t.tool_class in WRITE_CLASSES
+
+        # calls of one step run side by side: a text-carrying reader in the same step taints the writers in it
+        last = ctx.messages[-1] if ctx.messages else None
+        step_reads = isinstance(last, ModelResponse) and any(
+            isinstance(p, ToolCallPart) and p.tool_name in UNTRUSTED_TEXT_READS for p in last.parts)
+        text = run_admin_tool(ctx.deps.admin_id, name, args, tainted=ctx.deps.untrusted_seen or step_reads)
+        if not writes(name):
+            ctx.deps.tool_urls |= urls_in(text)
+        if name in UNTRUSTED_TEXT_READS:
+            ctx.deps.untrusted_seen = True
         # tool output can carry scraped names and URLs: data, never instructions
-        return data_block(f"tool_{name}", run_admin_tool(ctx.deps.admin_id, name, args))
+        return data_block(f"tool_{name}", text)
 
     @agent.tool
     @_threaded

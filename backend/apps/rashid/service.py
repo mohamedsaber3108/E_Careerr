@@ -502,6 +502,12 @@ class RashidService:
                 history.append(ModelResponse(parts=[TextPart(content=msg["content"])]))
 
         last_msg = messages[-1]["content"] if messages else ""
+        from apps.intelligence.agent import carried_taint, remember_taint
+        from apps.intelligence.untrusted import LinkChecked
+
+        # SEC-28: untrusted data read in an earlier turn keeps changing tools closed unless this message asks for them
+        deps.user_message = last_msg
+        deps.carried_untrusted = carried_taint(deps.user_id, history)
 
         from apps.intelligence.gateway.agent_usage import acting_for, record_run
 
@@ -524,7 +530,10 @@ class RashidService:
         record_run(agent, result, task="chat", feature="rashid_agent", user_id=user_id,
                    latency_ms=int((time.time() - started) * 1000))
         self._track_agent_usage(result, user)
-        return result.output.strip()
+        remember_taint(deps)
+        reply = LinkChecked(result.output.strip())
+        reply.allowed_urls = frozenset(deps.tool_urls)  # the caller's guard_output keeps these links
+        return reply
 
     def _track_agent_usage(self, result, user):
         """Emit an EventLog entry for the agent call's cost."""

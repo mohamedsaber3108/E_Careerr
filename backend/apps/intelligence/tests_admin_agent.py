@@ -125,7 +125,10 @@ def test_agent_tools_run_with_real_orm_inside_the_event_loop(monkeypatch):
     # TestModel calls every tool, including the propose_* ones, without the optional reason: every write was
     # refused (a change needs a reason), the read tools ran on the real ORM, and nothing changed.
     assert not ApprovalRequest.objects.exists()
-    assert AuditEvent.objects.filter(action="admin_agent.tool", result="denied", reason__contains="needs a reason").exists()
+    # (SEC-28: TestModel also calls the text-carrying reads in the same step, so a write may be denied for that
+    # reason instead; either way every write was denied)
+    assert AuditEvent.objects.filter(action="admin_agent.tool", result="denied",
+                                     reason__regex="needs a reason|untrusted_text_read_in_run").exists()
     assert AuditEvent.objects.filter(action="admin_agent.tool", result="allowed", target="get_scraper_health").exists()
     assert Source.objects.get().is_active is True
 

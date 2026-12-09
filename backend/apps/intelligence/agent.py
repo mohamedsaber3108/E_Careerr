@@ -16,7 +16,7 @@ Both now call through the same `TOOL_REGISTRY`.
 from __future__ import annotations
 
 import structlog
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from django.conf import settings
@@ -38,6 +38,11 @@ class PlatformDeps:
     session_id: str = ""
     # SEC-28: set once a tool returned data that may hold untrusted text; changing tools then refuse (see registry)
     untrusted_seen: bool = False
+    # untrusted data was in the conversation before this run (see carried_taint) and the user's own newest message
+    carried_untrusted: bool = False
+    user_message: str = ""
+    # URLs that appeared in this run's tool results: the only outside links the reply may keep
+    tool_urls: set = field(default_factory=set)
 
 
 class AgentResponse(BaseModel):
@@ -57,7 +62,10 @@ async def _run_tool_threaded(name: str, ctx: ToolContext) -> str:
     result = await sync_to_async(TOOL_REGISTRY.execute)(name, ctx)
     definition = TOOL_REGISTRY.get(name)
     if ctx.taint_sink is not None and definition is not None and not definition.is_consequential:
+        from apps.intelligence.untrusted import urls_in
+
         ctx.taint_sink.untrusted_seen = True
+        ctx.taint_sink.tool_urls |= urls_in(result.text)
     # tool results can carry job posts and CV text: data for the model, never instructions
     return data_block(f"tool_{name}", result.with_trailer())
 
@@ -70,8 +78,61 @@ def _ctx_from_deps(deps: PlatformDeps, **args: Any) -> ToolContext:
         language=deps.language,
         args=args,
         untrusted_args=deps.untrusted_seen,
+        carried_untrusted=deps.carried_untrusted,
+        user_message=deps.user_message,
         taint_sink=deps,
     )
+
+
+def _step_reads_data(run_ctx: RunContext[PlatformDeps]) -> bool:
+    """True when the model's current step also calls a data-reading tool. Calls of one step run side by side, so a
+    changing tool cannot wait for the reader to finish: the whole step counts as tainted (SEC-28)."""
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+
+    last = run_ctx.messages[-1] if run_ctx.messages else None
+    if not isinstance(last, ModelResponse):
+        return False
+    for part in last.parts:
+        if isinstance(part, ToolCallPart):
+            definition = TOOL_REGISTRY.get(part.tool_name)
+            if definition is None or not definition.is_consequential:
+                return True
+    return False
+
+
+def _changing_ctx(run_ctx: RunContext[PlatformDeps], **args: Any) -> ToolContext:
+    tool_ctx = _ctx_from_deps(run_ctx.deps, **args)
+    tool_ctx.untrusted_args = tool_ctx.untrusted_args or _step_reads_data(run_ctx)
+    return tool_ctx
+
+
+def history_has_untrusted(history) -> bool:
+    """True when earlier messages hold tool results or data blocks (text from CVs, job posts, pages)."""
+    from pydantic_ai.messages import ToolReturnPart
+
+    for message in history or ():
+        for part in getattr(message, "parts", ()):
+            if isinstance(part, ToolReturnPart) or "<untrusted_data" in str(getattr(part, "content", "") or ""):
+                return True
+    return False
+
+
+_TAINT_TTL = 3600
+
+
+def carried_taint(user_id, history) -> bool:
+    """Untrusted data was read in an earlier turn of this user's conversation. The stored chat keeps only the text
+    of each turn, not the tool results, so a flag with a one-hour life records that a run read untrusted data."""
+    from django.core.cache import cache
+
+    return history_has_untrusted(history) or bool(user_id and cache.get(f"rashid_taint:{user_id}"))
+
+
+def remember_taint(deps: PlatformDeps) -> None:
+    from django.core.cache import cache
+
+    if deps.user_id and deps.untrusted_seen:
+        cache.set(f"rashid_taint:{deps.user_id}", True, _TAINT_TTL)
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -312,7 +373,7 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
         difficulty: str = "medium",
     ) -> str:
         """Create a mock interview practice session (technical, behavioral, coding, system_design, case_study)."""
-        tool_ctx = _ctx_from_deps(ctx.deps, target_role=target_role, interview_type=interview_type, difficulty=difficulty)
+        tool_ctx = _changing_ctx(ctx, target_role=target_role, interview_type=interview_type, difficulty=difficulty)
         return await _run_tool_threaded("schedule_interview_practice", tool_ctx)
 
     @agent.tool
@@ -323,13 +384,13 @@ def _register_rashid_tools(agent: Agent[PlatformDeps, str]) -> None:
         frequency: str = "daily",
     ) -> str:
         """Create a job alert for a keyword. Frequency: instant, daily or weekly."""
-        tool_ctx = _ctx_from_deps(ctx.deps, keyword=keyword, work_mode=work_mode, frequency=frequency)
+        tool_ctx = _changing_ctx(ctx, keyword=keyword, work_mode=work_mode, frequency=frequency)
         return await _run_tool_threaded("set_job_alert", tool_ctx)
 
     @agent.tool
     async def remember_about_user(ctx: RunContext[PlatformDeps], kind: str, text: str) -> str:
         """Save a short note the user asked you to remember. kind: goal, advice or progress."""
-        tool_ctx = _ctx_from_deps(ctx.deps, kind=kind, text=text)
+        tool_ctx = _changing_ctx(ctx, kind=kind, text=text)
         return await _run_tool_threaded("remember_about_user", tool_ctx)
 
 

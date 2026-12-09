@@ -1523,7 +1523,8 @@ class AdminCopilotChatView(APIView):
             from apps.intelligence.untrusted import guard_output
 
             return Response({
-                "response": guard_output(result.output, _admin_system_prompt(SimpleNamespace(deps=deps))),
+                "response": guard_output(result.output, _admin_system_prompt(SimpleNamespace(deps=deps)),
+                                         allowed_urls=deps.tool_urls),
                 "agent": "admin_copilot",
                 "approvals": approvals,
             })

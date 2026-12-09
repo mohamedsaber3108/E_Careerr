@@ -67,6 +67,10 @@ class ToolContext:
     # SEC-28: True when untrusted text (CV, job post, web page, tool result) was already read in this run, so the
     # arguments may have come from it. A consequential tool then needs a fresh user message (the next run).
     untrusted_args: bool = False
+    # True when earlier turns of the conversation held untrusted tool data. A changing tool is then allowed only
+    # when the newest user message itself asks for that kind of change (`user_message` is the user's own text).
+    carried_untrusted: bool = False
+    user_message: str = ""
     # the run's deps object; the agent wrapper marks it tainted after each data-returning tool
     taint_sink: Any = None
 
@@ -106,14 +110,18 @@ ESTIMATE_LABEL = {
 class ToolRegistry:
     """Holds every canonical tool definition and enforces auth centrally."""
 
-    def __init__(self) -> None:
+    def __init__(self, allowed_names: frozenset[str] | None = None) -> None:
         self._tools: dict[str, ToolDefinition] = {}
+        self._allowed_names = allowed_names
 
     def register(self, definition: ToolDefinition) -> None:
         from apps.intelligence.untrusted import is_secret_tool
 
         if is_secret_tool(definition.name):
             raise ValueError(f"A tool that reads secrets, env or settings cannot be registered: {definition.name!r}")
+        if self._allowed_names is not None and definition.name not in self._allowed_names:
+            raise ValueError(f"Tool {definition.name!r} is not on ALLOWED_TOOL_NAMES: add it there on purpose, after "
+                             "checking that it reads no secret, env, settings or file")
         if definition.name in self._tools:
             raise ValueError(f"Duplicate tool name registered: {definition.name!r}")
         self._tools[definition.name] = definition
@@ -158,11 +166,12 @@ class ToolRegistry:
             if auth_error:
                 return ToolResult(text=auth_error)
 
-        if tool.is_consequential and ctx.untrusted_args:
-            from apps.intelligence.untrusted import CONFIRM_MESSAGE
+        if tool.is_consequential:
+            from apps.intelligence.untrusted import CONFIRM_MESSAGE, user_asks_for
 
-            logger.warning("tool_blocked_untrusted_args %s", name)
-            return ToolResult(text=CONFIRM_MESSAGE["ar" if (ctx.language or "")[:2] == "ar" else "en"])
+            if ctx.untrusted_args or (ctx.carried_untrusted and not user_asks_for(name, ctx.user_message)):
+                logger.warning("tool_blocked_untrusted_args %s", name)
+                return ToolResult(text=CONFIRM_MESSAGE["ar" if (ctx.language or "")[:2] == "ar" else "en"])
 
         try:
             result = tool.func(ctx)
@@ -174,7 +183,18 @@ class ToolRegistry:
             return ToolResult(text=f"Could not complete '{name}' right now. Please try again shortly.")
 
 
-TOOL_REGISTRY = ToolRegistry()
+# SEC-28: the only tool names the model may ever be given. A new tool is added here by hand in the same change,
+# so a reviewer sees it. shortcut: this checks the NAME, not what the tool body reads (a safe-looking name could
+# still read a setting); upgrade by reviewing every new tool body, or by a test that scans tool code for
+# settings/os.environ use.
+ALLOWED_TOOL_NAMES = frozenset({
+    "search_jobs", "analyze_skill_gap", "get_career_profile", "get_recommendations", "prepare_interview",
+    "get_salary_insights", "get_match_score", "tailor_resume", "find_referral_contacts", "cv_review",
+    "cover_letter", "linkedin_optimizer", "course_advisor", "schedule_interview_practice", "set_job_alert",
+    "remember_about_user",
+})
+
+TOOL_REGISTRY = ToolRegistry(allowed_names=ALLOWED_TOOL_NAMES)
 
 
 def tool(name: str, description: str, requires_auth: bool = True, is_consequential: bool = False,

@@ -83,7 +83,11 @@ def chat_with_rashid(request):
             user_name=getattr(request.user, "full_name", request.user.email),
             language=_reply_language(message, request.data.get("language", "")),
             session_id=request.data.get("session_id", ""),
+            user_message=message,
         )
+        from .agent import carried_taint, remember_taint
+
+        deps.carried_untrusted = carried_taint(request.user.id, None)
 
         from .gateway.agent_usage import acting_for, record_run
 
@@ -102,7 +106,9 @@ def chat_with_rashid(request):
         from .agent import _rashid_system_prompt
         from .untrusted import guard_output
 
-        output = guard_output(result.output, _rashid_system_prompt(SimpleNamespace(deps=deps)), deps.language)
+        remember_taint(deps)
+        output = guard_output(result.output, _rashid_system_prompt(SimpleNamespace(deps=deps)), deps.language,
+                              allowed_urls=deps.tool_urls)
 
         try:
             from apps.events.emitter import emit
