@@ -9,6 +9,9 @@ from django.conf import settings
 from .plugins.base import SearchPlugin, SearchQuery, SearchResponse
 from .plugins.typesense_plugin import TypesenseSearchPlugin
 from .plugins.postgres_plugin import PostgresSearchPlugin
+import logging
+
+logger = logging.getLogger(__name__)
 
 logger = structlog.get_logger()
 
@@ -89,7 +92,7 @@ class SearchService:
             if self.primary.health_check():
                 return self.primary
         except Exception:
-            pass
+            logger.warning("service._get_plugin: suppressed error", exc_info=True)
         logger.warning("search_fallback_activated", reason="typesense_unavailable")
         return self.fallback
 
@@ -239,7 +242,7 @@ class SearchService:
         try:
             primary_ok = self.primary.health_check()
         except Exception:
-            pass
+            logger.warning("service.health_check: suppressed error", exc_info=True)
         return {
             "typesense": "up" if primary_ok else "down",
             "fallback": "postgres",

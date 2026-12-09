@@ -223,7 +223,7 @@ class CareerPageMonitor:
                 if watch_data.get('url') == url:
                     return True
         except Exception:
-            pass
+            logger.warning("change_detection._is_already_watched: suppressed error", exc_info=True)
         return False
 
     def get_changed_pages(self) -> List[Dict]:

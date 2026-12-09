@@ -23,6 +23,9 @@ import threading
 from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Dict, List, Optional, Protocol
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class _ResponseTooLarge(Exception):
@@ -211,10 +214,10 @@ class OutOfProcessBackend:
                             try:
                                 proc.kill()
                             except Exception:
-                                pass
+                                logger.warning("extraction_adapter._pump: suppressed error", exc_info=True)
                             break
             except Exception:
-                pass
+                logger.warning("extraction_adapter._pump: suppressed error", exc_info=True)
 
         proc.stdin.write(payload.encode("utf-8"))
         proc.stdin.close()

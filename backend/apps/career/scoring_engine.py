@@ -377,7 +377,7 @@ class ScoringEngine:
                         company_quality += 0.1
             except Exception:
                 # If company lookup fails, keep minimum score
-                pass
+                logger.warning("scoring_engine.calculate_experience_score: suppressed error", exc_info=True)
         
         # Responsibility growth - analyze role progression from CV data
         responsibility_growth = 0.5  # Default neutral score
@@ -844,7 +844,7 @@ class ScoringEngine:
             # else: no goals means neutral 0.5 score
         except Exception:
             # If query fails, keep default neutral score
-            pass
+            logger.warning("scoring_engine.calculate_growth_score: suppressed error", exc_info=True)
         
         # Calculate weighted score
         growth_score = (
