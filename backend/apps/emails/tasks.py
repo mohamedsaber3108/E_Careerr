@@ -473,3 +473,21 @@ def send_weekly_career_digest():
     
     logger.info(f"Weekly career digests sent: {digests_sent}, skipped (not marketing-eligible): {skipped_not_eligible}")
     return digests_sent
+
+
+@shared_task(time_limit=120, soft_time_limit=100)
+def dispatch_center_campaigns():
+    """Email Center: start scheduled campaigns that are due, send one rate-limited batch of each running campaign,
+    and expire old invitations (apps/emails/center_service.py). Runs every minute: it stops sending after about 50 s
+    (BATCH_BUDGET_SECONDS) and the task limit is a hard stop; one run per campaign at a time (cache lock)."""
+    from .center_service import dispatch_due
+
+    return dispatch_due()
+
+
+@shared_task
+def purge_import_batches():
+    """Email Center: delete pasted or uploaded address lists (ContactImportBatch) older than 30 days."""
+    from .center_service import purge_import_batches as purge
+
+    return purge()

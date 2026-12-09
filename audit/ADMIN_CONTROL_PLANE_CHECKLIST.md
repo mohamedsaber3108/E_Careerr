@@ -1,5 +1,9 @@
 # Admin control plane checklist (Django admin at /admin/)
 
+> **Superseded for status.** The Status column and the Counts below were written at `0da0119` and `9792555`. Most rows
+> marked "Not done" were built afterwards (user 360, exports, roles scopes, dunning, disputes, report PDF, WebAuthn and
+> others). The current row-by-row status on main `7c884d8` is in `audit/FINAL_GAP_AUDIT.md`. Use that file, not the counts here.
+
 Branch `ecareer/feat-admin-cp-report`, base `0da0119`. Every row was checked by reading the code on this branch. No report was trusted.
 
 Method and limits:

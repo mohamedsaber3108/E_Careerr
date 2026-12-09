@@ -25,6 +25,18 @@ TRACKING_PIXEL = (
 )
 
 
+def _center_mark(tracking_id, field):
+    """Open or click of an Email Center message (apps.emails.models_center.CenterRecipient)."""
+    from .center_service import mark
+    from .models_center import CenterRecipient
+
+    rec = CenterRecipient.objects.filter(tracking_id=tracking_id).first()
+    if rec is None:
+        logger.warning(f"Tracking ID not found: {tracking_id}")
+    else:
+        mark(rec, field)
+
+
 @method_decorator(csrf_exempt, name='dispatch')
 class TrackOpenView(View):
     """
@@ -43,7 +55,7 @@ class TrackOpenView(View):
                 logger.info(f"Email opened: {email_log.recipient} - {email_log.subject}")
         
         except EmailLog.DoesNotExist:
-            logger.warning(f"Tracking ID not found: {tracking_id}")
+            _center_mark(tracking_id, "opened_at")  # a Center campaign mail has its own tracking row
         
         # Return transparent pixel
         return HttpResponse(TRACKING_PIXEL, content_type='image/gif')
@@ -109,7 +121,7 @@ class TrackClickView(View):
                 logger.info("Email link clicked: log %s", email_log.pk)
         
         except EmailLog.DoesNotExist:
-            logger.warning(f"Tracking ID not found: {tracking_id}")
+            _center_mark(tracking_id, "clicked_at")
         
         return HttpResponseRedirect(destination)
 
@@ -242,3 +254,52 @@ class EmailPreviewView(View):
         html_content = Template(template.html_body).render(Context(context))
         
         return HttpResponse(html_content, content_type='text/html')
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class CenterUnsubscribeView(View):
+    """Unsubscribe from an Email Center message.
+
+    GET only shows a confirm page (mail scanners and link previews open links; they must not unsubscribe anyone).
+    POST unsubscribes: the button on that page, and the RFC 8058 one-click request a mail client sends for the
+    List-Unsubscribe-Post header. The signed token holds the recipient's tracking id, so one address cannot
+    unsubscribe another. The token does not expire, so the link in an old mail keeps working.
+    """
+
+    _STYLE = ("<style>body{font-family:Inter,Cairo,Arial,sans-serif;background:#f5f7fa;margin:0;padding:48px 16px;"
+              "color:#1f2937}.card{max-width:460px;margin:0 auto;background:#fff;border-radius:12px;padding:28px 24px;"
+              "box-shadow:0 1px 4px rgba(0,0,0,.12);text-align:center}.card+.card{margin-top:16px}h1{font-size:20px;"
+              "margin:0 0 10px}p{color:#4b5563;line-height:1.6;margin:0 0 14px}button{background:#2563eb;color:#fff;"
+              "border:0;border-radius:8px;padding:11px 22px;font-size:15px;cursor:pointer}</style>")
+
+    def _page(self, title, en, ar, button=False, status=200):
+        form = ('<div class="card"><form method="post"><button type="submit">Unsubscribe / إلغاء الاشتراك</button>'
+                "</form></div>" if button else "")
+        return HttpResponse(
+            '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            f'<meta name="robots" content="noindex"><title>{title}</title>{self._STYLE}</head><body>'
+            f'<div class="card"><p>{en}</p></div><div class="card" dir="rtl" lang="ar"><p>{ar}</p></div>'
+            f"{form}</body></html>", status=status)
+
+    def get(self, request, token):
+        from .center_service import recipient_from_unsub_token
+
+        if recipient_from_unsub_token(token) is None:
+            return self._invalid()
+        return self._page(
+            "Unsubscribe", "Do you want to stop receiving email from USAM Career? Press the button to confirm.",
+            "هل تريد التوقف عن استلام رسائل البريد من USAM Career؟ اضغط الزر للتأكيد.", button=True)
+
+    def _invalid(self):
+        return self._page("Link not valid", "This unsubscribe link is not valid.", "رابط إلغاء الاشتراك غير صالح.",
+                          status=400)
+
+    def post(self, request, token):
+        from .center_service import apply_unsubscribe, recipient_from_unsub_token
+
+        rec = recipient_from_unsub_token(token)
+        if rec is None:
+            return self._invalid()
+        apply_unsubscribe(rec)
+        return self._page("Unsubscribed", "You have been unsubscribed and will not receive more email from us.",
+                          "تم إلغاء اشتراكك ولن تصلك رسائل أخرى منا.")

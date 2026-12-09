@@ -14,7 +14,7 @@ Source: `audit/SUPPLY_CHAIN_SCAN.md` on branch `ecareer/p03-scraping` (osv-scann
 | Package | Before | After | Where | Note |
 |---|---|---|---|---|
 | Django | 4.2.16 | 4.2.30 | `backend/requirements.txt`, `backend/requirements/base.txt` | Fixes every Django advisory in the scan except CVE-2026-15307 (fixed only in 5.2.17 and 6.0.8). |
-| Pillow | 10.4.0 | 12.3.0 | same | 12.3.0 is the newest release that installs on Python 3.10. 13.0.0 needs Python 3.11+. |
+| Pillow | 10.4.0 | 11.3.0 (not 12.3.0) | same | Changed after this decision: `docling 2.31` needs `pillow<12`, so the pin is 11.3.0 (commit b68394e). 12.3.0 installs on Python 3.10 but waits for the docling upgrade. 13.0.0 needs Python 3.11+. |
 | cryptography | 42.0.0 | 51.0.1 | same | Newest release with a Python 3.10 wheel (abi3). Above the 49.0.0 the scan named. |
 | djangorestframework | 3.15.2 | 3.17.2 | same | 3.17.2 declares `django>=4.2`. 3.18.x requires Django 5.2, so it is not usable here. |
 | react-router-dom (and react-router) | 7.18.4 | 7.18.5 | `frontend/package.json`, `package-lock.json` | Shipped code. Pinned exactly. |

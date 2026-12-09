@@ -1,0 +1,66 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  {% if batch and batch.status == "previewed" %}
+  <section id="import-preview">
+    <h2>{% translate "Import preview" %}</h2>
+    <p>{% blocktranslate with ok=batch.rows|length bad=batch.errors|length dup=batch.duplicates %}Ready to add: {{ ok }}. Rows with errors: {{ bad }}. Duplicates skipped: {{ dup }}.{% endblocktranslate %}
+      {% if batch.consent_given %}{% translate "You confirmed these people agreed to receive email." %}{% else %}{% translate "Consent is not confirmed: these contacts cannot receive marketing campaigns." %}{% endif %}</p>
+    {% if batch.errors %}<h3>{% translate "Error rows" %}</h3>
+    <table><tr><th>{% translate "Line" %}</th><th>{% translate "Value" %}</th><th>{% translate "Problem" %}</th></tr>
+    {% for e in batch.errors %}<tr><td>{{ e.line }}</td><td>{{ e.value }}</td><td>{{ e.reason }}</td></tr>{% endfor %}</table>{% endif %}
+    {% if preview_rows %}<h3>{% translate "First rows to add" %}</h3>
+    <table><tr><th>{% translate "Email" %}</th><th>{% translate "Name" %}</th><th>{% translate "Language" %}</th><th>{% translate "Tags" %}</th></tr>
+    {% for r in preview_rows %}<tr><td>{{ r.email }}</td><td>{{ r.name }}</td><td>{% if r.language == "ar" %}{% translate "Arabic" %}{% else %}{% translate "English" %}{% endif %}</td><td>{{ r.tags|join:", " }}</td></tr>{% endfor %}</table>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="batch" value="{{ batch.pk }}">
+      <button name="action" value="commit" class="alt">{% translate "Add these contacts" %}</button>
+      <button name="action" value="discard" class="warn">{% translate "Discard" %}</button></form>
+  </section>
+  {% endif %}
+  <section>
+    <h2>{% translate "Add one contact" %}</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <label>{% translate "Email" %}</label><input type="email" name="email" required>
+      <label>{% translate "Name" %}</label><input type="text" name="name">
+      <label>{% translate "Language" %}</label><select name="language"><option value="en">{% translate "English" %}</option><option value="ar">{% translate "Arabic" %}</option></select>
+      <label>{% translate "Tags (comma separated)" %}</label><input type="text" name="tags">
+      <label>{% translate "Source (where did you get this address?)" %}</label><input type="text" name="source">
+      <label><input type="checkbox" name="consent"> {% translate "This person agreed to receive our email" %}</label>
+      <button type="submit">{% translate "Add" %}</button></form>
+  </section>
+  <section>
+    <h2>{% translate "Paste many" %}</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="paste">
+      <label>{% translate "One address per line, or separated by commas" %}</label><textarea name="addresses" rows="6" style="width:100%;max-width:34rem"></textarea>
+      <label>{% translate "Tags (comma separated)" %}</label><input type="text" name="tags">
+      <label>{% translate "Source" %}</label><input type="text" name="source">
+      <label><input type="checkbox" name="consent"> {% translate "These people agreed to receive our email" %}</label>
+      <button type="submit">{% translate "Preview" %}</button></form>
+  </section>
+  <section>
+    <h2>{% translate "Import a CSV or XLSX file" %}</h2>
+    <p class="muted">{% translate "First row: column names. Columns: email, name, language, tags." %}</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="upload">
+      <input type="file" name="file" accept=".csv,.xlsx" required>
+      <label>{% translate "Extra tags for every row (comma separated)" %}</label><input type="text" name="tags">
+      <label>{% translate "Source" %}</label><input type="text" name="source">
+      <label><input type="checkbox" name="consent"> {% translate "These people agreed to receive our email" %}</label>
+      <button type="submit">{% translate "Preview" %}</button></form>
+  </section>
+  <section>
+    <h2>{% translate "Audiences" %}</h2>
+    <p class="muted">{% translate "Suppressed, unsubscribed and bounced addresses are always left out." %}</p>
+    <h3>{% translate "Contact tags" %}</h3>
+    <p>{% for tag, n in tag_counts %}<span class="card">{{ tag }} · {{ n }}</span> {% empty %}{% translate "No tagged contacts yet." %}{% endfor %}</p>
+    <h3>{% translate "Saved user segments" %}</h3>
+    <table><tr><th>{% translate "Segment" %}</th><th>{% translate "Users now" %}</th></tr>
+    {% for s, n in seg_rows %}<tr><td>{{ s.name }}</td><td>{% if n is None %}{% translate "definition not valid" %}{% else %}{{ n }}{% endif %}</td></tr>{% empty %}<tr><td colspan="2">{% translate "No saved segments. Build one under Analytics, segments (rules include: never signed in, email not verified, no CV, paid or free plan, role)." %}</td></tr>{% endfor %}</table>
+  </section>
+  <section><h2>{% translate "Contacts" %} ({{ total }})</h2>
+    <p><a href="{{ contacts_url }}">{% translate "Open the full list (search, filter, export)" %}</a></p>
+    <table>{% for c in recent %}<tr><td>{{ c.email }}</td><td>{{ c.name }}</td><td>{{ c.get_status_display }}</td><td>{{ c.tags|join:", " }}</td></tr>{% endfor %}</table></section>
+</div>
+{% endblock %}

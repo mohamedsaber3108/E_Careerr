@@ -369,3 +369,35 @@ def test_erasing_twice_after_the_email_was_anonymised_does_not_touch_other_messa
     before = AdminNotification.objects.filter(entity_ref__startswith="contact:").count()
     gdpr_data.erase_user_data(victim)
     assert AdminNotification.objects.filter(entity_ref__startswith="contact:").count() == before
+
+
+# ------------------------------------------------------------------ Email Center rows follow the account e-mail
+
+
+def test_erasure_removes_email_center_rows_by_address_and_keeps_the_suppression_row(pair):
+    from apps.emails.models_center import CenterInvitation, CenterRecipient, EmailContact
+    from apps.outreach.models import OutreachSuppression
+
+    victim, bystander = pair
+    EmailContact.objects.create(email=victim.email, name="V", consent_given=True)
+    EmailContact.objects.create(email=bystander.email, name="B", consent_given=True)
+    # stored in another case and with no user link: still matched by address
+    rec = CenterRecipient.objects.create(email=victim.email.upper(), name="Victim Name")
+    other = CenterRecipient.objects.create(email=bystander.email, name="Bystander")
+    inv = CenterInvitation.objects.create(email=victim.email, name="V", token="tok-zq41",
+                                          expires_at=timezone.now() + timedelta(days=3))
+    OutreachSuppression.objects.create(email=victim.email, reason="unsubscribe")
+
+    gdpr_data.erase_user_data(victim)
+
+    assert not EmailContact.objects.filter(email__iexact="victim-zq41@example.test").exists()
+    assert EmailContact.objects.filter(email=bystander.email).exists()
+    rec.refresh_from_db()
+    inv.refresh_from_db()
+    other.refresh_from_db()
+    assert rec.email == "removed@anonymized.local" and rec.name == ""
+    assert inv.email == "removed@anonymized.local" and inv.name == ""
+    assert other.email == bystander.email and other.name == "Bystander"
+    # the suppression row stays so the address is never mailed again
+    assert OutreachSuppression.objects.filter(email__iexact="victim-zq41@example.test").exists()
+    gdpr_data.erase_user_data(victim)  # idempotent

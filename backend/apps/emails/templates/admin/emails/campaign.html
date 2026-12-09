@@ -1,0 +1,55 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  <section>
+    <h2>{{ c.name }} · {{ c.get_status_display }}</h2>
+    <p class="muted">{% translate "Template" %}: {{ c.template.name }} · {% translate "Language" %}: {{ c.get_language_display }} · {% translate "Rate" %}: {{ c.per_minute }}/{% translate "min" %}
+      {% if c.scheduled_at %} · {% translate "Scheduled" %}: {{ c.scheduled_at|date:"Y-m-d H:i" }}{% endif %}</p>
+    {% if c.status == "pending_approval" %}<p>{% translate "Waiting for a second person to approve this send." %}
+      {% if approvals_url %}<a href="{{ approvals_url }}">{% translate "Open the approvals queue" %}</a>{% endif %}</p>{% endif %}
+    {% if c.status == "draft" %}
+      {% if not footer_ok %}<p>{% translate "Fill in the company name and address under Legal entity before sending." %}</p>{% endif %}
+      <p>{% blocktranslate with n=preview_count %}People who can receive this now: {{ n }}.{% endblocktranslate %}
+        {% blocktranslate with t=threshold %}Above {{ t }} people a second person must approve the send.{% endblocktranslate %}</p>
+      {% if audience_cut %}<p>{% blocktranslate with n=max_audience %}The saved segment is larger than {{ n }} people. Only the first {{ n }} are included.{% endblocktranslate %}</p>{% endif %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="launch">
+        <label>{% translate "Type the number above to confirm" %}</label><input type="number" name="confirm_count" required>
+        <button type="submit" class="alt">{% translate "Start" %}</button></form>
+    {% endif %}
+    <form method="post">{% csrf_token %}
+      {% if c.status == "sending" or c.status == "scheduled" %}<button name="action" value="pause">{% translate "Pause" %}</button>{% endif %}
+      {% if c.status == "paused" %}<button name="action" value="resume" class="alt">{% translate "Resume" %}</button>{% endif %}
+      {% if c.status != "done" and c.status != "cancelled" %}<button name="action" value="cancel" class="warn">{% translate "Cancel" %}</button>{% endif %}
+    </form>
+  </section>
+  <section id="stats">
+    <h2>{% translate "Results" %}</h2>
+    <div class="cards">
+      <div class="card"><b>{{ st.sent }}</b>{% translate "Sent" %}</div>
+      <div class="card"><b>{{ st.delivered }}</b>{% translate "Delivered" %}{% if st.delivered_rate != None %} · {{ st.delivered_rate }}%{% endif %}</div>
+      <div class="card"><b>{{ st.opened }}</b>{% translate "Opened" %}{% if st.opened_rate != None %} · {{ st.opened_rate }}%{% endif %}</div>
+      <div class="card"><b>{{ st.clicked }}</b>{% translate "Clicked" %}{% if st.clicked_rate != None %} · {{ st.clicked_rate }}%{% endif %}</div>
+      <div class="card"><b>{{ st.bounced }}</b>{% translate "Bounced" %}{% if st.bounced_rate != None %} · {{ st.bounced_rate }}%{% endif %}</div>
+      <div class="card"><b>{{ st.complained }}</b>{% translate "Complained" %}</div>
+      <div class="card"><b>{{ st.unsubscribed }}</b>{% translate "Unsubscribed" %}{% if st.unsubscribed_rate != None %} · {{ st.unsubscribed_rate }}%{% endif %}</div>
+      <div class="card"><b>{{ st.pending }}</b>{% translate "Waiting" %}</div>
+      <div class="card"><b>{{ st.failed }}</b>{% translate "Failed" %}</div>
+      <div class="card"><b>{{ st.skipped }}</b>{% translate "Skipped" %}</div>
+    </div>
+    <p class="muted">{% translate "Rates are shares of the messages sent. Opens use a tracking pixel, so mail apps that block images are not counted." %}</p>
+  </section>
+  <section id="people">
+    <h2>{% translate "Per person" %}</h2>
+    <p><a href="?">{% translate "All" %}</a>
+      <a href="?state=sent">{% translate "Sent" %}</a> · <a href="?state=failed">{% translate "Failed" %}</a> · <a href="?state=skipped">{% translate "Skipped" %}</a> · <a href="?state=pending">{% translate "Waiting" %}</a></p>
+    <table><tr><th>{% translate "Email" %}</th><th>{% translate "Status" %}</th><th>{% translate "Sent" %}</th><th>{% translate "Delivered" %}</th><th>{% translate "Opened" %}</th><th>{% translate "Clicked" %}</th><th>{% translate "Bounced" %}</th><th>{% translate "Complained" %}</th><th>{% translate "Unsubscribed" %}</th></tr>
+    {% for r in people %}<tr><td>{{ r.email }}</td><td>{{ r.get_status_display }}{% if r.reason %} ({{ r.reason }}){% endif %}</td>
+      <td>{{ r.sent_at|date:"m-d H:i"|default:"-" }}</td><td>{{ r.delivered_at|date:"m-d H:i"|default:"-" }}</td><td>{{ r.opened_at|date:"m-d H:i"|default:"-" }}</td>
+      <td>{{ r.clicked_at|date:"m-d H:i"|default:"-" }}</td><td>{{ r.bounced_at|date:"m-d H:i"|default:"-" }}</td><td>{{ r.complained_at|date:"m-d H:i"|default:"-" }}</td><td>{{ r.unsubscribed_at|date:"m-d H:i"|default:"-" }}</td></tr>
+    {% empty %}<tr><td colspan="9" class="muted">{% translate "No recipients yet." %}</td></tr>{% endfor %}</table>
+  </section>
+</div>
+{% endblock %}

@@ -77,7 +77,6 @@ SCAN_TARGETS = [
     "src/pages/Billing.tsx",
     "src/pages/employer/EmployerBilling.tsx",
     "src/pages/PrivacyCenter.tsx",
-    "src/pages/AdminLegal.tsx",
     "src/pages/Settings.tsx",
     "src/services/legal.ts",
 ]

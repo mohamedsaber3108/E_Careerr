@@ -1,4 +1,6 @@
 """robots.txt and sitemap.xml, plus JSON error handlers for /api/ (AUDIT.md section 13)."""
+from urllib.parse import quote
+
 from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
@@ -8,8 +10,9 @@ SITEMAP_CACHE_KEY = "seo:sitemap:v1"
 SITEMAP_TTL = 60 * 60  # one hour
 
 # Public SPA pages (see frontend/src/App.tsx): no sign-in needed.
-PUBLIC_PAGES = ["/", "/features", "/for-individuals", "/for-businesses", "/about", "/contact", "/pricing", "/legal"]
+PUBLIC_PAGES = ["/", "/jobs", "/features", "/for-individuals", "/for-businesses", "/about", "/contact", "/pricing", "/legal"]
 MAX_JOB_URLS = 5000
+MAX_COMPANY_URLS = 5000
 
 
 def _base() -> str:
@@ -26,6 +29,8 @@ def robots_txt(request):
         "Disallow: /admin-api/",
         f"Disallow: {admin}",
         "Disallow: /app/",
+        "Disallow: /accounts/",
+        "Disallow: /ws/",
         "",
     ]
     base = _base()
@@ -39,12 +44,19 @@ def robots_txt(request):
 def _build_sitemap() -> str:
     from xml.sax.saxutils import escape
 
+    from apps.core import flags
     from apps.jobs.sitemaps import sitemap_jobs
 
     base = _base()
     urls = [f"{base}{p}" for p in PUBLIC_PAGES]
     jobs = sitemap_jobs().order_by("-updated_at").values_list("slug", flat=True)
-    urls += [f"{base}/jobs/{slug}" for slug in jobs[:MAX_JOB_URLS] if slug]
+    urls += [f"{base}/jobs/{quote(slug, safe='')}" for slug in jobs[:MAX_JOB_URLS] if slug]
+    # Public company pages (same rule as the page itself: active, not merged), when the directory is on.
+    if flags.is_enabled("companies_directory", default=True):
+        from apps.core.seo_head import public_company_qs
+
+        slugs = public_company_qs().order_by("-updated_at").values_list("slug", flat=True)
+        urls += [f"{base}/companies/{quote(slug, safe='')}" for slug in slugs[:MAX_COMPANY_URLS] if slug]
     body = "".join(f"<url><loc>{escape(u)}</loc></url>" for u in urls)
     return ('<?xml version="1.0" encoding="UTF-8"?>'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + body + "</urlset>")

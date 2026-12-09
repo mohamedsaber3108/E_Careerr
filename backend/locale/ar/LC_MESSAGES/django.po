@@ -21075,6 +21075,747 @@ msgstr "سحب من البطاقة"
 msgid "Charge detail"
 msgstr "تفاصيل السحب"
 
+#: apps/payments/finance_labels.py
+msgid "VAT"
+msgstr "ضريبة القيمة المضافة"
+
+#: apps/payments/finance_labels.py
+msgid "Total incl. VAT"
+msgstr "الإجمالي شامل ضريبة القيمة المضافة"
+
+#: apps/payments/finance_labels.py
+msgid "Receipt"
+msgstr "إيصال"
+
+#: apps/payments/finance_labels.py
+msgid "Credit note"
+msgstr "إشعار دائن"
+
+#: apps/payments/finance_labels.py
+msgid "Order reference"
+msgstr "رقم الطلب"
+
+#: apps/payments/finance_labels.py
+msgid "Payment method"
+msgstr "وسيلة الدفع"
+
+#: apps/payments/finance_labels.py
+msgid "Billing period"
+msgstr "فترة الفوترة"
+
+#: apps/payments/finance_labels.py
+msgid "Renewal date"
+msgstr "تاريخ التجديد"
+
+#: apps/payments/finance_labels.py
+msgid "Amount due"
+msgstr "المبلغ المستحق"
+
+# Email & Invitations Center (apps/emails/admin_center.py, center_service.py, templates/admin/emails)
+#, python-format
+msgid "None: no provider is switched on and no environment sender is set."
+msgstr "لا يوجد: لم يُفعَّل أي مزوّد ولم يُضبط مرسل في البيئة."
+
+msgid "Email and invitations center"
+msgstr "مركز البريد والدعوات"
+
+msgid "Sending settings"
+msgstr "إعدادات الإرسال"
+
+msgid "Contacts and audiences"
+msgstr "جهات الاتصال والجمهور"
+
+msgid "Templates"
+msgstr "القوالب"
+
+msgid "AI writer"
+msgstr "الكاتب الذكي"
+
+msgid "Campaigns"
+msgstr "الحملات"
+
+msgid "Invitations"
+msgstr "الدعوات"
+
+msgid "Suppression list"
+msgstr "قائمة الحظر"
+
+msgid ""
+"Environment (server mail settings). It is used only because no provider is "
+"switched on here."
+msgstr "البيئة (إعدادات بريد الخادم). تُستخدم فقط لأنه لا يوجد مزوّد مُفعَّل هنا."
+
+msgid "Email sending settings"
+msgstr "إعدادات إرسال البريد"
+
+msgid "Template preview"
+msgstr "معاينة القالب"
+
+msgid "Campaign saved as a draft. Open it to check the audience and start it."
+msgstr "تم حفظ الحملة كمسودة. افتحها لمراجعة الجمهور ثم ابدأها."
+
+msgid "Email campaigns"
+msgstr "حملات البريد"
+
+msgid "Variables: {name} {first_name} {signup_link} {unsubscribe_link}"
+msgstr "المتغيرات: {name} {first_name} {signup_link} {unsubscribe_link}"
+
+msgid "English"
+msgstr "الإنجليزية"
+
+msgid "Arabic"
+msgstr "العربية"
+
+msgid "The audit log is not writable, so nothing was changed."
+msgstr "سجل التدقيق غير قابل للكتابة، لذلك لم يتغير شيء."
+
+#, python-format
+msgid "Admin settings: %(order)s"
+msgstr "إعدادات الإدارة: %(order)s"
+
+msgid "Contact added."
+msgstr "تمت إضافة جهة الاتصال."
+
+msgid ""
+"Draft saved. It is labelled AI draft and is not sent until a person approves "
+"it."
+msgstr ""
+"تم حفظ المسودة. هي موسومة كمسودة ذكاء اصطناعي ولن تُرسل حتى يوافق عليها شخص."
+
+msgid "Campaign started."
+msgstr "بدأت الحملة."
+
+msgid "Invitation sent."
+msgstr "تم إرسال الدعوة."
+
+msgid "Write a subject and a body in at least one language."
+msgstr "اكتب عنوانًا ونصًا بلغة واحدة على الأقل."
+
+msgid "Campaign updated."
+msgstr "تم تحديث الحملة."
+
+msgid "This invitation does not exist."
+msgstr "هذه الدعوة غير موجودة."
+
+msgid "Confirm with your authenticator code to change sending credentials."
+msgstr "أكّد برمز تطبيق المصادقة لتغيير بيانات اعتماد الإرسال."
+
+msgid "Provider saved."
+msgstr "تم حفظ المزوّد."
+
+msgid "This template does not exist."
+msgstr "هذا القالب غير موجود."
+
+msgid "Template approved."
+msgstr "تم اعتماد القالب."
+
+msgid "Invitation sent again."
+msgstr "أُعيد إرسال الدعوة."
+
+#, python-format
+msgid "Test email sent through %(p)s."
+msgstr "تم إرسال رسالة الاختبار عبر %(p)s."
+
+#, python-format
+msgid "Test email failed through %(p)s: %(n)s"
+msgstr "فشلت رسالة الاختبار عبر %(p)s: %(n)s"
+
+msgid "This import does not exist."
+msgstr "هذا الاستيراد غير موجود."
+
+msgid "Invitation revoked."
+msgstr "تم إلغاء الدعوة."
+
+msgid "Choose a file."
+msgstr "اختر ملفًا."
+
+msgid "Import discarded."
+msgstr "تم تجاهل الاستيراد."
+
+#, python-format
+msgid "Contacts added: %(n)s."
+msgstr "جهات الاتصال المضافة: %(n)s."
+
+msgid "This template is already approved."
+msgstr "هذا القالب معتمد بالفعل."
+
+msgid "Not a valid email address."
+msgstr "عنوان البريد الإلكتروني غير صالح."
+
+msgid "The domain has no mail server."
+msgstr "النطاق ليس له خادم بريد."
+
+msgid "The file is larger than 5 MB."
+msgstr "حجم الملف أكبر من 5 ميجابايت."
+
+msgid "The file is empty."
+msgstr "الملف فارغ."
+
+msgid "The first row must name the columns, with at least: email."
+msgstr "يجب أن يحتوي الصف الأول على أسماء الأعمدة، ومنها على الأقل: email."
+
+msgid "This import was already handled."
+msgstr "تمت معالجة هذا الاستيراد من قبل."
+
+msgid "This address is on the suppression list."
+msgstr "هذا العنوان في قائمة الحظر."
+
+msgid "This contact exists already."
+msgstr "جهة الاتصال هذه موجودة بالفعل."
+
+msgid "Your account has no email address."
+msgstr "حسابك لا يحتوي على عنوان بريد إلكتروني."
+
+msgid "No sending provider is set up."
+msgstr "لم يتم إعداد أي مزوّد إرسال."
+
+msgid "Unknown provider."
+msgstr "مزوّد غير معروف."
+
+msgid "A number is out of range."
+msgstr "رقم خارج النطاق المسموح."
+
+msgid "A from address is required to switch a provider on."
+msgstr "يلزم عنوان مرسِل لتفعيل المزوّد."
+
+msgid "A name and a template are required."
+msgstr "الاسم والقالب مطلوبان."
+
+msgid "Choose a language."
+msgstr "اختر لغة."
+
+msgid "This template has no text in the chosen language."
+msgstr "هذا القالب لا يحتوي على نص باللغة المختارة."
+
+msgid "Choose contact tags or a saved user segment."
+msgstr "اختر وسوم جهات الاتصال أو شريحة مستخدمين محفوظة."
+
+msgid "The rate must be between 1 and 10000 per minute."
+msgstr "يجب أن يكون المعدل بين 1 و10000 في الدقيقة."
+
+msgid "Schedule a time in the future."
+msgstr "حدّد وقتًا في المستقبل."
+
+msgid "Only a draft campaign can be started."
+msgstr "لا يمكن بدء إلا حملة في حالة مسودة."
+
+msgid "The template must be approved before it is sent."
+msgstr "يجب اعتماد القالب قبل إرساله."
+
+msgid ""
+"Fill in the company name and address under Legal entity before sending "
+"marketing email."
+msgstr ""
+"أدخل اسم الشركة وعنوانها في إعدادات الكيان القانوني قبل إرسال بريد تسويقي."
+
+msgid "The audience is empty."
+msgstr "الجمهور فارغ."
+
+msgid "This campaign cannot be changed from its current state."
+msgstr "لا يمكن تغيير هذه الحملة من حالتها الحالية."
+
+msgid "There is no approved invitation template."
+msgstr "لا يوجد قالب دعوة معتمد."
+
+msgid ""
+"Fill in the company name and address under Legal entity before sending email."
+msgstr "أدخل اسم الشركة وعنوانها في إعدادات الكيان القانوني قبل إرسال البريد."
+
+msgid "Invitations can only give the candidate or company role."
+msgstr "يمكن للدعوات منح دور المرشح أو الشركة فقط."
+
+msgid "This person already has an account."
+msgstr "لدى هذا الشخص حساب بالفعل."
+
+msgid "A pending invitation exists for this address. Resend it instead."
+msgstr "توجد دعوة معلّقة لهذا العنوان. أعد إرسالها بدلًا من ذلك."
+
+msgid "This invitation cannot be sent again."
+msgstr "لا يمكن إعادة إرسال هذه الدعوة."
+
+msgid "Only a pending invitation can be revoked."
+msgstr "لا يمكن إلغاء إلا دعوة معلّقة."
+
+msgid "Write a brief of 10 to 500 characters."
+msgstr "اكتب وصفًا موجزًا من 10 إلى 500 حرف."
+
+msgid "Choose a template type."
+msgstr "اختر نوع القالب."
+
+#, python-format
+msgid "Unknown variable: %(v)s. Allowed: %(ok)s."
+msgstr "متغير غير معروف: %(v)s. المسموح: %(ok)s."
+
+msgid "Upload a .csv or .xlsx file."
+msgstr "ارفع ملف .csv أو .xlsx."
+
+#, python-format
+msgid "At most %(n)s rows at a time."
+msgstr "الحد الأقصى %(n)s صف في المرة الواحدة."
+
+msgid "Enter whole numbers for the limits."
+msgstr "أدخل أعدادًا صحيحة للحدود."
+
+msgid "An SMTP host is required."
+msgstr "مضيف SMTP مطلوب."
+
+msgid "The saved segment does not exist."
+msgstr "الشريحة المحفوظة غير موجودة."
+
+msgid "Enter a whole number for the rate."
+msgstr "أدخل عددًا صحيحًا للمعدل."
+
+#, python-format
+msgid "Type the audience size shown to confirm (%(n)s)."
+msgstr "اكتب حجم الجمهور المعروض للتأكيد (%(n)s)."
+
+msgid "The plan does not exist."
+msgstr "الخطة غير موجودة."
+
+msgid "The AI service is not available now. Try again later."
+msgstr "خدمة الذكاء الاصطناعي غير متاحة الآن. حاول لاحقًا."
+
+msgid "The AI answer could not be read. Try again."
+msgstr "تعذّرت قراءة إجابة الذكاء الاصطناعي. حاول مرة أخرى."
+
+msgid ""
+"The AI draft used a variable that is not allowed, or was empty. Try again."
+msgstr ""
+"استخدمت مسودة الذكاء الاصطناعي متغيرًا غير مسموح أو كانت فارغة. حاول مرة أخرى."
+
+msgid "[Company name not set]"
+msgstr "[اسم الشركة غير مضبوط]"
+
+msgid "[Address not set]"
+msgstr "[العنوان غير مضبوط]"
+
+msgid "On the suppression list."
+msgstr "في قائمة الحظر."
+
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+msgid ""
+"The legal entity name and address are not filled in. Marketing email cannot "
+"be sent until they are (Legal entity configuration)."
+msgstr ""
+"لم يتم إدخال اسم الكيان القانوني وعنوانه. لا يمكن إرسال بريد تسويقي قبل ذلك "
+"(إعدادات الكيان القانوني)."
+
+msgid "Active contacts"
+msgstr "جهات الاتصال النشطة"
+
+msgid "Suppressed addresses"
+msgstr "العناوين المحظورة"
+
+msgid "Pending invitations"
+msgstr "الدعوات المعلّقة"
+
+msgid "Sending through:"
+msgstr "الإرسال عبر:"
+
+msgid "no provider set up"
+msgstr "لا يوجد مزوّد مُعدّ"
+
+msgid "Pages"
+msgstr "الصفحات"
+
+msgid "Active source"
+msgstr "المصدر النشط"
+
+msgid ""
+"Amazon SES is tried first, SMTP is the backup. Credentials are encrypted and "
+"cannot be read back: leave a credential field empty to keep the stored one."
+msgstr ""
+"يُجرَّب Amazon SES أولًا ويكون SMTP احتياطيًا. بيانات الاعتماد مشفّرة ولا يمكن "
+"عرضها مجددًا: اترك الحقل فارغًا للإبقاء على المحفوظ."
+
+msgid "Send test email to me"
+msgstr "أرسل لي رسالة اختبار"
+
+msgid "on"
+msgstr "مفعّل"
+
+msgid "Last test:"
+msgstr "آخر اختبار:"
+
+msgid "Order (1 is tried first)"
+msgstr "الترتيب (1 يُجرَّب أولًا)"
+
+msgid "From address"
+msgstr "عنوان المرسِل"
+
+msgid "From name"
+msgstr "اسم المرسِل"
+
+msgid "Reply-to address"
+msgstr "عنوان الرد"
+
+msgid "Daily cap"
+msgstr "الحد اليومي"
+
+msgid "AWS region (empty: server default)"
+msgstr "منطقة AWS (فارغ: افتراضي الخادم)"
+
+msgid "Access key id (empty: keep stored or use the server's AWS role)"
+msgstr "معرّف مفتاح الوصول (فارغ: إبقاء المحفوظ أو استخدام دور AWS للخادم)"
+
+msgid "SMTP host"
+msgstr "مضيف SMTP"
+
+msgid "SMTP port"
+msgstr "منفذ SMTP"
+
+msgid "Use TLS"
+msgstr "استخدام TLS"
+
+msgid "User name (empty: keep stored)"
+msgstr "اسم المستخدم (فارغ: إبقاء المحفوظ)"
+
+msgid "Secret or password (empty: keep stored)"
+msgstr "السر أو كلمة المرور (فارغ: إبقاء المحفوظ)"
+
+msgid "No secret stored."
+msgstr "لا يوجد سر محفوظ."
+
+msgid "Authenticator code (to change credentials)"
+msgstr "رمز تطبيق المصادقة (لتغيير بيانات الاعتماد)"
+
+msgid "Only a Super Admin can change provider settings and credentials."
+msgstr "المشرف الأعلى فقط يمكنه تغيير إعدادات المزوّد وبيانات الاعتماد."
+
+#, python-format
+msgid "Sent today through this provider: %(n)s."
+msgstr "المُرسَل اليوم عبر هذا المزوّد: %(n)s."
+
+#, python-format
+msgid "A secret is stored, ending in %(l)s."
+msgstr "يوجد سر محفوظ ينتهي بـ %(l)s."
+
+msgid "Import preview"
+msgstr "معاينة الاستيراد"
+
+msgid "You confirmed these people agreed to receive email."
+msgstr "أكدت أن هؤلاء الأشخاص وافقوا على استلام البريد."
+
+msgid ""
+"Consent is not confirmed: these contacts cannot receive marketing campaigns."
+msgstr ""
+"الموافقة غير مؤكدة: لا يمكن لجهات الاتصال هذه استلام الحملات التسويقية."
+
+msgid "Error rows"
+msgstr "الصفوف الخاطئة"
+
+msgid "Line"
+msgstr "السطر"
+
+msgid "First rows to add"
+msgstr "أول الصفوف التي ستُضاف"
+
+msgid "Add these contacts"
+msgstr "أضف جهات الاتصال هذه"
+
+msgid "Discard"
+msgstr "تجاهل"
+
+msgid "Add one contact"
+msgstr "إضافة جهة اتصال واحدة"
+
+msgid "Tags (comma separated)"
+msgstr "الوسوم (مفصولة بفواصل)"
+
+msgid "Source (where did you get this address?)"
+msgstr "المصدر (من أين حصلت على هذا العنوان؟)"
+
+msgid "This person agreed to receive our email"
+msgstr "وافق هذا الشخص على استلام بريدنا"
+
+msgid "Paste many"
+msgstr "لصق عدة عناوين"
+
+msgid "One address per line, or separated by commas"
+msgstr "عنوان في كل سطر، أو مفصولة بفواصل"
+
+msgid "These people agreed to receive our email"
+msgstr "وافق هؤلاء الأشخاص على استلام بريدنا"
+
+msgid "Import a CSV or XLSX file"
+msgstr "استيراد ملف CSV أو XLSX"
+
+msgid "First row: column names. Columns: email, name, language, tags."
+msgstr "الصف الأول: أسماء الأعمدة. الأعمدة: email, name, language, tags."
+
+msgid "Extra tags for every row (comma separated)"
+msgstr "وسوم إضافية لكل صف (مفصولة بفواصل)"
+
+msgid "Audiences"
+msgstr "الجمهور"
+
+msgid "Suppressed, unsubscribed and bounced addresses are always left out."
+msgstr "تُستبعد دائمًا العناوين المحظورة والملغاة اشتراكاتها والمرتدّة."
+
+msgid "Contact tags"
+msgstr "وسوم جهات الاتصال"
+
+msgid "No tagged contacts yet."
+msgstr "لا توجد جهات اتصال موسومة بعد."
+
+msgid "Saved user segments"
+msgstr "شرائح المستخدمين المحفوظة"
+
+msgid "Users now"
+msgstr "المستخدمون الآن"
+
+msgid "definition not valid"
+msgstr "التعريف غير صالح"
+
+msgid ""
+"No saved segments. Build one under Analytics, segments (rules include: never "
+"signed in, email not verified, no CV, paid or free plan, role)."
+msgstr ""
+"لا توجد شرائح محفوظة. أنشئ واحدة من التحليلات ثم الشرائح (القواعد تشمل: لم "
+"يسجل الدخول قط، البريد غير موثّق، بلا سيرة ذاتية، خطة مدفوعة أو مجانية، "
+"الدور)."
+
+msgid "Open the full list (search, filter, export)"
+msgstr "افتح القائمة الكاملة (بحث وتصفية وتصدير)"
+
+#, python-format
+msgid ""
+"Ready to add: %(ok)s. Rows with errors: %(bad)s. Duplicates skipped: %(dup)s."
+msgstr ""
+"جاهز للإضافة: %(ok)s. صفوف بها أخطاء: %(bad)s. مكرّرات تم تخطيها: %(dup)s."
+
+msgid "Write a draft with AI"
+msgstr "اكتب مسودة بالذكاء الاصطناعي"
+
+msgid ""
+"The result is saved as a draft labelled AI draft. It is never sent until a "
+"person reads it and approves it below."
+msgstr ""
+"تُحفظ النتيجة كمسودة موسومة كمسودة ذكاء اصطناعي. لا تُرسل أبدًا حتى يقرأها شخص "
+"ويعتمدها أدناه."
+
+msgid "Allowed variables:"
+msgstr "المتغيرات المسموحة:"
+
+msgid "Short brief"
+msgstr "وصف موجز"
+
+msgid "Write draft"
+msgstr "اكتب المسودة"
+
+msgid "Drafts waiting for approval"
+msgstr "مسودات بانتظار الاعتماد"
+
+msgid "Preview EN"
+msgstr "معاينة بالإنجليزية"
+
+msgid "Preview AR"
+msgstr "معاينة بالعربية"
+
+msgid "Why is this ready to send? (required)"
+msgstr "لماذا هو جاهز للإرسال؟ (مطلوب)"
+
+msgid "No draft is waiting."
+msgstr "لا توجد مسودة بانتظار الاعتماد."
+
+msgid "Unknown variables:"
+msgstr "متغيرات غير معروفة:"
+
+msgid "Sample data is used for the name and links."
+msgstr "تُستخدم بيانات تجريبية للاسم والروابط."
+
+msgid "New campaign"
+msgstr "حملة جديدة"
+
+msgid "Template (approved only)"
+msgstr "القالب (المعتمد فقط)"
+
+msgid "Contact tags (comma separated)"
+msgstr "وسوم جهات الاتصال (مفصولة بفواصل)"
+
+msgid "Saved user segment"
+msgstr "شريحة مستخدمين محفوظة"
+
+msgid "Messages per minute"
+msgstr "الرسائل في الدقيقة"
+
+msgid "Send at (empty: as soon as you start it)"
+msgstr "وقت الإرسال (فارغ: فور بدء الحملة)"
+
+msgid "Bounced"
+msgstr "مرتدّة"
+
+msgid "No campaign yet."
+msgstr "لا توجد حملة بعد."
+
+msgid "min"
+msgstr "د"
+
+msgid "Waiting for a second person to approve this send."
+msgstr "بانتظار موافقة شخص ثانٍ على هذا الإرسال."
+
+msgid "Open the approvals queue"
+msgstr "افتح طابور الموافقات"
+
+msgid "Fill in the company name and address under Legal entity before sending."
+msgstr "أدخل اسم الشركة وعنوانها في إعدادات الكيان القانوني قبل الإرسال."
+
+msgid "Type the number above to confirm"
+msgstr "اكتب الرقم أعلاه للتأكيد"
+
+msgid "Start"
+msgstr "ابدأ"
+
+msgid "Pause"
+msgstr "إيقاف مؤقت"
+
+msgid "Complained"
+msgstr "شكاوى"
+
+msgid "Waiting"
+msgstr "بالانتظار"
+
+msgid ""
+"Rates are shares of the messages sent. Opens use a tracking pixel, so mail "
+"apps that block images are not counted."
+msgstr ""
+"النسب هي حصص من الرسائل المُرسلة. تعتمد الفتحات على بكسل تتبّع، لذلك لا تُحتسب "
+"تطبيقات البريد التي تحجب الصور."
+
+msgid "Per person"
+msgstr "لكل شخص"
+
+msgid "No recipients yet."
+msgstr "لا يوجد مستلمون بعد."
+
+#, python-format
+msgid "People who can receive this now: %(n)s."
+msgstr "من يمكنه استلام هذه الحملة الآن: %(n)s."
+
+#, python-format
+msgid "Above %(t)s people a second person must approve the send."
+msgstr "فوق %(t)s شخص يجب أن يوافق شخص ثانٍ على الإرسال."
+
+msgid "Invite someone"
+msgstr "ادعُ شخصًا"
+
+msgid ""
+"The person gets a link that expires. Staff roles cannot be given by "
+"invitation. A plan is granted, and audited, only after they sign up."
+msgstr ""
+"يحصل الشخص على رابط ينتهي. لا يمكن منح أدوار الموظفين بالدعوة. تُمنح الخطة، "
+"مع التدقيق، بعد التسجيل فقط."
+
+msgid "Plan to grant (optional)"
+msgstr "الخطة الممنوحة (اختياري)"
+
+msgid "Send invitation"
+msgstr "أرسل الدعوة"
+
+msgid "Resend"
+msgstr "إعادة الإرسال"
+
+msgid "No invitation yet."
+msgstr "لا توجد دعوة بعد."
+
+#, python-format
+msgid "Payment webhooks and email delivery"
+msgstr "خطافات الويب للدفع وتسليم البريد الإلكتروني"
+
+msgid "Payment webhooks: last event"
+msgstr "خطافات الويب للدفع: آخر حدث"
+
+msgid "No event yet"
+msgstr "لا يوجد حدث بعد"
+
+#, python-format
+msgid "%(n)s events in the last 24 hours"
+msgstr "%(n)s حدثًا خلال آخر 24 ساعة"
+
+msgid "Payment webhooks: failed, 24 hours"
+msgstr "خطافات الويب للدفع: الفاشلة خلال 24 ساعة"
+
+msgid "Events with status failed"
+msgstr "أحداث حالتها فاشلة"
+
+msgid "No failed event"
+msgstr "لا يوجد حدث فاشل"
+
+msgid "Payment webhooks"
+msgstr "خطافات الويب للدفع"
+
+msgid "Email delivery"
+msgstr "تسليم البريد الإلكتروني"
+
+msgid "Email delivery: sent, 24 hours"
+msgstr "تسليم البريد: المرسلة خلال 24 ساعة"
+
+msgid "Email delivery: failed, 24 hours"
+msgstr "تسليم البريد: الفاشلة خلال 24 ساعة"
+
+msgid "Check the email accounts and the error text in the email log"
+msgstr "راجع حسابات البريد ونص الخطأ في سجل البريد"
+
+msgid "No failed email"
+msgstr "لا توجد رسالة فاشلة"
+
+msgid "Not configured"
+msgstr "غير مضبوط"
+
+msgid "Announcement"
+msgstr "إعلان"
+
+msgid "Candidate"
+msgstr "باحث عن عمل"
+
+msgid "Committed"
+msgstr "تم الاعتماد"
+
+msgid "Discarded"
+msgstr "تم التجاهل"
+
+msgid "Each person's language"
+msgstr "لغة كل شخص"
+
+msgid "English and Arabic"
+msgstr "الإنجليزية والعربية"
+
+msgid "Invitation"
+msgstr "دعوة"
+
+msgid "Job alerts"
+msgstr "تنبيهات الوظائف"
+
+msgid "Previewed"
+msgstr "تمت المعاينة"
+
+msgid "Re-activation"
+msgstr "إعادة التفعيل"
+
+msgid "Sending"
+msgstr "قيد الإرسال"
+
+msgid "Giving a plan with an invitation needs the pricing permission."
+msgstr "منح باقة مع الدعوة يحتاج إلى صلاحية إدارة الأسعار."
+
+msgid "Paused: the template is not approved any more."
+msgstr "تم الإيقاف المؤقت: القالب لم يعد معتمدًا."
+
+#, python-format
+msgid "The saved segment is larger than %(n)s people. Only the first %(n)s are included."
+msgstr "الشريحة المحفوظة أكبر من %(n)s شخص. تم تضمين أول %(n)s فقط."
+
+msgid "The invitation is saved but not sent yet: the daily limit is reached or the provider is busy. Use Resend later."
+msgstr "تم حفظ الدعوة لكنها لم تُرسل بعد: تم بلوغ الحد اليومي أو أن مزود الإرسال مشغول. استخدم إعادة الإرسال لاحقًا."
+
+msgid "The invitation is saved but was not sent: this address cannot receive email from us (suppressed or unsubscribed)."
+msgstr "تم حفظ الدعوة لكنها لم تُرسل: هذا العنوان لا يمكنه استلام بريد منا (محظور أو ألغى الاشتراك)."
+
+msgid "The invitation is saved but the email could not be sent. Check the sending settings and use Resend."
+msgstr "تم حفظ الدعوة لكن تعذر إرسال البريد. راجع إعدادات الإرسال ثم استخدم إعادة الإرسال."
+
 #, python-format
 #~ msgid ""
 #~ "\n"

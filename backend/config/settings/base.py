@@ -304,6 +304,11 @@ GITHUB_TOKEN = config("GITHUB_TOKEN", default="")
 
 # ── Frontend ─────────────────────────────────────────────────────────────────
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# The built SPA index.html. Django serves it with the job or company head put in (apps/core/seo_head.py).
+FRONTEND_DIST_INDEX = config("FRONTEND_DIST_INDEX", default="/var/www/usam/frontend/dist/index.html")
+# Email Center: the one SNS topic whose SES notifications /emails/ses-webhook/ accepts. Required: while empty the
+# webhook refuses every request (apps/emails/ses_webhook.py).
+SES_SNS_TOPIC_ARN = config("SES_SNS_TOPIC_ARN", default="")
 # ── Synthetic monitoring (spec 09 req 1.1). Own site only; off by default ────
 MONITORING_SYNTHETIC_ENABLED = config("MONITORING_SYNTHETIC_ENABLED", default=False, cast=bool)
 # None = defaults built from FRONTEND_URL. Or a list of

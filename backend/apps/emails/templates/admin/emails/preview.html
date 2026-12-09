@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  <section>
+    <h2>{{ t.name }} · {{ t.get_status_display }}{% if t.is_ai_draft %} · {% translate "AI draft" %}{% endif %}</h2>
+    <p><a href="?lang=en">English</a> · <a href="?lang=ar">العربية</a> · <a href="{{ edit_url }}">{% translate "Edit" %}</a></p>
+    {% if unknown %}<p>{% translate "Unknown variables:" %} {{ unknown|join:", " }}</p>{% endif %}
+    <p class="muted">{% translate "Sample data is used for the name and links." %}</p>
+    <p><b>{% translate "Subject" %}:</b> <span dir="{% if lang == 'ar' %}rtl{% else %}ltr{% endif %}">{{ view.subject }}</span></p>
+    <div class="pv">{{ view.html|safe }}</div>
+  </section>
+</div>
+{% endblock %}

@@ -957,6 +957,20 @@
     "invoiceOpenFailed": "Could not open the invoice.",
     "invoiceView": "View"
   },
+  "financeLabels": {
+    "subtotal": "Subtotal",
+    "vat": "VAT",
+    "total_incl_vat": "Total incl. VAT",
+    "invoice": "Invoice",
+    "receipt": "Receipt",
+    "refund": "Refund",
+    "credit_note": "Credit note",
+    "order_reference": "Order reference",
+    "payment_method": "Payment method",
+    "billing_period": "Billing period",
+    "renewal_date": "Renewal date",
+    "amount_due": "Amount due"
+  },
   "billingStatus": {
     "created": "Created",
     "pending": "Pending",

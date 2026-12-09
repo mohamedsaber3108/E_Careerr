@@ -150,3 +150,5 @@ class EmailLog(models.Model):
     
     def __str__(self):
         return f"{self.recipient} - {self.subject} - {self.sent_at}"
+
+from .models_center import *  # noqa: E402,F401,F403  (Email & Invitations Center)

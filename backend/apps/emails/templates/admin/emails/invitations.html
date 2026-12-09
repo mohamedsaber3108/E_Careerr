@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}{% include "admin/emails/_style.html" %}{% endblock %}
+{% block content %}
+<div class="ec">
+  {% include "admin/emails/_nav.html" %}
+  <section>
+    <h2>{% translate "Invite someone" %}</h2>
+    <p class="muted">{% translate "The person gets a link that expires. Staff roles cannot be given by invitation. A plan is granted, and audited, only after they sign up." %}</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="invite">
+      <label>{% translate "Email" %}</label><input type="email" name="email" required>
+      <label>{% translate "Name" %}</label><input type="text" name="name">
+      <label>{% translate "Language" %}</label><select name="language"><option value="en">{% translate "English" %}</option><option value="ar">{% translate "Arabic" %}</option></select>
+      <label>{% translate "Role" %}</label><select name="role">{% for k, label in roles %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
+      <label>{% translate "Plan to grant (optional)" %}</label><select name="plan"><option value="">-</option>{% for p in plans %}<option value="{{ p.slug }}">{{ p.slug }}</option>{% endfor %}</select>
+      <button type="submit">{% translate "Send invitation" %}</button></form>
+  </section>
+  <section>
+    <h2>{% translate "Invitations" %}</h2>
+    <p><a href="?">{% translate "All" %}</a>{% for k, label in statuses %} · <a href="?status={{ k }}">{{ label }}</a>{% endfor %}</p>
+    <table><tr><th>{% translate "Email" %}</th><th>{% translate "Role" %}</th><th>{% translate "Plan" %}</th><th>{% translate "Status" %}</th><th>{% translate "Expires" %}</th><th>{% translate "Sent" %}</th><th>{% translate "Opened" %}</th><th></th></tr>
+    {% for i, shown in rows %}<tr><td>{{ i.email }}</td><td>{{ i.get_role_display }}</td><td>{{ i.plan_slug|default:"-" }}</td><td>{{ shown }}</td>
+      <td>{{ i.expires_at|date:"Y-m-d H:i" }}</td><td>{{ i.sent_at|date:"m-d H:i"|default:"-" }}{% if i.resend_count %} (+{{ i.resend_count }}){% endif %}</td>
+      <td>{{ i.recipient.opened_at|date:"m-d H:i"|default:"-" }}</td>
+      <td>{% if i.status != "accepted" and i.status != "revoked" %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="invitation" value="{{ i.pk }}">
+        <button name="action" value="resend">{% translate "Resend" %}</button>{% if i.status == "pending" %}<button name="action" value="revoke" class="warn">{% translate "Revoke" %}</button>{% endif %}</form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">{% translate "No invitation yet." %}</td></tr>{% endfor %}</table>
+  </section>
+</div>
+{% endblock %}
