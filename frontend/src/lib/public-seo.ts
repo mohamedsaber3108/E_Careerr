@@ -16,7 +16,7 @@ export interface PageSeo {
   description: string;
 }
 
-export const PUBLIC_PAGE_PATHS = ["/", "/features", "/for-individuals", "/for-businesses", "/pricing", "/about", "/contact", "/legal"] as const;
+export const PUBLIC_PAGE_PATHS = ["/", "/features", "/for-individuals", "/for-businesses", "/pricing", "/about", "/contact", "/legal", "/help"] as const;
 export type PublicPagePath = (typeof PUBLIC_PAGE_PATHS)[number];
 
 export const PUBLIC_PAGE_SEO: Record<PublicPagePath, Record<SeoLang, PageSeo>> = {
@@ -90,6 +90,16 @@ export const PUBLIC_PAGE_SEO: Record<PublicPagePath, Record<SeoLang, PageSeo>> =
     ar: {
       title: "تواصل معنا | USAM للوظائف",
       description: "لديك سؤال عن USAM للوظائف؟ أرسل لنا رسالة وسنرد عليك عبر البريد الإلكتروني.",
+    },
+  },
+  "/help": {
+    en: {
+      title: "Help center | USAM Jobs",
+      description: "Answers about applying for jobs, Rasheed, plans, your data and privacy requests, and how to reach support.",
+    },
+    ar: {
+      title: "مركز المساعدة | USAM للوظائف",
+      description: "إجابات عن التقديم على الوظائف ورشيد والباقات وبياناتك وطلبات الخصوصية، وكيفية التواصل مع الدعم.",
     },
   },
   "/legal": {

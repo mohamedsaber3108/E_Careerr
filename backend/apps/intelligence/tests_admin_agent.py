@@ -119,7 +119,11 @@ def test_agent_tools_run_with_real_orm_inside_the_event_loop(monkeypatch):
 
     admin = _super("a@x.com")
     _source("a")  # TestModel passes the string "a" for every text argument
-    monkeypatch.setattr("apps.intelligence.agent.get_bedrock_model", lambda *_a, **_k: TestModel())
+    # The reads that return outside text are left out here (SEC-28 refuses writes beside them, see the next test),
+    # so this test still proves the original rule on its own.
+    no_text_reads = [t for t in admin_agent.ADMIN_TOOLS if t not in admin_agent.UNTRUSTED_TEXT_READS]
+    monkeypatch.setattr("apps.intelligence.agent.get_bedrock_model",
+                        lambda *_a, **_k: TestModel(call_tools=no_text_reads))
     agent = admin_agent.create_admin_agent()
     async_to_sync(agent.run)("go", deps=admin_agent.AdminDeps(admin_id=admin.pk, admin_email=admin.email))
     # TestModel calls every tool, including the propose_* ones, without the optional reason: every write was
@@ -127,6 +131,22 @@ def test_agent_tools_run_with_real_orm_inside_the_event_loop(monkeypatch):
     assert not ApprovalRequest.objects.exists()
     assert AuditEvent.objects.filter(action="admin_agent.tool", result="denied", reason__contains="needs a reason").exists()
     assert AuditEvent.objects.filter(action="admin_agent.tool", result="allowed", target="get_scraper_health").exists()
+    assert Source.objects.get().is_active is True
+
+
+@pytest.mark.django_db
+def test_agent_writes_beside_text_carrying_reads_are_denied_for_that_reason(monkeypatch):
+    """SEC-28: TestModel calls every tool in one step, text-carrying reads included: no write gets through."""
+    from asgiref.sync import async_to_sync
+
+    admin = _super("a@x.com")
+    _source("a")
+    monkeypatch.setattr("apps.intelligence.agent.get_bedrock_model", lambda *_a, **_k: TestModel())
+    async_to_sync(admin_agent.create_admin_agent().run)(
+        "go", deps=admin_agent.AdminDeps(admin_id=admin.pk, admin_email=admin.email))
+    assert not ApprovalRequest.objects.exists()
+    assert AuditEvent.objects.filter(action="admin_agent.tool", result="denied",
+                                     reason__contains="untrusted_text_read_in_run").exists()
     assert Source.objects.get().is_active is True
 
 

@@ -1,4 +1,73 @@
 {
+  "maturity": {
+    "beta": "Beta"
+  },
+  "help": {
+    "eyebrow": "HELP CENTER",
+    "title": "How can we help?",
+    "subtitle": "Answers about applying, Rasheed, plans, your data and getting in touch.",
+    "sectionsLabel": "Help sections",
+    "candidatesTitle": "For job seekers",
+    "companiesTitle": "For employers",
+    "contactTitle": "Still need help?",
+    "contactBody": "Write to the support team and we will reply by email.",
+    "emailLabel": "Email us directly",
+    "formLink": "Open the contact form",
+    "c": {
+      "apply": {
+        "q": "How do I apply for a job?",
+        "a": "Open the job and use the Apply button. It either opens the employer's own application page, or, when the employer takes applications on E-Career, lets you apply here. If a job shows no Apply button, its application link has not been verified yet. We never show a job board link as the way to apply.",
+        "link": "Search jobs"
+      },
+      "quick": {
+        "q": "What is quick apply?",
+        "a": "Some employers take applications directly on E-Career. For those jobs you apply here with your CV and there is no outside link to open.",
+        "link": "Build your CV"
+      },
+      "rasheed": {
+        "q": "What can Rasheed do?",
+        "a": "Rasheed is the AI career coach. It works from your profile to give CV feedback, suggest matches, help with cover letters and practise interviews. What Rasheed writes is a draft for you to check and edit before you use it. You need to be signed in.",
+        "link": "Read how we use AI"
+      },
+      "plans": {
+        "q": "Which plans are available?",
+        "a": "The Pricing page lists the plans for job seekers and for employers and what each one includes.",
+        "link": "See plans"
+      },
+      "privacy": {
+        "q": "How do I get a copy of my data or delete my account?",
+        "a": "Sign in and open the Privacy Center. There you can request an export of your data, manage your consent and submit privacy requests. Deleting your account starts a 30-day grace period, and you can cancel during it.",
+        "link": "Read your data rights"
+      }
+    },
+    "e": {
+      "register": {
+        "q": "How do I start hiring?",
+        "a": "Sign in, register as an employer and set up your company. Then you can post jobs, review applicants and search talent.",
+        "link": "Register as an employer"
+      },
+      "apply": {
+        "q": "How will candidates apply to my job?",
+        "a": "When you post a job you choose quick apply on E-Career, or your own application page. Your own page must be on your company's domain or your company's page at a known applicant tracking system. Job boards are not accepted. We check the link first, and the job shows no Apply button until it passes.",
+        "link": "Post a job"
+      },
+      "talent": {
+        "q": "Can I search for candidates?",
+        "a": "Yes. Talent search lets you look for candidates, and talent pools let you keep the ones you want to come back to.",
+        "link": "Search talent"
+      },
+      "plans": {
+        "q": "Where do I find plans and quotes?",
+        "a": "The Pricing page shows the employer plans. If you need something else, choose Request a quote in the contact form.",
+        "link": "Request a quote"
+      },
+      "team": {
+        "q": "How do I manage my company profile and team?",
+        "a": "Open the company settings to edit your company profile, and the team page to manage who works in your account.",
+        "link": "Company settings"
+      }
+    }
+  },
   "nav": {
     "jobs": "Jobs",
     "companies": "Companies",

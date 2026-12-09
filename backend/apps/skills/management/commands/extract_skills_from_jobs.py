@@ -59,12 +59,13 @@ class Command(BaseCommand):
             self.stdout.write(f"Processing {i}/{len(jobs)}: {job.title}...")
 
             try:
+                from apps.intelligence.untrusted import data_block
+
                 # Extract skills using AI
                 prompt = f"""Extract technical and professional skills from this job description.
 Return ONLY a comma-separated list of skills (no explanations).
 
-Job Title: {job.title}
-Description: {job.description[:1000]}
+{data_block("job_post", f"Job Title: {job.title}" + chr(10) + f"Description: {job.description[:1000]}")}
 
 Skills (comma-separated):"""
 

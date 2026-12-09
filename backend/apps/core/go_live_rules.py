@@ -134,6 +134,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/core/plans", "admin_catalogue_flags"),
         ("api/v1/core/rules", "admin_catalogue_flags"),
         ("api/v1/core/public-switches", "admin_catalogue_flags"),
+        ("api/v1/core/feature-maturity", "admin_catalogue_flags"),
         ("api/v1/admin-api/companies", "admin_content_data"),
         ("api/v1/admin-api/company-verifications", "admin_content_data"),
         ("api/v1/admin-api/csv-import", "admin_content_data"),
@@ -241,6 +242,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/for-businesses", "marketing_site"),
         ("/about", "marketing_site"),
         ("/contact", "marketing_site"),
+        ("/help", "marketing_site"),
         ("*", "marketing_site"),
     ],
     "beat": [

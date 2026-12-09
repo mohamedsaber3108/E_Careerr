@@ -177,6 +177,20 @@ def get_feature_flags(request):
 
 
 @api_view(['GET'])
+@permission_classes([AllowAny])
+def feature_maturity(request):
+    """Public and read-only: {key: maturity} for the flags that are on for this visitor. No other field."""
+    from apps.core.flags import is_enabled
+
+    data = {
+        key: maturity
+        for key, maturity in FeatureFlag.objects.values_list('key', 'maturity')
+        if is_enabled(key, user=request.user)
+    }
+    return Response({'success': True, 'data': data})
+
+
+@api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def check_feature_flag(request, key: str):
     """Check if a specific feature flag is enabled for the user."""

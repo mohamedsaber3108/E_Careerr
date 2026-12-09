@@ -8,6 +8,7 @@ from .views import (
     test_rules,
     get_feature_flags,
     check_feature_flag,
+    feature_maturity,
     github_connections,
     portfolio_analyses,
     seed_rules,
@@ -38,6 +39,7 @@ urlpatterns = [
     path('redirects/', PublicRedirectsView.as_view(), name='public-redirects'),
     path('contact/', ContactView.as_view(), name='public-contact'),
     # Feature flags endpoints
+    path('feature-maturity/', feature_maturity, name='feature-maturity'),
     path('feature-flags/', get_feature_flags, name='get-feature-flags'),
     path('feature-flags/<str:key>/', check_feature_flag, name='check-feature-flag'),
 

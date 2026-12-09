@@ -333,6 +333,7 @@ def test_read_only_ops_models_refuse_writes(boss):
 def _flag_post(flag, **over):
     data = {
         "key": flag.key, "label": flag.label, "description": "", "category": "", "is_enabled": "on",
+        "maturity": "live",
         "enabled_for_users": "[]", "enabled_percentage": "0", "regions": "[]", "metadata": "{}",
         "expires_at_0": "", "expires_at_1": "",
         "overrides-TOTAL_FORMS": "1", "overrides-INITIAL_FORMS": "0", "overrides-MIN_NUM_FORMS": "0",

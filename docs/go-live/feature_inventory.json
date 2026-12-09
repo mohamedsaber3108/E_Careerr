@@ -696,7 +696,8 @@
     "api/v1/core/feature-flags",
     "api/v1/core/plans",
     "api/v1/core/rules",
-    "api/v1/core/public-switches"
+    "api/v1/core/public-switches",
+    "api/v1/core/feature-maturity"
    ]
   },
   {
@@ -859,6 +860,7 @@
     "/for-businesses",
     "/about",
     "/contact",
+    "/help",
     "*"
    ],
    "api": [

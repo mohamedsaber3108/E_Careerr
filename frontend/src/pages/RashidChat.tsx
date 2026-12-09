@@ -8,6 +8,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Send, Loader2, Wifi, WifiOff, MessageSquare, Plus, Trash2, ChevronDown, Wrench } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { Button } from '@/components/ui/button';
+import { BetaBadge } from '@/components/BetaBadge';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { authFetch } from '@/services/client';
@@ -561,8 +562,9 @@ export default function RashidChat() {
                 <MessageSquare className="h-5 w-5" />
               </button>
               <div>
-                <h1 className="text-lg font-semibold">
+                <h1 className="text-lg font-semibold flex items-center gap-2">
                   {isAr ? 'رشيد - مستشارك المهني' : 'Rasheed - Your Career Mentor'}
+                  <BetaBadge feature="rashid" />
                 </h1>
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   {isConnected ? (
