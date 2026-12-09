@@ -274,7 +274,7 @@ def _user_sections(request, u):
             for e in EventLog.objects.filter(user_id=u.pk).order_by("-created_at")[:40]:
                 events.append((e.created_at, "event", str(e.event_type)))
         except Exception:
-            pass
+            logger.warning("admin_360._timeline: suppressed error", exc_info=True)
         from apps.employers.models import JobApplication
 
         for a in JobApplication.objects.filter(user=u).select_related("job").order_by("-applied_at")[:20]:

@@ -89,8 +89,7 @@ def embed(texts: list[str], *, model: str = "", input_type: str = "search_docume
     start = time.time()
     from . import redaction
 
-    classes = redaction.policy_for(route.provider)
-    sent = [redaction.redact(t, classes) for t in texts] if classes else texts  # per-provider policy (spec 11.1)
+    sent = redaction.apply_texts(texts, route.provider)  # SEC-24 no-PII mode, then per-provider policy (spec 11.1)
     try:
         if route.provider == "bedrock":
             vectors, tokens = _bedrock(route, sent, input_type)

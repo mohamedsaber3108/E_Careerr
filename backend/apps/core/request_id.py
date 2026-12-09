@@ -11,6 +11,8 @@ import logging
 import re
 import uuid
 
+logger = logging.getLogger(__name__)
+
 HEADER = "X-Request-ID"
 META_KEY = "HTTP_X_REQUEST_ID"
 MAX_LEN = 64
@@ -55,7 +57,7 @@ class RequestIdMiddleware:
 
             structlog.contextvars.bind_contextvars(request_id=rid)
         except Exception:  # logging must never break a request
-            pass
+            logger.warning("request_id.__call__: suppressed error", exc_info=True)
         try:
             response = self.get_response(request)
         finally:
@@ -65,6 +67,6 @@ class RequestIdMiddleware:
 
                 structlog.contextvars.unbind_contextvars("request_id")
             except Exception:
-                pass
+                logger.warning("request_id.__call__: suppressed error", exc_info=True)
         response[HEADER] = rid
         return response

@@ -20,6 +20,9 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 from apps.core import go_live_rules
+import logging
+
+logger = logging.getLogger(__name__)
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_DIR.parent
@@ -188,7 +191,7 @@ def catalogue_keys() -> set[str] | None:
             if keys:
                 return keys
     except Exception:  # no table yet, no database in this test, or the model is absent
-        pass
+        logger.warning("go_live.catalogue_keys: suppressed error", exc_info=True)
     if CATALOGUE_YAML.is_file():
         import yaml
 

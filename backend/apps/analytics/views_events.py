@@ -9,6 +9,9 @@ from rest_framework.views import APIView
 
 from apps.analytics.taxonomy import ANALYTICS, MAX_BATCH, TaxonomyError, validate_event
 from apps.events.emitter import emit
+import logging
+
+logger = logging.getLogger(__name__)
 
 logger = structlog.get_logger()
 
@@ -88,7 +91,7 @@ class EventIngestView(APIView):
                 cache.add(DROPPED_COUNTER_KEY, 0, None)
                 cache.incr(DROPPED_COUNTER_KEY, dropped)
             except Exception:  # counter is best effort
-                pass
+                logger.warning("views_events.post: suppressed error", exc_info=True)
             logger.info("analytics_events_dropped_no_consent", count=dropped)
         if not accepted:
             return Response(status=204)

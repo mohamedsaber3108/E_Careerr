@@ -18100,6 +18100,40 @@ msgstr "بوابة الذكاء الاصطناعي تعمل الآن."
 msgid "The AI gateway is now off."
 msgstr "بوابة الذكاء الاصطناعي متوقفة الآن."
 
+#: apps/intelligence/admin_pages.py
+msgid "No-PII mode is now on."
+msgstr "وضع منع البيانات الشخصية يعمل الآن."
+
+#: apps/intelligence/admin_pages.py
+msgid "No-PII mode is now off."
+msgstr "وضع منع البيانات الشخصية متوقف الآن."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid ""
+"No-PII mode: every prompt is stripped of emails, phone numbers and ID numbers "
+"before it leaves the server, and a call that still holds an email or phone is "
+"refused. Voice audio cannot be stripped."
+msgstr ""
+"وضع منع البيانات الشخصية: تُحذف البريد الإلكتروني وأرقام الهاتف وأرقام الهوية "
+"من كل طلب قبل خروجه من الخادم، ويُرفض أي طلب ما زال يحتوي على بريد إلكتروني أو "
+"رقم هاتف. لا يمكن حذف البيانات من الصوت."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Now on."
+msgstr "يعمل الآن."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Now off."
+msgstr "متوقف الآن."
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Turn no-PII mode off"
+msgstr "إيقاف وضع منع البيانات الشخصية"
+
+#: apps/intelligence/templates/admin/intelligence/ai_config.html
+msgid "Turn no-PII mode on"
+msgstr "تشغيل وضع منع البيانات الشخصية"
+
 #: apps/intelligence/admin_pages.py:186 apps/intelligence/admin_pages.py:234
 msgid "This credential does not exist."
 msgstr "بيانات الاعتماد هذه غير موجودة."

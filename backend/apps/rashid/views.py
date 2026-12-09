@@ -107,7 +107,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.create: suppressed error", exc_info=True)
 
         # Get greeting message
         greeting = rashid_service.get_greeting(request.user, str(request.data.get('language', 'ar')))
@@ -197,7 +197,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.send_message: suppressed error", exc_info=True)
 
         # Generate response (never a 500: no model or a failure answers from the knowledge base)
         response = rashid_service.reply_safely(conversation, message, str(request.data.get('language', '')))

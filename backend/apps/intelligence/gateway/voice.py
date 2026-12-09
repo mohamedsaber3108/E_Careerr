@@ -151,7 +151,7 @@ class AwsSpeechToText:
                     try:
                         self.transcribe_client.delete_transcription_job(TranscriptionJobName=job_name)
                     except Exception:
-                        pass
+                        logger.warning("voice.transcribe: suppressed error", exc_info=True)
             if tmp_path:
                 try:
                     os.unlink(tmp_path)
