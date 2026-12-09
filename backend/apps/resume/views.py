@@ -4,6 +4,7 @@ Resume Builder Views
 This module contains Django REST Framework views for resume management.
 """
 
+import json
 import logging
 from django.utils import timezone
 from rest_framework import status, serializers as drf_serializers
@@ -16,6 +17,7 @@ from rest_framework.views import APIView
 
 from apps.payments import entitlements
 
+from . import json_resume
 from .models import (
     ResumeTemplate,
     Resume,
@@ -316,6 +318,42 @@ def export_resume(request):
             'success': False,
             'error': str(e),
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
+def export_json_resume(request, resume_id):
+    """Download the user's own resume as a JSON Resume v1.0.0 file (UTF-8, Arabic kept as-is)."""
+    from django.http import HttpResponse
+    try:
+        resume = Resume.objects.get(uuid=resume_id, user=request.user)
+    except Resume.DoesNotExist:
+        return Response({'success': False, 'error': 'Resume not found'}, status=status.HTTP_404_NOT_FOUND)
+    body = json.dumps(json_resume.to_json_resume(resume), ensure_ascii=False, indent=2)
+    response = HttpResponse(body.encode('utf-8'), content_type='application/json; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="resume.json"'
+    return response
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, FeatureEnabled("resume_builder"), IsJobSeekerOrAdmin])
+def preview_json_resume_import(request, resume_id):
+    """Validate a JSON Resume document and return what an import would change. Writes nothing."""
+    try:
+        resume = Resume.objects.get(uuid=resume_id, user=request.user)
+    except Resume.DoesNotExist:
+        return Response({'success': False, 'error': 'Resume not found'}, status=status.HTTP_404_NOT_FOUND)
+    try:
+        updates = json_resume.from_json_resume(request.data)
+    except json_resume.JsonResumeError as e:
+        return Response({'success': False, 'errors': e.errors}, status=status.HTTP_400_BAD_REQUEST)
+    return Response({
+        'success': True,
+        'data': {
+            'diff': json_resume.diff_updates(resume, updates),
+            'unmapped_sections': json_resume.unmapped_sections(request.data),
+        },
+    })
 
 
 @api_view(['GET', 'POST'])
