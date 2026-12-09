@@ -51,6 +51,34 @@ def test_erasure_registry_blanks_the_new_identifying_columns():
     assert cat.blank["usam_id"] is None and cat.blank["dedupe_key"] is None
 
 
+def test_erasure_blanks_events_that_target_the_user_even_when_written_by_someone_else(user):
+    from apps.accounts.gdpr_data import _erase_event_targets
+
+    other = User.objects.create_user(email="other@example.test", password=None)
+    anon = EventLog.objects.create(event_type="first_login", category="user", target_type="user",
+                                   target_id=str(user.pk), ip_address="203.0.113.7", user_agent="UA-erased",
+                                   session_id="sess-erased")
+    EventLog.objects.create(event_type="profile_completed", category="user", user=other, ip_address="198.51.100.9",
+                            target_type="User", target_id=str(user.pk))
+    EventLog.objects.create(event_type="first_login", category="user", target_type="user", target_id=str(other.pk))
+    EventLog.objects.create(event_type="job_saved", category="job", target_type="job", target_id=str(user.pk))
+    from apps.career.models import CareerProfile
+
+    profile = CareerProfile.objects.create(user=user)
+    EventLog.objects.create(event_type="user.profile_updated", category="user", target_type="user",
+                            target_id=str(profile.uuid), data={"email": "schema@example.test"})
+    assert _erase_event_targets(user) == 3
+    assert not EventLog.objects.filter(target_id=str(profile.uuid)).exists()
+    assert not EventLog.objects.filter(data__email="schema@example.test").exists()
+    anon.refresh_from_db()
+    assert (anon.ip_address, anon.user_agent, anon.session_id) == (None, "", "")
+    # a row written by another signed-in account keeps that account's own context
+    assert EventLog.objects.filter(user=other, ip_address="198.51.100.9").exists()
+    assert not EventLog.objects.filter(target_type__iexact="user", target_id=str(user.pk)).exists()
+    assert EventLog.objects.filter(target_type="user", target_id=str(other.pk)).count() == 1
+    assert EventLog.objects.filter(target_type="job", target_id=str(user.pk)).count() == 1  # a job id, not the user
+
+
 def test_coverage_lists_17_distinct_events_and_money_is_server_side():
     names = [row[1] for row in event_coverage.COVERAGE]
     assert len(names) == 17 and len(set(names)) == 17

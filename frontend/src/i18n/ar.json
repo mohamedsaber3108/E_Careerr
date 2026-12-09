@@ -201,6 +201,9 @@
     "search": "بحث",
     "filter": "تصفية"
   },
+  "maturity": {
+    "beta": "تجريبي"
+  },
   "common": {
     "loading": "جاري التحميل...",
     "error": "حدث خطأ",
@@ -806,6 +809,7 @@
     "creative": "إبداعي",
     "minimalist": "بسيط",
     "pdf": "PDF",
+    "exportJson": "تصدير JSON",
     "save": "حفظ",
     "new": "جديد",
     "untitled": "بدون عنوان",

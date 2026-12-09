@@ -166,6 +166,16 @@ export default function ResumeBuilder() {
     onError: () => toast({ title: t("resumeUi.exportFailTitle"), description: t("resumeUi.tryAgain"), variant: 'destructive' }),
   });
 
+  // JSON Resume (jsonresume.org v1.0.0) download of the selected resume. [SHC-07]
+  const exportJsonMutation = useMutation({
+    mutationFn: async (resumeId: string) => {
+      const { blob, filename } = await apiRequestBlob(`/resume/resumes/${resumeId}/json-resume/`);
+      downloadBlob(blob, filename || 'resume.json');
+    },
+    onSuccess: () => toast({ title: t("resumeUi.exportTitle"), description: t("resumeUi.exportDesc") }),
+    onError: () => toast({ title: t("resumeUi.exportFailTitle"), description: t("resumeUi.tryAgain"), variant: 'destructive' }),
+  });
+
   // Select first resume on load
   useEffect(() => {
     if (resumes.length > 0 && !selectedResumeId) {
@@ -833,6 +843,15 @@ export default function ResumeBuilder() {
               >
                 <Download className="w-4 h-4 me-1" />
                 {t("resumeBuilder.pdf")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportJsonMutation.mutate(localData.id)}
+                disabled={exportJsonMutation.isPending}
+              >
+                <Download className="w-4 h-4 me-1" />
+                {t("resumeBuilder.exportJson")}
               </Button>
               <Button
                 size="sm"

@@ -1,4 +1,7 @@
 {
+  "maturity": {
+    "beta": "تجريبي"
+  },
   "help": {
     "eyebrow": "مركز المساعدة",
     "title": "كيف يمكننا مساعدتك؟",
@@ -449,6 +452,7 @@
     "creative": "إبداعي",
     "minimalist": "بسيط",
     "pdf": "PDF",
+    "exportJson": "تصدير JSON",
     "save": "حفظ",
     "new": "جديد",
     "untitled": "بدون عنوان",

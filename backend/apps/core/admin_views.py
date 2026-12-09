@@ -59,8 +59,15 @@ class FeatureFlagDetailView(generics.RetrieveUpdateAPIView):
 
     def perform_update(self, serializer):
         before = {"is_enabled": serializer.instance.is_enabled}
+        old_maturity = serializer.instance.maturity
         with transaction.atomic():  # no audit row, no change
             obj = serializer.save()
+            if obj.maturity != old_maturity:
+                record_strict(
+                    request=self.request, action="flags.maturity.set", target=f"flag:{obj.key}", result="allowed",
+                    status_code=200, reason=str(self.request.data.get("reason") or "")[:500],
+                    before={"maturity": old_maturity}, after={"maturity": obj.maturity},
+                )
             record_strict(
                 request=self.request, action="flags.global.set", target=f"flag:{obj.key}", result="allowed",
                 status_code=200, reason=str(self.request.data.get("reason") or "")[:500], before=before,

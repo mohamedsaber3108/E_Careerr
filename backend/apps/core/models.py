@@ -3,6 +3,7 @@ import random
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 class TimeStampedModel(models.Model):
@@ -372,7 +373,20 @@ class FeatureFlag(UUIDModel):
     )
     
     metadata = models.JSONField(default=dict, blank=True)
-    
+
+    MATURITY_CONCEPT = "concept"
+    MATURITY_BETA = "beta"
+    MATURITY_LIVE = "live"
+    MATURITY_CHOICES = [
+        (MATURITY_CONCEPT, _("Concept")),
+        (MATURITY_BETA, _("Beta")),
+        (MATURITY_LIVE, _("Live")),
+    ]
+    maturity = models.CharField(
+        max_length=10, choices=MATURITY_CHOICES, default=MATURITY_LIVE,
+        help_text=_("How finished the feature is. The public site shows a Beta label for beta features."),
+    )
+
     class Meta:
         db_table = "core_featureflag"
         ordering = ["key"]
