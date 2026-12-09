@@ -66,7 +66,7 @@ def seed(user, tag):
     from apps.emails.models import EmailLog
     from apps.employers.models import JobApplication
     from apps.events.models import EventLog
-    from apps.jobs.models import ApplyClick
+    from apps.jobs.models import ApplyClick, TrackerCard
     from apps.notifications.models import UserNotification
     from apps.payments import services
     from apps.payments.models import Package
@@ -95,6 +95,9 @@ def seed(user, tag):
     SavedJob.objects.create(user=user, job=job)
     Alert.objects.create(user=user, keyword=f"kw {tag}")
     ApplyClick.objects.create(user=user, job=job)
+    TrackerCard.objects.create(user=user, job=job, stage="opened", notes=f"note {tag}")
+    UserNotification.objects.create(user=user, notification_type="application_update", title=f"Reminder {tag}",
+                                    message=f"msg {tag}", related_type="tracker_card", related_id="1")
     EmailLog.objects.create(user=user, recipient=user.email, subject=f"Subject {tag}")
     Resume.objects.create(user=user, title=f"Resume {tag}", personal_info={"name": tag}, summary=f"summary {tag}")
     _contact_message(user.email, f"please call me, {tag}")

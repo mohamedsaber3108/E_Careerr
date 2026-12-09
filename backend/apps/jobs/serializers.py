@@ -465,3 +465,23 @@ class JobWriteSerializer(serializers.ModelSerializer):
             for src in sources:
                 JobAlsoOnSource.objects.get_or_create(job=instance, source=src)
         return instance
+
+
+class TrackerCardSerializer(serializers.Serializer):
+    """FT-05 board card (read only)."""
+
+    id = serializers.IntegerField()
+    stage = serializers.CharField()
+    notes = serializers.CharField()
+    reminder_at = serializers.DateTimeField()
+    stage_changed_at = serializers.DateTimeField()
+    job = serializers.SerializerMethodField()
+
+    def get_job(self, obj):
+        return {"slug": obj.job.slug, "title": obj.job.title, "company_name": obj.job.company.name}
+
+
+class TrackerCardUpdateSerializer(serializers.Serializer):
+    stage = serializers.ChoiceField(choices=["saved", "opened", "applied", "interview", "offer", "closed"], required=False)
+    notes = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+    reminder_at = serializers.DateTimeField(allow_null=True, required=False)

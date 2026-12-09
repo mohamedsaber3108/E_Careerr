@@ -5,6 +5,7 @@ from apps.jobs.views import (
     TagListView, TagDetailView,
     JobListView, JobDetailView, JobApplyView, SimilarJobsView,
     JobSaveView, JobUnsaveView, JobAskRashidView, JobSubmitApplicationView, JobApplyFollowupView, ApplyClickConfirmView, ApplyClickPendingView,
+    TrackerBoardView, TrackerCardView,
     match_explanation,
 )
 
@@ -24,6 +25,8 @@ urlpatterns = [
     path("", JobListView.as_view(), name="job-list"),
     # Saved jobs (must come before <slug:slug>/ to avoid matching "saved" as a slug)
     path("saved/", JobListView.as_view(), name="job-saved-list"),
+    path("tracker/", TrackerBoardView.as_view(), name="tracker-board"),
+    path("tracker/<int:pk>/", TrackerCardView.as_view(), name="tracker-card"),
     path("apply-clicks/pending/", ApplyClickPendingView.as_view(), name="apply-click-pending"),
     path("apply-clicks/confirm/", ApplyClickConfirmView.as_view(), name="apply-click-confirm"),
     path("<slug:slug>/", JobDetailView.as_view(), name="job-detail"),

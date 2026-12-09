@@ -457,13 +457,17 @@
    "kind": "individual",
    "in_catalogue_yaml": true,
    "api": [
-    "api/v1/users/me/applications"
+    "api/v1/users/me/applications",
+    "api/v1/jobs/tracker"
    ],
    "frontend": [
     "/app/applications"
    ],
    "notifications": [
     "application_update"
+   ],
+   "beat": [
+    "apps.jobs.tasks.send_tracker_reminders"
    ]
   },
   {

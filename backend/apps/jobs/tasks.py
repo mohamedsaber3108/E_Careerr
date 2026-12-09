@@ -21,3 +21,11 @@ def send_apply_followup(click_id: int) -> None:
     from apps.jobs.apply_tracking import send_followup
 
     send_followup(click_id)
+
+
+@shared_task(ignore_result=True)
+def send_tracker_reminders() -> int:
+    """FT-05: in-app notification for every tracker card whose reminder time has passed (no-op if the switch is off)."""
+    from apps.jobs.tracker import send_due_reminders
+
+    return send_due_reminders()

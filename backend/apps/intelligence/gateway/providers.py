@@ -43,6 +43,13 @@ def _cost(route: ResolvedRoute, tin: int, tout: int) -> float:
     return float(route.cost_in_per_1k * Decimal(tin) / 1000 + route.cost_out_per_1k * Decimal(tout) / 1000)
 
 
+def _billed(route: ResolvedRoute, tin: int, tout: int) -> LLMResponse | None:
+    """The usage of a call that failed after the provider counted tokens, so it still reaches budgets and caps."""
+    if not (tin or tout):
+        return None
+    return LLMResponse(content="", model=route.model_id, tokens_in=tin, tokens_out=tout, cost_usd=_cost(route, tin, tout))
+
+
 def _http(route: ResolvedRoute, method: str, url: str, *, headers: dict, json: dict) -> dict:
     """One HTTP call with the route's timeout. Status errors become AIProviderError without the key."""
     secrets = (route.api_key,)
@@ -122,12 +129,12 @@ class OpenAICompatProvider:
             headers["authorization"] = f"Bearer {route.api_key}"
         start = time.time()
         data = _http(route, "POST", route.base_url.rstrip("/") + "/chat/completions", headers=headers, json=body)
+        usage = data.get("usage", {}) or {}
+        tin, tout = int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
         try:
             text = data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as e:
-            raise AIProviderError("The provider answer had no text.") from e
-        usage = data.get("usage", {}) or {}
-        tin, tout = int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
+            raise AIProviderError("The provider answer had no text.", partial=_billed(route, tin, tout)) from e
         return LLMResponse(content=text, model=route.model_id, tokens_in=tin, tokens_out=tout,
                            latency_ms=int((time.time() - start) * 1000), cost_usd=_cost(route, tin, tout))
 
@@ -148,13 +155,13 @@ class GoogleProvider:
         # The key goes in a header, never in the URL, so it cannot show up in an error message.
         data = _http(route, "POST", url, headers={"x-goog-api-key": route.api_key, "content-type": "application/json"},
                      json=body)
+        usage = data.get("usageMetadata", {}) or {}
+        tin, tout = int(usage.get("promptTokenCount", 0)), int(usage.get("candidatesTokenCount", 0))
         try:
             parts = data["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts)
         except (KeyError, IndexError, TypeError) as e:
-            raise AIProviderError("The provider answer had no text.") from e
-        usage = data.get("usageMetadata", {}) or {}
-        tin, tout = int(usage.get("promptTokenCount", 0)), int(usage.get("candidatesTokenCount", 0))
+            raise AIProviderError("The provider answer had no text.", partial=_billed(route, tin, tout)) from e
         return LLMResponse(content=text, model=route.model_id, tokens_in=tin, tokens_out=tout,
                            latency_ms=int((time.time() - start) * 1000), cost_usd=_cost(route, tin, tout))
 

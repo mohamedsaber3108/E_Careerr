@@ -25,6 +25,7 @@ import { ApplicationCardSkeleton, StatCardSkeleton } from "@/components/Skeleton
 import { EmptyStates } from "@/components/EmptyState";
 import { ApplicationProofBadge } from "@/components/ApplicationProofBadge";
 import { PendingApplyClicks } from "@/components/PendingApplyClicks";
+import { TrackerBoard } from "@/components/TrackerBoard";
 
 interface Application {
   id: string;
@@ -209,6 +210,7 @@ export default function Applications() {
         </Card>
 
         <PendingApplyClicks isAr={isAr} />
+        <TrackerBoard isAr={isAr} />
 
         {/* Applications List */}
         <div className="space-y-4">

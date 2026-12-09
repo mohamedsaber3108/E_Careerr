@@ -221,7 +221,19 @@ def _params_for(route: ResolvedRoute) -> tuple[int, float]:
     return int(max_tokens), float(temperature)
 
 
-def _record(rt: ResolvedRoute, task: str, feature: str, tin: int, tout: int, latency_ms: int = 0) -> None:
+def _sent_and_got(system: str, turns: list[dict], parts) -> tuple[str, str]:
+    """Text sent and text answered, for the estimate when the provider reported no usage. Never stored."""
+    sent = [system]
+    for t in turns:
+        sent += t["text"] + [json.dumps(c["args"]) for c in t["calls"]] + [str(r["content"]) for r in t["results"]]
+    got = [p.content if isinstance(p, TextPart) else str(p.args) for p in parts]
+    return "\n".join(s for s in sent if s), "\n".join(got)
+
+
+def _record(rt: ResolvedRoute, task: str, feature: str, tin: int, tout: int, latency_ms: int = 0,
+            sent: str = "", got: str = "") -> None:
+    from types import SimpleNamespace
+
     from apps.intelligence.llm_plugin import LLMResponse
 
     from .agent_usage import current
@@ -229,8 +241,9 @@ def _record(rt: ResolvedRoute, task: str, feature: str, tin: int, tout: int, lat
     who = current()
     cost = float(rt.cost_in_per_1k * tin / 1000 + rt.cost_out_per_1k * tout / 1000)
     usage.record(route=rt, task=task, feature=feature, user_id=who.user_id, staff_id=who.staff_id,
-                 response=LLMResponse(content="", model=rt.model_id, tokens_in=tin, tokens_out=tout,
-                                      latency_ms=latency_ms, cost_usd=cost))
+                 response=LLMResponse(content=got, model=rt.model_id, tokens_in=tin, tokens_out=tout,
+                                      latency_ms=latency_ms, cost_usd=cost),
+                 request=SimpleNamespace(system_prompt="", prompt=sent))
 
 
 _ADAPTERS = {"openai_compat": _openai, "anthropic": _anthropic, "google": _google}
@@ -273,8 +286,10 @@ def build_http_agent_model(route: ResolvedRoute, *, task: str = "chat", feature:
 
                     r_system, r_turns = apply_turns(system, turns, rt.provider)  # per-provider policy (spec 11.1)
                     parts, tin, tout = _ADAPTERS[rt.provider](rt, r_system, r_turns, info)
+                    # estimate on what the provider really received and returned, then put the user's own name back
+                    sent, got = ("", "") if (tin or tout) else _sent_and_got(r_system, r_turns, parts)
+                    _record(rt, task, feature, tin, tout, int((time.time() - started) * 1000), sent, got)
                     parts = _restore_own_name(parts, system, turns)
-                    _record(rt, task, feature, tin, tout, int((time.time() - started) * 1000))
                     return ModelResponse(parts=parts or [TextPart("")], usage=RequestUsage(input_tokens=tin, output_tokens=tout),
                                          model_name=rt.model_id)
                 except AIProviderError as exc:

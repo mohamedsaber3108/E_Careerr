@@ -118,6 +118,7 @@ MODEL_LABELS_AR: dict[str, str] = {
     "jobs.JobAISummary": "ملخصات الوظائف بالذكاء الاصطناعي",
     "jobs.JobAlsoOnSource": "الوظائف المتكررة في مصادر أخرى",
     "jobs.ApplyClick": "نقرات التقديم",
+    "jobs.TrackerCard": "بطاقات متابعة الطلبات",
     "jobs.CompanyAlias": "أسماء الشركات البديلة",
     "jobs.CompanyIdentityConflict": "تعارضات هوية الشركات",
     # ── legal ─────────────────────────────────────────────────────────────────

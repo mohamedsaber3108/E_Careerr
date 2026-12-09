@@ -8,10 +8,12 @@ class AIGatewayError(Exception):
 class AIProviderError(AIGatewayError):
     """The provider refused or failed. `retryable` tells the retry loop whether another try can help."""
 
-    def __init__(self, message: str, *, retryable: bool = False, status: int | None = None):
+    def __init__(self, message: str, *, retryable: bool = False, status: int | None = None, partial=None):
         super().__init__(message)
         self.retryable = retryable
         self.status = status
+        # an LLMResponse with only the usage the provider reported before the call failed (it is billed)
+        self.partial = partial
 
 
 class AIBudgetExceeded(AIGatewayError):

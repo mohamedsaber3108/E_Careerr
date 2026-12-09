@@ -31,7 +31,7 @@ COVERED_BY = {
     "salary_benchmarks": ["profile"], "salary_insights": ["profile"], "salary_alerts": ["profile"],
     "github_connection": ["github"], "portfolio_analyses": ["github"],
     "cover_letters": ["cover letters"], "job_applications": ["application data", "job applications"],
-    "apply_clicks": ["apply clicks"], "saved_jobs": ["saved jobs"], "job_alerts": ["job alerts"],
+    "apply_clicks": ["apply clicks"], "tracker_cards": ["application board", "reminder date"], "saved_jobs": ["saved jobs"], "job_alerts": ["job alerts"],
     "job_match_scores": ["job match scores"], "recommendation_feedback": ["saved items", "job match scores"],
     "rashid_profile": ["rasheed"], "rashid_conversations": ["rasheed"], "rashid_memory": ["rasheed"],
     "rashid_story_bank": ["rasheed"], "rashid_usage": ["rasheed"],
@@ -67,8 +67,10 @@ def test_new_features_are_described_with_their_facts():
     assert "only if you gave marketing consent" in PRIVACY and "one-click unsubscribe" in PRIVACY
     assert "user id, the page path" in PRIVACY  # report a problem: user id, page path, text
     for marker in ("الترشيحات اليومية للوظائف", "متوقفة إلى أن", "رسائل الحملات واستعادة النشاط", "إلغاء اشتراك بنقرة واحدة",
-                   "الإبلاغ عن مشكلة", "معرّف المستخدم ومسار الصفحة"):
+                   "الإبلاغ عن مشكلة", "معرّف المستخدم ومسار الصفحة", "لوحة متابعة طلباتك", "تاريخ التذكير"):
         assert marker in AR, marker
+    # application board (FT-05): the text names the notes and the reminder date, not only the card
+    assert "notes you type" in PRIVACY and "reminder date you set" in PRIVACY
 
 
 def test_the_extra_stores_are_named():

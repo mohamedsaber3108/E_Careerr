@@ -320,6 +320,34 @@ export async function fetchPendingApplyClicks(): Promise<PendingApplyClick[]> {
   return Array.isArray(res) ? res : res?.data ?? [];
 }
 
+/** FT-05: a card on the candidate's own application board. */
+export type TrackerStage = "saved" | "opened" | "applied" | "interview" | "offer" | "closed";
+export interface TrackerCard {
+  id: number;
+  stage: TrackerStage;
+  notes: string;
+  reminder_at: string | null;
+  stage_changed_at: string;
+  job: { slug: string; title: string; company_name: string };
+}
+export interface TrackerBoard { stages: TrackerStage[]; cards: TrackerCard[] }
+
+export async function fetchTrackerBoard(): Promise<TrackerBoard> {
+  const res = await apiRequest<TrackerBoard | { data?: TrackerBoard }>("/jobs/tracker/");
+  return ("data" in res && res.data ? res.data : res) as TrackerBoard;
+}
+
+export async function updateTrackerCard(
+  id: number,
+  patch: Partial<Pick<TrackerCard, "stage" | "notes" | "reminder_at">>,
+): Promise<TrackerCard> {
+  const res = await apiRequest<TrackerCard | { data?: TrackerCard }>(`/jobs/tracker/${id}/`, {
+    method: "PATCH",
+    body: patch,
+  });
+  return ("data" in res && res.data ? res.data : res) as TrackerCard;
+}
+
 /**
  * Product rule 4: today's explained picks (GET /analytics/daily-picks/, apps/analytics/daily_picks.py).
  * While the daily_picks switch is off the server answers 403 feature_disabled. `entitled` is false when the plan lacks it,

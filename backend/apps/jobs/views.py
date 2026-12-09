@@ -820,6 +820,37 @@ class JobApplyFollowupView(APIView):
         return Response({"success": True, "data": result, "message": "", "errors": None})
 
 
+class TrackerBoardView(APIView):
+    """GET /api/v1/jobs/tracker/: the signed-in user's own application board (FT-05)."""
+
+    permission_classes = [IsAuthenticated, FeatureEnabled("applications_tracker")]
+
+    def get(self, request):
+        from apps.jobs.tracker import STAGES, board
+        from apps.jobs.serializers import TrackerCardSerializer
+
+        cards = TrackerCardSerializer(board(request.user), many=True).data
+        return Response({"success": True, "data": {"stages": STAGES, "cards": cards}, "message": "", "errors": None})
+
+
+class TrackerCardView(APIView):
+    """PATCH /api/v1/jobs/tracker/<id>/ {stage?, notes?, reminder_at?}: only the owner's cards exist for this route."""
+
+    permission_classes = [IsAuthenticated, FeatureEnabled("applications_tracker")]
+
+    def patch(self, request, pk):
+        from apps.jobs.serializers import TrackerCardSerializer, TrackerCardUpdateSerializer
+        from apps.jobs.tracker import update_card
+
+        ser = TrackerCardUpdateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        card = update_card(request.user, pk, ser.validated_data)
+        if card is None:
+            return Response({"success": False, "data": None, "message": "Not found.", "errors": None},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response({"success": True, "data": TrackerCardSerializer(card).data, "message": "", "errors": None})
+
+
 class ApplyClickPendingView(APIView):
     """GET /api/v1/jobs/apply-clicks/pending/: jobs the user opened Apply on but never answered ("Did you apply?").
 
