@@ -351,6 +351,26 @@ def _erase_contact_messages(email: str) -> int:
     return n
 
 
+def _erase_event_targets(user) -> int:
+    """Event rows written by anyone whose target is this user (for example first_login, profile_completed):
+    the target id is the user's primary key, so it is blanked. The event_log category above only covers
+    rows where the user is the actor."""
+    from apps.career.models import CareerProfile
+    from apps.events.models import EventLog
+
+    ids = {str(user.pk)}
+    if getattr(user, "uuid", None):
+        ids.add(str(user.uuid))
+    # profile events (profiles/views.py) point at the user's career profile uuid with target_type "user"
+    ids.update(str(u) for u in CareerProfile.objects.filter(user=user).values_list("uuid", flat=True))
+    # exact values (writers use "user" and the Django admin "User"), so the (target_type, target_id) index is used
+    rows = EventLog.objects.filter(target_type__in=("user", "User"), target_id__in=ids)
+    # no recorded actor: the request context (address, browser, session) is most likely the erased person's own
+    n = rows.filter(user__isnull=True).update(target_id="", data={}, ip_address=None, user_agent="", session_id="")
+    # written by another signed-in account: that account keeps its own context
+    return n + rows.update(target_id="", data={})
+
+
 def _erase_email_center(email: str) -> dict[str, int]:
     """Email Center rows that hold the account address (case-insensitive), whether or not they link to the user.
 
@@ -432,6 +452,12 @@ def erase_user_data(user, *, anonymise_user: bool = True) -> dict[str, int]:
     except Exception as exc:
         logger.error("gdpr: erasing email center rows failed: %s", exc, exc_info=True)
         errors.append(f"email_center: {exc}")
+    try:
+        with transaction.atomic():
+            results["event_targets"] = _erase_event_targets(user)
+    except Exception as exc:
+        logger.error("gdpr: erasing event targets failed: %s", exc, exc_info=True)
+        errors.append(f"event_targets: {exc}")
     try:
         with transaction.atomic():
             results["data_export_files"] = _erase_export_files(user)
