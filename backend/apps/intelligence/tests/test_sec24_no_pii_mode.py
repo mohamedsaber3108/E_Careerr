@@ -81,7 +81,7 @@ def test_on_redacts_prompt_and_system_prompt(fake):
 
 def test_on_refuses_when_an_email_or_phone_is_left(fake, monkeypatch):
     _mode(True)
-    monkeypatch.setattr(pii, "redact_pii", lambda t: t)  # a redaction that misses everything
+    monkeypatch.setattr(pii, "redact_pii", lambda t, **kw: t)  # a redaction that misses everything
     before = len(fake.seen)
     with pytest.raises(gateway.AIPIIBlocked) as exc:
         gateway.generate(LLMRequest(prompt="mail a@b.co", operation="x"), feature="x")
@@ -105,7 +105,7 @@ def test_on_redacts_embedding_texts(monkeypatch):
     _mode(True)
     embeddings.embed([TEXT])
     assert sent and not any(s in sent[0] for s in LEFT)
-    monkeypatch.setattr(pii, "redact_pii", lambda t: t)
+    monkeypatch.setattr(pii, "redact_pii", lambda t, **kw: t)
     with pytest.raises(gateway.AIPIIBlocked):
         embeddings.embed(["mail a@b.co"])
 

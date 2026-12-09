@@ -81,6 +81,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/jobs/<slug:slug>/ask-rashid", "rashid_assistant"),
         ("api/v1/users/me/alerts", "job_alerts"),
         ("api/v1/users/me/applications", "applications_tracker"),
+        ("api/v1/jobs/tracker", "applications_tracker"),
         ("api/v1/notifications/", "notification_center"),
         ("api/v1/users/me/notifications", "notification_center"),
         ("api/v1/core/github", "portfolio_analysis"),
@@ -248,6 +249,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
     "beat": [
         ("apps.scraper.tasks.expire_old_jobs", "job_search"),
         ("apps.skills.tasks.compute_esco_embeddings", "semantic_search"),
+        ("apps.jobs.tasks.send_tracker_reminders", "applications_tracker"),
         ("apps.scraper.tasks.verify_apply_urls", "direct_apply_link"),
         ("apps.verification.tasks.reverify_visible_jobs", "direct_apply_link"),
         ("apps.verification.tasks.daily_liveness_check", "direct_apply_link"),

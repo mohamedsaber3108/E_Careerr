@@ -43,6 +43,11 @@ app.conf.beat_schedule = {
         'task': 'apps.verification.tasks.reverify_visible_jobs',
         'schedule': crontab(minute=30),  # Hourly
     },
+    # FT-05: in-app reminders from the application board; no-op unless applications_tracker is on
+    'send-tracker-reminders': {
+        'task': 'apps.jobs.tasks.send_tracker_reminders',
+        'schedule': crontab(minute='*/15'),
+    },
     # No-op unless the job_quality_sweep switch is on
     'sweep-stale-jobs': {
         'task': 'apps.scraper.tasks.sweep_stale_jobs',

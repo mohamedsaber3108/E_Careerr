@@ -1398,6 +1398,29 @@
     "error": "We could not save your answer. Try again.",
     "saved": "Saved."
   },
+  "tracker": {
+    "title": "My application board",
+    "hint": "Your own tracker. Opening an apply link never marks a job as applied. Only you do that.",
+    "empty": "Nothing here yet. Save a job or open its apply link and it appears on this board.",
+    "loadError": "We could not load your board. Try again.",
+    "saveError": "We could not save the change. Try again.",
+    "stage": {
+      "saved": "Saved",
+      "opened": "Opened apply link",
+      "applied": "Applied (confirmed by you)",
+      "interview": "Interview",
+      "offer": "Offer",
+      "closed": "Rejected / closed"
+    },
+    "iApplied": "I applied",
+    "moveTo": "Move to",
+    "moveCard": "Move {title}",
+    "notes": "Notes",
+    "saveNotes": "Save notes",
+    "reminder": "Reminder date",
+    "saveReminder": "Save reminder",
+    "reminderHint": "We will send you an in-app notification on that date. Nothing is sent to the employer."
+  },
   "extensionConnect": {
     "title": "Browser extension",
     "desc": "Pre-fill job application forms and track your applications. You still submit every application yourself.",

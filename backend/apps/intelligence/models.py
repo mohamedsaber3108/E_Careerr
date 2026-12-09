@@ -305,6 +305,8 @@ class AIUsage(models.Model):
     model_id = models.CharField(max_length=200, blank=True)
     tokens_in = models.PositiveIntegerField(default=0)
     tokens_out = models.PositiveIntegerField(default=0)
+    # True when the provider reported no usage and the counts come from gateway/tokens.py (AI-09)
+    tokens_estimated = models.BooleanField(default=False)
     cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
     latency_ms = models.PositiveIntegerField(default=0)
     ok = models.BooleanField(default=True)

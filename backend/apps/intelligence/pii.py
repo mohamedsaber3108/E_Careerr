@@ -4,9 +4,11 @@ Small PII redaction for text sent to an outside AI model (CAR-017).
 No new dependency: regular expressions for the common, high-risk items in a
 CV. Covers email addresses, phone numbers (Egyptian, Gulf and international
 formats, Arabic-Indic digits too) and long ID-like digit runs such as the
-14-digit Egyptian national ID. Names and addresses are NOT removed: the model
-needs the CV content to review it. A library such as Presidio can replace
-this later (plan C-17); that is a separate decision.
+14-digit Egyptian national ID. Names and addresses are removed only when
+redact_pii(names_addresses=True) is used (AI-11, pii_names.py; the no-PII mode
+of the AI gateway). That is masking, not a claim of legal compliance. A
+library such as Presidio can replace this later (plan C-17); that is a
+separate decision.
 """
 import re
 
@@ -58,13 +60,23 @@ def _is_phone(raw: str) -> bool:
     return True
 
 
-def redact_pii(text: str) -> str:
+def redact_pii(text: str, *, names_addresses: bool = False, known_names=(), name_cues: bool = True) -> str:
+    """names_addresses=True also masks names and addresses ([NAME], [ADDRESS]); see pii_names.py (AI-11).
+
+    Off by default, so existing callers keep their behaviour. The no-PII mode of the AI gateway turns it on.
+    known_names: names from the user's profile, masked wherever they appear.
+    name_cues=False: mask only known_names, not names found by cues (for system prompts).
+    """
     if not text:
         return text
     out = text.translate(_ARABIC_DIGITS)
     out = _EMAIL.sub("[email]", out)
     out = _LONG_ID.sub("[id-number]", out)
     out = _PHONE.sub(lambda m: "[phone]" if _is_phone(m.group(0)) else m.group(0), out)
+    if names_addresses:
+        from .pii_names import redact_names_addresses
+
+        out = redact_names_addresses(out, known_names, name_cues)
     return out
 
 
