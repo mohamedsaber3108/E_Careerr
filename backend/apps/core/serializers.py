@@ -56,6 +56,7 @@ class FeatureFlagSerializer(serializers.ModelSerializer):
             'is_enabled',
             'enabled_for_users',
             'enabled_percentage',
+            'maturity',
             'regions',
             'employer_only',
             'expires_at',

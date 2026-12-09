@@ -1073,6 +1073,30 @@ msgstr "تجاوز (مستخدم أو شركة أو باقة أو جمهور)"
 msgid "Overrides (the global switch stays the kill switch)"
 msgstr "التجاوزات (يظل المفتاح العام هو مفتاح الإيقاف)"
 
+#: apps/core/models.py
+msgid "Concept"
+msgstr "فكرة"
+
+#: apps/core/models.py
+msgid "Beta"
+msgstr "تجريبي"
+
+#: apps/core/models.py
+msgid "How finished the feature is. The public site shows a Beta label for beta features."
+msgstr "مدى اكتمال الميزة. يعرض الموقع العام وسم «تجريبي» للميزات التجريبية."
+
+#: apps/core/admin.py
+msgid "Change history"
+msgstr "سجل التغييرات"
+
+#: apps/core/admin.py
+msgid "Recent changes"
+msgstr "آخر التغييرات"
+
+#: apps/core/admin.py
+msgid "No changes recorded yet."
+msgstr "لا توجد تغييرات مسجلة بعد."
+
 #: apps/core/admin.py:207 apps/core/admin_catalogue_ids.py:1453
 msgid "Overrides"
 msgstr "التجاوزات"
