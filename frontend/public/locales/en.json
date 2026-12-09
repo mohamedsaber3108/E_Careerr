@@ -1,4 +1,7 @@
 {
+  "maturity": {
+    "beta": "Beta"
+  },
   "help": {
     "eyebrow": "HELP CENTER",
     "title": "How can we help?",

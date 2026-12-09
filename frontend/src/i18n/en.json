@@ -201,6 +201,9 @@
     "search": "Search",
     "filter": "Filter"
   },
+  "maturity": {
+    "beta": "Beta"
+  },
   "common": {
     "loading": "Loading...",
     "error": "An error occurred",

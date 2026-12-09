@@ -201,6 +201,9 @@
     "search": "بحث",
     "filter": "تصفية"
   },
+  "maturity": {
+    "beta": "تجريبي"
+  },
   "common": {
     "loading": "جاري التحميل...",
     "error": "حدث خطأ",

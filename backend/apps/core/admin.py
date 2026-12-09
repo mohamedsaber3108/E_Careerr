@@ -3,7 +3,7 @@ Admin interface for Rule Engine, Feature Flags, and GitHub Integration.
 """
 
 from django.contrib import admin
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from .models import Rule, FeatureFlag, GitHubConnection, PortfolioAnalysis
 from django import forms
 from django.db import transaction
@@ -190,14 +190,58 @@ class FeatureFlagAdmin(UnfoldModelAdmin):
                     'expires_at', 'category']
     list_filter = ['is_enabled', 'employer_only', 'category', 'expires_at']
     search_fields = ['key', 'label', 'description']
-    readonly_fields = ['uuid', 'created_at', 'updated_at']
+    readonly_fields = ['uuid', 'created_at', 'updated_at', 'change_history']
     fieldsets = (
         ('Basic Info', {'fields': ('key', 'label', 'description', 'category')}),
-        ('Status', {'fields': ('is_enabled',)}),
+        ('Status', {'fields': ('is_enabled', 'maturity')}),
         ('Targeting', {'fields': ('enabled_for_users', 'enabled_percentage', 'regions', 'employer_only')}),
         ('Timing', {'fields': ('expires_at',)}),
         ('Metadata', {'fields': ('metadata', 'uuid', 'created_at', 'updated_at')}),
+        (_('Change history'), {'fields': ('change_history',)}),
     )
+
+    HISTORY_ACTIONS = ("flags.flag.change", "flags.global.set", "flags.maturity.set",
+                       "flags.override.set", "flags.override.remove")
+
+    @admin.display(description=_("Recent changes"))
+    def change_history(self, obj):
+        """The last 20 audit rows for this flag (the audit log is insert-only), newest first."""
+        from .models import AuditEvent
+
+        if obj is None or not obj.pk:
+            return "-"
+        from django.db.models import Q
+
+        rows = list(AuditEvent.objects.filter(
+            Q(target=f"flag:{obj.key}") | Q(target__startswith=f"flag:{obj.key} "),
+            action__in=self.HISTORY_ACTIONS,
+        ).order_by("-created_at", "-id")[:20])
+        if not rows:
+            return _("No changes recorded yet.")
+        return format_html_join(
+            "", "<div>{} · {} · {} · {} → {} {}</div>",
+            ((r.created_at.strftime("%Y-%m-%d %H:%M"), r.actor_email or "-", r.action, r.before, r.after, r.reason)
+             for r in rows),
+        )
+
+    def save_model(self, request, obj, form, change):
+        """A flag edit made on this page leaves one audit row listing the fields that changed."""
+        if not change or not form.changed_data:
+            return super().save_model(request, obj, form, change)
+        from .audit import record_strict
+
+        def _json(v):
+            return v if isinstance(v, (bool, int, float, str, list, dict, type(None))) else str(v)
+
+        old = FeatureFlag.objects.get(pk=obj.pk)
+        with transaction.atomic():
+            super().save_model(request, obj, form, change)
+            # form.changed_data also lists JSON fields whose text differs but whose value does not; compare values.
+            fields = [f for f in form.changed_data if _json(getattr(old, f, None)) != _json(getattr(obj, f, None))]
+            if fields:
+                record_strict(request=request, action="flags.flag.change", target=f"flag:{obj.key}",
+                              result="allowed", before={f: _json(getattr(old, f, None)) for f in fields},
+                              after={f: _json(getattr(obj, f, None)) for f in fields})
 
     def get_queryset(self, request):
         from django.db.models import Count
