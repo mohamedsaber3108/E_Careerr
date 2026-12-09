@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 
 const mocks = vi.hoisted(() => ({ fetchBoard: vi.fn(), update: vi.fn() }));
 vi.mock("@/services/jobs", () => ({
@@ -16,7 +17,7 @@ const CARD = { id: 5, stage: "opened", notes: "", reminder_at: null, stage_chang
 
 const wrap = (isAr = false) =>
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <TrackerBoard isAr={isAr} />
+    <MemoryRouter><TrackerBoard isAr={isAr} /></MemoryRouter>
   </QueryClientProvider>);
 
 describe("TrackerBoard", () => {
@@ -63,6 +64,27 @@ describe("TrackerBoard", () => {
   it("renders Arabic strings", async () => {
     wrap(true);
     expect(await screen.findByRole("region", { name: "فتحت رابط التقديم" })).toBeTruthy();
+  });
+
+  it("hides the board on 403 (switch off) with no error alert", async () => {
+    mocks.fetchBoard.mockRejectedValue(Object.assign(new Error("off"), { status: 403 }));
+    wrap();
+    await waitFor(() => expect(mocks.fetchBoard).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId("tracker-board")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("still shows the error for other failures", async () => {
+    mocks.fetchBoard.mockRejectedValue(Object.assign(new Error("x"), { status: 500 }));
+    wrap();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("the job title is a router link, not a page-reloading anchor", async () => {
+    wrap();
+    const a = (await screen.findByText("Backend Engineer")).closest("a")!;
+    expect(a.getAttribute("href")).toBe("/app/jobs/eng-1");
   });
 
   it("shows the empty state", async () => {

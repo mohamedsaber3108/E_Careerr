@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,10 +29,10 @@ function CardItem({ card, stages, d, onPatch, busy }: {
   return (
     <li className="rounded-md border bg-background p-3 space-y-2" data-testid={`tracker-card-${card.id}`}>
       <div>
-        <a className="font-medium hover:underline" href={`/app/jobs/${card.job.slug}`}>{card.job.title}</a>
+        <Link className="font-medium hover:underline" to={`/app/jobs/${card.job.slug}`}>{card.job.title}</Link>
         <p className="text-xs text-muted-foreground">{card.job.company_name}</p>
       </div>
-      {card.stage !== "applied" && (card.stage === "saved" || card.stage === "opened") && (
+      {(card.stage === "saved" || card.stage === "opened") && (
         <Button size="sm" disabled={busy} onClick={() => onPatch(card.id, { stage: "applied" })}>{d.iApplied}</Button>
       )}
       <label className="block text-xs">
@@ -89,6 +90,8 @@ export function TrackerBoard({ isAr }: { isAr: boolean }) {
       qc.invalidateQueries({ queryKey: ["pending-apply-clicks"] });
     },
   });
+  // 403 = the applications_tracker switch is off: the board is not offered, so show nothing (not an error).
+  if (q.isError && (q.error as { status?: number } | null)?.status === 403) return null;
   if (q.isError) return <p role="alert" className="mb-6 text-sm text-destructive">{d.loadError}</p>;
   if (!q.data) return null;
   const { stages, cards } = q.data;

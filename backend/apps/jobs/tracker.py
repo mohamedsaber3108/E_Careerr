@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 
+from django.db import transaction
 from django.utils import timezone
 
 from apps.jobs.models import ApplyClick, TrackerCard
@@ -15,6 +16,7 @@ from apps.jobs.models import ApplyClick, TrackerCard
 logger = logging.getLogger(__name__)
 
 STAGES = TrackerCard.STAGES
+MAX_ATTEMPTS = 3
 _RANK = {s: i for i, s in enumerate(STAGES)}
 
 
@@ -57,23 +59,27 @@ def update_card(user, card_id: int, data: dict) -> TrackerCard | None:
         return None
     fields = []
     stage = data.get("stage")
-    if stage is not None and stage != card.stage:
-        card.stage = stage
-        card.stage_changed_at = timezone.now()
-        fields += ["stage", "stage_changed_at"]
-        if stage == "applied":  # "I applied": the candidate's own confirmation, recorded once
-            from apps.employers.quick_apply_service import quick_apply_service
+    with transaction.atomic():
+        if stage is not None and stage != card.stage:
+            card.stage = stage
+            card.stage_changed_at = timezone.now()
+            fields += ["stage", "stage_changed_at"]
+            # "I applied": the candidate's own confirmation, recorded once. A job posted on the platform is left
+            # out: employers read JobApplication rows as real applicants, and only the on-platform apply makes one.
+            if stage == "applied" and getattr(card.job, "employer_posting", None) is None:
+                from apps.employers.quick_apply_service import quick_apply_service
 
-            quick_apply_service.record_application(user, card.job, method="tracker_self_confirm")
-    if "notes" in data:
-        card.notes = data["notes"]
-        fields.append("notes")
-    if "reminder_at" in data:
-        card.reminder_at = data["reminder_at"]
-        card.reminder_sent_at = None
-        fields += ["reminder_at", "reminder_sent_at"]
-    if fields:
-        card.save(update_fields=fields + ["updated_at"])
+                quick_apply_service.record_application(user, card.job, method="tracker_self_confirm")
+        if "notes" in data:
+            card.notes = data["notes"]
+            fields.append("notes")
+        if "reminder_at" in data:
+            card.reminder_at = data["reminder_at"]
+            card.reminder_sent_at = None
+            card.reminder_attempts = 0
+            fields += ["reminder_at", "reminder_sent_at", "reminder_attempts"]
+        if fields:
+            card.save(update_fields=fields + ["updated_at"])
     return card
 
 
@@ -86,8 +92,16 @@ def send_due_reminders(now=None) -> int:
         return 0
     now = now or timezone.now()
     sent = 0
-    due = TrackerCard.objects.select_related("job", "user").filter(reminder_at__lte=now, reminder_sent_at__isnull=True)
-    for card in due[:500]:
+    due_ids = list(TrackerCard.objects.filter(reminder_at__lte=now, reminder_sent_at__isnull=True)
+                   .order_by("reminder_at").values_list("pk", flat=True)[:500])
+    for card_id in due_ids:
+        # Claim the row first: of two overlapping runs, only the one whose UPDATE matches sends.
+        claimed = TrackerCard.objects.filter(pk=card_id, reminder_sent_at__isnull=True,
+                                             reminder_at__lte=now).update(reminder_sent_at=now)
+        if not claimed:
+            continue
+        card = TrackerCard.objects.select_related("job", "user").get(pk=card_id)
+        n = None
         try:
             n = create_and_deliver_notification(
                 user=card.user,
@@ -102,8 +116,12 @@ def send_due_reminders(now=None) -> int:
             )
         except Exception as exc:  # one bad row must not stop the rest
             logger.warning("tracker reminder %s failed: %s", card.pk, type(exc).__name__)
-            continue
         if n is not None:
-            TrackerCard.objects.filter(pk=card.pk).update(reminder_sent_at=now)
             sent += 1
+            continue
+        # Not delivered: count the attempt. Under MAX_ATTEMPTS the claim is released for the next run; at the limit
+        # the card stays marked, so a card that always fails cannot fill the 500-row window.
+        attempts = card.reminder_attempts + 1
+        TrackerCard.objects.filter(pk=card.pk).update(
+            reminder_attempts=attempts, reminder_sent_at=now if attempts >= MAX_ATTEMPTS else None)
     return sent

@@ -1222,6 +1222,7 @@ class TrackerCard(models.Model):
     notes = models.TextField(blank=True, default="", max_length=2000)
     reminder_at = models.DateTimeField(null=True, blank=True)
     reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    reminder_attempts = models.PositiveSmallIntegerField(default=0)
     stage_changed_at = models.DateTimeField(auto_now_add=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
