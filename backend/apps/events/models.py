@@ -38,7 +38,7 @@ class EventLog(models.Model):
     # One schema for every USAM product (SHC-17). `usam_id` is the user's stable id (accounts User.uuid) and is
     # null for events with no signed-in user. `dedupe_key` makes a retried emit write one row per product.
     # `consent_purpose` is an id from apps/legal/consent_purposes.py (empty on rows written before SHC-17).
-    product = models.CharField(max_length=30, default="career", db_index=True)
+    product = models.CharField(max_length=30, default="career")
     usam_id = models.UUIDField(null=True, blank=True, db_index=True)
     dedupe_key = models.CharField(max_length=150, null=True, blank=True)
     consent_purpose = models.CharField(max_length=30, blank=True, default="")

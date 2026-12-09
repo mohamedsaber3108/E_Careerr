@@ -30,8 +30,9 @@ COVERAGE = [
      "T.INTERVIEW_SESSION_COMPLETED"),
 ]
 
-# Events that record money or a user's rights are written on the server, never from the browser, and carry a
-# dedupe_key so a retry cannot count twice. Rights events (consent change, data export, erasure) have no
+# Events that record money or a user's rights are written on the server, never from the browser.
+# payment_succeeded and payment_verified carry a dedupe_key so a retry cannot count twice; checkout_started
+# does not (a user may start checkout more than once). Rights events (consent change, data export, erasure) have no
 # emitter yet: SHC-17 leaves them out of the 17 and lists them here for the next slice.
 SERVER_ONLY_MONEY = {"checkout_started", "payment_succeeded"}
 RIGHTS_EVENTS_NOT_YET_EMITTED = ("consent_changed", "data_export_requested", "account_erased")

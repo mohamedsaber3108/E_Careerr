@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="eventlog",
             name="product",
-            field=models.CharField(db_index=True, default="career", max_length=30),
+            field=models.CharField(default="career", max_length=30),
         ),
         migrations.AddField(
             model_name="eventlog",
