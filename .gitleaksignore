@@ -50,3 +50,5 @@ bf85fe13ae1525f5dd6577068f1f4b84fb7449fb:backend/apps/core/tests_limits_abuse.py
 584671ba6549d4aff1f969c44315cf132680ab94:backend/apps/core/tests/test_admin_cp_360.py:generic-api-key:197
 # backend/apps/emails/tests_center.py:524 - made-up sign-up password in an invitation test (test DB only), not a secret.
 35bcec22bfcfd6515c2d4c0c49a4ad52418c09c7:backend/apps/emails/tests_center.py:generic-api-key:524
+# backend/apps/intelligence/tests_token_usage.py:26 - made-up provider key for a fake test credential (test DB only, llm.example.test), not a secret.
+47d2cc7124d0ff3f9e5d5cd603db876384d450c9:backend/apps/intelligence/tests_token_usage.py:generic-api-key:26
