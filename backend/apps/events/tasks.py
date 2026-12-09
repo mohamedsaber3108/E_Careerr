@@ -18,11 +18,13 @@ def write_event(
     session_id: str = "",
     ip_address: str | None = None,
     user_agent: str = "",
+    product: str = "career",
+    usam_id: str | None = None,
+    dedupe_key: str | None = None,
+    consent_purpose: str = "",
 ):
     """Write an event to the event log table."""
-    from apps.events.models import EventLog
-
-    EventLog.objects.create(
+    store_event(
         event_type=event_type,
         category=category,
         user_id=user_id,
@@ -32,7 +34,26 @@ def write_event(
         session_id=session_id,
         ip_address=ip_address,
         user_agent=user_agent,
+        product=product or "career",
+        usam_id=usam_id,
+        dedupe_key=dedupe_key or None,
+        consent_purpose=consent_purpose,
     )
+
+
+def store_event(**fields):
+    """Insert one EventLog row. Returns the row, or None when `dedupe_key` was already stored for the product
+    (a retried or repeated emit is dropped, not an error)."""
+    from django.db import IntegrityError, transaction
+    from apps.events.models import EventLog
+
+    try:
+        with transaction.atomic():
+            return EventLog.objects.create(**fields)
+    except IntegrityError:
+        if fields.get("dedupe_key"):
+            return None
+        raise
 
 
 @shared_task

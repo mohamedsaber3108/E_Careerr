@@ -100,7 +100,8 @@ CATEGORIES: tuple[Category, ...] = (
              blank={"created_by": None}),
     # --- analytics and usage logs
     Category("event_log", "events.EventLog", ANONYMISE,
-             blank={"user": None, "ip_address": None, "user_agent": "", "session_id": "", "data": {}}),
+             blank={"user": None, "usam_id": None, "dedupe_key": None, "ip_address": None, "user_agent": "",
+                   "session_id": "", "data": {}}),
     Category("activity_log", "core.ActivityLog", ANONYMISE, blank={"user": None, "metadata": {}}),
     Category("ai_usage", "intelligence.AIUsage", ANONYMISE, blank={"user": None}),
     Category("prompt_usage", "intelligence.PromptUsage", ANONYMISE, blank={"user": None, "error_message": ""}),
