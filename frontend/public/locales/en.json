@@ -237,6 +237,11 @@
     "next": "Next",
     "back": "Back",
     "finish": "See my report",
+    "goalContinue": "Continue to {{page}}",
+    "goalSearch": "job search",
+    "goalCv": "CV builder",
+    "goalInterview": "interview practice",
+    "goalAlerts": "job alerts",
     "reportTitle": "Your first report",
     "loadFailed": "Could not load your report. Try again.",
     "retry": "Try again",
@@ -800,6 +805,10 @@
     "usami": "Usami career guide mascot",
     "rasheed": "Rasheed, AI career coach",
     "rasheed3d": "Rasheed 3D career coach"
+  },
+  "careerGraph": {
+    "loadFailed": "We could not load this. Check your connection and try again.",
+    "retry": "Try again"
   },
   "intel": {
     "title": "Intelligence Dashboard",
