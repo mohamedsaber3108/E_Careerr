@@ -122,7 +122,7 @@ class CareerBrainService:
                 gaps = career_brain.ai_observations['skill_gaps'][:3]
                 context_parts.append(f"المهارات المطلوبة: {', '.join(gaps)}")
         except Exception:
-            pass
+            logger.warning("career_brain_service.build_context: suppressed error", exc_info=True)
         
         # 7. Market trends relevant to their field
         try:
@@ -131,7 +131,7 @@ class CareerBrainService:
                 trends = career_brain.ai_observations['market_trends'][:2]
                 context_parts.append(f"اتجاهات السوق: {', '.join(trends)}")
         except Exception:
-            pass
+            logger.warning("career_brain_service.build_context: suppressed error", exc_info=True)
         
         # Combine all parts
         full_context = '\n'.join(context_parts)

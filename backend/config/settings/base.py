@@ -110,15 +110,21 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
-    # Content-Security-Policy-Report-Only (directive item 18) — additive,
-    # never blocks anything; see apps/core/csp_middleware.py for the full
-    # origin inventory and rollout rationale.
-    "apps.core.csp_middleware.ContentSecurityPolicyReportOnlyMiddleware",
+    # Content-Security-Policy: Report-Only unless CSP_ENFORCE is on (SEC-14); see apps/core/csp_middleware.py.
+    "apps.core.csp_middleware.ContentSecurityPolicyMiddleware",
     # Spec 07: a request that fails (4xx, 5xx, exception) gives back the plan units it took.
     "apps.payments.entitlement_refund.RefundOnFailureMiddleware",
     # Private API answers are never stored by a browser or a shared cache (AUDIT.md 12.10).
     "apps.core.middleware.cache_headers.PrivateApiCacheControlMiddleware",
 ]
+
+# SEC-14: False sends the policy as Content-Security-Policy-Report-Only; True enforces it. Flip only after
+# `manage.py csp_report_summary` shows no unexpected blocked origins.
+CSP_ENFORCE = config("CSP_ENFORCE", default=False, cast=bool)
+# Cookie flags written out so a Django default change cannot loosen them (Secure is set in production.py).
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
 
 # Monthly and yearly plan allowances reset at midnight in this zone (not UTC).
 BILLING_TIME_ZONE = config("BILLING_TIME_ZONE", default="Africa/Cairo")
@@ -136,6 +142,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.core.csp_middleware.csp_nonce",
             ],
         },
     },

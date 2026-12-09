@@ -79,7 +79,7 @@ class ProfileViewSet(viewsets.ModelViewSet):
                 request=request,
             )
         except Exception:
-            pass
+            logger.warning("views.update: suppressed error", exc_info=True)
         return Response(UserProfileSerializer(profile).data)
 
     @action(detail=False, methods=['post'], parser_classes=[MultiPartParser])
@@ -190,7 +190,7 @@ class ProfileViewSet(viewsets.ModelViewSet):
                     request=request,
                 )
             except Exception:
-                pass
+                logger.warning("views.skills: suppressed error", exc_info=True)
             return Response({
                 'status': 'success',
                 'skills': profile.skills
@@ -227,7 +227,7 @@ class ProfileViewSet(viewsets.ModelViewSet):
                     request=request,
                 )
             except Exception:
-                pass
+                logger.warning("views.preferences: suppressed error", exc_info=True)
             return Response(UserProfileSerializer(profile).data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

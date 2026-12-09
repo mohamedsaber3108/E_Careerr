@@ -169,7 +169,7 @@ class CVUploadSerializer(serializers.Serializer):
                 request=None,
             )
         except Exception:
-            pass
+            logger.warning("serializers.save: suppressed error", exc_info=True)
 
         try:
             cv_text = CVParser.extract_text(cv_file)
@@ -199,7 +199,7 @@ class CVUploadSerializer(serializers.Serializer):
                 request=None,
             )
         except Exception:
-            pass
+            logger.warning("serializers.save: suppressed error", exc_info=True)
 
         profile.cv_file = cv_file
         profile.cv_uploaded_at = timezone.now()

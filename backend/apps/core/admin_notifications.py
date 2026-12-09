@@ -134,7 +134,7 @@ def deliver_notification(row: AdminNotification) -> str:
         try:
             _set_delivery(row, "failed")
         except Exception:
-            pass
+            logger.warning("admin_notifications.deliver_notification: suppressed error", exc_info=True)
         return "failed"
 
 

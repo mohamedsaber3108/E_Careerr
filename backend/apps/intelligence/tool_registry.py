@@ -749,7 +749,7 @@ def _fetch_course_catalog() -> str:
                     lines.append(f"- {name}: {desc}")
                 return "\n".join(lines)
     except Exception:
-        pass
+        logger.warning("tool_registry._fetch_course_catalog: suppressed error", exc_info=True)
     return _FALLBACK_COURSE_CATALOG
 
 

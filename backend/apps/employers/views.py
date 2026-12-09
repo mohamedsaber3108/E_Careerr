@@ -559,7 +559,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                 request=None,
             )
         except Exception:
-            pass
+            _log.warning("views.perform_create: suppressed error", exc_info=True)
     
     def perform_update(self, serializer):
         """Only allow updates if job is in draft status"""
@@ -617,7 +617,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                     related_type='job_posting',
                 )
         except Exception:
-            pass
+            _log.warning("views.publish: suppressed error", exc_info=True)
 
         return Response({
             'message': 'Job submitted for review. You will be notified once it is approved.',
@@ -650,7 +650,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
                 request=None,
             )
         except Exception:
-            pass
+            _log.warning("views.close: suppressed error", exc_info=True)
         
         # Update linked Job if exists
         if job_post.mirrored_job:
@@ -797,7 +797,7 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
                     request=None,
                 )
             except Exception:
-                pass
+                _log.warning("views.update: suppressed error", exc_info=True)
         
         return super().update(request, *args, **kwargs)
     
@@ -824,7 +824,7 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
                 request=None,
             )
         except Exception:
-            pass
+            _log.warning("views.shortlist: suppressed error", exc_info=True)
         
         return Response({
             'message': 'Application shortlisted',

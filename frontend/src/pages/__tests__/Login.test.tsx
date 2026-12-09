@@ -9,7 +9,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import Login from "../Login";
 
 const hooks = vi.hoisted(() => ({
@@ -342,6 +342,59 @@ describe("Login Page", () => {
       // No crash and no destructive toast — the unsafe `next` is silently
       // discarded (validated end-to-end by return-url.test.ts).
       expect(hooks.toast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("?goal= hand-off (FE-20)", () => {
+    const renderRouted = (entry: string) =>
+      render(
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/app/interviews" element={<p>INTERVIEWS PAGE</p>} />
+            <Route path="/app/onboarding" element={<LocationProbe />} />
+            <Route path="/app/dashboard" element={<p>DASHBOARD PAGE</p>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    const LocationProbe = () => {
+      const l = useLocation();
+      return <p>ONBOARDING {l.search}</p>;
+    };
+    const fillAndSubmit = (name: RegExp) => {
+      fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: "a@b.co" } });
+      fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "password123" } });
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+
+    beforeEach(() => sessionStorage.clear());
+
+    it("lands an existing user on the page matching an allowlisted goal", async () => {
+      hooks.signIn.mockResolvedValue({ role: "user" });
+      renderRouted("/login?goal=interview");
+      fillAndSubmit(/^Sign in$/i);
+      expect(await screen.findByText("INTERVIEWS PAGE")).toBeInTheDocument();
+    });
+
+    it("ignores an unknown or malicious goal and uses the role home", async () => {
+      hooks.signIn.mockResolvedValue({ role: "user" });
+      renderRouted("/login?goal=https%3A%2F%2Fevil.example");
+      fillAndSubmit(/^Sign in$/i);
+      expect(await screen.findByText("DASHBOARD PAGE")).toBeInTheDocument();
+      expect(sessionStorage.getItem("usam_goal")).toBeNull();
+    });
+
+    it("sends a new individual through onboarding with the goal kept", async () => {
+      hooks.signUp.mockResolvedValue({ role: "user" });
+      renderRouted("/login?goal=interview");
+      fireEvent.click(screen.getByRole("button", { name: /sign up/i }));
+      fireEvent.change(screen.getByLabelText(/First name/i), { target: { value: "A" } });
+      fireEvent.change(screen.getByLabelText(/Last name/i), { target: { value: "B" } });
+      await waitFor(() => expect(legalMocks.listPolicies).toHaveBeenCalled());
+      fireEvent.click(screen.getByLabelText(/I agree to the/i));
+      await waitFor(() => expect(screen.getByRole("button", { name: /^Create account$/i })).toBeEnabled());
+      fillAndSubmit(/^Create account$/i);
+      expect(await screen.findByText("ONBOARDING ?goal=interview")).toBeInTheDocument();
     });
   });
 });

@@ -1,6 +1,6 @@
 /** Employer dashboard: open jobs with applicants by stage, new in 7 days, seats, plan usage, new-company states. */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axe from "axe-core";
@@ -90,6 +90,16 @@ describe("employer dashboard", () => {
     expect(await screen.findByRole("button", { name: "Request verification" })).toBeInTheDocument();
     expect(mocks.getEmployerStats).not.toHaveBeenCalled();
     expect(mocks.getEmployerBilling).not.toHaveBeenCalled();
+  });
+
+  it("SHC-06: a failed stats call shows an error with Retry, not four zeros", async () => {
+    mocks.getEmployerStats.mockRejectedValueOnce(Object.assign(new Error("boom"), { status: 500 }));
+    renderPage();
+    const retry = await screen.findByRole("button", { name: /retry/i });
+    expect(screen.queryByText("Total Applicants")).toBeNull();
+    fireEvent.click(retry);
+    expect(await screen.findByText("Total Applicants")).toBeInTheDocument();
+    expect(mocks.getEmployerStats).toHaveBeenCalledTimes(2);
   });
 
   it("shows unlimited seats honestly", async () => {

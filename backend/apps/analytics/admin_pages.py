@@ -298,3 +298,4 @@ register_page("users", title_en="Win-back", title_ar="استعادة المست�
               url_name="admin:analytics_winback", permission="reports.view")
 
 from . import admin_reports  # noqa: E402,F401  (report builder page, spec 10.6)
+from . import admin_forecasts  # noqa: E402,F401  (forecast page, ADM-23)

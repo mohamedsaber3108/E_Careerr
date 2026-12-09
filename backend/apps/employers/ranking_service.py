@@ -214,7 +214,7 @@ class CandidateRankingService:
             profile['location'] = career_profile.cv_parsed_data.get('location', '')
             profile['salary_expectation'] = career_profile.target_salary_min
         except Exception:
-            pass
+            logger.warning("ranking_service._get_candidate_profile: suppressed error", exc_info=True)
         
         return profile
     

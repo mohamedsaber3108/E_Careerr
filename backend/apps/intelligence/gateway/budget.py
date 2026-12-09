@@ -16,6 +16,9 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from .errors import AIBudgetExceeded
+import logging
+
+logger = logging.getLogger(__name__)
 
 TTL = 30
 THRESHOLDS = (80, 100)
@@ -129,7 +132,7 @@ def forget() -> None:
     try:
         c.delete_many([f"ai:spend:{_month_start():%Y%m}:*"])
     except Exception:
-        pass
+        logger.warning("budget.forget: suppressed error", exc_info=True)
 
 
 def check(feature: str) -> None:

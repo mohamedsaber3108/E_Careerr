@@ -115,7 +115,7 @@ def test_every_required_event_is_emitted_from_its_place_and_no_gap_remains():
         if origin == "client":
             assert event_type in taxonomy.EVENTS, f"{name}: {event_type} not in the taxonomy"
     assert missing == event_coverage.KNOWN_GAPS
-    assert len(event_coverage.COVERAGE) == 12
+    assert len(event_coverage.COVERAGE) == 17
 
 
 def test_order_events_fire_once_each_and_carry_no_payment_data():

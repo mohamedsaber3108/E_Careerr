@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="max-w-full space-y-4">
+  <div class="flex flex-wrap items-center gap-3 text-sm">
+    <span>{% translate "Days ahead" %}:</span>
+    {% for h in horizons %}<a class="underline {% if h == horizon %}font-bold{% endif %}" href="?horizon={{ h }}">{{ h }}</a>{% endfor %}
+    <span class="text-font-subtle-light dark:text-font-subtle-dark">{% translate "Last update" %}: {{ data.generated_at }}</span>
+  </div>
+  <p class="text-sm">
+    {% translate "Method" %}: <code>{{ method }}</code>.
+    {% translate "Each forecast repeats the same weekday of the last week. The range is the 80% prediction interval taken from how far that rule missed in the past. A forecast is an estimate, not a promise." %}
+    {% blocktranslate %}No forecast is made with fewer than {{ min_samples }} days of history.{% endblocktranslate %}
+  </p>
+
+  {% for m in data.metrics %}
+  <section class="border rounded-default border-base-200 dark:border-base-800 bg-white dark:bg-base-900 p-4" data-forecast="{{ m.metric }}">
+    <h2 class="font-semibold">{{ m.label }} <code class="text-xs">{{ m.metric }}</code></h2>
+    <p class="text-xs text-font-subtle-light dark:text-font-subtle-dark">
+      {% translate "Sample size (days of history)" %}: <span data-n>{{ m.n }}</span> ·
+      {% translate "Latest day in the data" %}: {{ m.last_day }}
+    </p>
+
+    {% if not m.forecast.ok %}
+      <p class="mt-2 text-sm" data-refused>
+        {% blocktranslate with n=m.forecast.n minimum=m.forecast.min_samples %}No forecast: only {{ n }} days of history, at least {{ minimum }} are needed.{% endblocktranslate %}
+      </p>
+    {% else %}
+      <h3 class="mt-3 text-sm font-semibold">{% translate "Next days" %}</h3>
+      <table class="w-full text-sm" data-table="forecast">
+        <thead><tr>
+          <th class="p-2 text-start">{% translate "Date" %}</th><th class="p-2 text-start">{% translate "Forecast" %}</th>
+          <th class="p-2 text-start">{% translate "Range low" %}</th><th class="p-2 text-start">{% translate "Range high" %}</th>
+        </tr></thead>
+        <tbody>
+        {% for r in m.forecast.rows %}
+          <tr class="border-t border-base-200"><td class="p-2">{{ r.date }}</td><td class="p-2">{{ r.point }}</td><td class="p-2">{{ r.low }}</td><td class="p-2">{{ r.high }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+
+    {% if m.backtest.ok %}
+      <h3 class="mt-3 text-sm font-semibold">{% translate "Actual against forecast, last days" %}
+        <span class="font-normal text-xs">({% translate "forecast made without these days" %}; {% translate "inside the range" %}: {{ m.backtest.inside_share }})</span></h3>
+      <table class="w-full text-sm" data-table="backtest">
+        <thead><tr>
+          <th class="p-2 text-start">{% translate "Date" %}</th><th class="p-2 text-start">{% translate "Actual" %}</th>
+          <th class="p-2 text-start">{% translate "Forecast" %}</th><th class="p-2 text-start">{% translate "Range low" %}</th>
+          <th class="p-2 text-start">{% translate "Range high" %}</th><th class="p-2 text-start">{% translate "Inside the range" %}</th>
+        </tr></thead>
+        <tbody>
+        {% for r in m.backtest.rows %}
+          <tr class="border-t border-base-200"><td class="p-2">{{ r.date }}</td><td class="p-2">{{ r.actual }}</td><td class="p-2">{{ r.point }}</td><td class="p-2">{{ r.low }}</td><td class="p-2">{{ r.high }}</td><td class="p-2">{% if r.inside %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% elif m.forecast.ok %}
+      <p class="mt-2 text-sm" data-refused-backtest>{% translate "Not enough history to compare against actual values yet." %}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -234,6 +234,11 @@
     "next": "Next",
     "back": "Back",
     "finish": "See my report",
+    "goalContinue": "Continue to {{page}}",
+    "goalSearch": "job search",
+    "goalCv": "CV builder",
+    "goalInterview": "interview practice",
+    "goalAlerts": "job alerts",
     "reportTitle": "Your first report",
     "loadFailed": "Could not load your report. Try again.",
     "retry": "Try again",
@@ -1251,6 +1256,23 @@
     "noJobsBody": "Published jobs get a verified apply link and appear to matching candidates.",
     "postFirst": "Post your first job"
   },
+  "states": {
+    "loading": "Loading",
+    "emptyTitle": "Nothing here yet",
+    "emptyDesc": "There is no data to show.",
+    "errorTitle": "We could not load this",
+    "errorDesc": "Something went wrong. Check your connection and try again.",
+    "retry": "Retry",
+    "staleTitle": "Showing saved data",
+    "staleDesc": "We could not refresh this. Last updated {{time}}.",
+    "lastUpdated": "Last updated {{time}}",
+    "refresh": "Refresh",
+    "noPermissionTitle": "You do not have access",
+    "noPermissionDesc": "Your account is not allowed to view this. Sign in with another account or ask an admin.",
+    "chartView": "Chart",
+    "tableView": "Table",
+    "viewAs": "View as"
+  },
   "emptyState": {
     "rashidSays": "Rasheed says:",
     "rashidDefault": "No results. Want me to help you improve your search?",
@@ -1310,6 +1332,10 @@
     "usami": "Usami career guide mascot",
     "rasheed": "Rasheed, AI career coach",
     "rasheed3d": "Rasheed 3D career coach"
+  },
+  "careerGraph": {
+    "loadFailed": "We could not load this. Check your connection and try again.",
+    "retry": "Try again"
   },
   "intel": {
     "title": "Intelligence Dashboard",

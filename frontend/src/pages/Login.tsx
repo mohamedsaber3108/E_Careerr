@@ -9,12 +9,13 @@ import { Logo } from "@/components/Logo";
 import { RasheedAvatar } from "@/components/rashid/RasheedAvatar";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MOTION } from "@/lib/motion-tokens";
 import { useToast } from "@/hooks/use-toast";
 import { postAuthDestination } from "@/lib/role-routing";
 import { navigateOrAdmin } from "@/lib/admin-url";
 import { readNextParam } from "@/lib/return-url";
+import { readGoalParam, readStoredGoal, storeGoal, clearGoal, goalPath } from "@/lib/goal-handoff";
 import { acceptPolicy, setConsent, listPolicies } from "@/services/legal";
 import { MfaRequiredError } from "@/services/auth";
 import { mfaErrorMessage } from "@/services/mfa";
@@ -49,6 +50,22 @@ export default function Login() {
   //    re-validated inside postAuthDestination/sanitizeReturnTo before ever
   //    being used as a navigation target.
   const from = ((location.state as any)?.from as string | undefined) ?? readNextParam(location.search) ?? undefined;
+
+  // Portal hand-off: /login?goal=search. Only allowlisted values count; the
+  // goal is kept in sessionStorage so it survives sign-up and onboarding.
+  const goal = readGoalParam(location.search) ?? readStoredGoal();
+  useEffect(() => {
+    const fromUrl = readGoalParam(location.search);
+    if (fromUrl) storeGoal(fromUrl);
+  }, [location.search]);
+  // A gated deep link (`from`) wins; employers/admins keep their own home.
+  const destinationFor = (role: string | undefined | null): string => {
+    if (!from && goal && role !== "employer" && role !== "admin") {
+      clearGoal();
+      return goalPath(goal);
+    }
+    return postAuthDestination(role as any, from);
+  };
 
   // An invitation link (/login?invite=<token>&email=<address>) opens the sign-up form with the address filled in.
   const query = new URLSearchParams(location.search);
@@ -96,11 +113,15 @@ export default function Login() {
     return () => { active = false; };
   }, []);
 
+  // Set while a sign-up is in flight so the auto-redirect below does not skip onboarding.
+  const registering = useRef(false);
+
   // Already-authenticated visitors (e.g. hitting /login directly) go to the
   // destination that matches their role, not a one-size-fits-all dashboard.
   useEffect(() => {
-    if (isAuthenticated) navigateOrAdmin(navigate, postAuthDestination(user?.role, from));
-  }, [isAuthenticated, navigate, from, user?.role]);
+    if (isAuthenticated && !registering.current) navigateOrAdmin(navigate, destinationFor(user?.role));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, navigate, from, user?.role, goal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,6 +149,7 @@ export default function Login() {
       return;
     }
     setLoading(true);
+    registering.current = mode === "register";
     try {
       const authedUser =
         mode === "login"
@@ -154,10 +176,17 @@ export default function Login() {
         navigate("/app/employer/register", { replace: true });
         return;
       }
+      // A new individual who arrived with a goal goes through onboarding first;
+      // the wizard then offers the matching page (goal stays in sessionStorage).
+      if (mode === "register" && goal && !from) {
+        navigate(`/app/onboarding?goal=${goal}`, { replace: true });
+        return;
+      }
       // Otherwise route by the freshly-returned role so employers/admins land
       // on their own home instead of the individual dashboard.
-      navigateOrAdmin(navigate, postAuthDestination(authedUser?.role, from));
+      navigateOrAdmin(navigate, destinationFor(authedUser?.role));
     } catch (err: any) {
+      registering.current = false;
       if (err instanceof MfaRequiredError) {
         setMfaToken(err.mfaToken);
         setMfaCode("");
@@ -179,7 +208,7 @@ export default function Login() {
     setLoading(true);
     try {
       const authedUser = await completeMfaSignIn(mfaToken, mfaCode.trim());
-      navigateOrAdmin(navigate, postAuthDestination(authedUser?.role, from));
+      navigateOrAdmin(navigate, destinationFor(authedUser?.role));
     } catch (err: any) {
       toast({
         title: isAr ? "الرمز غير صحيح" : "Code not accepted",
