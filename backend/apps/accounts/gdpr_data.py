@@ -364,8 +364,11 @@ def _erase_event_targets(user) -> int:
     # profile events (profiles/views.py) point at the user's career profile uuid with target_type "user"
     ids.update(str(u) for u in CareerProfile.objects.filter(user=user).values_list("uuid", flat=True))
     # exact values (writers use "user" and the Django admin "User"), so the (target_type, target_id) index is used
-    return (EventLog.objects.filter(target_type__in=("user", "User"), target_id__in=ids)
-            .update(target_id="", data={}))
+    rows = EventLog.objects.filter(target_type__in=("user", "User"), target_id__in=ids)
+    # no recorded actor: the request context (address, browser, session) is most likely the erased person's own
+    n = rows.filter(user__isnull=True).update(target_id="", data={}, ip_address=None, user_agent="", session_id="")
+    # written by another signed-in account: that account keeps its own context
+    return n + rows.update(target_id="", data={})
 
 
 def _erase_email_center(email: str) -> dict[str, int]:
