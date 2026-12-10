@@ -64,8 +64,8 @@ const JOB = {
   fit_skills: { matched: [], near: [], missing: [] }, ai_summary: null,
 };
 
-/** Every generic API call except the cookie-consent lookup (public, made by the analytics helper). */
-const authOnlyCalls = () => mocks.apiRequest.mock.calls.map((c) => String(c[0])).filter((p) => !p.startsWith("/legal/"));
+/** Every generic API call except the cookie-consent lookup and the public source list for the Jobs source filter. */
+const authOnlyCalls = () => mocks.apiRequest.mock.calls.map((c) => String(c[0])).filter((p) => !p.startsWith("/legal/") && p !== "/jobs/sources/");
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
