@@ -48,6 +48,38 @@ function open(onComplete = vi.fn()) {
   return onComplete;
 }
 
+describe("OnboardingFlow FE-02 completing without a field", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+    theme.lang = "en";
+    theme.dir = "ltr";
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("calls onComplete with an empty track and no error", async () => {
+    const onComplete = open();
+    // Review consumers (App.tsx stores the object as-is; Index.tsx skips the q param when
+    // track is empty) rely on track being "" rather than undefined.
+    const advance = async () => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+    };
+    fireEvent.click(screen.getByRole("button", { name: /^Next/ }));
+    await advance();
+    fireEvent.click(screen.getByRole("button", { name: "Remote" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next/ }));
+    await advance();
+    fireEvent.click(screen.getByRole("button", { name: "Egypt" }));
+    fireEvent.click(screen.getByRole("button", { name: /Show results/ }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith({ track: "", mode: "remote", location: "egypt" });
+  });
+});
+
 describe("OnboardingFlow FE-02 responsive behaviour", () => {
   beforeEach(() => {
     localStorage.clear();
