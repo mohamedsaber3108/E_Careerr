@@ -203,7 +203,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     };
   }, [isOpen]);
 
-  const canNext = step === 0 ? !!track : step === 1 ? !!mode : !!location;
+  // The field (track) is optional: the first step can be passed without a choice.
+  const canNext = step === 0 ? true : step === 1 ? !!mode : !!location;
 
   const guidePhase = step === 0 ? "wave" : step === 1 ? "think" : step === 2 && !location ? "point" : "celebrate";
 
@@ -261,7 +262,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="onboarding-title"
@@ -283,7 +284,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           {/* Modal */}
           <motion.div
             ref={modalRef}
-            className="relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card rounded-2xl shadow-xl border"
+            className="relative w-full max-w-md max-h-full overflow-y-auto overscroll-contain bg-card rounded-2xl shadow-xl border"
             initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 10 }}
@@ -291,7 +292,8 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             dir={dir}
           >
             {/* Header bar */}
-            <div className="flex items-center justify-between px-5 pt-4 pb-0">
+            {/* Pinned: the Skip button stays reachable while the content scrolls. */}
+            <div data-testid="onboarding-header" className="sticky top-0 z-10 flex items-center justify-between bg-card px-5 pt-4 pb-1">
               {/* Progress dots */}
               <div className="flex gap-1.5">
                 {[0, 1, 2].map((s) => (
