@@ -56,6 +56,18 @@ class MarketRateSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['data_last_updated']
 
+    def to_representation(self, instance):
+        from .sampling import has_enough_data, min_sample_size
+
+        data = super().to_representation(instance)
+        enough = has_enough_data(instance)
+        data['insufficient_data'] = not enough
+        data['min_sample_size'] = min_sample_size()
+        if not enough:
+            for key in ('percentile_25', 'percentile_50', 'percentile_75', 'percentile_90'):
+                data[key] = None
+        return data
+
 
 class SalaryBenchmarkSerializer(serializers.ModelSerializer):
     """Serializer for SalaryBenchmark model."""
