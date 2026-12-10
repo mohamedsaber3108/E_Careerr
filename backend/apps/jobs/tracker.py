@@ -47,6 +47,13 @@ def sync_cards(user) -> None:
             TrackerCard.objects.filter(pk=card.pk).update(stage=stage, stage_changed_at=timezone.now())
 
 
+def mark_applied(user, job) -> None:
+    """The candidate says they applied: put their card in 'applied' (creating it) unless it is already further on."""
+    card, _ = TrackerCard.objects.get_or_create(user=user, job=job, defaults={"stage": "applied"})
+    if card.stage in ("saved", "opened"):
+        TrackerCard.objects.filter(pk=card.pk).update(stage="applied", stage_changed_at=timezone.now())
+
+
 def board(user) -> list[TrackerCard]:
     sync_cards(user)
     return list(TrackerCard.objects.filter(user=user).select_related("job", "job__company"))
@@ -66,7 +73,7 @@ def update_card(user, card_id: int, data: dict) -> TrackerCard | None:
             fields += ["stage", "stage_changed_at"]
             # "I applied": the candidate's own confirmation, recorded once. A job posted on the platform is left
             # out: employers read JobApplication rows as real applicants, and only the on-platform apply makes one.
-            if stage == "applied" and getattr(card.job, "employer_posting", None) is None:
+            if stage == "applied":
                 from apps.employers.quick_apply_service import quick_apply_service
 
                 quick_apply_service.record_application(user, card.job, method="tracker_self_confirm")

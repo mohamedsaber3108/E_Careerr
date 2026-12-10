@@ -55,6 +55,11 @@ ATS_PROVIDERS = {
 }
 
 
+def is_platform_posted(job) -> bool:
+    """True when an employer posted this job on the platform (it has an employer_posting)."""
+    return getattr(job, 'employer_posting', None) is not None
+
+
 class QuickApplyService:
     """Prepare application data from a CareerProfile for manual submission."""
 
@@ -130,6 +135,12 @@ class QuickApplyService:
         record without creating a duplicate.
         """
         from apps.employers.models import JobApplication
+
+        if is_platform_posted(job):
+            # Employers read JobApplication rows as real applicants. For a job posted on the platform only the
+            # on-platform apply form makes one, so this path records nothing (the caller moves the tracker card).
+            return {'application_id': None, 'created': False, 'applied_at': None, 'status': None,
+                    'platform_posted': True}
 
         application, created = JobApplication.objects.get_or_create(
             user=user,

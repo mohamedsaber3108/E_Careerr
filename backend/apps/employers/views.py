@@ -1519,6 +1519,10 @@ def quick_apply_record(request, job_id):
             job,
             method=request.data.get('method', 'quick_apply'),
         )
+        if result.get('platform_posted'):
+            from apps.jobs.tracker import mark_applied
+
+            mark_applied(request.user, job)
         message = (
             'Application recorded.'
             if result['created']
