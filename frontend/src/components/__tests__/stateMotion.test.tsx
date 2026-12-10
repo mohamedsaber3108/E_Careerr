@@ -57,6 +57,10 @@ describe("state animations", () => {
     expect(off).toMatch(/stroke-dashoffset: 0/);
   });
 
+  it("starts the draw past the dash so the round cap shows no dot", () => {
+    expect(block("no-preference")).toMatch(/stroke-dasharray: 100 101;\s*stroke-dashoffset: 101;/);
+  });
+
   it("uses the kit motion tokens and is loaded by the app", () => {
     expect(css).toContain("var(--usam-motion-duration-page-fade");
     expect(css).toContain("var(--usam-motion-duration-chart-draw");

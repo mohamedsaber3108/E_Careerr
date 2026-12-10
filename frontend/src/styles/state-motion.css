@@ -29,8 +29,9 @@
   }
   .state-success .state-success-ring,
   .state-success .state-success-tick {
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
+    /* gap of 101 and offset 101 so the round cap leaves no dot before the draw starts */
+    stroke-dasharray: 100 101;
+    stroke-dashoffset: 101;
   }
   .state-success .state-success-ring {
     animation: state-draw var(--usam-motion-duration-chart-draw, 600ms) var(--usam-motion-easing-standard, ease-out) forwards;
