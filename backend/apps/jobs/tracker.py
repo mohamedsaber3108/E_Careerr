@@ -73,6 +73,8 @@ def update_card(user, card_id: int, data: dict) -> TrackerCard | None:
             fields += ["stage", "stage_changed_at"]
             # "I applied": the candidate's own confirmation, recorded once. A job posted on the platform is left
             # out: employers read JobApplication rows as real applicants, and only the on-platform apply makes one.
+            # A job posted on the platform is left out inside record_application: employers read JobApplication
+            # rows as real applicants, and only the on-platform apply makes one. The card still moves here.
             if stage == "applied":
                 from apps.employers.quick_apply_service import quick_apply_service
 

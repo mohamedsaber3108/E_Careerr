@@ -81,6 +81,24 @@ def test_quick_apply_record_on_platform_job_makes_no_applicant_but_moves_card():
     assert r.status_code == 200, r.content
     assert not JobApplication.objects.filter(job=job).exists() and _employer_count(emp) == 0
     assert TrackerCard.objects.get(user=user, job=job).stage == "applied"
+    body = r.json()
+    assert body["message"] == "Marked as applied on your board."
+    assert body["data"]["application_id"] is None and body["data"]["created"] is False
+    from django.utils import translation
+
+    with translation.override("ar"):  # the API has no language middleware; the catalogue entry must exist
+        ar = _user_client(user).post(f"/api/v1/employer/quick-apply/{job.uuid}/record/", {}, format="json")
+    assert ar.json()["message"] == "تم تسجيل التقديم في لوحتك."
+
+
+def test_tracker_i_applied_on_platform_job_moves_card_makes_no_applicant():
+    user, job, _click, _ = _setup("pf7@example.com")
+    emp = _make_platform(job)
+    card = TrackerCard.objects.create(user=user, job=job, stage="opened")
+    r = _user_client(user).patch(f"/api/v1/jobs/tracker/{card.pk}/", {"stage": "applied"}, format="json")
+    assert r.status_code == 200, r.content
+    assert r.json()["data"]["stage"] == "applied"
+    assert not JobApplication.objects.filter(job=job).exists() and _employer_count(emp) == 0
 
 
 def test_external_job_behaviour_unchanged():
