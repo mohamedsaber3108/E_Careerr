@@ -31,7 +31,7 @@ def test_benchmark_below_floor_says_insufficient_and_saves_nothing(auth_client, 
     assert r.status_code == 200, r.content
     d = r.json()["data"]
     assert d["insufficient_data"] is True
-    assert d["sample_size"] == 2 and d["min_sample_size"] == 5
+    assert d["sample_size"] == 2 and d["min_sample_size"] == 3
     assert d["currency"] == "EGP" and d["data_last_updated"]
     for key in ("market_median", "market_25th", "market_75th", "is_underpaid", "percentile_rank"):
         assert key not in d
@@ -40,11 +40,11 @@ def test_benchmark_below_floor_says_insufficient_and_saves_nothing(auth_client, 
 
 @pytest.mark.django_db
 def test_benchmark_at_floor_gives_range_with_facts(auth_client, user):
-    _rate(n=5)
+    _rate(n=3)
     d = _bench(auth_client).json()["data"]
     assert d["insufficient_data"] is False
     assert d["market_25th"] == "20000.00" and d["market_75th"] == "40000.00"
-    assert d["sample_size"] == 5 and d["currency"] == "EGP" and d["data_last_updated"]
+    assert d["sample_size"] == 3 and d["currency"] == "EGP" and d["data_last_updated"]
     assert SalaryBenchmark.objects.filter(user=user).count() == 1
 
 
@@ -57,11 +57,22 @@ def test_benchmark_picks_best_sampled_row(auth_client):
 
 
 @pytest.mark.django_db
+def test_benchmark_prefers_exact_title_over_bigger_partial_match(auth_client):
+    _rate(role="Engineer", n=4)
+    _rate(role="Data Engineer", n=90)
+    d = _bench(auth_client, role="Engineer").json()["data"]
+    assert d["sample_size"] == 4
+
+
+@pytest.mark.django_db
 @override_settings(SALARY_MIN_SAMPLE_SIZE=20)
-def test_floor_follows_setting(auth_client):
+def test_floor_follows_setting_for_salary_page_and_job_page(auth_client):
     _rate(n=10)
     d = _bench(auth_client).json()["data"]
     assert d["insufficient_data"] is True and d["min_sample_size"] == 20
+    from apps.jobs import job_page_facts
+
+    assert job_page_facts._min_estimate_sample() == 20
 
 
 @pytest.mark.django_db
@@ -70,7 +81,7 @@ def test_market_rates_hide_percentiles_below_floor_and_list_egypt_first(auth_cli
     _rate(role="Data Analyst", location="القاهرة", n=8)
     _rate(role="Data Analyst", location="Giza, Egypt", n=1)
     rows = auth_client.get(RATES, {"role": "Data"}).json()["data"]
-    assert [r["location"] for r in rows][-1] == "Dubai, UAE"
+    assert [r["location"] for r in rows] == ["القاهرة", "Giza, Egypt", "Dubai, UAE"]
     by_loc = {r["location"]: r for r in rows}
     thin = by_loc["Giza, Egypt"]
     assert thin["insufficient_data"] is True and thin["percentile_50"] is None and thin["sample_size"] == 1

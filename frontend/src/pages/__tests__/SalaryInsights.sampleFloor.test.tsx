@@ -71,6 +71,22 @@ describe("SalaryInsights sample floor", () => {
     expect(await screen.findByTestId("salary-insufficient")).toHaveTextContent("لا توجد بيانات كافية");
   });
 
+  it("isolates each amount with its currency code for RTL", async () => {
+    m.lang = "ar";
+    m.apiRequest.mockImplementation((path: string) =>
+      path.startsWith("/salary/benchmark/")
+        ? Promise.resolve({ ...base, sample_size: 12, insufficient_data: false, market_25th: "20000.00", market_median: "30000.00", market_75th: "40000.00", percentile_rank: 40, is_underpaid: "maybe" })
+        : Promise.resolve([]),
+    );
+    renderPage();
+    runBenchmark("مطور", "القاهرة");
+    const range = await screen.findByTestId("salary-range");
+    expect(range).toHaveTextContent("النطاق الشائع");
+    const amounts = range.querySelectorAll("bdi[dir='ltr']");
+    expect(amounts).toHaveLength(2);
+    amounts.forEach((a) => expect(a.textContent).toContain("EGP"));
+  });
+
   it("hides percentiles of a thin market-rate row", async () => {
     m.apiRequest.mockImplementation((path: string) =>
       path.startsWith("/salary/market-rates/")

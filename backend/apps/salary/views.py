@@ -15,6 +15,8 @@ from rest_framework.views import APIView
 from apps.payments.entitlements import RequiresMinLevel
 
 from .models import SalaryData, MarketRate, SalaryBenchmark, SalaryInsight, SalaryAlert
+from django.db.models import Case, IntegerField, Value, When
+
 from .sampling import egypt_first, has_enough_data, min_sample_size
 from .serializers import (
     SalaryDataSerializer,
@@ -57,7 +59,10 @@ def get_salary_benchmark(request):
             role__icontains=role,
             location__icontains=location,
             experience_level=experience_level
-        ).order_by('-sample_size', '-data_last_updated').first()
+        ).annotate(
+            # An exact title beats a longer one that only contains it ("Engineer" vs "Data Engineer").
+            _exact_role=Case(When(role__iexact=role, then=Value(0)), default=Value(1), output_field=IntegerField()),
+        ).order_by('_exact_role', '-sample_size', '-data_last_updated').first()
         
         if not market_rate:
             return Response({

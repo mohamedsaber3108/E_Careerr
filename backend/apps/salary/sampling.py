@@ -8,7 +8,8 @@ one-posting number as the market.
 from django.conf import settings
 from django.db.models import Case, IntegerField, Q, Value, When
 
-DEFAULT_MIN_SAMPLE_SIZE = 5
+# Same floor as the job page salary estimate (apps/jobs/job_page_facts.py), so one number rules both.
+DEFAULT_MIN_SAMPLE_SIZE = 3
 
 # Egypt first (owner direction: Egypt data first). Matched on the free-text location.
 EGYPT_TERMS = ("egypt", "مصر", "cairo", "القاهرة", "alexandria", "الإسكندرية", "giza", "الجيزة")

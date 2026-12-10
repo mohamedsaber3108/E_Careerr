@@ -47,9 +47,14 @@ interface BenchmarkResult {
 }
 
 // FT-14: show the real currency (EGP first), never a fixed "$".
-function money(value: string | null | undefined, currency: string | undefined, isAr: boolean) {
+function moneyText(value: string | null | undefined, currency: string | undefined, isAr: boolean) {
   if (value == null) return '—';
   return `${formatNumber(Number(value), isAr)} ${currency || ''}`.trim();
+}
+
+// Amount plus a Latin currency code inside Arabic text: isolate it so RTL does not reorder it.
+function money(value: string | null | undefined, currency: string | undefined, isAr: boolean) {
+  return <bdi dir="ltr" data-testid="salary-amount">{moneyText(value, currency, isAr)}</bdi>;
 }
 
 function shortDate(iso: string | null | undefined, isAr: boolean) {
@@ -75,8 +80,8 @@ function NotEnoughData({ sample, min, isAr }: { sample?: number; min?: number; i
       <p className="font-medium text-foreground">{isAr ? 'لا توجد بيانات كافية' : 'Not enough data yet'}</p>
       <p className="text-sm mt-1">
         {isAr
-          ? `لدينا ${sample ?? 0} وظيفة فقط، ونحتاج ${min ?? 5} على الأقل. جرّب مدينة أوسع أو مسمى أعم.`
-          : `We have ${sample ?? 0} postings and need at least ${min ?? 5}. Try a wider city or a more general title.`}
+          ? `لدينا ${sample ?? 0} وظيفة فقط، ونحتاج ${min ?? 3} على الأقل. جرّب مدينة أوسع أو مسمى أعم.`
+          : `We have ${sample ?? 0} postings and need at least ${min ?? 3}. Try a wider city or a more general title.`}
       </p>
     </div>
   );
@@ -228,9 +233,10 @@ function BenchmarkCard({ isAr }: { isAr: boolean }) {
             </div>
           </motion.div>
           <p className="text-sm text-muted-foreground mt-3 text-center" data-testid="salary-range">
-            {isAr
-              ? `النطاق الشائع: ${money(result.market_25th, result.currency, isAr)} إلى ${money(result.market_75th, result.currency, isAr)}`
-              : `Typical range: ${money(result.market_25th, result.currency, isAr)} to ${money(result.market_75th, result.currency, isAr)}`}
+            {isAr ? 'النطاق الشائع: ' : 'Typical range: '}
+            {money(result.market_25th, result.currency, isAr)}
+            {isAr ? ' إلى ' : ' to '}
+            {money(result.market_75th, result.currency, isAr)}
           </p>
           <div className="text-center"><DataFacts sample={result.sample_size} date={result.data_last_updated} isAr={isAr} /></div>
           </>
@@ -282,7 +288,6 @@ function MarketRatesSection({ isAr }: { isAr: boolean }) {
                     <h4 className="font-medium">{rate.role}</h4>
                     <p className="text-sm text-muted-foreground">{rate.location} &middot; {rate.experience_level}</p>
                   </div>
-                  <span className="text-xs text-muted-foreground">{rate.sample_size} {isAr ? 'عينة' : 'samples'}</span>
                 </div>
                 {rate.insufficient_data ? (
                   <NotEnoughData sample={rate.sample_size} min={rate.min_sample_size} isAr={isAr} />
