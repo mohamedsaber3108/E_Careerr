@@ -1,0 +1,50 @@
+/* FE-09: three small state animations, CSS only (no lottie-web).
+   1. empty   - the empty-state icon rises in once (.state-empty-icon)
+   2. success - a check mark draws itself once (.state-success, SuccessCheck)
+   3. loading - skeleton pulse (Tailwind animate-pulse on Skeleton, off under reduced motion)
+   Durations come from the kit motion tokens, which already drop to 0.01ms under reduced motion.
+   Every animation plays once and ends still. All are switched off under prefers-reduced-motion. */
+
+@keyframes state-rise {
+  from { opacity: 0; transform: translateY(var(--usam-motion-distance-rise, 8px)); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes state-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes state-pop {
+  from { opacity: 0; transform: scale(var(--usam-motion-dialog-scale-from, 0.96)); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .state-empty-icon {
+    animation: state-rise var(--usam-motion-duration-page-fade, 250ms) var(--usam-motion-easing-standard, ease-out) both;
+  }
+
+  .state-success {
+    animation: state-pop var(--usam-motion-duration-dialog, 200ms) var(--usam-motion-easing-standard, ease-out) both;
+  }
+  .state-success .state-success-ring,
+  .state-success .state-success-tick {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+  }
+  .state-success .state-success-ring {
+    animation: state-draw var(--usam-motion-duration-chart-draw, 600ms) var(--usam-motion-easing-standard, ease-out) forwards;
+  }
+  .state-success .state-success-tick {
+    animation: state-draw calc(var(--usam-motion-duration-chart-draw, 600ms) / 2) var(--usam-motion-easing-standard, ease-out)
+      calc(var(--usam-motion-duration-chart-draw, 600ms) / 2) forwards;
+  }
+}
+
+/* Reduced motion: shown at once, fully drawn, still. */
+@media (prefers-reduced-motion: reduce) {
+  .state-empty-icon,
+  .state-success { animation: none; opacity: 1; transform: none; }
+  .state-success .state-success-ring,
+  .state-success .state-success-tick { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+}
