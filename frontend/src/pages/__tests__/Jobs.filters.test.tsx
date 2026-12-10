@@ -91,7 +91,7 @@ describe("Jobs list filters", () => {
     renderAt("/app/jobs?city=dubai&menaRemote=1&source=acme-ats");
     await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
     expect(lastParams()).toMatchObject({ city: "dubai", mena_remote: true, source: "acme-ats", direct_only: true });
-    expect(screen.getAllByRole("checkbox", { name: /Remote, open to MENA/ })[0]).toBeChecked();
+    expect(screen.getAllByRole("checkbox", { name: /Remote, open to the Middle East and North Africa/ })[0]).toBeChecked();
     expect(screen.getAllByText("Dubai").length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getAllByText("Acme ATS").length).toBeGreaterThan(0));
   });
@@ -101,13 +101,32 @@ describe("Jobs list filters", () => {
     renderAt("/app/jobs?city=atlantis&menaRemote=1");
     await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
     expect(lastParams().city).toBeUndefined();
-    expect(screen.getAllByText("عن بعد ومتاحة للمنطقة").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("عن بعد ومتاحة لمنطقة الشرق الأوسط وشمال أفريقيا").length).toBeGreaterThan(0);
+  });
+
+  it("shows no chip for a source slug the API does not list", async () => {
+    mocks.fetchSources.mockResolvedValue([{ slug: "acme-ats", name: "Acme ATS" }]);
+    renderAt("/app/jobs?source=ghost");
+    await waitFor(() => expect(mocks.fetchSources).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getAllByText("Source").length).toBeGreaterThan(0));
+    expect(screen.queryByText("ghost")).toBeNull();
+  });
+
+  it("hides the source menu and ignores the source param in Arabic", async () => {
+    mocks.lang = "ar";
+    mocks.fetchSources.mockResolvedValue([{ slug: "acme-ats", name: "Acme ATS" }]);
+    renderAt("/app/jobs?source=acme-ats");
+    await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.fetchSources).toHaveBeenCalled());
+    expect(lastParams().source).toBeUndefined();
+    expect(screen.queryByText("المصدر")).toBeNull();
+    expect(screen.queryByText("Acme ATS")).toBeNull();
   });
 
   it("removing the MENA remote chip clears it from the URL", async () => {
     renderAt("/app/jobs?menaRemote=1");
     await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
-    fireEvent.click(screen.getAllByRole("checkbox", { name: /Remote, open to MENA/ })[0]);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /Remote, open to the Middle East and North Africa/ })[0]);
     await waitFor(() => expect(screen.getByTestId("url").textContent).not.toContain("menaRemote"));
     await waitFor(() => expect(lastParams().mena_remote).toBeUndefined());
   });

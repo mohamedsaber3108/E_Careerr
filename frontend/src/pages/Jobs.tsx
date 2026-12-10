@@ -202,8 +202,11 @@ export default function Jobs() {
   const cityParam = searchParams.get("city") || "";
   const city = (CITY_KEYS as readonly string[]).includes(cityParam) ? cityParam : "";
   const menaRemote = searchParams.get("menaRemote") === "1";
-  const source = searchParams.get("source") || "";
+  // Source names are not translated (the Source model has no Arabic name), so Arabic hides the menu and ignores the param.
+  const source = isAr ? "" : searchParams.get("source") || "";
   const [sources, setSources] = useState<SourceOption[]>([]);
+  // A source slug the API does not list gets no chip (the server ignores it too).
+  const sourceName = source ? sources.find((s) => s.slug === source)?.name : undefined;
   // Direct apply only is ON unless the URL says direct=0.
   const directOnly = searchParams.get("direct") !== "0";
   const page = parseInt(searchParams.get("page") || "1", 10);
@@ -309,12 +312,12 @@ export default function Jobs() {
     country && { key: "country", label: filterLabel("country", country, isAr) },
     city && { key: "city", label: filterLabel("city", city, isAr) },
     menaRemote && { key: "menaRemote", label: filterLabel("menaRemote", "1", isAr) },
-    source && { key: "source", label: sources.find((s) => s.slug === source)?.name ?? source },
+    sourceName && { key: "source", label: sourceName },
     postedWithin && { key: "posted", label: filterLabel("postedWithin", postedWithin, isAr) },
   ].filter(Boolean) as { key: string; label: string }[];
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
-  const hasFilters = !!(q || locationType || industry || experienceLevel || employmentType || country || city || menaRemote || source || postedWithin);
+  const hasFilters = !!(q || locationType || industry || experienceLevel || employmentType || country || city || menaRemote || sourceName || postedWithin);
 
   return (
     <Layout>
@@ -357,7 +360,7 @@ export default function Jobs() {
             <Suspense fallback={null}>
             <FilterSheet open={filtersOpen} onOpenChange={setFiltersOpen} title={t.filters}>
               <div className="mt-4">
-                <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} country={country} postedWithin={postedWithin} directOnly={directOnly} city={city} menaRemote={menaRemote} source={source} sources={sources} setParam={setParam} />
+                <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} country={country} postedWithin={postedWithin} directOnly={directOnly} city={city} menaRemote={menaRemote} source={source} sources={isAr ? [] : sources} setParam={setParam} />
                 {hasFilters && (
                   <Button variant="outline" onClick={clearFilters} className="w-full mt-4">
                     <X className="h-3 w-3 me-1" /> {t.clearAll}
@@ -383,7 +386,7 @@ export default function Jobs() {
         <div className="flex gap-6">
           <aside className="hidden md:block w-64 shrink-0">
             <div className="paper-card p-5 sticky top-20">
-              <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} country={country} postedWithin={postedWithin} directOnly={directOnly} city={city} menaRemote={menaRemote} source={source} sources={sources} setParam={setParam} />
+              <FilterControls locationType={locationType} industry={industry} experienceLevel={experienceLevel} country={country} postedWithin={postedWithin} directOnly={directOnly} city={city} menaRemote={menaRemote} source={source} sources={isAr ? [] : sources} setParam={setParam} />
               {hasFilters && (
                 <button onClick={clearFilters} className="mt-4 text-caption text-primary hover:underline flex items-center gap-1">
                   <X className="h-3 w-3" /> {t.clearAll}

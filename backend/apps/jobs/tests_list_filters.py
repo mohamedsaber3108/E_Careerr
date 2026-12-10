@@ -99,6 +99,20 @@ def test_mena_remote_needs_remote_and_a_mena_place():
     assert len(_slugs("?mena_remote=banana")) == 5  # not a boolean: no filter
 
 
+def test_location_terms_match_whole_words_only():
+    _job("lf-romania", location="Remote - Romania", location_type="remote")
+    _job("lf-woman", location="Remote - Women in Tech", location_type="remote")
+    _job("lf-philomena", location="Remote - Philomena Labs", location_type="remote")
+    _job("lf-oman", location="Remote - Oman", location_type="remote")
+    _job("lf-oman-ar", location="عن بعد - سلطنة عمان", location_type="remote")
+    _job("lf-amman-ar", location="عمان، الأردن", location_type="remote")
+    _job("lf-amman", location="Amman", location_type="onsite")
+    assert _slugs("?mena_remote=true") == ["lf-amman-ar", "lf-oman", "lf-oman-ar"]
+    assert _slugs("?country=OM") == ["lf-oman", "lf-oman-ar"]
+    assert _slugs("?country=JO") == ["lf-amman", "lf-amman-ar"]
+    assert _slugs("?city=amman") == ["lf-amman", "lf-amman-ar"]
+
+
 def test_source_filter_only_for_active_sources():
     from apps.jobs.models import Source
 

@@ -52,7 +52,7 @@ const LABELS: Record<string, Record<string, Pair>> = {
     casablanca: { en: "Casablanca", ar: "الدار البيضاء" },
   },
   menaRemote: {
-    "1": { en: "Remote, open to MENA", ar: "عن بعد ومتاحة للمنطقة" },
+    "1": { en: "Remote, open to the Middle East and North Africa", ar: "عن بعد ومتاحة لمنطقة الشرق الأوسط وشمال أفريقيا" },
   },
   postedWithin: {
     "1": { en: "Last 24 hours", ar: "آخر 24 ساعة" },

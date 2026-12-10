@@ -13,8 +13,8 @@ COUNTRY_TERMS = {
     "QA": ["qatar", "قطر", "doha", "الدوحة"],
     "KW": ["kuwait", "الكويت"],
     "BH": ["bahrain", "البحرين", "manama", "المنامة"],
-    "OM": ["oman", "عمان", "عُمان", "muscat", "مسقط"],
-    "JO": ["jordan", "الأردن", "amman"],
+    "OM": ["oman", "عُمان", "muscat", "مسقط", "re:عمان(?![^a-zء-ي]{0,4}الأردن)"],  # bare عمان is Oman unless الأردن follows
+    "JO": ["jordan", "الأردن", "amman", "عمّان"],
     "MA": ["morocco", "المغرب", "casablanca", "الدار البيضاء", "rabat"],
 }
 
@@ -30,13 +30,24 @@ CITY_TERMS = {
     "dubai": ["dubai", "دبي"],
     "abu_dhabi": ["abu dhabi", "أبوظبي", "ابوظبي"],
     "doha": ["doha", "الدوحة"],
-    "amman": ["amman", "عمان الأردن"],
+    "amman": ["amman", "عمّان", "re:عمان[^a-zء-ي]{0,4}الأردن"],
     "casablanca": ["casablanca", "الدار البيضاء"],
 }
 
 # Remote jobs count as MENA-eligible only when the stored location text names a MENA country or city, or the region.
 # shortcut: no structured "eligible countries" field exists on Job, so this is text matching; upgrade when one is stored.
 MENA_REGION_TERMS = ["mena", "middle east", "gcc", "الشرق الأوسط", "الخليج"]
+
+
+def location_matches(terms):
+    """Q matching the location text on whole words only, so "oman" never matches Romania or "mena" Philomena.
+    A term starting with "re:" is a raw regex; others are escaped. Letters are Latin a-z and Arabic ء-ي; the same
+    pattern runs on Postgres (~*) and on the Python regex used by the SQLite tests, so no \\m \\M.
+    shortcut: a regex scan with no index; add a pg_trgm index on location if the list gets slow."""
+    import re
+
+    parts = [t[3:] if t.startswith("re:") else re.escape(t) for t in terms]
+    return Q(location__iregex=r"(^|[^a-zء-ي])(" + "|".join(parts) + r")($|[^a-zء-ي])")
 
 
 def direct_apply_only(queryset):
@@ -165,19 +176,13 @@ class JobFilter(django_filters.FilterSet):
         terms = COUNTRY_TERMS.get((value or "").strip().upper())
         if not terms:
             return queryset
-        q = Q()
-        for term in terms:
-            q |= Q(location__icontains=term)
-        return queryset.filter(q)
+        return queryset.filter(location_matches(terms))
 
     def filter_city(self, queryset, name, value):
         terms = CITY_TERMS.get((value or "").strip().lower())
         if not terms:
             return queryset
-        q = Q()
-        for term in terms:
-            q |= Q(location__icontains=term)
-        return queryset.filter(q)
+        return queryset.filter(location_matches(terms))
 
     def filter_mena_remote(self, queryset, name, value):
         if not value:
@@ -185,10 +190,7 @@ class JobFilter(django_filters.FilterSet):
         terms = list(MENA_REGION_TERMS)
         for country_terms in COUNTRY_TERMS.values():
             terms.extend(country_terms)
-        where = Q()
-        for term in terms:
-            where |= Q(location__icontains=term)
-        return queryset.filter(Q(location_type="remote") | Q(work_arrangement="remote")).filter(where)
+        return queryset.filter(Q(location_type="remote") | Q(work_arrangement="remote")).filter(location_matches(terms))
 
     def filter_source(self, queryset, name, value):
         from apps.jobs.models import Source
