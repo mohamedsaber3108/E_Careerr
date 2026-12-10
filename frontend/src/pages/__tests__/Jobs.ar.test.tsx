@@ -6,7 +6,7 @@ import Jobs from "../Jobs";
 
 const mocks = vi.hoisted(() => ({ fetchJobs: vi.fn() }));
 
-vi.mock("@/services/jobs", () => ({ fetchJobs: mocks.fetchJobs, fetchGroupedJobs: vi.fn() }));
+vi.mock("@/services/jobs", () => ({ fetchJobs: mocks.fetchJobs, fetchGroupedJobs: vi.fn(), fetchSources: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/hooks/use-saved-jobs", () => ({ useSavedJobs: () => ({ isSaved: () => false, save: vi.fn(), remove: vi.fn() }) }));
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: "ar", dir: "rtl" }) }));
 vi.mock("@/hooks/use-seo", () => ({ usePageMeta: vi.fn() }));

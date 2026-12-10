@@ -37,6 +37,23 @@ const LABELS: Record<string, Record<string, Pair>> = {
     JO: { en: "Jordan", ar: "الأردن" },
     MA: { en: "Morocco", ar: "المغرب" },
   },
+  // Keys match CITY_TERMS in backend/apps/jobs/filters.py.
+  city: {
+    cairo: { en: "Cairo", ar: "القاهرة" },
+    giza: { en: "Giza", ar: "الجيزة" },
+    alexandria: { en: "Alexandria", ar: "الإسكندرية" },
+    riyadh: { en: "Riyadh", ar: "الرياض" },
+    jeddah: { en: "Jeddah", ar: "جدة" },
+    dammam: { en: "Dammam", ar: "الدمام" },
+    dubai: { en: "Dubai", ar: "دبي" },
+    abu_dhabi: { en: "Abu Dhabi", ar: "أبوظبي" },
+    doha: { en: "Doha", ar: "الدوحة" },
+    amman: { en: "Amman", ar: "عمّان" },
+    casablanca: { en: "Casablanca", ar: "الدار البيضاء" },
+  },
+  menaRemote: {
+    "1": { en: "Remote, open to the Middle East and North Africa", ar: "عن بعد ومتاحة لمنطقة الشرق الأوسط وشمال أفريقيا" },
+  },
   postedWithin: {
     "1": { en: "Last 24 hours", ar: "آخر 24 ساعة" },
     "7": { en: "Last 7 days", ar: "آخر 7 أيام" },

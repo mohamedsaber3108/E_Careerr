@@ -507,7 +507,13 @@
     "day30": "Last 30 days",
     "remoteOnly": "Remote only",
     "directOnly": "Direct apply only",
-    "directOnlyHint": "Only jobs with a verified link to the employer's own apply page."
+    "directOnlyHint": "Only jobs with a verified link to the employer's own apply page.",
+    "city": "City",
+    "allCities": "All cities",
+    "menaRemote": "Remote, open to the Middle East and North Africa",
+    "menaRemoteHint": "Remote jobs whose listing names a country, city or region in the Middle East and North Africa.",
+    "source": "Source",
+    "allSources": "All sources"
   },
   "adminFinanceP09": {
     "title": "Revenue, MRR and funnel",

@@ -164,6 +164,12 @@ export interface FetchJobsParams {
   company?: string;
   /** ISO country code; the server matches English and Arabic names and main cities. */
   country?: string;
+  /** City key (cairo, riyadh, dubai, ...); unknown keys are ignored by the server. */
+  city?: string;
+  /** Remote jobs whose location names a MENA country, city or region. */
+  mena_remote?: boolean;
+  /** Source slug; only active sources filter. */
+  source?: string;
   /** Days since posted (1, 7, 30). */
   posted_within?: number;
   /** Only jobs that pass the Apply gate (Job.can_apply_direct) on the server. */

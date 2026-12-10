@@ -1519,11 +1519,18 @@ def quick_apply_record(request, job_id):
             job,
             method=request.data.get('method', 'quick_apply'),
         )
-        message = (
-            'Application recorded.'
-            if result['created']
-            else 'You have already applied to this job.'
-        )
+        if result.get('platform_posted'):
+            from apps.jobs.tracker import mark_applied
+
+            mark_applied(request.user, job)
+        from django.utils.translation import gettext as _t
+
+        if result.get('platform_posted'):
+            message = _t('Marked as applied on your board.')
+        elif result['created']:
+            message = 'Application recorded.'
+        else:
+            message = 'You have already applied to this job.'
         return Response({
             'success': True,
             'data': result,

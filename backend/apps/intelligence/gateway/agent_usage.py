@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from types import SimpleNamespace
 import logging
@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 class Actor:
     user_id: int | None = None
     staff_id: int | None = None
+    # Per-run memo for redaction.known_names_for (one lookup per run, not per model turn).
+    names_memo: dict = field(default_factory=dict, compare=False, hash=False, repr=False)
 
 
 _actor: contextvars.ContextVar[Actor] = contextvars.ContextVar("ai_agent_actor", default=Actor())
