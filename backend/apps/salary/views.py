@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from apps.payments.entitlements import RequiresMinLevel
 
 from .models import SalaryData, MarketRate, SalaryBenchmark, SalaryInsight, SalaryAlert
+from .sampling import egypt_first, has_enough_data, min_sample_size
 from .serializers import (
     SalaryDataSerializer,
     MarketRateSerializer,
@@ -51,18 +52,34 @@ def get_salary_benchmark(request):
         salary_min = serializer.validated_data.get('salary_min')
         salary_max = serializer.validated_data.get('salary_max')
         
-        # Get market rate
+        # Get market rate: the one with the most samples, not an arbitrary first row [FT-14]
         market_rate = MarketRate.objects.filter(
             role__icontains=role,
             location__icontains=location,
             experience_level=experience_level
-        ).first()
+        ).order_by('-sample_size', '-data_last_updated').first()
         
         if not market_rate:
             return Response({
                 'success': False,
                 'error': 'No market rate data available for this role/location/experience combination',
             }, status=status.HTTP_404_NOT_FOUND)
+
+        facts = {
+            'role': role,
+            'location': location,
+            'experience_level': experience_level,
+            'currency': market_rate.currency,
+            'sample_size': market_rate.sample_size,
+            'min_sample_size': min_sample_size(),
+            'data_last_updated': market_rate.data_last_updated.isoformat() if market_rate.data_last_updated else None,
+        }
+        if not has_enough_data(market_rate):
+            # Too few postings: no percentiles, no verdict, nothing saved as the user's benchmark.
+            return Response({
+                'success': True,
+                'data': {**facts, 'insufficient_data': True},
+            })
         
         # Calculate benchmark
         percentile_rank = 50  # Default
@@ -128,9 +145,8 @@ def get_salary_benchmark(request):
         return Response({
             'success': True,
             'data': {
-                'role': role,
-                'location': location,
-                'experience_level': experience_level,
+                **facts,
+                'insufficient_data': False,
                 'market_median': str(market_rate.percentile_50),
                 'market_25th': str(market_rate.percentile_25),
                 'market_75th': str(market_rate.percentile_75),
@@ -169,8 +185,8 @@ def get_market_rates(request):
         location = serializer.validated_data.get('location')
         experience_level = serializer.validated_data.get('experience_level')
         
-        # Build query
-        query = MarketRate.objects.all()
+        # Build query (Egypt rows first, then the best-sampled) [FT-14]
+        query = egypt_first(MarketRate.objects.all())
         
         if role:
             query = query.filter(role__icontains=role)

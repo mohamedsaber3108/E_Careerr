@@ -20,22 +20,66 @@ interface MarketRate {
   location: string;
   experience_level: string;
   currency: string;
-  percentile_25: string;
-  percentile_50: string;
-  percentile_75: string;
-  percentile_90: string;
+  percentile_25: string | null;
+  percentile_50: string | null;
+  percentile_75: string | null;
+  percentile_90: string | null;
   sample_size: number;
+  data_last_updated?: string | null;
+  insufficient_data?: boolean;
+  min_sample_size?: number;
 }
 
 interface BenchmarkResult {
-  market_median: string;
-  market_25th: string;
-  market_75th: string;
-  percentile_rank: number;
-  is_underpaid: string;
+  market_median?: string;
+  market_25th?: string;
+  market_75th?: string;
+  percentile_rank?: number;
+  is_underpaid?: string;
   role: string;
   location: string;
   experience_level: string;
+  currency?: string;
+  sample_size?: number;
+  min_sample_size?: number;
+  data_last_updated?: string | null;
+  insufficient_data?: boolean;
+}
+
+// FT-14: show the real currency (EGP first), never a fixed "$".
+function money(value: string | null | undefined, currency: string | undefined, isAr: boolean) {
+  if (value == null) return '—';
+  return `${formatNumber(Number(value), isAr)} ${currency || ''}`.trim();
+}
+
+function shortDate(iso: string | null | undefined, isAr: boolean) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(isAr ? 'ar-EG' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function DataFacts({ sample, date, isAr }: { sample?: number; date?: string | null; isAr: boolean }) {
+  const when = shortDate(date, isAr);
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="salary-facts">
+      {isAr ? `مبني على ${sample ?? 0} وظيفة` : `Based on ${sample ?? 0} job postings`}
+      {when ? (isAr ? ` · آخر تحديث ${when}` : ` · updated ${when}`) : ''}
+    </p>
+  );
+}
+
+function NotEnoughData({ sample, min, isAr }: { sample?: number; min?: number; isAr: boolean }) {
+  return (
+    <div className="text-center py-4 text-muted-foreground" data-testid="salary-insufficient" role="status">
+      <p className="font-medium text-foreground">{isAr ? 'لا توجد بيانات كافية' : 'Not enough data yet'}</p>
+      <p className="text-sm mt-1">
+        {isAr
+          ? `لدينا ${sample ?? 0} وظيفة فقط، ونحتاج ${min ?? 5} على الأقل. جرّب مدينة أوسع أو مسمى أعم.`
+          : `We have ${sample ?? 0} postings and need at least ${min ?? 5}. Try a wider city or a more general title.`}
+      </p>
+    </div>
+  );
 }
 
 interface SalaryInsight {
@@ -138,7 +182,15 @@ function BenchmarkCard({ isAr }: { isAr: boolean }) {
           </div>
         )}
 
-        {result && (
+        {result && result.insufficient_data && (
+          <div className="mt-4">
+            <NotEnoughData sample={result.sample_size} min={result.min_sample_size} isAr={isAr} />
+            <div className="text-center"><DataFacts sample={result.sample_size} date={result.data_last_updated} isAr={isAr} /></div>
+          </div>
+        )}
+
+        {result && !result.insufficient_data && (
+          <>
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -146,19 +198,19 @@ function BenchmarkCard({ isAr }: { isAr: boolean }) {
           >
             <div className="text-center p-4 rounded-lg bg-muted/50">
               <p className="text-sm text-muted-foreground mb-1">{isAr ? 'الشريحة 25' : '25th Percentile'}</p>
-              <p className="text-xl font-bold">${formatNumber(Number(result.market_25th), isAr)}</p>
+              <p className="text-xl font-bold">{money(result.market_25th, result.currency, isAr)}</p>
             </div>
             <div className="text-center p-4 rounded-lg bg-primary/10 border border-primary/20">
               <p className="text-sm text-muted-foreground mb-1">{isAr ? 'متوسط السوق' : 'Market Median'}</p>
-              <p className="text-2xl font-bold text-primary">${formatNumber(Number(result.market_median), isAr)}</p>
+              <p className="text-2xl font-bold text-primary">{money(result.market_median, result.currency, isAr)}</p>
             </div>
             <div className="text-center p-4 rounded-lg bg-muted/50">
               <p className="text-sm text-muted-foreground mb-1">{isAr ? 'الشريحة 75' : '75th Percentile'}</p>
-              <p className="text-xl font-bold">${formatNumber(Number(result.market_75th), isAr)}</p>
+              <p className="text-xl font-bold">{money(result.market_75th, result.currency, isAr)}</p>
             </div>
             <div className="text-center p-4 rounded-lg bg-muted/50">
               {(() => {
-                const info = underpaidLabel[result.is_underpaid] || underpaidLabel['fair'];
+                const info = underpaidLabel[result.is_underpaid ?? 'fair'] || underpaidLabel['fair'];
                 const Icon = info.icon;
                 return (
                   <>
@@ -175,6 +227,13 @@ function BenchmarkCard({ isAr }: { isAr: boolean }) {
               })()}
             </div>
           </motion.div>
+          <p className="text-sm text-muted-foreground mt-3 text-center" data-testid="salary-range">
+            {isAr
+              ? `النطاق الشائع: ${money(result.market_25th, result.currency, isAr)} إلى ${money(result.market_75th, result.currency, isAr)}`
+              : `Typical range: ${money(result.market_25th, result.currency, isAr)} to ${money(result.market_75th, result.currency, isAr)}`}
+          </p>
+          <div className="text-center"><DataFacts sample={result.sample_size} date={result.data_last_updated} isAr={isAr} /></div>
+          </>
         )}
       </CardContent>
     </Card>
@@ -225,24 +284,29 @@ function MarketRatesSection({ isAr }: { isAr: boolean }) {
                   </div>
                   <span className="text-xs text-muted-foreground">{rate.sample_size} {isAr ? 'عينة' : 'samples'}</span>
                 </div>
+                {rate.insufficient_data ? (
+                  <NotEnoughData sample={rate.sample_size} min={rate.min_sample_size} isAr={isAr} />
+                ) : (
                 <div className="grid grid-cols-4 gap-2 text-center text-sm">
                   <div>
                     <p className="text-muted-foreground text-xs">P25</p>
-                    <p className="font-medium">${formatNumber(Number(rate.percentile_25), isAr)}</p>
+                    <p className="font-medium">{money(rate.percentile_25, rate.currency, isAr)}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">P50</p>
-                    <p className="font-semibold text-primary">${formatNumber(Number(rate.percentile_50), isAr)}</p>
+                    <p className="font-semibold text-primary">{money(rate.percentile_50, rate.currency, isAr)}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">P75</p>
-                    <p className="font-medium">${formatNumber(Number(rate.percentile_75), isAr)}</p>
+                    <p className="font-medium">{money(rate.percentile_75, rate.currency, isAr)}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground text-xs">P90</p>
-                    <p className="font-medium">${formatNumber(Number(rate.percentile_90), isAr)}</p>
+                    <p className="font-medium">{money(rate.percentile_90, rate.currency, isAr)}</p>
                   </div>
                 </div>
+                )}
+                <DataFacts sample={rate.sample_size} date={rate.data_last_updated} isAr={isAr} />
               </div>
             ))}
           </div>
