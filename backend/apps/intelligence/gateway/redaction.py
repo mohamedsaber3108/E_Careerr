@@ -83,13 +83,26 @@ def known_names_for(user_id) -> list[str]:
     """
     if not user_id:
         return []
+    from .agent_usage import current
+
+    actor = current()
+    memo = actor.names_memo if actor.user_id == user_id else None  # inside an agent run for this user
+    if memo is not None and user_id in memo:
+        return list(memo[user_id])
+    names, ok = _lookup_names(user_id)
+    if memo is not None and ok:
+        memo[user_id] = names
+    return list(names)
+
+
+def _lookup_names(user_id) -> tuple[list[str], bool]:
     names: list[str] = []
     try:
         from django.contrib.auth import get_user_model
 
         user = get_user_model().objects.filter(pk=user_id).first()
         if user is None:
-            return []
+            return [], False
         names += [user.first_name, user.last_name, user.full_name]
         profile = getattr(user, "career_profile", None)
         data = getattr(profile, "cv_parsed_data", None)
@@ -100,10 +113,11 @@ def known_names_for(user_id) -> list[str]:
                 names += [info.get("full_name"), info.get("name")]
     except Exception:
         logger.warning("known_names_for: lookup failed", exc_info=True)
-    return [n.strip() for n in names if isinstance(n, str) and n.strip()]
+        return [n.strip() for n in names if isinstance(n, str) and n.strip()], False
+    return [n.strip() for n in names if isinstance(n, str) and n.strip()], True
 
 
-def own_name_for_reply(user_id, texts) -> str:
+def own_name_for_reply(user_id, texts, system_texts=()) -> str:
     """The name to put back for [NAME] in this user's reply, or "" (keep the markers).
 
     Restored only when no-PII mode is on, the user is known, the request held one of the user's own names, and the
@@ -119,20 +133,23 @@ def own_name_for_reply(user_id, texts) -> str:
     from apps.intelligence import pii_names
 
     own = others = 0
-    for t in texts:
+    for t in texts:  # user side: cue rules ran on it, so another person's name there stops the restore
         if not t:
             continue
         masked = pii_names.redact_names(t, names, cues=False)
         own += masked.count("[NAME]") - t.count("[NAME]")
         others += pii_names.cue_name_count(masked)
+    for t in system_texts:  # system prompts mask only the user's own names (name_cues=False): no cue count
+        if t:
+            own += pii_names.redact_names(t, names, cues=False).count("[NAME]") - t.count("[NAME]")
     if not own or others:
         return ""
     user = next((n for n in names if " " in n), names[0])
     return user
 
 
-def restore_own_name(user_id, texts, reply: str) -> str:
-    name = own_name_for_reply(user_id, texts) if reply and "[NAME]" in reply else ""
+def restore_own_name(user_id, texts, reply: str, system_texts=()) -> str:
+    name = own_name_for_reply(user_id, texts, system_texts) if reply and "[NAME]" in reply else ""
     return reply.replace("[NAME]", name) if name else reply
 
 
@@ -217,9 +234,9 @@ def _no_pii_turns(system: str, turns: list[dict], user_id=None) -> tuple[str, li
     return no_pii_text(system, names, name_cues=False), cut
 
 
-def turn_texts(system: str, turns: list[dict]) -> list[str]:
-    """The texts of an agent turn list, for own_name_for_reply."""
-    out = [system or ""]
+def turn_texts(turns: list[dict]) -> list[str]:
+    """The user-side texts of an agent turn list (not the system prompt), for own_name_for_reply."""
+    out: list[str] = []
     for t in turns:
         out += list(t.get("text", [])) + [str(r.get("content", "")) for r in t.get("results", [])]
     return out

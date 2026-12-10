@@ -105,7 +105,8 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
             # per-provider redaction policy (spec 11.1): the text a provider gets has its configured classes cut
             resp = _call(route, redaction.apply_request(request, route.provider))
             # no-PII mode: the user's own name goes back into [NAME] in the reply that only this user sees (AI-11)
-            fixed = redaction.restore_own_name(request.user_id, [request.prompt, request.system_prompt], resp.content)
+            fixed = redaction.restore_own_name(request.user_id, [request.prompt], resp.content,
+                                                  [request.system_prompt])
             if fixed != resp.content:
                 resp = dataclasses.replace(resp, content=fixed)
         except AIProviderError as e:

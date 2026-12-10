@@ -197,3 +197,46 @@ def test_agent_reply_gets_the_users_own_name_back(user):
         assert parts[0].content == "Sincerely, Mostafa Kamel"
     parts = http_agent_model._restore_own_name([TextPart("Sincerely, [NAME]")], system, turns)  # no acting user
     assert parts[0].content == "Sincerely, [NAME]"
+
+
+# ---- follow-up: the persona line in the system prompt is not another person ----
+PERSONA_EN = "You are a career coach. My name is Rashid. Be direct."
+
+
+def test_rashid_persona_does_not_stop_the_own_name_restore(user):
+    _mode(True)
+    turns = [{"role": "user", "text": ["Write a letter for Mostafa Kamel"], "calls": [], "results": []}]
+    with agent_usage.acting_for(user_id=user.pk):
+        for system in (RASHID_SYSTEM, PERSONA_EN):
+            parts = http_agent_model._restore_own_name([TextPart("Sincerely, [NAME]")], system, turns)
+            assert parts[0].content == "Sincerely, Mostafa Kamel"
+
+
+def test_other_person_in_the_user_message_still_blocks_the_restore(user):
+    _mode(True)
+    turns = [{"role": "user", "text": ["Mostafa Kamel was referred by المهندس خالد حسن"], "calls": [], "results": []}]
+    with agent_usage.acting_for(user_id=user.pk):
+        parts = http_agent_model._restore_own_name([TextPart("[NAME] and [NAME]")], RASHID_SYSTEM, turns)
+    assert parts[0].content == "[NAME] and [NAME]"
+
+
+def test_text_call_with_persona_system_prompt_restores(monkeypatch, user):
+    f = _Fake(reply="I am [NAME]")
+    monkeypatch.setitem(gateway.PROVIDERS, "bedrock", f)
+    _mode(True)
+    resp = gateway.generate(LLMRequest(prompt="Mostafa Kamel", system_prompt=RASHID_SYSTEM, operation="x",
+                                       user_id=user.pk), feature="x")
+    assert resp.content == "I am Mostafa Kamel"
+    _mode(False)
+    assert gateway.generate(LLMRequest(prompt="Mostafa Kamel", system_prompt=RASHID_SYSTEM, operation="x",
+                                       user_id=user.pk), feature="x").content == "I am [NAME]"
+
+
+def test_known_names_are_looked_up_once_per_agent_run(user, django_assert_num_queries):
+    with agent_usage.acting_for(user_id=user.pk):
+        first = redaction.known_names_for(user.pk)
+        with django_assert_num_queries(0):
+            assert redaction.known_names_for(user.pk) == first
+    assert first
+    with agent_usage.acting_for(user_id=user.pk):  # a new run looks up again
+        assert redaction.known_names_for(user.pk) == first

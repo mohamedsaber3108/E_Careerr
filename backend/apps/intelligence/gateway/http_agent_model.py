@@ -260,7 +260,7 @@ def _restore_own_name(parts: list, system: str, turns: list[dict]) -> list:
     from .agent_usage import current
     from .redaction import own_name_for_reply, turn_texts
 
-    name = own_name_for_reply(current().user_id, turn_texts(system, turns))
+    name = own_name_for_reply(current().user_id, turn_texts(turns), [system])
     if not name:
         return parts
     return [TextPart(p.content.replace("[NAME]", name)) if isinstance(p, TextPart) else p for p in parts]
