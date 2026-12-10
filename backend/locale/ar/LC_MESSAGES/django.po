@@ -22110,3 +22110,6 @@ msgstr "حجم الطلب أكبر من المسموح."
 
 msgid "Request body is not valid JSON."
 msgstr "محتوى الطلب ليس JSON صالحاً."
+
+msgid "Marked as applied on your board."
+msgstr "تم تسجيل التقديم في لوحتك."

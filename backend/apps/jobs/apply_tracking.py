@@ -84,6 +84,10 @@ def answer_followup(user, click_id: int, finished: bool) -> dict | None:
 
         rec = quick_apply_service.record_application(user, click.job, method=f"apply_click_{click.channel}")
         result["application_recorded"] = bool(rec["created"])
+        if rec.get("platform_posted"):  # no applicant row for platform jobs; the candidate's own card moves
+            from apps.jobs.tracker import mark_applied
+
+            mark_applied(user, click.job)
     return result
 
 
@@ -146,7 +150,7 @@ def confirm_click(user, host: str, path: str = "", click_id: int | None = None) 
     {"click_id", "job_slug", "confirmed", "already", "application_recorded"}.
     """
     from apps.employers.models import JobApplication
-    from apps.employers.quick_apply_service import quick_apply_service
+    from apps.employers.quick_apply_service import is_platform_posted, quick_apply_service
 
     host = (host or "").lower().strip()
     if not host or not (path or "").strip():
@@ -161,6 +165,14 @@ def confirm_click(user, host: str, path: str = "", click_id: int | None = None) 
     if len({c.job_id for c in matches}) > 1:
         return AMBIGUOUS
     click = matches[0]
+    if is_platform_posted(click.job):
+        from apps.jobs.tracker import mark_applied
+
+        already = click.outcome == "finished"
+        mark_applied(user, click.job)
+        ApplyClick.objects.filter(pk=click.pk).update(outcome="finished")
+        return {"click_id": click.pk, "job_slug": click.job.slug, "confirmed": True, "already": already,
+                "application_recorded": False}
     app = JobApplication.objects.filter(user=user, job=click.job).first()
     already = bool(app and (app.custom_form_responses or {}).get("confirmed_by") == CONFIRMED_BY)
     created = False
