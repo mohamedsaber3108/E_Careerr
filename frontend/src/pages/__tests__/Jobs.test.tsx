@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/services/jobs", () => ({
   fetchJobs: mocks.fetchJobs,
+  fetchSources: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("@/hooks/use-saved-jobs", () => ({

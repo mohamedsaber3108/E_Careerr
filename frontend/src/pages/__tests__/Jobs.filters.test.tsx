@@ -5,9 +5,9 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import axe from "axe-core";
 import Jobs, { COUNTRY_CODES } from "../Jobs";
 
-const mocks = vi.hoisted(() => ({ fetchJobs: vi.fn(), lang: "en" }));
+const mocks = vi.hoisted(() => ({ fetchJobs: vi.fn(), fetchSources: vi.fn(), lang: "en" }));
 
-vi.mock("@/services/jobs", () => ({ fetchJobs: mocks.fetchJobs, fetchGroupedJobs: vi.fn() }));
+vi.mock("@/services/jobs", () => ({ fetchJobs: mocks.fetchJobs, fetchGroupedJobs: vi.fn(), fetchSources: mocks.fetchSources }));
 vi.mock("@/hooks/use-saved-jobs", () => ({ useSavedJobs: () => ({ isSaved: () => false, save: vi.fn(), remove: vi.fn() }) }));
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: mocks.lang, dir: mocks.lang === "ar" ? "rtl" : "ltr" }) }));
 vi.mock("@/hooks/use-seo", () => ({ usePageMeta: vi.fn() }));
@@ -84,6 +84,32 @@ describe("Jobs list filters", () => {
     renderAt("/app/jobs?sort=bogus");
     await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
     expect(lastParams().ordering).toBe("-posted_at");
+  });
+
+  it("reads city, MENA remote and source from the URL and sends them as server params", async () => {
+    mocks.fetchSources.mockResolvedValue([{ slug: "acme-ats", name: "Acme ATS" }]);
+    renderAt("/app/jobs?city=dubai&menaRemote=1&source=acme-ats");
+    await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
+    expect(lastParams()).toMatchObject({ city: "dubai", mena_remote: true, source: "acme-ats", direct_only: true });
+    expect(screen.getAllByRole("checkbox", { name: /Remote, open to MENA/ })[0]).toBeChecked();
+    expect(screen.getAllByText("Dubai").length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getAllByText("Acme ATS").length).toBeGreaterThan(0));
+  });
+
+  it("drops an unknown city from the request and shows Arabic chips in RTL", async () => {
+    mocks.lang = "ar";
+    renderAt("/app/jobs?city=atlantis&menaRemote=1");
+    await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
+    expect(lastParams().city).toBeUndefined();
+    expect(screen.getAllByText("عن بعد ومتاحة للمنطقة").length).toBeGreaterThan(0);
+  });
+
+  it("removing the MENA remote chip clears it from the URL", async () => {
+    renderAt("/app/jobs?menaRemote=1");
+    await waitFor(() => expect(mocks.fetchJobs).toHaveBeenCalled());
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /Remote, open to MENA/ })[0]);
+    await waitFor(() => expect(screen.getByTestId("url").textContent).not.toContain("menaRemote"));
+    await waitFor(() => expect(lastParams().mena_remote).toBeUndefined());
   });
 
   it("ignores a posted value outside 1, 7 and 30", async () => {

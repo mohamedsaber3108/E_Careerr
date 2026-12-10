@@ -19,6 +19,26 @@ COUNTRY_TERMS = {
 }
 
 
+# Cities offered by the city filter (allowlist; any other value is ignored). Same free-text matching as COUNTRY_TERMS.
+CITY_TERMS = {
+    "cairo": ["cairo", "القاهرة", "new cairo", "القاهرة الجديدة"],
+    "giza": ["giza", "الجيزة", "6th of october", "السادس من أكتوبر"],
+    "alexandria": ["alexandria", "الإسكندرية", "الاسكندرية"],
+    "riyadh": ["riyadh", "الرياض"],
+    "jeddah": ["jeddah", "جدة"],
+    "dammam": ["dammam", "الدمام", "khobar", "الخبر"],
+    "dubai": ["dubai", "دبي"],
+    "abu_dhabi": ["abu dhabi", "أبوظبي", "ابوظبي"],
+    "doha": ["doha", "الدوحة"],
+    "amman": ["amman", "عمان الأردن"],
+    "casablanca": ["casablanca", "الدار البيضاء"],
+}
+
+# Remote jobs count as MENA-eligible only when the stored location text names a MENA country or city, or the region.
+# shortcut: no structured "eligible countries" field exists on Job, so this is text matching; upgrade when one is stored.
+MENA_REGION_TERMS = ["mena", "middle east", "gcc", "الشرق الأوسط", "الخليج"]
+
+
 def direct_apply_only(queryset):
     """The SQL form of Job.can_apply_direct (the Apply gate): verified employer URL, open, not past its deadline,
     and not on a blocked (aggregator) host. Keep in step with Job.can_apply_direct in models.py."""
@@ -87,6 +107,9 @@ class JobFilter(django_filters.FilterSet):
     
     # Country (location text; see COUNTRY_TERMS) and the Apply gate
     country = django_filters.CharFilter(method="filter_country", label="Country code (EG, SA, AE, ...)")
+    city = django_filters.CharFilter(method="filter_city", label="City key (cairo, riyadh, dubai, ...)")
+    mena_remote = django_filters.BooleanFilter(method="filter_mena_remote", label="Remote jobs open to MENA")
+    source = django_filters.CharFilter(method="filter_source", label="Source slug (active sources only)")
     direct_only = django_filters.BooleanFilter(method="filter_direct_only", label="Only jobs with a verified direct apply link")
 
     # Date posted
@@ -146,6 +169,34 @@ class JobFilter(django_filters.FilterSet):
         for term in terms:
             q |= Q(location__icontains=term)
         return queryset.filter(q)
+
+    def filter_city(self, queryset, name, value):
+        terms = CITY_TERMS.get((value or "").strip().lower())
+        if not terms:
+            return queryset
+        q = Q()
+        for term in terms:
+            q |= Q(location__icontains=term)
+        return queryset.filter(q)
+
+    def filter_mena_remote(self, queryset, name, value):
+        if not value:
+            return queryset
+        terms = list(MENA_REGION_TERMS)
+        for country_terms in COUNTRY_TERMS.values():
+            terms.extend(country_terms)
+        where = Q()
+        for term in terms:
+            where |= Q(location__icontains=term)
+        return queryset.filter(Q(location_type="remote") | Q(work_arrangement="remote")).filter(where)
+
+    def filter_source(self, queryset, name, value):
+        from apps.jobs.models import Source
+
+        slug = (value or "").strip()
+        if not slug or not Source.objects.filter(slug=slug, is_active=True).exists():
+            return queryset
+        return queryset.filter(source__slug=slug)
 
     def filter_direct_only(self, queryset, name, value):
         return direct_apply_only(queryset) if value else queryset

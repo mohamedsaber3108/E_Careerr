@@ -75,6 +75,43 @@ def test_posted_within_and_seniority():
     assert _slugs("?seniority=senior") == ["lf-new"]
 
 
+def test_city_filter_allowlist_and_bad_values_ignored():
+    _job("lf-cairo", location="New Cairo, Egypt")
+    _job("lf-ar", location="القاهرة")
+    _job("lf-dubai", location="Dubai, UAE")
+    assert _slugs("?city=cairo") == ["lf-ar", "lf-cairo"]
+    assert _slugs("?city=Dubai") == ["lf-dubai"]
+    assert len(_slugs("?city=atlantis")) == 3
+    assert len(_slugs("?city=%27%3B--")) == 3
+    # city and the direct-apply rule combine: an unverified Cairo job stays hidden
+    _job("lf-hidden", location="Cairo", apply_url_verified=False)
+    assert "lf-hidden" not in _slugs("?city=cairo&direct_only=true")
+
+
+def test_mena_remote_needs_remote_and_a_mena_place():
+    _job("lf-r-eg", location="Remote - Egypt", location_type="remote")
+    _job("lf-r-mena", location="Remote (MENA)", location_type="remote")
+    _job("lf-r-us", location="Remote - United States", location_type="remote")
+    _job("lf-r-plain", location="Remote", location_type="remote")
+    _job("lf-onsite", location="Cairo, Egypt", location_type="onsite")
+    assert _slugs("?mena_remote=true") == ["lf-r-eg", "lf-r-mena"]
+    assert len(_slugs("?mena_remote=false")) == 5
+    assert len(_slugs("?mena_remote=banana")) == 5  # not a boolean: no filter
+
+
+def test_source_filter_only_for_active_sources():
+    from apps.jobs.models import Source
+
+    live = Source.objects.create(name="Live", slug="live-src", url="https://live.example", is_active=True)
+    off = Source.objects.create(name="Off", slug="off-src", url="https://off.example", is_active=False)
+    _job("lf-a", source=live)
+    _job("lf-b", source=off)
+    _job("lf-c")
+    assert _slugs("?source=live-src") == ["lf-a"]
+    assert len(_slugs("?source=off-src")) == 3  # inactive source: ignored
+    assert len(_slugs("?source=nope")) == 3
+
+
 def test_company_detail_carries_size_and_verified_badge():
     Company.objects.create(name="Verified Co", slug="ver-co", size="51-200", is_verified=True)
     body = APIClient().get("/api/v1/jobs/companies/ver-co/").json()
