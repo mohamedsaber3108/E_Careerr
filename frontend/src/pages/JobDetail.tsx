@@ -13,10 +13,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Layout } from "@/components/Layout";
 import { BackButton } from "@/components/BackButton";
-import { JobCard } from "@/components/JobCard";
+import { JobCarousel } from "@/components/JobCarousel";
 import { EmptyState } from "@/components/EmptyState";
 import { ApplyNowButton } from "@/components/ApplyNowButton";
-import { ReadingProgress, SectionReveal, JobCardMotion } from "@/components/motion";
+import { ReadingProgress, SectionReveal } from "@/components/motion";
 import { fetchJobBySlug, fetchSimilarJobs, logApplyClick, submitApplication } from "@/services/jobs";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
@@ -500,14 +500,15 @@ export default function JobDetail() {
                 <Separator />
                 <SectionReveal delay={0.08}>
                   <section>
-                    <h2 className="text-heading-3 mb-4">{t.similarJobs}</h2>
-                    <div className="space-y-3">
-                      {similarJobs.map((sJob, i) => (
-                        <JobCardMotion key={sJob.id} index={i} staggerLimit={3}>
-                          <JobCard job={sJob} isSaved={isSaved(sJob.id)} onToggleSave={(jid) => toggleSave(jid, isSaved(jid))} />
-                        </JobCardMotion>
-                      ))}
-                    </div>
+                    {/* FE-11: similar jobs as a carousel (drag, swipe, buttons, arrow keys; RTL-aware) */}
+                    <JobCarousel
+                      jobs={similarJobs}
+                      title={t.similarJobs}
+                      isAr={isAr}
+                      isSaved={isSaved}
+                      onToggleSave={(jid) => toggleSave(jid, isSaved(jid))}
+                      testId="similar-jobs-carousel"
+                    />
                   </section>
                 </SectionReveal>
               </>
