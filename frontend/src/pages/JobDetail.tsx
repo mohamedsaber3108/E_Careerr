@@ -4,7 +4,7 @@ import { useRef, useEffect, useState } from "react";
 import {
   MapPin, Clock, Bookmark, BookmarkCheck,
   Building2, Globe, DollarSign, Briefcase, Calendar, Share2, Loader2,
-  AlertTriangle, CheckCircle, XCircle, X,
+  AlertTriangle, XCircle, X,
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { Layout } from "@/components/Layout";
 import { BackButton } from "@/components/BackButton";
 import { JobCarousel } from "@/components/JobCarousel";
+import { SuccessCheck } from "@/components/states/SuccessCheck";
 import { EmptyState } from "@/components/EmptyState";
 import { ApplyNowButton } from "@/components/ApplyNowButton";
 import { ReadingProgress, SectionReveal } from "@/components/motion";
@@ -620,7 +621,7 @@ export default function JobDetail() {
               {applicationResult ? (
                 <div className="text-center py-8 space-y-4">
                   {applicationResult.status === 'applied' || applicationResult.status === 'shortlisted' ? (
-                    <CheckCircle className="h-12 w-12 text-success mx-auto" />
+                    <SuccessCheck className="mx-auto" />
                   ) : (
                     <AlertTriangle className="h-12 w-12 text-warning mx-auto" />
                   )}

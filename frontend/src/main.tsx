@@ -17,6 +17,8 @@ import App from "./App.tsx";
 import "./index.css";
 // Kit motion tokens: copied unchanged from _shared/kit, do not edit.
 import "./styles/motion-tokens.css";
+// FE-09: empty, success and loading state animations (CSS only, off under reduced motion).
+import "./styles/state-motion.css";
 // i18n is loaded as its own chunk from App (src/i18n/ready.ts); lazy pages wait for it.
 import { initErrorTracking } from "@/lib/error-tracking";
 

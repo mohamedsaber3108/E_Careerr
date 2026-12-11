@@ -48,7 +48,7 @@ export function EmptyState({
 
   const content = (
     <div className={`flex flex-col items-center justify-center text-center animate-fade-in ${classes.container}`}>
-      <div className={`text-muted-foreground ${classes.icon} flex items-center justify-center mb-4`}>
+      <div className={`state-empty-icon text-muted-foreground ${classes.icon} flex items-center justify-center mb-4`} data-testid="empty-state-icon">
         <Icon className="h-full w-full" />
       </div>
       <h3 className={`font-medium mb-1 ${classes.title}`}>{title}</h3>
