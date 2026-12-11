@@ -12,8 +12,8 @@ import { useTheme } from "@/hooks/use-theme";
  * - Starts on the `usam:start-tour` event fired after preference onboarding, or on mount when the
  *   `usam_tour_pending` flag is set (the tour chunk is lazy, so the event can fire before it loads).
  * - Each step navigates to the real page it talks about. Content says only what those pages do today.
- * - Accessible: a labelled non-modal dialog; focus moves to the step title, Escape ends the tour,
- *   and focus goes back to where it was when the tour ends.
+ * - Accessible: a labelled modal dialog (the scrim covers the page) with Tab kept inside; focus moves to
+ *   each step's title, Escape ends the tour, and focus goes back to where it was when the tour ends.
  * - Completion is kept in `usam_tour_done`.
  */
 
@@ -67,7 +67,6 @@ export function OnboardingTour() {
   const [active, setActive] = useState(false);
   const [i, setI] = useState(0);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const start = useCallback(() => {
     try { sessionStorage.removeItem(TOUR_PENDING_KEY); } catch { /* storage blocked */ }
@@ -107,16 +106,40 @@ export function OnboardingTour() {
     return () => window.removeEventListener("usam:start-tour", handler);
   }, [start]);
 
-  // Focus the step title on every step so screen readers read it; Escape ends the tour.
+  // Focus the title of the card that just mounted (a callback ref, so the exiting card of
+  // AnimatePresence mode="wait" never steals it), so screen readers read each step.
+  const focusTitle = useCallback((el: HTMLHeadingElement | null) => {
+    if (el) el.focus();
+  }, []);
+
+  // Escape ends the tour, unless something else (a select, another dialog) already handled the key.
   useEffect(() => {
     if (!active) return;
-    titleRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); finish(); }
+      if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); finish(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, i, finish]);
+  }, [active, finish]);
+
+  // The scrim covers the page, so the card is modal: keep Tab inside it.
+  const trapTab = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab") return;
+    const items = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'),
+    );
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const current = document.activeElement;
+    if (e.shiftKey && (current === first || !e.currentTarget.contains(current))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (current === last || !e.currentTarget.contains(current))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }, []);
 
   // We do NOT auto-start the tour on a timer: that yanked signed-in users to /app/jobs from any page.
 
@@ -145,7 +168,8 @@ export function OnboardingTour() {
           <motion.div
             key={i}
             role="dialog"
-            aria-modal="false"
+            aria-modal="true"
+            onKeyDown={trapTab}
             aria-labelledby="usam-tour-title"
             aria-describedby="usam-tour-body"
             data-testid="onboarding-tour"
@@ -166,7 +190,7 @@ export function OnboardingTour() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                <h3 id="usam-tour-title" ref={titleRef} tabIndex={-1} className="text-heading-3 font-semibold mt-1 outline-none">{t.title}</h3>
+                <h3 id="usam-tour-title" ref={focusTitle} tabIndex={-1} className="text-heading-3 font-semibold mt-1 outline-none">{t.title}</h3>
                 <p id="usam-tour-body" className="text-body text-muted-foreground mt-1">{t.body}</p>
 
                 {/* Progress dots */}
