@@ -219,8 +219,10 @@ function OnboardingWrapper() {
     } finally {
       localStorage.setItem("usam_onboarding_complete", "true");
       setShowOnboarding(false);
-      // Kick off the guided section tour right after preferences.
+      // Kick off the guided section tour right after preferences. The pending flag covers the case where
+      // the lazy tour chunk has not mounted yet when the event fires (FE-10).
       localStorage.removeItem("usam_tour_done");
+      try { sessionStorage.setItem("usam_tour_pending", "1"); } catch { /* storage blocked */ }
       window.dispatchEvent(new CustomEvent("usam:start-tour"));
     }
   };
