@@ -6,8 +6,14 @@ from __future__ import annotations
 
 from django.db.models import Q
 
-MIN_ESTIMATE_SAMPLE = 3  # fewer postings than this is not a market estimate
+MIN_ESTIMATE_SAMPLE = 3  # default; the live value is apps.salary.sampling.min_sample_size() [FT-14]
 MIN_RESPONSES = 3  # fewer employer responses than this is not a hiring speed
+
+
+def _min_estimate_sample() -> int:
+    from apps.salary.sampling import min_sample_size
+
+    return min_sample_size()
 
 
 def salary_estimate(job) -> dict | None:
@@ -21,7 +27,7 @@ def salary_estimate(job) -> dict | None:
     row = (
         MarketRate.objects.filter(
             role__iexact=job.title.strip(), location__iexact=job.location.strip(),
-            experience_level=job.experience_level, sample_size__gte=MIN_ESTIMATE_SAMPLE,
+            experience_level=job.experience_level, sample_size__gte=_min_estimate_sample(),
         )
         .order_by("-sample_size")
         .first()

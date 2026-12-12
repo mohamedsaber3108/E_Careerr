@@ -28,6 +28,22 @@ type CarouselContextProps = {
 
 const CarouselContext = React.createContext<CarouselContextProps | null>(null);
 
+function readDir(): "rtl" | "ltr" {
+  return typeof document !== "undefined" && document.documentElement.dir === "rtl" ? "rtl" : "ltr";
+}
+
+// FE-11: follow a language switch while the carousel is on screen (Embla re-inits when its options change).
+function useDocumentDir(): "rtl" | "ltr" {
+  const [dir, setDir] = React.useState(readDir);
+  React.useEffect(() => {
+    if (typeof MutationObserver === "undefined") return;
+    const obs = new MutationObserver(() => setDir(readDir()));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
+    return () => obs.disconnect();
+  }, []);
+  return dir;
+}
+
 function useCarousel() {
   const context = React.useContext(CarouselContext);
 
@@ -40,11 +56,12 @@ function useCarousel() {
 
 const Carousel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & CarouselProps>(
   ({ orientation = "horizontal", opts, setApi, plugins, className, children, ...props }, ref) => {
+    const docDir = useDocumentDir();
     const [carouselRef, api] = useEmblaCarousel(
       {
         ...opts,
         axis: orientation === "horizontal" ? "x" : "y",
-        direction: typeof document !== "undefined" && document.documentElement.dir === "rtl" ? "rtl" : "ltr",
+        direction: docDir,
       },
       plugins,
     );
@@ -70,7 +87,7 @@ const Carousel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
-        const rtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+        const rtl = docDir === "rtl";
         if (event.key === (rtl ? "ArrowRight" : "ArrowLeft")) {
           event.preventDefault();
           scrollPrev();
@@ -79,7 +96,7 @@ const Carousel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
           scrollNext();
         }
       },
-      [scrollPrev, scrollNext],
+      [scrollPrev, scrollNext, docDir],
     );
 
     React.useEffect(() => {
@@ -101,6 +118,7 @@ const Carousel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
 
       return () => {
         api?.off("select", onSelect);
+        api?.off("reInit", onSelect);
       };
     }, [api, onSelect]);
 
@@ -167,8 +185,10 @@ const CarouselItem = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
 );
 CarouselItem.displayName = "CarouselItem";
 
-const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProps<typeof Button>>(
-  ({ className, variant = "outline", size = "icon", ...props }, ref) => {
+type CarouselButtonProps = React.ComponentProps<typeof Button> & { label?: string };
+
+const CarouselPrevious = React.forwardRef<HTMLButtonElement, CarouselButtonProps>(
+  ({ className, variant = "outline", size = "icon", label = "Previous slide", ...props }, ref) => {
     const { orientation, scrollPrev, canScrollPrev } = useCarousel();
 
     return (
@@ -188,15 +208,15 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
         {...props}
       >
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        <span className="sr-only">Previous slide</span>
+        <span className="sr-only">{label}</span>
       </Button>
     );
   },
 );
 CarouselPrevious.displayName = "CarouselPrevious";
 
-const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<typeof Button>>(
-  ({ className, variant = "outline", size = "icon", ...props }, ref) => {
+const CarouselNext = React.forwardRef<HTMLButtonElement, CarouselButtonProps>(
+  ({ className, variant = "outline", size = "icon", label = "Next slide", ...props }, ref) => {
     const { orientation, scrollNext, canScrollNext } = useCarousel();
 
     return (
@@ -216,7 +236,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
         {...props}
       >
         <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-        <span className="sr-only">Next slide</span>
+        <span className="sr-only">{label}</span>
       </Button>
     );
   },
