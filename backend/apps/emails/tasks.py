@@ -401,6 +401,12 @@ def send_weekly_career_digest():
     Runs every Sunday at 9 AM.
     """
     logger.info("Starting weekly career digest task (F6)")
+
+    # Seeded OFF (emails 0006): this digest never sent before, so the first real send waits for the owner.
+    from apps.core.flags import is_enabled
+    if not is_enabled("weekly_career_digest", default=False):
+        logger.info("Weekly career digest skipped: switch weekly_career_digest is off")
+        return 0
     
     # Get active job seekers
     users = User.objects.filter(
@@ -429,9 +435,11 @@ def send_weekly_career_digest():
                 skipped_not_eligible += 1
                 continue
 
-            # Fetch new matching jobs this week
-            from apps.vectors.matching_service import matching_service
-            matching_jobs = matching_service.find_matching_jobs(user, limit=5)
+            # Fetch new matching jobs this week through the one matching interface (decision 0011).
+            # This used to import apps.vectors.matching_service, a module that does not exist, so every
+            # digest failed with an import error that the except below logged and swallowed.
+            from apps.matching.interface import jobs_for_user
+            matching_jobs = jobs_for_user(user, since_hours=168, limit=5)
             
             # Career progress stats
             progress_data = {
