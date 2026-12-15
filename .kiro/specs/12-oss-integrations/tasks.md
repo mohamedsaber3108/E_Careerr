@@ -1,0 +1,18 @@
+# Spec 12 tasks (one PR per numbered item, adoption checklist in each)
+- [ ] 1. Baseline measurements: search nDCG on AR/EN set, dedup throughput, PII held-out scores, voice WER/CER, AI cost per task. Write `audit/research/BASELINE_12.md`. _all_
+- [ ] 2. Arabic PII: CAMeL NER + Presidio in redaction; re-measure. _R2, R3_
+- [ ] 3. Dedup LSH with datasketch + fix from spec 14 T1 landed first. _R4_
+- [ ] 4. BGE-M3 dual index + reranker + flag. _R1_
+- [ ] 5. Dialect identification feeding Rashid dialect. _R2_
+- [ ] 6. Semantic cache + semantic router + policy admin. _R8_
+- [ ] 7. Auto route behind the eval gate. _R8_
+- [ ] 8. Langfuse service + gateway exporter; promptfoo CI job. _R9_
+- [ ] 9. Splink company merge proposals + review queue. _R5_
+- [ ] 10. ojd_daps_skills runner. _R6_
+- [ ] 11. Scrapling default + Crawl4AI tier 4 + per-source metrics. _R7_
+- [ ] 12. faster-whisper + Audar-TTS providers + eval; Pipecat realtime behind flag. _R10_
+- [ ] 13. CopilotKit page context + confirmed actions. _R11_
+- [ ] 14. WXT port and builds. _R12_
+- [ ] 15. RenderCV templates incl. Arabic RTL. _R13_
+- [ ] 16. Uptime Kuma service and monitors. _R14_
+- [ ] 17. `audit/PHASE_12_REPORT.md` with before/after numbers per item.

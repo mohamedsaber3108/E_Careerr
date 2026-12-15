@@ -3,6 +3,7 @@ Job deduplication logic.
 Prevents same job from being stored multiple times.
 """
 import hashlib
+import re
 from typing import Dict, Optional
 from django.db.models import Q
 from django.utils.text import slugify
@@ -17,17 +18,11 @@ def generate_job_hash(job: Dict) -> str:
     
     This allows us to detect duplicates across sources.
     """
-    company = job.get('company', '').lower().strip()
-    title = job.get('title', '').lower().strip()
-    location = job.get('location', '').lower().strip()
-    
-    # Normalize title (remove common variations)
-    title = title.replace('senior', '').replace('junior', '').replace('mid-level', '')
-    title = ''.join(c for c in title if c.isalnum() or c.isspace())
-    title = ' '.join(title.split())  # Normalize whitespace
-    
-    # Create hash input
-    hash_input = f"{company}:{title}:{location}"
+    company = (job.get('company', '') or '').lower().strip()
+    location = (job.get('location', '') or '').lower().strip()
+    # Seniority is its own key part, so a Senior and a Junior role never collide [spec 14 T1].
+    raw_title = job.get('title', '')
+    hash_input = f"{company}:{normalize_title_for_dedup(raw_title)}:{dedup_seniority(raw_title)}:{location}"
     
     # Generate SHA256 hash
     return hashlib.sha256(hash_input.encode(), usedforsecurity=False).hexdigest()
@@ -53,28 +48,112 @@ def generate_job_slug(company: str, title: str, job_id: str = "") -> str:
 
 # ── Phase A layered deduplication (Section 9) ─────────────────────────────────
 
-_TITLE_NOISE = (
-    "senior", "junior", "mid-level", "mid level", "sr.", "sr ", "jr.", "jr ",
-    "lead", "principal", "staff", "intern", "trainee", "(remote)", "remote",
-    "- remote", "contract", "full-time", "part-time",
-)
+# Spec 14 T1: normalisation works on whole words, never substrings. The old substring list turned
+# "Seniority Analyst" into "ity analyst", "Internal Auditor" into "al auditor" and "Team Leader" into
+# "team er", and it dropped the level, so a Junior role at the same company and city was thrown away
+# as a duplicate of the Senior one. Now the level is pulled out into its own key part.
+
+# Whole-word seniority markers (English). Arabic titles are left as they are.
+_SENIORITY_WORDS = {
+    "intern": "intern", "internship": "intern", "trainee": "intern",
+    "junior": "junior", "jr": "junior", "graduate": "junior",
+    "intermediate": "mid",
+    "senior": "senior", "sr": "senior",
+    "lead": "lead", "principal": "lead",
+}
+# Words that are also ordinary role words count as a level only at the start or end of the title
+# ("Lead Engineer", "Team Lead", "Graduate Engineer"), never in the middle, and never "Lead Generation".
+_EDGE_ONLY = {"lead", "principal", "graduate"}
+# "Entry" and "Mid" count only as "Entry Level" / "Mid Level", so "Data Entry Clerk" keeps its meaning.
+_SENIORITY_PHRASES = {("mid", "level"): "mid", ("entry", "level"): "junior"}
+# Work-pattern words: dropped only inside brackets or in a trailing "- ..." / ", ..." / "| ..." part,
+# so "Contract Manager" and "Remote Support Specialist" keep their meaning.
+_WORK_PATTERN_WORDS = {"remote", "hybrid", "onsite", "on", "site", "contract", "full", "part", "time",
+                       "fulltime", "parttime", "temporary", "permanent"}
+
+
+def _words(text: str):
+    # Combining marks (Arabic tashkeel) are dropped, not turned into spaces, so "مُهندس" stays one word
+    # and matches "مهندس".
+    import unicodedata
+
+    t = "".join(c for c in (text or "").lower() if unicodedata.category(c) != "Mn")
+    return [w for w in "".join(c if c.isalnum() else " " for c in t).split() if w]
+
+
+def _strip_work_pattern(title: str) -> str:
+    """Drop bracketed or trailing parts made only of work-pattern words."""
+    t = (title or "").lower()
+
+    def _bracket(m):
+        return " " if all(w in _WORK_PATTERN_WORDS for w in _words(m.group(1))) else m.group(0)
+
+    t = re.sub(r"[\(\[]([^\)\]]*)[\)\]]", _bracket, t)
+    parts = re.split(r"\s[-–—|]\s|,", t)
+    while len(parts) > 1 and _words(parts[-1]) and all(w in _WORK_PATTERN_WORDS for w in _words(parts[-1])):
+        parts.pop()
+    return " ".join(parts)
+
+
+def _split_seniority(title: str):
+    """Return (core words, seniority band or '') for a title, on whole words."""
+    words = _words(_strip_work_pattern(title))
+    bands, core, i = [], [], 0
+    last = len(words) - 1
+    while i < len(words):
+        pair = tuple(words[i:i + 2])
+        if pair in _SENIORITY_PHRASES:
+            bands.append(_SENIORITY_PHRASES[pair])
+            i += 2
+            continue
+        band = _SENIORITY_WORDS.get(words[i])
+        if band and words[i] in _EDGE_ONLY:
+            at_edge = i == 0 or i == last
+            if not at_edge or (words[i] == "lead" and i + 1 <= last and words[i + 1] == "generation"):
+                band = None
+        if band:
+            bands.append(band)
+        else:
+            core.append(words[i])
+        i += 1
+    # One band for the key: the highest named level wins ("Senior Lead" -> lead).
+    order = ["intern", "junior", "mid", "senior", "lead"]
+    level = max(bands, key=order.index) if bands else ""
+    return core, level
 
 
 def normalize_title_for_dedup(title: str) -> str:
-    """Aggressively normalize a title for fuzzy-equality dedup (Level 2)."""
-    t = (title or "").lower()
-    for noise in _TITLE_NOISE:
-        t = t.replace(noise, " ")
-    t = "".join(c for c in t if c.isalnum() or c.isspace())
-    return " ".join(t.split())
+    """Core title for dedup (Level 2): lower case, whole words, no level and no work-pattern tail."""
+    core, _level = _split_seniority(title)
+    return " ".join(core)
+
+
+def dedup_seniority(title: str) -> str:
+    """The seniority band of a title ('' when none), kept as its own dedup key part."""
+    return _split_seniority(title)[1]
+
+
+def levels_compatible(level_a: str, level_b: str) -> bool:
+    """Two levels may be the same posting unless both are named and differ.
+
+    A source that leaves the level out ("Software Engineer") can still be the same posting as
+    "Senior Software Engineer"; a Senior and a Junior role never are.
+
+    Known limit: a real level-less role ("Backend Engineer") at the same company and place as a
+    "Senior Backend Engineer" is still treated as the same posting. L1 (ATS id or apply URL) keeps
+    two postings apart whenever the sources give us one.
+    """
+    return not level_a or not level_b or level_a == level_b
 
 
 def content_fingerprint(job: Dict) -> str:
-    """Level 3: SHA256 over normalized company|title|location."""
+    """Level 3: SHA256 over normalized company|title|seniority|location."""
     company = (job.get("company", "") or "").lower().strip()
-    title = normalize_title_for_dedup(job.get("title", ""))
+    raw_title = job.get("title", "")
+    title = normalize_title_for_dedup(raw_title)
+    level = dedup_seniority(raw_title)
     location = (job.get("location", "") or "").lower().strip()
-    return hashlib.sha256(f"{company}:{title}:{location}".encode(), usedforsecurity=False).hexdigest()
+    return hashlib.sha256(f"{company}:{title}:{level}:{location}".encode(), usedforsecurity=False).hexdigest()
 
 
 def dedup_verdict(job: Dict) -> Dict:
@@ -106,14 +185,16 @@ def dedup_verdict(job: Dict) -> Dict:
 
     company = (job.get("company", "") or "").lower().strip()
     norm_title = normalize_title_for_dedup(job.get("title", ""))
+    level = dedup_seniority(job.get("title", ""))
     location = (job.get("location", "") or "").lower().strip()
-    l2_key = f"{company}|{norm_title}|{location}" if (company and norm_title) else None
+    l2_key = f"{company}|{norm_title}|{level}|{location}" if (company and norm_title) else None
 
     return {
         "l1_canonical_key": l1_key,
         "l2_normalized_key": l2_key,
         "l3_content_hash": content_fingerprint(job),
         "normalized_title": norm_title,
+        "seniority": level,
     }
 
 
@@ -205,7 +286,10 @@ def find_near_duplicate_pairs(
 ) -> List[Tuple[object, object, float]]:
     """LSH banding over (id, job-dict) items; returns (id_a, id_b, jaccard)
     for candidate pairs whose estimated Jaccard is >= threshold."""
+    items = list(items)
     sigs = {i: minhash_signature(near_dup_text(j)) for i, j in items}
+    # Two different named levels are never near-duplicates, however similar the text [spec 14 T1].
+    levels = {i: dedup_seniority(j.get("title", "")) for i, j in items}
     rows = NEAR_DUP_NUM_HASHES // NEAR_DUP_BANDS
     buckets = defaultdict(list)
     for i, sig in sigs.items():
@@ -219,6 +303,8 @@ def find_near_duplicate_pairs(
                 if key in seen:
                     continue
                 seen.add(key)
+                if not levels_compatible(levels[key[0]], levels[key[1]]):
+                    continue
                 sim = estimated_jaccard(sigs[key[0]], sigs[key[1]])
                 if sim >= threshold:
                     pairs.append((key[0], key[1], sim))
