@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "framer-motion";
+import { vectorFace } from "./expression-map";
+import type { RasheedExpressionName } from "./rasheed-state";
 
 /**
  * RasheedAvatar — the platform's AI career-coach identity, as a round headshot.
@@ -20,7 +22,8 @@ import { motion, useReducedMotion } from "framer-motion";
 export type RasheedExpression = "idle" | "greeting" | "thinking" | "talking";
 
 interface RasheedAvatarProps {
-  expression?: RasheedExpression;
+  /** One of the four faces, or any store expression (spec 11 R1), which is mapped to the nearest face. */
+  expression?: RasheedExpression | RasheedExpressionName;
   /** pixel size of the round avatar */
   size?: number;
   /** show the animated status ring */
@@ -50,9 +53,10 @@ export function RasheedAvatar({
 }: RasheedAvatarProps) {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
-  const thinking = expression === "thinking";
-  const greeting = expression === "greeting";
-  const talking = expression === "talking";
+  const face = vectorFace(expression);
+  const thinking = face === "thinking";
+  const greeting = face === "greeting";
+  const talking = face === "talking";
 
   return (
     <div className={`relative inline-flex ${className}`} style={{ width: size, height: size }}>
