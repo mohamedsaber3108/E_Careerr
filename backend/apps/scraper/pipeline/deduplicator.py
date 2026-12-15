@@ -56,12 +56,16 @@ def generate_job_slug(company: str, title: str, job_id: str = "") -> str:
 # Whole-word seniority markers (English). Arabic titles are left as they are.
 _SENIORITY_WORDS = {
     "intern": "intern", "internship": "intern", "trainee": "intern",
-    "junior": "junior", "jr": "junior", "entry": "junior", "graduate": "junior",
-    "mid": "mid", "intermediate": "mid",
+    "junior": "junior", "jr": "junior", "graduate": "junior",
+    "intermediate": "mid",
     "senior": "senior", "sr": "senior",
-    "lead": "lead", "principal": "lead", "staff": "lead",
+    "lead": "lead", "principal": "lead",
 }
-_SENIORITY_PHRASES = (("mid", "level"), ("entry", "level"))
+# Words that are also ordinary role words count as a level only at the start or end of the title
+# ("Lead Engineer", "Team Lead", "Graduate Engineer"), never in the middle, and never "Lead Generation".
+_EDGE_ONLY = {"lead", "principal", "graduate"}
+# "Entry" and "Mid" count only as "Entry Level" / "Mid Level", so "Data Entry Clerk" keeps its meaning.
+_SENIORITY_PHRASES = {("mid", "level"): "mid", ("entry", "level"): "junior"}
 # Work-pattern words: dropped only inside brackets or in a trailing "- ..." / ", ..." / "| ..." part,
 # so "Contract Manager" and "Remote Support Specialist" keep their meaning.
 _WORK_PATTERN_WORDS = {"remote", "hybrid", "onsite", "on", "site", "contract", "full", "part", "time",
@@ -69,7 +73,12 @@ _WORK_PATTERN_WORDS = {"remote", "hybrid", "onsite", "on", "site", "contract", "
 
 
 def _words(text: str):
-    return [w for w in "".join(c if c.isalnum() else " " for c in (text or "").lower()).split() if w]
+    # Combining marks (Arabic tashkeel) are dropped, not turned into spaces, so "مُهندس" stays one word
+    # and matches "مهندس".
+    import unicodedata
+
+    t = "".join(c for c in (text or "").lower() if unicodedata.category(c) != "Mn")
+    return [w for w in "".join(c if c.isalnum() else " " for c in t).split() if w]
 
 
 def _strip_work_pattern(title: str) -> str:
@@ -80,7 +89,7 @@ def _strip_work_pattern(title: str) -> str:
         return " " if all(w in _WORK_PATTERN_WORDS for w in _words(m.group(1))) else m.group(0)
 
     t = re.sub(r"[\(\[]([^\)\]]*)[\)\]]", _bracket, t)
-    parts = re.split(r"\s[-–|]\s|,", t)
+    parts = re.split(r"\s[-–—|]\s|,", t)
     while len(parts) > 1 and _words(parts[-1]) and all(w in _WORK_PATTERN_WORDS for w in _words(parts[-1])):
         parts.pop()
     return " ".join(parts)
@@ -90,13 +99,18 @@ def _split_seniority(title: str):
     """Return (core words, seniority band or '') for a title, on whole words."""
     words = _words(_strip_work_pattern(title))
     bands, core, i = [], [], 0
+    last = len(words) - 1
     while i < len(words):
         pair = tuple(words[i:i + 2])
         if pair in _SENIORITY_PHRASES:
-            bands.append(_SENIORITY_WORDS[pair[0]])
+            bands.append(_SENIORITY_PHRASES[pair])
             i += 2
             continue
         band = _SENIORITY_WORDS.get(words[i])
+        if band and words[i] in _EDGE_ONLY:
+            at_edge = i == 0 or i == last
+            if not at_edge or (words[i] == "lead" and i + 1 <= last and words[i + 1] == "generation"):
+                band = None
         if band:
             bands.append(band)
         else:
@@ -124,6 +138,10 @@ def levels_compatible(level_a: str, level_b: str) -> bool:
 
     A source that leaves the level out ("Software Engineer") can still be the same posting as
     "Senior Software Engineer"; a Senior and a Junior role never are.
+
+    Known limit: a real level-less role ("Backend Engineer") at the same company and place as a
+    "Senior Backend Engineer" is still treated as the same posting. L1 (ATS id or apply URL) keeps
+    two postings apart whenever the sources give us one.
     """
     return not level_a or not level_b or level_a == level_b
 

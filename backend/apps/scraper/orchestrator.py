@@ -478,7 +478,8 @@ class ScraperOrchestrator:
                         # Same core title, compatible level, same place [spec 14 T1]: a Junior role
                         # is never dropped as a duplicate of the Senior one.
                         if (
-                            normalize_title_for_dedup(cand.title) == norm_title
+                            norm_title  # a title that is only a level word ("Intern") never fuzzy-matches
+                            and normalize_title_for_dedup(cand.title) == norm_title
                             and levels_compatible(dedup_seniority(cand.title), level)
                             and (cand.location or '').lower().strip() == loc
                         ):
