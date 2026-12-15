@@ -40,7 +40,7 @@ def _cache_tokens(response, key: str):
 
 
 def record(*, route, task: str, feature: str, user_id: int | None, response=None, error: str = "",
-           staff_id: int | None = None, request=None, source: str | None = None) -> None:
+           staff_id: int | None = None, request=None, source: str | None = None) -> bool:
     try:
         from apps.intelligence.models import AIUsage
 
@@ -70,5 +70,7 @@ def record(*, route, task: str, feature: str, user_id: int | None, response=None
                 now = timezone.now()
                 cache.delete(f"ai:spend:user:m:{now.replace(day=1):%Y%m%d}:{user_id}")
                 cache.delete(f"ai:spend:user:d:{now:%Y%m%d}:{user_id}")
+        return True
     except Exception:
         logger.exception("ai_usage_record_failed")
+        return False

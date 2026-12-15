@@ -2,6 +2,7 @@
 from datetime import date
 from decimal import Decimal
 
+import httpx
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -9,15 +10,24 @@ from django.core.cache import cache
 from apps.intelligence import gateway
 from apps.intelligence.gateway import batch
 from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
-from apps.intelligence.models import AIBatchJob, AIGatewayConfig, AIModelRoute, AIProviderCredential, AIUsage
+from apps.intelligence.models import (AIBatchJob, AIBudget, AIGatewayConfig, AIModelRoute,
+                                     AIProviderCredential, AIUsage)
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
 seen = []
+flaky_calls = []
 
 
 def record_callback(response, context):
     seen.append((response.content, dict(context)))
+
+
+def flaky_callback(response, context):
+    flaky_calls.append(1)
+    if len(flaky_calls) == 1:
+        raise RuntimeError("try again")
+    record_callback(response, context)
 
 
 class _FakeBatch:
@@ -34,19 +44,25 @@ class _FakeBatch:
         return "ended"
 
     def batch_results(self, route, batch_id):
-        return [(cid, LLMResponse(content="batch text", model=route.model_id, tokens_in=20, tokens_out=10))
-                for cid, _request in self.items]
+        return {cid: (LLMResponse(content="batch text", model=route.model_id, tokens_in=20, tokens_out=10), "")
+                for cid, _request in self.items}
 
 
 @pytest.fixture(autouse=True)
 def _fresh(monkeypatch):
     seen.clear()
+    flaky_calls.clear()
+    fallback_calls.clear()
     cache.clear()
     gateway.invalidate()
     fake = _FakeBatch()
     monkeypatch.setitem(gateway.PROVIDERS, "openai_compat", fake)
     monkeypatch.setitem(batch.BATCH_CALLBACKS, "test_callback",
                         "apps.intelligence.tests.test_ai_batch.record_callback")
+    monkeypatch.setitem(batch.BATCH_CALLBACKS, "flaky_callback",
+                        "apps.intelligence.tests.test_ai_batch.flaky_callback")
+    monkeypatch.setitem(batch.BATCH_CONTEXT_KEYS, "test_callback", {"job_id"})
+    monkeypatch.setitem(batch.BATCH_CONTEXT_KEYS, "flaky_callback", set())
     yield fake
     cache.clear()
     gateway.invalidate()
@@ -115,3 +131,142 @@ def test_batch_callback_saves_the_job_summary():
                         {"job_id": str(job.pk), "language": "en"})
     row = JobAISummary.objects.get(job=job, language="en")
     assert row.summary == "- Build reports"
+
+def test_callback_retry_does_not_record_usage_twice(_fresh):
+    _route()
+    AIGatewayConfig.objects.create(enabled=True)
+    gateway.invalidate()
+    user = _user()
+    job = batch.submit(LLMRequest(prompt="x", task="fast"), task="fast", feature="job_summary",
+                       user_id=user.pk, callback="flaky_callback")
+    assert batch.poll() == {"done": 0, "errors": 1}
+    job.refresh_from_db()
+    assert job.status == "callback_error" and job.usage_recorded is True
+    assert AIUsage.objects.filter(feature="job_summary").count() == 1
+
+    assert batch.poll() == {"done": 1, "errors": 0}
+    assert AIUsage.objects.filter(feature="job_summary").count() == 1
+    assert seen == [("batch text", {})]
+
+def test_batch_respects_the_global_budget():
+    _route()
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="global", monthly_limit_usd=Decimal("1"))
+    AIUsage.objects.create(task="chat", feature="x", provider="bedrock", cost_usd=Decimal("2"))
+    gateway.invalidate()
+
+    with pytest.raises(gateway.AIBudgetExceeded):
+        batch.submit(LLMRequest(prompt="x", task="fast"), task="fast", feature="job_summary")
+
+def test_anthropic_batch_adapter_reads_jsonl_and_discount(monkeypatch):
+    from apps.intelligence.gateway.providers import AnthropicProvider, ResolvedRoute
+
+    calls = []
+
+    def fake_request(method, url, headers=None, json=None, timeout=None):
+        calls.append((method, url, json))
+        request = httpx.Request(method, url)
+        if method == "POST":
+            return httpx.Response(200, json={"id": "batch_1"}, request=request)
+        if url.endswith("/batches/batch_1"):
+            assert json is None
+            return httpx.Response(200, json={"processing_status": "ended"}, request=request)
+        text = ("{\"custom_id\": \"c1\", \"result\": {\"type\": \"succeeded\", "
+                "\"message\": {\"content\": [{\"text\": \"hello\"}], "
+                "\"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}}}")
+        return httpx.Response(200, text=text, request=request)
+
+    monkeypatch.setattr(httpx, "request", fake_request)
+    route = ResolvedRoute(provider="anthropic", model_id="claude-x", source="db")
+    provider = AnthropicProvider()
+    assert provider.create_batch(route, [("c1", LLMRequest(prompt="x", task="fast"))]) == "batch_1"
+    assert provider.batch_status(route, "batch_1") == "ended"
+    results = provider.batch_results(route, "batch_1")
+    response, error = results["c1"]
+    assert error == "" and response.content == "hello" and response.tokens_in == 10
+    assert any(url.endswith("/batches/batch_1/results") for _m, url, _j in calls)
+
+
+def test_terminal_batch_failure_falls_back_to_live(monkeypatch):
+    from apps.intelligence.models import AIBatchJob
+
+    _route()
+    AIGatewayConfig.objects.create(enabled=True)
+    gateway.invalidate()
+    user = _user()
+    monkeypatch.setitem(batch.BATCH_FALLBACKS, "job_summary",
+                        "apps.intelligence.tests.test_ai_batch.fallback_callback")
+    monkeypatch.setitem(batch.BATCH_CONTEXT_KEYS, "job_summary", {"job_id", "language"})
+    job = AIBatchJob.objects.create(provider="openai_compat", route=AIModelRoute.objects.first(),
+                                    batch_id="batch_x", task="fast", feature="job_summary", user_id=user.pk,
+                                    callback="job_summary", context={"job_id": "x", "language": "en"},
+                                    status="submitted")
+    monkeypatch.setattr(gateway.PROVIDERS["openai_compat"], "batch_status", lambda route, bid: "expired")
+
+    assert batch.poll() == {"done": 0, "errors": 1}
+    job.refresh_from_db()
+    assert job.status == "error"
+    assert fallback_calls == [{"job_id": "x", "language": "en"}]
+
+
+fallback_calls = []
+
+
+def fallback_callback(context):
+    fallback_calls.append(dict(context))
+
+
+def _job_for_batch():
+    from apps.jobs.models import Company, Job
+
+    company = Company.objects.create(name="Batch Queue Co", slug="batch-queue-co")
+    return Job.objects.create(company=company, title="Analyst", slug="analyst-batch",
+                              description="Build reports", source_url="https://example.test/job/2",
+                              posted_at=date.today())
+
+
+def test_job_summary_batch_is_flag_gated_and_deduplicated(_fresh):
+    from apps.core.models import FeatureFlag
+    from apps.jobs.job_summary import queue_summary_batch
+
+    _route()
+    AIGatewayConfig.objects.create(enabled=True)
+    gateway.invalidate()
+    job = _job_for_batch()
+    flag, _ = FeatureFlag.objects.get_or_create(key="ai_batch_jobs", defaults={"label": "Batch AI jobs"})
+    flag.is_enabled = False
+    flag.save()
+    cache.clear()
+    assert queue_summary_batch(job, "en") is False
+    assert AIBatchJob.objects.count() == 0
+
+    flag.is_enabled = True
+    flag.save()
+    cache.clear()
+    assert queue_summary_batch(job, "en") is True
+    assert AIBatchJob.objects.count() == 1
+    assert queue_summary_batch(job, "en") is True  # pending batch: no duplicate, no live call
+    assert AIBatchJob.objects.count() == 1
+
+
+def test_retry_cap_makes_a_terminal_error(monkeypatch):
+    from apps.intelligence.models import AIBatchJob
+
+    _route()
+    AIGatewayConfig.objects.create(enabled=True)
+    gateway.invalidate()
+    job = AIBatchJob.objects.create(provider="openai_compat", route=AIModelRoute.objects.first(),
+                                    batch_id="batch_y", task="fast", feature="job_summary",
+                                    callback="", context={}, status="submitted")
+    monkeypatch.setattr(batch, "MAX_ATTEMPTS", 2)
+
+    def boom(route, bid):
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(gateway.PROVIDERS["openai_compat"], "batch_status", boom)
+    assert batch.poll() == {"done": 0, "errors": 1}
+    job.refresh_from_db()
+    assert job.status == "callback_error" and job.attempts == 1
+    assert batch.poll() == {"done": 0, "errors": 1}
+    job.refresh_from_db()
+    assert job.status == "error" and job.attempts == 2

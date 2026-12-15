@@ -6,10 +6,11 @@ used only to build the request. Errors are scrubbed (gateway/sanitize.py) before
 """
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import dataclass
-import json
 from decimal import Decimal
+from urllib.parse import quote
 
 import httpx
 
@@ -113,7 +114,7 @@ def _request(route: ResolvedRoute, method: str, url: str, *, headers: dict, json
     return r
 
 
-def _http(route: ResolvedRoute, method: str, url: str, *, headers: dict, json: dict) -> dict:
+def _http(route: ResolvedRoute, method: str, url: str, *, headers: dict, json: dict | None = None) -> dict:
     try:
         return _request(route, method, url, headers=headers, json=json).json()
     except ValueError as e:
@@ -157,33 +158,48 @@ class AnthropicProvider:
                      headers=self._batch_headers(route), json=body)
         return str(data.get("id") or "")
 
+    def _batch_url(self, route: ResolvedRoute, batch_id: str, suffix: str = "") -> str:
+        safe_id = quote(batch_id, safe="")
+        return (route.base_url or self.DEFAULT_URL).rstrip("/") + f"/v1/messages/batches/{safe_id}{suffix}"
+
     def batch_status(self, route: ResolvedRoute, batch_id: str) -> str:
-        data = _http(route, "GET", (route.base_url or self.DEFAULT_URL).rstrip("/") +
-                     f"/v1/messages/batches/{batch_id}", headers=self._batch_headers(route), json={})
+        data = _http(route, "GET", self._batch_url(route, batch_id), headers=self._batch_headers(route), json=None)
         return str(data.get("processing_status") or data.get("status") or "")
 
-    def batch_results(self, route: ResolvedRoute, batch_id: str) -> list[tuple[str, LLMResponse]]:
-        """Read the JSONL results. The caller records usage and hands the text to the feature, never our DB."""
-        text = _http_text(route, "GET", (route.base_url or self.DEFAULT_URL).rstrip("/") +
-                          f"/v1/messages/batches/{batch_id}/results", headers=self._batch_headers(route))
-        out = []
+    def batch_results(self, route: ResolvedRoute, batch_id: str) -> dict[str, tuple[LLMResponse | None, str]]:
+        """Read the JSONL results once. The caller records usage and hands the text on; we never store it."""
+        text = _http_text(route, "GET", self._batch_url(route, batch_id, "/results"),
+                          headers=self._batch_headers(route))
+        try:
+            from apps.intelligence.pricing import price_for
+
+            price = price_for(route.provider, route.model_id)
+            discount = (price.batch_discount or Decimal(0)) if price is not None else Decimal(0)
+        except Exception:
+            discount = Decimal(0)
+        out: dict[str, tuple[LLMResponse | None, str]] = {}
         for line in text.splitlines():
             line = line.strip()
             if not line:
                 continue
-            row = json.loads(line)
-            result = row.get("result") or {}
-            if result.get("type") != "succeeded":
-                continue
-            message = result.get("message") or {}
-            body_text = "".join(b.get("text", "") for b in message.get("content", []) if isinstance(b, dict))
-            usage = message.get("usage", {}) or {}
-            tin, tout = int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
-            cread, cwrite = usage.get("cache_read_input_tokens"), usage.get("cache_creation_input_tokens")
-            cost = _cost(route, tin, tout) + _cache_cost(route, int(cread or 0), int(cwrite or 0))
-            out.append((str(row.get("custom_id") or ""),
-                        LLMResponse(content=body_text, model=route.model_id, tokens_in=tin, tokens_out=tout,
-                                    cost_usd=cost, metadata=_cache_meta(cread, cwrite))))
+            try:
+                row = json.loads(line)
+                cid = str(row.get("custom_id") or "")
+                result = row.get("result") or {}
+                if result.get("type") != "succeeded":
+                    out[cid] = (None, str(result.get("type") or "error"))
+                    continue
+                message = result.get("message") or {}
+                body_text = "".join(b.get("text", "") for b in message.get("content", []) if isinstance(b, dict))
+                usage = message.get("usage", {}) or {}
+                tin, tout = int(usage.get("input_tokens", 0) or 0), int(usage.get("output_tokens", 0) or 0)
+                cread, cwrite = usage.get("cache_read_input_tokens"), usage.get("cache_creation_input_tokens")
+                cost = _cost(route, tin, tout) + _cache_cost(route, int(cread or 0), int(cwrite or 0))
+                cost = float(Decimal(str(cost)) * (Decimal(1) - discount))
+                out[cid] = (LLMResponse(content=body_text, model=route.model_id, tokens_in=tin, tokens_out=tout,
+                                        cost_usd=cost, metadata=_cache_meta(cread, cwrite)), "")
+            except (TypeError, ValueError):
+                continue  # one bad line must not lose the other results
         return out
 
     def complete(self, route: ResolvedRoute, request: LLMRequest) -> LLMResponse:

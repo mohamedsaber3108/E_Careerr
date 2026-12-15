@@ -513,6 +513,7 @@ class AIBatchJob(UUIDModel):
     context = models.JSONField(default=dict, blank=True)
     error = models.CharField(max_length=300, blank=True)
     usage_recorded = models.BooleanField(default=False)
+    attempts = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(null=True, blank=True)

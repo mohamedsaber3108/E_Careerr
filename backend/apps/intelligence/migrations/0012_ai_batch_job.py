@@ -27,6 +27,8 @@ class Migration(migrations.Migration):
                 ('callback', models.CharField(blank=True, max_length=40)),
                 ('context', models.JSONField(blank=True, default=dict)),
                 ('error', models.CharField(blank=True, max_length=300)),
+                ('usage_recorded', models.BooleanField(default=False)),
+                ('attempts', models.PositiveIntegerField(default=0)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('completed_at', models.DateTimeField(blank=True, null=True)),

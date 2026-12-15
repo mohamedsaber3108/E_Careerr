@@ -87,6 +87,15 @@ def apply_batch_summary(response, context: dict) -> None:
                    response.content, getattr(response, "model", ""))
 
 
+def fallback_batch_summary(context: dict) -> None:
+    """A failed batch must not lose the summary: queue the normal live worker once."""
+    from apps.jobs.tasks import generate_job_summary
+
+    job_id = (context or {}).get("job_id")
+    if Job.objects.filter(pk=job_id).exists():
+        generate_job_summary.delay(str(job_id), normalise_language((context or {}).get("language")))
+
+
 def generate_summary(job: Job, language: str) -> JobAISummary | None:
     """Create the cached summary for (job, language). Returns None when skipped or when the model fails."""
     language = normalise_language(language)
@@ -117,8 +126,15 @@ def queue_summary_batch(job: Job, language: str) -> bool:
     if not (job.description or "").strip() or not has_route() or get_cached(job, language):
         return False
     from apps.intelligence.gateway import batch
+    from apps.intelligence.models import AIBatchJob
 
     try:
+        pending = AIBatchJob.objects.filter(callback="job_summary",
+                                            status__in=("submitted", "callback_error"),
+                                            context__job_id=str(job.pk),
+                                            context__language=language).exists()
+        if pending:
+            return True  # already queued; do not submit a duplicate or start a live call
         return batch.submit(_request_for(job, language), task=SUMMARY_TASK, feature="job_summary",
                             callback="job_summary",
                             context={"job_id": str(job.pk), "language": language}) is not None

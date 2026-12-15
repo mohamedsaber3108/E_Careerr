@@ -8,8 +8,11 @@ fall back to `gateway.generate`.
 from __future__ import annotations
 
 import importlib
+import json
 import logging
+from datetime import timedelta
 
+from django.core.cache import cache
 from django.utils import timezone
 
 from . import redaction, usage
@@ -18,9 +21,20 @@ from .resolve import enabled, resolve
 
 logger = logging.getLogger(__name__)
 
+POLL_LOCK = "ai:batch:poll:lock"
+MAX_ATTEMPTS = 6
+MAX_AGE = timedelta(hours=24)
 # callback key -> dotted function (response, context dict). Only these keys can be stored on a job.
 BATCH_CALLBACKS = {
     "job_summary": "apps.jobs.job_summary.apply_batch_summary",
+}
+# fallback key -> dotted function (context dict) run once when a batch cannot produce a result.
+BATCH_FALLBACKS = {
+    "job_summary": "apps.jobs.job_summary.fallback_batch_summary",
+}
+# callback key -> context keys it may carry. Keeps prompt/PII text out of the row.
+BATCH_CONTEXT_KEYS = {
+    "job_summary": {"job_id", "language"},
 }
 
 
@@ -35,6 +49,12 @@ def _route_for(job):
     return _to_resolved(row) if row else None
 
 
+def _call(target: str, *args) -> None:
+    module_name, func_name = target.rsplit(".", 1)
+    func = getattr(importlib.import_module(module_name), func_name)
+    func(*args)
+
+
 def submit(request, *, task: str, feature: str, user_id: int | None = None, callback: str = "",
            context: dict | None = None):
     """Send one request as a batch. Returns the AIBatchJob, or None when no batch-capable route exists.
@@ -44,8 +64,19 @@ def submit(request, *, task: str, feature: str, user_id: int | None = None, call
     """
     from apps.intelligence.models import AIBatchJob
 
+    context = context or {}
     if callback and callback not in BATCH_CALLBACKS:
         raise ValueError(f"Unknown batch callback: {callback}")
+    allowed = BATCH_CONTEXT_KEYS.get(callback, set())
+    if set(context) - allowed:
+        raise ValueError("Batch context has keys this callback does not allow")
+    if len(json.dumps(context)) > 500 or any(not isinstance(v, (str, int)) for v in context.values()):
+        raise ValueError("Batch context must be small id values")
+    from . import budget, limits
+
+    budget.check(feature)  # a hard global/feature budget stops batch work too
+    if user_id and limits.hit_for(user_id) is not None:
+        return None  # the caller's live path gives the person their degrade/limit answer
     route = resolve(task) if enabled() else None
     if route is None:
         return None
@@ -53,7 +84,7 @@ def submit(request, *, task: str, feature: str, user_id: int | None = None, call
     if provider is None or not getattr(provider, "supports_batch", False):
         return None
     job = AIBatchJob.objects.create(provider=route.provider, route_id=route.route_id, task=task, feature=feature,
-                                    user_id=user_id, callback=callback, context=context or {},
+                                    user_id=user_id, callback=callback, context=context,
                                     status="submitted")
     try:
         safe = redaction.apply_request(request, route.provider)
@@ -72,52 +103,104 @@ def submit(request, *, task: str, feature: str, user_id: int | None = None, call
     return job
 
 
-def _finish(job, response, source="batch") -> None:
-    usage.record(route=_route_for(job), task=job.task, feature=job.feature, user_id=job.user_id,
-                 response=response, request=None, source=source)
+def _finish(job, response, route, source="batch") -> bool:
+    return bool(usage.record(route=route, task=job.task, feature=job.feature, user_id=job.user_id,
+                             response=response, request=None, source=source))
 
 
 def _callback(job, response) -> None:
     target = BATCH_CALLBACKS.get(job.callback)
+    if target:
+        _call(target, response, job.context)
+
+
+def _fallback(job) -> None:
+    target = BATCH_FALLBACKS.get(job.callback)
     if not target:
         return
-    module_name, func_name = target.rsplit(".", 1)
-    func = getattr(importlib.import_module(module_name), func_name)
-    func(response, job.context)
+    try:
+        _call(target, job.context)
+    except Exception:
+        logger.warning("ai_batch_fallback_failed job=%s", job.pk, exc_info=True)
 
 
-def poll() -> dict:
-    """Read finished batches once and run their callbacks. Safe to call often."""
+def _fail(job, error: str) -> None:
+    """Terminal failure: no more polling, and the feature gets its live fallback once."""
+    job.status, job.error = "error", error[:300]
+    job.completed_at = timezone.now()
+    job.save(update_fields=["status", "error", "attempts", "usage_recorded", "completed_at", "updated_at"])
+    _fallback(job)
+
+
+def _retry(job, error: str) -> None:
+    job.attempts += 1
+    if job.attempts >= MAX_ATTEMPTS:
+        _fail(job, f"{error} (gave up after {job.attempts} tries)")
+        return
+    job.status, job.error = "callback_error", error[:300]
+    job.save(update_fields=["status", "error", "attempts", "usage_recorded", "updated_at"])
+
+
+def _poll_jobs() -> dict:
     from apps.intelligence.models import AIBatchJob
 
     done = errors = 0
-    for job in AIBatchJob.objects.filter(status__in=("submitted", "callback_error")):
+    now = timezone.now()
+    jobs = AIBatchJob.objects.filter(status__in=("submitted", "callback_error")).order_by("created_at")[:200]
+    for job in jobs:
+        if not job.batch_id:
+            _fail(job, "provider returned no batch id")
+            errors += 1
+            continue
+        if job.created_at < now - MAX_AGE:
+            _fail(job, "batch did not finish within 24 hours")
+            errors += 1
+            continue
         route = _route_for(job)
         provider = PROVIDERS.get(job.provider)
         if route is None or provider is None:
-            job.status, job.error = "error", "route or provider no longer available"
-            job.save(update_fields=["status", "error", "updated_at"])
+            _fail(job, "route or provider no longer available")
             errors += 1
             continue
         try:
             status = provider.batch_status(route, job.batch_id)
+            if status in ("canceled", "cancelled", "expired", "failed"):
+                _fail(job, f"provider status {status}")
+                errors += 1
+                continue
             if status not in ("ended", "completed"):
                 continue
-            results = dict(provider.batch_results(route, job.batch_id))
-            if str(job.pk) not in results:
+            results = provider.batch_results(route, job.batch_id)
+            found = results.get(str(job.pk))
+            if found is None:
                 raise ValueError("no result for this request")
-            response = results[str(job.pk)]
-            _finish(job, response)
+            response, error = found
+            if error:
+                _fail(job, f"provider result {error}")
+                errors += 1
+                continue
+            if not job.usage_recorded:
+                if not _finish(job, response, route):
+                    raise RuntimeError("usage record failed")
+                job.usage_recorded = True
             _callback(job, response)
         except Exception as exc:
-            job.status = "callback_error"
-            job.error = type(exc).__name__[:300]
-            job.save(update_fields=["status", "error", "updated_at"])
+            _retry(job, type(exc).__name__)
             logger.warning("ai_batch_poll_failed job=%s error=%s", job.pk, type(exc).__name__)
             errors += 1
             continue
         job.status, job.error = "done", ""
         job.completed_at = timezone.now()
-        job.save(update_fields=["status", "error", "completed_at", "updated_at"])
+        job.save(update_fields=["status", "error", "attempts", "usage_recorded", "completed_at", "updated_at"])
         done += 1
     return {"done": done, "errors": errors}
+
+
+def poll() -> dict:
+    """Read finished batches once and run their callbacks. One poller at a time per shared cache."""
+    if not cache.add(POLL_LOCK, 1, 600):
+        return {"done": 0, "errors": 0, "skipped": 1}
+    try:
+        return _poll_jobs()
+    finally:
+        cache.delete(POLL_LOCK)
