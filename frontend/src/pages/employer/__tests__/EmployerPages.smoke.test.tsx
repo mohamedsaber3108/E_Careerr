@@ -114,8 +114,12 @@ describe("employer pages: render and primary action", () => {
     renderAt(<EmployerAnalytics />);
     expect(await screen.findByRole("heading", { name: "Hiring Analytics" })).toBeInTheDocument();
     expect(screen.getByText("Total Applicants")).toBeInTheDocument();
+    expect(screen.getByText("9")).toBeInTheDocument();   // applications total from the API
+    expect(screen.getByText("40")).toBeInTheDocument();  // views total from the API
     expect(screen.getByText("No job data yet.")).toBeInTheDocument();
     expect(s.getEmployerAnalytics).toHaveBeenCalledWith(30);
+    fireEvent.click(screen.getByRole("button", { name: "7d" }));
+    await waitFor(() => expect(s.getEmployerAnalytics).toHaveBeenCalledWith(7));
   });
 
   it("Team: lists members and invites by email", async () => {
@@ -152,13 +156,20 @@ describe("employer pages: render and primary action", () => {
     await waitFor(() => expect(s.createTalentPool).toHaveBeenCalledWith({ name: "Data" }));
   });
 
-  it("EmployerRegister: searching a company calls the search API", async () => {
-    s.searchCompanies.mockResolvedValue({ companies: [] });
+  it("EmployerRegister: find a company, create the employer profile, refresh the role, go to the dashboard", async () => {
+    s.searchCompanies.mockResolvedValue({ companies: [{ id: 7, name: "Acme", website: "acme.example", industry: "tech" }] });
+    s.createEmployerProfile.mockResolvedValue({ id: 1 });
+    s.refreshUser.mockResolvedValue(undefined);
     renderAt(<EmployerRegister />);
     expect(screen.getByRole("heading", { name: "employerRegister.title" })).toBeInTheDocument();
-    const box = screen.getAllByRole("textbox")[0];
-    fireEvent.change(box, { target: { value: "Ac" } });
-    await waitFor(() => expect(s.searchCompanies).toHaveBeenCalled());
-    expect(s.searchCompanies.mock.calls[0][0]).toBe("Ac");
+    fireEvent.change(screen.getByPlaceholderText("employerReg.searchPh"), { target: { value: "Ac" } });
+    await waitFor(() => expect(s.searchCompanies.mock.calls[0]?.[0]).toBe("Ac"));
+    fireEvent.click(await screen.findByRole("button", { name: /Acme/ }));
+    fireEvent.change(screen.getByPlaceholderText("employerReg.phJobTitle"), { target: { value: "HR Lead" } });
+    fireEvent.click(screen.getByRole("button", { name: /employerReg.createAccount/ }));
+    await waitFor(() => expect(s.createEmployerProfile).toHaveBeenCalled());
+    expect(s.createEmployerProfile.mock.calls[0][0]).toMatchObject({ company_id: 7, job_title: "HR Lead" });
+    expect(await screen.findByText("employer dashboard")).toBeInTheDocument();
+    expect(s.refreshUser).toHaveBeenCalled(); // role re-read before the employer route guard
   });
 });
