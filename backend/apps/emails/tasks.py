@@ -401,6 +401,12 @@ def send_weekly_career_digest():
     Runs every Sunday at 9 AM.
     """
     logger.info("Starting weekly career digest task (F6)")
+
+    # Seeded OFF (emails 0006): this digest never sent before, so the first real send waits for the owner.
+    from apps.core.flags import is_enabled
+    if not is_enabled("weekly_career_digest", default=False):
+        logger.info("Weekly career digest skipped: switch weekly_career_digest is off")
+        return 0
     
     # Get active job seekers
     users = User.objects.filter(

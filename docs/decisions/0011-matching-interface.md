@@ -24,16 +24,23 @@ serializers, Rashid tool `get_match_score`, admin), `search.recommendation_engin
 
 - `score(profile, job) -> MatchResult`: the unified engine, unchanged.
 - `rank(profile, jobs, limit, min_score) -> list[(job, MatchResult)]`: eligible jobs first, then score.
-- `profile_for(user) -> UserProfile | None`.
+- `profile_for(user) -> CareerProfile | None`: the canonical career profile, the same one the job page
+  (`jobs.job_page_facts`) and daily picks read. The deprecated `users.UserProfile` is not used.
 - `jobs_for_user(user, since_hours=None, limit=5, min_score=1) -> list[dict]`: recent visible jobs ranked
-  for one person, in the dict shape the alert and digest emails already use.
+  for one person, in the dict shape the alert and digest emails already use. Only jobs the person is
+  eligible for (the engine's hard gates, such as their salary floor) and scoring at least `min_score` are
+  kept. Ineligible jobs are dropped, not just sorted last.
 
 Old call sites keep working through adapters, not rewrites:
 
 - `emails.matching.get_matching_jobs_for_user` keeps its name, arguments and return shape and now calls
   `jobs_for_user`. Scores now equal the job page score. The old "job type +25" rule is gone (the engine has
-  no job-type factor); type stays visible in the email.
+  no job-type factor), so a user who set a preferred job type may see a different order; type stays
+  visible in the email.
 - `send_weekly_career_digest` calls `jobs_for_user(user, since_hours=168)` instead of the missing module.
+  Because the digest never sent before, it now sits behind the switch `weekly_career_digest`, seeded OFF
+  (emails migration 0006). When the owner turns it on, every job seeker who agreed to marketing email
+  starts getting it. Do a test send to one account in Arabic and English first.
 - `career.services.JobMatchingService` stays as it is (vector retrieval, not scoring, and unused). If vector
   retrieval is brought back, it must only pick candidates; the score still comes from the interface.
 
@@ -45,4 +52,10 @@ Old call sites keep working through adapters, not rewrites:
 ## Limits
 
 - `jobs_for_user` looks at the newest 500 visible jobs in the window, so a large window stays bounded.
+  The digest scores up to 500 jobs per opted-in user; if that run gets slow, load the window once per run
+  and pass it to `rank`.
+- `posted_at` is a date in the project timezone, so windows count whole local days and include the start
+  day: 24 hours means yesterday and today, 168 hours means the last eight calendar days. A job is never
+  missed between two daily alert runs, and it can appear in two runs in a row.
+- Email links stay `/jobs/<id>/`, the route the job page uses (`/jobs/:id`).
 - The engine is deterministic. Semantic or AI ranking (spec 12 R1) plugs in behind this interface later.

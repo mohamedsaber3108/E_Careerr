@@ -5,9 +5,11 @@ deterministic UnifiedMatchingEngine, so an email, the job page and Rashid show t
 """
 from __future__ import annotations
 
+import math
 from datetime import timedelta
 from typing import Iterable
 
+from django.db.models import F
 from django.utils import timezone
 
 from .engine import MatchResult, unified_matching_engine
@@ -31,11 +33,26 @@ def rank(profile, jobs: Iterable, limit: int | None = None, min_score: float = 0
 
 
 def profile_for(user):
-    from apps.users.models import UserProfile
+    """The canonical career profile (apps.career.CareerProfile), the same one the job page and daily picks read.
+
+    apps.users.UserProfile is deprecated and most real users have no row there.
+    """
+    from apps.career.models import CareerProfile
 
     if user is None or not getattr(user, "pk", None):
         return None
-    return UserProfile.objects.filter(user=user).first()
+    return CareerProfile.objects.filter(user=user).first()
+
+
+def window_start(since_hours: int):
+    """First posted_at date inside a window of `since_hours`.
+
+    posted_at is a date (no time), stored in the project timezone. So the window is counted in whole local days
+    and includes the day the window starts on: 24 hours means yesterday and today, 168 hours means the last
+    eight calendar days. A job is never missed between two daily runs; it can show in two runs in a row.
+    """
+    days = max(1, math.ceil(since_hours / 24))
+    return timezone.localdate() - timedelta(days=days)
 
 
 def _email_row(job, result: MatchResult) -> dict:
@@ -65,8 +82,9 @@ def _email_row(job, result: MatchResult) -> dict:
 def jobs_for_user(user, since_hours: int | None = None, limit: int = 5, min_score: float = 1) -> list[dict]:
     """Recent visible jobs ranked for one person, in the dict shape the alert and digest emails use.
 
-    Returns [] when the person has no profile. Only jobs with a score of at least `min_score` are kept, so a
-    job with nothing in common is never mailed.
+    Returns [] when the person has no career profile. Kept: jobs the person is eligible for (the engine's hard
+    gates, such as their salary floor) with a score of at least `min_score`. The window is described in
+    `window_start`.
     """
     from apps.jobs.visibility import public_visible_jobs
 
@@ -75,7 +93,7 @@ def jobs_for_user(user, since_hours: int | None = None, limit: int = 5, min_scor
         return []
     jobs = public_visible_jobs().select_related("company").prefetch_related("tags")
     if since_hours:
-        # posted_at is a date, so the window is counted in whole days (at least today).
-        jobs = jobs.filter(posted_at__gte=(timezone.now() - timedelta(hours=since_hours)).date())
-    jobs = jobs.order_by("-posted_at", "-id")[:CANDIDATE_CAP]
-    return [_email_row(job, result) for job, result in rank(profile, jobs, limit=limit, min_score=min_score)]
+        jobs = jobs.filter(posted_at__gte=window_start(since_hours))
+    jobs = jobs.order_by(F("posted_at").desc(nulls_last=True), "-id")[:CANDIDATE_CAP]
+    kept = [(job, result) for job, result in rank(profile, jobs, min_score=min_score) if result.eligible]
+    return [_email_row(job, result) for job, result in kept[:limit]]
