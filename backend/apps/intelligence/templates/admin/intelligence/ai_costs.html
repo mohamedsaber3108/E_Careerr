@@ -20,6 +20,23 @@
     <p class="muted">{% translate "Built every night from each AI call, and every hour for today. Days built in this range:" %} {{ data.built_days }}</p>
   </section>
 
+  <section>
+    <h2>{% translate "Estimated margin per plan" %}</h2>
+    <p class="muted">{% translate "Estimate: plan list price x users with AI use, scaled to the days shown, minus AI cost. Needs the EGP-per-USD rate (AI_COST_EGP_PER_USD) for plans priced in EGP." %}</p>
+    <table>
+      <tr><th>{% translate "Plan" %}</th><th>{% translate "Users" %}</th><th>{% translate "Cost (USD)" %}</th>
+          <th>{% translate "Estimated revenue (list price)" %}</th><th>{% translate "Margin" %}</th><th>{% translate "Margin %" %}</th></tr>
+      {% for m in margins %}
+      <tr><td>{{ m.plan }}</td><td>{{ m.users }}</td><td>{{ m.cost_usd }}</td>
+          <td>{% if m.revenue is not None %}{{ m.revenue }} {{ m.currency }}{% else %}-{% endif %}</td>
+          <td>{% if m.margin is not None %}{{ m.margin }} {{ m.currency }}{% else %}{% translate "Unknown" %}{% endif %}</td>
+          <td>{% if m.margin_pct is not None %}{{ m.margin_pct }}%{% else %}-{% endif %}</td></tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">{% translate "No AI cost in this period." %}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+
   {% for block in blocks %}
   <section>
     <h2>{{ block.title }}</h2>
