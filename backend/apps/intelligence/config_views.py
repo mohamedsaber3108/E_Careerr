@@ -79,10 +79,10 @@ def _budget_row(b: AIBudget) -> dict:
         remaining = str(max(Decimal("0"), b.monthly_limit_usd - spent)) if b.monthly_limit_usd else ""
     else:
         # a plan budget is a per-person allowance, so it has no single shared spent figure
-        spent = today = ""
-        remaining = ""
+        spent = today = remaining = "-"
+    monthly = "" if b.scope == "user_daily" and not b.monthly_limit_usd else str(b.monthly_limit_usd)
     return {
-        "id": b.pk, "scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": str(b.monthly_limit_usd),
+        "id": b.pk, "scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": monthly,
         "hard_stop": b.hard_stop, "spent_usd": str(spent),
         "remaining_usd": remaining,
         "daily_limit_usd": None if b.daily_limit_usd is None else f"{Decimal(b.daily_limit_usd):.2f}",
@@ -442,6 +442,18 @@ class AIBudgetView(APIView):
         if scope in ("feature", "plan", "user_daily") and not key:
             return _fail("feature_key is required for this scope.", "bad_feature", status.HTTP_400_BAD_REQUEST,
                          "feature_key")
+        if scope == "user_daily":
+            from django.contrib.auth import get_user_model
+
+            if not key.isdigit() or not get_user_model().objects.filter(pk=int(key)).exists():
+                return _fail("feature_key must be an existing user id.", "bad_feature",
+                             status.HTTP_400_BAD_REQUEST, "feature_key")
+        if scope == "plan":
+            from apps.payments.models_catalogue import Plan
+
+            if not Plan.objects.filter(slug=key).exists():
+                return _fail("feature_key must be an existing plan slug.", "bad_feature",
+                             status.HTTP_400_BAD_REQUEST, "feature_key")
         limit, err = _num(body, "monthly_limit_usd", Decimal, 0, 10_000_000, allow_none=scope == "user_daily")
         if err or (scope != "user_daily" and limit is None):
             return _fail(err or "monthly_limit_usd is required.", "bad_limit", status.HTTP_400_BAD_REQUEST,

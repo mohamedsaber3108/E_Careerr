@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Q, Sum
+from django.db.models import Sum
 from django.utils import timezone
 
 from . import budget
@@ -36,18 +36,22 @@ USER_DAILY_NOTE = {
 }
 
 
-def plan_slug(user_id: int) -> str:
-    """The user's plan slug (company plan first), cached for a minute. Empty when it cannot be resolved."""
+def plan_slug(user_id: int) -> str | None:
+    """The user's plan slug (company plan first), cached for a minute.
+
+    Empty string means the user has no plan. None means the lookup failed: callers then enforce every plan
+    budget rather than letting a database problem silently switch the limit off (fail closed).
+    """
     key = f"ai:limit:plan:{user_id}"
     hit = cache.get(key)
     if hit is not None:
         return hit
-    slug = ""
     try:
         from django.contrib.auth import get_user_model
 
         from apps.payments import entitlements
 
+        slug = ""
         user = get_user_model().objects.filter(pk=user_id).first()
         if user is not None:
             for subject in entitlements.subjects_for_user(user):
@@ -56,7 +60,8 @@ def plan_slug(user_id: int) -> str:
                     slug = plan.slug
                     break
     except Exception:
-        logger.warning("ai_limit_plan_lookup_failed user=%s", user_id, exc_info=True)
+        logger.error("ai_limit_plan_lookup_failed user=%s", user_id, exc_info=True)
+        return None
     cache.set(key, slug, 60)
     return slug
 
@@ -88,43 +93,66 @@ def _hit(b, kind: str, limit: Decimal) -> dict:
             "notes": USER_DAILY_NOTE if kind == "user_daily" else PLAN_NOTE}
 
 
-def hit_for(user_id: int | None) -> dict | None:
-    """The hard limit this user has reached, daily first, or None. Hard-stop-off budgets never block."""
-    if not user_id:
-        return None
+BUDGET_CACHE_KEY = "ai:limits:budgets"
+
+
+def _budgets() -> list:
+    """All AIBudget rows, cached for a minute; AIBudget saves/deletes clear the key."""
     from apps.intelligence.models import AIBudget
 
-    slug = plan_slug(user_id)
-    query = Q(scope="user_daily", feature_key=str(user_id))
-    if slug:
-        query |= Q(scope="plan", feature_key=slug)
-    budgets = list(AIBudget.objects.filter(query))
+    rows = cache.get(BUDGET_CACHE_KEY)
+    if rows is None:
+        rows = list(AIBudget.objects.all())
+        cache.set(BUDGET_CACHE_KEY, rows, 60)
+    return rows
+
+
+def forget() -> None:
+    """Called by the AIBudget save/delete signals so a limit change applies at once."""
+    cache.delete(BUDGET_CACHE_KEY)
+
+
+def hit_for(user_id: int | None) -> dict | None:
+    """The hard limit this user has reached, daily first, or None. Hard-stop-off budgets never block.
+
+    A failed plan lookup fails closed: every plan budget is checked against this user's own spend. A user-daily
+    row with no daily limit does nothing (the admin form requires one).
+    """
+    if not user_id:
+        return None
+    budgets = _budgets()
+    day_spent = None
     for b in budgets:  # daily first: the shortest wait gets the first explanation
-        if b.scope != "user_daily" or not b.hard_stop:
+        if b.scope != "user_daily" or b.feature_key != str(user_id) or not b.hard_stop:
             continue
-        spent = user_day_spend(user_id)
-        limit = b.daily_limit_usd if b.daily_limit_usd is not None else Decimal(b.monthly_limit_usd)
-        if limit > 0 and spent >= limit:
-            return _hit(b, "user_daily", limit)
+        if b.daily_limit_usd is None:
+            continue
+        if day_spent is None:
+            day_spent = user_day_spend(user_id)
+        if day_spent >= b.daily_limit_usd:
+            return _hit(b, "user_daily", Decimal(b.daily_limit_usd))
+    slug = plan_slug(user_id)
     for b in budgets:
-        if b.scope != "plan":
+        if b.scope != "plan" or not b.hard_stop:
             continue
-        try:
-            budget._alerts(b, user_month_spend(user_id), user_day_spend(user_id))
-        except Exception:
-            logger.warning("ai_limit_alert_failed plan=%s", slug, exc_info=True)
-        if not b.hard_stop:
+        if slug is not None and b.feature_key != slug:
             continue
         if b.monthly_limit_usd and user_month_spend(user_id) >= b.monthly_limit_usd:
             return _hit(b, "plan", Decimal(b.monthly_limit_usd))
-        if b.daily_limit_usd is not None and user_day_spend(user_id) >= b.daily_limit_usd:
+        if day_spent is None:
+            day_spent = user_day_spend(user_id)
+        if b.daily_limit_usd is not None and day_spent >= b.daily_limit_usd:
             return _hit(b, "plan", Decimal(b.daily_limit_usd))
     return None
 
 
 def note_for(user_id: int | None, language: str = "en") -> str:
     """The user-facing note for a limit reached now (falls back to the general AI limit note)."""
-    hit = hit_for(user_id)
+    try:
+        hit = hit_for(user_id)
+    except Exception:
+        logger.error("ai_limit_note_lookup_failed user=%s", user_id, exc_info=True)
+        hit = None
     notes = hit["notes"] if hit else budget.LIMIT_NOTE
     return notes.get(language, notes["en"])
 
@@ -150,8 +178,15 @@ def _cap_route(route, cap: int):
                                fallback=_cap_route(route.fallback, cap) if route.fallback else None)
 
 
+def _route_fits(task: str, candidate: str) -> bool:
+    """A vision request needs a vision route; a text request must not land on a vision-only route."""
+    if task == "vision":
+        return candidate == "vision"
+    return candidate in ("chat", "reasoning", "fast")
+
+
 def cheaper_route(task: str, current):
-    """The cheapest active route for the same task that costs less than `current`, or None.
+    """The cheapest active route that can serve the same kind of request for less than `current`, or None.
 
     Routes with an unknown price (0) are never treated as cheaper. Admin-configured credentials only.
     """
@@ -166,7 +201,7 @@ def cheaper_route(task: str, current):
         # a fallback the admin already attached is the natural cheaper route
         fb = current.fallback
         while fb is not None:
-            if fb.task in TEXT_TASKS and 0 < _score(fb) < _score(current):
+            if _route_fits(task, fb.task) and 0 < _score(fb) < _score(current):
                 return fb
             fb = fb.fallback
         table = prices_in_force()
@@ -175,7 +210,7 @@ def cheaper_route(task: str, current):
         rows = AIModelRoute.objects.select_related("credential", "fallback_route__credential").filter(
             task__in=TEXT_TASKS, is_active=True).exclude(pk=current.route_id)
         for row in rows:
-            if not row.credential.is_active:
+            if not row.credential.is_active or not _route_fits(task, row.task):
                 continue
             cin, cout, _src = route_costs(row.credential.provider, row.model_id, row.cost_in_per_1k,
                                           row.cost_out_per_1k, table)
@@ -211,8 +246,12 @@ def degraded_answer(user_id: int | None, message: str, language: str = "en"):
     Returns an LLMResponse when the cheaper path works, an AIBudgetExceeded when even that cannot serve the
     request, and None when no user limit is active or the provider failed. The caller keeps its no-AI path.
     """
-    if hit_for(user_id) is None:
-        return None
+    try:
+        if hit_for(user_id) is None:
+            return None
+    except Exception:
+        logger.error("ai_degraded_answer_limit_lookup_failed user=%s", user_id, exc_info=True)
+        return AIBudgetExceeded("limits", "", notes=budget.LIMIT_NOTE)
     from apps.intelligence.llm_plugin import LLMRequest
     from apps.intelligence.untrusted import with_rule
 

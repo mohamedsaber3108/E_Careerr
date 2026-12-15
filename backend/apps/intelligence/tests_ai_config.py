@@ -280,3 +280,24 @@ def test_usage_by_task_route_product_area_and_staff_for_1_7_30_days():
     assert [(s["staff_id"], s["calls"], Decimal(s["cost_usd"])) for s in d1["by_staff"]] == [(root.pk, 1, Decimal("0.04"))]
     assert {a["area"]: a["calls"] for a in d30["by_area"]}["rashid"] == 3  # the 10-day-old row counts in 30 days
     assert {a["area"]: a["calls"] for a in get(7)["by_area"]}["rashid"] == 2
+
+
+@pytest.mark.django_db
+def test_plan_and_user_daily_budget_scopes():
+    from apps.intelligence.models import AIBudget
+    from apps.payments.models_catalogue import Plan
+
+    c, _ = _root()
+    Plan.objects.create(slug="pro-api", name_en="Pro API")
+    r = c.put(BASE + "budgets/", {"scope": "plan", "feature_key": "pro-api", "monthly_limit_usd": "5",
+                                  "hard_stop": True, "reason": "plan cap"}, format="json")
+    assert r.status_code == 200, r.content
+    assert c.put(BASE + "budgets/", {"scope": "plan", "feature_key": "typo", "monthly_limit_usd": "5",
+                                     "reason": "bad"}, format="json").status_code == 400
+    assert c.put(BASE + "budgets/", {"scope": "user_daily", "feature_key": "abc",
+                                     "daily_limit_usd": "0.5", "reason": "bad"}, format="json").status_code == 400
+    user = User.objects.create_user(email="api-daily@example.test", password=None)
+    r = c.put(BASE + "budgets/", {"scope": "user_daily", "feature_key": str(user.pk),
+                                  "daily_limit_usd": "0.5", "reason": "daily cap"}, format="json")
+    assert r.status_code == 200, r.content
+    assert AIBudget.objects.get(scope="user_daily", feature_key=str(user.pk)).daily_limit_usd == 0.5

@@ -366,6 +366,16 @@ def _save_budget(request, reason):
         return _fail(request, _("A plan slug is required for a plan budget."))
     if scope == "user_daily" and not key:
         return _fail(request, _("A user id is required for a user daily budget."))
+    if scope == "user_daily":
+        from django.contrib.auth import get_user_model
+
+        if not key.isdigit() or not get_user_model().objects.filter(pk=int(key)).exists():
+            return _fail(request, _("Enter the id of an existing user."))
+    if scope == "plan":
+        from apps.payments.models_catalogue import Plan
+
+        if not Plan.objects.filter(slug=key).exists():
+            return _fail(request, _("Enter the slug of an existing plan."))
     try:
         limit = _decimal(p.get("monthly_limit_usd"), lo=0, hi=10_000_000, allow_blank=scope == "user_daily")
         daily = _decimal(p.get("daily_limit_usd"), lo=0, hi=10_000_000)

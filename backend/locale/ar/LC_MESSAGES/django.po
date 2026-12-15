@@ -22280,3 +22280,9 @@ msgstr "الهامش"
 
 msgid "Margin %"
 msgstr "نسبة الهامش %"
+
+msgid "Enter the id of an existing user."
+msgstr "أدخل معرّف مستخدم موجود."
+
+msgid "Enter the slug of an existing plan."
+msgstr "أدخل اسم باقة موجودة."

@@ -61,7 +61,7 @@ def _spend(user, usd):
 
 def test_plan_budget_degrades_to_a_cheaper_route_and_shorter_answer(_fresh):
     user, plan = _user_with_plan()
-    expensive = _route("big", cin="1", cout="2")
+    _route("big", cin="1", cout="2")
     cheap = _route("small", task="fast", cin="0.1", cout="0.2")
     AIGatewayConfig.objects.create(enabled=True)
     AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
@@ -75,7 +75,6 @@ def test_plan_budget_degrades_to_a_cheaper_route_and_shorter_answer(_fresh):
     route, request = _fresh.calls[-1]
     assert route.route_id == cheap.pk and route.model_id == "small"
     assert route.max_tokens == 256 and request.max_tokens == 256
-    assert expensive.pk != cheap.pk
 
 
 def test_plan_budget_refuses_with_upgrade_note_when_no_cheaper_answer_exists():
@@ -140,6 +139,7 @@ def test_admin_can_save_plan_and_user_daily_budgets(client):
     boss.is_staff, boss.is_superuser = True, True
     boss.save(update_fields=["is_staff", "is_superuser"])
     client.force_login(boss)
+    Plan.objects.create(slug="pro", name_en="Pro")
     base = {"action": "save_budget", "reason": "set plan allowance", "hard_stop": "on"}
     r = client.post(reverse("admin:ai_config"),
                     {**base, "scope": "plan", "feature_key": "pro", "monthly_limit_usd": "10",
@@ -192,3 +192,63 @@ def test_degraded_answer_returns_the_limit_when_no_cheaper_route():
 
     assert isinstance(outcome, gateway.AIBudgetExceeded)
     assert "Upgrade your plan" in outcome.notes["en"]
+
+
+def test_rashid_service_at_a_plan_limit_gets_the_degraded_answer(_fresh, monkeypatch):
+    from apps.rashid.models import RashidConversation
+    from apps.rashid.service import RashidService
+
+    user, plan = _user_with_plan("pro9")
+    _route("big", cin="1", cout="2")
+    _route("small", task="fast", cin="0.1", cout="0.2")
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "2")
+    gateway.invalidate()
+    conv = RashidConversation.objects.create(user=user, mode="general")
+    monkeypatch.setattr(RashidService, "_invoke_bedrock",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("agent must not run")))
+
+    assert RashidService().generate_response(conv, "How do I write a CV?") == "ok"
+
+
+def test_chat_view_at_a_plan_limit_returns_the_degraded_answer(_fresh):
+    from rest_framework.test import APIClient
+
+    from apps.core.models import FeatureFlag
+
+    FeatureFlag.objects.update_or_create(key="rashid", defaults={"label": "Rashid", "is_enabled": True})
+    user, plan = _user_with_plan("pro10")
+    _route("big", cin="1", cout="2")
+    _route("small", task="fast", cin="0.1", cout="0.2")
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "2")
+    gateway.invalidate()
+    client = APIClient()
+    client.force_authenticate(user)
+
+    body = client.post("/api/v1/intelligence/rashid/chat/", {"message": "Hello"}, format="json").json()
+    body = body.get("data", body)
+    assert body["ai_status"] == "degraded" and body["response"] == "ok"
+
+
+def test_user_daily_zero_blocks_and_null_daily_is_ignored():
+    user = User.objects.create_user(email="zero-limit@example.test", password=None)
+    AIBudget.objects.create(scope="user_daily", feature_key=str(user.pk), monthly_limit_usd=Decimal("0"),
+                            daily_limit_usd=Decimal("0"))
+    assert limits.hit_for(user.pk)["kind"] == "user_daily"
+    b = AIBudget.objects.get(scope="user_daily", feature_key=str(user.pk))
+    b.daily_limit_usd = None
+    b.save()
+    assert limits.hit_for(user.pk) is None
+
+
+def test_failed_plan_lookup_fails_closed(monkeypatch):
+    user, plan = _user_with_plan("pro11")
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "2")
+    from apps.payments import entitlements
+
+    monkeypatch.setattr(entitlements, "plan_for", lambda subject: (_ for _ in ()).throw(RuntimeError("db down")))
+    assert limits.hit_for(user.pk)["kind"] == "plan"

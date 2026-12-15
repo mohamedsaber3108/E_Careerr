@@ -331,8 +331,8 @@ class RashidService:
         brain_on = brain.brain_enabled(conversation.user)
         try:
             if self._ai_limit_reached(conversation):
-                # Spec 01b: a used-up AI budget gives the no-model answer with an "AI limit reached" note.
-                response = self._limit_reply(conversation, user_message, brain_on, lang)
+                # Spec 13 R4: a plan/daily limit first gets a cheaper short answer; otherwise the limit note.
+                response = self._degraded_limit_reply(conversation, user_message, brain_on, lang)
             elif bedrock_service.is_available and not (brain_on and not brain.model_configured()):
                 try:
                     from apps.intelligence.untrusted import guard_output
@@ -433,7 +433,8 @@ class RashidService:
             return (budget.reached("rashid_agent", conversation.user_id)
                     or budget.reached("rashid_chat", conversation.user_id))
         except Exception:
-            return False
+            # Fail closed: a limit-check failure must not turn into unlimited AI.
+            return True
 
     def _degraded_limit_reply(self, conversation, user_message, brain_on: bool, lang: str = "") -> str:
         from apps.intelligence.gateway import AIBudgetExceeded, limits
