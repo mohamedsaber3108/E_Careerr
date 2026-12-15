@@ -40,7 +40,45 @@ export type RasheedExpressionName =
   | "neutral"
   | "happy"
   | "encouraging"
-  | "focused";
+  | "focused"
+  // Spec 11 R1: emotions, added after the original four (those keep working).
+  | "curious"
+  | "proud"
+  | "concerned"
+  | "celebrating"
+  | "sleepy"
+  | "alert"
+  | "empathetic"
+  | "thinking";
+
+/** Every expression name, in order. Renderers and the reaction engine validate against this list. */
+export const RASHEED_EXPRESSIONS: readonly RasheedExpressionName[] = [
+  "neutral", "happy", "encouraging", "focused",
+  "curious", "proud", "concerned", "celebrating", "sleepy", "alert", "empathetic", "thinking",
+];
+
+export function isRasheedExpression(value: unknown): value is RasheedExpressionName {
+  return typeof value === "string" && (RASHEED_EXPRESSIONS as readonly string[]).includes(value);
+}
+
+/** One-shot body states that `react()` can play. */
+export type RasheedReactionKind = "reacting" | "celebrating" | "greeting" | "pointing";
+
+/** The body state an emotion plays when `react()` is given only an emotion. */
+export const EMOTION_BODY: Readonly<Record<RasheedExpressionName, RasheedReactionKind>> = {
+  neutral: "reacting",
+  happy: "reacting",
+  encouraging: "reacting",
+  focused: "reacting",
+  curious: "reacting",
+  proud: "celebrating",
+  concerned: "reacting",
+  celebrating: "celebrating",
+  sleepy: "reacting",
+  alert: "pointing",
+  empathetic: "reacting",
+  thinking: "reacting",
+};
 
 /** One-shot states auto-return to `idle` after they play. */
 export const ONE_SHOT_STATES: ReadonlySet<RasheedStateName> = new Set([
@@ -84,8 +122,13 @@ export interface RasheedController extends RasheedSnapshot {
   say: (message: string, expression?: RasheedExpressionName) => void;
   /** Stop talking / clear message → back to idle. */
   hush: () => void;
-  /** Fire a one-shot reaction that auto-returns to idle. */
-  react: (kind?: "reacting" | "celebrating" | "greeting" | "pointing") => void;
+  /**
+   * Fire a one-shot reaction that auto-returns to idle. The optional expression is set at the same time
+   * (spec 11 R1); without it the expression is left as it is, as before.
+   */
+  react: (kind?: RasheedReactionKind, expression?: RasheedExpressionName) => void;
+  /** Show an emotion: sets the expression and plays its body reaction (see EMOTION_BODY). Unknown names are ignored. */
+  emote: (expression: RasheedExpressionName) => void;
   /** Push viseme weights for the current audio frame (future TTS lip-sync). */
   setVisemes: (weights: Float32Array | null) => void;
 }
@@ -161,10 +204,19 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
   }, [clearReturn]);
 
   const react = useCallback(
-    (kind: "reacting" | "celebrating" | "greeting" | "pointing" = "reacting") => {
+    (kind: RasheedReactionKind = "reacting", expression?: RasheedExpressionName) => {
+      if (expression && isRasheedExpression(expression)) setExpression(expression);
       setState(kind);
     },
-    [setState],
+    [setState, setExpression],
+  );
+
+  const emote = useCallback(
+    (expression: RasheedExpressionName) => {
+      if (!isRasheedExpression(expression)) return;
+      react(EMOTION_BODY[expression], expression);
+    },
+    [react],
   );
 
   useEffect(() => () => clearReturn(), [clearReturn]);
@@ -178,9 +230,10 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
       say,
       hush,
       react,
+      emote,
       setVisemes,
     }),
-    [snap, setState, setExpression, setGaze, say, hush, react, setVisemes],
+    [snap, setState, setExpression, setGaze, say, hush, react, emote, setVisemes],
   );
 
   return <RasheedContext.Provider value={value}>{children}</RasheedContext.Provider>;
@@ -206,5 +259,6 @@ const NOOP_CONTROLLER: RasheedController = {
   say: () => {},
   hush: () => {},
   react: () => {},
+  emote: () => {},
   setVisemes: () => {},
 };

@@ -45,6 +45,15 @@ const EXPRESSION_MORPHS: Record<RasheedExpressionName, Record<string, number>> =
   happy: { mouthSmileLeft: 0.55, mouthSmileRight: 0.55, cheekSquintLeft: 0.25, cheekSquintRight: 0.25 },
   encouraging: { mouthSmileLeft: 0.35, mouthSmileRight: 0.35, browInnerUp: 0.25, browOuterUpLeft: 0.2, browOuterUpRight: 0.2 },
   focused: { browDownLeft: 0.25, browDownRight: 0.25, eyeSquintLeft: 0.2, eyeSquintRight: 0.2 },
+  // Spec 11 R1 emotions (ARKit blendshape names; a model without one simply ignores it).
+  curious: { browInnerUp: 0.35, browOuterUpLeft: 0.3, mouthSmileLeft: 0.15, mouthSmileRight: 0.1 },
+  proud: { mouthSmileLeft: 0.6, mouthSmileRight: 0.6, cheekSquintLeft: 0.3, cheekSquintRight: 0.3, browOuterUpLeft: 0.15, browOuterUpRight: 0.15 },
+  concerned: { browInnerUp: 0.5, mouthFrownLeft: 0.2, mouthFrownRight: 0.2 },
+  celebrating: { mouthSmileLeft: 0.8, mouthSmileRight: 0.8, cheekSquintLeft: 0.4, cheekSquintRight: 0.4, jawOpen: 0.2 },
+  sleepy: { eyeBlinkLeft: 0.55, eyeBlinkRight: 0.55, mouthSmileLeft: 0.05, mouthSmileRight: 0.05 },
+  alert: { eyeWideLeft: 0.4, eyeWideRight: 0.4, browOuterUpLeft: 0.3, browOuterUpRight: 0.3 },
+  empathetic: { browInnerUp: 0.4, mouthSmileLeft: 0.25, mouthSmileRight: 0.25 },
+  thinking: { browDownLeft: 0.15, browOuterUpRight: 0.3, eyeLookUpLeft: 0.25, eyeLookUpRight: 0.25 },
 };
 
 // Ordered Oculus visemes → morph name candidates.
