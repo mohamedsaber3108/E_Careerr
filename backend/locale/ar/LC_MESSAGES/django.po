@@ -22191,3 +22191,21 @@ msgstr "رابط المصدر (https)"
 
 msgid "Save price"
 msgstr "حفظ السعر"
+
+msgid "Someone else saved this price at the same time. Try again."
+msgstr "حفظ شخص آخر هذا السعر في الوقت نفسه. حاول مرة أخرى."
+
+msgid "Not yet confirmed = this price was not checked against the provider's own price list. Check it, press Edit, clear the box and save."
+msgstr "غير مؤكد بعد = لم يُراجَع هذا السعر مقابل قائمة أسعار المزوّد نفسه. راجعه، ثم اضغط تعديل، وأزل العلامة واحفظ."
+
+msgid "Not yet confirmed"
+msgstr "غير مؤكد بعد"
+
+msgid "Change a model price"
+msgstr "تغيير سعر نموذج"
+
+msgid "Price not yet confirmed"
+msgstr "السعر غير مؤكد بعد"
+
+msgid "Add this model to the price list, or enter a route cost."
+msgstr "أضف هذا النموذج إلى قائمة الأسعار، أو أدخل تكلفة للمسار."

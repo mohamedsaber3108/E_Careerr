@@ -94,6 +94,37 @@ def test_route_costs_prefer_the_route_then_the_list_then_none():
     assert not pricing.has_price("google", "nope", 0, 0)
 
 
+def test_a_price_change_reaches_the_gateway_without_a_manual_cache_reset(cred):
+    """The post_save receiver clears the route cache, so the next call uses the new price."""
+    AIGatewayConfig.objects.update_or_create(pk=AIGatewayConfig.get().pk, defaults={"enabled": True})
+    AIModelRoute.objects.create(task="chat", credential=cred, model_id="m-2", is_active=True)
+    assert resolve.resolve("chat").cost_in_per_1k == 0
+    AIModelPrice.objects.create(provider="openai_compat", model_id="m-2", input_per_1m=5, output_per_1m=10,
+                                effective_from=timezone.localdate())
+    assert resolve.resolve("chat").cost_in_per_1k == Decimal("0.005")
+
+
+def test_route_own_cost_wins_over_the_price_list_in_the_gateway(cred):
+    AIGatewayConfig.objects.update_or_create(pk=AIGatewayConfig.get().pk, defaults={"enabled": True})
+    AIModelPrice.objects.create(provider="openai_compat", model_id="m-3", input_per_1m=5, output_per_1m=10,
+                                effective_from=timezone.localdate())
+    AIModelRoute.objects.create(task="chat", credential=cred, model_id="m-3", is_active=True,
+                                cost_in_per_1k=Decimal("0.0001"), cost_out_per_1k=Decimal("0.0002"))
+    resolve.invalidate()
+    r = resolve.resolve("chat")
+    assert (r.cost_in_per_1k, r.cost_out_per_1k) == (Decimal("0.0001"), Decimal("0.0002"))
+
+
+def test_route_rows_read_prices_in_one_query(cred, django_assert_max_num_queries):
+    from apps.intelligence.admin_pages import route_rows
+
+    for i in range(6):
+        AIModelRoute.objects.create(task="chat", credential=cred, model_id=f"bulk-{i}", is_active=False)
+    with django_assert_max_num_queries(2):  # routes (with credential) + one price query
+        rows = route_rows()
+    assert len(rows) == 6 and {r["price_source"] for r in rows} == {"none"}
+
+
 def test_resolved_route_reads_the_price_list_when_its_own_cost_is_zero(cred):
     AIGatewayConfig.objects.update_or_create(pk=AIGatewayConfig.get().pk, defaults={"enabled": True})
     AIModelPrice.objects.create(provider="openai_compat", model_id="m-1", input_per_1m=1, output_per_1m=3,
@@ -150,11 +181,26 @@ def test_admin_saves_a_price_with_audit_and_the_page_lists_it(client, boss):
     {"provider": "google", "model_id": "m", "input_per_1m": "1", "output_per_1m": "1", "effective_from": "15/12"},
     {"provider": "google", "model_id": "m", "input_per_1m": "1", "output_per_1m": "1",
      "source_url": "javascript:alert(1)"},
+    {"provider": "google", "model_id": "m", "input_per_1m": "NaN", "output_per_1m": "1"},
+    {"provider": "google", "model_id": "m", "input_per_1m": "1", "output_per_1m": "Infinity"},
 ])
 def test_admin_price_input_is_validated(client, boss, bad):
     _post(client, action="save_price", **bad)
     assert not AIModelPrice.objects.filter(model_id="m").exists()
     assert not AuditEvent.objects.filter(action="ai.price.save").exists()
+
+
+def test_edit_link_fills_the_form_and_saving_updates_the_same_row(client, boss):
+    row = AIModelPrice.objects.filter(provider="bedrock", owner_to_confirm=True).first()
+    page = client.get(reverse("admin:ai_config") + f"?edit_price={row.pk}").content.decode()
+    assert "Change a model price" in page and f'value="{row.model_id}"' in page
+    assert f'value="{row.effective_from.isoformat()}"' in page
+    _post(client, action="save_price", provider=row.provider, model_id=row.model_id, input_per_1m="0.3",
+          output_per_1m="1.5", effective_from=row.effective_from.isoformat())
+    row.refresh_from_db()
+    assert row.input_per_1m == Decimal("0.3") and not row.owner_to_confirm
+    assert AIModelPrice.objects.filter(provider=row.provider, model_id=row.model_id).count() == 1
+    assert client.get(reverse("admin:ai_config") + "?edit_price=x").status_code == 200
 
 
 def test_price_needs_a_reason(client, boss):
@@ -178,3 +224,20 @@ def test_api_refuses_to_activate_a_route_with_no_price(boss, cred):
     r = api.post(url, {"task": "fast", "credential_id": cred.pk, "model_id": "parked", "reason": "unit test"},
                  format="json")
     assert r.status_code == 201 and not AIModelRoute.objects.get(model_id="parked").is_active
+
+
+def test_editing_a_live_unpriced_route_asks_for_a_price_first(boss, cred):
+    """Intended: a route that is already active with no price keeps working, but any save while it stays active
+    needs a price (or a route cost). Turning it off still works."""
+    live = AIModelRoute.objects.create(task="chat", credential=cred, model_id="old-live", is_active=True)
+    api = APIClient()
+    api.force_authenticate(boss)
+    url = f"/api/v1/admin-api/ai-config/routes/{live.pk}/"
+    r = api.put(url, {"retries": 2, "reason": "unit test"}, format="json")
+    assert r.status_code == 400 and r.json()["errors"]["code"] == "no_price"
+    live.refresh_from_db()
+    assert live.is_active and live.retries == 1
+    r = api.put(url, {"retries": 2, "cost_in_per_1k": "0.001", "reason": "unit test"}, format="json")
+    assert r.status_code == 200
+    r = api.put(url, {"is_active": False, "cost_in_per_1k": "0", "reason": "unit test"}, format="json")
+    assert r.status_code == 200 and not AIModelRoute.objects.get(pk=live.pk).is_active

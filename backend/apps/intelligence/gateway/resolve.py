@@ -23,7 +23,7 @@ def invalidate() -> None:
         _cache["at"] = 0.0
 
 
-def _to_resolved(route, depth: int = 0) -> ResolvedRoute | None:
+def _to_resolved(route, depth: int = 0, table=None) -> ResolvedRoute | None:
     cred = route.credential
     if not cred.is_active:
         return None
@@ -31,9 +31,10 @@ def _to_resolved(route, depth: int = 0) -> ResolvedRoute | None:
 
     fb = None
     if route.fallback_route_id and depth < 2:
-        fb = _to_resolved(route.fallback_route, depth + 1)
+        fb = _to_resolved(route.fallback_route, depth + 1, table)
     # Spec 13 R3: a route with cost 0 reads the price list, so usage and budgets count real money.
-    cin, cout, _src = route_costs(cred.provider, route.model_id, route.cost_in_per_1k, route.cost_out_per_1k)
+    cin, cout, _src = route_costs(cred.provider, route.model_id, route.cost_in_per_1k, route.cost_out_per_1k,
+                               table)
     return ResolvedRoute(
         provider=cred.provider, model_id=route.model_id, source="db", base_url=cred.base_url,
         api_key=cred.api_key or "", route_id=route.pk, task=route.task, temperature=route.temperature,
@@ -48,9 +49,12 @@ def _load() -> None:
     cfg = AIGatewayConfig.objects.first()
     routes: dict[str, ResolvedRoute] = {}
     if cfg and cfg.enabled:
+        from apps.intelligence.pricing import prices_in_force
+
+        table = prices_in_force()  # one query for every route's price
         qs = AIModelRoute.objects.select_related("credential", "fallback_route__credential").filter(is_active=True)
         for r in qs:
-            resolved = _to_resolved(r)
+            resolved = _to_resolved(r, table=table)
             if resolved:
                 routes[r.task] = resolved
     _cache.update(at=time.monotonic(), enabled=bool(cfg and cfg.enabled),

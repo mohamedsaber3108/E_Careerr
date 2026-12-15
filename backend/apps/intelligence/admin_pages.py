@@ -74,6 +74,8 @@ def _decimal(raw, *, lo=None, hi=None, allow_blank=True):
         value = Decimal(raw)
     except InvalidOperation as exc:
         raise ValueError(_("Enter a valid number.")) from exc
+    if not value.is_finite():  # NaN and Infinity parse but cannot be compared
+        raise ValueError(_("Enter a valid number."))
     if (lo is not None and value < lo) or (hi is not None and value > hi):
         raise ValueError(_("The number is out of range."))
     return value
@@ -114,12 +116,13 @@ def credential_rows():
 
 
 def route_rows():
+    table = pricing.prices_in_force()  # one query for every route's price
     return [{"id": r.pk, "task": r.task, "task_label": r.get_task_display(), "credential": r.credential,
              "provider": r.credential.provider, "model_id": r.model_id, "temperature": r.temperature,
              "max_tokens": r.max_tokens, "timeout_s": r.timeout_s, "retries": r.retries,
              "fallback": r.fallback_route, "is_active": r.is_active,
              "price_source": pricing.route_costs(r.credential.provider, r.model_id, r.cost_in_per_1k,
-                                                 r.cost_out_per_1k)[2]}
+                                                 r.cost_out_per_1k, table)[2]}
             for r in AIModelRoute.objects.select_related("credential", "fallback_route").order_by("task", "-is_active")]
 
 
@@ -134,6 +137,15 @@ def _price_row(p):
 
 def price_rows():
     return [_price_row(p) for p in AIModelPrice.objects.all()]
+
+
+def _price_to_edit(request):
+    """The row named by ?edit_price=<id>, to fill the price form (same day = the same row is updated)."""
+    raw = str(request.GET.get("edit_price") or "")
+    if not raw.isdigit():
+        return None
+    row = AIModelPrice.objects.filter(pk=int(raw)).first()
+    return _price_row(row) if row else None
 
 
 def active_source() -> dict:
@@ -411,16 +423,21 @@ def _save_price(request, reason):
     url = str(p.get("source_url") or "").strip()
     if url and (not url.startswith("https://") or len(url) > 300):
         return _fail(request, _("The source link must start with https://."))
-    with transaction.atomic():
-        existing = AIModelPrice.objects.select_for_update().filter(
-            provider=provider, model_id=model_id, effective_from=day).first()
-        before = _price_row(existing) if existing else None
-        row, _created = AIModelPrice.objects.update_or_create(
-            provider=provider, model_id=model_id, effective_from=day,
-            defaults={"input_per_1m": cin, "output_per_1m": cout, "cache_read_per_1m": cread,
-                      "cache_write_per_1m": cwrite, "batch_discount": batch, "source_url": url,
-                      "owner_to_confirm": p.get("owner_to_confirm") == "on"})
-        _audit(request, "ai.price.save", f"ai-price:{provider}:{model_id}:{day}", reason, before, _price_row(row))
+    try:
+        with transaction.atomic():
+            existing = AIModelPrice.objects.select_for_update().filter(
+                provider=provider, model_id=model_id, effective_from=day).first()
+            before = _price_row(existing) if existing else None
+            row, _created = AIModelPrice.objects.update_or_create(
+                provider=provider, model_id=model_id, effective_from=day,
+                defaults={"input_per_1m": cin, "output_per_1m": cout, "cache_read_per_1m": cread,
+                          "cache_write_per_1m": cwrite, "batch_discount": batch, "source_url": url,
+                          "owner_to_confirm": p.get("owner_to_confirm") == "on"})
+            row.refresh_from_db()  # the audit shows the stored (rounded) values
+            _audit(request, "ai.price.save", f"ai-price:{provider}:{model_id}:{day}", reason, before,
+                   _price_row(row))
+    except IntegrityError:
+        return _fail(request, _("Someone else saved this price at the same time. Try again."))
     messages.success(request, _("Model price saved."))
     return True
 
@@ -507,6 +524,7 @@ def _config_context(request, ctx):
         **admin.site.each_context(request), "title": _("AI Model & API Key"),
         "source": active_source(), "credentials": credential_rows(), "routes": route_rows(),
         "budgets": [_budget_row(b) for b in AIBudget.objects.all()], "prices": price_rows(),
+        "price_edit": _price_to_edit(request),
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
         "redaction": redaction_rows(), "gateway_on": AIGatewayConfig.get().enabled,
         "no_pii_on": AIGatewayConfig.get().no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
