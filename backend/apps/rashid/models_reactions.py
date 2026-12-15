@@ -7,6 +7,7 @@ These are separate from `RashidRule`, which is a chat prompt rule, not an event-
 """
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 
 # Same names as frontend/src/components/rashid/rasheed-state.tsx (RASHEED_EXPRESSIONS).
@@ -32,9 +33,13 @@ def _known_event(value):
 class RashidReactionConfig(models.Model):
     """The caps (R4) and the struggle timer (R5). One row; `get()` creates it with the spec defaults."""
 
-    min_gap_seconds = models.PositiveIntegerField(default=180, help_text="At most one appearance in this time.")
-    daily_cap = models.PositiveIntegerField(default=8, help_text="Appearances per user per day.")
-    struggle_seconds = models.PositiveIntegerField(default=120, help_text="Time on one form step before help.")
+    # 0 is refused: to stop all reactions, turn the `rashid_reactions` feature off instead.
+    min_gap_seconds = models.PositiveIntegerField(default=180, validators=[MinValueValidator(1)],
+                                                  help_text="At most one appearance in this time.")
+    daily_cap = models.PositiveIntegerField(default=8, validators=[MinValueValidator(1)],
+                                            help_text="Appearances per user per day.")
+    struggle_seconds = models.PositiveIntegerField(default=120, validators=[MinValueValidator(1)],
+                                                   help_text="Time on one form step before help.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -74,7 +79,13 @@ class RashidReactionMessage(models.Model):
 
 
 class RashidReactionRule(models.Model):
-    """WHEN `event` happens (and `conditions` hold) Rashid shows `expression` + `body_state` + a message (R2)."""
+    """WHEN `event` happens (and `conditions` hold) Rashid shows `expression` + `body_state` + a message (R2).
+
+    The event's category and consent purpose come from apps/analytics/taxonomy.py (EventSpec), so they are never
+    stored twice: a user's muted categories (R6) and consent (decision 0010) are checked against the taxonomy.
+    """
+
+    TALK = [("helpful", "Helpful and chatty users"), ("chatty", "Chatty users only")]
 
     name = models.CharField(max_length=120, unique=True)
     event = models.CharField(max_length=60, validators=[_known_event])
@@ -83,6 +94,12 @@ class RashidReactionRule(models.Model):
     expression = models.CharField(max_length=20, choices=EXPRESSIONS, default="happy")
     body_state = models.CharField(max_length=20, choices=BODY_STATES, default="reacting")
     message_key = models.SlugField(max_length=80)
+    min_talkativeness = models.CharField(max_length=10, choices=TALK, default="helpful",
+                                         help_text="Silent users never see a proactive reaction.")
+    ttl_seconds = models.PositiveIntegerField(default=8, validators=[MinValueValidator(2)],
+                                              help_text="How long the bubble stays on screen.")
+    season = models.ForeignKey("RashidSeason", null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="rules", help_text="Only inside this season's dates. Empty = all year.")
     priority = models.IntegerField(default=0, help_text="Higher first when two rules match one event.")
     cooldown_seconds = models.PositiveIntegerField(default=3600, help_text="Per user, for this rule.")
     is_celebration = models.BooleanField(default=False, help_text="Skips the short gap cap, never the daily cap.")

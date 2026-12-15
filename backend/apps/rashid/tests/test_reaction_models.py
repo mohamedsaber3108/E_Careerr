@@ -83,6 +83,46 @@ def test_prefs_defaults_and_log_rows():
     assert RashidReactionLog.objects.get(user=u).rule is None  # the log outlives a deleted rule
 
 
+def test_rule_talkativeness_ttl_and_season():
+    tip = RashidReactionRule.objects.get(name="Search tip (at most daily)")
+    assert tip.min_talkativeness == "chatty"
+    assert RashidReactionRule.objects.exclude(pk=tip.pk).filter(min_talkativeness="helpful").count() >= 7
+    assert all(r.ttl_seconds == 8 and r.season is None for r in RashidReactionRule.objects.all())
+    eid = RashidSeason.objects.create(key="eid", name_en="Eid", name_ar="العيد", theme="eid",
+                                      starts_on=datetime.date(2027, 3, 20), ends_on=datetime.date(2027, 3, 23))
+    tip.season = eid
+    tip.save()
+    eid.delete()
+    tip.refresh_from_db()
+    assert tip.season is None  # deleting a season never deletes a rule
+    tip.ttl_seconds = 1
+    with pytest.raises(ValidationError):
+        tip.full_clean()
+
+
+@pytest.mark.parametrize("field", ["min_gap_seconds", "daily_cap", "struggle_seconds"])
+def test_caps_cannot_be_zero(field):
+    cfg = RashidReactionConfig.get()
+    setattr(cfg, field, 0)
+    with pytest.raises(ValidationError):
+        cfg.full_clean()
+
+
+def test_seed_arabic_does_not_address_the_user_in_the_masculine():
+    """Product review: the user base includes women, so seed lines avoid masculine-only forms."""
+    texts = " ".join(RashidReactionMessage.objects.filter(language="ar").values_list("text", flat=True))
+    for word in ("أحسنت", "خذ وقتك", "هل توقفت", "واقف هنا", "قدّمت", "احتجت", "ستجدها", "ستجده", "هتلاقيه", "أهلاً بك"):
+        assert word not in texts
+
+
+def test_config_admin_allows_one_row_and_no_delete(rf):
+    req = rf.get("/")
+    req.user = User.objects.create_superuser(email="cfg@example.test", password="x-123456789")
+    ma = admin.site._registry[RashidReactionConfig]
+    RashidReactionConfig.get()
+    assert not ma.has_add_permission(req) and not ma.has_delete_permission(req)
+
+
 def test_admin_registers_every_table_and_keeps_prefs_and_log_read_only(rf):
     for model in (RashidReactionRule, RashidReactionMessage, RashidSeason, RashidReactionConfig,
                   RashidReactionPrefs, RashidReactionLog):

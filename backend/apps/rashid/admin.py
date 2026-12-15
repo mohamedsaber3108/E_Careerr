@@ -388,9 +388,9 @@ from .models_reactions import (  # noqa: E402
 
 @admin.register(RashidReactionRule)
 class RashidReactionRuleAdmin(ModelAdmin):
-    list_display = ["name", "event", "expression", "body_state", "message_key", "priority", "cooldown_seconds",
-                    "is_celebration", "variant_percent", "is_active"]
-    list_filter = ["is_active", "event", "expression", "is_celebration"]
+    list_display = ["name", "event", "expression", "body_state", "message_key", "min_talkativeness", "priority",
+                    "cooldown_seconds", "ttl_seconds", "is_celebration", "season", "variant_percent", "is_active"]
+    list_filter = ["is_active", "event", "expression", "is_celebration", "min_talkativeness", "season"]
     search_fields = ["name", "event", "message_key"]
     readonly_fields = ["updated_by", "created_at", "updated_at"]
 
@@ -419,17 +419,6 @@ class RashidReactionConfigAdmin(ModelAdmin):
 
     def has_add_permission(self, request, *args):
         return not RashidReactionConfig.objects.exists()  # one row
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
-class _ReadOnlyAdmin(ModelAdmin):
-    def has_add_permission(self, request, *args):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
     def has_delete_permission(self, request, obj=None):
         return False
