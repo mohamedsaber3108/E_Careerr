@@ -6,19 +6,18 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, Sum
-from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 TOP = 20
 
 
 def _bounds(day: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(day, time.min, tzinfo=timezone.utc)
+    start = datetime.combine(day, time.min, tzinfo=dt_timezone.utc)
     return start, start + timedelta(days=1)
 
 
@@ -62,6 +61,10 @@ def rebuild_day(day: date) -> int:
         cache_write_tokens=g["cache_write"] or 0, cost_usd=g["cost"] or Decimal(0),
     ) for g in groups]
     with transaction.atomic():
+        if connection.vendor == "postgresql":
+            # one rebuild per day at a time: a manual run during the hourly one cannot insert the day twice
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", [1313, day.toordinal()])
         AICostDaily.objects.filter(day=day).delete()  # derived rows only; AIUsage is untouched
         AICostDaily.objects.bulk_create(rows)
     return len(rows)
