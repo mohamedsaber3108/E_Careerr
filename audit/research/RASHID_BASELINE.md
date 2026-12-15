@@ -16,7 +16,7 @@ Read from code on branch `development` at `0111283` (2026-12-15). Every line bel
 | Vector scene (big, landing) | `RasheedScene` takes only `className`; it does not read the store. Honours reduced motion. | `RasheedScene.tsx:61-62`; used in `pages/AudiencePage.tsx:58` |
 | 3D path | `Rasheed3DOrFallback` lazy-loads `RasheedAvatar3D` only when `VITE_RASHEED_3D=on` at build time and a HEAD probe finds a non-HTML GLB. Otherwise vector. The shipped GLB is a placeholder. | `Rasheed3DOrFallback.tsx:23`, `:30-60`, `:106` |
 | 3D reads the store | `RasheedAvatar3D` calls `useRasheed()`. | `RasheedAvatar3D.tsx:97`, `:277` |
-| Only page caller of the store | Landing hero calls `rasheed.react("greeting")`. | `components/landing/HeroAssistant.tsx:24-28`, `:62` |
+| Only page caller of the store | Landing hero calls `rasheed.react("greeting")`, then `rasheed.setState("holdingScreen")` after 2600 ms. | `components/landing/HeroAssistant.tsx:24-29`, `:62` |
 | GLB tools | `validateRasheedGlb.ts`, `RasheedGlbCheck.tsx` (has an `aria-live` status). | `RasheedGlbCheck.tsx:95` |
 | Memory panel | Lists and deletes Rashid's notes; mounted only on the Rashid chat page. | `MemoryPanel.tsx:10-43`; `pages/RashidChat.tsx:516`; API `services/rashidMemory.ts:12-14` |
 | Chat socket | Opened only on the Rashid chat page (`/ws/rashid/` or `/ws/rashid/<id>/`). | `pages/RashidChat.tsx:115-122` |
@@ -26,8 +26,8 @@ Read from code on branch `development` at `0111283` (2026-12-15). Every line bel
 
 | Part | What exists | Where |
 |---|---|---|
-| Models | `RashidConfig, RashidProfile, RashidConversation, RashidMessage, RashidStoryBank, RashidUsage, KnowledgeCollection, KnowledgeDocument, KnowledgeDocumentVersion, KnowledgeChunk, RashidRule, RashidMemory`. | `backend/apps/rashid/models.py:8-417` |
-| `RashidRule` | A **prompt** rule: IF a condition holds for a chat turn THEN follow an instruction. Fields: name, instruction, condition (rule_engine tree), priority, audience, language, is_active. It is not an event-to-emotion rule. | `models.py:391-416` |
+| Models | `RashidConfig, RashidProfile, RashidConversation, RashidMessage, RashidStoryBank, RashidUsage, KnowledgeCollection, KnowledgeDocument, KnowledgeDocumentVersion, KnowledgeChunk, RashidRule, RashidMemory`. | `backend/apps/rashid/models.py:8-426` |
+| `RashidRule` | A **prompt** rule: IF a condition holds for a chat turn THEN follow an instruction. Fields: name, instruction, condition (rule_engine tree), priority, audience, language, is_active. It is not an event-to-emotion rule. | `models.py:391-414` |
 | WebSocket | `RashidConsumer`: refuses anonymous users, closes when the `rashid` kill switch is off (4403), scopes conversations to the user. No per-user group, so the server cannot push to a user who is not on the chat page. | `consumers.py:22-66`; `routing.py:10-11` |
 | Proactive service | `ProactiveRashidService.check_user_triggers`: new matching jobs, goal deadlines, trending skills, interview reminder, profile completeness. It writes notification records; messages can come from the model with a fixed fallback. | `proactive_service.py:24-345` |
 | Proactive schedule | Celery beat `apps.rashid.tasks.check_all_user_triggers` daily at 11:00. | `backend/config/celery.py:181-182` |
@@ -44,7 +44,7 @@ Read from code on branch `development` at `0111283` (2026-12-15). Every line bel
 
 ## 4. Catalogue
 
-`rashid_assistant` exists (bool, AR/EN label, on for individual plans). `rashid_reactions` and `rashid_cosmetics` do not exist yet. Kill switch `rashid` closes the socket. Sources: `backend/apps/payments/catalogue_labels.py:55`, `catalogue_suggested.py:25`, `consumers.py:15-21`.
+`rashid_assistant` exists (bool, AR/EN label, on for individual plans). `rashid_reactions` and `rashid_cosmetics` do not exist yet. Kill switch `rashid` closes the socket. Sources: `backend/apps/payments/catalogue_labels.py:55`, `catalogue_suggested.py:25`, `consumers.py:40-45`.
 
 ## 5. Gaps against spec 11
 
