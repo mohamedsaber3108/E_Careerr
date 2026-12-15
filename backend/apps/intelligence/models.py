@@ -491,3 +491,35 @@ def _ai_budget_limits_cache_changed(sender, **kwargs):
 
     limits.forget()
     transaction.on_commit(limits.forget)
+class AIBatchJob(UUIDModel):
+    """Spec 13 R6: one non-urgent AI request at the provider's batch API.
+
+    No prompt or answer is stored here: the provider holds them until the result is read once. The callback is a
+    key in gateway.batch.BATCH_CALLBACKS, never a free-form import path. Context holds only ids the callback needs.
+    """
+
+    STATUSES = [("submitted", "Submitted"), ("done", "Done"), ("callback_error", "Callback failed"),
+                ("error", "Failed")]
+
+    provider = models.CharField(max_length=20)
+    route = models.ForeignKey("AIModelRoute", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    batch_id = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=20, choices=STATUSES, default="submitted", db_index=True)
+    task = models.CharField(max_length=20, blank=True)
+    feature = models.CharField(max_length=60, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="+")
+    callback = models.CharField(max_length=40, blank=True)
+    context = models.JSONField(default=dict, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    usage_recorded = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "intelligence_ai_batch_job"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.provider}:{self.batch_id or self.pk} ({self.status})"

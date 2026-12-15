@@ -40,14 +40,14 @@ def _cache_tokens(response, key: str):
 
 
 def record(*, route, task: str, feature: str, user_id: int | None, response=None, error: str = "",
-           staff_id: int | None = None, request=None) -> None:
+           staff_id: int | None = None, request=None, source: str | None = None) -> None:
     try:
         from apps.intelligence.models import AIUsage
 
         tin, tout, cost, estimated = _counts(route, response, request)
         AIUsage.objects.create(
             task=task[:20], feature=(feature or "")[:60], user_id=user_id, staff_id=staff_id, provider=route.provider,
-            source=route.source, model_id=(route.model_id or "")[:200],
+            source=(source or route.source)[:10], model_id=(route.model_id or "")[:200],
             tokens_in=tin, tokens_out=tout, tokens_estimated=estimated,
             cache_read_tokens=_cache_tokens(response, "cache_read_tokens"),
             cache_write_tokens=_cache_tokens(response, "cache_write_tokens"),
