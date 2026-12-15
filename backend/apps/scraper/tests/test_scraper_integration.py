@@ -133,6 +133,43 @@ class TestScraperIntegration(TestCase):
         self.assertEqual(added, 0)
         self.assertEqual(Job.objects.filter(ats_job_id="gh-dup").count(), 1)
 
+    @patch("apps.scraper.orchestrator.greenhouse.fetch_greenhouse_jobs")
+    @patch("apps.scraper.orchestrator.verify_url_live")
+    def test_junior_role_not_dropped_as_duplicate_of_senior(self, mock_verify_url, mock_fetch):
+        """Spec 14 T1: a Junior role at the same company and place is a new job, not a duplicate."""
+        desc = ("Build scalable APIs with Python and Django. Bachelor's degree required. "
+                "Health insurance. Paid leave. Clear growth path for the team.")
+        Job.objects.create(
+            company=self.company, title="Senior Backend Engineer", slug="senior-be-existing",
+            location="San Francisco, CA", location_type="hybrid", industry="technology",
+            experience_level="senior", description=desc, source_url="https://testcorp.com/jobs/s",
+            posted_at=datetime.date.today(), ats_job_id="gh-senior", ats_platform="greenhouse",
+        )
+        mock_fetch.return_value = [
+            {
+                "title": "Junior Backend Engineer", "description": desc,
+                "location": "San Francisco, CA", "remote_type": "hybrid",
+                "employment_type": "full_time", "experience_level": "junior",
+                "direct_apply_url": "https://boards.greenhouse.io/testcorp/jobs/456",
+                "ats_platform": "greenhouse", "ats_job_id": "gh-junior", "company_slug": "testcorp",
+            },
+            {
+                # Same posting again from a source that leaves out the level: still a duplicate.
+                "title": "Backend Engineer", "description": desc,
+                "location": "San Francisco, CA", "remote_type": "hybrid",
+                "employment_type": "full_time",
+                "direct_apply_url": "https://testcorp.com/careers/backend",
+                "ats_platform": "", "ats_job_id": "", "company_slug": "testcorp",
+            },
+        ]
+        mock_verify_url.return_value = True
+
+        jobs, added = ScraperOrchestrator().scrape_source(self.source)
+
+        self.assertTrue(Job.objects.filter(ats_job_id="gh-junior").exists())
+        self.assertEqual(Job.objects.filter(company=self.company, title__icontains="backend engineer").count(), 2)
+        self.assertEqual(added, 1)
+
     def test_scrape_all_sources_method_exists(self):
         """The scrape_all_sources method exists and returns expected dict shape."""
         orchestrator = ScraperOrchestrator()

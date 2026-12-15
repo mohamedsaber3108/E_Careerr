@@ -30,7 +30,7 @@ from .source_secret import connector_slug, public_slug
 from .pipeline.url_resolver import is_direct_company_url, verify_url_live
 from .pipeline.legitimacy import calculate_legitimacy_score, assess_job
 from .pipeline.deduplicator import (
-    generate_job_hash, generate_job_slug, dedup_verdict, normalize_title_for_dedup,
+    generate_job_hash, generate_job_slug, dedup_verdict, normalize_title_for_dedup, dedup_seniority, levels_compatible,
 )
 from .pipeline.normalizer import (
     normalize_employment_type,
@@ -470,12 +470,16 @@ class ScraperOrchestrator:
                 if existing is None:
                     # L2 cross-source check against active jobs at this company.
                     norm_title = normalize_title_for_dedup(job_data.get('title', ''))
+                    level = dedup_seniority(job_data.get('title', ''))
                     loc = (job_data.get('location', '') or '').lower().strip()
                     for cand in Job.objects.filter(company=company).only(
                         'id', 'title', 'location', 'is_expired', 'quality_state'
                     )[:200]:
+                        # Same core title, compatible level, same place [spec 14 T1]: a Junior role
+                        # is never dropped as a duplicate of the Senior one.
                         if (
                             normalize_title_for_dedup(cand.title) == norm_title
+                            and levels_compatible(dedup_seniority(cand.title), level)
                             and (cand.location or '').lower().strip() == loc
                         ):
                             existing = cand

@@ -5,7 +5,7 @@ one canonical identity, while genuinely different roles stay distinct. Pure
 functions (no DB); the orchestrator applies these keys against the DB in order.
 """
 from apps.scraper.pipeline.deduplicator import (
-    dedup_verdict, normalize_title_for_dedup, content_fingerprint, generate_job_hash,
+    dedup_verdict, normalize_title_for_dedup, content_fingerprint, generate_job_hash, levels_compatible,
 )
 
 
@@ -32,8 +32,13 @@ def test_same_role_different_sources_collapses_via_l2_and_l3():
     }
     va, vb = dedup_verdict(via_greenhouse), dedup_verdict(via_careers)
     assert va["l1_canonical_key"] != vb["l1_canonical_key"]     # L1 differs
-    assert va["l2_normalized_key"] == vb["l2_normalized_key"]   # L2 collapses
-    assert va["l3_content_hash"] == vb["l3_content_hash"]       # L3 collapses
+    # spec 14 T1: same core title, and a missing level is compatible with "senior",
+    # so the DB check (orchestrator L2) still collapses the two postings.
+    assert va["normalized_title"] == vb["normalized_title"]
+    assert levels_compatible(va["seniority"], vb["seniority"])
+    # A named different level never collapses.
+    vj = dedup_verdict({**via_careers, "title": "Junior Software Engineer"})
+    assert not levels_compatible(va["seniority"], vj["seniority"])
 
 
 def test_different_roles_stay_distinct():
@@ -65,9 +70,11 @@ def test_same_location_different_case_same_fingerprint():
 
 def test_legacy_job_hash_stable_and_case_insensitive():
     a = {"company": "Acme", "title": "Senior Engineer", "location": "SF"}
-    b = {"company": "acme", "title": "engineer", "location": "sf"}
-    # generate_job_hash strips 'senior' and lowercases -> equal
+    b = {"company": "acme", "title": "senior engineer", "location": "sf"}
+    c = {"company": "acme", "title": "Junior Engineer", "location": "sf"}
+    # spec 14 T1: case-insensitive, but the level is part of the key
     assert generate_job_hash(a) == generate_job_hash(b)
+    assert generate_job_hash(a) != generate_job_hash(c)
 
 
 if __name__ == "__main__":

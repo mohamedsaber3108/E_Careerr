@@ -54,22 +54,26 @@ def test_country_city_empty():
 
 # ── dedup ────────────────────────────────────────────────────────────────────
 def test_title_normalization_strips_noise():
+    # The core title drops the level and the work-pattern tail; the level lives in its own key part.
     a = normalize_title_for_dedup("Senior Backend Engineer (Remote)")
     b = normalize_title_for_dedup("Backend Engineer")
     assert a == b == "backend engineer"
 
 
-def test_content_fingerprint_stable_and_matches_across_seniority():
+def test_content_fingerprint_stable_and_keeps_seniority_apart():
+    # spec 14 T1: the old test asserted Senior == plain, which hid the collision bug.
     j1 = {"company": "Acme", "title": "Senior Backend Engineer", "location": "Cairo"}
-    j2 = {"company": "acme", "title": "Backend Engineer", "location": "cairo"}
+    j2 = {"company": "acme", "title": "Sr. backend engineer (Remote)", "location": "cairo"}
+    j3 = {"company": "acme", "title": "Backend Engineer", "location": "cairo"}
     assert content_fingerprint(j1) == content_fingerprint(j2)
+    assert content_fingerprint(j1) != content_fingerprint(j3)
 
 
 def test_dedup_verdict_l1_from_ats_id():
     v = dedup_verdict({"ats_platform": "Greenhouse", "ats_job_id": "123",
                        "company": "Acme", "title": "Dev", "location": "Cairo"})
     assert v["l1_canonical_key"] == "greenhouse:123"
-    assert v["l2_normalized_key"] == "acme|dev|cairo"
+    assert v["l2_normalized_key"] == "acme|dev||cairo"  # empty part = no named level [spec 14 T1]
     assert len(v["l3_content_hash"]) == 64
 
 
