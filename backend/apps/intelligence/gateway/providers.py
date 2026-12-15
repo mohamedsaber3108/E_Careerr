@@ -133,7 +133,7 @@ class AnthropicProvider:
             "messages": [{"role": "user", "content": request.prompt}],
         }
         if request.system_prompt:
-            if prompt_cache_on() and len(request.system_prompt) >= CACHE_MIN_CHARS:
+            if len(request.system_prompt) >= CACHE_MIN_CHARS and prompt_cache_on():  # short prompts skip the lookup
                 # spec 13 R5: the system prompt is the stable prefix; mark it cacheable
                 body["system"] = [{"type": "text", "text": request.system_prompt,
                                    "cache_control": {"type": "ephemeral"}}]

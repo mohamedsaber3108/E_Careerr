@@ -13,9 +13,12 @@ def seed_switch(apps, schema_editor):
         key="ai_prompt_cache",
         defaults={"label": "AI prompt caching / التخزين المؤقت لطلبات الذكاء الاصطناعي",
                   "description": ("Marks long system prompts as cacheable for providers that support it "
-                                  "(Anthropic). Reused prompts get cheaper; a first write costs 1.25x. | "
+                                  "(Anthropic), from about 4096 characters. "
+                                  "Reused prompts get cheaper for a few minutes; "
+                                  "the first write costs 1.25x the normal input price. | "
                                   "يجعل تعليمات النظام الطويلة قابلة للتخزين المؤقت لدى المزوّدين الذين يدعمون ذلك. "
-                                  "الطلبات المتكررة تصبح أرخص، والكتابة الأولى تكلف 1.25 ضعف."),
+                                  "(من نحو 4096 حرفاً). الطلبات المتكررة تصبح أرخص لبضع دقائق، "
+                                  "والكتابة الأولى تكلف 1.25 ضعف سعر الإدخال العادي."),
                   "category": "ai", "is_enabled": False,
                   "metadata": {"label_ar": "التخزين المؤقت لطلبات الذكاء الاصطناعي"}},
     )
