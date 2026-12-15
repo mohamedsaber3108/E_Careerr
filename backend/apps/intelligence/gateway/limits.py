@@ -147,16 +147,12 @@ def hit_for(user_id: int | None) -> dict | None:
             continue
         if slug is not None and b["feature_key"] != slug:
             continue
-        # R7: warn per user, so one user's spend cannot raise or suppress another's alert.
-        from types import SimpleNamespace
-
-        budget._alerts(
-            SimpleNamespace(scope="plan", feature_key=f"{b['feature_key']}:user:{user_id}",
-                            monthly_limit_usd=b["monthly_limit_usd"], daily_limit_usd=b["daily_limit_usd"],
-                            hard_stop=b["hard_stop"]),
-            user_month_spend(user_id),
-            user_day_spend(user_id) if day_spent is None else day_spent,
-        )
+        if slug is not None:
+            # R7: warn on the plan's total spend (built hourly), once per plan and threshold, not per user.
+            try:
+                _plan_alerts(b)
+            except Exception:
+                logger.error("ai_limit_alert_failed plan=%s", b["feature_key"], exc_info=True)
         if not b["hard_stop"]:
             continue
         if b["monthly_limit_usd"] and user_month_spend(user_id) >= b["monthly_limit_usd"]:
@@ -167,6 +163,24 @@ def hit_for(user_id: int | None) -> dict | None:
             if day_spent >= b["daily_limit_usd"]:
                 return _hit(b, "plan", Decimal(b["daily_limit_usd"]))
     return None
+
+
+def _plan_alerts(b: dict) -> None:
+    """R7: plan-level spend alerts from the cost centre's daily rows (built hourly)."""
+    from types import SimpleNamespace
+
+    from django.db.models import Sum
+
+    from apps.intelligence.models import AICostDaily
+
+    now = timezone.now()
+    rows = AICostDaily.objects.filter(plan=b["feature_key"])
+    month = rows.filter(day__gte=now.replace(day=1).date()).aggregate(t=Sum("cost_usd"))["t"] or Decimal(0)
+    day = rows.filter(day=now.date()).aggregate(t=Sum("cost_usd"))["t"] or Decimal(0)
+    budget._alerts(SimpleNamespace(scope="plan", feature_key=b["feature_key"],
+                                   monthly_limit_usd=b["monthly_limit_usd"],
+                                   daily_limit_usd=b["daily_limit_usd"], hard_stop=b["hard_stop"]),
+                   month, day)
 
 
 def note_for(user_id: int | None, language: str = "en") -> str:

@@ -279,3 +279,27 @@ def test_usage_record_clears_the_user_spend_cache():
                  response=LLMResponse(content="x", model="m", tokens_in=10, tokens_out=10, cost_usd=1.0))
 
     assert limits.hit_for(user.pk)["kind"] == "plan"
+
+
+def test_plan_row_has_no_fake_spent_values():
+    from apps.intelligence.config_views import _budget_row
+
+    b = AIBudget.objects.create(scope="plan", feature_key="pro", monthly_limit_usd=Decimal("10"))
+    row = _budget_row(b)
+    assert row["spent_usd"] is None and row["spent_today_usd"] is None and row["remaining_usd"] is None
+
+
+def test_soft_plan_limit_warns_from_plan_totals_without_blocking():
+    from apps.core.models import AdminNotification
+    from apps.intelligence.models import AICostDaily
+
+    user, plan = _user_with_plan("pro14")
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"),
+                            hard_stop=False)
+    AICostDaily.objects.create(day=timezone.now().date(), user=user, plan=plan.slug, feature="rashid_chat",
+                               task="chat", model_id="m", cost_usd=Decimal("2"))
+
+    assert limits.hit_for(user.pk) is None
+    keys = AdminNotification.objects.filter(dedupe_key__startswith=f"ai:budget:{plan.slug}:").values_list(
+        "dedupe_key", flat=True)
+    assert keys and all(f":user:{user.pk}" not in k for k in keys)

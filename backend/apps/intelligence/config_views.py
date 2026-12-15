@@ -83,10 +83,10 @@ def _budget_row(b: AIBudget) -> dict:
     monthly = None if b.scope == "user_daily" and not b.monthly_limit_usd else str(b.monthly_limit_usd)
     return {
         "id": b.pk, "scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": monthly,
-        "hard_stop": b.hard_stop, "spent_usd": str(spent),
+        "hard_stop": b.hard_stop, "spent_usd": None if spent is None else str(spent),
         "remaining_usd": remaining,
         "daily_limit_usd": None if b.daily_limit_usd is None else f"{Decimal(b.daily_limit_usd):.2f}",
-        "spent_today_usd": str(today),
+        "spent_today_usd": None if today is None else str(today),
     }
 
 

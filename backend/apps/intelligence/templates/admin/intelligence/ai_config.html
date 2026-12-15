@@ -287,7 +287,7 @@
           <th>{% translate "Hard stop" %}</th><th></th></tr>
       {% for b in budgets %}
       <tr>
-        <td>{{ b.scope }}</td><td>{{ b.feature_key|default:"-" }}</td><td>{{ b.monthly_limit_usd }}</td>
+        <td>{{ b.scope }}</td><td>{{ b.feature_key|default:"-" }}</td><td>{{ b.monthly_limit_usd|default_if_none:"-" }}</td>
         <td>{{ b.daily_limit_usd|default_if_none:"-" }}</td><td>{{ b.spent_usd|default_if_none:"-" }}</td><td>{{ b.remaining_usd|default_if_none:"-" }}</td>
         <td>{% if b.hard_stop %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td>
         <td>
