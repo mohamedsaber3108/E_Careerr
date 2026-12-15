@@ -22113,3 +22113,99 @@ msgstr "محتوى الطلب ليس JSON صالحاً."
 
 msgid "Marked as applied on your board."
 msgstr "تم تسجيل التقديم في لوحتك."
+
+msgid "Model price saved."
+msgstr "تم حفظ سعر النموذج."
+
+msgid "This model has no price. Add it to the model price list, or enter the route's cost per 1000 tokens, before you make the route active."
+msgstr "لا يوجد سعر لهذا النموذج. أضفه إلى قائمة أسعار النماذج، أو أدخل تكلفة المسار لكل 1000 رمز، قبل تفعيل المسار."
+
+msgid "A price of 0 for both input and output is not a price."
+msgstr "السعر صفر للإدخال والإخراج معاً ليس سعراً."
+
+msgid "The source link must start with https://."
+msgstr "يجب أن يبدأ رابط المصدر بـ https://."
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "أدخل التاريخ بالشكل YYYY-MM-DD."
+
+msgid "Route cost"
+msgstr "تكلفة المسار"
+
+msgid "Price list"
+msgstr "قائمة الأسعار"
+
+msgid "No price"
+msgstr "لا يوجد سعر"
+
+msgid "Model prices (USD per million tokens)"
+msgstr "أسعار النماذج (دولار لكل مليون رمز)"
+
+msgid "A route with cost 0 uses the price in force here. A route with no price at all cannot be made active."
+msgstr "المسار الذي تكلفته صفر يستخدم السعر الساري هنا. المسار الذي ليس له سعر لا يمكن تفعيله."
+
+msgid "Input"
+msgstr "الإدخال"
+
+msgid "Output"
+msgstr "الإخراج"
+
+msgid "Cache read"
+msgstr "قراءة الذاكرة المؤقتة"
+
+msgid "Cache write"
+msgstr "كتابة الذاكرة المؤقتة"
+
+msgid "Batch discount"
+msgstr "خصم الدفعات"
+
+msgid "Owner to confirm"
+msgstr "ينتظر تأكيد المالك"
+
+msgid "No model prices yet."
+msgstr "لا توجد أسعار نماذج بعد."
+
+msgid "Set a model price"
+msgstr "تحديد سعر نموذج"
+
+msgid "Input per million tokens (USD)"
+msgstr "الإدخال لكل مليون رمز (دولار)"
+
+msgid "Output per million tokens (USD)"
+msgstr "الإخراج لكل مليون رمز (دولار)"
+
+msgid "Cache read per million (optional)"
+msgstr "قراءة الذاكرة المؤقتة لكل مليون (اختياري)"
+
+msgid "Cache write per million (optional)"
+msgstr "كتابة الذاكرة المؤقتة لكل مليون (اختياري)"
+
+msgid "Batch discount (0 to 1)"
+msgstr "خصم الدفعات (من 0 إلى 1)"
+
+msgid "Price in force from (YYYY-MM-DD, empty = today)"
+msgstr "السعر ساري من (YYYY-MM-DD، فارغ = اليوم)"
+
+msgid "Source link (https)"
+msgstr "رابط المصدر (https)"
+
+msgid "Save price"
+msgstr "حفظ السعر"
+
+msgid "Someone else saved this price at the same time. Try again."
+msgstr "حفظ شخص آخر هذا السعر في الوقت نفسه. حاول مرة أخرى."
+
+msgid "Not yet confirmed = this price was not checked against the provider's own price list. Check it, press Edit, clear the box and save."
+msgstr "غير مؤكد بعد = لم يُراجَع هذا السعر مقابل قائمة أسعار المزوّد نفسه. راجعه، ثم اضغط تعديل، وأزل العلامة واحفظ."
+
+msgid "Not yet confirmed"
+msgstr "غير مؤكد بعد"
+
+msgid "Change a model price"
+msgstr "تغيير سعر نموذج"
+
+msgid "Price not yet confirmed"
+msgstr "السعر غير مؤكد بعد"
+
+msgid "Add this model to the price list, or enter a route cost."
+msgstr "أضف هذا النموذج إلى قائمة الأسعار، أو أدخل تكلفة للمسار."

@@ -166,13 +166,14 @@
     <table>
       <tr><th>{% translate "Task" %}</th><th>{% translate "Credential" %}</th><th>{% translate "Model" %}</th>
           <th>{% translate "Temperature" %}</th><th>{% translate "Max tokens" %}</th><th>{% translate "Timeout (s)" %}</th>
-          <th>{% translate "Retries" %}</th><th>{% translate "Fallback" %}</th><th>{% translate "Active" %}</th><th></th></tr>
+          <th>{% translate "Retries" %}</th><th>{% translate "Fallback" %}</th><th>{% translate "Price" %}</th><th>{% translate "Active" %}</th><th></th></tr>
       {% for r in routes %}
       <tr>
         <td>{{ r.task_label }}</td><td>{{ r.credential.label }}</td><td>{{ r.model_id }}</td>
         <td>{{ r.temperature|default_if_none:"-" }}</td><td>{{ r.max_tokens|default_if_none:"-" }}</td>
         <td>{{ r.timeout_s }}</td><td>{{ r.retries }}</td>
         <td>{% if r.fallback %}{{ r.fallback.model_id }}{% else %}-{% endif %}</td>
+        <td>{% if r.price_source == "route" %}{% translate "Route cost" %}{% elif r.price_source == "catalogue" %}{% translate "Price list" %}{% else %}<strong>{% translate "No price" %}</strong><br><a href="#price-form" class="muted">{% translate "Add this model to the price list, or enter a route cost." %}</a>{% endif %}</td>
         <td>{% if r.is_active %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td>
         <td>
           <form method="post">
@@ -184,7 +185,7 @@
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="10" class="muted">{% translate "No model routes yet. Until a task has an active route, the server environment is used." %}</td></tr>
+      <tr><td colspan="11" class="muted">{% translate "No model routes yet. Until a task has an active route, the server environment is used." %}</td></tr>
       {% endfor %}
     </table>
 
@@ -228,6 +229,53 @@
       <label>{% translate "Authenticator code (if asked)" %}<input type="text" name="otp_code" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
       {% endif %}
       <button type="submit" class="alt">{% translate "Check every active route" %}</button>
+    </form>
+  </section>
+
+  <section id="model-prices">
+    <h2>{% translate "Model prices (USD per million tokens)" %}</h2>
+    <p class="muted">{% translate "A route with cost 0 uses the price in force here. A route with no price at all cannot be made active." %}</p>
+    <p class="muted">{% translate "Not yet confirmed = this price was not checked against the provider's own price list. Check it, press Edit, clear the box and save." %}</p>
+    <table>
+      <tr><th>{% translate "Provider" %}</th><th>{% translate "Model" %}</th><th>{% translate "Input" %}</th>
+          <th>{% translate "Output" %}</th><th>{% translate "Cache read" %}</th><th>{% translate "Cache write" %}</th>
+          <th>{% translate "Batch discount" %}</th><th>{% translate "From" %}</th><th>{% translate "Source" %}</th>
+          <th>{% translate "Not yet confirmed" %}</th><th></th></tr>
+      {% for pr in prices %}
+      <tr>
+        <td>{{ pr.provider }}</td><td>{{ pr.model_id }}</td><td>{{ pr.input_per_1m }}</td><td>{{ pr.output_per_1m }}</td>
+        <td>{{ pr.cache_read_per_1m|default_if_none:"-" }}</td><td>{{ pr.cache_write_per_1m|default_if_none:"-" }}</td>
+        <td>{{ pr.batch_discount }}</td><td>{{ pr.effective_from }}</td>
+        <td>{% if pr.source_url %}<a href="{{ pr.source_url }}" rel="noopener noreferrer" target="_blank">{% translate "Link" %}</a>{% else %}-{% endif %}</td>
+        <td>{% if pr.owner_to_confirm %}<strong>{% translate "Yes" %}</strong>{% else %}{% translate "No" %}{% endif %}</td>
+        <td><a href="?edit_price={{ pr.id }}#price-form">{% translate "Edit" %}</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="11" class="muted">{% translate "No model prices yet." %}</td></tr>
+      {% endfor %}
+    </table>
+
+    <h2 id="price-form" style="margin-block-start:1.25rem">{% if price_edit %}{% translate "Change a model price" %}{% else %}{% translate "Set a model price" %}{% endif %}</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="save_price">
+      <div class="row">
+        <label>{% translate "Provider" %}<select name="provider">{% for key, name in providers %}<option value="{{ key }}" {% if price_edit and price_edit.provider == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+        <label>{% translate "Model id" %}<input type="text" name="model_id" maxlength="200" value="{{ price_edit.model_id|default:'' }}"></label>
+        <label>{% translate "Input per million tokens (USD)" %}<input type="text" name="input_per_1m" value="{{ price_edit.input_per_1m|default:'' }}"></label>
+        <label>{% translate "Output per million tokens (USD)" %}<input type="text" name="output_per_1m" value="{{ price_edit.output_per_1m|default:'' }}"></label>
+        <label>{% translate "Cache read per million (optional)" %}<input type="text" name="cache_read_per_1m" value="{{ price_edit.cache_read_per_1m|default_if_none:'' }}"></label>
+        <label>{% translate "Cache write per million (optional)" %}<input type="text" name="cache_write_per_1m" value="{{ price_edit.cache_write_per_1m|default_if_none:'' }}"></label>
+      </div>
+      <div class="row">
+        <label>{% translate "Batch discount (0 to 1)" %}<input type="text" name="batch_discount" value="{{ price_edit.batch_discount|default:'0' }}"></label>
+        <label>{% translate "Price in force from (YYYY-MM-DD, empty = today)" %}<input type="text" name="effective_from" value="{{ price_edit.effective_from|default:'' }}"></label>
+        <label>{% translate "Source link (https)" %}<input type="url" name="source_url" maxlength="300" value="{{ price_edit.source_url|default:'' }}"></label>
+        <label class="check"><input type="checkbox" name="owner_to_confirm" {% if price_edit.owner_to_confirm %}checked{% endif %}> {% translate "Price not yet confirmed" %}</label>
+      </div>
+      <div class="row">
+        {% include "admin/intelligence/_ai_auth.html" %}
+        <button type="submit">{% translate "Save price" %}</button>
+      </div>
     </form>
   </section>
 
