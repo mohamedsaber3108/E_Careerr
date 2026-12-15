@@ -17,6 +17,10 @@ Enforcement is OFF until the `entitlements_enforced` switch is on (default off),
 changes nothing for customers until the owner decides. When off, check() and consume() still
 compute, but never refuse and never count.
 
+Spec 14 T2, three modes (see `mode()`): off, shadow, enforce. Shadow is the `entitlements_shadow` switch with
+enforcement off: every check that WOULD refuse adds one to EntitlementShadowCount (day, feature, plan, reason),
+and the request goes on. The owner reads the totals in the admin before approving prices.
+
 Limits: -1 is unlimited, 0 is not included. Bool features are True or False. Enum features hold one of
 Feature.enum_values (ordered low to high). Subjects: a User or a Company, or a Subject tuple.
 """
@@ -293,6 +297,46 @@ def enforced() -> bool:
     return flags.is_enabled(ENFORCE_FLAG, default=False)
 
 
+SHADOW_FLAG = "entitlements_shadow"
+# Set while a request that already checked (and so already counted a would-be refusal) consumes, so one
+# request is counted once.
+_shadow_muted: contextvars.ContextVar[bool] = contextvars.ContextVar("entitlement_shadow_muted", default=False)
+
+
+def mode() -> str:
+    """Spec 14 T2: "enforce" (refuse), "shadow" (count would-be refusals, refuse nothing) or "off".
+
+    `entitlements_enforced` wins over the shadow switch, so turning shadow on can never weaken enforcement.
+    """
+    if enforced():
+        return "enforce"
+    return "shadow" if flags.is_enabled(SHADOW_FLAG, default=False) else "off"
+
+
+def _shadow(subject: Subject, r: "Resolved", reason: str | None) -> None:
+    """Record one would-be refusal in shadow mode. Never raises and never refuses anything."""
+    if not reason or reason == "switched_off" or _shadow_muted.get() or mode() != "shadow":
+        return
+    try:
+        from .models import EntitlementShadowCount
+
+        plan = plan_for(subject)
+        slug = (plan.slug if plan is not None else "")[:120]
+        day = billing_today()
+        key = dict(day=day, feature_key=r.key[:80], plan_slug=slug, reason=reason[:32], subject_type=subject.type)
+        with transaction.atomic():
+            try:
+                with transaction.atomic():
+                    EntitlementShadowCount.objects.get_or_create(**key)
+            except IntegrityError:
+                pass
+            EntitlementShadowCount.objects.filter(**key).update(count=F("count") + 1)
+    except Exception:  # noqa: BLE001 - shadow counting must never break the request it watches
+        import logging
+
+        logging.getLogger(__name__).warning("entitlement shadow count failed for %s", r.key, exc_info=True)
+
+
 def upgrade_options(subject: Subject, key: str, current) -> list[dict]:
     """Public plans of the same audience that give more of this feature. No prices are invented."""
     feature = Feature.objects.filter(key=key).first()
@@ -372,10 +416,14 @@ def check(subject, key: str, amount: int = 1, current: int | None = None) -> Res
     r = resolve(subject, key)
     if r.switched_off:
         _deny(subject, r, amount, 0, "switched_off")  # an explicit OFF row blocks whatever enforcement says
-    if not enforced():
+    m = mode()
+    if m == "off":
         return r
     used_now = current if current is not None else (used(subject, key) if r.period != "none" else 0)
     reason = _allowed(r, amount, used_now)
+    if m == "shadow":
+        _shadow(subject, r, reason)
+        return r
     if reason:
         _deny(subject, r, amount, used_now, reason)
     return r
@@ -387,13 +435,18 @@ def check_level(subject, key: str, wanted: str) -> Resolved:
     r = resolve(subject, key)
     if r.switched_off:
         _deny(subject, r, 1, 0, "switched_off")  # whatever enforcement says
-    if not enforced():
+    m = mode()
+    if m == "off":
         return r
     values = list(Feature.objects.filter(key=key).values_list("enum_values", flat=True).first() or [])
     have = values.index(r.value) if r.value in values else -1
     need = values.index(wanted) if wanted in values else -1
-    if have < need:
-        _deny(subject, r, 1, 0, "not_included" if have < 0 else "level_too_low")
+    reason = ("not_included" if have < 0 else "level_too_low") if have < need else None
+    if m == "shadow":
+        _shadow(subject, r, reason)
+        return r
+    if reason:
+        _deny(subject, r, 1, 0, reason)
     return r
 
 
@@ -440,8 +493,11 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
     r = resolve(subject, key)
     if r.switched_off:
         _deny(subject, r, amount, 0, "switched_off")  # refused before anything is counted
-    on = enforced()
+    m = mode()
+    on = m == "enforce"
     if not on and (r.type != "limit" or r.period == "none"):
+        if m == "shadow" and r.type != "limit":
+            _shadow(subject, r, _allowed(r, amount, 0))
         return r  # a standing cap is counted from live rows (check with current=), not from a counter
     feature = Feature.objects.filter(key=key).first()
     if feature is None:
@@ -462,6 +518,8 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
             if reason:
                 _deny(subject, r, amount, row.used, reason)
         if r.type == "limit":
+            if m == "shadow":
+                _shadow(subject, r, _allowed(r, amount, row.used))  # would this unit have been refused?
             if not on or r.value == -1:
                 rows.update(used=F("used") + amount)  # counting only: nothing is refused
             elif not rows.filter(used__lte=int(r.value) - amount).update(used=F("used") + amount):
@@ -516,7 +574,8 @@ def snapshot(subject, hide_unapproved: bool = False) -> dict:
             row["unapproved"] = True  # staff only: customers never get this row
         rows.append(row)
     return {"subject": {"type": subject.type, "id": subject.id},
-            "plan": plan.slug if plan is not None else None, "enforced": enforced(), "features": rows}
+            "plan": plan.slug if plan is not None else None, "enforced": enforced(), "mode": mode(),
+            "features": rows}
 
 
 def ai_credit_cost(action: str, default: int = 1) -> int:
@@ -576,9 +635,13 @@ def RequiresFeatures(*specs):
                 target = pick_subject(user, key)
                 check(target, key, max(amount, 1))
                 plan.append((target, key, amount))
-            for target, key, amount in plan:
-                if amount > 0 and key not in GATEWAY_CHARGED:
-                    consume(target, key, amount)
+            token = _shadow_muted.set(True)  # the check above already counted any would-be refusal
+            try:
+                for target, key, amount in plan:
+                    if amount > 0 and key not in GATEWAY_CHARGED:
+                        consume(target, key, amount)
+            finally:
+                _shadow_muted.reset(token)
             return True
 
     _RequiresFeatures.__name__ = "RequiresFeatures[" + ",".join(k for k, _, _ in parsed) + "]"

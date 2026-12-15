@@ -29,7 +29,7 @@ from .models import (
     AddonPurchase, AddonSpec, AdjustmentRequest, Bundle, BundleItem, Coupon, CouponRedemption, FinancialAuditLog,
     IdempotencyKey, Invoice, InvoiceItem, LedgerAccount, LedgerEntry, LedgerTransaction, Order, Package, Payment,
     PaymentAttempt, Plan, PlanPrice, PricingSetting, Promotion, PromotionRedemption, Refund, RefundRequest,
-    Referral, ReferralCode, StudentVerification, Subscription, UsageCounter, WebhookEvent,
+    Referral, ReferralCode, StudentVerification, Subscription, UsageCounter, WebhookEvent, EntitlementShadowCount,
 )
 
 BADGE = {"success": "success", "active": "success", "approved": "success", "paid": "success", "issued": "info",
@@ -859,6 +859,48 @@ class UsageCounterAdmin(ModelAdmin):
     search_fields = ("subject_id", "feature__key")
     raw_id_fields = ("feature",)
     date_hierarchy = "period_start"
+
+
+@admin.register(EntitlementShadowCount)
+class EntitlementShadowCountAdmin(ModelAdmin):
+    """Spec 14 T2 report: what plan limits WOULD have refused while shadow mode is on. Read-only.
+
+    Filter by feature, plan, reason and day; the totals line above the list sums the rows shown.
+    """
+
+    list_display = ("day", "feature_key", "plan_slug", "reason", "subject_type", "count")
+    list_filter = ("reason", ("subject_type", ChoicesDropdownFilter), ("day", RangeDateFilter), "feature_key",
+                   "plan_slug")
+    search_fields = ("feature_key", "plan_slug")
+    date_hierarchy = "day"
+    ordering = ("-day", "-count")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        from django.db.models import Sum
+
+        response = super().changelist_view(request, extra_context=extra_context)
+        try:
+            qs = response.context_data["cl"].queryset
+        except (AttributeError, KeyError):
+            return response
+        from . import entitlements
+
+        total = qs.aggregate(total=Sum("count"))["total"] or 0
+        by_feature = list(qs.values("feature_key").annotate(total=Sum("count")).order_by("-total")[:10])
+        response.context_data["subtitle"] = (
+            f"Mode: {entitlements.mode()}. Would-be refusals in this view: {total}. "
+            "Top features: " + ", ".join(f"{r['feature_key']} {r['total']}" for r in by_feature)
+        )
+        return response
 
 
 # ── existing finance records ──────────────────────────────────────────────────
