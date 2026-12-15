@@ -27,14 +27,18 @@ def _to_resolved(route, depth: int = 0) -> ResolvedRoute | None:
     cred = route.credential
     if not cred.is_active:
         return None
+    from apps.intelligence.pricing import route_costs
+
     fb = None
     if route.fallback_route_id and depth < 2:
         fb = _to_resolved(route.fallback_route, depth + 1)
+    # Spec 13 R3: a route with cost 0 reads the price list, so usage and budgets count real money.
+    cin, cout, _src = route_costs(cred.provider, route.model_id, route.cost_in_per_1k, route.cost_out_per_1k)
     return ResolvedRoute(
         provider=cred.provider, model_id=route.model_id, source="db", base_url=cred.base_url,
         api_key=cred.api_key or "", route_id=route.pk, task=route.task, temperature=route.temperature,
         max_tokens=route.max_tokens, timeout_s=route.timeout_s, retries=route.retries,
-        cost_in_per_1k=route.cost_in_per_1k, cost_out_per_1k=route.cost_out_per_1k, fallback=fb,
+        cost_in_per_1k=cin, cost_out_per_1k=cout, fallback=fb,
     )
 
 
@@ -79,5 +83,6 @@ def resolve(task: str) -> ResolvedRoute | None:
 @receiver([post_save, post_delete], sender="intelligence.AIModelRoute")
 @receiver([post_save, post_delete], sender="intelligence.AIProviderCredential")
 @receiver([post_save, post_delete], sender="intelligence.AIGatewayConfig")
+@receiver([post_save, post_delete], sender="intelligence.AIModelPrice")
 def _changed(sender, **kwargs):
     invalidate()

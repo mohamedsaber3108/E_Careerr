@@ -81,7 +81,7 @@ def test_the_key_is_write_only_everywhere(monkeypatch, caplog):
     r2 = c.put(f"{BASE}credentials/{cid}/", {"api_key": NEW_CANARY, "test_model_id": "m1", "reason": "rotate"}, format="json")
     assert r2.status_code == 200
     surfaces.append(r2.content.decode())
-    assert c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "m1", "is_active": True,
+    assert c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "m1", "is_active": True, "cost_in_per_1k": "0.001",
                                      "reason": "go"}, format="json").status_code == 201
     assert c.put(BASE + "enabled/", {"enabled": True, "reason": "go"}, format="json").status_code == 200
     from apps.intelligence.llm_plugin import LLMRequest
@@ -161,8 +161,8 @@ def test_routes_one_active_per_task_fallback_and_in_use_delete(monkeypatch):
     _ok_http(monkeypatch)
     c, _ = _root()
     cid = _create_cred(c).json()["data"]["id"]
-    r1 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "a", "is_active": True, "reason": "r"}, format="json")
-    r2 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "b", "is_active": True, "reason": "r"}, format="json")
+    r1 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "a", "is_active": True, "cost_in_per_1k": "0.001", "reason": "r"}, format="json")
+    r2 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "b", "is_active": True, "cost_in_per_1k": "0.001", "reason": "r"}, format="json")
     assert r1.status_code == r2.status_code == 201
     assert list(AIModelRoute.objects.filter(is_active=True).values_list("model_id", flat=True)) == ["b"]
     fid = r1.json()["data"]["id"]

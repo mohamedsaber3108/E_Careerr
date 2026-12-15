@@ -1,0 +1,40 @@
+"""Spec 13 R3: model prices for routes.
+
+One rule everywhere: a route's own cost fields win when they are set (an admin override); when both are 0 the route
+reads the price in force from `AIModelPrice`. A route with neither has no price, and it cannot be made active.
+"""
+from __future__ import annotations
+
+from decimal import Decimal
+
+from django.utils import timezone
+
+PER_1K = Decimal(1000)
+
+
+def price_for(provider: str, model_id: str, on=None):
+    """The AIModelPrice row in force for one model on a day (today by default), or None."""
+    from .models import AIModelPrice
+
+    day = on or timezone.localdate()
+    return (AIModelPrice.objects.filter(provider=provider, model_id=model_id, effective_from__lte=day)
+            .order_by("-effective_from").first())
+
+
+def route_costs(provider: str, model_id: str, cost_in_per_1k, cost_out_per_1k) -> tuple[Decimal, Decimal, str]:
+    """(cost in per 1k, cost out per 1k, where it came from: 'route', 'catalogue' or 'none')."""
+    cin, cout = Decimal(cost_in_per_1k or 0), Decimal(cost_out_per_1k or 0)
+    if cin or cout:
+        return cin, cout, "route"
+    row = price_for(provider, model_id)
+    if row is None:
+        return Decimal(0), Decimal(0), "none"
+    return row.input_per_1m / PER_1K, row.output_per_1m / PER_1K, "catalogue"
+
+
+def has_price(provider: str, model_id: str, cost_in_per_1k, cost_out_per_1k) -> bool:
+    return route_costs(provider, model_id, cost_in_per_1k, cost_out_per_1k)[2] != "none"
+
+
+NO_PRICE_MESSAGE = ("This model has no price. Add it to the model price list, or enter the route's cost per 1000 "
+                    "tokens, before you make the route active.")

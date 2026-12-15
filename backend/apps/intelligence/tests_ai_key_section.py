@@ -67,7 +67,7 @@ def _cred(c, key=KEY, label="Main"):
 
 
 def _route(c, cid, model, task="chat", **extra):
-    r = c.post(BASE + "routes/", {"task": task, "credential_id": cid, "model_id": model, "is_active": True,
+    r = c.post(BASE + "routes/", {"task": task, "credential_id": cid, "model_id": model, "is_active": True, "cost_in_per_1k": "0.001",
                                   "retries": 0, "reason": "route", **extra}, format="json")
     assert r.status_code == 201, r.content
     return r.json()["data"]["id"]
