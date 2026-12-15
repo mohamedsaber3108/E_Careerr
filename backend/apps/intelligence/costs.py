@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.db import connection, transaction
 from django.db.models import Count, Sum
@@ -83,25 +83,40 @@ def plan_margin(since: date, until: date) -> list[dict]:
 
     from .models import AICostDaily
 
-    days = (until - since).days + 1
-    rate = Decimal(str(getattr(settings, "AI_COST_EGP_PER_USD", 0) or 0))
-    rows = (AICostDaily.objects.filter(day__gte=since, day__lte=until).exclude(plan="")
-            .values("plan").annotate(cost=Sum("cost_usd"), users=_Count("user_id", distinct=True)).order_by("plan"))
+    days = max((until - since).days + 1, 1)
+    try:
+        rate = Decimal(str(getattr(settings, "AI_COST_EGP_PER_USD", 0) or 0))
+        rate = rate if rate.is_finite() and rate > 0 else Decimal(0)
+    except (InvalidOperation, TypeError, ValueError):
+        rate = Decimal(0)
+    rows = list(AICostDaily.objects.filter(day__gte=since, day__lte=until).exclude(plan="")
+                .values("plan").annotate(cost=Sum("cost_usd"), users=_Count("user_id", distinct=True)).order_by("plan"))
+    # one query for all prices; the cheapest monthly equivalent wins (yearly price / 12)
+    prices: dict[str, object] = {}
+    for p in PlanPrice.objects.filter(plan__slug__in=[r["plan"] for r in rows], is_active=True,
+                                      valid_to__isnull=True, interval__in=["month", "year"]):
+        key = Decimal(p.amount) / (12 if p.interval == "year" else 1)
+        if p.plan.slug not in prices or key < prices[p.plan.slug][0]:
+            prices[p.plan.slug] = (key, p)
     out = []
     for r in rows:
-        pkg = (PlanPrice.objects.filter(plan__slug=r["plan"], is_active=True, valid_to__isnull=True,
-                                        interval__in=["month", "year"]).order_by("amount").first())
         cost = r["cost"] or Decimal(0)
         item = {"plan": r["plan"], "users": r["users"], "cost_usd": cost, "currency": "", "revenue": None,
                 "margin": None, "margin_pct": None}
-        if pkg is not None and pkg.amount > 0:
-            monthly = Decimal(pkg.amount) / 100 / (12 if pkg.interval == "year" else 1)
-            revenue = (monthly * r["users"] * Decimal(days) / Decimal(30)).quantize(Decimal("0.01"))
-            cost_in_cur = cost if pkg.currency == "USD" else (cost * rate if rate > 0 else None)
-            item.update(currency=pkg.currency, revenue=revenue)
-            if cost_in_cur is not None and revenue > 0:
-                item["margin"] = (revenue - cost_in_cur).quantize(Decimal("0.01"))
-                item["margin_pct"] = ((revenue - cost_in_cur) / revenue * 100).quantize(Decimal("0.1"))
+        found = prices.get(r["plan"])
+        pkg = found[1] if found else None
+        try:
+            if pkg is not None and pkg.amount > 0:
+                monthly = Decimal(pkg.amount) / 100 / (12 if pkg.interval == "year" else 1)
+                revenue = (monthly * r["users"] * Decimal(days) / Decimal(30)).quantize(Decimal("0.01"))
+                cost_in_cur = cost if pkg.currency == "USD" else (cost * rate if rate > 0 else None)
+                item.update(currency=pkg.currency, revenue=revenue)
+                if cost_in_cur is not None and revenue > 0:
+                    item["margin"] = (revenue - cost_in_cur).quantize(Decimal("0.01"))
+                    item["margin_pct"] = ((revenue - cost_in_cur) / revenue * 100).quantize(Decimal("0.1"))
+        except (InvalidOperation, TypeError, ValueError):
+            logger.warning("ai_plan_margin_failed plan=%s", r["plan"], exc_info=True)
+            item.update(currency="", revenue=None, margin=None, margin_pct=None)
         out.append(item)
     return out
 

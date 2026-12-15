@@ -172,4 +172,4 @@ def test_plan_margin_without_a_price_and_cost_page_shows_it():
     c = Client()
     c.force_login(staff)
     page = c.get(reverse("admin:ai_costs")).content.decode()
-    assert "free" in page and "Estimated margin" in page or "الهامش" in page
+    assert "free" in page and ("Estimated margin" in page or "الهامش" in page)

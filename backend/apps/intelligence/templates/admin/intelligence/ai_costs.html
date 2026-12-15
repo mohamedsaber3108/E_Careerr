@@ -25,7 +25,7 @@
     <p class="muted">{% translate "Estimate: plan list price x users with AI use, scaled to the days shown, minus AI cost. Needs the EGP-per-USD rate (AI_COST_EGP_PER_USD) for plans priced in EGP." %}</p>
     <table>
       <tr><th>{% translate "Plan" %}</th><th>{% translate "Users" %}</th><th>{% translate "Cost (USD)" %}</th>
-          <th>{% translate "Estimated revenue" %}</th><th>{% translate "Margin" %}</th><th>{% translate "Margin %" %}</th></tr>
+          <th>{% translate "Estimated revenue (list price)" %}</th><th>{% translate "Margin" %}</th><th>{% translate "Margin %" %}</th></tr>
       {% for m in margins %}
       <tr><td>{{ m.plan }}</td><td>{{ m.users }}</td><td>{{ m.cost_usd }}</td>
           <td>{% if m.revenue is not None %}{{ m.revenue }} {{ m.currency }}{% else %}-{% endif %}</td>
