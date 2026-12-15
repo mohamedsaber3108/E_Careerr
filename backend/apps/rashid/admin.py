@@ -377,3 +377,78 @@ class RashidMemoryAdmin(_ReadOnlyAdmin):
     date_hierarchy = 'created_at'
     fields = ['user', 'kind', 'created_at']
     readonly_fields = fields
+
+
+# ── Spec 11 task 3: reactions (R2, R4, R7, R8). Changes are audited by the upgraded admin (admin.change). ──
+from .models_reactions import (  # noqa: E402
+    RashidReactionConfig, RashidReactionLog, RashidReactionMessage, RashidReactionPrefs, RashidReactionRule,
+    RashidSeason,
+)
+
+
+@admin.register(RashidReactionRule)
+class RashidReactionRuleAdmin(ModelAdmin):
+    list_display = ["name", "event", "expression", "body_state", "message_key", "priority", "cooldown_seconds",
+                    "is_celebration", "variant_percent", "is_active"]
+    list_filter = ["is_active", "event", "expression", "is_celebration"]
+    search_fields = ["name", "event", "message_key"]
+    readonly_fields = ["updated_by", "created_at", "updated_at"]
+
+    def save_model(self, request, obj, form, change):
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(RashidReactionMessage)
+class RashidReactionMessageAdmin(ModelAdmin):
+    list_display = ["key", "language", "dialect", "text", "updated_at"]
+    list_filter = ["language", "dialect"]
+    search_fields = ["key", "text"]
+
+
+@admin.register(RashidSeason)
+class RashidSeasonAdmin(ModelAdmin):
+    list_display = ["key", "name_en", "name_ar", "starts_on", "ends_on", "theme", "is_active"]
+    list_filter = ["is_active"]
+    search_fields = ["key", "name_en", "name_ar"]
+
+
+@admin.register(RashidReactionConfig)
+class RashidReactionConfigAdmin(ModelAdmin):
+    list_display = ["min_gap_seconds", "daily_cap", "struggle_seconds", "updated_at"]
+
+    def has_add_permission(self, request, *args):
+        return not RashidReactionConfig.objects.exists()  # one row
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class _ReadOnlyAdmin(ModelAdmin):
+    def has_add_permission(self, request, *args):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RashidReactionPrefs)
+class RashidReactionPrefsAdmin(_ReadOnlyAdmin):
+    """Set by each user; the admin only reads them."""
+
+    list_display = ["user", "enabled", "talkativeness", "dialect", "voice", "cosmetic_theme", "updated_at"]
+    list_filter = ["enabled", "talkativeness", "dialect"]
+    search_fields = ["user__email"]
+    list_select_related = ["user"]
+
+
+@admin.register(RashidReactionLog)
+class RashidReactionLogAdmin(_ReadOnlyAdmin):
+    list_display = ["created_at", "user", "event", "expression", "message_key", "variant", "channel"]
+    list_filter = ["channel", "event", "variant"]
+    search_fields = ["user__email", "event"]
+    list_select_related = ["user"]
+    date_hierarchy = "created_at"

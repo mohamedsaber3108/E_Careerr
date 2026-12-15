@@ -425,3 +425,9 @@ class RashidMemory(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["user", "-created_at"])]
+
+# Spec 11: reaction tables live in their own module; imported here so Django finds them.
+from .models_reactions import (  # noqa: E402,F401
+    RashidReactionConfig, RashidReactionLog, RashidReactionMessage, RashidReactionPrefs, RashidReactionRule,
+    RashidSeason,
+)

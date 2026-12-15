@@ -222,6 +222,12 @@ MODEL_LABELS_AR: dict[str, str] = {
     "rashid.KnowledgeDocumentVersion": "إصدارات مستندات المعرفة",
     "rashid.KnowledgeChunk": "مقاطع المعرفة",
     "rashid.RashidMemory": "ذاكرة راشد",
+    "rashid.RashidReactionRule": "قواعد تفاعل راشد",
+    "rashid.RashidReactionMessage": "رسائل تفاعل راشد",
+    "rashid.RashidSeason": "مواسم راشد",
+    "rashid.RashidReactionConfig": "إعدادات تفاعل راشد",
+    "rashid.RashidReactionPrefs": "تفضيلات راشد للمستخدمين",
+    "rashid.RashidReactionLog": "سجل تفاعلات راشد",
     # ── resume ────────────────────────────────────────────────────────────────
     "resume.ProfileSection": "أقسام الملف الشخصي",
     "resume.Resume": "السير الذاتية",
