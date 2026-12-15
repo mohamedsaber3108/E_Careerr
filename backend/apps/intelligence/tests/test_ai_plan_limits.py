@@ -1,0 +1,164 @@
+"""Spec 13 R4: plan and user-daily limits, cheaper-answer degradation, EN/AR notes."""
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.utils import timezone
+
+from apps.intelligence import gateway
+from apps.intelligence.gateway import budget, limits
+from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
+from apps.intelligence.models import AIBudget, AIGatewayConfig, AIModelRoute, AIProviderCredential, AIUsage
+from apps.payments.models_catalogue import Plan
+from apps.payments.models_subscriptions import Subscription
+
+pytestmark = pytest.mark.django_db
+User = get_user_model()
+
+
+class _Fake:
+    def __init__(self):
+        self.calls = []
+
+    def complete(self, route, request):
+        self.calls.append((route, request))
+        return LLMResponse(content="ok", model=route.model_id, tokens_in=10, tokens_out=5)
+
+
+@pytest.fixture(autouse=True)
+def _fresh(monkeypatch):
+    cache.clear()
+    gateway.invalidate()
+    fake = _Fake()
+    monkeypatch.setitem(gateway.PROVIDERS, "openai_compat", fake)
+    yield fake
+    cache.clear()
+    gateway.invalidate()
+
+
+def _user_with_plan(slug="pro"):
+    user = User.objects.create_user(email=f"limit-{slug}@example.test", password=None)
+    plan = Plan.objects.create(slug=slug, name_en=slug)
+    Subscription.objects.create(subject_type="user", subject_id=str(user.pk), plan=plan, status="active",
+                                current_period_end=timezone.now() + timedelta(days=30))
+    return user, plan
+
+
+def _route(model, task="chat", cin="1", cout="2", max_tokens=None, is_active=True):
+    cred = AIProviderCredential.objects.filter(provider="openai_compat").first() or \
+        AIProviderCredential.objects.create(provider="openai_compat", label="test", is_active=True)
+    return AIModelRoute.objects.create(task=task, credential=cred, model_id=model, cost_in_per_1k=Decimal(cin),
+                                       cost_out_per_1k=Decimal(cout), max_tokens=max_tokens, is_active=is_active)
+
+
+def _spend(user, usd):
+    AIUsage.objects.create(user=user, task="chat", feature="rashid_chat", provider="openai_compat",
+                           cost_usd=Decimal(usd))
+    cache.clear()
+
+
+def test_plan_budget_degrades_to_a_cheaper_route_and_shorter_answer(_fresh):
+    user, plan = _user_with_plan()
+    expensive = _route("big", cin="1", cout="2")
+    cheap = _route("small", task="fast", cin="0.1", cout="0.2")
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "1.50")
+    gateway.invalidate()
+
+    out = gateway.generate(LLMRequest(prompt="hi", task="chat", max_tokens=1000, user_id=user.pk),
+                           feature="rashid_chat")
+
+    assert out.metadata["budget_degraded"] == "plan"
+    route, request = _fresh.calls[-1]
+    assert route.route_id == cheap.pk and route.model_id == "small"
+    assert route.max_tokens == 256 and request.max_tokens == 256
+    assert expensive.pk != cheap.pk
+
+
+def test_plan_budget_refuses_with_upgrade_note_when_no_cheaper_answer_exists():
+    user, plan = _user_with_plan("pro2")
+    _route("small", cin="1", cout="2", max_tokens=64)
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "2")
+    gateway.invalidate()
+
+    with pytest.raises(gateway.AIBudgetExceeded) as caught:
+        gateway.generate(LLMRequest(prompt="hi", task="chat", max_tokens=32, user_id=user.pk),
+                         feature="rashid_chat")
+
+    assert caught.value.scope == f"plan:{plan.slug}"
+    assert "Upgrade your plan" in caught.value.notes["en"]
+    assert "رقِّ" in caught.value.notes["ar"]
+
+
+def test_user_daily_limit_gets_the_come_back_tomorrow_note():
+    user, _plan = _user_with_plan("pro3")
+    AIBudget.objects.create(scope="user_daily", feature_key=str(user.pk), monthly_limit_usd=Decimal("0"),
+                            daily_limit_usd=Decimal("0.50"))
+    _spend(user, "1")
+    hit = limits.hit_for(user.pk)
+    assert hit["kind"] == "user_daily" and "Come back tomorrow" in hit["notes"]["en"]
+    assert limits.note_for(user.pk, "ar").startswith("لقد بلغت")
+
+
+def test_soft_limit_does_not_stop_or_degrade():
+    user, plan = _user_with_plan("pro4")
+    _route("big", cin="1", cout="2")
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"), hard_stop=False)
+    _spend(user, "2")
+    gateway.invalidate()
+    assert limits.hit_for(user.pk) is None
+    out = gateway.generate(LLMRequest(prompt="hi", task="chat", user_id=user.pk), feature="rashid_chat")
+    assert "budget_degraded" not in out.metadata
+
+
+def test_user_daily_budget_row_shows_that_users_spend():
+    from apps.intelligence.config_views import _budget_row
+
+    user, _plan = _user_with_plan("pro5")
+    b = AIBudget.objects.create(scope="user_daily", feature_key=str(user.pk), monthly_limit_usd=Decimal("0"),
+                                daily_limit_usd=Decimal("1"))
+    _spend(user, "0.25")
+    row = _budget_row(b)
+    assert Decimal(row["spent_usd"]) == Decimal("0.25") and Decimal(row["spent_today_usd"]) == Decimal("0.25")
+
+
+def test_limit_note_falls_back_to_the_general_note():
+    user, _plan = _user_with_plan("pro6")
+    assert limits.note_for(user.pk, "en") == budget.LIMIT_NOTE["en"]
+
+
+def test_admin_can_save_plan_and_user_daily_budgets(client):
+    from django.urls import reverse
+
+    boss = User.objects.create_user(email="budget-boss@example.test", password=None)
+    boss.is_staff, boss.is_superuser = True, True
+    boss.save(update_fields=["is_staff", "is_superuser"])
+    client.force_login(boss)
+    base = {"action": "save_budget", "reason": "set plan allowance", "hard_stop": "on"}
+    r = client.post(reverse("admin:ai_config"),
+                    {**base, "scope": "plan", "feature_key": "pro", "monthly_limit_usd": "10",
+                     "daily_limit_usd": "1"})
+    assert r.status_code == 302
+    assert AIBudget.objects.get(scope="plan", feature_key="pro").monthly_limit_usd == Decimal("10")
+    user = User.objects.create_user(email="budget-target@example.test", password=None)
+    r = client.post(reverse("admin:ai_config"),
+                    {**base, "scope": "user_daily", "feature_key": str(user.pk), "monthly_limit_usd": "",
+                     "daily_limit_usd": "0.50"})
+    assert r.status_code == 302
+    b = AIBudget.objects.get(scope="user_daily", feature_key=str(user.pk))
+    assert b.daily_limit_usd == Decimal("0.50") and b.monthly_limit_usd == 0
+
+
+def test_user_daily_needs_a_daily_limit():
+    from apps.intelligence.config_views import _budget_row
+
+    user = User.objects.create_user(email="budget-daily-missing@example.test", password=None)
+    b = AIBudget.objects.create(scope="user_daily", feature_key=str(user.pk), monthly_limit_usd=Decimal("0"))
+    assert _budget_row(b)["daily_limit_usd"] is None
+    assert limits.hit_for(user.pk) is None  # no daily limit: nothing to enforce

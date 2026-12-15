@@ -68,13 +68,25 @@ def _route_row(r: AIModelRoute) -> dict:
 
 
 def _budget_row(b: AIBudget) -> dict:
-    spent = gw_budget.month_spend(None if b.scope == "global" else b.feature_key)
+    from apps.intelligence.gateway import limits
+
+    if b.scope in ("global", "feature"):
+        spent = gw_budget.month_spend(None if b.scope == "global" else b.feature_key)
+        today = gw_budget.day_spend(None if b.scope == "global" else b.feature_key)
+        remaining = str(max(Decimal("0"), b.monthly_limit_usd - spent))
+    elif b.scope == "user_daily" and b.feature_key.isdigit():
+        spent, today = limits.user_month_spend(int(b.feature_key)), limits.user_day_spend(int(b.feature_key))
+        remaining = str(max(Decimal("0"), b.monthly_limit_usd - spent)) if b.monthly_limit_usd else ""
+    else:
+        # a plan budget is a per-person allowance, so it has no single shared spent figure
+        spent = today = ""
+        remaining = ""
     return {
         "id": b.pk, "scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": str(b.monthly_limit_usd),
         "hard_stop": b.hard_stop, "spent_usd": str(spent),
-        "remaining_usd": str(max(Decimal("0"), b.monthly_limit_usd - spent)),
+        "remaining_usd": remaining,
         "daily_limit_usd": None if b.daily_limit_usd is None else f"{Decimal(b.daily_limit_usd):.2f}",
-        "spent_today_usd": str(gw_budget.day_spend(None if b.scope == "global" else b.feature_key)),
+        "spent_today_usd": str(today),
     }
 
 
@@ -423,13 +435,15 @@ class AIBudgetView(APIView):
         if (e := _need_reason(body)):
             return e
         scope = body.get("scope")
-        if scope not in ("global", "feature"):
-            return _fail("scope must be global or feature.", "bad_scope", status.HTTP_400_BAD_REQUEST, "scope")
-        key = str(body.get("feature_key") or "").strip() if scope == "feature" else ""
-        if scope == "feature" and not key:
-            return _fail("feature_key is required.", "bad_feature", status.HTTP_400_BAD_REQUEST, "feature_key")
-        limit, err = _num(body, "monthly_limit_usd", Decimal, 0, 10_000_000, allow_none=False)
-        if err or limit is None:
+        if scope not in ("global", "feature", "plan", "user_daily"):
+            return _fail("scope must be global, feature, plan or user_daily.", "bad_scope",
+                         status.HTTP_400_BAD_REQUEST, "scope")
+        key = str(body.get("feature_key") or "").strip() if scope != "global" else ""
+        if scope in ("feature", "plan", "user_daily") and not key:
+            return _fail("feature_key is required for this scope.", "bad_feature", status.HTTP_400_BAD_REQUEST,
+                         "feature_key")
+        limit, err = _num(body, "monthly_limit_usd", Decimal, 0, 10_000_000, allow_none=scope == "user_daily")
+        if err or (scope != "user_daily" and limit is None):
             return _fail(err or "monthly_limit_usd is required.", "bad_limit", status.HTTP_400_BAD_REQUEST,
                          "monthly_limit_usd")
         daily = None
@@ -437,9 +451,14 @@ class AIBudgetView(APIView):
             daily, err = _num(body, "daily_limit_usd", Decimal, 0, 10_000_000)
             if err:
                 return _fail(err, "bad_limit", status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
-            if daily is not None and daily > limit:
-                return _fail("The daily limit cannot be above the monthly limit.", "bad_limit",
-                             status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
+        if scope == "user_daily" and daily is None:
+            return _fail("daily_limit_usd is required for a user daily budget.", "bad_limit",
+                         status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
+        if limit is None:
+            limit = Decimal(0)
+        if daily is not None and limit and daily > limit:
+            return _fail("The daily limit cannot be above the monthly limit.", "bad_limit",
+                         status.HTTP_400_BAD_REQUEST, "daily_limit_usd")
         hard = body.get("hard_stop", True)
         if not isinstance(hard, bool):
             return _fail("hard_stop must be true or false.", "bad_hard_stop", status.HTTP_400_BAD_REQUEST, "hard_stop")

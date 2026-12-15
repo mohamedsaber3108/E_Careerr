@@ -5,7 +5,8 @@ THE model gateway (spec 01b). Every AI text call in the platform goes through `g
     response = gateway.generate(LLMRequest(prompt=..., operation="cv_parsing"), feature="cv_parsing")
 
 How a call is routed
-1. Budget check: a used-up hard-stop budget refuses the call (AIBudgetExceeded).
+1. Budget check: a used-up hard-stop budget refuses the call (AIBudgetExceeded). A reached plan or user-daily
+   limit first gets a cheaper route and a shorter answer (spec 13 R4); only then does it refuse.
 2. If the gateway is switched ON in the admin and an active route exists for the task, that route is used,
    then its fallback route if the first one fails.
 3. Otherwise the legacy path runs: AWS Bedrock with the server's own credentials, exactly as before.
@@ -20,7 +21,7 @@ import time
 
 from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
 
-from . import budget, redaction, usage
+from . import budget, limits, redaction, usage
 from .embeddings import embed
 from .errors import AIBudgetExceeded, AIGatewayError, AINotConfigured, AIPIIBlocked, AIProviderError
 from .providers import PROVIDERS, ResolvedRoute
@@ -85,12 +86,20 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
     task = task_for(request)
     feature = feature or request.operation or "unknown"
     budget.check(feature)  # raises AIBudgetExceeded at a used-up hard stop; alerts once per threshold
+    limit_hit = limits.hit_for(request.user_id)  # spec 13 R4: this person's plan/daily limit
 
     from apps.payments import ai_credits
 
     ai_credits.precheck(request.user_id, feature)  # 402 upgrade_required when enforced and out of credits
 
     primary = resolve(task) if enabled() else None
+    degraded_kind = ""
+    if limit_hit is not None:
+        degraded = limits.degraded(request, primary)
+        if degraded is None:
+            limits.raise_for(limit_hit)  # no cheaper answer: show the upgrade / come-back-tomorrow note
+        primary, request = degraded
+        degraded_kind = limit_hit["kind"]
     chain: list[ResolvedRoute] = []
     r = primary
     while r is not None:
@@ -106,7 +115,7 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
             resp = _call(route, redaction.apply_request(request, route.provider))
             # no-PII mode: the user's own name goes back into [NAME] in the reply that only this user sees (AI-11)
             fixed = redaction.restore_own_name(request.user_id, [request.prompt], resp.content,
-                                                  [request.system_prompt])
+                                              [request.system_prompt])
             if fixed != resp.content:
                 resp = dataclasses.replace(resp, content=fixed)
         except AIProviderError as e:
@@ -115,6 +124,8 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
                          error=type(e).__name__, response=getattr(e, "partial", None), request=request)
             _alert(route, e)
             continue
+        if degraded_kind:
+            resp = dataclasses.replace(resp, metadata={**resp.metadata, "budget_degraded": degraded_kind})
         usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp, request=request)
         ai_credits.charge(request.user_id, feature)  # only a successful call costs credits
         return resp

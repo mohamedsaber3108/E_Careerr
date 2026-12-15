@@ -1,0 +1,205 @@
+"""Spec 13 R4: per-plan and per-user AI limits, with a cheaper-answer step before a hard stop.
+
+An AIBudget with scope "plan" (feature_key = plan slug) is a per-person monthly/daily allowance for everyone on
+that plan. Scope "user_daily" (feature_key = user id) is one person's daily allowance.
+
+When a limit is reached the gateway first tries a cheaper route and a shorter answer. Only when no cheaper
+route exists and the answer cannot be shortened does it refuse. The user then gets the plan upgrade note, or
+the come-back-tomorrow note for a daily limit. Limits with hard_stop off only warn in the admin.
+"""
+from __future__ import annotations
+
+import dataclasses
+import logging
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.cache import cache
+from django.db.models import Q, Sum
+from django.utils import timezone
+
+from . import budget
+from .errors import AIBudgetExceeded
+
+logger = logging.getLogger(__name__)
+TEXT_TASKS = ("chat", "reasoning", "fast", "vision")
+
+PLAN_NOTE = {
+    "en": "You have used the AI allowance included in your plan. Upgrade your plan to keep using AI, "
+          "or come back when your allowance renews.\n",
+    "ar": "لقد استنفدت حد الذكاء الاصطناعي في باقتك. رقِّ باقتك لتكمل استخدام الذكاء الاصطناعي، "
+          "أو عد عند تجديد الحد.\n",
+}
+USER_DAILY_NOTE = {
+    "en": "You have reached today's AI limit. Come back tomorrow for a fresh allowance.\n",
+    "ar": "لقد بلغت حد الذكاء الاصطناعي لليوم. عد غدًا لتجديد الحد.\n",
+}
+
+
+def plan_slug(user_id: int) -> str:
+    """The user's plan slug (company plan first), cached for a minute. Empty when it cannot be resolved."""
+    key = f"ai:limit:plan:{user_id}"
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
+    slug = ""
+    try:
+        from django.contrib.auth import get_user_model
+
+        from apps.payments import entitlements
+
+        user = get_user_model().objects.filter(pk=user_id).first()
+        if user is not None:
+            for subject in entitlements.subjects_for_user(user):
+                plan = entitlements.plan_for(subject)
+                if plan is not None:
+                    slug = plan.slug
+                    break
+    except Exception:
+        logger.warning("ai_limit_plan_lookup_failed user=%s", user_id, exc_info=True)
+    cache.set(key, slug, 60)
+    return slug
+
+
+def _user_spend(since, user_id: int, period: str) -> Decimal:
+    from apps.intelligence.models import AIUsage
+
+    key = f"ai:spend:user:{period}:{since:%Y%m%d}:{user_id}"
+    hit = cache.get(key)
+    if hit is not None:
+        return Decimal(hit)
+    total = (AIUsage.objects.filter(user_id=user_id, created_at__gte=since)
+             .aggregate(t=Sum("cost_usd"))["t"] or Decimal(0))
+    cache.set(key, str(total), budget.TTL)
+    return total
+
+
+def user_month_spend(user_id: int) -> Decimal:
+    now = timezone.now()
+    return _user_spend(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0), user_id, "m")
+
+
+def user_day_spend(user_id: int) -> Decimal:
+    return _user_spend(timezone.now().replace(hour=0, minute=0, second=0, microsecond=0), user_id, "d")
+
+
+def _hit(b, kind: str, limit: Decimal) -> dict:
+    return {"scope": b.scope, "key": b.feature_key, "kind": kind, "limit": limit, "budget": b,
+            "notes": USER_DAILY_NOTE if kind == "user_daily" else PLAN_NOTE}
+
+
+def hit_for(user_id: int | None) -> dict | None:
+    """The hard limit this user has reached, daily first, or None. Hard-stop-off budgets never block."""
+    if not user_id:
+        return None
+    from apps.intelligence.models import AIBudget
+
+    slug = plan_slug(user_id)
+    query = Q(scope="user_daily", feature_key=str(user_id))
+    if slug:
+        query |= Q(scope="plan", feature_key=slug)
+    budgets = list(AIBudget.objects.filter(query))
+    for b in budgets:  # daily first: the shortest wait gets the first explanation
+        if b.scope != "user_daily" or not b.hard_stop:
+            continue
+        spent = user_day_spend(user_id)
+        limit = b.daily_limit_usd if b.daily_limit_usd is not None else Decimal(b.monthly_limit_usd)
+        if limit > 0 and spent >= limit:
+            return _hit(b, "user_daily", limit)
+    for b in budgets:
+        if b.scope != "plan":
+            continue
+        try:
+            budget._alerts(b, user_month_spend(user_id), user_day_spend(user_id))
+        except Exception:
+            logger.warning("ai_limit_alert_failed plan=%s", slug, exc_info=True)
+        if not b.hard_stop:
+            continue
+        if b.monthly_limit_usd and user_month_spend(user_id) >= b.monthly_limit_usd:
+            return _hit(b, "plan", Decimal(b.monthly_limit_usd))
+        if b.daily_limit_usd is not None and user_day_spend(user_id) >= b.daily_limit_usd:
+            return _hit(b, "plan", Decimal(b.daily_limit_usd))
+    return None
+
+
+def note_for(user_id: int | None, language: str = "en") -> str:
+    """The user-facing note for a limit reached now (falls back to the general AI limit note)."""
+    hit = hit_for(user_id)
+    notes = hit["notes"] if hit else budget.LIMIT_NOTE
+    return notes.get(language, notes["en"])
+
+
+def raise_for(hit: dict) -> None:
+    raise AIBudgetExceeded(f"{hit['scope']}:{hit['key']}", str(hit["limit"]), notes=hit["notes"])
+
+
+def _score(route) -> Decimal:
+    return (route.cost_in_per_1k or Decimal(0)) + (route.cost_out_per_1k or Decimal(0))
+
+
+def _max_tokens() -> int:
+    try:
+        return max(1, int(getattr(settings, "AI_DEGRADE_MAX_TOKENS", 256)))
+    except (TypeError, ValueError):
+        return 256
+
+
+def _cap_route(route, cap: int):
+    current = route.max_tokens if route.max_tokens is not None else cap
+    return dataclasses.replace(route, max_tokens=min(int(current), cap),
+                               fallback=_cap_route(route.fallback, cap) if route.fallback else None)
+
+
+def cheaper_route(task: str, current):
+    """The cheapest active route for the same task that costs less than `current`, or None.
+
+    Routes with an unknown price (0) are never treated as cheaper. Admin-configured credentials only.
+    """
+    if current is None or not getattr(current, "route_id", None) or _score(current) <= 0:
+        return None
+    try:
+        from apps.intelligence.models import AIModelRoute
+        from apps.intelligence.pricing import prices_in_force, route_costs
+
+        from .resolve import _to_resolved
+
+        # a fallback the admin already attached is the natural cheaper route
+        fb = current.fallback
+        while fb is not None:
+            if fb.task in TEXT_TASKS and 0 < _score(fb) < _score(current):
+                return fb
+            fb = fb.fallback
+        table = prices_in_force()
+        best = None
+        best_score = _score(current)
+        rows = AIModelRoute.objects.select_related("credential", "fallback_route__credential").filter(
+            task__in=TEXT_TASKS, is_active=True).exclude(pk=current.route_id)
+        for row in rows:
+            if not row.credential.is_active:
+                continue
+            cin, cout, _src = route_costs(row.credential.provider, row.model_id, row.cost_in_per_1k,
+                                          row.cost_out_per_1k, table)
+            score = cin + cout
+            if score <= 0 or score >= best_score:
+                continue
+            resolved = _to_resolved(row, table=table)
+            if resolved is not None:
+                best, best_score = resolved, score
+        return best
+    except Exception:
+        logger.warning("ai_cheaper_route_failed task=%s", task, exc_info=True)
+        return None
+
+
+def degraded(request, route):
+    """(route, request) with a cheaper route and/or a shorter answer, or None when it cannot be cheaper."""
+    cap = _max_tokens()
+    if route is None or not getattr(route, "route_id", None):
+        return None  # legacy Bedrock: no admin price to compare, so a hard stop stays a hard stop
+    current_cap = min(int(request.max_tokens), int(route.max_tokens) if route.max_tokens else int(request.max_tokens))
+    cheap = cheaper_route(route.task, route)
+    if cheap is not None:
+        return _cap_route(cheap, cap), dataclasses.replace(request, max_tokens=min(int(request.max_tokens), cap))
+    if current_cap > cap:
+        return _cap_route(route, cap), dataclasses.replace(request, max_tokens=cap)
+    return None

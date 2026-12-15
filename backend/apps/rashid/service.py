@@ -330,7 +330,7 @@ class RashidService:
         tally = start_tally()  # the provider-reported tokens of this reply's model calls (AI-09)
         brain_on = brain.brain_enabled(conversation.user)
         try:
-            if self._ai_limit_reached():
+            if self._ai_limit_reached(conversation):
                 # Spec 01b: a used-up AI budget gives the no-model answer with an "AI limit reached" note.
                 response = self._limit_reply(conversation, user_message, brain_on, lang)
             elif bedrock_service.is_available and not (brain_on and not brain.model_configured()):
@@ -346,7 +346,7 @@ class RashidService:
                     from apps.intelligence.gateway import AIBudgetExceeded
 
                     if isinstance(exc, AIBudgetExceeded):
-                        response = self._limit_reply(conversation, user_message, brain_on, lang)
+                        response = self._limit_reply(conversation, user_message, brain_on, lang, exc)
                     elif not brain_on:
                         raise
                     else:
@@ -426,20 +426,21 @@ class RashidService:
             logger.warning("Could not store the fallback reply", exc_info=True)
         return text
 
-    @staticmethod
-    def _ai_limit_reached() -> bool:
+    def _ai_limit_reached(self, conversation) -> bool:
         from apps.intelligence.gateway import budget
 
         try:
-            return budget.reached("rashid_agent") or budget.reached("rashid_chat")
+            return (budget.reached("rashid_agent", conversation.user_id)
+                    or budget.reached("rashid_chat", conversation.user_id))
         except Exception:
             return False
 
-    def _limit_reply(self, conversation, user_message, brain_on: bool, lang: str = "") -> str:
-        from apps.intelligence.gateway.budget import LIMIT_NOTE
+    def _limit_reply(self, conversation, user_message, brain_on: bool, lang: str = "", exc=None) -> str:
+        from apps.intelligence.gateway import limits
 
         lang = lang or ("ar" if _has_arabic(user_message) else "en")
-        note = LIMIT_NOTE[lang]
+        notes = getattr(exc, "notes", None)
+        note = notes.get(lang, notes["en"]) if notes else limits.note_for(conversation.user_id, lang)
         if brain_on:
             return note + brain.offline_answer(conversation.user, user_message, conversation.mode, language=lang)
         return note + self._get_fallback_response(user_message, lang)

@@ -300,9 +300,12 @@ class AIModelPrice(models.Model):
 
 
 class AIBudget(models.Model):
-    """Monthly spend limit. scope=global covers every feature; scope=feature covers one feature key."""
+    """Spend limit. scope=global covers everything, feature covers one feature key, plan gives a plan's users a
+    per-person allowance (feature_key = plan slug), user_daily is one person's daily allowance (feature_key =
+    user id)."""
 
-    SCOPES = [("global", "Global"), ("feature", "One feature")]
+    SCOPES = [("global", "Global"), ("feature", "One feature"), ("plan", "Plan"),
+              ("user_daily", "One user per day")]
 
     scope = models.CharField(max_length=10, choices=SCOPES)
     feature_key = models.CharField(max_length=60, blank=True)

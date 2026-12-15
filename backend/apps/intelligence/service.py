@@ -18,11 +18,16 @@ logger = logging.getLogger(__name__)
 
 logger = structlog.get_logger()
 
-def budget_note() -> str:
-    """The EN/AR 'AI limit reached' note (the request has no language, so both are given)."""
+
+def budget_note(exc=None) -> str:
+    """The EN/AR 'AI limit reached' note (the request has no language, so both are given).
+
+    Spec 13 R4: a plan or user-daily limit carries its own upgrade / come-back-tomorrow note.
+    """
     from apps.intelligence.gateway.budget import LIMIT_NOTE
 
-    return LIMIT_NOTE["en"].strip() + "\n" + LIMIT_NOTE["ar"].strip()
+    notes = getattr(exc, "notes", None) or LIMIT_NOTE
+    return notes["en"].strip() + "\n" + notes["ar"].strip()
 
 
 FALLBACK_RESPONSE = LLMResponse(
@@ -73,7 +78,7 @@ class AIService:
                 # A used-up budget is a decision, not an outage: do not trip the circuit breaker.
                 logger.warning("ai_budget_reached", scope=getattr(e, "scope", ""))
                 return LLMResponse(
-                    content=budget_note(),
+                    content=budget_note(e),
                     model="budget_stop", metadata={"is_fallback": True, "budget_exceeded": True},
                 )
             ai_circuit_breaker.record_failure()

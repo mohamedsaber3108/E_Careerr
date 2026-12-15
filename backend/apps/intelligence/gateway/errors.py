@@ -17,9 +17,11 @@ class AIProviderError(AIGatewayError):
 
 
 class AIBudgetExceeded(AIGatewayError):
-    def __init__(self, scope: str, limit: str):
+    def __init__(self, scope: str, limit: str, *, notes: dict | None = None):
         super().__init__(f"AI budget reached ({scope}, limit {limit} USD)")
         self.scope = scope
+        # Spec 13 R4: the EN/AR note for this limit (plan upgrade or come back tomorrow)
+        self.notes = notes
 
 
 class AIPIIBlocked(AIGatewayError):

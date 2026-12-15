@@ -309,14 +309,16 @@
       <input type="hidden" name="action" value="save_budget">
       <div class="row">
         <label>{% translate "Scope" %}
-          <select name="scope"><option value="global">{% translate "Global" %}</option><option value="feature">{% translate "One feature" %}</option></select>
+          <select name="scope"><option value="global">{% translate "Global" %}</option><option value="feature">{% translate "One feature" %}</option><option value="plan">{% translate "Plan" %}</option><option value="user_daily">{% translate "One user per day" %}</option></select>
         </label>
-        <label>{% translate "Feature key (feature scope)" %}<input type="text" name="feature_key" list="ai-feature-keys" maxlength="60"></label>
+        <label>{% translate "Feature key, plan slug, or user id (by scope)" %}<input type="text" name="feature_key" list="ai-feature-keys" maxlength="60"></label>
         <datalist id="ai-feature-keys">{% for k in feature_keys %}<option value="{{ k }}">{% endfor %}</datalist>
         <label>{% translate "Monthly limit (USD)" %}<input type="text" name="monthly_limit_usd"></label>
         <label>{% translate "Daily limit (USD, optional)" %}<input type="text" name="daily_limit_usd"></label>
         <label class="check"><input type="checkbox" name="hard_stop" checked> {% translate "Hard stop when the limit is reached" %}</label>
       </div>
+      </div>
+      <p class="muted">{% translate "Plan limits apply to each person on the plan. User daily needs the user id and a daily limit; monthly can be empty." %}</p>
       <div class="row">
         {% include "admin/intelligence/_ai_auth.html" %}
         <button type="submit">{% translate "Save budget" %}</button>

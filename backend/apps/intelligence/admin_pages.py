@@ -357,17 +357,25 @@ def _delete_route(request, reason):
 def _save_budget(request, reason):
     p = request.POST
     scope = p.get("scope")
-    if scope not in ("global", "feature"):
+    if scope not in ("global", "feature", "plan", "user_daily"):
         return _fail(request, _("Choose a budget scope."))
-    key = str(p.get("feature_key") or "").strip()[:60] if scope == "feature" else ""
+    key = str(p.get("feature_key") or "").strip()[:60] if scope != "global" else ""
     if scope == "feature" and not key:
         return _fail(request, _("A feature key is required for a feature budget."))
+    if scope == "plan" and not key:
+        return _fail(request, _("A plan slug is required for a plan budget."))
+    if scope == "user_daily" and not key:
+        return _fail(request, _("A user id is required for a user daily budget."))
     try:
-        limit = _decimal(p.get("monthly_limit_usd"), lo=0, hi=10_000_000, allow_blank=False)
+        limit = _decimal(p.get("monthly_limit_usd"), lo=0, hi=10_000_000, allow_blank=scope == "user_daily")
         daily = _decimal(p.get("daily_limit_usd"), lo=0, hi=10_000_000)
     except ValueError as exc:
         return _fail(request, str(exc))
-    if daily is not None and daily > limit:
+    if scope == "user_daily" and daily is None:
+        return _fail(request, _("A daily limit is required for a user daily budget."))
+    if limit is None:
+        limit = 0
+    if daily is not None and limit and daily > limit:
         return _fail(request, _("The daily limit cannot be above the monthly limit."))
     hard = p.get("hard_stop") == "on"
     with transaction.atomic():
