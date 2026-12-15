@@ -12,9 +12,13 @@ def seed_switch(apps, schema_editor):
     FeatureFlag = apps.get_model("core", "FeatureFlag")
     FeatureFlag.objects.get_or_create(
         key="entitlements_shadow",
-        defaults={"label": "Entitlements shadow mode",
-                  "description": "Count what plan limits would refuse, without refusing anyone (needs enforcement off)",
-                  "category": "payments", "is_enabled": False},
+        defaults={"label": "Plan limits: watch only / حدود الباقات: مراقبة فقط",
+                  "description": ("Counts how many requests each plan limit would refuse, and refuses nobody. "
+                                  "Works only while 'Entitlements enforced' is off. | "
+                                  "يعدّ كم طلباً كانت حدود الباقات ستمنعه، ولا يمنع أحداً. "
+                                  "يعمل فقط وتفعيل حدود الباقات مطفأ."),
+                  "category": "payments", "is_enabled": False,
+                  "metadata": {"label_ar": "حدود الباقات: مراقبة فقط"}},
     )
 
 
@@ -37,7 +41,7 @@ class Migration(migrations.Migration):
                 ('plan_slug', models.CharField(blank=True, default='', max_length=120)),
                 ('reason', models.CharField(max_length=32)),
                 ('subject_type', models.CharField(choices=[('user', 'User'), ('company', 'Company')], max_length=10)),
-                ('count', models.BigIntegerField(default=0)),
+                ('count', models.BigIntegerField(default=0, verbose_name='Refusals (requests) / مرات المنع (طلبات)')),
                 ('updated_at', models.DateTimeField(auto_now=True)),
             ],
             options={

@@ -126,7 +126,8 @@ class EntitlementShadowCount(UUIDModel):
     plan_slug = models.CharField(max_length=120, blank=True, default="")
     reason = models.CharField(max_length=32)
     subject_type = models.CharField(max_length=10, choices=SubjectType.choices)
-    count = models.BigIntegerField(default=0)
+    # Requests, not people: one account that hits a limit ten times counts 10.
+    count = models.BigIntegerField(default=0, verbose_name="Refusals (requests) / مرات المنع (طلبات)")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

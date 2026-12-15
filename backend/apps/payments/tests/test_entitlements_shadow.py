@@ -88,6 +88,73 @@ def test_one_request_through_requires_features_counts_once(setup, rf):
     assert _total(feature_key="cover_letters_x", reason="limit_reached") == 2
 
 
+def test_check_level_in_shadow_counts_and_does_not_refuse(setup):
+    _switch("entitlements_shadow", True)
+    _switch("entitlements_enforced", False)
+    f = Feature.objects.create(key="insights_x", type="enum", period="none", audience="individual",
+                               enum_values=["basic", "full"], label_en="Insights", label_ar="رؤى", is_active=True)
+    PlanFeature.objects.create(plan=Plan.objects.get(slug="individual-free"), feature=f, value_json="basic")
+    ent.check_level(ent.subject_of(setup), "insights_x", "full")  # no raise
+    assert _total(feature_key="insights_x", reason="level_too_low") == 1
+
+
+def test_a_failing_reason_never_breaks_a_request_in_shadow(setup, monkeypatch):
+    """The would-be reason is computed inside the shadow guard: an error there is logged, the request goes on."""
+    _switch("entitlements_shadow", True)
+    _switch("entitlements_enforced", False)
+
+    def boom(*a, **k):
+        raise RuntimeError("counter read failed")
+
+    monkeypatch.setattr(ent, "used", boom)
+    monkeypatch.setattr(ent, "_allowed", boom)
+    ent.check_user(setup, "cover_letters_x")  # no raise
+    ent.check_user(setup, "cv_tailor_x")      # no raise
+    assert EntitlementShadowCount.objects.count() == 0
+
+
+def test_ai_credits_are_watched_in_shadow_counted_once_and_never_refused(setup):
+    from apps.payments import ai_credits
+
+    _switch("entitlements_shadow", True)
+    _switch("entitlements_enforced", False)
+    f = Feature.objects.create(key="ai_credits", type="limit", period="month", audience="individual",
+                               label_en="AI credits", label_ar="رصيد الذكاء الاصطناعي", is_active=True)
+    PlanFeature.objects.create(plan=Plan.objects.get(slug="individual-free"), feature=f, value_json=2)
+    for _ in range(3):
+        ai_credits.precheck(setup.pk, "rashid_message")  # never raises in shadow
+        ai_credits.charge(setup.pk, "rashid_message")
+    assert ent.used(ent.pick_subject(setup, "ai_credits"), "ai_credits") == 3
+    # only the 3rd call was over the limit of 2, and the charge after it is muted: counted once
+    assert _total(feature_key="ai_credits", reason="limit_reached") == 1
+
+
+def test_ai_credits_untouched_when_both_switches_are_off(setup):
+    from apps.payments import ai_credits
+
+    _switch("entitlements_shadow", False)
+    _switch("entitlements_enforced", False)
+    Feature.objects.create(key="ai_credits", type="limit", period="month", audience="individual",
+                           label_en="AI credits", label_ar="رصيد", is_active=True)
+    ai_credits.precheck(setup.pk, "rashid_message")
+    ai_credits.charge(setup.pk, "rashid_message")
+    assert ent.used(ent.pick_subject(setup, "ai_credits"), "ai_credits") == 0
+    assert EntitlementShadowCount.objects.count() == 0
+
+
+def test_admin_totals_line_is_bilingual_and_uses_feature_names(setup):
+    from apps.payments.admin import shadow_totals_line
+
+    _switch("entitlements_shadow", True)
+    _switch("entitlements_enforced", False)
+    ent.check_user(setup, "cv_tailor_x")
+    ent.check_user(setup, "cv_tailor_x")
+    line = shadow_totals_line(EntitlementShadowCount.objects.all())
+    assert "would be refused in this view: 2" in line and "Tailor 2" in line
+    assert "مراقبة فقط" in line and "تخصيص 2" in line
+    assert "cv_tailor_x" not in line
+
+
 def test_snapshot_reports_mode(setup):
     _switch("entitlements_shadow", True)
     _switch("entitlements_enforced", False)

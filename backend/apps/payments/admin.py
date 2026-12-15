@@ -885,22 +885,35 @@ class EntitlementShadowCountAdmin(ModelAdmin):
         return False
 
     def changelist_view(self, request, extra_context=None):
-        from django.db.models import Sum
-
         response = super().changelist_view(request, extra_context=extra_context)
         try:
             qs = response.context_data["cl"].queryset
         except (AttributeError, KeyError):
             return response
-        from . import entitlements
-
-        total = qs.aggregate(total=Sum("count"))["total"] or 0
-        by_feature = list(qs.values("feature_key").annotate(total=Sum("count")).order_by("-total")[:10])
-        response.context_data["subtitle"] = (
-            f"Mode: {entitlements.mode()}. Would-be refusals in this view: {total}. "
-            "Top features: " + ", ".join(f"{r['feature_key']} {r['total']}" for r in by_feature)
-        )
+        response.context_data["subtitle"] = shadow_totals_line(qs)
         return response
+
+
+SHADOW_MODE_WORDS = {"off": ("off", "مطفأ"), "shadow": ("watch only", "مراقبة فقط"), "enforce": ("enforced", "مفعّل")}
+
+
+def shadow_totals_line(qs) -> str:
+    """Bilingual line above the shadow report: mode, total refused requests, top features by their names."""
+    from django.db.models import Sum
+
+    from . import entitlements
+    from .models import Feature
+
+    total = qs.aggregate(total=Sum("count"))["total"] or 0
+    top = list(qs.values("feature_key").annotate(total=Sum("count")).order_by("-total")[:10])
+    names = {f.key: (f.label_en or f.key, f.label_ar or f.label_en or f.key)
+             for f in Feature.objects.filter(key__in=[t["feature_key"] for t in top])}
+    en_mode, ar_mode = SHADOW_MODE_WORDS.get(entitlements.mode(), ("off", "مطفأ"))
+    en_top = ", ".join(f"{names.get(t['feature_key'], (t['feature_key'],) * 2)[0]} {t['total']}" for t in top)
+    ar_top = "، ".join(f"{names.get(t['feature_key'], (t['feature_key'],) * 2)[1]} {t['total']}" for t in top)
+    en = f"Plan limits: {en_mode}. Requests that would be refused in this view: {total}. Top: {en_top or '-'}."
+    ar = f"حدود الباقات: {ar_mode}. الطلبات التي كانت ستُمنع هنا: {total}. الأكثر: {ar_top or '-'}."
+    return f"{en} | {ar}"
 
 
 # ── existing finance records ──────────────────────────────────────────────────

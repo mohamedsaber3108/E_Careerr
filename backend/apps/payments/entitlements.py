@@ -313,11 +313,19 @@ def mode() -> str:
     return "shadow" if flags.is_enabled(SHADOW_FLAG, default=False) else "off"
 
 
-def _shadow(subject: Subject, r: "Resolved", reason: str | None) -> None:
-    """Record one would-be refusal in shadow mode. Never raises and never refuses anything."""
-    if not reason or reason == "switched_off" or _shadow_muted.get() or mode() != "shadow":
-        return
+def _shadow(subject: Subject, r: "Resolved", reason) -> None:
+    """Record one would-be refusal in shadow mode. Never raises and never refuses anything.
+
+    `reason` may be a callable, so the reason itself (which reads counters and plan values) is computed inside the
+    guard too: bad plan data can never turn shadow mode into an error for a request that off mode lets through.
+    """
     try:
+        if _shadow_muted.get() or mode() != "shadow":
+            return
+        if callable(reason):
+            reason = reason()
+        if not reason or reason == "switched_off":
+            return
         from .models import EntitlementShadowCount
 
         plan = plan_for(subject)
@@ -419,11 +427,12 @@ def check(subject, key: str, amount: int = 1, current: int | None = None) -> Res
     m = mode()
     if m == "off":
         return r
+    if m == "shadow":
+        _shadow(subject, r, lambda: _allowed(
+            r, amount, current if current is not None else (used(subject, key) if r.period != "none" else 0)))
+        return r
     used_now = current if current is not None else (used(subject, key) if r.period != "none" else 0)
     reason = _allowed(r, amount, used_now)
-    if m == "shadow":
-        _shadow(subject, r, reason)
-        return r
     if reason:
         _deny(subject, r, amount, used_now, reason)
     return r
@@ -438,13 +447,17 @@ def check_level(subject, key: str, wanted: str) -> Resolved:
     m = mode()
     if m == "off":
         return r
-    values = list(Feature.objects.filter(key=key).values_list("enum_values", flat=True).first() or [])
-    have = values.index(r.value) if r.value in values else -1
-    need = values.index(wanted) if wanted in values else -1
-    reason = ("not_included" if have < 0 else "level_too_low") if have < need else None
+
+    def _reason():
+        values = list(Feature.objects.filter(key=key).values_list("enum_values", flat=True).first() or [])
+        have = values.index(r.value) if r.value in values else -1
+        need = values.index(wanted) if wanted in values else -1
+        return ("not_included" if have < 0 else "level_too_low") if have < need else None
+
     if m == "shadow":
-        _shadow(subject, r, reason)
+        _shadow(subject, r, _reason)
         return r
+    reason = _reason()
     if reason:
         _deny(subject, r, 1, 0, reason)
     return r
@@ -497,7 +510,7 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
     on = m == "enforce"
     if not on and (r.type != "limit" or r.period == "none"):
         if m == "shadow" and r.type != "limit":
-            _shadow(subject, r, _allowed(r, amount, 0))
+            _shadow(subject, r, lambda: _allowed(r, amount, 0))
         return r  # a standing cap is counted from live rows (check with current=), not from a counter
     feature = Feature.objects.filter(key=key).first()
     if feature is None:
@@ -519,7 +532,8 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
                 _deny(subject, r, amount, row.used, reason)
         if r.type == "limit":
             if m == "shadow":
-                _shadow(subject, r, _allowed(r, amount, row.used))  # would this unit have been refused?
+                before = row.used
+                _shadow(subject, r, lambda: _allowed(r, amount, before))  # would this unit have been refused?
             if not on or r.value == -1:
                 rows.update(used=F("used") + amount)  # counting only: nothing is refused
             elif not rows.filter(used__lte=int(r.value) - amount).update(used=F("used") + amount):
@@ -528,6 +542,16 @@ def consume(subject, key: str, amount: int = 1) -> Resolved:
             if taken is not None and key not in GATEWAY_CHARGED:  # charged after the provider call: never refunded
                 taken.append((subject, key, amount, start))
     return r
+
+
+@contextmanager
+def shadow_muted():
+    """Inside this block shadow mode counts nothing: for the count step of a request that already checked."""
+    token = _shadow_muted.set(True)
+    try:
+        yield
+    finally:
+        _shadow_muted.reset(token)
 
 
 @contextmanager

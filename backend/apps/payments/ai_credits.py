@@ -3,7 +3,8 @@ AI usage as `ai_credits` (spec 01b task 7, on the spec 07 entitlement engine).
 
 The gateway calls `precheck()` before a provider call and `charge()` after a successful one, so a failed
 call never costs credits. Nothing here keeps its own counter: the engine's `check` and `consume` do it.
-With `entitlements_enforced` off every function returns at once and touches nothing.
+With both `entitlements_enforced` and `entitlements_shadow` off every function returns at once and touches
+nothing. In shadow mode credits are counted and would-be refusals recorded, but nothing is refused.
 """
 from __future__ import annotations
 
@@ -33,7 +34,8 @@ def cost_of(action: str) -> int:
 
 
 def _active() -> bool:
-    if not ent.enforced():
+    """On when enforcing, and in shadow mode (spec 14 T2) so the report sees AI use too."""
+    if ent.mode() == "off":
         return False
     from .models import Feature
 
@@ -41,12 +43,22 @@ def _active() -> bool:
 
 
 def precheck(user_id, action: str) -> None:
-    """Raise EntitlementDenied (402 upgrade_required) when the caller cannot afford this call."""
+    """Raise EntitlementDenied (402 upgrade_required) when the caller cannot afford this call.
+
+    In shadow mode it only counts a would-be refusal and never raises, so AI calls behave exactly as with the
+    switches off.
+    """
     if not _active():
         return
     user = _user(user_id)
     cost = cost_of(action)
     if user is None or cost <= 0:
+        return
+    if ent.mode() == "shadow":
+        try:
+            ent.check_user(user, FEATURE_KEY, cost)
+        except ent.EntitlementDenied:
+            pass  # shadow refuses nothing (a switched-off ai_credits row is handled by the gateway's own switch)
         return
     ent.check_user(user, FEATURE_KEY, cost)
 
@@ -61,7 +73,8 @@ def charge(user_id, action: str, units: int = 1) -> None:
         cost = cost_of(action) * max(int(units), 1)
         if user is None or cost <= 0:
             return
-        ent.consume(ent.pick_subject(user, FEATURE_KEY), FEATURE_KEY, cost)
+        with ent.shadow_muted():  # precheck already counted this call's would-be refusal
+            ent.consume(ent.pick_subject(user, FEATURE_KEY), FEATURE_KEY, cost)
     except ent.EntitlementDenied:
         logger.info("ai_credits_overdrawn_by_race")
     except Exception:
