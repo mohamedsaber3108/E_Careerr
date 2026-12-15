@@ -22242,3 +22242,18 @@ msgstr "تُبنى كل ليلة من كل استدعاء للذكاء الاص�
 
 msgid "No AI cost in this period."
 msgstr "لا توجد تكلفة للذكاء الاصطناعي في هذه الفترة."
+
+msgid "Estimated margin per plan"
+msgstr "الهامش التقديري لكل باقة"
+
+msgid "Estimate: plan list price x users with AI use, scaled to the days shown, minus AI cost. Needs the EGP-per-USD rate (AI_COST_EGP_PER_USD) for plans priced in EGP."
+msgstr "تقدير: سعر الباقة × عدد المستخدمين الذين استخدموا الذكاء الاصطناعي، موزّعًا على الأيام المعروضة، ناقص تكلفة الذكاء الاصطناعي. يحتاج سعر الدولار بالجنيه (AI_COST_EGP_PER_USD) للباقات المسعّرة بالجنيه."
+
+msgid "Estimated revenue"
+msgstr "الإيراد التقديري"
+
+msgid "Margin"
+msgstr "الهامش"
+
+msgid "Margin %"
+msgstr "نسبة الهامش %"

@@ -123,3 +123,53 @@ def test_cost_centre_page_needs_ai_config_and_shows_rows(client):
     page = client.get(reverse("admin:ai_costs") + "?days=7").content.decode()
     assert "interview_eval" in page and "cost-page@example.test" in page and "0.25" in page
     assert client.get(reverse("admin:ai_costs") + "?days=abc").status_code == 200
+
+
+def _plan_with_price(slug, amount, currency="EGP", interval="month"):
+    from apps.payments.models_catalogue import Plan, PlanPrice
+
+    plan = Plan.objects.create(slug=slug, name_en=slug)
+    PlanPrice.objects.create(plan=plan, interval=interval, amount=amount, currency=currency, is_active=True)
+
+
+def _cost_row(day, plan, user, cost):
+    AICostDaily.objects.create(day=day, user=user, plan=plan, feature="f", task="t", model_id="m", cost_usd=Decimal(cost))
+
+
+def test_plan_margin_usd_price_is_revenue_minus_cost():
+    day = timezone.now().date()
+    u = User.objects.create_user(email="m1@example.test", password="x-123456789")
+    _plan_with_price("pro-usd", 3000, "USD")  # 30.00 USD a month
+    _cost_row(day, "pro-usd", u, "5.000000")
+    (row,) = costs.plan_margin(day - timedelta(days=29), day)  # 30 days: one month
+    assert row["revenue"] == Decimal("30.00") and row["margin"] == Decimal("25.00")
+    assert row["margin_pct"] == Decimal("83.3")
+
+
+def test_plan_margin_egp_needs_the_rate_and_is_unknown_without_it(settings):
+    day = timezone.now().date()
+    u = User.objects.create_user(email="m2@example.test", password="x-123456789")
+    _plan_with_price("pro-egp", 49900)  # 499.00 EGP a month
+    _cost_row(day, "pro-egp", u, "2.000000")
+    since = day - timedelta(days=29)
+    settings.AI_COST_EGP_PER_USD = 0
+    (row,) = costs.plan_margin(since, day)
+    assert row["revenue"] == Decimal("499.00") and row["margin"] is None
+    settings.AI_COST_EGP_PER_USD = 50
+    (row,) = costs.plan_margin(since, day)
+    assert row["margin"] == Decimal("399.00")
+
+
+def test_plan_margin_without_a_price_and_cost_page_shows_it():
+    day = timezone.now().date()
+    u = User.objects.create_user(email="m3@example.test", password="x-123456789")
+    _cost_row(day, "free", u, "1.000000")
+    (row,) = costs.plan_margin(day, day)
+    assert row["revenue"] is None and row["margin"] is None
+    staff = User.objects.create_superuser(email="m-admin@example.test", password="x-123456789")
+    from django.test import Client
+
+    c = Client()
+    c.force_login(staff)
+    page = c.get(reverse("admin:ai_costs")).content.decode()
+    assert "free" in page and "Estimated margin" in page or "الهامش" in page

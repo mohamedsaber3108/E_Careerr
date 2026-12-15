@@ -631,8 +631,10 @@ def costs_context(request, days: int) -> dict:
         {"title": _("Cost per task"), "label": _("Task"), "rows": rows(data["by_task"], "task")},
         {"title": _("Cost per model"), "label": _("Model"), "rows": rows(data["by_model"], "model_id")},
     ]
+    from apps.intelligence.costs import plan_margin
+
     return {**admin.site.each_context(request), "title": _("AI cost centre"), "days": days, "data": data,
-            "blocks": blocks}
+            "blocks": blocks, "margins": plan_margin(data["since"], data["until"])}
 
 
 def ai_costs_view(request):

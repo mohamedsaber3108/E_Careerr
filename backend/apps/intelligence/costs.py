@@ -70,6 +70,42 @@ def rebuild_day(day: date) -> int:
     return len(rows)
 
 
+def plan_margin(since: date, until: date) -> list[dict]:
+    """Estimated margin per plan: subscription price x paying users seen in the range, minus AI cost.
+
+    Revenue is an ESTIMATE (active monthly or yearly price of the plan x distinct users with AI use,
+    scaled to the number of days). The margin is None when the price or the EGP-per-USD rate is unknown.
+    """
+    from django.conf import settings
+    from django.db.models import Count as _Count
+
+    from apps.payments.models_catalogue import PlanPrice
+
+    from .models import AICostDaily
+
+    days = (until - since).days + 1
+    rate = Decimal(str(getattr(settings, "AI_COST_EGP_PER_USD", 0) or 0))
+    rows = (AICostDaily.objects.filter(day__gte=since, day__lte=until).exclude(plan="")
+            .values("plan").annotate(cost=Sum("cost_usd"), users=_Count("user_id", distinct=True)).order_by("plan"))
+    out = []
+    for r in rows:
+        pkg = (PlanPrice.objects.filter(plan__slug=r["plan"], is_active=True, valid_to__isnull=True,
+                                        interval__in=["month", "year"]).order_by("amount").first())
+        cost = r["cost"] or Decimal(0)
+        item = {"plan": r["plan"], "users": r["users"], "cost_usd": cost, "currency": "", "revenue": None,
+                "margin": None, "margin_pct": None}
+        if pkg is not None and pkg.amount > 0:
+            monthly = Decimal(pkg.amount) / 100 / (12 if pkg.interval == "year" else 1)
+            revenue = (monthly * r["users"] * Decimal(days) / Decimal(30)).quantize(Decimal("0.01"))
+            cost_in_cur = cost if pkg.currency == "USD" else (cost * rate if rate > 0 else None)
+            item.update(currency=pkg.currency, revenue=revenue)
+            if cost_in_cur is not None and revenue > 0:
+                item["margin"] = (revenue - cost_in_cur).quantize(Decimal("0.01"))
+                item["margin_pct"] = ((revenue - cost_in_cur) / revenue * 100).quantize(Decimal("0.1"))
+        out.append(item)
+    return out
+
+
 def breakdown(since: date, until: date) -> dict:
     """Totals and the cost per user (top 20), feature, task, model and plan for [since, until]."""
     from .models import AICostDaily
