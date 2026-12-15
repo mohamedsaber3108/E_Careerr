@@ -200,7 +200,8 @@ def test_edit_link_fills_the_form_and_saving_updates_the_same_row(client, boss):
     row.refresh_from_db()
     assert row.input_per_1m == Decimal("0.3") and not row.owner_to_confirm
     assert AIModelPrice.objects.filter(provider=row.provider, model_id=row.model_id).count() == 1
-    assert client.get(reverse("admin:ai_config") + "?edit_price=x").status_code == 200
+    for bad in ("x", "%C2%B2", "-1", "999999"):
+        assert client.get(reverse("admin:ai_config") + f"?edit_price={bad}").status_code == 200
 
 
 def test_price_needs_a_reason(client, boss):

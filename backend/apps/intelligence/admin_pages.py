@@ -142,7 +142,7 @@ def price_rows():
 def _price_to_edit(request):
     """The row named by ?edit_price=<id>, to fill the price form (same day = the same row is updated)."""
     raw = str(request.GET.get("edit_price") or "")
-    if not raw.isdigit():
+    if not (raw.isascii() and raw.isdigit()):  # "²" passes isdigit() but int() refuses it
         return None
     row = AIModelPrice.objects.filter(pk=int(raw)).first()
     return _price_row(row) if row else None
