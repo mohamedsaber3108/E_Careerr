@@ -1,21 +1,21 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-15 06:18 UTC. Written from the live state: GitHub merged PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI.
+Updated 2026-12-15 07:39 UTC. Written from the live state: GitHub merged PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI.
 
 ## Morning summary
 
 - **Live now:** main `0336805`. **Ready to deploy:** release 1215 (main `65b7feb`): spec 14 A1 dedup fix, A2 plan-limits watch-only mode, research docs. Commands below.
-- **Done tonight so far:** spec 14 A1 (#195), A2 (#197), research docs (#196), release #198 + deploy script 1215. In review: A3 (#199, approved), A4 (#200), A5 (matching interface; also fixes the weekly career digest, which never sent).
+- **Done tonight so far:** spec 14 A1 (#195), A2 (#197), A3 (#199), A4 (#200), A5 (#202, one matching interface; also fixes the weekly career digest and the job alerts, which never sent), research docs (#196), release #198 + deploy script 1215. In review: spec 13 task 1 (#203, model price list).
 - **Blocked:** only tasks that need you (accounts, money, legal, keys, design choices). See Needs from me.
 - **Your first steps:** run the 1215 deploy; rotate SECRET_KEY; answer the open decisions below when you can.
 
 ## Overall
 
-**43% done** (91 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **52%**.
+**44% done** (94 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **53%**.
 
 | ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
 |---|---|---|---|---|
-| 91 | 4 | 81 | 36 | 20 |
+| 94 | 2 | 80 | 36 | 20 |
 
 ## Needs from me
 
@@ -40,6 +40,9 @@ Updated 2026-12-15 06:18 UTC. Written from the live state: GitHub merged PRs, th
 | Staging accounts (TST-09) | tests | staging host and one account per role |
 | Rashid daily token limit | admin, Rashid config, Limits | keep 100000 or a new number |
 | Remove Career practice pages (FT-25) | Career app | approve or keep |
+| Weekly career digest switch (`weekly_career_digest`, OFF) | admin, Feature flags | send one test digest in Arabic and English, then turn it on |
+| Job alerts may start sending after the next deploy (they crashed before) | email | check one real alert email after the deploy |
+| Bedrock model prices (marked owner to confirm) | admin, AI Model & API Key, Model prices | confirm or correct the 4 Bedrock prices |
 
 ## Decisions I made
 
@@ -50,6 +53,8 @@ Updated 2026-12-15 06:18 UTC. Written from the live state: GitHub merged PRs, th
 - Spec 14 A5: the existing UnifiedMatchingEngine is the one engine; old call sites keep their names through adapters. The unused Qdrant JobMatchingService is kept (no deletes without you).
 - No mock or stub on a production path (go-live rule): anything waiting on you ships behind a switch that is OFF, not as a fake.
 - PROGRESS.md lives on branch `ecareer/docs-progress` (PR into development), updated after every task.
+- Spec 13 task 1: a route's own cost wins; with cost 0 it reads the model price list; a route with no price cannot be turned on. Claude prices were checked on the Anthropic price page on 2026-12-15.
+- Spec 14 A5: the weekly career digest never sent before, so it ships behind a switch that starts OFF.
 
 ## Deploy commands
 
@@ -248,9 +253,9 @@ Undo: `bash /tmp/deploy-1215.sh undo` (back to `0336805`).
 | Matrix | TST-15 | Payment sandbox tests P-01 to P-12 (tampering, duplicate webhook, return URL gra | ⛔ | owner decision (waits for the provider; payments stay OFF). Part: `e2e/payments-gating.spe |
 | Spec 14 | S14-A1 | T1 dedup fix + tests. (PR #195, development 787df4c) | ✅ |  |
 | Spec 14 | S14-A2 | T2 entitlements shadow mode + report. | ✅ | PR #197 merged (watch-only plan limits, switch OFF) |
-| Spec 14 | S14-A3 | T8 move root docs; T9 logs out of git (report personal data found, do not print  | 🟡 | PR #199 approved, waiting for CI |
-| Spec 14 | S14-A4 | T7 frontend smoke tests for pages without tests. | 🟡 | PR #200 in review |
-| Spec 14 | S14-A5 | T10 matching design doc `docs/decisions/0011-matching-interface.md`, then adapte | 🟡 | decision 0011 + interface + adapters; tests waiting for host memory |
+| Spec 14 | S14-A3 | T8 move root docs; T9 logs out of git (report personal data found, do not print  | ✅ | PR #199 merged (57 root docs archived, 3 logs untracked) |
+| Spec 14 | S14-A4 | T7 frontend smoke tests for pages without tests. | ✅ | PR #200 merged (smoke tests for 9 untested pages) |
+| Spec 14 | S14-A5 | T10 matching design doc `docs/decisions/0011-matching-interface.md`, then adapte | ✅ | PR #202 merged (one matching interface; digest and alert bugs fixed; digest switch OFF) |
 | Spec 14 | S14-B1 | E1 visible trust + repost count. | ❌ |  |
 | Spec 14 | S14-B2 | E2 daily plan. | ❌ |  |
 | Spec 14 | S14-B3 | E3 outcome learning. | ❌ |  |
@@ -261,7 +266,7 @@ Undo: `bash /tmp/deploy-1215.sh undo` (back to `0336805`).
 | Spec 14 | S14-B8 | E9 employer upgrades; E10 API keys. | ❌ |  |
 | Spec 14 | S14-B9 | E5 WhatsApp (stop and ask the owner for the WhatsApp Business account before liv | ⛔ | WhatsApp Business account needed before live sends (build the rest behind a switch) |
 | Spec 14 | S14-B10 | Inventory regenerate, gates green, `audit/PHASE_14_REPORT.md`. | ❌ |  |
-| Spec 13 | S13-1 | `AIModelPrice` + seed + route activation guard + tests. _R3_ | ❌ |  |
+| Spec 13 | S13-1 | `AIModelPrice` + seed + route activation guard + tests. _R3_ | 🟡 | PR #203 in review (model price list, no active route without a price) |
 | Spec 13 | S13-2 | `AIUsage` cache token fields + gateway prompt-cache markers. _R5_ | ❌ |  |
 | Spec 13 | S13-3 | `AICostDaily` nightly job + cost centre pages + margin per plan. _R2_ | ❌ |  |
 | Spec 13 | S13-4 | Plan and user-daily budgets + degrade ladder + AR/EN messages. _R4_ | ❌ |  |
