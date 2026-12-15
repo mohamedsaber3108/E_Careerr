@@ -1,21 +1,21 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-15 07:39 UTC. Written from the live state: GitHub merged PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI.
+Updated 2026-12-15 12:44 UTC. Written from the live state: GitHub merged PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI.
 
 ## Morning summary
 
 - **Live now:** main `0336805`. **Ready to deploy:** release 1215 (main `65b7feb`): spec 14 A1 dedup fix, A2 plan-limits watch-only mode, research docs. Commands below.
-- **Done tonight so far:** spec 14 A1 (#195), A2 (#197), A3 (#199), A4 (#200), A5 (#202, one matching interface; also fixes the weekly career digest and the job alerts, which never sent), research docs (#196), release #198 + deploy script 1215. In review: spec 13 task 1 (#203, model price list).
+- **Done tonight so far:** spec 14 A1-A5 (#195, #197, #199, #200, #202), spec 13 tasks 1-2 (#203, #207), spec 11 tasks 1-3 (#204, #205, #206), research docs (#196), PROGRESS.md (#201), release #198 + deploy script 1215. In review: spec 13 task 3a (#208, AI cost centre page).
 - **Blocked:** only tasks that need you (accounts, money, legal, keys, design choices). See Needs from me.
 - **Your first steps:** run the 1215 deploy; rotate SECRET_KEY; answer the open decisions below when you can.
 
 ## Overall
 
-**44% done** (94 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **53%**.
+**47% done** (99 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **56%**.
 
 | ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
 |---|---|---|---|---|
-| 94 | 2 | 80 | 36 | 20 |
+| 99 | 2 | 75 | 36 | 20 |
 
 ## Needs from me
 
@@ -43,6 +43,9 @@ Updated 2026-12-15 07:39 UTC. Written from the live state: GitHub merged PRs, th
 | Weekly career digest switch (`weekly_career_digest`, OFF) | admin, Feature flags | send one test digest in Arabic and English, then turn it on |
 | Job alerts may start sending after the next deploy (they crashed before) | email | check one real alert email after the deploy |
 | Bedrock model prices (marked owner to confirm) | admin, AI Model & API Key, Model prices | confirm or correct the 4 Bedrock prices |
+| Privacy text for Rashid reactions (before the rashid_reactions feature goes live) | legal pages (privacy, section 2 and 3) | approve text that says what Rashid reacts to, the stored choices and the reaction log |
+| AI budgets before deploying prices (#203) | admin, AI Model & API Key, Budgets | check hard-stop budgets: spend that used to count as 0 now counts real money |
+| Host disk almost full (dev machine, 94-99% at night) | the Kiro host (not the live server) | free disk space; tests and pushes fail when it is full |
 
 ## Decisions I made
 
@@ -55,6 +58,9 @@ Updated 2026-12-15 07:39 UTC. Written from the live state: GitHub merged PRs, th
 - PROGRESS.md lives on branch `ecareer/docs-progress` (PR into development), updated after every task.
 - Spec 13 task 1: a route's own cost wins; with cost 0 it reads the model price list; a route with no price cannot be turned on. Claude prices were checked on the Anthropic price page on 2026-12-15.
 - Spec 14 A5: the weekly career digest never sent before, so it ships behind a switch that starts OFF.
+- Spec 13 task 2: prompt caching ships behind the ai_prompt_cache switch, OFF; cache tokens are always recorded.
+- Spec 13 task 3: the cost centre reads a daily summary table rebuilt nightly and hourly, never the raw call log.
+- Spec 11 task 3: reaction rules are separate from the chat rules; all 8 seed rules are OFF; Arabic seed text is gender-neutral.
 
 ## Deploy commands
 
@@ -266,18 +272,18 @@ Undo: `bash /tmp/deploy-1215.sh undo` (back to `0336805`).
 | Spec 14 | S14-B8 | E9 employer upgrades; E10 API keys. | ❌ |  |
 | Spec 14 | S14-B9 | E5 WhatsApp (stop and ask the owner for the WhatsApp Business account before liv | ⛔ | WhatsApp Business account needed before live sends (build the rest behind a switch) |
 | Spec 14 | S14-B10 | Inventory regenerate, gates green, `audit/PHASE_14_REPORT.md`. | ❌ |  |
-| Spec 13 | S13-1 | `AIModelPrice` + seed + route activation guard + tests. _R3_ | 🟡 | PR #203 in review (model price list, no active route without a price) |
-| Spec 13 | S13-2 | `AIUsage` cache token fields + gateway prompt-cache markers. _R5_ | ❌ |  |
-| Spec 13 | S13-3 | `AICostDaily` nightly job + cost centre pages + margin per plan. _R2_ | ❌ |  |
+| Spec 13 | S13-1 | `AIModelPrice` + seed + route activation guard + tests. _R3_ | ✅ | PR #203 merged (model price list; no active route without a price) |
+| Spec 13 | S13-2 | `AIUsage` cache token fields + gateway prompt-cache markers. _R5_ | ✅ | PR #207 merged (prompt-cache tokens; cache switch OFF) |
+| Spec 13 | S13-3 | `AICostDaily` nightly job + cost centre pages + margin per plan. _R2_ | 🟡 | PR #208 cost centre part a in final CI; part b (margin, forecast, anomaly) next |
 | Spec 13 | S13-4 | Plan and user-daily budgets + degrade ladder + AR/EN messages. _R4_ | ❌ |  |
 | Spec 13 | S13-5 | Batch path for non-urgent jobs. _R6_ | ❌ |  |
 | Spec 13 | S13-6 | Cost levers panel with savings estimates. _R5_ | ❌ |  |
 | Spec 13 | S13-7 | Anomaly and margin alerts. _R7_ | ❌ |  |
 | Spec 13 | S13-8 | Owner cockpit with BLOCKED list and links. _R1_ | ❌ |  |
 | Spec 13 | S13-9 | Audit log coverage tests; `audit/PHASE_13_REPORT.md`. _R8_ | ❌ |  |
-| Spec 11 | S11-1 | Re-read the rashid components and analytics taxonomy; write `audit/research/RASH | ❌ |  |
-| Spec 11 | S11-2 | Add emotion names and `react()` to rasheed-state with tests; vector renderer map | ❌ |  |
-| Spec 11 | S11-3 | Models + migration + admin for rules, messages, seasons, prefs, log; seed rules  | ❌ |  |
+| Spec 11 | S11-1 | Re-read the rashid components and analytics taxonomy; write `audit/research/RASH | ✅ | PR #204 merged (Rashid baseline) |
+| Spec 11 | S11-2 | Add emotion names and `react()` to rasheed-state with tests; vector renderer map | ✅ | PR #205 merged (8 new emotions, emote()) |
+| Spec 11 | S11-3 | Models + migration + admin for rules, messages, seasons, prefs, log; seed rules  | ✅ | PR #206 merged (reaction tables; rules seeded OFF) |
 | Spec 11 | S11-4 | Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule  | ❌ |  |
 | Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ❌ |  |
 | Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ❌ |  |
