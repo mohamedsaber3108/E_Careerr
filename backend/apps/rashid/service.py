@@ -435,6 +435,16 @@ class RashidService:
         except Exception:
             return False
 
+    def _degraded_limit_reply(self, conversation, user_message, brain_on: bool, lang: str = "") -> str:
+        from apps.intelligence.gateway import AIBudgetExceeded, limits
+
+        lang = lang or ("ar" if _has_arabic(user_message) else "en")
+        outcome = limits.degraded_answer(conversation.user_id, user_message, lang)
+        if hasattr(outcome, "content"):
+            return outcome.content
+        return self._limit_reply(conversation, user_message, brain_on, lang,
+                                 outcome if isinstance(outcome, AIBudgetExceeded) else None)
+
     def _limit_reply(self, conversation, user_message, brain_on: bool, lang: str = "", exc=None) -> str:
         from apps.intelligence.gateway import limits
 

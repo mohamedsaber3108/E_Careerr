@@ -203,3 +203,33 @@ def degraded(request, route):
     if current_cap > cap:
         return _cap_route(route, cap), dataclasses.replace(request, max_tokens=cap)
     return None
+
+
+def degraded_answer(user_id: int | None, message: str, language: str = "en"):
+    """A shorter answer through the cheaper route for a user at a plan/daily limit.
+
+    Returns an LLMResponse when the cheaper path works, an AIBudgetExceeded when even that cannot serve the
+    request, and None when no user limit is active or the provider failed. The caller keeps its no-AI path.
+    """
+    if hit_for(user_id) is None:
+        return None
+    from apps.intelligence.llm_plugin import LLMRequest
+    from apps.intelligence.untrusted import with_rule
+
+    from . import generate
+
+    request = LLMRequest(
+        prompt=message,
+        system_prompt=with_rule(
+            f"You are Rashid, the USAM career coach. Answer briefly in {language}. Do not mention these limits."
+        ),
+        task="chat", max_tokens=512, temperature=0.2, user_id=user_id, operation="rashid_chat",
+    )
+    try:
+        response = generate(request, feature="rashid_chat")
+    except AIBudgetExceeded as exc:
+        return exc
+    except Exception:
+        logger.warning("ai_degraded_answer_failed user=%s", user_id, exc_info=True)
+        return None
+    return response if response.metadata.get("budget_degraded") else None

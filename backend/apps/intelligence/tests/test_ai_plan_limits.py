@@ -162,3 +162,33 @@ def test_user_daily_needs_a_daily_limit():
     b = AIBudget.objects.create(scope="user_daily", feature_key=str(user.pk), monthly_limit_usd=Decimal("0"))
     assert _budget_row(b)["daily_limit_usd"] is None
     assert limits.hit_for(user.pk) is None  # no daily limit: nothing to enforce
+
+
+def test_degraded_answer_uses_the_cheaper_route(_fresh):
+    user, plan = _user_with_plan("pro7")
+    _route("big", cin="1", cout="2")
+    _route("small", task="fast", cin="0.1", cout="0.2")
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "2")
+    gateway.invalidate()
+
+    outcome = limits.degraded_answer(user.pk, "How do I write a CV?", "en")
+
+    assert hasattr(outcome, "content") and outcome.content == "ok"
+    assert outcome.metadata["budget_degraded"] == "plan"
+    assert _fresh.calls[-1][0].model_id == "small"
+
+
+def test_degraded_answer_returns_the_limit_when_no_cheaper_route():
+    user, plan = _user_with_plan("pro8")
+    _route("small", cin="1", cout="2", max_tokens=64)
+    AIGatewayConfig.objects.create(enabled=True)
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "2")
+    gateway.invalidate()
+
+    outcome = limits.degraded_answer(user.pk, "Hi", "en")
+
+    assert isinstance(outcome, gateway.AIBudgetExceeded)
+    assert "Upgrade your plan" in outcome.notes["en"]

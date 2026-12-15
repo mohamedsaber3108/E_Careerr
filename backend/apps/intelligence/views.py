@@ -46,10 +46,15 @@ def _knowledge_reply(request, message: str):
 
 
 def _limit_reply(request, message: str):
-    from .gateway import limits
+    from .gateway import AIBudgetExceeded, limits
 
     lang = _reply_language(message, str(request.data.get("language", "")))
-    note = limits.note_for(request.user.pk, lang)
+    outcome = limits.degraded_answer(request.user.pk, message, lang)
+    if hasattr(outcome, "content"):
+        return Response({"response": outcome.content, "model": outcome.model, "fallback": False,
+                         "ai_status": "degraded"})
+    notes = getattr(outcome, "notes", None) if isinstance(outcome, AIBudgetExceeded) else None
+    note = notes.get(lang, notes["en"]) if notes else limits.note_for(request.user.pk, lang)
     kb = _knowledge_reply(request, message)
     body = kb.data["response"].split("\n", 1)[1] if kb is not None else ""
     return Response({"response": note + body, "model": "knowledge_base", "fallback": True, "ai_status": "budget_reached"})
