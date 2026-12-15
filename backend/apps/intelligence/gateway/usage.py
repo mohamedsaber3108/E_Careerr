@@ -60,15 +60,15 @@ def record(*, route, task: str, feature: str, user_id: int | None, response=None
             # the caller's own record of this request (Rashid daily cap); a failed call the provider billed counts too
             add_to_tally(tin, tout, estimated)
         # the spend sums are cached for a few seconds; a successful paid call should move them
-        if user_id:
-            from django.utils import timezone
-
-            now = timezone.now()
-            cache.delete(f"ai:spend:user:m:{now.replace(day=1):%Y%m%d}:{user_id}")
-            cache.delete(f"ai:spend:user:d:{now:%Y%m%d}:{user_id}")
         if response is not None and cost:
             from .budget import _month_start
 
             cache.delete_many([f"ai:spend:{_month_start():%Y%m}:*", f"ai:spend:{_month_start():%Y%m}:{feature}"])
+            if user_id:
+                from django.utils import timezone
+
+                now = timezone.now()
+                cache.delete(f"ai:spend:user:m:{now.replace(day=1):%Y%m%d}:{user_id}")
+                cache.delete(f"ai:spend:user:d:{now:%Y%m%d}:{user_id}")
     except Exception:
         logger.exception("ai_usage_record_failed")

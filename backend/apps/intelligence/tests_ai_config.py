@@ -284,6 +284,8 @@ def test_usage_by_task_route_product_area_and_staff_for_1_7_30_days():
 
 @pytest.mark.django_db
 def test_plan_and_user_daily_budget_scopes():
+    from decimal import Decimal
+
     from apps.intelligence.models import AIBudget
     from apps.payments.models_catalogue import Plan
 
@@ -300,4 +302,4 @@ def test_plan_and_user_daily_budget_scopes():
     r = c.put(BASE + "budgets/", {"scope": "user_daily", "feature_key": str(user.pk),
                                   "daily_limit_usd": "0.5", "reason": "daily cap"}, format="json")
     assert r.status_code == 200, r.content
-    assert AIBudget.objects.get(scope="user_daily", feature_key=str(user.pk)).daily_limit_usd == 0.5
+    assert AIBudget.objects.get(scope="user_daily", feature_key=str(user.pk)).daily_limit_usd == Decimal("0.5")

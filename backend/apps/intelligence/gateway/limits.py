@@ -46,6 +46,8 @@ def plan_slug(user_id: int) -> str | None:
     hit = cache.get(key)
     if hit is not None:
         return hit
+    if cache.get(f"{key}:down"):
+        return None
     try:
         from django.contrib.auth import get_user_model
 
@@ -61,6 +63,7 @@ def plan_slug(user_id: int) -> str | None:
                     break
     except Exception:
         logger.error("ai_limit_plan_lookup_failed user=%s", user_id, exc_info=True)
+        cache.set(f"{key}:down", 1, 10)  # do not hammer a failing lookup on every call
         return None
     cache.set(key, slug, 60)
     return slug
@@ -89,7 +92,7 @@ def user_day_spend(user_id: int) -> Decimal:
 
 
 def _hit(b, kind: str, limit: Decimal) -> dict:
-    return {"scope": b.scope, "key": b.feature_key, "kind": kind, "limit": limit, "budget": b,
+    return {"scope": b["scope"], "key": b["feature_key"], "kind": kind, "limit": limit, "budget": b,
             "notes": USER_DAILY_NOTE if kind == "user_daily" else PLAN_NOTE}
 
 
@@ -97,12 +100,16 @@ BUDGET_CACHE_KEY = "ai:limits:budgets"
 
 
 def _budgets() -> list:
-    """All AIBudget rows, cached for a minute; AIBudget saves/deletes clear the key."""
+    """All AIBudget rows as plain dicts, cached for a minute; AIBudget saves/deletes clear the key.
+
+    Dicts (not ORM objects) keep the cache safe across a deploy that changes the model's fields.
+    """
     from apps.intelligence.models import AIBudget
 
     rows = cache.get(BUDGET_CACHE_KEY)
     if rows is None:
-        rows = list(AIBudget.objects.all())
+        rows = list(AIBudget.objects.values("scope", "feature_key", "monthly_limit_usd",
+                                            "daily_limit_usd", "hard_stop"))
         cache.set(BUDGET_CACHE_KEY, rows, 60)
     return rows
 
@@ -123,26 +130,26 @@ def hit_for(user_id: int | None) -> dict | None:
     budgets = _budgets()
     day_spent = None
     for b in budgets:  # daily first: the shortest wait gets the first explanation
-        if b.scope != "user_daily" or b.feature_key != str(user_id) or not b.hard_stop:
+        if b["scope"] != "user_daily" or b["feature_key"] != str(user_id) or not b["hard_stop"]:
             continue
-        if b.daily_limit_usd is None:
+        if b["daily_limit_usd"] is None:
             continue
         if day_spent is None:
             day_spent = user_day_spend(user_id)
-        if day_spent >= b.daily_limit_usd:
-            return _hit(b, "user_daily", Decimal(b.daily_limit_usd))
+        if day_spent >= b["daily_limit_usd"]:
+            return _hit(b, "user_daily", Decimal(b["daily_limit_usd"]))
     slug = plan_slug(user_id)
     for b in budgets:
-        if b.scope != "plan" or not b.hard_stop:
+        if b["scope"] != "plan" or not b["hard_stop"]:
             continue
-        if slug is not None and b.feature_key != slug:
+        if slug is not None and b["feature_key"] != slug:
             continue
-        if b.monthly_limit_usd and user_month_spend(user_id) >= b.monthly_limit_usd:
-            return _hit(b, "plan", Decimal(b.monthly_limit_usd))
+        if b["monthly_limit_usd"] and user_month_spend(user_id) >= b["monthly_limit_usd"]:
+            return _hit(b, "plan", Decimal(b["monthly_limit_usd"]))
         if day_spent is None:
             day_spent = user_day_spend(user_id)
-        if b.daily_limit_usd is not None and day_spent >= b.daily_limit_usd:
-            return _hit(b, "plan", Decimal(b.daily_limit_usd))
+        if b["daily_limit_usd"] is not None and day_spent >= b["daily_limit_usd"]:
+            return _hit(b, "plan", Decimal(b["daily_limit_usd"]))
     return None
 
 
