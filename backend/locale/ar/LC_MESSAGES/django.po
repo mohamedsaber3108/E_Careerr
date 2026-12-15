@@ -22243,6 +22243,29 @@ msgstr "تُبنى كل ليلة من كل استدعاء للذكاء الاص�
 msgid "No AI cost in this period."
 msgstr "لا توجد تكلفة للذكاء الاصطناعي في هذه الفترة."
 
+msgid "One user per day"
+msgstr "مستخدم واحد يوميًا"
+
+msgid "A plan slug is required for a plan budget."
+msgstr "اسم الباقة مطلوب لميزانية الباقة."
+
+msgid "A user id is required for a user daily budget."
+msgstr "معرّف المستخدم مطلوب لميزانية المستخدم اليومية."
+
+msgid "A daily limit is required for a user daily budget."
+msgstr "الحد اليومي مطلوب لميزانية المستخدم اليومية."
+
+msgid "Feature key, plan slug, or user id (by scope)"
+msgstr "مفتاح الميزة أو اسم الباقة أو معرّف المستخدم (حسب النطاق)"
+
+msgid "Plan limits apply to each person on the plan. User daily needs the user id and a daily limit; monthly can be empty."
+msgstr "حدود الباقة تُطبق على كل شخص في الباقة. ميزانية المستخدم اليومية تحتاج معرّف المستخدم والحد اليومي، ويمكن ترك الشهري فارغًا."
+
+msgid "You have used the AI allowance included in your plan. Upgrade your plan to keep using AI, or come back when your allowance renews."
+msgstr "لقد استنفدت حد الذكاء الاصطناعي في باقتك. رقِّ باقتك لتكمل استخدام الذكاء الاصطناعي، أو عد عند تجديد الحد."
+
+msgid "You have reached today's AI limit. Come back tomorrow for a fresh allowance."
+msgstr "لقد بلغت حد الذكاء الاصطناعي لليوم. عد غدًا لتجديد الحد."
 msgid "Estimated margin per plan"
 msgstr "الهامش التقديري لكل باقة"
 
@@ -22257,3 +22280,9 @@ msgstr "الهامش"
 
 msgid "Margin %"
 msgstr "نسبة الهامش %"
+
+msgid "Enter the id of an existing user."
+msgstr "أدخل معرّف مستخدم موجود."
+
+msgid "Enter the slug of an existing plan."
+msgstr "أدخل اسم باقة موجودة."

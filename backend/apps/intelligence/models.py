@@ -300,9 +300,12 @@ class AIModelPrice(models.Model):
 
 
 class AIBudget(models.Model):
-    """Monthly spend limit. scope=global covers every feature; scope=feature covers one feature key."""
+    """Spend limit. scope=global covers everything, feature covers one feature key, plan gives a plan's users a
+    per-person allowance (feature_key = plan slug), user_daily is one person's daily allowance (feature_key =
+    user id)."""
 
-    SCOPES = [("global", "Global"), ("feature", "One feature")]
+    SCOPES = [("global", "Global"), ("feature", "One feature"), ("plan", "Plan"),
+              ("user_daily", "One user per day")]
 
     scope = models.CharField(max_length=10, choices=SCOPES)
     feature_key = models.CharField(max_length=60, blank=True)
@@ -474,3 +477,17 @@ class AIEvalResult(models.Model):
     class Meta:
         db_table = "intelligence_ai_eval_result"
         ordering = ["id"]
+
+
+from django.db import transaction  # noqa: E402
+from django.db.models.signals import post_delete, post_save  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+@receiver([post_save, post_delete], sender=AIBudget)
+def _ai_budget_limits_cache_changed(sender, **kwargs):
+    """Spec 13 R4: a budget change applies on the next request, not after the cache minute."""
+    from apps.intelligence.gateway import limits
+
+    limits.forget()
+    transaction.on_commit(limits.forget)

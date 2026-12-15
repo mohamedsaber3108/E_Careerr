@@ -64,5 +64,11 @@ def record(*, route, task: str, feature: str, user_id: int | None, response=None
             from .budget import _month_start
 
             cache.delete_many([f"ai:spend:{_month_start():%Y%m}:*", f"ai:spend:{_month_start():%Y%m}:{feature}"])
+            if user_id:
+                from django.utils import timezone
+
+                now = timezone.now()
+                cache.delete(f"ai:spend:user:m:{now.replace(day=1):%Y%m%d}:{user_id}")
+                cache.delete(f"ai:spend:user:d:{now:%Y%m%d}:{user_id}")
     except Exception:
         logger.exception("ai_usage_record_failed")

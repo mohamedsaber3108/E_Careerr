@@ -5,7 +5,7 @@ and 100% of the daily limit (the budget's own `daily_limit_usd`, or else its dai
 in the month), ONE admin alert is raised for each threshold and period, not one per call. The hard stop applies
 to the monthly limit and, when one is set, to the daily limit.
 
-Messages for people who hit the stop: LIMIT_NOTE (EN/AR).
+General stop message: LIMIT_NOTE (EN/AR). Plan and user-daily messages live in gateway/limits.py.
 """
 from __future__ import annotations
 
@@ -116,12 +116,16 @@ def _alerts(budget, spent_month: Decimal, spent_day: Decimal) -> None:
                 _alert_once(budget, period, t, spent, limit)
 
 
-def reached(feature: str) -> bool:
-    """True when a hard-stop budget covering `feature` is used up (no exception, for fallbacks)."""
+def reached(feature: str, user_id: int | None = None) -> bool:
+    """True when a hard-stop budget covering `feature` or this user's plan/daily limit is used up."""
     try:
         check(feature)
     except AIBudgetExceeded:
         return True
+    if user_id:
+        from .limits import hit_for
+
+        return hit_for(user_id) is not None
     return False
 
 
