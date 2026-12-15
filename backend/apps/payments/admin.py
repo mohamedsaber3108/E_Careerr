@@ -29,7 +29,7 @@ from .models import (
     AddonPurchase, AddonSpec, AdjustmentRequest, Bundle, BundleItem, Coupon, CouponRedemption, FinancialAuditLog,
     IdempotencyKey, Invoice, InvoiceItem, LedgerAccount, LedgerEntry, LedgerTransaction, Order, Package, Payment,
     PaymentAttempt, Plan, PlanPrice, PricingSetting, Promotion, PromotionRedemption, Refund, RefundRequest,
-    Referral, ReferralCode, StudentVerification, Subscription, UsageCounter, WebhookEvent,
+    Referral, ReferralCode, StudentVerification, Subscription, UsageCounter, WebhookEvent, EntitlementShadowCount,
 )
 
 BADGE = {"success": "success", "active": "success", "approved": "success", "paid": "success", "issued": "info",
@@ -859,6 +859,61 @@ class UsageCounterAdmin(ModelAdmin):
     search_fields = ("subject_id", "feature__key")
     raw_id_fields = ("feature",)
     date_hierarchy = "period_start"
+
+
+@admin.register(EntitlementShadowCount)
+class EntitlementShadowCountAdmin(ModelAdmin):
+    """Spec 14 T2 report: what plan limits WOULD have refused while shadow mode is on. Read-only.
+
+    Filter by feature, plan, reason and day; the totals line above the list sums the rows shown.
+    """
+
+    list_display = ("day", "feature_key", "plan_slug", "reason", "subject_type", "count")
+    list_filter = ("reason", ("subject_type", ChoicesDropdownFilter), ("day", RangeDateFilter), "feature_key",
+                   "plan_slug")
+    search_fields = ("feature_key", "plan_slug")
+    date_hierarchy = "day"
+    ordering = ("-day", "-count")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, extra_context=extra_context)
+        try:
+            qs = response.context_data["cl"].queryset
+        except (AttributeError, KeyError):
+            return response
+        response.context_data["subtitle"] = shadow_totals_line(qs)
+        return response
+
+
+SHADOW_MODE_WORDS = {"off": ("off", "مطفأ"), "shadow": ("watch only", "مراقبة فقط"), "enforce": ("enforced", "مفعّل")}
+
+
+def shadow_totals_line(qs) -> str:
+    """Bilingual line above the shadow report: mode, total refused requests, top features by their names."""
+    from django.db.models import Sum
+
+    from . import entitlements
+    from .models import Feature
+
+    total = qs.aggregate(total=Sum("count"))["total"] or 0
+    top = list(qs.values("feature_key").annotate(total=Sum("count")).order_by("-total")[:10])
+    names = {f.key: (f.label_en or f.key, f.label_ar or f.label_en or f.key)
+             for f in Feature.objects.filter(key__in=[t["feature_key"] for t in top])}
+    en_mode, ar_mode = SHADOW_MODE_WORDS.get(entitlements.mode(), ("off", "مطفأ"))
+    en_top = ", ".join(f"{names.get(t['feature_key'], (t['feature_key'],) * 2)[0]} {t['total']}" for t in top)
+    ar_top = "، ".join(f"{names.get(t['feature_key'], (t['feature_key'],) * 2)[1]} {t['total']}" for t in top)
+    en = f"Plan limits: {en_mode}. Requests that would be refused in this view: {total}. Top: {en_top or '-'}."
+    ar = f"حدود الباقات: {ar_mode}. الطلبات التي كانت ستُمنع هنا: {total}. الأكثر: {ar_top or '-'}."
+    return f"{en} | {ar}"
 
 
 # ── existing finance records ──────────────────────────────────────────────────

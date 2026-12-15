@@ -25,7 +25,7 @@ from .models_catalogue import (  # noqa: F401
     Feature, Plan, PlanFeature, PlanPrice, PricingSetting, AddonSpec,
 )
 from .models_subscriptions import (  # noqa: F401
-    Subscription, AddonPurchase, Grant, UsageCounter,
+    Subscription, AddonPurchase, Grant, UsageCounter, EntitlementShadowCount,
 )
 from .models_promotions import (  # noqa: F401
     Promotion, PromotionRedemption, Bundle, BundleItem, CouponRedemption, Referral, ReferralCode,

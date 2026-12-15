@@ -112,3 +112,31 @@ class UsageCounter(UUIDModel):
             models.UniqueConstraint(fields=["subject_type", "subject_id", "feature", "period_start"],
                                     name="payments_usagecounter_unique"),
         ]
+
+
+class EntitlementShadowCount(UUIDModel):
+    """Spec 14 T2: how many requests WOULD have been refused, per day, feature, plan and reason.
+
+    Written only in shadow mode (switch `entitlements_shadow` on, `entitlements_enforced` off). Nobody is refused.
+    No user ids are stored: the owner reads totals before approving prices and switching enforcement on.
+    """
+
+    day = models.DateField()
+    feature_key = models.CharField(max_length=80)
+    plan_slug = models.CharField(max_length=120, blank=True, default="")
+    reason = models.CharField(max_length=32)
+    subject_type = models.CharField(max_length=10, choices=SubjectType.choices)
+    # Requests, not people: one account that hits a limit ten times counts 10.
+    count = models.BigIntegerField(default=0, verbose_name="Refusals (requests) / مرات المنع (طلبات)")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "payments_entitlementshadowcount"
+        ordering = ["-day", "-count"]
+        constraints = [
+            models.UniqueConstraint(fields=["day", "feature_key", "plan_slug", "reason", "subject_type"],
+                                    name="payments_shadowcount_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.day} {self.feature_key} {self.plan_slug} {self.reason}: {self.count}"

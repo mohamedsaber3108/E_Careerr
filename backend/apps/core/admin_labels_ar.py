@@ -208,6 +208,7 @@ MODEL_LABELS_AR: dict[str, str] = {
     "payments.AddonPurchase": "مشتريات الإضافات",
     "payments.StudentVerification": "التحقق من الطلاب",
     "payments.UsageCounter": "عدّادات الاستخدام",
+    "payments.EntitlementShadowCount": "ما كانت الحدود ستمنعه (وضع المراقبة)",
     # ── rashid ────────────────────────────────────────────────────────────────
     "rashid.RashidConfig": "إعدادات راشد",
     "rashid.RashidConversation": "محادثات راشد",
