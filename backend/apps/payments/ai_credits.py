@@ -59,6 +59,8 @@ def precheck(user_id, action: str) -> None:
             ent.check_user(user, FEATURE_KEY, cost)
         except ent.EntitlementDenied:
             pass  # shadow refuses nothing (a switched-off ai_credits row is handled by the gateway's own switch)
+        except Exception:  # noqa: BLE001 - shadow must never break an AI call that off mode lets through
+            logger.warning("ai_credits_shadow_precheck_failed", exc_info=True)
         return
     ent.check_user(user, FEATURE_KEY, cost)
 

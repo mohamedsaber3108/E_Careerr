@@ -129,6 +129,21 @@ def test_ai_credits_are_watched_in_shadow_counted_once_and_never_refused(setup):
     assert _total(feature_key="ai_credits", reason="limit_reached") == 1
 
 
+def test_ai_credits_precheck_never_raises_in_shadow_even_on_errors(setup, monkeypatch):
+    from apps.payments import ai_credits
+
+    _switch("entitlements_shadow", True)
+    _switch("entitlements_enforced", False)
+    Feature.objects.create(key="ai_credits", type="limit", period="month", audience="individual",
+                           label_en="AI credits", label_ar="رصيد", is_active=True)
+
+    def boom(*a, **k):
+        raise RuntimeError("plan lookup failed")
+
+    monkeypatch.setattr(ent, "check_user", boom)
+    ai_credits.precheck(setup.pk, "rashid_message")  # no raise
+
+
 def test_ai_credits_untouched_when_both_switches_are_off(setup):
     from apps.payments import ai_credits
 
