@@ -9,8 +9,8 @@
 
 ## 📋 Quick Start
 
-1. **Read** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for overview
-2. **Review** [IMPLEMENTATION_REQUIREMENTS.md](IMPLEMENTATION_REQUIREMENTS.md) for credentials
+1. **Read** [IMPLEMENTATION_PLAN.md](archive/root-docs/IMPLEMENTATION_PLAN.md) for overview
+2. **Review** [IMPLEMENTATION_REQUIREMENTS.md](archive/root-docs/IMPLEMENTATION_REQUIREMENTS.md) for credentials
 3. **Start** with Phase 1A and execute sequentially
 4. **Deploy** with Phase 3D when all phases complete
 
@@ -442,9 +442,9 @@ After full implementation, track:
 All 11 phases are complete and ready for GLM execution.
 
 **Start here:**
-1. Open [IMPLEMENTATION_REQUIREMENTS.md](IMPLEMENTATION_REQUIREMENTS.md)
+1. Open [IMPLEMENTATION_REQUIREMENTS.md](archive/root-docs/IMPLEMENTATION_REQUIREMENTS.md)
 2. Fill in all credentials
-3. Open [PHASE_1A_DATABASE.md](PHASE_1A_DATABASE.md)
+3. Open [PHASE_1A_DATABASE.md](archive/root-docs/PHASE_1A_DATABASE.md)
 4. Feed to GLM and begin!
 
 ---
