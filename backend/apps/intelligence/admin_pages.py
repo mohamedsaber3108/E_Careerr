@@ -369,7 +369,8 @@ def _save_budget(request, reason):
     if scope == "user_daily":
         from django.contrib.auth import get_user_model
 
-        if not key.isdigit() or not get_user_model().objects.filter(pk=int(key)).exists():
+        if (not key.isascii() or not key.isdigit() or len(key) > 18
+                or not get_user_model().objects.filter(pk=int(key)).exists()):
             return _fail(request, _("Enter the id of an existing user."))
     if scope == "plan":
         from apps.payments.models_catalogue import Plan

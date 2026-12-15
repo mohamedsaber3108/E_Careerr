@@ -252,3 +252,30 @@ def test_failed_plan_lookup_fails_closed(monkeypatch):
 
     monkeypatch.setattr(entitlements, "plan_for", lambda subject: (_ for _ in ()).throw(RuntimeError("db down")))
     assert limits.hit_for(user.pk)["kind"] == "plan"
+
+
+def test_budget_delete_clears_the_cached_limit():
+    user, plan = _user_with_plan("pro12")
+    b = AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    _spend(user, "2")
+    assert limits.hit_for(user.pk)["kind"] == "plan"
+    b.delete()
+    assert limits.hit_for(user.pk) is None
+
+
+def test_usage_record_clears_the_user_spend_cache():
+    from apps.intelligence.gateway import usage
+    from apps.intelligence.gateway.providers import ResolvedRoute
+
+    user, plan = _user_with_plan("pro13")
+    AIBudget.objects.create(scope="plan", feature_key=plan.slug, monthly_limit_usd=Decimal("1"))
+    AIUsage.objects.create(user=user, task="chat", feature="rashid_chat", provider="openai_compat",
+                           cost_usd=Decimal("0.50"))
+    assert limits.hit_for(user.pk) is None  # caches 0.50
+
+    route = ResolvedRoute(provider="openai_compat", model_id="m", cost_in_per_1k=Decimal("1"),
+                          cost_out_per_1k=Decimal("2"))
+    usage.record(route=route, task="chat", feature="rashid_chat", user_id=user.pk,
+                 response=LLMResponse(content="x", model="m", tokens_in=10, tokens_out=10, cost_usd=1.0))
+
+    assert limits.hit_for(user.pk)["kind"] == "plan"

@@ -479,7 +479,7 @@ class AIEvalResult(models.Model):
         ordering = ["id"]
 
 
-from django.core.cache import cache as _cache  # noqa: E402
+from django.db import transaction  # noqa: E402
 from django.db.models.signals import post_delete, post_save  # noqa: E402
 from django.dispatch import receiver  # noqa: E402
 
@@ -490,3 +490,4 @@ def _ai_budget_limits_cache_changed(sender, **kwargs):
     from apps.intelligence.gateway import limits
 
     limits.forget()
+    transaction.on_commit(limits.forget)

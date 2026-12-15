@@ -434,6 +434,7 @@ class RashidService:
                     or budget.reached("rashid_chat", conversation.user_id))
         except Exception:
             # Fail closed: a limit-check failure must not turn into unlimited AI.
+            logger.error("rashid_limit_check_failed", exc_info=True)
             return True
 
     def _degraded_limit_reply(self, conversation, user_message, brain_on: bool, lang: str = "") -> str:

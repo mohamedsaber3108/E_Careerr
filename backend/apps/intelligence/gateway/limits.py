@@ -115,7 +115,10 @@ def _budgets() -> list:
 
 
 def forget() -> None:
-    """Called by the AIBudget save/delete signals so a limit change applies at once."""
+    """Called by the AIBudget save/delete signals so a limit change applies at once.
+
+    QuerySet.update() does not fire model signals; admin and API changes use save()/delete().
+    """
     cache.delete(BUDGET_CACHE_KEY)
 
 
@@ -140,16 +143,29 @@ def hit_for(user_id: int | None) -> dict | None:
             return _hit(b, "user_daily", Decimal(b["daily_limit_usd"]))
     slug = plan_slug(user_id)
     for b in budgets:
-        if b["scope"] != "plan" or not b["hard_stop"]:
+        if b["scope"] != "plan":
             continue
         if slug is not None and b["feature_key"] != slug:
             continue
+        # R7: warn per user, so one user's spend cannot raise or suppress another's alert.
+        from types import SimpleNamespace
+
+        budget._alerts(
+            SimpleNamespace(scope="plan", feature_key=f"{b['feature_key']}:user:{user_id}",
+                            monthly_limit_usd=b["monthly_limit_usd"], daily_limit_usd=b["daily_limit_usd"],
+                            hard_stop=b["hard_stop"]),
+            user_month_spend(user_id),
+            user_day_spend(user_id) if day_spent is None else day_spent,
+        )
+        if not b["hard_stop"]:
+            continue
         if b["monthly_limit_usd"] and user_month_spend(user_id) >= b["monthly_limit_usd"]:
             return _hit(b, "plan", Decimal(b["monthly_limit_usd"]))
-        if day_spent is None:
-            day_spent = user_day_spend(user_id)
-        if b["daily_limit_usd"] is not None and day_spent >= b["daily_limit_usd"]:
-            return _hit(b, "plan", Decimal(b["daily_limit_usd"]))
+        if b["daily_limit_usd"] is not None:
+            if day_spent is None:
+                day_spent = user_day_spend(user_id)
+            if day_spent >= b["daily_limit_usd"]:
+                return _hit(b, "plan", Decimal(b["daily_limit_usd"]))
     return None
 
 

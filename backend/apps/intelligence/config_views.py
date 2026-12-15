@@ -79,8 +79,8 @@ def _budget_row(b: AIBudget) -> dict:
         remaining = str(max(Decimal("0"), b.monthly_limit_usd - spent)) if b.monthly_limit_usd else ""
     else:
         # a plan budget is a per-person allowance, so it has no single shared spent figure
-        spent = today = remaining = "-"
-    monthly = "" if b.scope == "user_daily" and not b.monthly_limit_usd else str(b.monthly_limit_usd)
+        spent = today = remaining = None
+    monthly = None if b.scope == "user_daily" and not b.monthly_limit_usd else str(b.monthly_limit_usd)
     return {
         "id": b.pk, "scope": b.scope, "feature_key": b.feature_key, "monthly_limit_usd": monthly,
         "hard_stop": b.hard_stop, "spent_usd": str(spent),
@@ -445,7 +445,8 @@ class AIBudgetView(APIView):
         if scope == "user_daily":
             from django.contrib.auth import get_user_model
 
-            if not key.isdigit() or not get_user_model().objects.filter(pk=int(key)).exists():
+            if (not key.isascii() or not key.isdigit() or len(key) > 18
+                    or not get_user_model().objects.filter(pk=int(key)).exists()):
                 return _fail("feature_key must be an existing user id.", "bad_feature",
                              status.HTTP_400_BAD_REQUEST, "feature_key")
         if scope == "plan":
