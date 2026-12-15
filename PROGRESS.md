@@ -1,0 +1,315 @@
+# PROGRESS (E-Career)
+
+Updated 2026-12-15 07:39 UTC. Written from the live state: GitHub merged PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI.
+
+## Morning summary
+
+- **Live now:** main `0336805`. **Ready to deploy:** release 1215 (main `65b7feb`): spec 14 A1 dedup fix, A2 plan-limits watch-only mode, research docs. Commands below.
+- **Done tonight so far:** spec 14 A1 (#195), A2 (#197), A3 (#199), A4 (#200), A5 (#202, one matching interface; also fixes the weekly career digest and the job alerts, which never sent), research docs (#196), release #198 + deploy script 1215. In review: spec 13 task 1 (#203, model price list).
+- **Blocked:** only tasks that need you (accounts, money, legal, keys, design choices). See Needs from me.
+- **Your first steps:** run the 1215 deploy; rotate SECRET_KEY; answer the open decisions below when you can.
+
+## Overall
+
+**44% done** (94 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **53%**.
+
+| ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
+|---|---|---|---|---|
+| 94 | 2 | 80 | 36 | 20 |
+
+## Needs from me
+
+| What | Where it is used | What to give |
+|---|---|---|
+| Run release 1215 | server | run the 3 deploy parts below and send the output |
+| Rotate SECRET_KEY | `/var/www/usam/backend/.env` | a new random value of 50+ characters, then restart services and reboot |
+| Rotate the old AWS key (SEC-16) | AWS IAM | deactivate the key that was once in backend/.env; tell me when done (key id only) |
+| SES_SNS_TOPIC_ARN | `/var/www/usam/backend/.env` | the SNS topic ARN for SES bounces (only before email campaigns) |
+| Disk report | server (84% full) | run the read-only DISK_REPORT.md and send the output |
+| Prices approval, then plan limits ON (FT-09) | admin, Pricing; switch entitlements_enforced | approve the plan values; optionally turn on 'Plan limits: watch only' first |
+| Payment gateway (FT-11, SEC-25, TST-15) | apps/payments (stays OFF) | provider, merchant account, legal entity, sandbox credentials |
+| WhatsApp Business (FT-10, spec 14 E5) | alerts | WhatsApp Business Cloud account and approved templates |
+| Voice (FT-07, spec 12 R10) | interviews (voice OFF) | GPU approval, 20 Egyptian voice clips, LLM choice |
+| Rashid renderer and art (spec 11 R9, R19) | Rashid | choose the default renderer; the final rigged .riv file; confirm commercial rights for the art |
+| Paid tools (Rive plan, voice vendors, Langfuse host, Uptime Kuma host) | spec 11, 12 | yes or no per tool and who pays |
+| SSO and shared platform (SHC-11, SHC-12, SHC-13, FT-16, AI-19, ADM-25) | USAM ID | Cognito or Keycloak, repo ownership, admin hostname |
+| Legal (SEC-17, SEC-23, AI-17, FT-02) | legal center, sources | counsel review of policies, scraped-source terms, screener rules |
+| Commercial choices (FT-17, FT-18, FT-19, ADM-17, ADM-21) | growth, ads, plans | go or no-go per item |
+| Engine and model choices (AI-02, AI-14, AI-21, AI-29, AI-30, FE-05) | AI, brand | pick one option per item (listed in the matrices) |
+| Error tracking and uptime host (SEC-22) | ops | Sentry or GlitchTip, alert channel |
+| Staging accounts (TST-09) | tests | staging host and one account per role |
+| Rashid daily token limit | admin, Rashid config, Limits | keep 100000 or a new number |
+| Remove Career practice pages (FT-25) | Career app | approve or keep |
+| Weekly career digest switch (`weekly_career_digest`, OFF) | admin, Feature flags | send one test digest in Arabic and English, then turn it on |
+| Job alerts may start sending after the next deploy (they crashed before) | email | check one real alert email after the deploy |
+| Bedrock model prices (marked owner to confirm) | admin, AI Model & API Key, Model prices | confirm or correct the 4 Bedrock prices |
+
+## Decisions I made
+
+- Work goes as one PR per task into `development`, each reviewed (and judged by Security, Engineering and Product when it touches money, auth or personal data), merged only on green CI. Releases go to `main` by PR; you deploy. The research pack said 'local commits only'; the project rules say feature branches and PRs, so I follow the project rules.
+- Spec 14 A1: a missing job level ('Software Engineer') may match a named one ('Senior Software Engineer'); two different named levels never match.
+- Spec 14 A2: the watch-only switch counts requests, not people, and stores no user ids. It starts OFF.
+- Spec 14 A3: `USAM-MASTER-FEATURE-LINKS.md` stays in the root because a script writes it there. The 3 log files were scanned (no personal data) and untracked, not deleted.
+- Spec 14 A5: the existing UnifiedMatchingEngine is the one engine; old call sites keep their names through adapters. The unused Qdrant JobMatchingService is kept (no deletes without you).
+- No mock or stub on a production path (go-live rule): anything waiting on you ships behind a switch that is OFF, not as a fake.
+- PROGRESS.md lives on branch `ecareer/docs-progress` (PR into development), updated after every task.
+- Spec 13 task 1: a route's own cost wins; with cost 0 it reads the model price list; a route with no price cannot be turned on. Claude prices were checked on the Anthropic price page on 2026-12-15.
+- Spec 14 A5: the weekly career digest never sent before, so it ships behind a switch that starts OFF.
+
+## Deploy commands
+
+Release 1215 = main `65b7feb` (live `0336805`). One additive migration (payments 0017). No package, nginx, port, DNS or security-group change. No new env vars.
+
+1. On your computer: nothing (already merged and pushed).
+2. Connect: `ssh ubuntu@<your-server-ip>`
+3. Backup and checks (changes nothing):
+```bash
+if git -C /var/www/usam fetch -q origin ecareer/chore-deploy-release-1215 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1215.sh > /tmp/deploy-1215.sh && echo "e54f2f9950022d38782822c9116b815cb2c2dfea0ee367b8f434bdae0e6cc3be  /tmp/deploy-1215.sh" | sha256sum -c -; then bash /tmp/deploy-1215.sh part1; else echo "STOP: download or sha256 failed"; fi
+```
+4. Deploy (pull, pip install, migrate, collectstatic, npm ci, build, nginx test, restart usam, daphne-usam, celery-usam, celery-beat-usam; undoes itself on failure):
+```bash
+if [ -f /var/backups/usam-deploy-1215.state ]; then bash /tmp/deploy-1215.sh part2; else echo "STOP: run part 1 first."; fi
+```
+5. Live checks (30):
+```bash
+if [ -f /var/backups/usam-deploy-1215.state ]; then bash /tmp/deploy-1215.sh part3; else echo "STOP: run part 1 first."; fi
+```
+6. Verify: `curl -s https://jobs.usamif.com/health/` shows `git_sha` `65b7feb`.
+Undo: `bash /tmp/deploy-1215.sh undo` (back to `0336805`).
+
+## Every task
+
+| Source | ID | Task | Status | Note |
+|---|---|---|---|---|
+| Matrix | ADM-01 | Admin shell: nav by B4-010 order, active product/env bar, loading/empty/error/st | ✅ | merged: #154 `dd9ffd3` (Django admin), AR/EN #129 `e31ff9d`. Files: `core/admin_shell.py`  |
+| Matrix | ADM-02 | Refine / react-admin / Tremor as admin base | 🚫 | rejected (and the React admin is now removed) |
+| Matrix | ADM-03 | Permission catalogue (`product.resource.action`), role bundles, deny by default, | ✅ | merged: #61 `8c67201` (roles, no self-raise), #62 `f3a04ab` (roles screen), #33 `ae436a2`. |
+| Matrix | ADM-04 | General audit log: actor, action, target, before/after, reason, result, IP; inse | ✅ | merged: #60 `b84cc73` (audit screen), #35 `d6504fc`. Files: `core/audit.py` (AuditMiddlewa |
+| Matrix | ADM-05 | Sensitive-action guard: step-up, reason, preview, second approver for exports, r | ✅ | merged: #80 `0c42871` (approvals), #79 `146c2c1` (2-step), #63 `fb451e4`. Files: `core/app |
+| Matrix | ADM-06 | Feature registry with maturity (concept/beta/live), targeting, rollout %, histor | ✅ | merged: #165 d9ba3ce (development): FeatureFlag.maturity (concept/beta/live, default live) |
+| Matrix | ADM-07 | User, company, entitlement centre: timeline, suspend/reactivate, notes, read-onl | ⛔ | parked by the owner (read-only impersonation) |
+| Matrix | ADM-08 | Job source operations: source register fields, test connection, sample review, d | ✅ | merged: #114 `9434aa6` (control center, run history, alerts), #65 `532afcf`, #94 `2a8196c` |
+| Matrix | ADM-09 | Job quality queue and company merge: `quality_state` review, apply-URL failures, | ✅ | merged: #91 `8bb94a4` (job states), #119 `84cc431` (company queue), #97 `f02b84e` (near-du |
+| Matrix | ADM-10 | Overview and analytics: one stats endpoint (no typed numbers), metric dictionary | ✅ | merged: #115 `2658c55` (dashboards, segments, reports), #58 `5098089`, #104 `39d5376`. Fil |
+| Matrix | ADM-11 | PostHog funnel trial and Superset dashboard | 🚫 | rejected |
+| Matrix | ADM-12 | CMS and landing control: hero, banners, featured jobs bound to real ids, FAQ, SE | ✅ | merged: #154 `dd9ffd3`, #130 `0567b4c` (page blocks need approval). Files: `core/admin_cms |
+| Matrix | ADM-13 | Ops inbox: alerts with severity, owner, deep link, ack, snooze with reason; mand | ✅ | merged: #80 `0c42871` (alerts), #117 `924b6d9` (alert rules, health panel, runbooks). File |
+| Matrix | ADM-14 | Finance console: transaction timeline, funnel cart to entitlement, refunds with  | ✅ | merged: #154 `dd9ffd3`, #155 `b0e58cb` (test card checkout), #80 `0c42871`. Files: `paymen |
+| Matrix | ADM-15 | Pricing, plans, coupons and vouchers admin: price versions, 40% stacked cap, rac | ✅ | merged: #111 `bb6fdc0`, #126 `fea910c`, #134 `f6a2cc3`, #154 `dd9ffd3`. Files: `payments/a |
+| Matrix | ADM-16 | Reporting centre: scheduled PDF/XLSX/CSV, watermark, download audit; recheck per | ✅ | merged: #115 `2658c55`. Files: `analytics/report_builder.py`, `report_exports.py`, `core/a |
+| Matrix | ADM-17 | Growth tools: win-back (idle 2 to 3 months, holdout, caps, approval), internal h | ⛔ | owner decision: turn on outbound sending. Win-back is built (#124 `2658c55`, `analytics/wi |
+| Matrix | ADM-18 | Quality centre: route monitor, deployed git_sha vs main, test runs by journey, f | ✅ | merged: #98 `8c09075` (site checks, daily link samples), #66 `0e610b9` (live code version) |
+| Matrix | ADM-19 | Feature-to-admin matrix: every existing Career feature has a screen or a written | ✅ | merged: #161 `f24ae53` (development). `core/feature_admin_map.py`, command `feature_admin_ |
+| Matrix | ADM-20 | Full plugin registry (states, signatures, namespaces) | 🚫 | rejected |
+| Matrix | ADM-21 | Free-plans register and stack comparison | ⛔ | owner decision: approve the doc, and say whether any provider may move |
+| Matrix | ADM-22 | Hermes3D agent status scene | 🚫 | rejected |
+| Matrix | ADM-23 | Forecasts with baseline, sample size, interval, actual vs forecast | ✅ | merged: #168 (development): seasonal-naive forecasts with 80% range, 28-day minimum, backt |
+| Matrix | ADM-24 | Settings and integration status: key presence only (Bedrock, Typesense, Qdrant,  | ✅ | merged: #83 `0adce02` (AI Model & API Key section), #154 `dd9ffd3`. Files: `core/admin_api |
+| Matrix | ADM-25 | One Super Admin shell at `admin.usamif.com` over all products, SSO, IP allow-lis | ⛔ | owner decision: hostname and SSO choice |
+| Matrix | ADM-26 | Admin API permission tests and monitoring routes admin-only | ✅ | merged: #1 `8411827`, #12 `f8d1e4c` |
+| Matrix | ADM-27 | Scraping control plane gaps, admin anomaly detection, scraper dispatch | ✅ | merged: `d440589`, `94b414b`, `b9e6ebc` (base) |
+| Matrix | SHC-01 | One design-token set (colours, fonts, radius, motion) in the Tailwind config, on | ✅ | merged: in base and live. File `frontend/tailwind.usam.ts` (preset tagged CAR-SHC-01: font |
+| Matrix | SHC-02 | UI kit on shadcn + Radix primitives (button, card, form, table, dialog, popover) | ✅ | merged: already in base (`frontend/src/components/ui/*`) |
+| Matrix | SHC-03 | Headless UI as the base for modal, tabs, dropdown | 🚫 | rejected |
+| Matrix | SHC-04 | Toast component (success, error, info) in Arabic | ✅ | merged: `sonner` in base; `ui/toaster.lang.test.tsx` tests the language |
+| Matrix | SHC-05 | i18n base: AR/EN files, instant switch, RTL flip | ✅ | merged: base `91968e6`, then #145 `cfeaf42` (about 40 pages checked in RTL) and #148 `ef8e |
+| Matrix | SHC-06 | State components: loading, empty, error with retry, stale, no-permission; server | ✅ | merged: #164 `13af73a` (development). `components/states/` (ErrorState with Retry, StaleSt |
+| Matrix | SHC-07 | JSON Resume schema as the internal profile and CV model; render Arabic JSON | ✅ | merged: #170 (development): JSON Resume export and import preview (owner-only, validated,  |
+| Matrix | SHC-08 | open-resume (AGPL-3.0) and magic-resume (licence "Other") as CV engines | 🚫 | rejected |
+| Matrix | SHC-09 | Reactive-Resume as the CV component | 🚫 | rejected |
+| Matrix | SHC-10 | Notification templates AR/EN, preferences, send log, quiet hours, RTL email prev | ✅ | merged #157 `75ec572`, release #158 `68f3aef` (Email Center). Files: `emails/models_center |
+| Matrix | SHC-11 | USAM ID: one SSO, MFA, account linking by verified email, consent screen | ⛔ | owner decision (Cognito vs Keycloak; repo ownership first) |
+| Matrix | SHC-12 | Shared skill graph (ESCO ids) and proof record (Open Badges 3.0) | ⛔ | owner decision (waits for SHC-11). Local part exists: `skills/graph.py`, `esco_embeddings. |
+| Matrix | SHC-13 | Shared repos: identity, ai-platform, ui-kit, admin-shell, qa-harness | ⛔ | owner decision (creating repos) |
+| Matrix | SHC-14 | Shared LMS module boundary | 🚫 | rejected |
+| Matrix | SHC-15 | Consent purpose catalogue aligned across products | ✅ | merged: #160 `6a7f614` (development). `legal/consent_purposes.py` (8 purposes, EN/AR, alia |
+| Matrix | SHC-16 | Component adoption checklist (licence of exact version, telemetry, SBOM, exit pl | ✅ | merged: #159 `b8dc3e7` (development). `docs/COMPONENT_ADOPTION_CHECKLIST.md`, decision `00 |
+| Matrix | SHC-17 | One event schema and table (usam_id, product, event, props, consent); 17 minimum | ✅ | merged: #163 `dfbdcd6` (development). `EventLog` product, usam_id, dedupe_key, consent_pur |
+| Matrix | SHC-18 | Shared payments adapter and normalised finance read store | ⛔ | owner decision (money, provider) |
+| Matrix | SHC-19 | Approval gate component: every external send (email, alert, campaign) waits in a | ✅ | merged: #80 `0c42871` (core), #122 `f61a320` (AI helper asks first), #124 `2658c55` (win-b |
+| Matrix | FE-01 | Browser Back does not open the previous page. Reproduce with a Playwright Back/F | ✅ | merged: #37 `783c877` (Back button fix, first UI step). Test file `frontend/e2e/back-navig |
+| Matrix | FE-02 | First-visit onboarding dialog off-screen behind a full-page blur: content and Sk | ✅ | DONE (dev 2eda824, PR #183; live 0336805) |
+| Matrix | FE-03 | Public job search, job pages and category pages without login; pre-render or ser | ✅ | merged: #157 `75ec572` (job pages show in search). Code: `/jobs`, `/jobs/:id`, `/companies |
+| Matrix | FE-04 | Brand colours kept but used better on every page: one primary action colour, sur | ❌ | not started (part exists: tokens in `frontend/src/index.css`, `tailwind.usam.ts`, `fronten |
+| Matrix | FE-05 | Which brand colour set is current: night #071F1D / gold #D8AF55 (new_4) or ink # | ⛔ | owner decision (pick one set; code today uses #0A3836 teal, `index.css`) |
+| Matrix | FE-06 | Motion pack: hover .16 s, panels and page fade-in .25 s, dialog fade+scale .2 s, | ❌ | not started (part exists: `components/motion/*` with `RouteTransition.tsx`, `PageTransitio |
+| Matrix | FE-07 | Landing page finish: real Egyptian jobs above the fold (5), one primary CTA, no  | ❌ | not started (part exists: `components/landing/HeroSection.tsx`, `HeroAssistant.tsx`, `FaqS |
+| Matrix | FE-08 | Fonts: heading serif plus an Arabic font pair, self-hosted (no external font cal | ✅ | merged: #37 `783c877` (fonts). Code: `frontend/src/index.css` header says Inter (Latin) pl |
+| Matrix | FE-09 | Small animation set for states (empty, success, loading): 3 instead of 5 | ✅ | DONE (dev a2a5147, PR #192; live 0336805) |
+| Matrix | FE-10 | One real onboarding tour with real content (first search to first saved job) | ✅ | DONE (dev 9bdf218, PR #193; live 0336805) |
+| Matrix | FE-11 | Carousel on the real pages (jobs, companies), RTL drag and buttons | ✅ | DONE (dev b683aa2, PR #191; live 0336805; follow-up FE-11b) |
+| Matrix | FE-11b | Carousel follow-up (Reviewer notes on #191): 1) check in a browser at 360 px, Ar | ❌ | not started (parked by chat-3 order) |
+| Matrix | FE-12 | Trust fixes on public pages: one stats source (no "9K+" above and "0+" below, no | ✅ | merged: #172 36dfcea (development): career-graph cards show an error and Try again. Checke |
+| Matrix | FE-13 | Arabic page title, meta description and OG per locale | ✅ | merged: #157 `75ec572`. Code: `core/seo_head.py` reads `?lang=ar` and builds the Arabic me |
+| Matrix | FE-14 | Footer (Features, Company, Resources, Connect) and help links; nav bar review ag | ✅ | merged: #174 (development): public /help page (candidate and employer FAQ from current cod |
+| Matrix | FE-15 | Design reference file `DESIGN.md` (tokens, motion, do/don't) from Awesome Design | ❌ | not started (part exists: `frontend/DESIGN_SYSTEM.md`, `FRONTEND_REDESIGN_PLAN.md`; no `DE |
+| Matrix | FE-16 | Internship is its own filter, not `experienceLevel=entry` | ✅ | merged: #42 `9850d8e` (old PR #7 is replaced by it) |
+| Matrix | FE-17 | Employer pricing: "Request a quote" with what it includes, no empty price | ✅ | merged: #26 `38e8ba3` (PR text: someone must read support@usamif.com) |
+| Matrix | FE-18 | Base UI hardening: semantic CareerIcon registry and icon-button a11y (`5feec9b`) | ✅ | merged (base commits above) |
+| Matrix | FE-19 | Email wording and links: bilingual RTL dead-URL mail (#23 `85d821c`), working li | ✅ | merged: #23, #18 |
+| Matrix | FE-20 | Goal hand-off from the portal: `?goal=&level=&hours=&lang=`, task-level routing; | ✅ | merged: #173 8e4cffd (development): ?goal= allowlist (search, cv, interview, alerts) throu |
+| Matrix | FE-21 | SEO/GEO pack for jobs: 6 jobs routes pre-render draft, sitemap, robots, GEO chec | ✅ | merged: #157 `75ec572`. Done by server-side head, not build-time pre-render: `core/seo_hea |
+| Matrix | FT-01 | Job data gate: direct-apply URL proven (safe redirect chain with cap, no SSRF or | ✅ | merged: #51 `ed68739`, #52 `33fdf2a`, #59 `f416098`, #67 `e671193`, #68 `d27a7a3`, #88 `4b |
+| Matrix | FT-02 | Source register (owner, domain, access method, terms/licence, rate, attribution, | ⛔ | owner decision (licensed sources, legal review). Built part: #64 rate, #94 robots check, # |
+| Matrix | FT-03 | Public job `status` comes from `quality_state` | ✅ | merged: #17 `a339618` |
+| Matrix | FT-04 | Search facets route works (`get_facets`) | ✅ | merged: #13 `02e1a2b` |
+| Matrix | FT-05 | Application tracker: opened-source, applied (self-confirmed), interview, offer,  | ✅ | DONE (live 2d68fe1, PR #180; follow-up #185 dev 89533b2) |
+| Matrix | FT-06 | Practice hub for careers: one place for interview practice, coding practice, ass | ❌ | not started (part exists: the 3 pages on separate routes `/app/interviews`, `/app/coding-p |
+| Matrix | FT-07 | Voice interview coach: live transcript, recording consent that can be withdrawn, | ⛔ | owner decision (voice is OFF by owner order; waits on owner: GPU, clips, LLM). Built part: |
+| Matrix | FT-08 | Employer side gaps: pipeline stages with notes and bulk actions, rejection templ | ❌ | not started (remainder). Part exists: `pages/employer/Applicants.tsx`, `Team.tsx`, `employ |
+| Matrix | FT-09 | Monetisation: Premium, single post, 3-pack, free first 3 postings, pay-per-short | ⛔ | owner decision (approve prices; payments stay OFF). Built part: #111 `bb6fdc0`, #126 `fea9 |
+| Matrix | FT-10 | WhatsApp and SMS job alerts | ⛔ | owner decision (paid channel) |
+| Matrix | FT-11 | Payment gateway: ALEXBANK / Mastercard Gateway Hosted Checkout, product code C i | ⛔ | owner decision (money, provider, legal entity; payments stay OFF). Built part: #36 `d96419 |
+| Matrix | FT-12 | Natural-language slot search ("I need a [role] in [city] within [salary]") and p | ❌ | not started (part exists: `backend/apps/search/nlp_parser.py`, `pages/employer/TalentSearc |
+| Matrix | FT-13 | Shareable report pages: Rasheed career report, interview report | ❌ | not started (no share route in `App.tsx`; #112 gives an instant report in the onboarding w |
+| Matrix | FT-14 | Salary insights with sample size, date, range and "insufficient data"; Egypt dat | ✅ | DONE (dev 8b3c54f, PR #190; live 0336805) |
+| Matrix | FT-15 | CV builder: Arabic/English RTL, ATS view, PDF and DOCX export, versions, delete  | ❌ | not started (part exists: `pages/ResumeBuilder.tsx`, `backend/apps/resume/export_service.p |
+| Matrix | FT-16 | Cross-sell loop: skill gap to an Education course, mastery raises Talent Score,  | ⛔ | owner decision (waits for SSO, SHC-11) |
+| Matrix | FT-17 | Ads inside agents and promoted listings (Sponsored label, never in CV or intervi | ⛔ | owner decision (money, advertiser billing) |
+| Matrix | FT-18 | Monthly "self development and skills" report | ⛔ | owner decision (which products; the owner note is unclear) |
+| Matrix | FT-19 | Commercial plans: 90-day plan, university graduate programme, hire-train pilot,  | ⛔ | owner decision (commercial terms, spend). Part exists: `pages/Referrals.tsx` |
+| Matrix | FT-20 | Meilisearch instant search | 🚫 | rejected: Typesense and Postgres fallback in base (`search/typesense_plugin.py`, `postgres |
+| Matrix | FT-21 | 12 starter docs sections for every platform | 🚫 | rejected: landing owns docs |
+| Matrix | FT-22 | Scrapling adaptive extraction, ATS connectors (Breezy, Personio, Recruitee, Bamb | ✅ | merged: base `5d96856`, `02c6172`, `58a496d`, `c64e5fb`, `714e219`, `3964123`, `d1f7fd7`.  |
+| Matrix | FT-23 | Company claim workflow, discovery engine, business contacts, DRY_RUN outreach sc | ✅ | merged: base `002cc6d`, `26ed4c5`, `eb6b77f`, `e66fbb5` (code: `jobs/company_claim.py`, `c |
+| Matrix | FT-24 | Organisation layer, team management, employer billing and seats, hiring analytic | ✅ | merged: base `08af965`, `b8bf31a`, `60cedb0`, `9b793da`, `eef04d1` |
+| Matrix | FT-25 | Move practice and learning features from Career to Education; remove the Career  | ⛔ | owner decision (approve removal) |
+| Matrix | FT-26 | Search filters: country and city, MENA-eligible remote, mode, type, level, salar | ✅ | DONE (dev 2f0ec75, PR #184; live 0336805) |
+| Matrix | FT-27 | The task the visitor chose (search, CV, interview, alerts) survives login and si | ❌ | not started (`Login.tsx` and `RequireAuth.tsx` carry a `from` route only; intents not chec |
+| Matrix | FT-28 | Market simulation (MiroFish AGPL), sales tools (Harvey/sellbird AGPL), video too | 🚫 | rejected: AGPL or off-scope, no Career requirement |
+| Matrix | AI-01 | "Get me ready for this job": fit score with reasons, tailored CV, cover letter,  | ❌ | not started (part exists: `pages/CoverLetters.tsx`, `components/TailorResumePanel.tsx`, `Q |
+| Matrix | AI-02 | Which engine is the base for job matching: ai-job-search or career-ops (MIT) tes | ⛔ | owner decision (engine choice) |
+| Matrix | AI-03 | Explainable match: matched, missing and unknown skills with source and freshness | ❌ | not started (part exists: `jobs/tests_match_explanation.py`, `components/MatchBreakdownMod |
+| Matrix | AI-04 | No invented match score for a seeker without profile data | ✅ | merged: #28 `7ea9273` |
+| Matrix | AI-05 | Resume tailor: real profile only, ATS readability check, before/after diff, "no  | ❌ | not started (part exists: `components/TailorResumePanel.tsx`; no-invention checker not che |
+| Matrix | AI-06 | CV review from 4 angles (ATS, hiring manager, prospective manager, competitor) s | ❌ | not started (CV review tool exists in Rashid, `rashid/tools.py`; 4 angles not checked) |
+| Matrix | AI-07 | Redact emails, phones and ID numbers from CV text before the AI model, in Rashid | ✅ | merged: #20 `fdaa0a4`, #24 `10435b1`. Code: `intelligence/pii.py`, tests `tests_pii_redact |
+| Matrix | AI-08 | Rashid context accuracy and cost logging (CAR-016, CAR-018), fallback replies la | 🟡 | merged: #46 `a363cf8` (context), #44 `b255894` (fallback labelled). Cost logging runs thro |
+| Matrix | AI-09 | Real token usage instead of len/4 (Arabic under-counted); async or streaming Ras | ✅ | merged (first slice): #178 (development): provider token usage everywhere, Arabic-aware es |
+| Matrix | AI-10 | Eval gate: 50 to 100 bilingual scripted tasks per Rashid mode, policy tests (no  | ✅ | merged (first slice): #171 cf9e9cb (development): 96 bilingual gate cases over 8 Rashid mo |
+| Matrix | AI-11 | Arabic recognisers for names and addresses in the PII step; masking is not claim | ✅ | DONE (live 2d68fe1, PR #181; follow-up #186 dev 1b2182c) |
+| Matrix | AI-12 | Autonomy gate in code: 4 levels (auto, draft, confirm each case, human only) che | ❌ | not started (part exists: `is_consequential` in `tool_registry.py`, dual approval `core/ap |
+| Matrix | AI-13 | Admin AI chat for Career: read tools only (no mutating tool registered, CAR-020) | ✅ | merged: #122 `f61a320` (asks before acting), #142 `1dea9d1` (docked copilot). Code: `intel |
+| Matrix | AI-14 | Model gateway: LiteLLM router, vLLM and Ollama serving, Arabic model registry (J | ⛔ | owner decision (GPU and training cost). Part built: one gateway with providers, `gateway/p |
+| Matrix | AI-15 | Self-hosted Langfuse tracing with PII filter, cost board per agent, retention ru | ❌ | not started (part exists: per-agent usage in `gateway/agent_usage.py`; no Langfuse) |
+| Matrix | AI-16 | JD writer: structured job description and screening questions, inclusive-languag | ❌ | not started (no JD writer found; `JobPostingForm.tsx` has no AI draft) |
+| Matrix | AI-17 | Recruiter screener: employer-set rules shown openly, evidence per candidate, hum | ⛔ | owner decision (legal review of rules) |
+| Matrix | AI-18 | Talent Score explains its parts and limits, links the gap to a course, no hidden | ❌ | not started (part exists: `pages/TalentScore.tsx`; parts, limits and course link not check |
+| Matrix | AI-19 | Cross-platform agents: gap bridge, simulation converter, market reader, proof re | ⛔ | owner decision (waits for SSO and consent) |
+| Matrix | AI-20 | USAM MCP server | 🚫 | rejected: low early use, needs AI-12 first |
+| Matrix | AI-21 | Bring your own API key per user | ⛔ | owner decision (user secrets, cost). Admin-set key exists: AI Model & API Key section (#83 |
+| Matrix | AI-22 | Long-term agent memory (Mem0, Graphiti) | 🚫 | rejected: Rashid memory exists (#110 `9ba6625`, `rashid/memory_views.py`) |
+| Matrix | AI-23 | LangGraph, Temporal, DBOS, CrewAI, LlamaIndex orchestration | 🚫 | rejected: heavy new services; Celery exists |
+| Matrix | AI-24 | One search store: consolidate Typesense, Qdrant and pgvector; RAG only over owne | ❌ | not started (still 3 stores in code: `search/typesense_plugin.py`, `backend/apps/vectors`, |
+| Matrix | AI-25 | Competitor benchmark notes (Upwork, Fiverr, Bayt, Teal, Khanmigo, Duolingo) | 🚫 | rejected: information only |
+| Matrix | AI-26 | Free LLM tiers for production | 🚫 | rejected: dev only, no customer data |
+| Matrix | AI-27 | Rashid single tool registry and citations | ✅ | merged: base `85267f8`, `8a1ae2b`, `8216d6a` (`intelligence/tool_registry.py`, `tests_tool |
+| Matrix | AI-28 | Profile builder: CV to skills (ESCO) shown for correction, written only after th | ❌ | not started (part exists: `apps/skills`, `apps/profiles`, onboarding wizard #112 `175c2e5` |
+| Matrix | AI-29 | humanize-text as a review step; Reactive-Resume or similar external API with key | ⛔ | owner decision (API key and cost approval gate) |
+| Matrix | AI-30 | Merge the decision-optimisation engine (v0.38.1) into a product; what it decides | ⛔ | owner decision (scope; engine is a separate track) |
+| Matrix | SEC-01 | Route permission tests for admin-api and payments admin | ✅ | merged: #1 `8411827` (also `core/tests_authz_matrix.py`, `tests_permission_denies.py`) |
+| Matrix | SEC-02 | 8 public monitoring routes admin-only | ✅ | merged: #12 `f8d1e4c` (`monitoring/tests_admin_only.py`) |
+| Matrix | SEC-03 | Health endpoints do not leak error text | ✅ | merged: #39 `203ad1c` (old PR #3 replaced) |
+| Matrix | SEC-04 | Email click redirect is signed, no free destination | ✅ | merged: #40 `3252951` (old PR #4 replaced; `emails/tests_click_redirect.py`) |
+| Matrix | SEC-05 | Search and vector errors do not return `str(e)`; no raw email in logs; rashid co | ✅ | merged: #41 `e65d26a` (search error shows a readable message; old PR #5). The raw-email-in |
+| Matrix | SEC-06 | No hard-coded localhost URLs in account and email links | ✅ | merged: #43 `91b5a74` (old PR #9 replaced) |
+| Matrix | SEC-07 | Unsubscribe needs a signed token, not a numeric id | ✅ | merged: #45 `b45ba65` (old PR #15 replaced; `emails/tests_unsubscribe_token.py`) |
+| Matrix | SEC-08 | Code execution OFF by default; coding questions wait for grading | ✅ | merged: #11 `4bc73b7` (`core/code_execution.py`) |
+| Matrix | SEC-09 | Log instead of swallowing errors in 8 places | ✅ | merged: #6 `6d6c730` |
+| Matrix | SEC-10 | Undefined names fixed, `django-redis` in both requirement files | ✅ | merged: #30 `7b821f2`, #31 `f26003b` |
+| Matrix | SEC-11 | Setup script clones the owner repo over SSH | ✅ | merged: #22 `5068dfa` |
+| Matrix | SEC-12 | One requirements source, CPU-only torch | ✅ | merged: #19 `3c0c0ac`, #21 `6e595e5`, #92 `4aa6687` |
+| Matrix | SEC-13 | Upload checks, CSP Report-Only, refund maker-checker, ledger immutability, conse | ✅ | merged: base commits above |
+| Matrix | SEC-14 | Move CSP from Report-Only to enforce; CSRF, secure cookies, rate limits and logi | ✅ | merged: #162 `9c443db` (development): `CSP_ENFORCE` switch (default off), per-path policy, |
+| Matrix | SEC-15 | Admin MFA, 30-minute idle and 8-hour absolute sessions, lockout (5 failures in 1 | ✅ | merged: #79 `146c2c1` (2-step sign-in), #80 `0c42871` (step-up, kill switches), #155 `b0e5 |
+| Matrix | SEC-16 | Treat the AWS key as exposed: rotate (key ID only, never the secret) | ⛔ | owner decision (account action) |
+| Matrix | SEC-17 | Publish the 13 draft legal policies after counsel review | ⛔ | owner decision (counsel). Legal Center pages exist (`pages/legal/*`) |
+| Matrix | SEC-18 | Repo stays `mohamedsaber3108/E_Careerr`; no other account has access | ✅ | merged: owner confirmed Q25; PRS.md order 010 C check (deploy keys, hooks, secrets not rea |
+| Matrix | SEC-19 | Port 22 limited; 3 old server folders and old credentials removed; reboot pendin | ✅ | merged: done by the owner (no PR); reboot waits for a deploy window |
+| Matrix | SEC-20 | Code hygiene: 64 `except Exception: pass`, 35 raw SQL checks, dev settings never | ✅ | merged (first slice): #167 `a22cb36` (development): 77 silent handlers now log, a test blo |
+| Matrix | SEC-21 | Deployed `git_sha` in every health endpoint | ✅ | merged: #66 `0e610b9` (`core/version.py`, `core/tests_version.py`) |
+| Matrix | SEC-22 | Error tracking (Sentry or GlitchTip), uptime checks, independent watchdog, night | ⛔ | owner decision (host, alert channel, cost). Part built: `core/error_tracking.py`, #98 `8c0 |
+| Matrix | SEC-23 | Legal and terms review of scraped sources | ⛔ | owner decision (legal) |
+| Matrix | SEC-24 | Data-flow record per third party (model, mail, payment), a mode that sends no PI | ✅ | merged: #166 `616f344` (development). `docs/DATA_FLOW.md`; `no_pii_mode` in the AI gateway |
+| Matrix | SEC-25 | Saved cards by token at the provider, no PAN or CVV anywhere, PCI scope review | ⛔ | owner decision (money, provider; payments stay OFF) |
+| Matrix | SEC-26 | Standing rules: no production access, synthetic data only, no external send or p | ✅ | merged: in force (orders 011, 016) |
+| Matrix | SEC-27 | Trial-app version debts (Umami, LibreLingo, Langfuse 2.95.11, PHP builds) and de | 🚫 | rejected: they describe trial apps, not this repo |
+| Matrix | SEC-28 | Prompt-injection defences: job text, CVs, source pages cannot change agent rules | ✅ | merged: #169 27fb19d (live in e62c36f) and follow-up #179 b7179b8 (development): yes confi |
+| Matrix | SEC-29 | SkillSpector scan of external skills | 🚫 | rejected: advisory only |
+| Matrix | TST-01 | CI repaired (paths, both requirement files, leak scan) and browser e2e job for t | ✅ | merged: #16 `bece89e`, #27 `d46d445` |
+| Matrix | TST-02 | Test hygiene: tests no longer rewrite a tracked file or reach the host cloud rol | ✅ | merged: #14 `94ec394` |
+| Matrix | TST-03 | Lint follow-up for the return-URL guard | ✅ | merged: #29 `99826e4` |
+| Matrix | TST-04 | Playwright Back/Forward test across 8 routes (also Back after login redirect, af | ✅ | merged: spec `frontend/e2e/back-navigation.spec.ts` is on main (8 public routes, forward a |
+| Matrix | TST-05 | axe accessibility scan on the main pages (home, jobs, job detail, login, pricing | ❌ | not started (part: e2e specs `mobile-and-rtl.spec.ts`, `role-*.spec.ts`, screen-reader fix |
+| Matrix | TST-06 | Goal-based scenarios with failure screenshots: first visit with the dialog, job  | ❌ | not started (part: `e2e/journey-seeker.spec.ts`, `journey-employer.spec.ts`, `journey-admi |
+| Matrix | TST-07 | Visual and RTL checks at 360, 768, 1280 px, light and dark, long names, empty an | ❌ | not started (part: `e2e/mobile-and-rtl.spec.ts`, #137 phone and desktop in AR/EN, #145 `cf |
+| Matrix | TST-08 | Acceptance scenarios for the admin build: S-01 to S-14 (unauthenticated denied,  | ✅ | merged: #1 `8411827`, #61 `8c67201`, #79 `146c2c1`, #137 `e323f74`. Code: `core/tests_auth |
+| Matrix | TST-09 | Staging accounts per role (seeker, employer, admin), read-only replica, provider | ⛔ | owner decision (accounts and replica). Seed data exists: `core/seed_data.py`, `tests_seed_ |
+| Matrix | TST-10 | Capability and gap report from code: stack, routes, data model, queues, external | ❌ | not started (part: `docs/TECHNICAL_REPORT.md`, `docs/go-live`, `docs/closeout` in the repo |
+| Matrix | TST-11 | Performance baseline (admin p95 target 2 s, measured first) and a Lighthouse run | ❌ | not started (part: `frontend/scripts/lighthouse-scores.mjs`, `check-bundle-budget.mjs`; no |
+| Matrix | TST-12 | Measure token-saving tools (caveman, ponytail) on 3 tasks; test read-deny rules  | ❌ | not started |
+| Matrix | TST-13 | Review of earlier branches and pushing 3 local feature branches | 🚫 | rejected: replaced by the PR flow |
+| Matrix | TST-14 | Process notes and trial results with no repo change: overlap rule, links that di | 🚫 | rejected: they guide readers, they do not describe ecareer behaviour |
+| Matrix | TST-15 | Payment sandbox tests P-01 to P-12 (tampering, duplicate webhook, return URL gra | ⛔ | owner decision (waits for the provider; payments stay OFF). Part: `e2e/payments-gating.spe |
+| Spec 14 | S14-A1 | T1 dedup fix + tests. (PR #195, development 787df4c) | ✅ |  |
+| Spec 14 | S14-A2 | T2 entitlements shadow mode + report. | ✅ | PR #197 merged (watch-only plan limits, switch OFF) |
+| Spec 14 | S14-A3 | T8 move root docs; T9 logs out of git (report personal data found, do not print  | ✅ | PR #199 merged (57 root docs archived, 3 logs untracked) |
+| Spec 14 | S14-A4 | T7 frontend smoke tests for pages without tests. | ✅ | PR #200 merged (smoke tests for 9 untested pages) |
+| Spec 14 | S14-A5 | T10 matching design doc `docs/decisions/0011-matching-interface.md`, then adapte | ✅ | PR #202 merged (one matching interface; digest and alert bugs fixed; digest switch OFF) |
+| Spec 14 | S14-B1 | E1 visible trust + repost count. | ❌ |  |
+| Spec 14 | S14-B2 | E2 daily plan. | ❌ |  |
+| Spec 14 | S14-B3 | E3 outcome learning. | ❌ |  |
+| Spec 14 | S14-B4 | E4 company insight card. | ❌ |  |
+| Spec 14 | S14-B5 | E11 upgrade moments. | ❌ |  |
+| Spec 14 | S14-B6 | E6 interview pack; E7 negotiation practice. | ❌ |  |
+| Spec 14 | S14-B7 | E8 weekly report and streaks. | ❌ |  |
+| Spec 14 | S14-B8 | E9 employer upgrades; E10 API keys. | ❌ |  |
+| Spec 14 | S14-B9 | E5 WhatsApp (stop and ask the owner for the WhatsApp Business account before liv | ⛔ | WhatsApp Business account needed before live sends (build the rest behind a switch) |
+| Spec 14 | S14-B10 | Inventory regenerate, gates green, `audit/PHASE_14_REPORT.md`. | ❌ |  |
+| Spec 13 | S13-1 | `AIModelPrice` + seed + route activation guard + tests. _R3_ | 🟡 | PR #203 in review (model price list, no active route without a price) |
+| Spec 13 | S13-2 | `AIUsage` cache token fields + gateway prompt-cache markers. _R5_ | ❌ |  |
+| Spec 13 | S13-3 | `AICostDaily` nightly job + cost centre pages + margin per plan. _R2_ | ❌ |  |
+| Spec 13 | S13-4 | Plan and user-daily budgets + degrade ladder + AR/EN messages. _R4_ | ❌ |  |
+| Spec 13 | S13-5 | Batch path for non-urgent jobs. _R6_ | ❌ |  |
+| Spec 13 | S13-6 | Cost levers panel with savings estimates. _R5_ | ❌ |  |
+| Spec 13 | S13-7 | Anomaly and margin alerts. _R7_ | ❌ |  |
+| Spec 13 | S13-8 | Owner cockpit with BLOCKED list and links. _R1_ | ❌ |  |
+| Spec 13 | S13-9 | Audit log coverage tests; `audit/PHASE_13_REPORT.md`. _R8_ | ❌ |  |
+| Spec 11 | S11-1 | Re-read the rashid components and analytics taxonomy; write `audit/research/RASH | ❌ |  |
+| Spec 11 | S11-2 | Add emotion names and `react()` to rasheed-state with tests; vector renderer map | ❌ |  |
+| Spec 11 | S11-3 | Models + migration + admin for rules, messages, seasons, prefs, log; seed rules  | ❌ |  |
+| Spec 11 | S11-4 | Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule  | ❌ |  |
+| Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ❌ |  |
+| Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ❌ |  |
+| Spec 11 | S11-7 | "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_ | ❌ |  |
+| Spec 11 | S11-8 | Rive renderer + renderer switch + asset validation + lazy load; fallback test. _ | ❌ |  |
+| Spec 11 | S11-9 | TalkingHead 3D renderer for chat and interview pages behind the switch; adoption | ⛔ | 3D needs a validated GLB; vector fallback stays default |
+| Spec 11 | S11-10 | Lip-sync from TTS timings and Rhubarb tool script for recorded lines. _R10_ | ⛔ | voice is OFF by owner order; lip-sync waits for TTS |
+| Spec 11 | S11-11 | Catalogue features `rashid_reactions`, `rashid_cosmetics`; inventory regenerate; | ❌ |  |
+| Spec 11 | S11-12 | Phase report `audit/PHASE_11_REPORT.md` with screenshots list and what the owner | ❌ |  |
+| Spec 11 | S11-13 | Write the 15 `docs/rashid/` documents, starting with the audit and the state mac | ❌ |  |
+| Spec 11 | S11-14 | Runtime decision record `docs/decisions/0012-rasheed-runtime.md` + adoption chec | ❌ |  |
+| Spec 11 | S11-15 | Brand tokens from the reference sheet; replace teal usage through tokens. _R13_ | ❌ |  |
+| Spec 11 | S11-16 | Extend the controller to the full interface and 17 states with layering and prio | ❌ |  |
+| Spec 11 | S11-17 | pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_ | ❌ |  |
+| Spec 11 | S11-18 | Presentation modes sharing one runtime instance. _R16_ | ❌ |  |
+| Spec 11 | S11-19 | Employer mode messages and variant switch. _R17_ | ❌ |  |
+| Spec 11 | S11-20 | Agent `emotion` field validated in the gateway and wired to the controller. _R18 | ❌ |  |
+| Spec 11 | S11-21 | Asset validator, `/dev/rasheed-lab`, Playwright snapshots per state in AR and EN | ❌ |  |
+| Spec 12 | S12-1 | Baseline measurements: search nDCG on AR/EN set, dedup throughput, PII held-out  | ❌ |  |
+| Spec 12 | S12-2 | Arabic PII: CAMeL NER + Presidio in redaction; re-measure. _R2, R3_ | ❌ |  |
+| Spec 12 | S12-3 | Dedup LSH with datasketch + fix from spec 14 T1 landed first. _R4_ | ❌ |  |
+| Spec 12 | S12-4 | BGE-M3 dual index + reranker + flag. _R1_ | ❌ |  |
+| Spec 12 | S12-5 | Dialect identification feeding Rashid dialect. _R2_ | ❌ |  |
+| Spec 12 | S12-6 | Semantic cache + semantic router + policy admin. _R8_ | ❌ |  |
+| Spec 12 | S12-7 | Auto route behind the eval gate. _R8_ | ❌ |  |
+| Spec 12 | S12-8 | Langfuse service + gateway exporter; promptfoo CI job. _R9_ | ❌ |  |
+| Spec 12 | S12-9 | Splink company merge proposals + review queue. _R5_ | ❌ |  |
+| Spec 12 | S12-10 | ojd_daps_skills runner. _R6_ | ❌ |  |
+| Spec 12 | S12-11 | Scrapling default + Crawl4AI tier 4 + per-source metrics. _R7_ | ❌ |  |
+| Spec 12 | S12-12 | faster-whisper + Audar-TTS providers + eval; Pipecat realtime behind flag. _R10_ | ❌ |  |
+| Spec 12 | S12-13 | CopilotKit page context + confirmed actions. _R11_ | ❌ |  |
+| Spec 12 | S12-14 | WXT port and builds. _R12_ | ❌ |  |
+| Spec 12 | S12-15 | RenderCV templates incl. Arabic RTL. _R13_ | ❌ |  |
+| Spec 12 | S12-16 | Uptime Kuma service and monitors. _R14_ | ❌ |  |
+| Spec 12 | S12-17 | `audit/PHASE_12_REPORT.md` with before/after numbers per item. | ❌ |  |
