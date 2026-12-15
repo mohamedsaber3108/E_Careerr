@@ -266,6 +266,39 @@ class AIModelRoute(models.Model):
         return f"{self.task} -> {self.credential.provider}:{self.model_id}"
 
 
+class AIModelPrice(models.Model):
+    """Spec 13 R3: the price list for one provider model, in USD per million tokens.
+
+    The newest row with effective_from on or before today is the price in force. A route whose own cost fields are 0
+    reads its price from here, and a route with no price at all cannot be made active.
+    """
+
+    provider = models.CharField(max_length=20, choices=AIProviderCredential.PROVIDERS)
+    model_id = models.CharField(max_length=200)
+    input_per_1m = models.DecimalField(max_digits=12, decimal_places=6)
+    output_per_1m = models.DecimalField(max_digits=12, decimal_places=6)
+    cache_read_per_1m = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    cache_write_per_1m = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    # share taken off by the provider's batch API, 0 to 1 (0.5 = half price)
+    batch_discount = models.DecimalField(max_digits=4, decimal_places=3, default=0)
+    effective_from = models.DateField()
+    source_url = models.URLField(max_length=300, blank=True)
+    # True for prices we could not check against the provider's own price list (the owner confirms them)
+    owner_to_confirm = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_model_price"
+        ordering = ["provider", "model_id", "-effective_from"]
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "model_id", "effective_from"],
+                                    name="intelligence_price_unique_per_day"),
+        ]
+
+    def __str__(self):
+        return f"{self.provider}:{self.model_id} from {self.effective_from}"
+
+
 class AIBudget(models.Model):
     """Monthly spend limit. scope=global covers every feature; scope=feature covers one feature key."""
 
@@ -307,6 +340,9 @@ class AIUsage(models.Model):
     tokens_out = models.PositiveIntegerField(default=0)
     # True when the provider reported no usage and the counts come from gateway/tokens.py (AI-09)
     tokens_estimated = models.BooleanField(default=False)
+    # Spec 13 R5: prompt-cache tokens as the provider reported them. Empty = the provider said nothing.
+    cache_read_tokens = models.PositiveIntegerField(null=True, blank=True)
+    cache_write_tokens = models.PositiveIntegerField(null=True, blank=True)
     cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
     latency_ms = models.PositiveIntegerField(default=0)
     ok = models.BooleanField(default=True)

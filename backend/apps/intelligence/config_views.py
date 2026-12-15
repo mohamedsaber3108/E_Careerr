@@ -397,6 +397,11 @@ def _save_route(request, route_id):
                 setattr(route, k, v)
             if "fallback_route_id" in body:
                 route.fallback_route = fb
+            from apps.intelligence import pricing
+
+            if active and not pricing.has_price(cred.provider, model_id, route.cost_in_per_1k, route.cost_out_per_1k):
+                # spec 13 R3: no active route without a price (closes the "0 = unknown" gap)
+                return _fail(pricing.NO_PRICE_MESSAGE, "no_price", status.HTTP_400_BAD_REQUEST, "is_active")
             if active:  # one active route per task: the new one replaces the old one
                 AIModelRoute.objects.filter(task=task, is_active=True).exclude(pk=route.pk).update(is_active=False)
             route.is_active = active

@@ -33,6 +33,9 @@ class ResolvedRoute:
     retries: int = 1
     cost_in_per_1k: Decimal = Decimal("0")
     cost_out_per_1k: Decimal = Decimal("0")
+    # Spec 13 R5: prompt-cache prices per 1000 tokens. 0 = not in the price list (see _cache_cost for the fallback).
+    cache_read_per_1k: Decimal = Decimal("0")
+    cache_write_per_1k: Decimal = Decimal("0")
     fallback: "ResolvedRoute | None" = None
 
     def __repr__(self) -> str:  # never print the key
@@ -41,6 +44,40 @@ class ResolvedRoute:
 
 def _cost(route: ResolvedRoute, tin: int, tout: int) -> float:
     return float(route.cost_in_per_1k * Decimal(tin) / 1000 + route.cost_out_per_1k * Decimal(tout) / 1000)
+
+
+def _cache_cost(route: ResolvedRoute, read: int, write: int) -> float:
+    """Cost of prompt-cache tokens. Without a listed price: reads at the input price, writes at 1.25x the input
+    price (the usual 5-minute cache write), so a missing price never makes a call look cheaper than it was."""
+    if not (read or write):
+        return 0.0
+    rate_read = route.cache_read_per_1k or route.cost_in_per_1k
+    rate_write = route.cache_write_per_1k or (route.cost_in_per_1k * Decimal("1.25"))
+    return float(rate_read * Decimal(read) / 1000 + rate_write * Decimal(write) / 1000)
+
+
+def _cache_meta(read, write) -> dict:
+    """LLMResponse.metadata keys usage.record() stores. Only keys the provider actually reported."""
+    out = {}
+    if read is not None:
+        out["cache_read_tokens"] = max(0, int(read))
+    if write is not None:
+        out["cache_write_tokens"] = max(0, int(write))
+    return out
+
+
+# Anthropic caches a prefix only from about 1024 tokens (2048 on Haiku); 4 characters is about one token.
+CACHE_MIN_CHARS = 4096
+
+
+def prompt_cache_on() -> bool:
+    """The `ai_prompt_cache` switch (seeded OFF). A cache write costs 1.25x, so it pays only for reused prompts."""
+    try:
+        from apps.core.flags import is_enabled
+
+        return is_enabled("ai_prompt_cache", default=False)
+    except Exception:
+        return False
 
 
 def _billed(route: ResolvedRoute, tin: int, tout: int) -> LLMResponse | None:
@@ -96,7 +133,12 @@ class AnthropicProvider:
             "messages": [{"role": "user", "content": request.prompt}],
         }
         if request.system_prompt:
-            body["system"] = request.system_prompt
+            if len(request.system_prompt) >= CACHE_MIN_CHARS and prompt_cache_on():  # short prompts skip the lookup
+                # spec 13 R5: the system prompt is the stable prefix; mark it cacheable
+                body["system"] = [{"type": "text", "text": request.system_prompt,
+                                   "cache_control": {"type": "ephemeral"}}]
+            else:
+                body["system"] = request.system_prompt
         start = time.time()
         data = _http(
             route, "POST", (route.base_url or self.DEFAULT_URL).rstrip("/") + "/v1/messages",
@@ -106,8 +148,12 @@ class AnthropicProvider:
         text = "".join(b.get("text", "") for b in data.get("content", []) if isinstance(b, dict))
         usage = data.get("usage", {}) or {}
         tin, tout = int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
+        # input_tokens does not include cached tokens on Anthropic; they are billed at their own prices
+        cread, cwrite = usage.get("cache_read_input_tokens"), usage.get("cache_creation_input_tokens")
+        cost = _cost(route, tin, tout) + _cache_cost(route, int(cread or 0), int(cwrite or 0))
         return LLMResponse(content=text, model=route.model_id, tokens_in=tin, tokens_out=tout,
-                           latency_ms=int((time.time() - start) * 1000), cost_usd=_cost(route, tin, tout))
+                           latency_ms=int((time.time() - start) * 1000), cost_usd=cost,
+                           metadata=_cache_meta(cread, cwrite))
 
 
 class OpenAICompatProvider:
@@ -135,8 +181,11 @@ class OpenAICompatProvider:
             text = data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as e:
             raise AIProviderError("The provider answer had no text.", partial=_billed(route, tin, tout)) from e
+        # OpenAI-style caching is automatic; cached tokens are part of prompt_tokens and are recorded, not re-priced
+        cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
         return LLMResponse(content=text, model=route.model_id, tokens_in=tin, tokens_out=tout,
-                           latency_ms=int((time.time() - start) * 1000), cost_usd=_cost(route, tin, tout))
+                           latency_ms=int((time.time() - start) * 1000), cost_usd=_cost(route, tin, tout),
+                           metadata=_cache_meta(cached, None))
 
 
 class GoogleProvider:
@@ -162,8 +211,10 @@ class GoogleProvider:
             text = "".join(p.get("text", "") for p in parts)
         except (KeyError, IndexError, TypeError) as e:
             raise AIProviderError("The provider answer had no text.", partial=_billed(route, tin, tout)) from e
+        # cachedContentTokenCount is part of promptTokenCount; recorded, not re-priced
         return LLMResponse(content=text, model=route.model_id, tokens_in=tin, tokens_out=tout,
-                           latency_ms=int((time.time() - start) * 1000), cost_usd=_cost(route, tin, tout))
+                           latency_ms=int((time.time() - start) * 1000), cost_usd=_cost(route, tin, tout),
+                           metadata=_cache_meta(usage.get("cachedContentTokenCount"), None))
 
 
 class BedrockProvider:
