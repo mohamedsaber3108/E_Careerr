@@ -1,0 +1,86 @@
+"""Spec 13 R2: the AI cost centre's numbers.
+
+`rebuild_day` turns one day of AIUsage rows into AICostDaily rows (one per user, plan, feature, task and model).
+`breakdown` reads AICostDaily for a date range. Days are UTC calendar days, like the budget code.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.db.models import Count, Sum
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+TOP = 20
+
+
+def _bounds(day: date) -> tuple[datetime, datetime]:
+    start = datetime.combine(day, time.min, tzinfo=timezone.utc)
+    return start, start + timedelta(days=1)
+
+
+def _plan_slugs(user_ids) -> dict[int, str]:
+    """Plan slug per user, from the entitlement engine (company plan first). Empty when unknown."""
+    from django.contrib.auth import get_user_model
+
+    from apps.payments import entitlements
+
+    out: dict[int, str] = {}
+    for user in get_user_model().objects.filter(pk__in=list(user_ids)):
+        slug = ""
+        try:
+            for subject in entitlements.subjects_for_user(user):
+                plan = entitlements.plan_for(subject)
+                if plan is not None:
+                    slug = plan.slug
+                    break
+        except Exception:
+            logger.warning("ai_cost_plan_lookup_failed user=%s", user.pk, exc_info=True)
+        out[user.pk] = slug
+    return out
+
+
+def rebuild_day(day: date) -> int:
+    """Replace AICostDaily rows for `day` from AIUsage. Returns the number of rows written. Safe to rerun."""
+    from .models import AICostDaily, AIUsage
+
+    start, end = _bounds(day)
+    groups = list(
+        AIUsage.objects.filter(created_at__gte=start, created_at__lt=end)
+        .values("user_id", "feature", "task", "model_id")
+        .annotate(calls=Count("id"), tokens_in=Sum("tokens_in"), tokens_out=Sum("tokens_out"),
+                  cache_read=Sum("cache_read_tokens"), cache_write=Sum("cache_write_tokens"), cost=Sum("cost_usd"))
+    )
+    plans = _plan_slugs({g["user_id"] for g in groups if g["user_id"]})
+    rows = [AICostDaily(
+        day=day, user_id=g["user_id"], plan=plans.get(g["user_id"], "") if g["user_id"] else "",
+        feature=g["feature"] or "", task=g["task"] or "", model_id=g["model_id"] or "", calls=g["calls"] or 0,
+        tokens_in=g["tokens_in"] or 0, tokens_out=g["tokens_out"] or 0, cache_read_tokens=g["cache_read"] or 0,
+        cache_write_tokens=g["cache_write"] or 0, cost_usd=g["cost"] or Decimal(0),
+    ) for g in groups]
+    with transaction.atomic():
+        AICostDaily.objects.filter(day=day).delete()  # derived rows only; AIUsage is untouched
+        AICostDaily.objects.bulk_create(rows)
+    return len(rows)
+
+
+def breakdown(since: date, until: date) -> dict:
+    """Totals and the cost per user (top 20), feature, task, model and plan for [since, until]."""
+    from .models import AICostDaily
+
+    qs = AICostDaily.objects.filter(day__gte=since, day__lte=until)
+    agg = dict(calls=Sum("calls"), tokens_in=Sum("tokens_in"), tokens_out=Sum("tokens_out"),
+               cache_read=Sum("cache_read_tokens"), cost=Sum("cost_usd"))
+
+    def by(field, limit=None):
+        rows = qs.values(field).annotate(**agg).order_by("-cost", field)
+        return list(rows[:limit] if limit else rows)
+
+    users = by("user_id", TOP)
+    totals = qs.aggregate(**agg)
+    return {"since": since, "until": until, "totals": {k: v or 0 for k, v in totals.items()},
+            "by_user": users, "by_feature": by("feature"), "by_task": by("task"), "by_model": by("model_id"),
+            "by_plan": by("plan"), "built_days": qs.values("day").distinct().count()}

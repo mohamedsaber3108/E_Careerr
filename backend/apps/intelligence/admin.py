@@ -8,7 +8,7 @@ from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
 from .models import (
-    AIBudget, AIGatewayConfig, AIModelPrice, AIModelRoute, AIProviderCredential, AIUsage, PromptUsage,
+    AIBudget, AICostDaily, AIGatewayConfig, AIModelPrice, AIModelRoute, AIProviderCredential, AIUsage, PromptUsage,
     PromptVersion,
 )
 
@@ -174,6 +174,17 @@ class AIModelPriceAdmin(_PageOnlyAdmin):
     list_filter = ["provider", "owner_to_confirm"]
     search_fields = ["model_id"]
     ordering = ["provider", "model_id", "-effective_from"]
+
+
+@admin.register(AICostDaily)
+class AICostDailyAdmin(_PageOnlyAdmin):
+    """Spec 13 R2: built each night from AIUsage; read-only (see the AI cost centre page)."""
+
+    list_display = ["day", "user", "plan", "feature", "task", "model_id", "calls", "cost_usd"]
+    list_filter = ["day", "plan", "feature", "task"]
+    search_fields = ["model_id", "feature", "user__email"]
+    list_select_related = ["user"]
+    date_hierarchy = "day"
 
 
 @admin.register(AIBudget)

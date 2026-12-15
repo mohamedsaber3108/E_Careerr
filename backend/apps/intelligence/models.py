@@ -354,6 +354,38 @@ class AIUsage(models.Model):
 
 
 # ── Admin control plane, AI area (master spec 11.1, 11.2, 11.5) ───────────────
+class AICostDaily(models.Model):
+    """Spec 13 R2: AI cost per day, user, plan, feature, task and model, rebuilt each night from AIUsage.
+
+    A derived table: `costs.rebuild_day` replaces one day's rows from AIUsage, so a rerun gives the same rows.
+    Pages read this table, never AIUsage, so the cost centre stays fast.
+    """
+
+    day = models.DateField(db_index=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="+")
+    plan = models.CharField(max_length=80, blank=True, help_text="Plan slug on the day it was built; empty = none.")
+    feature = models.CharField(max_length=60, blank=True)
+    task = models.CharField(max_length=20, blank=True)
+    model_id = models.CharField(max_length=200, blank=True)
+    calls = models.PositiveIntegerField(default=0)
+    tokens_in = models.PositiveBigIntegerField(default=0)
+    tokens_out = models.PositiveBigIntegerField(default=0)
+    cache_read_tokens = models.PositiveBigIntegerField(default=0)
+    cache_write_tokens = models.PositiveBigIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=14, decimal_places=6, default=0)
+    built_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_cost_daily"
+        ordering = ["-day", "-cost_usd"]
+        indexes = [models.Index(fields=["day", "plan"]), models.Index(fields=["day", "feature"]),
+                   models.Index(fields=["user", "day"])]
+
+    def __str__(self):
+        return f"{self.day} {self.feature or '-'} {self.cost_usd}"
+
+
 class AIRedactionPolicy(models.Model):
     """Which PII classes are stripped from the prompt before it is sent to one provider (spec 11.1).
     No row for a provider = nothing extra is stripped (the behaviour before this policy existed)."""

@@ -57,6 +57,15 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.expire_old_jobs',
         'schedule': crontab(minute=0, hour=3),  # 3 AM daily
     },
+    # Spec 13 R2: AI cost per day for the cost centre (derived from AIUsage, safe to rerun)
+    'build-ai-cost-daily': {
+        'task': 'intelligence.build_ai_cost_daily',
+        'schedule': crontab(minute=20, hour=0),  # 00:20 UTC, then hourly catch-up below
+    },
+    'build-ai-cost-daily-hourly': {
+        'task': 'intelligence.build_ai_cost_daily', 'kwargs': {'days_back': 1},
+        'schedule': crontab(minute=40),  # today's partial numbers, hourly
+    },
     # Admin AI agent duties (reports only; gated by the admin_agent switch)
     'admin-agent-daily-scraping-health': {
         'task': 'intelligence.admin_agent_duty', 'args': ('scraping_health',),

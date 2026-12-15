@@ -299,3 +299,19 @@ def admin_agent_duty(duty: str):
                        entity_ref=f"admin_agent:{duty}")
     record(action="admin_agent.duty", target=duty, result="allowed")
     return {"duty": duty}
+
+
+@shared_task(name="intelligence.build_ai_cost_daily")
+def build_ai_cost_daily(days_back: int = 2):
+    """Spec 13 R2: rebuild AICostDaily for the last `days_back` UTC days (yesterday and today by default).
+
+    Rebuilding yesterday again catches calls recorded just after midnight. Safe to rerun.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.intelligence.costs import rebuild_day
+
+    today = timezone.now().date()
+    return {str(today - timedelta(days=i)): rebuild_day(today - timedelta(days=i)) for i in range(max(1, days_back))}

@@ -37,7 +37,7 @@ COVERED_BY = {
     "rashid_story_bank": ["rasheed"], "rashid_usage": ["rasheed"],
     "notifications": ["notifications"], "user_notifications": ["notifications"], "notification_preferences": ["notifications"],
     "email_log": ["log of the emails"], "event_log": ["usage/event data"], "activity_log": ["usage/event data"],
-    "ai_usage": ["usage/event data"], "prompt_usage": ["usage/event data"],
+    "ai_usage": ["usage/event data"], "ai_cost_daily": ["usage/event data"], "prompt_usage": ["usage/event data"],
     "employer_profile": ["employer"], "employer_team_membership": ["employer"], "candidate_rankings": ["employer"],
     "talent_discoveries": ["employer"], "talent_pool_entries": ["talent pool"], "company_claims": ["employer", "account data"],
     "extension_tokens": ["browser extension tokens"], "staff_mfa": ["account data"], "email_addresses": ["account data"],

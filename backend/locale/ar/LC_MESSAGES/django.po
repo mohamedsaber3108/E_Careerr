@@ -22209,3 +22209,36 @@ msgstr "السعر غير مؤكد بعد"
 
 msgid "Add this model to the price list, or enter a route cost."
 msgstr "أضف هذا النموذج إلى قائمة الأسعار، أو أدخل تكلفة للمسار."
+
+msgid "AI cost centre"
+msgstr "مركز تكلفة الذكاء الاصطناعي"
+
+msgid "Top 20 users by cost"
+msgstr "أعلى 20 مستخدماً تكلفة"
+
+msgid "Cost per plan"
+msgstr "التكلفة لكل باقة"
+
+msgid "Cost per feature"
+msgstr "التكلفة لكل ميزة"
+
+msgid "Cost per task"
+msgstr "التكلفة لكل مهمة"
+
+msgid "Cost per model"
+msgstr "التكلفة لكل نموذج"
+
+msgid "Staff or system"
+msgstr "الموظفون أو النظام"
+
+msgid "Live usage and budgets"
+msgstr "الاستهلاك الحالي والميزانيات"
+
+msgid "Cached tokens read"
+msgstr "الرموز المقروءة من الذاكرة المؤقتة"
+
+msgid "Built every night from each AI call, and every hour for today. Days built in this range:"
+msgstr "تُبنى كل ليلة من كل استدعاء للذكاء الاصطناعي، وكل ساعة لليوم الحالي. الأيام المبنية في هذه الفترة:"
+
+msgid "No AI cost in this period."
+msgstr "لا توجد تكلفة للذكاء الاصطناعي في هذه الفترة."
