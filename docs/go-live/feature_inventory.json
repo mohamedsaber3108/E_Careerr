@@ -757,7 +757,8 @@
    "beat": [
     "intelligence.detect_skill_trends",
     "intelligence.run_topic_modeling",
-    "intelligence.admin_agent_duty"
+    "intelligence.admin_agent_duty",
+    "intelligence.build_ai_cost_daily"
    ]
   },
   {

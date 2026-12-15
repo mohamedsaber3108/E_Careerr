@@ -107,6 +107,7 @@ CATEGORIES: tuple[Category, ...] = (
                    "session_id": "", "data": {}}),
     Category("activity_log", "core.ActivityLog", ANONYMISE, blank={"user": None, "metadata": {}}),
     Category("ai_usage", "intelligence.AIUsage", ANONYMISE, blank={"user": None}),
+    Category("ai_cost_daily", "intelligence.AICostDaily", ANONYMISE, blank={"user": None}),
     Category("prompt_usage", "intelligence.PromptUsage", ANONYMISE, blank={"user": None, "error_message": ""}),
     # --- employer side
     Category("employer_profile", "employers.EmployerProfile", ANONYMISE,

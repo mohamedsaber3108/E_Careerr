@@ -603,6 +603,46 @@ def usage_context(request, days: int) -> dict:
     }
 
 
+COSTS_TEMPLATE = "admin/intelligence/ai_costs.html"
+
+
+def costs_context(request, days: int) -> dict:
+    """Spec 13 R2: cost per user (top 20), feature, task, model and plan, from AICostDaily."""
+    from django.contrib.auth import get_user_model
+
+    from apps.intelligence.costs import breakdown
+
+    until = timezone.now().date()
+    data = breakdown(until - timedelta(days=days - 1), until)
+    users = {u.pk: u for u in get_user_model().objects.filter(
+        pk__in=[r["user_id"] for r in data["by_user"] if r["user_id"]])}
+
+    def rows(items, key, label=None):
+        return [{**r, "name": (label(r) if label else r[key])} for r in items]
+
+    blocks = [
+        {"title": _("Top 20 users by cost"), "label": _("User"),
+         "rows": rows(data["by_user"], "user_id",
+                      lambda r: _user_label(users[r["user_id"]]) if r["user_id"] in users
+                      else (_("Staff or system") if not r["user_id"] else str(r["user_id"])))},
+        {"title": _("Cost per plan"), "label": _("Plan"),
+         "rows": rows(data["by_plan"], "plan", lambda r: r["plan"] or _("No plan"))},
+        {"title": _("Cost per feature"), "label": _("Feature"), "rows": rows(data["by_feature"], "feature")},
+        {"title": _("Cost per task"), "label": _("Task"), "rows": rows(data["by_task"], "task")},
+        {"title": _("Cost per model"), "label": _("Model"), "rows": rows(data["by_model"], "model_id")},
+    ]
+    return {**admin.site.each_context(request), "title": _("AI cost centre"), "days": days, "data": data,
+            "blocks": blocks}
+
+
+def ai_costs_view(request):
+    try:
+        days = max(1, min(int(request.GET.get("days", 30)), 366))
+    except ValueError:
+        days = 30
+    return render(request, COSTS_TEMPLATE, costs_context(request, days))
+
+
 def ai_usage_view(request):
     try:
         days = max(1, min(int(request.GET.get("days", 30)), 366))
@@ -617,9 +657,12 @@ register_admin_view, register_page = gated(register_admin_view, register_page,
                                                              "intelligence.AIUsage"))
 register_admin_view("ai-config/", ai_config_view, name="ai_config", permission=PERMISSION)
 register_admin_view("ai-usage/", ai_usage_view, name="ai_usage", permission=PERMISSION)
+register_admin_view("ai-costs/", ai_costs_view, name="ai_costs", permission=PERMISSION)
 register_page("ai", title_en="AI Model & API Key", title_ar="موديل الذكاء الاصطناعي ومفتاح الـAPI",
               icon="key", url_name="admin:ai_config", permission=PERMISSION)
 register_page("ai", title_en="AI usage and budgets", title_ar="استهلاك الذكاء الاصطناعي والميزانيات",
               icon="monitoring", url_name="admin:ai_usage", permission=PERMISSION)
+register_page("ai", title_en="AI cost centre", title_ar="مركز تكلفة الذكاء الاصطناعي",
+              icon="payments", url_name="admin:ai_costs", permission=PERMISSION)
 
 from . import admin_ai2_pages  # noqa: E402,F401  (AI evaluation set and assistant history pages)

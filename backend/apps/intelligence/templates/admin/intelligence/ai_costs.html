@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/intelligence/_ai_style.html" %}{% endblock %}
+
+{% block content %}
+<div class="aic">
+  <section>
+    <form method="get" class="row">
+      <label>{% translate "Days" %}<input type="number" name="days" value="{{ days }}" min="1" max="366"></label>
+      <button type="submit" class="alt">{% translate "Show" %}</button>
+      <a href="{% url 'admin:ai_usage' %}">{% translate "Live usage and budgets" %}</a>
+    </form>
+    <p>
+      {{ data.since }} – {{ data.until }} ·
+      {% translate "Cost (USD)" %}: <strong>${{ data.totals.cost }}</strong> ·
+      {% translate "Calls" %}: {{ data.totals.calls }} ·
+      {% translate "Cached tokens read" %}: {{ data.totals.cache_read }}
+    </p>
+    <p class="muted">{% translate "Built every night from each AI call, and every hour for today. Days built in this range:" %} {{ data.built_days }}</p>
+  </section>
+
+  {% for block in blocks %}
+  <section>
+    <h2>{{ block.title }}</h2>
+    <table>
+      <tr><th>{{ block.label }}</th><th>{% translate "Calls" %}</th><th>{% translate "Tokens in" %}</th>
+          <th>{% translate "Tokens out" %}</th><th>{% translate "Cost (USD)" %}</th></tr>
+      {% for r in block.rows %}
+      <tr><td>{{ r.name|default:"-" }}</td><td>{{ r.calls|default:0 }}</td><td>{{ r.tokens_in|default:0 }}</td>
+          <td>{{ r.tokens_out|default:0 }}</td><td>{{ r.cost|default:0 }}</td></tr>
+      {% empty %}
+      <tr><td colspan="5" class="muted">{% translate "No AI cost in this period." %}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
