@@ -340,6 +340,9 @@ class AIUsage(models.Model):
     tokens_out = models.PositiveIntegerField(default=0)
     # True when the provider reported no usage and the counts come from gateway/tokens.py (AI-09)
     tokens_estimated = models.BooleanField(default=False)
+    # Spec 13 R5: prompt-cache tokens as the provider reported them. Empty = the provider said nothing.
+    cache_read_tokens = models.PositiveIntegerField(null=True, blank=True)
+    cache_write_tokens = models.PositiveIntegerField(null=True, blank=True)
     cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
     latency_ms = models.PositiveIntegerField(default=0)
     ok = models.BooleanField(default=True)

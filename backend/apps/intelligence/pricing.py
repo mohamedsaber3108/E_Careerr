@@ -53,3 +53,13 @@ def has_price(provider: str, model_id: str, cost_in_per_1k, cost_out_per_1k) -> 
 
 NO_PRICE_MESSAGE = ("This model has no price. Add it to the model price list, or enter the route's cost per 1000 "
                     "tokens, before you make the route active.")
+
+
+def cache_costs(provider: str, model_id: str, table=None) -> tuple[Decimal, Decimal]:
+    """Spec 13 R5: (cache read, cache write) per 1000 tokens from the price list; 0 where not listed."""
+    row = table.get((provider, model_id)) if table is not None else price_for(provider, model_id)
+    if row is None:
+        return Decimal(0), Decimal(0)
+    read = row.cache_read_per_1m / PER_1K if row.cache_read_per_1m is not None else Decimal(0)
+    write = row.cache_write_per_1m / PER_1K if row.cache_write_per_1m is not None else Decimal(0)
+    return read, write
