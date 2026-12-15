@@ -56,13 +56,8 @@ def test_weekly_career_digest_skips_users_without_marketing_opt_in(mock_send, mo
     CareerProfile.objects.create(user=opted)
     MarketingPreference.objects.create(user=opted, email_marketing_opt_in=True)
 
-    import sys
-    import types
-    fake_module = types.ModuleType("apps.vectors.matching_service")
-    fake_module.matching_service = mock.Mock(find_matching_jobs=mock.Mock(return_value=[]))
-    sys.modules.setdefault("apps.vectors", types.ModuleType("apps.vectors"))
-    sys.modules["apps.vectors.matching_service"] = fake_module
-
+    # No fake module any more: the digest uses the real matching interface (decision 0011). The old fake of
+    # apps.vectors.matching_service hid that the module did not exist.
     from apps.emails.tasks import send_weekly_career_digest
     send_weekly_career_digest()
 
