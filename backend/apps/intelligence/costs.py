@@ -94,7 +94,7 @@ def plan_margin(since: date, until: date) -> list[dict]:
     # one query for all prices; the cheapest monthly equivalent wins (yearly price / 12)
     prices: dict[str, object] = {}
     for p in PlanPrice.objects.filter(plan__slug__in=[r["plan"] for r in rows], is_active=True,
-                                      valid_to__isnull=True, interval__in=["month", "year"]):
+                                      valid_to__isnull=True, interval__in=["month", "year"]).select_related("plan"):
         key = Decimal(p.amount) / (12 if p.interval == "year" else 1)
         if p.plan.slug not in prices or key < prices[p.plan.slug][0]:
             prices[p.plan.slug] = (key, p)
