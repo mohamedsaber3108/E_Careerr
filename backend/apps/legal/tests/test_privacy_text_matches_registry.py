@@ -35,6 +35,8 @@ COVERED_BY = {
     "job_match_scores": ["job match scores"], "recommendation_feedback": ["saved items", "job match scores"],
     "rashid_profile": ["rasheed"], "rashid_conversations": ["rasheed"], "rashid_memory": ["rasheed"],
     "rashid_story_bank": ["rasheed"], "rashid_usage": ["rasheed"],
+    # spec 11: Rashid's display choices and the log of reactions shown (event name only) are usage data about Rashid
+    "rashid_reaction_prefs": ["rasheed"], "rashid_reaction_log": ["rasheed", "usage/event data"],
     "notifications": ["notifications"], "user_notifications": ["notifications"], "notification_preferences": ["notifications"],
     "email_log": ["log of the emails"], "event_log": ["usage/event data"], "activity_log": ["usage/event data"],
     "ai_usage": ["usage/event data"], "prompt_usage": ["usage/event data"],
