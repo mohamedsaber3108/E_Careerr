@@ -109,6 +109,7 @@ CATEGORIES: tuple[Category, ...] = (
     Category("ai_usage", "intelligence.AIUsage", ANONYMISE, blank={"user": None}),
     Category("ai_cost_daily", "intelligence.AICostDaily", ANONYMISE, blank={"user": None}),
     Category("ai_batch_jobs", "intelligence.AIBatchJob", DELETE),
+    Category("ai_semantic_cache", "intelligence.AISemanticCacheEntry", DELETE),
     Category("prompt_usage", "intelligence.PromptUsage", ANONYMISE, blank={"user": None, "error_message": ""}),
     # --- employer side
     Category("employer_profile", "employers.EmployerProfile", ANONYMISE,
