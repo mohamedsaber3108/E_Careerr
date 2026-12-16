@@ -28,6 +28,33 @@ REMEMBER = "remember_about_user"
     (ALERT, {"keyword": "بايثون", "work_mode": "remote"}, "فعّل تنبيه لوظائف بايثون عن بعد", True),
     # a value the tool does not know is never "stated"
     (ALERT, {"keyword": "python", "frequency": "xyz"}, "please set an alert for python xyz", False),
+    # Arabic words may carry the article or one prefix letter; a lone general word is not enough
+    (ALERT, {"keyword": "بايثون", "frequency": "weekly"}, "فعّل التنبيه الأسبوعي لوظائف بايثون", True),
+    (ALERT, {"keyword": "بايثون", "work_mode": "onsite"}, "فعّل تنبيه لوظائف بايثون حضوري", True),
+    (ALERT, {"keyword": "python", "frequency": "weekly"}, "set an alert for python once a week", True),
+    (ALERT, {"keyword": "python", "work_mode": "onsite"}, "set an alert for python, my office is near", False),
+    (PRACTICE, {"target_role": "محلل بيانات", "interview_type": "technical"},
+     "احجز مقابلة تدريبية للتقني لمحلل بيانات", True),
+    # a negated value is not stated
+    (ALERT, {"keyword": "python", "work_mode": "remote"}, "set an alert for python, not remote", False),
+    (ALERT, {"keyword": "بايثون", "work_mode": "remote"}, "فعّل تنبيه لوظائف بايثون مش ريموت", False),
+    (PRACTICE, {"target_role": "data analyst", "difficulty": "hard"},
+     "schedule a mock interview for data analyst, don't make it hard", False),
+    # the key argument's own text does not state a secondary value
+    (ALERT, {"keyword": "remote python", "work_mode": "remote"}, "set an alert for remote python", False),
+    (ALERT, {"keyword": "remote python", "work_mode": "remote"}, "set a remote alert for remote python", True),
+    # a common word inside ordinary text is not consent
+    (PRACTICE, {"target_role": "data analyst", "interview_type": "case_study"},
+     "schedule a mock interview for data analyst in case I need it", False),
+    (PRACTICE, {"target_role": "data analyst", "interview_type": "case_study"},
+     "schedule a case study mock interview for data analyst", True),
+    # memory kind: goal is the usual note; advice and progress must be asked for
+    (REMEMBER, {"kind": "goal", "text": "I prefer morning interviews"},
+     "remember that I prefer morning interviews", True),
+    (REMEMBER, {"kind": "advice", "text": "always apply early"}, "remember this advice: always apply early", True),
+    (REMEMBER, {"kind": "advice", "text": "always apply early"}, "remember this: always apply early", False),
+    (PRACTICE, {"target_role": "data analyst", "interview_type": "coding"},
+     "schedule a mock interview for data analyst, keep the case notes", False),
     (PRACTICE, {"target_role": "data analyst", "difficulty": "hard"},
      "schedule a mock interview for data analyst", False),
     (PRACTICE, {"target_role": "data analyst", "difficulty": "hard"},

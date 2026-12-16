@@ -116,34 +116,35 @@ def _negated(text: str, start: int, end: int) -> bool:
 _SECONDARY_ARGS = {
     "set_job_alert": {
         "work_mode": ("", {
-            "remote": ("remote", "work from home", "wfh", "عن بعد", "ريموت"),
+            "remote": ("remote", "work from home", "wfh", "from home", "عن بعد", "ريموت", "من البيت", "من المنزل"),
             "hybrid": ("hybrid", "هجين"),
-            "onsite": ("onsite", "on site", "in office", "في المقر", "مكتب"),
+            "onsite": ("onsite", "on site", "on-site", "in office", "in the office", "في المقر", "حضوري",
+                       "من المكتب"),
         }),
         "frequency": ("daily", {
             "daily": ("daily", "every day", "يومي", "يوميا"),
             "instant": ("instant", "instantly", "immediately", "asap", "فوري", "فورا"),
-            "weekly": ("weekly", "every week", "اسبوعي", "اسبوعيا"),
+            "weekly": ("weekly", "every week", "once a week", "اسبوعي", "اسبوعيا", "كل اسبوع"),
         }),
     },
     "schedule_interview_practice": {
         "interview_type": ("behavioral", {
             "behavioral": ("behavioral", "behavioural", "behavior", "سلوكية", "سلوكي"),
-            "technical": ("technical", "tech", "تقنية", "تقني", "فنية"),
-            "coding": ("coding", "code", "برمجة"),
+            "technical": ("technical", "تقنية", "تقني", "فنية"),
+            "coding": ("coding", "كودينج", "برمجة", "برمجي"),
             "system_design": ("system design", "تصميم الأنظمة"),
-            "case_study": ("case study", "case", "دراسة حالة"),
+            "case_study": ("case study", "دراسة حالة"),
         }),
         "difficulty": ("medium", {
-            "easy": ("easy", "beginner", "simple", "سهل", "سهلة"),
+            "easy": ("easy", "beginner", "مبتدئ", "سهل", "سهلة"),  # not "simple": too common a word
             "medium": ("medium", "intermediate", "متوسط", "متوسطة"),
-            "hard": ("hard", "difficult", "advanced", "صعب", "صعبة"),
+            "hard": ("hard", "difficult", "advanced", "صعب", "صعبة", "صعبة جدا"),
         }),
     },
     "remember_about_user": {
-        "kind": (None, {
-            "goal": ("goal", "goals", "aim", "want", "wish", "plan", "hope", "dream",
-                     "هدف", "اهداف", "اريد", "ابغى", "عايز"),
+        # goal is the usual note and the default; the other two kinds are labels the user must ask for
+        "kind": ("goal", {
+            "goal": ("goal", "goals", "هدف", "اهداف"),
             "advice": ("advice", "tip", "tips", "suggestion", "نصيحة", "نصائح", "نصايح"),
             "progress": ("progress", "milestone", "achieved", "finished", "completed", "تقدم", "انجاز", "خلصت"),
         }),
@@ -152,12 +153,25 @@ _SECONDARY_ARGS = {
 
 
 def _stated(words, text: str) -> bool:
-    return any(re.search(rf"(?<!\w){re.escape(normalise_ar(w).strip())}(?!\w)", text) for w in words)
+    """Whole-word match, not negated ("not remote", "مش ريموت"). An Arabic word may carry one prefix letter and
+    the article ("للتقني", "الأسبوعي")."""
+    for w in words:
+        w = normalise_ar(w).strip()
+        # "لل" is ل + the article ("للتقني"); otherwise one prefix letter and the article
+        prefix = "(?:لل|[وفبلك]?(?:ال)?)" if re.match(r"[\u0621-\u064a]", w) else ""
+        for m in re.finditer(rf"(?<!\w){prefix}{re.escape(w)}(?!\w)", text):
+            if not _negated(text, m.start(), m.end()):
+                return True
+    return False
 
 
-def secondary_args_stated(tool_name: str, args, user_message: str) -> bool:
-    """Every secondary argument is the tool default, or the user wrote its value in the same message."""
+def secondary_args_stated(tool_name: str, args, user_message: str, key_text: str = "") -> bool:
+    """Every secondary argument is the tool default, or the user wrote its value in the same message. The key
+    argument's own text does not count ("remote python" as a keyword does not state work mode remote)."""
     text = " ".join(normalise_ar(user_message).split())
+    key_text = " ".join(normalise_ar(key_text).split())
+    if key_text:
+        text = text.replace(key_text, " ")
     for name, (default, values) in _SECONDARY_ARGS.get(tool_name, {}).items():  # default None: no default value
         value = str((args or {}).get(name, "") or "").strip().lower()
         if not value or value == default:  # left out (the tool uses its default) or the default itself
@@ -177,7 +191,7 @@ def user_asks_for(tool_name: str, user_message: str, args=None) -> bool:
         prefix = "[وفبلك]?" if re.match(r"[\u0621-\u064a]", key) else ""  # one Arabic prefix letter: "لمحلل"
         if not key or not re.search(rf"(?<!\w){prefix}{re.escape(key)}(?!\w)", " ".join(text.split())):
             return False
-        if not secondary_args_stated(tool_name, args, user_message):
+        if not secondary_args_stated(tool_name, args, user_message, key):
             return False
     return any(not _negated(text, m.start(), m.end())
                for p in _ASK_PATTERNS.get(tool_name, ()) for m in re.finditer(p, text))
