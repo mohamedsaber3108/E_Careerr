@@ -22392,20 +22392,20 @@ msgstr "حدود الخطط غير مطبقة"
 msgid "Every plan feature is open to everyone until you approve the prices and turn plan limits on."
 msgstr "كل ميزات الخطط مفتوحة للجميع حتى تعتمد الأسعار وتشغّل حدود الخطط."
 
-msgid "People, today and last 30 days"
-msgstr "الناس، اليوم وآخر 30 يومًا"
+msgid "Users: today and last 30 days (UTC)"
+msgstr "المستخدمون: اليوم وآخر 30 يومًا (بتوقيت UTC)"
 
-msgid "%(a)s active today, %(s)s new today"
-msgstr "%(a)s نشط اليوم، %(s)s جديد اليوم"
+msgid "%(a)s signed in today, %(s)s new today"
+msgstr "%(a)s سجّلوا الدخول اليوم، %(s)s جدد اليوم"
 
-msgid "%(a)s active and %(s)s new in 30 days"
-msgstr "%(a)s نشط و%(s)s جديد خلال 30 يومًا"
+msgid "%(a)s signed in and %(s)s new in 30 days"
+msgstr "%(a)s سجّلوا الدخول و%(s)s جدد خلال 30 يومًا"
 
 msgid "Apply clicks, last 30 days"
-msgstr "ضغطات التقديم، آخر 30 يومًا"
+msgstr "نقرات التقديم، آخر 30 يومًا"
 
-msgid "%(d)s direct, %(q)s quick"
-msgstr "%(d)s مباشر، %(q)s سريع"
+msgid "%(d)s direct applies, %(q)s quick applies"
+msgstr "%(d)s تقديم مباشر، %(q)s تقديم سريع"
 
 msgid "%(t)s today, %(f)s confirmed as finished"
 msgstr "%(t)s اليوم، %(f)s مؤكد اكتماله"

@@ -65,7 +65,7 @@ def test_blocked_list_and_tiles_are_translated_to_arabic():
     c.force_login(boss)
     html = c.get(reverse("admin:index"), HTTP_ACCEPT_LANGUAGE="ar").content.decode()
     assert "بانتظارك" in html and "بوابة الذكاء الاصطناعي مطفأة" in html
-    assert "ضغطات التقديم" in html or "ضغطات التقديم، آخر 30 يومًا" in html
+    assert "نقرات التقديم، آخر 30 يومًا" in html and "المستخدمون: اليوم وآخر 30 يومًا (بتوقيت UTC)" in html
 
 
 @pytest.mark.django_db
@@ -121,7 +121,8 @@ def test_today_and_30_day_tiles_count_real_rows():
     assert (applies["direct_30d"], applies["quick_30d"], applies["finished_30d"], applies["today"]) == (2, 0, 1, 2)
 
     html = _home(boss).content.decode()
-    assert "2 direct, 0 quick" in html and "People, today and last 30 days" in html
+    assert "2 direct applies, 0 quick applies" in html and "Users: today and last 30 days (UTC)" in html
+    assert "signed in today" in html  # last_login moves on login, not on token refresh: the tile says so
 
 
 @pytest.mark.django_db
