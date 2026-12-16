@@ -77,6 +77,7 @@ HELD_OUT = [
     ("بنت عبد الله محمد الفقي تقدمت للوظيفة", ["الفقي"], 1, ["للوظيفة"]),
     ("الأستاذ فتحي الدسوقي مدير التدريب", ["فتحي"], 1, ["مدير التدريب"]),
     ("Contact Dr. Hana Ibrahim for details", ["Hana"], 1, ["details"]),
+    # the next two lines were added WITH the issue-188 fix, so they are tuned, not held out
     ("Please call Dr. Hana tomorrow", ["Hana"], 1, ["tomorrow"]),
     ("بنت محمد أحمد علي حسن تقدمت للوظيفة", ["حسن"], 1, ["للوظيفة"]),
     ("My name is Ziad Farouk Nabil", ["Ziad", "Farouk", "Nabil"], 1, []),
@@ -173,10 +174,32 @@ def test_bint_takes_four_tokens_and_ibn_takes_three():
     assert "إبراهيم" in out and "حسن" not in out  # a fifth token is left
 
 
+def test_bint_before_a_common_noun_is_left_alone():
+    for plain in ("بنت الجيران", "هذه بنت الحارة"):
+        assert pii.redact_pii(plain, names_addresses=True) == plain
+
+
 def test_english_honorific_masks_a_single_first_name():
     assert pii.redact_pii("Please call Dr. Hana tomorrow", names_addresses=True) == "Please call Dr. [NAME] tomorrow"
     assert pii.redact_pii("Ask Eng. Omar Khaled about it", names_addresses=True) == "Ask Eng. [NAME] about it"
     assert pii.redact_pii("Mrs Salma", names_addresses=True) == "Mrs [NAME]"
+
+
+def test_english_honorific_masks_the_whole_name_shape():
+    cases = {
+        "Dr. Al-Rashid Hassan will call": "Dr. [NAME] will call",
+        "Dr. McDonald will call": "Dr. [NAME] will call",
+        "Dr. O'Brien will call": "Dr. [NAME] will call",
+        "Dr. José will call": "Dr. [NAME] will call",
+        "Dr. Hana Thanks for the call": "Dr. [NAME] Thanks for the call",
+        "Arabic and Eng. Literature degree": "Arabic and Eng. Literature degree",
+        "Ms Office skills required": "Ms Office skills required",
+        "Dr.Hana called": "Dr. [NAME] called",
+        "Dr. Hana Ibrahim Hospital Cairo": "Dr. [NAME] Hospital Cairo",
+        "Dr. Hana Senior Lecturer": "Dr. [NAME] Senior Lecturer",
+    }
+    for text, want in cases.items():
+        assert pii.redact_pii(text, names_addresses=True) == want, text
 
 
 def test_english_honorific_does_not_mask_job_words():

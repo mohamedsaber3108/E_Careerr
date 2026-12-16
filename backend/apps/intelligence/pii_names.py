@@ -18,7 +18,9 @@ Known limits (shortcut: word lists and cues, no model; upgrade to Presidio or a 
   - A bare name with no cue and not in known_names is not masked.
   - Kinship words take up to 3 name tokens (بنت takes 4), a longer name leaks its tail. A family name that starts
     with "ال" after a first name is not taken as a name token.
-  - English honorifics (Dr, Mr, Mrs, Ms, Eng, Prof...) mask 1 to 3 capitalised tokens after them.
+  - English honorifics (Dr, Mr, Mrs, Ms, Eng, Prof...) mask 1 to 3 capitalised tokens after them. The honorific
+    and the name must be capitalised the usual way ("DR. HANA" and "dr hana" are not masked), the name must be on
+    the same line, and a capitalised job, place or CV word ends the run (see _EN_NOT_NAME, _HEADER_EN).
   - منطقة / حي / ميدان / مجمع need a number or a following word that is not a common noun, so an unusual common
     noun after them (a "منطقة" + a work phrase) can still be masked, and an address given with a common noun can leak.
   - Precision and recall in tests/test_ai11_arabic_pii.py are SELF-MEASURED on lines the author wrote, not on real CVs.
@@ -140,7 +142,14 @@ _KIN = re.compile(_k(r"(?<!\w)(?:ابن|[أا]بو)(?!\w)"))  # up to 3 name tok
 _BINT = re.compile(_k(r"(?<!\w)بنت(?!\w)"))
 # English honorific + a first name: "Dr. Hana", "Eng. Omar Khaled". Case-sensitive: the name is capitalised.
 _EN_HONOR = re.compile(r"(?<![\w])(?:Dr|Mr|Mrs|Ms|Miss|Eng|Engr|Prof|Professor|Sir|Madam)\b\.?")
-_EN_NAME_TOK = re.compile(r"[ \t]+([A-Z][a-z'’-]+)")
+# A name token: capital letter, then letters of any script, joined by ' ’ or - (Al-Rashid, McDonald, O'Brien, José).
+_EN_NAME_TOK = re.compile(r"[ \t]*([A-Z][^\W\d_]*(?:['’-][^\W\d_]+)*)")  # "Dr.Hana" too; a newline ends the run
+# Capitalised words that follow a name in ordinary text, and the words that follow "Eng" meaning English.
+_EN_NOT_NAME = frozenset("""
+thanks thank please regards hello hi email phone tel mobile contact call today tomorrow yesterday monday tuesday
+wednesday thursday friday saturday sunday literature language level course class degree office development
+hospital clinic laboratory laboratories university college school company
+""".split())
 # أم is also the word "or": it is kinship only when a likely name follows (one token, no "ال", no common word).
 _UMM = re.compile(_k(r"(?<!\w)[أا]م(?!\w)"))
 _MYNAME = re.compile(_k(r"(?<!\w)اسمي(?:\s+هو)?(?!\w)"))
@@ -182,7 +191,8 @@ def _sub_en_honorific(text: str) -> str:
         pos, end, n = m.end(), None, 0
         while n < 3:
             t = _EN_NAME_TOK.match(text, pos)
-            if not t or t.group(1).lower() in _STOP_EN or t.group(1).lower() in _HEADER_EN:
+            word = t.group(1).lower() if t else ""
+            if not t or word in _STOP_EN or word in _HEADER_EN or word in _EN_NOT_NAME:
                 break
             end, pos, n = t.end(), t.end(), n + 1
         if end is None:
