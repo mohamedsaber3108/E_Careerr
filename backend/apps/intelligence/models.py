@@ -491,6 +491,8 @@ def _ai_budget_limits_cache_changed(sender, **kwargs):
 
     limits.forget()
     transaction.on_commit(limits.forget)
+
+
 class AIBatchJob(UUIDModel):
     """Spec 13 R6: one non-urgent AI request at the provider's batch API.
 

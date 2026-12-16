@@ -1,17 +1,19 @@
 """Spec 13 R6: batch submit/poll, AIUsage source batch, callbacks, and the job summary callback."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import httpx
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.utils import timezone
 
 from apps.intelligence import gateway
 from apps.intelligence.gateway import batch
 from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
-from apps.intelligence.models import (AIBatchJob, AIBudget, AIGatewayConfig, AIModelRoute,
-                                     AIProviderCredential, AIUsage)
+from apps.intelligence.models import (
+    AIBatchJob, AIBudget, AIGatewayConfig, AIModelRoute, AIProviderCredential, AIUsage,
+)
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
@@ -132,6 +134,7 @@ def test_batch_callback_saves_the_job_summary():
     row = JobAISummary.objects.get(job=job, language="en")
     assert row.summary == "- Build reports"
 
+
 def test_callback_retry_does_not_record_usage_twice(_fresh):
     _route()
     AIGatewayConfig.objects.create(enabled=True)
@@ -148,6 +151,7 @@ def test_callback_retry_does_not_record_usage_twice(_fresh):
     assert AIUsage.objects.filter(feature="job_summary").count() == 1
     assert seen == [("batch text", {})]
 
+
 def test_batch_respects_the_global_budget():
     _route()
     AIGatewayConfig.objects.create(enabled=True)
@@ -157,6 +161,7 @@ def test_batch_respects_the_global_budget():
 
     with pytest.raises(gateway.AIBudgetExceeded):
         batch.submit(LLMRequest(prompt="x", task="fast"), task="fast", feature="job_summary")
+
 
 def test_anthropic_batch_adapter_reads_jsonl_and_discount(monkeypatch):
     from apps.intelligence.gateway.providers import AnthropicProvider, ResolvedRoute
@@ -168,22 +173,31 @@ def test_anthropic_batch_adapter_reads_jsonl_and_discount(monkeypatch):
         request = httpx.Request(method, url)
         if method == "POST":
             return httpx.Response(200, json={"id": "batch_1"}, request=request)
-        if url.endswith("/batches/batch_1"):
+        if url.endswith("/batches/batch%201"):
             assert json is None
             return httpx.Response(200, json={"processing_status": "ended"}, request=request)
-        text = ("{\"custom_id\": \"c1\", \"result\": {\"type\": \"succeeded\", "
+        text = ("[1, 2]\n"
+                "{\"custom_id\": \"c1\", \"result\": {\"type\": \"succeeded\", "
                 "\"message\": {\"content\": [{\"text\": \"hello\"}], "
                 "\"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}}}")
         return httpx.Response(200, text=text, request=request)
 
     monkeypatch.setattr(httpx, "request", fake_request)
-    route = ResolvedRoute(provider="anthropic", model_id="claude-x", source="db")
+    from apps.intelligence.models import AIModelPrice
+
+    AIModelPrice.objects.create(provider="anthropic", model_id="claude-x", input_per_1m=1000,
+                                output_per_1m=2000, batch_discount=Decimal("0.5"),
+                                effective_from=date.today())
+    route = ResolvedRoute(provider="anthropic", model_id="claude-x", source="db",
+                          cost_in_per_1k=Decimal("1"), cost_out_per_1k=Decimal("2"))
     provider = AnthropicProvider()
     assert provider.create_batch(route, [("c1", LLMRequest(prompt="x", task="fast"))]) == "batch_1"
-    assert provider.batch_status(route, "batch_1") == "ended"
+    assert provider.batch_status(route, "batch 1") == "ended"
     results = provider.batch_results(route, "batch_1")
     response, error = results["c1"]
     assert error == "" and response.content == "hello" and response.tokens_in == 10
+    assert response.cost_usd == pytest.approx(0.01)  # 0.02 full price, half on the batch API
+    assert any(url.endswith("/batches/batch%201") for _m, url, _j in calls)
     assert any(url.endswith("/batches/batch_1/results") for _m, url, _j in calls)
 
 
@@ -270,3 +284,35 @@ def test_retry_cap_makes_a_terminal_error(monkeypatch):
     assert batch.poll() == {"done": 0, "errors": 1}
     job.refresh_from_db()
     assert job.status == "error" and job.attempts == 2
+
+
+def test_recent_empty_batch_id_is_not_failed_but_old_one_is():
+    from apps.intelligence.models import AIBatchJob
+
+    _route()
+    job = AIBatchJob.objects.create(provider="openai_compat", route=AIModelRoute.objects.first(),
+                                    batch_id="", task="fast", feature="job_summary", callback="",
+                                    context={}, status="submitted")
+    assert batch.poll() == {"done": 0, "errors": 0}
+    job.refresh_from_db()
+    assert job.status == "submitted"
+
+    AIBatchJob.objects.filter(pk=job.pk).update(created_at=timezone.now() - timedelta(minutes=10))
+    assert batch.poll() == {"done": 0, "errors": 1}
+    job.refresh_from_db()
+    assert job.status == "error"
+
+
+def test_queue_summary_falls_back_to_live_when_batch_unavailable(monkeypatch):
+    from apps.jobs import job_summary
+
+    _route()
+    AIGatewayConfig.objects.create(enabled=True)
+    gateway.invalidate()
+    job = _job_for_batch()
+    calls = []
+    monkeypatch.setattr(job_summary, "queue_summary_batch", lambda job, language: False)
+    monkeypatch.setattr("apps.jobs.tasks.generate_job_summary.delay",
+                        lambda job_id, language: calls.append((job_id, language)))
+    assert job_summary.queue_summary(job, "en") is True
+    assert calls == [(str(job.pk), "en")]

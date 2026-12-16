@@ -82,9 +82,11 @@ def apply_batch_summary(response, context: dict) -> None:
     """Batch callback: the provider's text is used once here and is never stored on the batch row."""
     job = Job.objects.filter(pk=(context or {}).get("job_id")).first()
     if job is None:
-        return
-    _store_summary(job, normalise_language((context or {}).get("language")),
-                   response.content, getattr(response, "model", ""))
+        raise ValueError("job not found for batch summary")
+    row = _store_summary(job, normalise_language((context or {}).get("language")),
+                         response.content, getattr(response, "model", ""))
+    if row is None:
+        raise ValueError("empty batch summary")
 
 
 def fallback_batch_summary(context: dict) -> None:

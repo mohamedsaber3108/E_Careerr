@@ -8,7 +8,7 @@ def seed(apps, schema_editor):
         key="ai_batch_jobs",
         defaults={
             "label": "Batch AI jobs",
-            "description": "Non-urgent AI work uses the provider's cheaper batch API when it supports one",
+            "description": "Non-urgent AI work uses the provider's cheaper batch API when it supports one; results can take up to 24 hours",
             "category": "ai",
             "is_enabled": False,
         },

@@ -7,6 +7,7 @@ used only to build the request. Errors are scrubbed (gateway/sanitize.py) before
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 from decimal import Decimal
@@ -18,6 +19,8 @@ from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
 
 from .errors import AIProviderError
 from .sanitize import scrub
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -175,7 +178,8 @@ class AnthropicProvider:
 
             price = price_for(route.provider, route.model_id)
             discount = (price.batch_discount or Decimal(0)) if price is not None else Decimal(0)
-        except Exception:
+        except (ImportError, AttributeError):
+            logger.warning("batch_discount_unavailable provider=%s", route.provider)
             discount = Decimal(0)
         out: dict[str, tuple[LLMResponse | None, str]] = {}
         for line in text.splitlines():
@@ -198,7 +202,7 @@ class AnthropicProvider:
                 cost = float(Decimal(str(cost)) * (Decimal(1) - discount))
                 out[cid] = (LLMResponse(content=body_text, model=route.model_id, tokens_in=tin, tokens_out=tout,
                                         cost_usd=cost, metadata=_cache_meta(cread, cwrite)), "")
-            except (TypeError, ValueError):
+            except (AttributeError, TypeError, ValueError):
                 continue  # one bad line must not lose the other results
         return out
 

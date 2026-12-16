@@ -10,12 +10,14 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+import uuid
 from datetime import timedelta
 
 from django.core.cache import cache
 from django.utils import timezone
 
 from . import redaction, usage
+from .errors import AIProviderError
 from .providers import PROVIDERS
 from .resolve import enabled, resolve
 
@@ -45,7 +47,8 @@ def _route_for(job):
         return None
     from apps.intelligence.models import AIModelRoute
 
-    row = AIModelRoute.objects.select_related("credential", "fallback_route__credential").filter(pk=job.route_id).first()
+    row = (AIModelRoute.objects.select_related("credential", "fallback_route__credential")
+           .filter(pk=job.route_id).first())
     return _to_resolved(row) if row else None
 
 
@@ -94,11 +97,11 @@ def submit(request, *, task: str, feature: str, user_id: int | None = None, call
         job.save(update_fields=["status", "error", "updated_at"])
         logger.warning("ai_batch_submit_failed job=%s error=%s", job.pk, type(exc).__name__)
         return None
-    if not batch_id:
-        job.status, job.error = "error", "provider returned no batch id"
+    if not batch_id or len(str(batch_id)) > 120:
+        job.status, job.error = "error", "provider returned an invalid batch id"
         job.save(update_fields=["status", "error", "updated_at"])
         return None
-    job.batch_id = batch_id
+    job.batch_id = str(batch_id)
     job.save(update_fields=["batch_id", "updated_at"])
     return job
 
@@ -125,11 +128,15 @@ def _fallback(job) -> None:
 
 
 def _fail(job, error: str) -> None:
-    """Terminal failure: no more polling, and the feature gets its live fallback once."""
+    """Terminal failure: no more polling, and the feature gets its live fallback once.
+
+    When the provider already billed the batch, a live fallback would bill twice, so it is skipped.
+    """
     job.status, job.error = "error", error[:300]
     job.completed_at = timezone.now()
     job.save(update_fields=["status", "error", "attempts", "usage_recorded", "completed_at", "updated_at"])
-    _fallback(job)
+    if not job.usage_recorded:
+        _fallback(job)
 
 
 def _retry(job, error: str) -> None:
@@ -146,9 +153,12 @@ def _poll_jobs() -> dict:
 
     done = errors = 0
     now = timezone.now()
-    jobs = AIBatchJob.objects.filter(status__in=("submitted", "callback_error")).order_by("created_at")[:200]
+    jobs = AIBatchJob.objects.filter(status__in=("submitted", "callback_error")).order_by("updated_at")[:20]
     for job in jobs:
         if not job.batch_id:
+            # submit writes the provider id just after creating the row; give it a few minutes
+            if job.created_at > now - timedelta(minutes=5):
+                continue
             _fail(job, "provider returned no batch id")
             errors += 1
             continue
@@ -173,7 +183,9 @@ def _poll_jobs() -> dict:
             results = provider.batch_results(route, job.batch_id)
             found = results.get(str(job.pk))
             if found is None:
-                raise ValueError("no result for this request")
+                _fail(job, "provider returned no result")
+                errors += 1
+                continue
             response, error = found
             if error:
                 _fail(job, f"provider result {error}")
@@ -183,7 +195,15 @@ def _poll_jobs() -> dict:
                 if not _finish(job, response, route):
                     raise RuntimeError("usage record failed")
                 job.usage_recorded = True
+                job.save(update_fields=["usage_recorded", "updated_at"])
             _callback(job, response)
+        except AIProviderError as exc:
+            # transport/provider trouble must not burn the retry cap; the 24h age limit ends it
+            if not exc.retryable:
+                _retry(job, type(exc).__name__)
+            logger.warning("ai_batch_provider_failed job=%s error=%s", job.pk, type(exc).__name__)
+            errors += 1
+            continue
         except Exception as exc:
             _retry(job, type(exc).__name__)
             logger.warning("ai_batch_poll_failed job=%s error=%s", job.pk, type(exc).__name__)
@@ -198,9 +218,11 @@ def _poll_jobs() -> dict:
 
 def poll() -> dict:
     """Read finished batches once and run their callbacks. One poller at a time per shared cache."""
-    if not cache.add(POLL_LOCK, 1, 600):
+    token = uuid.uuid4().hex
+    if not cache.add(POLL_LOCK, token, 1800):
         return {"done": 0, "errors": 0, "skipped": 1}
     try:
         return _poll_jobs()
     finally:
-        cache.delete(POLL_LOCK)
+        if cache.get(POLL_LOCK) == token:
+            cache.delete(POLL_LOCK)
