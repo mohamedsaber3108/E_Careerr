@@ -22334,3 +22334,87 @@ msgstr "مهام الذكاء الاصطناعي الدفعية"
 
 msgid "possible"
 msgstr "ممكن"
+
+msgid "Waiting for you"
+msgstr "بانتظارك"
+
+msgid "Open the screen"
+msgstr "افتح الشاشة"
+
+msgid "The AI gateway is off"
+msgstr "بوابة الذكاء الاصطناعي مطفأة"
+
+msgid "Rashid and every AI feature answer from the knowledge base only. Add and test a key, then turn it on."
+msgstr "راشد وكل ميزة ذكاء اصطناعي تجيب من قاعدة المعرفة فقط. أضف مفتاحًا وجرّبه ثم شغّل البوابة."
+
+msgid "The dollar rate is not set"
+msgstr "سعر الدولار غير محدد"
+
+msgid "The AI margin for plans priced in EGP shows as unknown until you give the EGP-per-USD rate."
+msgstr "هامش الذكاء الاصطناعي للخطط المسعرة بالجنيه يظهر غير معروف حتى تحدد سعر الدولار بالجنيه."
+
+msgid "Server setting AI_COST_EGP_PER_USD in the .env file"
+msgstr "إعداد الخادم AI_COST_EGP_PER_USD في ملف .env"
+
+msgid "Nobody is on call"
+msgstr "لا يوجد أحد مناوب"
+
+msgid "High and critical alerts are e-mailed to the on-call contacts. With none, nobody gets the e-mail."
+msgstr "التنبيهات العالية والحرجة تُرسل بالبريد إلى جهات المناوبة. بدون جهات لا يصل أي بريد."
+
+msgid "E-mail bounce topic is not set"
+msgstr "موضوع ارتداد البريد غير محدد"
+
+msgid "Bounces and complaints are refused until the SES topic is set. Set it before any e-mail campaign."
+msgstr "الارتدادات والشكاوى تُرفض حتى يتم تحديد موضوع SES. حدده قبل أي حملة بريد."
+
+msgid "Server setting SES_SNS_TOPIC_ARN in the .env file"
+msgstr "إعداد الخادم SES_SNS_TOPIC_ARN في ملف .env"
+
+msgid "Error tracking is off"
+msgstr "تتبع الأخطاء متوقف"
+
+msgid "Crashes are not collected anywhere. Choose a host, then set the address."
+msgstr "لا تُجمع أعطال النظام في أي مكان. اختر خادمًا ثم حدد العنوان."
+
+msgid "Server setting SENTRY_DSN in the .env file"
+msgstr "إعداد الخادم SENTRY_DSN في ملف .env"
+
+msgid "Payments are off"
+msgstr "الدفع متوقف"
+
+msgid "Nobody can pay yet. Payments need the payment provider's details, approved prices and a sandbox test."
+msgstr "لا يستطيع أحد الدفع بعد. يحتاج الدفع إلى بيانات مزود الدفع وأسعار معتمدة وتجربة في بيئة الاختبار."
+
+msgid "Plan limits are not enforced"
+msgstr "حدود الخطط غير مطبقة"
+
+msgid "Every plan feature is open to everyone until you approve the prices and turn plan limits on."
+msgstr "كل ميزات الخطط مفتوحة للجميع حتى تعتمد الأسعار وتشغّل حدود الخطط."
+
+msgid "People, today and last 30 days"
+msgstr "الناس، اليوم وآخر 30 يومًا"
+
+msgid "%(a)s active today, %(s)s new today"
+msgstr "%(a)s نشط اليوم، %(s)s جديد اليوم"
+
+msgid "%(a)s active and %(s)s new in 30 days"
+msgstr "%(a)s نشط و%(s)s جديد خلال 30 يومًا"
+
+msgid "Apply clicks, last 30 days"
+msgstr "ضغطات التقديم، آخر 30 يومًا"
+
+msgid "%(d)s direct, %(q)s quick"
+msgstr "%(d)s مباشر، %(q)s سريع"
+
+msgid "%(t)s today, %(f)s confirmed as finished"
+msgstr "%(t)s اليوم، %(f)s مؤكد اكتماله"
+
+msgid "AI cost and margin, last 30 days"
+msgstr "تكلفة الذكاء الاصطناعي والهامش، آخر 30 يومًا"
+
+msgid "Estimated margin %(m)s"
+msgstr "الهامش المقدّر %(m)s"
+
+msgid "Margin unknown: set plan prices and the dollar rate"
+msgstr "الهامش غير معروف: حدد أسعار الخطط وسعر الدولار"
