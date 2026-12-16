@@ -278,6 +278,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("intelligence.build_ai_cost_daily", "admin_ai_control"),  # spec 13 R2 cost centre
         ("intelligence.poll_ai_batches", "admin_ai_control"),       # spec 13 R6 batch AI
         ("intelligence.purge_semantic_cache", "admin_ai_control"),  # spec 13 R5 semantic cache
+        ("intelligence.check_ai_cost_alerts", "admin_ai_control"),  # spec 13 R7 anomaly and margin alerts
         ("apps.events.tasks.aggregate_daily_analytics", "admin_operations"),
         ("apps.monitoring.tasks.run_synthetic_checks", "admin_operations"),
         ("apps.analytics.tasks.resume_winback_sends", "admin_operations"),

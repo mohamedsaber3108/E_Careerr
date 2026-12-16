@@ -275,6 +275,41 @@ def _toggle_gateway(request, reason):
     return True
 
 
+def _decimal_in(raw, low, high):
+    """A Decimal within [low, high], or None."""
+    try:
+        value = Decimal(str(raw or "").strip())
+    except (InvalidOperation, ValueError):
+        return None
+    return value if value.is_finite() and low <= value <= high else None
+
+
+def _save_alert_thresholds(request, reason):
+    """Spec 13 R7: the numbers behind the anomaly and margin alerts. Same guards as every write here."""
+    p = request.POST
+    multiplier = _decimal_in(p.get("anomaly_multiplier"), Decimal("1.5"), Decimal("100"))
+    min_usd = _decimal_in(p.get("anomaly_min_usd"), Decimal("0"), Decimal("100000"))
+    margin = _decimal_in(p.get("margin_alert_pct"), Decimal("0"), Decimal("100"))
+    if multiplier is None:
+        return _fail(request, _("The spend multiplier must be a number from 1.5 to 100."))
+    if min_usd is None:
+        return _fail(request, _("The smallest spend to alert on must be a number from 0 to 100000."))
+    if margin is None:
+        return _fail(request, _("The margin alert must be a number from 0 to 100 (0 turns it off)."))
+    with transaction.atomic():
+        cfg = AIGatewayConfig.get()
+        before = {"anomaly_multiplier": str(cfg.anomaly_multiplier), "anomaly_min_usd": str(cfg.anomaly_min_usd),
+                  "margin_alert_pct": str(cfg.margin_alert_pct)}
+        cfg.anomaly_multiplier, cfg.anomaly_min_usd, cfg.margin_alert_pct = multiplier, min_usd, margin
+        cfg.updated_by = request.user
+        cfg.save()
+        _audit(request, "ai.alert_thresholds", "ai-gateway", reason, before,
+               {"anomaly_multiplier": str(multiplier), "anomaly_min_usd": str(min_usd),
+                "margin_alert_pct": str(margin)})
+    messages.success(request, _("Alert thresholds saved."))
+    return True
+
+
 def _toggle_no_pii(request, reason):
     """SEC-24: the 'no PII to the model' mode. Same guards as every write here: ai.config, step-up, reason, audit."""
     enabled = request.POST.get("no_pii_mode") == "1"
@@ -609,7 +644,7 @@ WRITE_ACTIONS = {
     "save_redaction": _save_redaction, "toggle_lever": _toggle_lever, "save_max_tokens": _save_max_tokens,
     "toggle_gateway": _toggle_gateway, "toggle_no_pii": _toggle_no_pii, "delete_credential": _delete_credential, "save_route": _save_route,
     "delete_route": _delete_route, "save_budget": _save_budget, "delete_budget": _delete_budget,
-    "save_price": _save_price,
+    "save_price": _save_price, "save_alert_thresholds": _save_alert_thresholds,
 }
 
 
@@ -622,6 +657,7 @@ def _config_context(request, ctx):
         "price_edit": _price_to_edit(request),
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
         "redaction": redaction_rows(), "levers": lever_rows(), "gateway_on": AIGatewayConfig.get().enabled,
+        "alert_cfg": AIGatewayConfig.get(),
         "no_pii_on": AIGatewayConfig.get().no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
         "feature_keys": sorted({k for feats in PRODUCT_AREAS.values() for k in feats}),
     }

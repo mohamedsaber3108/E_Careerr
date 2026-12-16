@@ -76,6 +76,11 @@ app.conf.beat_schedule = {
         'task': 'intelligence.build_ai_cost_daily', 'kwargs': {'days_back': 1},
         'schedule': crontab(minute=40),  # today's partial numbers, hourly
     },
+    # Spec 13 R7: spend anomaly and plan-margin alerts, ten minutes after the hourly cost rebuild
+    'check-ai-cost-alerts': {
+        'task': 'intelligence.check_ai_cost_alerts',
+        'schedule': crontab(minute=50),
+    },
     # Admin AI agent duties (reports only; gated by the admin_agent switch)
     'admin-agent-daily-scraping-health': {
         'task': 'intelligence.admin_agent_duty', 'args': ('scraping_health',),

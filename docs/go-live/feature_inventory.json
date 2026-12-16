@@ -760,7 +760,8 @@
     "intelligence.admin_agent_duty",
     "intelligence.build_ai_cost_daily",
     "intelligence.poll_ai_batches",
-    "intelligence.purge_semantic_cache"
+    "intelligence.purge_semantic_cache",
+    "intelligence.check_ai_cost_alerts"
    ]
   },
   {
