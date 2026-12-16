@@ -20,6 +20,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_noop
 
 from apps.accounts import mfa
 from apps.core.admin_gates import gated, table_probe
@@ -186,7 +187,82 @@ def status_cards():
     return cards
 
 
+LEVER_LABELS = {
+    "ai_prompt_cache": (gettext_noop("Prompt caching"), "prompt_cache"),
+    "ai_semantic_cache": (gettext_noop("Semantic answer cache"), "semantic_cache"),
+    "ai_auto_route": (gettext_noop("Auto route text tasks to the cheapest model"), "auto_route"),
+    "ai_batch_jobs": (gettext_noop("Batch AI jobs"), "batch"),
+}
+
+
+def lever_rows():
+    """Spec 13 R5: each switch with its measured/estimated saving over the last 30 days."""
+    from apps.core.flags import is_enabled
+    from apps.intelligence import levers
+
+    totals = levers.savings()
+    rows = [{"key": key, "label": _(label), "enabled": is_enabled(key, default=False),
+             "saving": totals[saving_key],
+             "potential": totals.get(f"{saving_key}_potential", Decimal(0)), "toggle": True}
+            for key, (label, saving_key) in LEVER_LABELS.items()]
+    rows.append({"key": "", "label": _("Per-task max tokens"), "enabled": True,
+                 "saving": totals["max_tokens"], "potential": Decimal(0), "toggle": False})
+    return rows
+
+
 # ── write handlers: each returns True when something was saved ────────────────
+def _toggle_lever(request, reason):
+    from apps.core.models import FeatureFlag
+
+    key = request.POST.get("lever")
+    if key not in LEVER_LABELS:
+        return _fail(request, _("Choose a cost lever."))
+    enabled = request.POST.get("enabled") == "1"
+    label = LEVER_LABELS[key][0]
+    with transaction.atomic():
+        # get_or_create absorbs the race where two admins create the missing row at once
+        FeatureFlag.objects.get_or_create(key=key, defaults={"label": label, "description": label,
+                                                            "category": "ai", "is_enabled": False})
+        flag = FeatureFlag.objects.select_for_update().get(key=key)
+        before = bool(flag.is_enabled)
+        flag.is_enabled = enabled
+        flag.save(update_fields=["is_enabled"])
+        _audit(request, "ai.lever.set", f"ai-lever:{key}", reason,
+               {"enabled": before}, {"enabled": flag.is_enabled})
+    import importlib
+
+    importlib.import_module("apps.intelligence.gateway.resolve").invalidate()
+    messages.success(request, _("Cost lever updated."))
+    return True
+
+
+def _save_max_tokens(request, reason):
+    route = AIModelRoute.objects.filter(pk=request.POST.get("route_id") or 0, is_active=True).first()
+    if route is None:
+        return _fail(request, _("Choose an active route."))
+    raw = str(request.POST.get("max_tokens") or "").strip()
+    if raw:
+        try:
+            value = int(raw)
+        except ValueError:
+            return _fail(request, _("Max tokens must be a whole number."))
+        if not 1 <= value <= 32000:
+            return _fail(request, _("Max tokens must be between 1 and 32000."))
+    else:
+        value = None
+    with transaction.atomic():
+        before = route.max_tokens
+        route.max_tokens = value
+        route.save(update_fields=["max_tokens", "updated_at"])
+        _audit(request, "ai.route.max_tokens", f"ai-route:{route.pk}", reason,
+               {"max_tokens": before}, {"max_tokens": value})
+    import importlib
+
+    importlib.import_module("apps.intelligence.gateway.resolve").invalidate()
+    messages.success(request, _("Route max tokens saved."))
+    return True
+
+
 def _toggle_gateway(request, reason):
     enabled = request.POST.get("enabled") == "1"
     with transaction.atomic():
@@ -530,7 +606,7 @@ def _save_redaction(request, reason):
 
 
 WRITE_ACTIONS = {
-    "save_redaction": _save_redaction,
+    "save_redaction": _save_redaction, "toggle_lever": _toggle_lever, "save_max_tokens": _save_max_tokens,
     "toggle_gateway": _toggle_gateway, "toggle_no_pii": _toggle_no_pii, "delete_credential": _delete_credential, "save_route": _save_route,
     "delete_route": _delete_route, "save_budget": _save_budget, "delete_budget": _delete_budget,
     "save_price": _save_price,
@@ -545,7 +621,7 @@ def _config_context(request, ctx):
         "budgets": [_budget_row(b) for b in AIBudget.objects.all()], "prices": price_rows(),
         "price_edit": _price_to_edit(request),
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
-        "redaction": redaction_rows(), "gateway_on": AIGatewayConfig.get().enabled,
+        "redaction": redaction_rows(), "levers": lever_rows(), "gateway_on": AIGatewayConfig.get().enabled,
         "no_pii_on": AIGatewayConfig.get().no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
         "feature_keys": sorted({k for feats in PRODUCT_AREAS.values() for k in feats}),
     }

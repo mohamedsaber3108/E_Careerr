@@ -57,6 +57,11 @@ app.conf.beat_schedule = {
         'task': 'apps.scraper.tasks.expire_old_jobs',
         'schedule': crontab(minute=0, hour=3),  # 3 AM daily
     },
+    # Spec 13 R5: delete expired semantic-cache answers
+    'purge-ai-semantic-cache': {
+        'task': 'intelligence.purge_semantic_cache',
+        'schedule': crontab(minute=10, hour=3),
+    },
     # Spec 13 R6: read finished batch-AI results (no-op when there are none)
     'poll-ai-batches': {
         'task': 'intelligence.poll_ai_batches',
