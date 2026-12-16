@@ -109,14 +109,75 @@ def _negated(text: str, start: int, end: int) -> bool:
     return bool(_NEG_EN.search(window)) or any(t in _NEG_AR or _NEG_AR_T.fullmatch(t) for t in window.split())
 
 
+# Secondary arguments with fixed values (issue 187). Per tool: argument -> (default the tool uses when the model
+# leaves it out, {value: words that show the user asked for that value}). A value that is not the default must be
+# written in the user's own message; otherwise the change is shown and a "yes" is needed, as for the key argument.
+# Synonyms are matched on the normalised text (see normalise_ar), whole words only.
+_SECONDARY_ARGS = {
+    "set_job_alert": {
+        "work_mode": ("", {
+            "remote": ("remote", "work from home", "wfh", "عن بعد", "ريموت"),
+            "hybrid": ("hybrid", "هجين"),
+            "onsite": ("onsite", "on site", "in office", "في المقر", "مكتب"),
+        }),
+        "frequency": ("daily", {
+            "daily": ("daily", "every day", "يومي", "يوميا"),
+            "instant": ("instant", "instantly", "immediately", "asap", "فوري", "فورا"),
+            "weekly": ("weekly", "every week", "اسبوعي", "اسبوعيا"),
+        }),
+    },
+    "schedule_interview_practice": {
+        "interview_type": ("behavioral", {
+            "behavioral": ("behavioral", "behavioural", "behavior", "سلوكية", "سلوكي"),
+            "technical": ("technical", "tech", "تقنية", "تقني", "فنية"),
+            "coding": ("coding", "code", "برمجة"),
+            "system_design": ("system design", "تصميم الأنظمة"),
+            "case_study": ("case study", "case", "دراسة حالة"),
+        }),
+        "difficulty": ("medium", {
+            "easy": ("easy", "beginner", "simple", "سهل", "سهلة"),
+            "medium": ("medium", "intermediate", "متوسط", "متوسطة"),
+            "hard": ("hard", "difficult", "advanced", "صعب", "صعبة"),
+        }),
+    },
+    "remember_about_user": {
+        "kind": (None, {
+            "goal": ("goal", "goals", "aim", "want", "wish", "plan", "hope", "dream",
+                     "هدف", "اهداف", "اريد", "ابغى", "عايز"),
+            "advice": ("advice", "tip", "tips", "suggestion", "نصيحة", "نصائح", "نصايح"),
+            "progress": ("progress", "milestone", "achieved", "finished", "completed", "تقدم", "انجاز", "خلصت"),
+        }),
+    },
+}
+
+
+def _stated(words, text: str) -> bool:
+    return any(re.search(rf"(?<!\w){re.escape(normalise_ar(w).strip())}(?!\w)", text) for w in words)
+
+
+def secondary_args_stated(tool_name: str, args, user_message: str) -> bool:
+    """Every secondary argument is the tool default, or the user wrote its value in the same message."""
+    text = " ".join(normalise_ar(user_message).split())
+    for name, (default, values) in _SECONDARY_ARGS.get(tool_name, {}).items():  # default None: no default value
+        value = str((args or {}).get(name, "") or "").strip().lower()
+        if not value or value == default:  # left out (the tool uses its default) or the default itself
+            continue
+        if value not in values or not _stated(values[value] + (value.replace("_", " "),), text):
+            return False
+    return True
+
+
 def user_asks_for(tool_name: str, user_message: str, args=None) -> bool:
     """The newest user message asks for this change: a request verb near the tool noun, not negated, and (when
-    `args` is given) the call's key argument written in that same message."""
+    `args` is given) the call's key argument written in that same message, and each secondary argument either the
+    tool default or stated by the user."""
     text = normalise_ar(user_message)
     if args is not None:
         key = " ".join(normalise_ar(str((args or {}).get(_KEY_ARG.get(tool_name, ""), ""))).split())
         prefix = "[وفبلك]?" if re.match(r"[\u0621-\u064a]", key) else ""  # one Arabic prefix letter: "لمحلل"
         if not key or not re.search(rf"(?<!\w){prefix}{re.escape(key)}(?!\w)", " ".join(text.split())):
+            return False
+        if not secondary_args_stated(tool_name, args, user_message):
             return False
     return any(not _negated(text, m.start(), m.end())
                for p in _ASK_PATTERNS.get(tool_name, ()) for m in re.finditer(p, text))
