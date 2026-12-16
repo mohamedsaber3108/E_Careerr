@@ -22286,3 +22286,51 @@ msgstr "أدخل معرّف مستخدم موجود."
 
 msgid "Enter the slug of an existing plan."
 msgstr "أدخل اسم باقة موجودة."
+
+msgid "Cost lever updated."
+msgstr "تم تحديث وسيلة خفض التكلفة."
+
+msgid "Route max tokens saved."
+msgstr "تم حفظ الحد الأقصى للرموز في المسار."
+
+msgid "Choose a cost lever."
+msgstr "اختر وسيلة خفض التكلفة."
+
+msgid "Choose an active route."
+msgstr "اختر مسارًا نشطًا."
+
+msgid "Max tokens must be between 1 and 32000."
+msgstr "الحد الأقصى للرموز يجب أن يكون بين 1 و32000."
+
+msgid "Max tokens must be a whole number."
+msgstr "الحد الأقصى للرموز يجب أن يكون عددًا صحيحًا."
+
+msgid "Cost levers"
+msgstr "وسائل خفض التكلفة"
+
+msgid "Savings are estimates from the last 30 days of real usage and the model price list."
+msgstr "التوفيرات تقديرية من الاستخدام الحقيقي في آخر 30 يومًا ومن قائمة أسعار النماذج."
+
+msgid "Lever"
+msgstr "الوسيلة"
+
+msgid "Estimated saving (USD / 30 days)"
+msgstr "التوفير التقديري (دولار / 30 يومًا)"
+
+msgid "Per-task max tokens"
+msgstr "الحد الأقصى للرموز لكل مهمة"
+
+msgid "Prompt caching"
+msgstr "تخزين المطالبات مؤقتًا"
+
+msgid "Semantic answer cache"
+msgstr "ذاكرة الإجابات الدلالية"
+
+msgid "Auto route text tasks to the cheapest model"
+msgstr "توجيه مهام النص تلقائيًا إلى أرخص نموذج"
+
+msgid "Batch AI jobs"
+msgstr "مهام الذكاء الاصطناعي الدفعية"
+
+msgid "possible"
+msgstr "ممكن"

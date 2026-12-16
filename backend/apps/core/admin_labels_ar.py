@@ -102,6 +102,7 @@ MODEL_LABELS_AR: dict[str, str] = {
     "intelligence.AIBudget": "ميزانيات الذكاء الاصطناعي",
     "intelligence.AIModelPrice": "أسعار نماذج الذكاء الاصطناعي",
     "intelligence.AICostDaily": "تكلفة الذكاء الاصطناعي اليومية",
+    "intelligence.AIBatchJob": "مهام الذكاء الاصطناعي الدفعية",
     "intelligence.AIGatewayConfig": "إعدادات بوابة الذكاء الاصطناعي",
     "intelligence.AIUsage": "استهلاك الذكاء الاصطناعي",
     # ── interviews ────────────────────────────────────────────────────────────

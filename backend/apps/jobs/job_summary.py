@@ -51,6 +51,55 @@ def get_cached(job: Job, language: str) -> JobAISummary | None:
     return JobAISummary.objects.filter(job=job, language=normalise_language(language)).first()
 
 
+def _request_for(job: Job, language: str):
+    from apps.intelligence.llm_plugin import LLMRequest
+    from apps.intelligence.untrusted import data_block
+
+    prompt = (
+        f"Write the summary in {_LANGUAGE_NAME[language]}.\n\nJob title: {job.title}\n\n"
+        f"Posting text:\n{data_block('job_post', (job.description or '').strip()[:MAX_DESCRIPTION_CHARS])}"
+    )
+    return LLMRequest(prompt=prompt, system_prompt=SYSTEM_PROMPT, task=SUMMARY_TASK, max_tokens=400,
+                      temperature=0.2, operation="job_summary")
+
+
+def _store_summary(job: Job, language: str, text: str, model_id: str) -> JobAISummary | None:
+    text = (text or "").strip()[:MAX_SUMMARY_CHARS]
+    if not text:
+        return None
+    row, created = JobAISummary.objects.get_or_create(
+        job=job, language=language, defaults={"summary": text, "model_id": (model_id or "")[:100]},
+    )
+    if created:
+        # P01 "Admin AI operator" rule: the text is a draft until a staff member approves it in the approvals queue.
+        from apps.core import ai_drafts
+
+        ai_drafts.request_summary_publish(row)
+    return row
+
+
+def apply_batch_summary(response, context: dict) -> None:
+    """Batch callback: the provider's text is used once here and is never stored on the batch row."""
+    from apps.intelligence.gateway.batch import TerminalBatchError
+
+    job = Job.objects.filter(pk=(context or {}).get("job_id")).first()
+    if job is None:
+        raise TerminalBatchError("job not found for batch summary")
+    row = _store_summary(job, normalise_language((context or {}).get("language")),
+                         response.content, getattr(response, "model", ""))
+    if row is None:
+        raise TerminalBatchError("empty batch summary")
+
+
+def fallback_batch_summary(context: dict) -> None:
+    """A failed batch must not lose the summary: queue the normal live worker once."""
+    from apps.jobs.tasks import generate_job_summary
+
+    job_id = (context or {}).get("job_id")
+    if Job.objects.filter(pk=job_id).exists():
+        generate_job_summary.delay(str(job_id), normalise_language((context or {}).get("language")))
+
+
 def generate_summary(job: Job, language: str) -> JobAISummary | None:
     """Create the cached summary for (job, language). Returns None when skipped or when the model fails."""
     language = normalise_language(language)
@@ -62,34 +111,40 @@ def generate_summary(job: Job, language: str) -> JobAISummary | None:
         return None
 
     from apps.intelligence import gateway
-    from apps.intelligence.llm_plugin import LLMRequest
-    from apps.intelligence.untrusted import data_block
 
-    prompt = (
-        f"Write the summary in {_LANGUAGE_NAME[language]}.\n\nJob title: {job.title}\n\n"
-        f"Posting text:\n{data_block('job_post', description[:MAX_DESCRIPTION_CHARS])}"
-    )
-    request = LLMRequest(
-        prompt=prompt, system_prompt=SYSTEM_PROMPT, task=SUMMARY_TASK, max_tokens=400,
-        temperature=0.2, operation="job_summary",
-    )
     try:
-        response = gateway.generate(request, feature="job_summary")
+        response = gateway.generate(_request_for(job, language), feature="job_summary")
     except Exception as exc:  # budget, provider or config problem: show nothing rather than guess
         logger.info("job summary skipped for %s: %s", job.pk, type(exc).__name__)
         return None
-    text = (response.content or "").strip()[:MAX_SUMMARY_CHARS]
-    if not text:
-        return None
-    row, created = JobAISummary.objects.get_or_create(
-        job=job, language=language, defaults={"summary": text, "model_id": (response.model or "")[:100]},
-    )
-    if created:
-        # P01 "Admin AI operator" rule: the text is a draft until a staff member approves it in the approvals queue.
-        from apps.core import ai_drafts
+    return _store_summary(job, language, response.content, response.model)
 
-        ai_drafts.request_summary_publish(row)
-    return row
+
+def queue_summary_batch(job: Job, language: str) -> bool:
+    """Non-urgent path (spec 13 R6): send the summary to the provider's batch API when the switch is on."""
+    from apps.core.flags import is_enabled
+
+    language = normalise_language(language)
+    if not is_enabled("ai_batch_jobs", default=False):
+        return False
+    if not (job.description or "").strip() or not has_route() or get_cached(job, language):
+        return False
+    from apps.intelligence.gateway import batch
+    from apps.intelligence.models import AIBatchJob
+
+    try:
+        pending = AIBatchJob.objects.filter(callback="job_summary",
+                                            status__in=("submitted", "callback_error"),
+                                            context__job_id=str(job.pk),
+                                            context__language=language).exists()
+        if pending:
+            return True  # already queued; do not submit a duplicate or start a live call
+        return batch.submit(_request_for(job, language), task=SUMMARY_TASK, feature="job_summary",
+                            callback="job_summary",
+                            context={"job_id": str(job.pk), "language": language}) is not None
+    except Exception:
+        logger.warning("batch job summary submit failed job=%s", job.pk, exc_info=True)
+        return False
 
 
 def get_published(job: Job, language: str) -> JobAISummary | None:
@@ -113,6 +168,8 @@ def queue_summary(job: Job, language: str) -> bool:
     if not cache.add(f"jobsummary:{job.pk}:{language}", 1, QUEUE_GUARD_SECONDS):
         return False
     try:
+        if queue_summary_batch(job, language):
+            return True
         from apps.jobs.tasks import generate_job_summary
 
         generate_job_summary.delay(str(job.pk), language)

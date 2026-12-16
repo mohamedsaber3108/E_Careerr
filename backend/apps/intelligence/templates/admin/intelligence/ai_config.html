@@ -327,6 +327,53 @@
       | <a href="{% url 'admin:ai_eval' %}">{% translate "AI evaluation set" %}</a></p>
   </section>
 
+  <section id="cost-levers">
+    <h2>{% translate "Cost levers" %}</h2>
+    <p class="muted">{% translate "Savings are estimates from the last 30 days of real usage and the model price list." %}</p>
+    <table>
+      <tr><th>{% translate "Lever" %}</th><th>{% translate "State" %}</th>
+          <th>{% translate "Estimated saving (USD / 30 days)" %}</th><th></th></tr>
+      {% for lever in levers %}
+      <tr>
+        <td>{{ lever.label }}</td>
+        <td>{% if not lever.toggle %}-{% elif lever.enabled %}<span class="pill">{% translate "On" %}</span>{% else %}<span class="pill off">{% translate "Off" %}</span>{% endif %}</td>
+        <td>{{ lever.saving }}{% if lever.potential %} <span class="muted">(+{{ lever.potential }} {% translate "possible" %})</span>{% endif %}</td>
+        <td>
+          {% if lever.toggle %}
+          <form method="post">
+            <input type="hidden" name="action" value="toggle_lever">
+            <input type="hidden" name="lever" value="{{ lever.key }}">
+            <input type="hidden" name="enabled" value="{% if lever.enabled %}0{% else %}1{% endif %}">
+            {% include "admin/intelligence/_ai_auth.html" %}
+            <button type="submit">{% if lever.enabled %}{% translate "Turn off" %}{% else %}{% translate "Turn on" %}{% endif %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+
+    <h2 style="margin-block-start:1.25rem">{% translate "Per-task max tokens" %}</h2>
+    <table>
+      <tr><th>{% translate "Task" %}</th><th>{% translate "Provider" %}</th><th>{% translate "Model" %}</th>
+          <th>{% translate "Max tokens" %}</th><th></th></tr>
+      {% for r in routes %}{% if r.is_active %}
+      <tr>
+        <td>{{ r.task_label }}</td><td>{{ r.provider }}</td><td>{{ r.model_id }}</td>
+        <td>
+          <form method="post" class="row">
+            <input type="hidden" name="action" value="save_max_tokens">
+            <input type="hidden" name="route_id" value="{{ r.id }}">
+            <input type="number" name="max_tokens" min="1" max="32000" value="{{ r.max_tokens|default_if_none:'' }}">
+            {% include "admin/intelligence/_ai_auth.html" %}
+            <button type="submit">{% translate "Save" %}</button>
+          </form>
+        </td>
+      </tr>
+      {% endif %}{% endfor %}
+    </table>
+  </section>
+
   <section id="redaction-policy">
     <h2>{% translate "Data sharing: what is removed before text is sent to each provider" %}</h2>
     <p class="muted">{% translate "Ticked kinds of personal data are replaced with a placeholder in every prompt sent to that provider. A provider with nothing ticked gets the text as it is." %}</p>
