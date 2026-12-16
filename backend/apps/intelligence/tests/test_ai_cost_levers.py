@@ -253,3 +253,60 @@ def test_semantic_saving_is_net_of_embedding_cost(_fresh):
     AIUsage.objects.create(provider="openai_compat", model_id="emb", task="embeddings",
                            feature="semantic_cache", tokens_in=10, tokens_out=0, cost_usd=Decimal("0.05"))
     assert levers.savings()["semantic_cache"] == Decimal("0.2500")
+
+
+def test_auto_route_keeps_each_tasks_own_settings(_fresh):
+    chat = _route("expensive", task="chat", cin="2", cout="4", max_tokens=300)
+    chat.temperature = 0.7
+    chat.timeout_s = 77
+    chat.save()
+    _route("cheap", task="fast", cin="0.1", cout="0.2", max_tokens=50)
+    AIGatewayConfig.objects.create(enabled=True)
+    _flag("ai_auto_route")
+    resolve_mod.invalidate()
+
+    resolved = resolve_mod.resolve("chat")
+
+    assert resolved.model_id == "cheap"
+    assert (resolved.max_tokens, resolved.temperature, resolved.timeout_s) == (300, 0.7, 77)
+    assert resolved.route_id == chat.pk
+    assert resolved.cost_in_per_1k == Decimal("0.1")
+
+
+def test_toggle_lever_refreshes_the_resolver(client):
+    from django.urls import reverse
+
+    boss = User.objects.create_user(email="lever-boss2@example.test", password=None)
+    boss.is_staff, boss.is_superuser = True, True
+    boss.save(update_fields=["is_staff", "is_superuser"])
+    client.force_login(boss)
+    _route("expensive", task="chat", cin="2", cout="4")
+    _route("cheap", task="fast", cin="0.1", cout="0.2")
+    AIGatewayConfig.objects.create(enabled=True)
+    _flag("ai_auto_route", on=False)
+    resolve_mod.invalidate()
+    assert resolve_mod.resolve("chat").model_id == "expensive"  # warms the resolver cache
+
+    client.post(reverse("admin:ai_config"), {"reason": "x", "action": "toggle_lever",
+                                             "lever": "ai_auto_route", "enabled": "1"})
+
+    assert resolve_mod.resolve("chat").model_id == "cheap"
+
+
+def test_auto_route_saving_is_potential_while_the_lever_is_off(_fresh):
+    from apps.intelligence import levers
+
+    AIModelPrice.objects.create(provider="openai_compat", model_id="m", input_per_1m=1000,
+                                output_per_1m=2000, effective_from=date.today())
+    _route("m", task="chat", cin="1", cout="2")
+    _route("cheap", task="fast", cin="0.1", cout="0.2")
+    AIGatewayConfig.objects.create(enabled=True)
+    _flag("ai_auto_route", on=False)
+    resolve_mod.invalidate()
+    AIUsage.objects.create(provider="openai_compat", model_id="m", task="chat", feature="rashid_chat",
+                           tokens_in=1000, tokens_out=1000, cost_usd=Decimal("3"))
+
+    totals = levers.savings()
+
+    assert totals["auto_route"] == Decimal("0")
+    assert totals["auto_route_potential"] > Decimal("0")

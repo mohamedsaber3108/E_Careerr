@@ -86,6 +86,11 @@ def savings(days: int = 30) -> dict:
             cheaper = (Decimal(row["tin"] or 0) * cheapest.cost_in_per_1k / 1000
                        + Decimal(row["tout"] or 0) * cheapest.cost_out_per_1k / 1000)
             out["auto_route"] += max(actual - cheaper, Decimal(0))
+    from apps.core.flags import is_enabled
+
+    if not is_enabled("ai_auto_route", default=False):
+        # Nothing was saved while the lever is off: show the figure as what it could save.
+        out["auto_route_potential"], out["auto_route"] = out["auto_route"], Decimal(0)
 
     # batch: realised discount on batch rows, and potential on eligible live calls
     for row in usage.filter(source="batch").values("provider", "model_id").annotate(

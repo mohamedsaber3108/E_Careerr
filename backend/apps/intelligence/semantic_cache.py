@@ -33,16 +33,21 @@ def _shape_parts(request, task: str, feature: str) -> list[str]:
             str(request.temperature), str(bool(request.json_mode)), request.operation or ""]
 
 
+def _digest(parts: list[str]) -> str:
+    """JSON encoding keeps field boundaries, so text with newlines cannot move content between fields."""
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
+
+
 def _shape(request, task: str, feature: str) -> str:
     """Every request field except the prompt. Near matches may only compare prompts inside the same shape."""
-    return hashlib.sha256("\n".join(_shape_parts(request, task, feature)).encode()).hexdigest()
+    return _digest(_shape_parts(request, task, feature))
 
 
 def _key(request, task: str, feature: str) -> str:
     """The answer depends on more than the prompt: system text, model and decoding settings are part of the key."""
     parts = _shape_parts(request, task, feature)
     parts.insert(2, request.prompt or "")
-    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+    return _digest(parts)
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -86,8 +91,9 @@ def lookup(request, task: str, feature: str, user_id: int | None):
 
         now = timezone.now()
         sha = _key(request, task, feature)
-        exact = AISemanticCacheEntry.objects.filter(user_id=user_id, task=task, feature=feature,
-                                                    prompt_sha256=sha, expires_at__gt=now).first()
+        with transaction.atomic():  # a savepoint: a failed query must not poison the caller's transaction
+            exact = AISemanticCacheEntry.objects.filter(user_id=user_id, task=task, feature=feature,
+                                                        prompt_sha256=sha, expires_at__gt=now).first()
         if exact is not None:
             return _hit(exact), None
         if feature not in SEMANTIC_FEATURES:
@@ -96,16 +102,19 @@ def lookup(request, task: str, feature: str, user_id: int | None):
 
         vector = embed([request.prompt], feature="semantic_cache", user_id=user_id).embeddings[0]
         best, best_score = None, 0.0
-        rows = (AISemanticCacheEntry.objects
-                .filter(user_id=user_id, task=task, feature=feature, expires_at__gt=now,
-                        shape_sha256=_shape(request, task, feature))
-                .only("pk", "embedding").order_by("-created_at")[:MAX_ENTRIES])
-        for entry in rows:
-            score = _cosine(vector, _embedding_of(entry))
-            if score > best_score:
-                best, best_score = entry, score
+        with transaction.atomic():
+            rows = (AISemanticCacheEntry.objects
+                    .filter(user_id=user_id, task=task, feature=feature, expires_at__gt=now,
+                            shape_sha256=_shape(request, task, feature))
+                    .only("pk", "embedding").order_by("-created_at")[:MAX_ENTRIES])
+            for entry in rows:
+                score = _cosine(vector, _embedding_of(entry))
+                if score > best_score:
+                    best, best_score = entry, score
+            full = None
+            if best is not None and best_score >= SIMILARITY:
+                full = AISemanticCacheEntry.objects.filter(pk=best.pk).first()
         if best is not None and best_score >= SIMILARITY:
-            full = AISemanticCacheEntry.objects.filter(pk=best.pk).first()
             if full is not None:
                 return _hit(full), vector
         return None, vector

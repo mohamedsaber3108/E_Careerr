@@ -220,14 +220,13 @@ def _toggle_lever(request, reason):
     enabled = request.POST.get("enabled") == "1"
     label = LEVER_LABELS[key][0]
     with transaction.atomic():
-        flag = FeatureFlag.objects.select_for_update().filter(key=key).first()
-        before = bool(flag and flag.is_enabled)
-        if flag is None:
-            flag = FeatureFlag.objects.create(key=key, label=label, description=label,
-                                              category="ai", is_enabled=enabled)
-        else:
-            flag.is_enabled = enabled
-            flag.save(update_fields=["is_enabled"])
+        # get_or_create absorbs the race where two admins create the missing row at once
+        FeatureFlag.objects.get_or_create(key=key, defaults={"label": label, "description": label,
+                                                            "category": "ai", "is_enabled": False})
+        flag = FeatureFlag.objects.select_for_update().get(key=key)
+        before = bool(flag.is_enabled)
+        flag.is_enabled = enabled
+        flag.save(update_fields=["is_enabled"])
         _audit(request, "ai.lever.set", f"ai-lever:{key}", reason,
                {"enabled": before}, {"enabled": flag.is_enabled})
     import importlib
