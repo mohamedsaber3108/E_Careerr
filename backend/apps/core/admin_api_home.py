@@ -105,7 +105,7 @@ def _ai_cost():
     from apps.intelligence import costs
     from apps.intelligence.models import AICostDaily
 
-    until = timezone.now().date()
+    until = timezone.now().date() - timedelta(days=1)  # 30 full days: the same window as the margin alert
     since = until - timedelta(days=29)
     cost = AICostDaily.objects.filter(day__gte=since, day__lte=until).aggregate(s=Sum("cost_usd"))["s"] or 0
     margin: dict[str, float] = {}

@@ -22418,3 +22418,9 @@ msgstr "الهامش المقدّر %(m)s"
 
 msgid "Margin unknown: set plan prices and the dollar rate"
 msgstr "الهامش غير معروف: حدد أسعار الخطط وسعر الدولار"
+
+msgid "Could not check: %(item)s"
+msgstr "تعذّر الفحص: %(item)s"
+
+msgid "The check failed. Look in the server log."
+msgstr "فشل الفحص. انظر في سجل الخادم."

@@ -130,7 +130,10 @@ def test_ai_cost_tile_shows_cost_and_unknown_margin_without_prices():
     from apps.core.admin_api_home import _ai_cost
 
     user = User.objects.create_user(email="cost-tile@example.test", password="x-123456789", role="candidate")
-    AICostDaily.objects.create(day=timezone.now().date(), user=user, plan="", feature="f", cost_usd=Decimal("12.5"))
+    yesterday = timezone.now().date() - timedelta(days=1)
+    AICostDaily.objects.create(day=yesterday, user=user, plan="", feature="f", cost_usd=Decimal("12.5"))
+    AICostDaily.objects.create(day=timezone.now().date(), user=user, feature="f",
+                               cost_usd=Decimal("7"))  # today is partial: the tile counts full days only
     AICostDaily.objects.create(day=timezone.now().date() - timedelta(days=45), user=user, feature="f",
                                cost_usd=Decimal("99"))  # older than 30 days
     tile = _ai_cost()
@@ -149,15 +152,73 @@ def test_ai_cost_tile_adds_up_the_margin_per_currency():
     user = User.objects.create_user(email="cost-margin@example.test", password="x-123456789", role="candidate")
     plan = Plan.objects.create(slug="cockpit-usd", name_en="cockpit-usd")
     PlanPrice.objects.create(plan=plan, interval="month", amount=3000, currency="USD", is_active=True)
-    AICostDaily.objects.create(day=timezone.now().date(), user=user, plan="cockpit-usd", feature="f",
-                               cost_usd=Decimal("5"))
+    AICostDaily.objects.create(day=timezone.now().date() - timedelta(days=1), user=user, plan="cockpit-usd",
+                               feature="f", cost_usd=Decimal("5"))
     tile = _ai_cost()
     assert tile["margin"] == {"USD": 25.0} and tile["plans_without_margin"] == 0
 
 
 @pytest.mark.django_db
-def test_one_failing_check_does_not_take_the_home_page_down(monkeypatch):
+def test_a_failing_check_shows_as_could_not_check_and_the_others_stay(monkeypatch):
     boss = _staff("cockpit-fail@example.test", superuser=True)
-    monkeypatch.setattr(owner_blockers, "_checks", lambda: 1 / 0)
+    # the check function is held in CHECKS by reference, so replace the table entry
+    patched = [(k, (lambda: 1 / 0) if k == "oncall" else t, *rest) for k, t, *rest in owner_blockers.CHECKS]
+    monkeypatch.setattr(owner_blockers, "CHECKS", patched)
+
+    items = owner_blockers.blocked_items(rbac.user_permissions(boss))
+    by_key = {i["key"]: i for i in items}
+    assert "Could not check" in str(by_key["oncall"]["title"])  # never "fine", never silently dropped
+    assert {"ai_gateway", "payments", "plan_limits"} <= set(by_key)  # the other checks still report
+
     r = _home(boss)
     assert r.status_code == 200 and 'data-testid="admin-home"' in r.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_bad_dollar_rate_counts_as_unset(settings):
+    settings.AI_COST_EGP_PER_USD = "abc"
+    assert owner_blockers._egp_rate_unset() is True
+    settings.AI_COST_EGP_PER_USD = 50
+    assert owner_blockers._egp_rate_unset() is False
+
+
+@pytest.mark.django_db
+def test_links_are_given_only_to_people_who_may_open_the_screen():
+    tech = _staff("cockpit-tech@example.test", role="tech_operator")  # system.health and system.flags, not ai.config
+    boss = _staff("cockpit-links@example.test", superuser=True)
+
+    tech_items = {i["key"]: i for i in owner_blockers.blocked_items(rbac.user_permissions(tech))}
+    boss_items = {i["key"]: i for i in owner_blockers.blocked_items(rbac.user_permissions(boss))}
+
+    assert tech_items["ai_gateway"]["link"] == "" and tech_items["payments"]["link"] == ""  # would be a 403
+    assert tech_items["plan_limits"]["link"] == reverse("admin:core_featureflag_changelist")
+    assert tech_items["ses_sns"]["where"]  # a server setting is named for everyone who sees the list
+    assert boss_items["ai_gateway"]["link"] == reverse("admin:ai_config")
+    assert boss_items["payments"]["link"] == reverse("admin:payments_finance")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role,superuser,expected", [
+    ("job_moderator", False, {"jobs"}),                               # jobs.moderate only
+    ("tech_operator", False, {"alerts", "issues"}),                   # system.health: no people, applies or AI cost
+    ("finance_operator", False, {"payments", "revenue"}),             # finance.view
+    (None, True, {"users", "activity", "applies", "ai_cost", "jobs", "sources", "alerts", "ai", "payments",
+                  "approvals", "issues", "revenue"}),
+])
+def test_tile_visibility_matrix(role, superuser, expected):
+    from apps.core.admin_api_home import build_tiles
+
+    user = _staff(f"matrix-{role or 'boss'}@example.test", superuser=superuser, role=role)
+    tiles = set(build_tiles(rbac.user_permissions(user)))
+    new = {"activity", "applies", "ai_cost"}
+    assert tiles & new == expected & new  # the three new tiles follow their permission exactly
+
+
+@pytest.mark.django_db
+def test_one_cached_answer_is_never_shared_between_permission_sets():
+    from apps.core.admin_api_home import build_tiles
+
+    boss = _staff("cache-boss@example.test", superuser=True)
+    mod = _staff("cache-mod@example.test", role="job_moderator")
+    assert "ai_cost" in build_tiles(rbac.user_permissions(boss))  # fills the cache for the full set
+    assert "ai_cost" not in build_tiles(rbac.user_permissions(mod))
