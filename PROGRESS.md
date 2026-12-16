@@ -1,32 +1,28 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-16 03:00 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+Updated 2026-12-16 21:40 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
 
 ## Morning summary
 
-- **Live now:** `0336805`. **Main (release 1215):** `65b7feb`, not yet deployed. **Release 1216:** [PR #213](https://github.com/mohamedsaber3108/E_Careerr/pull/213) to `main`, with specs 11 tasks 1-3, 13 tasks 1-4, 14 Part A and the research docs. Merge it, then run `DEPLOY.md`.
-- **Done since the last update:** #208 AI cost centre, #210 margin per plan, #211 plan and user-daily budgets with degrade. #208, #210 and #211 are merged with green required CI.
-- **Open, not done:** [PR #212](https://github.com/mohamedsaber3108/E_Careerr/pull/212), spec 13 task 5 (batch AI). Built and pushed, but backend CI is red on the Arabic admin label for `intelligence.AIBatchJob` and the privacy-text registry entry for `ai_batch_jobs`. It is excluded from release 1216.
-- **Blocked:** tasks that need you (accounts, money, legal, keys, design choices) and the #212 CI fix. See "Needs from me".
-- **Your first steps:** merge #213, run `DEPLOY.md`, rotate SECRET_KEY, then let the build continue with #212 and the remaining tasks.
+- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1216 is merged ([PR #213](https://github.com/mohamedsaber3108/E_Careerr/pull/213)) but NOT deployed. **Release 1217** (this branch, `ecareer/release-1217`) adds #212 and #214 on top of 1216. Deploy 1217 only; skip the 1216 script.
+- **Done since the last update:** [PR #212](https://github.com/mohamedsaber3108/E_Careerr/pull/212) batch AI (spec 13 task 5) and [PR #214](https://github.com/mohamedsaber3108/E_Careerr/pull/214) cost levers (spec 13 task 6). Both merged into `development` with green required CI and four judge accepts. Their switches are seeded OFF.
+- **Open on GitHub:** no open PRs. Open issues: #187 (SEC-28 follow-up), #188 (AI-11 follow-up). Both are queued.
+- **Blocked:** tasks that need you (accounts, money, legal, keys, design choices). See "Needs from me".
+- **Your first steps:** merge the 1217 release PR, run `DEPLOY.md`, rotate SECRET_KEY. The build continues with spec 13 tasks 7-9, then the rest.
 
 ## Overall
 
-**48% done** (101 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **57%**. Built 47.6%, remaining 52.4%.
+**48.6% done** (103 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **58.5%**. Remaining 51.4%.
 
 | ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
 |---|---|---|---|---|
-| 101 | 2 | 73 | 36 | 20 |
-
-| ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
-|---|---|---|---|---|
-| 99 | 2 | 75 | 36 | 20 |
+| 103 | 1 | 72 | 36 | 20 |
 
 ## Needs from me
 
 | What | Where it is used | What to give |
 |---|---|---|
-| Merge release #213 and run release 1216 | server | merge PR #213 first, then run the 3 deploy parts below and send the output |
+| Merge the 1217 release PR and run release 1217 | server | merge the 1217 PR first, then run the 3 deploy parts below and send the output (do not run the 1216 script) |
 | Rotate SECRET_KEY | `/var/www/usam/backend/.env` | a new random value of 50+ characters, then restart services and reboot |
 | Rotate the old AWS key (SEC-16) | AWS IAM | deactivate the key that was once in backend/.env; tell me when done (key id only) |
 | SES_SNS_TOPIC_ARN | `/var/www/usam/backend/.env` | the SNS topic ARN for SES bounces (only before email campaigns) |
@@ -69,23 +65,23 @@ Updated 2026-12-16 03:00 UTC. Written from live GitHub PRs, the owner requiremen
 
 ## Deploy commands
 
-Release 1216 = [PR #213](https://github.com/mohamedsaber3108/E_Careerr/pull/213) to `main` (merge it first). Full runbook: `DEPLOY.md` in this branch. Additive migrations only; no package, nginx, port, DNS or security-group change. New optional env defaults: `AI_DEGRADE_MAX_TOKENS=256`, `AI_COST_EGP_PER_USD=0`.
+Release 1217 = everything in 1216 plus #212 and #214, as one PR into `main` (merge it first). Full runbook: `DEPLOY.md` in this branch. Additive migrations only; no package, nginx, port, DNS or security-group change. New optional env defaults: `AI_DEGRADE_MAX_TOKENS=256`, `AI_COST_EGP_PER_USD=0`.
 
 1. Connect: `ssh ubuntu@jobs.usamif.com`
 2. Download the checked script and back up (changes nothing live):
 ```bash
-if git -C /var/www/usam fetch -q origin ecareer/release-1216 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1216.sh > /tmp/deploy-1216.sh && echo "826cb841273a5f8e74f27735b009569ac28321c60ca799e5fcd0e0944112f7ff  /tmp/deploy-1216.sh" | sha256sum -c -; then bash /tmp/deploy-1216.sh part1; else echo "STOP: download or sha256 failed"; fi
+if git -C /var/www/usam fetch -q origin ecareer/release-1217 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1217.sh > /tmp/deploy-1217.sh && echo "ab6a4d7b289011696a1e9d70aec8dd2883eafe2fc9f3026b4d33e2cb0536a39a  /tmp/deploy-1217.sh" | sha256sum -c -; then bash /tmp/deploy-1217.sh part1; else echo "STOP: download or sha256 failed"; fi
 ```
 3. Deploy (checkout the merged main commit, pip, migrations, collectstatic, npm ci, frontend build, restart usam, daphne-usam, celery-usam, celery-beat-usam; undoes itself on failure):
 ```bash
-if [ -f /var/backups/usam-deploy-1216.state ]; then bash /tmp/deploy-1216.sh part2; else echo "STOP: run part 1 first."; fi
+if [ -f /var/backups/usam-deploy-1217.state ]; then bash /tmp/deploy-1217.sh part2; else echo "STOP: run part 1 first."; fi
 ```
 4. Live checks:
 ```bash
-if [ -f /var/backups/usam-deploy-1216.state ]; then bash /tmp/deploy-1216.sh part3; else echo "STOP: run part 1 first."; fi
+if [ -f /var/backups/usam-deploy-1217.state ]; then bash /tmp/deploy-1217.sh part3; else echo "STOP: run part 1 first."; fi
 ```
-5. Verify: `curl -s https://jobs.usamif.com/health/` shows `git_sha` equal to the #213 merge commit.
-Undo: `bash /tmp/deploy-1216.sh undo`.
+5. Verify: `curl -s https://jobs.usamif.com/health/` shows `git_sha` equal to the 1217 release merge commit.
+Undo: `bash /tmp/deploy-1217.sh undo`.
 
 ## Every task
 
@@ -280,8 +276,8 @@ Undo: `bash /tmp/deploy-1216.sh undo`.
 | Spec 13 | S13-2 | `AIUsage` cache token fields + gateway prompt-cache markers. _R5_ | ✅ | PR #207 merged (prompt-cache tokens; cache switch OFF) |
 | Spec 13 | S13-3 | `AICostDaily` nightly job + cost centre pages + margin per plan. _R2_ | ✅ | #208 cost centre and nightly table; #210 estimated margin per plan (AI_COST_EGP_PER_USD) |
 | Spec 13 | S13-4 | Plan and user-daily budgets + degrade ladder + AR/EN messages. _R4_ | ✅ | #211 merged; plan/user-daily limits, cheaper short answer before refusal, EN/AR notes |
-| Spec 13 | S13-5 | Batch path for non-urgent jobs. _R6_ | 🟡 | #212 built and pushed, not merged: backend CI red (AIBatchJob Arabic label, ai_batch_jobs privacy text) |
-| Spec 13 | S13-6 | Cost levers panel with savings estimates. _R5_ | ❌ |  |
+| Spec 13 | S13-5 | Batch path for non-urgent jobs. _R6_ | ✅ | PR #212 merged into development 2026-12-16 (switch ai_batch_jobs OFF); in release 1217 |
+| Spec 13 | S13-6 | Cost levers panel with savings estimates. _R5_ | ✅ | PR #214 merged into development 2026-12-16 (semantic cache, auto route, max tokens; switches OFF); in release 1217 |
 | Spec 13 | S13-7 | Anomaly and margin alerts. _R7_ | ❌ |  |
 | Spec 13 | S13-8 | Owner cockpit with BLOCKED list and links. _R1_ | ❌ |  |
 | Spec 13 | S13-9 | Audit log coverage tests; `audit/PHASE_13_REPORT.md`. _R8_ | ❌ |  |
