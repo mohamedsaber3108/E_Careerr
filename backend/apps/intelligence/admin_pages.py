@@ -296,13 +296,18 @@ def _save_alert_thresholds(request, reason):
         return _fail(request, _("The smallest spend to alert on must be a number from 0 to 100000."))
     if margin is None:
         return _fail(request, _("The margin alert must be a number from 0 to 100 (0 turns it off)."))
+    # the audit row must hold what the database will hold: round to the columns' decimal places first
+    multiplier, min_usd, margin = (multiplier.quantize(Decimal("0.01")), min_usd.quantize(Decimal("0.01")),
+                                   margin.quantize(Decimal("0.1")))
     with transaction.atomic():
         cfg = AIGatewayConfig.get()
         before = {"anomaly_multiplier": str(cfg.anomaly_multiplier), "anomaly_min_usd": str(cfg.anomaly_min_usd),
                   "margin_alert_pct": str(cfg.margin_alert_pct)}
         cfg.anomaly_multiplier, cfg.anomaly_min_usd, cfg.margin_alert_pct = multiplier, min_usd, margin
         cfg.updated_by = request.user
-        cfg.save()
+        # only these columns: a concurrent change of `enabled` or `no_pii_mode` must not be overwritten
+        cfg.save(update_fields=["anomaly_multiplier", "anomaly_min_usd", "margin_alert_pct", "updated_by",
+                                "updated_at"])
         _audit(request, "ai.alert_thresholds", "ai-gateway", reason, before,
                {"anomaly_multiplier": str(multiplier), "anomaly_min_usd": str(min_usd),
                 "margin_alert_pct": str(margin)})
@@ -650,15 +655,15 @@ WRITE_ACTIONS = {
 
 # ── views ─────────────────────────────────────────────────────────────────────
 def _config_context(request, ctx):
+    cfg = AIGatewayConfig.get()
     base = {
         **admin.site.each_context(request), "title": _("AI Model & API Key"),
         "source": active_source(), "credentials": credential_rows(), "routes": route_rows(),
         "budgets": [_budget_row(b) for b in AIBudget.objects.all()], "prices": price_rows(),
         "price_edit": _price_to_edit(request),
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
-        "redaction": redaction_rows(), "levers": lever_rows(), "gateway_on": AIGatewayConfig.get().enabled,
-        "alert_cfg": AIGatewayConfig.get(),
-        "no_pii_on": AIGatewayConfig.get().no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
+        "redaction": redaction_rows(), "levers": lever_rows(), "gateway_on": cfg.enabled, "alert_cfg": cfg,
+        "no_pii_on": cfg.no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
         "feature_keys": sorted({k for feats in PRODUCT_AREAS.values() for k in feats}),
     }
     return {**base, **ctx}

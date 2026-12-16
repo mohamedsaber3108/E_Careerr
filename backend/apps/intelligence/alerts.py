@@ -33,18 +33,36 @@ def thresholds() -> dict:
     """The admin's numbers, or the defaults when the config row does not exist yet (this never creates it)."""
     from .models import AIGatewayConfig
 
-    cfg = AIGatewayConfig.objects.first()
+    cfg = AIGatewayConfig.objects.first() or AIGatewayConfig()  # an unsaved row holds the model defaults
     return {
-        "multiplier": Decimal(cfg.anomaly_multiplier) if cfg else Decimal(3),
-        "min_usd": Decimal(cfg.anomaly_min_usd) if cfg else Decimal(5),
-        "margin_pct": Decimal(cfg.margin_alert_pct) if cfg else Decimal(20),
+        "multiplier": Decimal(cfg.anomaly_multiplier),
+        "min_usd": Decimal(cfg.anomaly_min_usd),
+        "margin_pct": Decimal(cfg.margin_alert_pct),
     }
 
 
 def _raise(**kwargs):
+    """Raise one "high" alert. A row an admin already resolved stays resolved: no new row, no new e-mail."""
     from apps.core.admin_notifications import raise_notification
+    from apps.core.models import AdminNotification
 
+    if AdminNotification.objects.filter(dedupe_key=kwargs["dedupe_key"][:200], status="resolved").exists():
+        return None
     return raise_notification(category="ai", severity="high", **kwargs)
+
+
+def _costs_path() -> str:
+    from django.urls import NoReverseMatch, reverse
+
+    try:
+        return reverse("admin:ai_costs")
+    except NoReverseMatch:
+        return "the AI cost centre in the admin"
+
+
+def _feature_label(key: str) -> str:
+    """A readable name for a feature key: 'rashid_chat' -> 'Rashid chat'. Unknown or empty keys stay readable."""
+    return (key or "unknown").replace("_", " ").strip().capitalize()
 
 
 def check_anomaly(now=None) -> bool:
@@ -68,14 +86,14 @@ def check_anomaly(now=None) -> bool:
         return False
     top = list(AIUsage.objects.filter(created_at__gte=start).values("feature")
                .annotate(cost=Sum("cost_usd")).order_by("-cost")[:3])
-    where = ", ".join(f"{t['feature'] or 'unknown'} {Decimal(t['cost'] or 0):.2f}" for t in top)
+    where = ", ".join(f"{_feature_label(t['feature'])} {Decimal(t['cost'] or 0):.2f}" for t in top)
     row = _raise(
         title=f"AI spend today is {spent:.2f} USD, about {spent / average:.1f}x the recent daily average"
         if average > 0 else f"AI spend today is {spent:.2f} USD after days with almost no spend",
         body=f"Average of the last {len(days)} days: {average:.2f} USD. Alert level: {threshold:.2f} USD "
              f"({limits['multiplier']}x the average, at least {limits['min_usd']} USD). "
-             f"Top features today (USD): {where}. "
-             "Open the AI cost centre to see the users and models behind it.",
+             f"Top features today (USD): {where}. Today means the UTC day. "
+             f"Users and models behind it: {_costs_path()}",
         dedupe_key=f"ai:anomaly:{today:%Y%m%d}", entity_ref="ai-cost:anomaly",
     )
     return row is not None
@@ -101,17 +119,21 @@ def check_margins(now=None) -> int:
             body=f"Estimate for {since} to {until}: revenue {item['revenue']} {item['currency']}, AI cost "
                  f"{Decimal(item['cost_usd']):.2f} USD, {item['users']} users, "
                  f"margin {item['margin']} {item['currency']}. "
-                 "This is an estimate from the plan price and the EGP-per-USD rate, not accounting.",
+                 "This is an estimate from the plan price and the EGP-per-USD rate, not accounting. "
+                 f"Details: {_costs_path()}",
             dedupe_key=f"ai:margin:{item['plan']}:{now:%Y%m}", entity_ref=f"plan:{item['plan']}",
         )
         raised += 1 if row is not None else 0
     return raised
 
 
-def run(now=None) -> dict:
-    """Both checks. One failing never stops the other."""
+def run(now=None, anomaly: bool = True, margins: bool = True) -> dict:
+    """The chosen checks. One failing never stops the other. The anomaly check runs hourly (it reads today's live
+    spend); the margin check looks at 30 days and its alert is monthly, so it runs once a day."""
     out = {"anomaly": False, "margins": 0}
-    for name, check in (("anomaly", check_anomaly), ("margins", check_margins)):
+    for name, wanted, check in (("anomaly", anomaly, check_anomaly), ("margins", margins, check_margins)):
+        if not wanted:
+            continue
         try:
             out[name] = check(now)
         except Exception:

@@ -328,11 +328,11 @@ def poll_ai_batches():
 
 
 @shared_task(name="intelligence.check_ai_cost_alerts")
-def check_ai_cost_alerts():
+def check_ai_cost_alerts(anomaly: bool = True, margins: bool = True):
     """Spec 13 R7: raise the anomaly and margin alerts (admin notification centre, e-mail for severity high)."""
     from . import alerts
 
-    result = alerts.run()
+    result = alerts.run(anomaly=anomaly, margins=margins)
     logger.info("ai_cost_alerts_checked", **{k: int(v) for k, v in result.items()})
     return result
 
