@@ -23,6 +23,11 @@ from .resolve import enabled, resolve
 
 logger = logging.getLogger(__name__)
 
+
+class TerminalBatchError(Exception):
+    """A batch result that can never succeed (missing job, empty answer): do not retry."""
+
+
 POLL_LOCK = "ai:batch:poll:lock"
 MAX_ATTEMPTS = 6
 MAX_AGE = timedelta(hours=24)
@@ -135,8 +140,10 @@ def _fail(job, error: str) -> None:
     job.status, job.error = "error", error[:300]
     job.completed_at = timezone.now()
     job.save(update_fields=["status", "error", "attempts", "usage_recorded", "completed_at", "updated_at"])
-    if not job.usage_recorded:
-        _fallback(job)
+    if job.usage_recorded:
+        logger.warning("ai_batch_failed_after_billing job=%s error=%s", job.pk, error[:120])
+        return
+    _fallback(job)
 
 
 def _retry(job, error: str) -> None:
@@ -155,6 +162,8 @@ def _poll_jobs() -> dict:
     now = timezone.now()
     jobs = AIBatchJob.objects.filter(status__in=("submitted", "callback_error")).order_by("updated_at")[:20]
     for job in jobs:
+        # rotate the window: a job still in progress or waiting on a provider must not block newer jobs
+        AIBatchJob.objects.filter(pk=job.pk).update(updated_at=now)
         if not job.batch_id:
             # submit writes the provider id just after creating the row; give it a few minutes
             if job.created_at > now - timedelta(minutes=5):
@@ -197,6 +206,10 @@ def _poll_jobs() -> dict:
                 job.usage_recorded = True
                 job.save(update_fields=["usage_recorded", "updated_at"])
             _callback(job, response)
+        except TerminalBatchError as exc:
+            _fail(job, str(exc))
+            errors += 1
+            continue
         except AIProviderError as exc:
             # transport/provider trouble must not burn the retry cap; the 24h age limit ends it
             if not exc.retryable:

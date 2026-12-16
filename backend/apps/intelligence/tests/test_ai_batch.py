@@ -316,3 +316,64 @@ def test_queue_summary_falls_back_to_live_when_batch_unavailable(monkeypatch):
                         lambda job_id, language: calls.append((job_id, language)))
     assert job_summary.queue_summary(job, "en") is True
     assert calls == [(str(job.pk), "en")]
+
+
+def test_poll_rotates_past_twenty_pending_jobs(monkeypatch):
+    from apps.intelligence.models import AIBatchJob
+
+    _route()
+    route = AIModelRoute.objects.first()
+    for i in range(21):
+        AIBatchJob.objects.create(provider="openai_compat", route=route, batch_id=f"b{i}", task="fast",
+                                  feature="job_summary", callback="", context={}, status="submitted")
+    seen = []
+
+    def in_progress(_route, batch_id):
+        seen.append(batch_id)
+        return "in_progress"
+
+    monkeypatch.setattr(gateway.PROVIDERS["openai_compat"], "batch_status", in_progress)
+    assert batch.poll() == {"done": 0, "errors": 0}
+    assert len(seen) == 20
+    assert batch.poll() == {"done": 0, "errors": 0}
+    assert "b20" in seen
+
+
+def test_empty_summary_is_terminal_and_not_retried(monkeypatch):
+    from apps.intelligence.models import AIBatchJob
+
+    _route()
+    AIGatewayConfig.objects.create(enabled=True)
+    gateway.invalidate()
+    job = _job_for_batch()
+    batch_job = AIBatchJob.objects.create(provider="openai_compat", route=AIModelRoute.objects.first(),
+                                          batch_id="b-empty", task="fast", feature="job_summary",
+                                          callback="job_summary",
+                                          context={"job_id": str(job.pk), "language": "en"},
+                                          status="submitted")
+    monkeypatch.setattr(gateway.PROVIDERS["openai_compat"], "batch_status", lambda route, bid: "ended")
+    monkeypatch.setattr(gateway.PROVIDERS["openai_compat"], "batch_results",
+                        lambda route, bid: {str(batch_job.pk): (LLMResponse(content="", model="m"), "")})
+
+    assert batch.poll() == {"done": 0, "errors": 1}
+    batch_job.refresh_from_db()
+    assert batch_job.status == "error" and batch_job.attempts == 0
+    assert AIUsage.objects.filter(feature="job_summary").count() == 1
+
+
+def test_retryable_provider_error_does_not_burn_attempts(monkeypatch):
+    from apps.intelligence.gateway.errors import AIProviderError
+    from apps.intelligence.models import AIBatchJob
+
+    _route()
+    job = AIBatchJob.objects.create(provider="openai_compat", route=AIModelRoute.objects.first(),
+                                    batch_id="b-retry", task="fast", feature="job_summary",
+                                    callback="", context={}, status="submitted")
+
+    def down(route, bid):
+        raise AIProviderError("down", retryable=True)
+
+    monkeypatch.setattr(gateway.PROVIDERS["openai_compat"], "batch_status", down)
+    assert batch.poll() == {"done": 0, "errors": 1}
+    job.refresh_from_db()
+    assert job.status == "submitted" and job.attempts == 0

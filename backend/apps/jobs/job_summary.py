@@ -80,13 +80,15 @@ def _store_summary(job: Job, language: str, text: str, model_id: str) -> JobAISu
 
 def apply_batch_summary(response, context: dict) -> None:
     """Batch callback: the provider's text is used once here and is never stored on the batch row."""
+    from apps.intelligence.gateway.batch import TerminalBatchError
+
     job = Job.objects.filter(pk=(context or {}).get("job_id")).first()
     if job is None:
-        raise ValueError("job not found for batch summary")
+        raise TerminalBatchError("job not found for batch summary")
     row = _store_summary(job, normalise_language((context or {}).get("language")),
                          response.content, getattr(response, "model", ""))
     if row is None:
-        raise ValueError("empty batch summary")
+        raise TerminalBatchError("empty batch summary")
 
 
 def fallback_batch_summary(context: dict) -> None:

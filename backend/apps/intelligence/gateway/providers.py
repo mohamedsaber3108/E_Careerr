@@ -178,6 +178,7 @@ class AnthropicProvider:
 
             price = price_for(route.provider, route.model_id)
             discount = (price.batch_discount or Decimal(0)) if price is not None else Decimal(0)
+            discount = min(max(discount, Decimal(0)), Decimal(1))
         except (ImportError, AttributeError):
             logger.warning("batch_discount_unavailable provider=%s", route.provider)
             discount = Decimal(0)
