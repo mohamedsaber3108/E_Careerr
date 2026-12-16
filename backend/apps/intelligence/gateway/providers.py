@@ -6,9 +6,12 @@ used only to build the request. Errors are scrubbed (gateway/sanitize.py) before
 """
 from __future__ import annotations
 
+import json
+import logging
 import time
 from dataclasses import dataclass
 from decimal import Decimal
+from urllib.parse import quote
 
 import httpx
 
@@ -16,6 +19,8 @@ from apps.intelligence.llm_plugin import LLMRequest, LLMResponse
 
 from .errors import AIProviderError
 from .sanitize import scrub
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -87,7 +92,7 @@ def _billed(route: ResolvedRoute, tin: int, tout: int) -> LLMResponse | None:
     return LLMResponse(content="", model=route.model_id, tokens_in=tin, tokens_out=tout, cost_usd=_cost(route, tin, tout))
 
 
-def _http(route: ResolvedRoute, method: str, url: str, *, headers: dict, json: dict) -> dict:
+def _request(route: ResolvedRoute, method: str, url: str, *, headers: dict, json: dict | None = None):
     """One HTTP call with the route's timeout. Status errors become AIProviderError without the key."""
     secrets = (route.api_key,)
     try:
@@ -109,10 +114,19 @@ def _http(route: ResolvedRoute, method: str, url: str, *, headers: dict, json: d
             retryable=r.status_code in (408, 409, 429) or r.status_code >= 500,
             status=r.status_code,
         )
+    return r
+
+
+def _http(route: ResolvedRoute, method: str, url: str, *, headers: dict, json: dict | None = None) -> dict:
     try:
-        return r.json()
+        return _request(route, method, url, headers=headers, json=json).json()
     except ValueError as e:
         raise AIProviderError("The provider sent an unreadable answer.", retryable=False) from e
+
+
+def _http_text(route: ResolvedRoute, method: str, url: str, *, headers: dict) -> str:
+    """For batch results, which Anthropic returns as JSON Lines rather than one JSON document."""
+    return _request(route, method, url, headers=headers).text
 
 
 def _params(route: ResolvedRoute, request: LLMRequest) -> tuple[int, float]:
@@ -123,6 +137,75 @@ def _params(route: ResolvedRoute, request: LLMRequest) -> tuple[int, float]:
 
 class AnthropicProvider:
     DEFAULT_URL = "https://api.anthropic.com"
+    supports_batch = True
+
+    def _batch_headers(self, route: ResolvedRoute) -> dict:
+        return {"x-api-key": route.api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+
+    def _batch_params(self, route: ResolvedRoute, request: LLMRequest) -> dict:
+        max_tokens, temperature = _params(route, request)
+        params = {
+            "model": route.model_id,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "messages": [{"role": "user", "content": request.prompt}],
+        }
+        if request.system_prompt:
+            params["system"] = request.system_prompt
+        return params
+
+    def create_batch(self, route: ResolvedRoute, items: list[tuple[str, LLMRequest]]) -> str:
+        """Submit [(custom_id, request)] and return the provider's batch id."""
+        body = {"requests": [{"custom_id": cid, "params": self._batch_params(route, req)} for cid, req in items]}
+        data = _http(route, "POST", (route.base_url or self.DEFAULT_URL).rstrip("/") + "/v1/messages/batches",
+                     headers=self._batch_headers(route), json=body)
+        return str(data.get("id") or "")
+
+    def _batch_url(self, route: ResolvedRoute, batch_id: str, suffix: str = "") -> str:
+        safe_id = quote(batch_id, safe="")
+        return (route.base_url or self.DEFAULT_URL).rstrip("/") + f"/v1/messages/batches/{safe_id}{suffix}"
+
+    def batch_status(self, route: ResolvedRoute, batch_id: str) -> str:
+        data = _http(route, "GET", self._batch_url(route, batch_id), headers=self._batch_headers(route), json=None)
+        return str(data.get("processing_status") or data.get("status") or "")
+
+    def batch_results(self, route: ResolvedRoute, batch_id: str) -> dict[str, tuple[LLMResponse | None, str]]:
+        """Read the JSONL results once. The caller records usage and hands the text on; we never store it."""
+        text = _http_text(route, "GET", self._batch_url(route, batch_id, "/results"),
+                          headers=self._batch_headers(route))
+        try:
+            from apps.intelligence.pricing import price_for
+
+            price = price_for(route.provider, route.model_id)
+            discount = (price.batch_discount or Decimal(0)) if price is not None else Decimal(0)
+            discount = min(max(discount, Decimal(0)), Decimal(1))
+        except (ImportError, AttributeError):
+            logger.warning("batch_discount_unavailable provider=%s", route.provider)
+            discount = Decimal(0)
+        out: dict[str, tuple[LLMResponse | None, str]] = {}
+        for line in text.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+                cid = str(row.get("custom_id") or "")
+                result = row.get("result") or {}
+                if result.get("type") != "succeeded":
+                    out[cid] = (None, str(result.get("type") or "error"))
+                    continue
+                message = result.get("message") or {}
+                body_text = "".join(b.get("text", "") for b in message.get("content", []) if isinstance(b, dict))
+                usage = message.get("usage", {}) or {}
+                tin, tout = int(usage.get("input_tokens", 0) or 0), int(usage.get("output_tokens", 0) or 0)
+                cread, cwrite = usage.get("cache_read_input_tokens"), usage.get("cache_creation_input_tokens")
+                cost = _cost(route, tin, tout) + _cache_cost(route, int(cread or 0), int(cwrite or 0))
+                cost = float(Decimal(str(cost)) * (Decimal(1) - discount))
+                out[cid] = (LLMResponse(content=body_text, model=route.model_id, tokens_in=tin, tokens_out=tout,
+                                        cost_usd=cost, metadata=_cache_meta(cread, cwrite)), "")
+            except (AttributeError, TypeError, ValueError):
+                continue  # one bad line must not lose the other results
+        return out
 
     def complete(self, route: ResolvedRoute, request: LLMRequest) -> LLMResponse:
         max_tokens, temperature = _params(route, request)

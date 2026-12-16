@@ -92,6 +92,14 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
 
     ai_credits.precheck(request.user_id, feature)  # 402 upgrade_required when enforced and out of credits
 
+    from apps.intelligence import semantic_cache
+
+    cache_embedding = None
+    if semantic_cache.enabled():
+        cached, cache_embedding = semantic_cache.lookup(request, task, feature, request.user_id)
+        if cached is not None:
+            return cached
+
     primary = resolve(task) if enabled() else None
     degraded_kind = ""
     if limit_hit is not None:
@@ -128,6 +136,8 @@ def generate(request: LLMRequest, *, feature: str = "") -> LLMResponse:
             resp = dataclasses.replace(resp, metadata={**resp.metadata, "budget_degraded": degraded_kind})
         usage.record(route=route, task=task, feature=feature, user_id=request.user_id, response=resp, request=request)
         ai_credits.charge(request.user_id, feature)  # only a successful call costs credits
+        if not limit_hit and not degraded_kind:
+            semantic_cache.store(request, task, feature, request.user_id, resp, cache_embedding)
         return resp
     assert last_exc is not None
     raise last_exc

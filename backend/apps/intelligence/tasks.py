@@ -315,3 +315,23 @@ def build_ai_cost_daily(days_back: int = 2):
 
     today = timezone.now().date()
     return {str(today - timedelta(days=i)): rebuild_day(today - timedelta(days=i)) for i in range(max(1, days_back))}
+
+
+@shared_task(name="intelligence.poll_ai_batches")
+def poll_ai_batches():
+    """Spec 13 R6: read finished provider batches once, record usage, run the feature callback."""
+    from .gateway import batch
+
+    result = batch.poll()
+    logger.info("ai_batches_polled", **result)
+    return result
+
+
+@shared_task(name="intelligence.purge_semantic_cache")
+def purge_semantic_cache():
+    """Spec 13 R5: delete expired cached answers (they hold encrypted user content)."""
+    from . import semantic_cache
+
+    deleted = semantic_cache.purge_expired()
+    logger.info("semantic_cache_purged", deleted=deleted)
+    return deleted

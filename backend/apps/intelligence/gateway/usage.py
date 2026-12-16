@@ -40,35 +40,41 @@ def _cache_tokens(response, key: str):
 
 
 def record(*, route, task: str, feature: str, user_id: int | None, response=None, error: str = "",
-           staff_id: int | None = None, request=None) -> None:
+           staff_id: int | None = None, request=None, source: str | None = None) -> bool:
     try:
         from apps.intelligence.models import AIUsage
 
         tin, tout, cost, estimated = _counts(route, response, request)
         AIUsage.objects.create(
             task=task[:20], feature=(feature or "")[:60], user_id=user_id, staff_id=staff_id, provider=route.provider,
-            source=route.source, model_id=(route.model_id or "")[:200],
+            source=(source or route.source)[:10], model_id=(route.model_id or "")[:200],
             tokens_in=tin, tokens_out=tout, tokens_estimated=estimated,
             cache_read_tokens=_cache_tokens(response, "cache_read_tokens"),
             cache_write_tokens=_cache_tokens(response, "cache_write_tokens"),
             cost_usd=Decimal(str(round(cost, 6))),
             latency_ms=getattr(response, "latency_ms", 0) or 0, ok=not error, error_class=error[:60],
         )
-        if response is not None and (tin or tout):
-            from .tokens import add_to_tally
+        try:
+            if response is not None and (tin or tout):
+                from .tokens import add_to_tally
 
-            # the caller's own record of this request (Rashid daily cap); a failed call the provider billed counts too
-            add_to_tally(tin, tout, estimated)
-        # the spend sums are cached for a few seconds; a successful paid call should move them
-        if response is not None and cost:
-            from .budget import _month_start
+                # the caller's own record of this request (Rashid daily cap); a failed call the
+                # provider billed counts too
+                add_to_tally(tin, tout, estimated)
+            # the spend sums are cached for a few seconds; a successful paid call should move them
+            if response is not None and cost:
+                from .budget import _month_start
 
-            cache.delete_many([f"ai:spend:{_month_start():%Y%m}:*", f"ai:spend:{_month_start():%Y%m}:{feature}"])
-            if user_id:
-                from django.utils import timezone
+                cache.delete_many([f"ai:spend:{_month_start():%Y%m}:*", f"ai:spend:{_month_start():%Y%m}:{feature}"])
+                if user_id:
+                    from django.utils import timezone
 
-                now = timezone.now()
-                cache.delete(f"ai:spend:user:m:{now.replace(day=1):%Y%m%d}:{user_id}")
-                cache.delete(f"ai:spend:user:d:{now:%Y%m%d}:{user_id}")
+                    now = timezone.now()
+                    cache.delete(f"ai:spend:user:m:{now.replace(day=1):%Y%m%d}:{user_id}")
+                    cache.delete(f"ai:spend:user:d:{now:%Y%m%d}:{user_id}")
+        except Exception:
+            logger.exception("ai_usage_post_record_failed")
+        return True
     except Exception:
         logger.exception("ai_usage_record_failed")
+        return False
