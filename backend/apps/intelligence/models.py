@@ -539,7 +539,8 @@ class AISemanticCacheEntry(UUIDModel):
     task = models.CharField(max_length=20, blank=True)
     feature = models.CharField(max_length=60, blank=True)
     prompt_sha256 = models.CharField(max_length=64, db_index=True)
-    embedding = models.JSONField(default=list)
+    shape_sha256 = models.CharField(max_length=64, db_index=True, default="")
+    embedding = EncryptedTextField(default="")
     response = EncryptedTextField()
     model_id = models.CharField(max_length=200, blank=True)
     cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
@@ -558,7 +559,10 @@ class AISemanticCacheEntry(UUIDModel):
 class AISemanticCacheHit(models.Model):
     """One cache hit, so the cost-lever panel can show measured savings over the last 30 days."""
 
-    entry = models.ForeignKey(AISemanticCacheEntry, on_delete=models.CASCADE, related_name="hits")
+    entry = models.ForeignKey(AISemanticCacheEntry, null=True, blank=True, on_delete=models.SET_NULL,
+                              related_name="hits")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="+")
     saved_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 

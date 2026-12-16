@@ -20,6 +20,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_noop
 
 from apps.accounts import mfa
 from apps.core.admin_gates import gated, table_probe
@@ -187,10 +188,10 @@ def status_cards():
 
 
 LEVER_LABELS = {
-    "ai_prompt_cache": ("Prompt caching", "prompt_cache"),
-    "ai_semantic_cache": ("Semantic answer cache", "semantic_cache"),
-    "ai_auto_route": ("Auto route text tasks to the cheapest model", "auto_route"),
-    "ai_batch_jobs": ("Batch AI jobs", "batch"),
+    "ai_prompt_cache": (gettext_noop("Prompt caching"), "prompt_cache"),
+    "ai_semantic_cache": (gettext_noop("Semantic answer cache"), "semantic_cache"),
+    "ai_auto_route": (gettext_noop("Auto route text tasks to the cheapest model"), "auto_route"),
+    "ai_batch_jobs": (gettext_noop("Batch AI jobs"), "batch"),
 }
 
 
@@ -200,8 +201,13 @@ def lever_rows():
     from apps.intelligence import levers
 
     totals = levers.savings()
-    return [{"key": key, "label": _(label), "enabled": is_enabled(key, default=False),
-             "saving": totals[saving_key]} for key, (label, saving_key) in LEVER_LABELS.items()]
+    rows = [{"key": key, "label": _(label), "enabled": is_enabled(key, default=False),
+             "saving": totals[saving_key],
+             "potential": totals.get(f"{saving_key}_potential", Decimal(0)), "toggle": True}
+            for key, (label, saving_key) in LEVER_LABELS.items()]
+    rows.append({"key": "", "label": _("Per-task max tokens"), "enabled": True,
+                 "saving": totals["max_tokens"], "potential": Decimal(0), "toggle": False})
+    return rows
 
 
 # ── write handlers: each returns True when something was saved ────────────────
@@ -211,14 +217,22 @@ def _toggle_lever(request, reason):
     key = request.POST.get("lever")
     if key not in LEVER_LABELS:
         return _fail(request, _("Choose a cost lever."))
+    enabled = request.POST.get("enabled") == "1"
     label = LEVER_LABELS[key][0]
     with transaction.atomic():
-        flag = FeatureFlag.objects.filter(key=key).first()
+        flag = FeatureFlag.objects.select_for_update().filter(key=key).first()
         before = bool(flag and flag.is_enabled)
-        flag, _created = FeatureFlag.objects.update_or_create(
-            key=key, defaults={"label": label, "description": label, "category": "ai", "is_enabled": not before})
+        if flag is None:
+            flag = FeatureFlag.objects.create(key=key, label=label, description=label,
+                                              category="ai", is_enabled=enabled)
+        else:
+            flag.is_enabled = enabled
+            flag.save(update_fields=["is_enabled"])
         _audit(request, "ai.lever.set", f"ai-lever:{key}", reason,
                {"enabled": before}, {"enabled": flag.is_enabled})
+    import importlib
+
+    importlib.import_module("apps.intelligence.gateway.resolve").invalidate()
     messages.success(request, _("Cost lever updated."))
     return True
 

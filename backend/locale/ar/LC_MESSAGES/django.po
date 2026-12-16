@@ -22331,3 +22331,6 @@ msgstr "توجيه مهام النص تلقائيًا إلى أرخص نموذج
 
 msgid "Batch AI jobs"
 msgstr "مهام الذكاء الاصطناعي الدفعية"
+
+msgid "possible"
+msgstr "ممكن"

@@ -325,3 +325,13 @@ def poll_ai_batches():
     result = batch.poll()
     logger.info("ai_batches_polled", **result)
     return result
+
+
+@shared_task(name="intelligence.purge_semantic_cache")
+def purge_semantic_cache():
+    """Spec 13 R5: delete expired cached answers (they hold encrypted user content)."""
+    from . import semantic_cache
+
+    deleted = semantic_cache.purge_expired()
+    logger.info("semantic_cache_purged", deleted=deleted)
+    return deleted

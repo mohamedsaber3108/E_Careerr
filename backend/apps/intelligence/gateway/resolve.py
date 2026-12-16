@@ -70,7 +70,15 @@ def _load() -> None:
                 cheapest = min(priced, key=lambda r: r.cost_in_per_1k + r.cost_out_per_1k)
                 for t in ("chat", "reasoning", "fast"):
                     if t in routes:
-                        routes[t] = dataclasses.replace(cheapest, task=t)
+                        base = routes[t]
+                        # keep the task's own generation settings; only the provider/model/price changes
+                        routes[t] = dataclasses.replace(
+                            base, provider=cheapest.provider, model_id=cheapest.model_id,
+                            source=cheapest.source, base_url=cheapest.base_url, api_key=cheapest.api_key,
+                            cost_in_per_1k=cheapest.cost_in_per_1k, cost_out_per_1k=cheapest.cost_out_per_1k,
+                            cache_read_per_1k=cheapest.cache_read_per_1k,
+                            cache_write_per_1k=cheapest.cache_write_per_1k,
+                        )
     _cache.update(at=time.monotonic(), enabled=bool(cfg and cfg.enabled),
                   no_pii=bool(cfg and cfg.no_pii_mode), routes=routes)
 
@@ -96,6 +104,14 @@ def resolve(task: str) -> ResolvedRoute | None:
     """The admin-chosen route for `task`, or None (then the caller uses the legacy Bedrock path)."""
     _ensure()
     return _cache["routes"].get(task)
+
+
+def cheapest_text_route() -> ResolvedRoute | None:
+    """The cheapest priced chat/reasoning/fast route, for the cost-lever estimate and auto route."""
+    _ensure()
+    priced = [r for t, r in _cache["routes"].items()
+              if t in ("chat", "reasoning", "fast") and (r.cost_in_per_1k + r.cost_out_per_1k) > 0]
+    return min(priced, key=lambda r: r.cost_in_per_1k + r.cost_out_per_1k) if priced else None
 
 
 @receiver([post_save, post_delete], sender="intelligence.AIModelRoute")
