@@ -175,7 +175,7 @@ def test_bint_takes_four_tokens_and_ibn_takes_three():
 
 
 def test_bint_before_a_common_noun_is_left_alone():
-    for plain in ("بنت الجيران", "هذه بنت الحارة"):
+    for plain in ("بنت الجيران", "هذه بنت الحارة", "بنت تعمل في الشركة"):
         assert pii.redact_pii(plain, names_addresses=True) == plain
 
 
@@ -197,6 +197,10 @@ def test_english_honorific_masks_the_whole_name_shape():
         "Dr.Hana called": "Dr. [NAME] called",
         "Dr. Hana Ibrahim Hospital Cairo": "Dr. [NAME] Hospital Cairo",
         "Dr. Hana Senior Lecturer": "Dr. [NAME] Senior Lecturer",
+        "Eng. SQL Developer wanted": "Eng. SQL Developer wanted",
+        "Dr. Hana CEO of the clinic": "Dr. [NAME] CEO of the clinic",
+        "Dr. Hana PhD in physics": "Dr. [NAME] PhD in physics",
+        "Ms Word and Ms Excel": "Ms Word and Ms Excel",
     }
     for text, want in cases.items():
         assert pii.redact_pii(text, names_addresses=True) == want, text

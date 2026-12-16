@@ -143,12 +143,13 @@ _BINT = re.compile(_k(r"(?<!\w)بنت(?!\w)"))
 # English honorific + a first name: "Dr. Hana", "Eng. Omar Khaled". Case-sensitive: the name is capitalised.
 _EN_HONOR = re.compile(r"(?<![\w])(?:Dr|Mr|Mrs|Ms|Miss|Eng|Engr|Prof|Professor|Sir|Madam)\b\.?")
 # A name token: capital letter, then letters of any script, joined by ' ’ or - (Al-Rashid, McDonald, O'Brien, José).
-_EN_NAME_TOK = re.compile(r"[ \t]*([A-Z][^\W\d_]*(?:['’-][^\W\d_]+)*)")  # "Dr.Hana" too; a newline ends the run
+# "Dr.Hana" too; a newline ends the run; two capitals in a row (SQL, AWS, CEO, PhD-style acronyms) are not a name.
+_EN_NAME_TOK = re.compile(r"[ \t]*(?![A-Z]{2})([A-Z][^\W\d_]*(?:['’-][^\W\d_]+)*)")
 # Capitalised words that follow a name in ordinary text, and the words that follow "Eng" meaning English.
 _EN_NOT_NAME = frozenset("""
 thanks thank please regards hello hi email phone tel mobile contact call today tomorrow yesterday monday tuesday
 wednesday thursday friday saturday sunday literature language level course class degree office development
-hospital clinic laboratory laboratories university college school company
+hospital clinic laboratory laboratories university college school company word excel powerpoint outlook access phd
 """.split())
 # أم is also the word "or": it is kinship only when a likely name follows (one token, no "ال", no common word).
 _UMM = re.compile(_k(r"(?<!\w)[أا]م(?!\w)"))
