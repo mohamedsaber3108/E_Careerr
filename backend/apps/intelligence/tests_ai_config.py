@@ -81,7 +81,7 @@ def test_the_key_is_write_only_everywhere(monkeypatch, caplog):
     r2 = c.put(f"{BASE}credentials/{cid}/", {"api_key": NEW_CANARY, "test_model_id": "m1", "reason": "rotate"}, format="json")
     assert r2.status_code == 200
     surfaces.append(r2.content.decode())
-    assert c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "m1", "is_active": True,
+    assert c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "m1", "is_active": True, "cost_in_per_1k": "0.001",
                                      "reason": "go"}, format="json").status_code == 201
     assert c.put(BASE + "enabled/", {"enabled": True, "reason": "go"}, format="json").status_code == 200
     from apps.intelligence.llm_plugin import LLMRequest
@@ -161,8 +161,8 @@ def test_routes_one_active_per_task_fallback_and_in_use_delete(monkeypatch):
     _ok_http(monkeypatch)
     c, _ = _root()
     cid = _create_cred(c).json()["data"]["id"]
-    r1 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "a", "is_active": True, "reason": "r"}, format="json")
-    r2 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "b", "is_active": True, "reason": "r"}, format="json")
+    r1 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "a", "is_active": True, "cost_in_per_1k": "0.001", "reason": "r"}, format="json")
+    r2 = c.post(BASE + "routes/", {"task": "chat", "credential_id": cid, "model_id": "b", "is_active": True, "cost_in_per_1k": "0.001", "reason": "r"}, format="json")
     assert r1.status_code == r2.status_code == 201
     assert list(AIModelRoute.objects.filter(is_active=True).values_list("model_id", flat=True)) == ["b"]
     fid = r1.json()["data"]["id"]
@@ -280,3 +280,26 @@ def test_usage_by_task_route_product_area_and_staff_for_1_7_30_days():
     assert [(s["staff_id"], s["calls"], Decimal(s["cost_usd"])) for s in d1["by_staff"]] == [(root.pk, 1, Decimal("0.04"))]
     assert {a["area"]: a["calls"] for a in d30["by_area"]}["rashid"] == 3  # the 10-day-old row counts in 30 days
     assert {a["area"]: a["calls"] for a in get(7)["by_area"]}["rashid"] == 2
+
+
+@pytest.mark.django_db
+def test_plan_and_user_daily_budget_scopes():
+    from decimal import Decimal
+
+    from apps.intelligence.models import AIBudget
+    from apps.payments.models_catalogue import Plan
+
+    c, _ = _root()
+    Plan.objects.create(slug="pro-api", name_en="Pro API")
+    r = c.put(BASE + "budgets/", {"scope": "plan", "feature_key": "pro-api", "monthly_limit_usd": "5",
+                                  "hard_stop": True, "reason": "plan cap"}, format="json")
+    assert r.status_code == 200, r.content
+    assert c.put(BASE + "budgets/", {"scope": "plan", "feature_key": "typo", "monthly_limit_usd": "5",
+                                     "reason": "bad"}, format="json").status_code == 400
+    assert c.put(BASE + "budgets/", {"scope": "user_daily", "feature_key": "abc",
+                                     "daily_limit_usd": "0.5", "reason": "bad"}, format="json").status_code == 400
+    user = User.objects.create_user(email="api-daily@example.test", password=None)
+    r = c.put(BASE + "budgets/", {"scope": "user_daily", "feature_key": str(user.pk),
+                                  "daily_limit_usd": "0.5", "reason": "daily cap"}, format="json")
+    assert r.status_code == 200, r.content
+    assert AIBudget.objects.get(scope="user_daily", feature_key=str(user.pk)).daily_limit_usd == Decimal("0.5")

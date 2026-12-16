@@ -171,7 +171,7 @@ def test_active_source_shows_env_fallback_then_admin_key(client, boss, fake_test
     cred = AIProviderCredential.objects.get()
     _post(client, action="toggle_gateway", enabled="1")
     _post(client, action="save_route", task="chat", credential_id=cred.pk, model_id="chat-model", timeout_s="30",
-          retries="1", is_active="on")
+          retries="1", cost_in_per_1k="0.001", is_active="on")
     page = client.get(reverse("admin:ai_config")).content.decode()
     assert "Admin key" in page and "chat-model" in page
 
@@ -209,7 +209,8 @@ def test_test_connection_button_shows_result_latency_model_and_sanitised_error(c
 def test_route_check_lists_every_active_route(client, boss, fake_test, monkeypatch):
     _save_cred(client)
     cred = AIProviderCredential.objects.get()
-    _post(client, action="save_route", task="fast", credential_id=cred.pk, model_id="fast-1", is_active="on")
+    _post(client, action="save_route", task="fast", credential_id=cred.pk, model_id="fast-1",
+          cost_in_per_1k="0.001", is_active="on")
     monkeypatch.setattr(gateway, "test_routes", lambda task="": [
         {"task": "fast", "provider": "openai_compat", "model": "fast-1", "ok": True, "latency_ms": 9, "error": ""}])
     r = _post(client, action="test_routes")
@@ -229,7 +230,7 @@ def test_every_task_gets_a_route_with_parameters_and_fallback_and_one_active_per
     chat = AIModelRoute.objects.get(task="chat")
     assert (chat.temperature, chat.max_tokens, chat.timeout_s, chat.retries) == (0.3, 500, 20, 2)
     _post(client, action="save_route", task="chat", credential_id=cred.pk, model_id="chat-b",
-          fallback_route_id=chat.pk, is_active="on")
+          fallback_route_id=chat.pk, cost_in_per_1k="0.001", is_active="on")
     assert AIModelRoute.objects.filter(task="chat", is_active=True).count() == 1
     new = AIModelRoute.objects.get(task="chat", model_id="chat-b")
     assert new.fallback_route_id == chat.pk
@@ -273,7 +274,8 @@ def test_gateway_switch_is_audited(client, boss):
 def test_credential_in_use_cannot_be_deleted(client, boss, fake_test):
     _save_cred(client)
     cred = AIProviderCredential.objects.get()
-    _post(client, action="save_route", task="chat", credential_id=cred.pk, model_id="m", is_active="on")
+    _post(client, action="save_route", task="chat", credential_id=cred.pk, model_id="m",
+          cost_in_per_1k="0.001", is_active="on")
     _post(client, action="delete_credential", cred_id=cred.pk)
     assert AIProviderCredential.objects.exists()
     AIModelRoute.objects.all().delete()

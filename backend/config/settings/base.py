@@ -779,3 +779,6 @@ LOGGING = {
 # ── Sentry Error Tracking ─────────────────────────────────────────────────────
 # Started in apps.core.apps.CoreConfig.ready via apps.core.error_tracking (scrubbed, release from the git sha).
 SENTRY_DSN = config("SENTRY_DSN", default="")
+
+# Spec 13: EGP per 1 USD, used only to estimate AI margin for plans priced in EGP (0 = unknown)
+AI_COST_EGP_PER_USD = config("AI_COST_EGP_PER_USD", default=0, cast=float)

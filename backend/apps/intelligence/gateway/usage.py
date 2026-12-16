@@ -29,6 +29,16 @@ def _counts(route, response, request) -> tuple[int, int, float, bool]:
     return tin, tout, cost, True
 
 
+def _cache_tokens(response, key: str):
+    """Spec 13 R5: the provider's own prompt-cache count, or None when it reported nothing."""
+    meta = getattr(response, "metadata", None) or {}
+    value = meta.get(key) if isinstance(meta, dict) else None
+    try:
+        return None if value is None else max(0, int(value))
+    except (TypeError, ValueError):
+        return None
+
+
 def record(*, route, task: str, feature: str, user_id: int | None, response=None, error: str = "",
            staff_id: int | None = None, request=None) -> None:
     try:
@@ -39,6 +49,8 @@ def record(*, route, task: str, feature: str, user_id: int | None, response=None
             task=task[:20], feature=(feature or "")[:60], user_id=user_id, staff_id=staff_id, provider=route.provider,
             source=route.source, model_id=(route.model_id or "")[:200],
             tokens_in=tin, tokens_out=tout, tokens_estimated=estimated,
+            cache_read_tokens=_cache_tokens(response, "cache_read_tokens"),
+            cache_write_tokens=_cache_tokens(response, "cache_write_tokens"),
             cost_usd=Decimal(str(round(cost, 6))),
             latency_ms=getattr(response, "latency_ms", 0) or 0, ok=not error, error_class=error[:60],
         )
@@ -52,5 +64,11 @@ def record(*, route, task: str, feature: str, user_id: int | None, response=None
             from .budget import _month_start
 
             cache.delete_many([f"ai:spend:{_month_start():%Y%m}:*", f"ai:spend:{_month_start():%Y%m}:{feature}"])
+            if user_id:
+                from django.utils import timezone
+
+                now = timezone.now()
+                cache.delete(f"ai:spend:user:m:{now.replace(day=1):%Y%m%d}:{user_id}")
+                cache.delete(f"ai:spend:user:d:{now:%Y%m%d}:{user_id}")
     except Exception:
         logger.exception("ai_usage_record_failed")

@@ -266,10 +266,46 @@ class AIModelRoute(models.Model):
         return f"{self.task} -> {self.credential.provider}:{self.model_id}"
 
 
-class AIBudget(models.Model):
-    """Monthly spend limit. scope=global covers every feature; scope=feature covers one feature key."""
+class AIModelPrice(models.Model):
+    """Spec 13 R3: the price list for one provider model, in USD per million tokens.
 
-    SCOPES = [("global", "Global"), ("feature", "One feature")]
+    The newest row with effective_from on or before today is the price in force. A route whose own cost fields are 0
+    reads its price from here, and a route with no price at all cannot be made active.
+    """
+
+    provider = models.CharField(max_length=20, choices=AIProviderCredential.PROVIDERS)
+    model_id = models.CharField(max_length=200)
+    input_per_1m = models.DecimalField(max_digits=12, decimal_places=6)
+    output_per_1m = models.DecimalField(max_digits=12, decimal_places=6)
+    cache_read_per_1m = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    cache_write_per_1m = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    # share taken off by the provider's batch API, 0 to 1 (0.5 = half price)
+    batch_discount = models.DecimalField(max_digits=4, decimal_places=3, default=0)
+    effective_from = models.DateField()
+    source_url = models.URLField(max_length=300, blank=True)
+    # True for prices we could not check against the provider's own price list (the owner confirms them)
+    owner_to_confirm = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_model_price"
+        ordering = ["provider", "model_id", "-effective_from"]
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "model_id", "effective_from"],
+                                    name="intelligence_price_unique_per_day"),
+        ]
+
+    def __str__(self):
+        return f"{self.provider}:{self.model_id} from {self.effective_from}"
+
+
+class AIBudget(models.Model):
+    """Spend limit. scope=global covers everything, feature covers one feature key, plan gives a plan's users a
+    per-person allowance (feature_key = plan slug), user_daily is one person's daily allowance (feature_key =
+    user id)."""
+
+    SCOPES = [("global", "Global"), ("feature", "One feature"), ("plan", "Plan"),
+              ("user_daily", "One user per day")]
 
     scope = models.CharField(max_length=10, choices=SCOPES)
     feature_key = models.CharField(max_length=60, blank=True)
@@ -307,6 +343,9 @@ class AIUsage(models.Model):
     tokens_out = models.PositiveIntegerField(default=0)
     # True when the provider reported no usage and the counts come from gateway/tokens.py (AI-09)
     tokens_estimated = models.BooleanField(default=False)
+    # Spec 13 R5: prompt-cache tokens as the provider reported them. Empty = the provider said nothing.
+    cache_read_tokens = models.PositiveIntegerField(null=True, blank=True)
+    cache_write_tokens = models.PositiveIntegerField(null=True, blank=True)
     cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
     latency_ms = models.PositiveIntegerField(default=0)
     ok = models.BooleanField(default=True)
@@ -318,6 +357,38 @@ class AIUsage(models.Model):
 
 
 # ── Admin control plane, AI area (master spec 11.1, 11.2, 11.5) ───────────────
+class AICostDaily(models.Model):
+    """Spec 13 R2: AI cost per day, user, plan, feature, task and model, rebuilt each night from AIUsage.
+
+    A derived table: `costs.rebuild_day` replaces one day's rows from AIUsage, so a rerun gives the same rows.
+    Pages read this table, never AIUsage, so the cost centre stays fast.
+    """
+
+    day = models.DateField(db_index=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="+")
+    plan = models.CharField(max_length=80, blank=True, help_text="Plan slug on the day it was built; empty = none.")
+    feature = models.CharField(max_length=60, blank=True)
+    task = models.CharField(max_length=20, blank=True)
+    model_id = models.CharField(max_length=200, blank=True)
+    calls = models.PositiveIntegerField(default=0)
+    tokens_in = models.PositiveBigIntegerField(default=0)
+    tokens_out = models.PositiveBigIntegerField(default=0)
+    cache_read_tokens = models.PositiveBigIntegerField(default=0)
+    cache_write_tokens = models.PositiveBigIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=14, decimal_places=6, default=0)
+    built_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "intelligence_ai_cost_daily"
+        ordering = ["-day", "-cost_usd"]
+        indexes = [models.Index(fields=["day", "plan"]), models.Index(fields=["day", "feature"]),
+                   models.Index(fields=["user", "day"])]
+
+    def __str__(self):
+        return f"{self.day} {self.feature or '-'} {self.cost_usd}"
+
+
 class AIRedactionPolicy(models.Model):
     """Which PII classes are stripped from the prompt before it is sent to one provider (spec 11.1).
     No row for a provider = nothing extra is stripped (the behaviour before this policy existed)."""
@@ -406,3 +477,17 @@ class AIEvalResult(models.Model):
     class Meta:
         db_table = "intelligence_ai_eval_result"
         ordering = ["id"]
+
+
+from django.db import transaction  # noqa: E402
+from django.db.models.signals import post_delete, post_save  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+@receiver([post_save, post_delete], sender=AIBudget)
+def _ai_budget_limits_cache_changed(sender, **kwargs):
+    """Spec 13 R4: a budget change applies on the next request, not after the cache minute."""
+    from apps.intelligence.gateway import limits
+
+    limits.forget()
+    transaction.on_commit(limits.forget)

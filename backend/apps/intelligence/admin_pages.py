@@ -25,12 +25,12 @@ from apps.accounts import mfa
 from apps.core.admin_gates import gated, table_probe
 from apps.core.admin_upgrade import register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record, record_strict
-from apps.intelligence import gateway
+from apps.intelligence import gateway, pricing
 from apps.intelligence.config_views import PRODUCT_AREAS, PROVIDERS, TASKS, _budget_row, _check_provider_fields, _key_source
 from apps.intelligence.gateway import budget as gw_budget
 from apps.intelligence.gateway.sanitize import scrub
 from apps.intelligence.models import (
-    AI_TASKS, AIBudget, AIGatewayConfig, AIModelRoute, AIProviderCredential, AIUsage,
+    AI_TASKS, AIBudget, AIGatewayConfig, AIModelPrice, AIModelRoute, AIProviderCredential, AIUsage,
 )
 
 logger = logging.getLogger(__name__)
@@ -74,6 +74,8 @@ def _decimal(raw, *, lo=None, hi=None, allow_blank=True):
         value = Decimal(raw)
     except InvalidOperation as exc:
         raise ValueError(_("Enter a valid number.")) from exc
+    if not value.is_finite():  # NaN and Infinity parse but cannot be compared
+        raise ValueError(_("Enter a valid number."))
     if (lo is not None and value < lo) or (hi is not None and value > hi):
         raise ValueError(_("The number is out of range."))
     return value
@@ -114,11 +116,36 @@ def credential_rows():
 
 
 def route_rows():
+    table = pricing.prices_in_force()  # one query for every route's price
     return [{"id": r.pk, "task": r.task, "task_label": r.get_task_display(), "credential": r.credential,
              "provider": r.credential.provider, "model_id": r.model_id, "temperature": r.temperature,
              "max_tokens": r.max_tokens, "timeout_s": r.timeout_s, "retries": r.retries,
-             "fallback": r.fallback_route, "is_active": r.is_active}
+             "fallback": r.fallback_route, "is_active": r.is_active,
+             "price_source": pricing.route_costs(r.credential.provider, r.model_id, r.cost_in_per_1k,
+                                                 r.cost_out_per_1k, table)[2]}
             for r in AIModelRoute.objects.select_related("credential", "fallback_route").order_by("task", "-is_active")]
+
+
+def _price_row(p):
+    return {"id": p.pk, "provider": p.provider, "model_id": p.model_id, "input_per_1m": str(p.input_per_1m),
+            "output_per_1m": str(p.output_per_1m),
+            "cache_read_per_1m": None if p.cache_read_per_1m is None else str(p.cache_read_per_1m),
+            "cache_write_per_1m": None if p.cache_write_per_1m is None else str(p.cache_write_per_1m),
+            "batch_discount": str(p.batch_discount), "effective_from": p.effective_from.isoformat(),
+            "source_url": p.source_url, "owner_to_confirm": p.owner_to_confirm}
+
+
+def price_rows():
+    return [_price_row(p) for p in AIModelPrice.objects.all()]
+
+
+def _price_to_edit(request):
+    """The row named by ?edit_price=<id>, to fill the price form (same day = the same row is updated)."""
+    raw = str(request.GET.get("edit_price") or "")
+    if not (raw.isascii() and raw.isdigit()):  # "²" passes isdigit() but int() refuses it
+        return None
+    row = AIModelPrice.objects.filter(pk=int(raw)).first()
+    return _price_row(row) if row else None
 
 
 def active_source() -> dict:
@@ -283,6 +310,10 @@ def _save_route(request, reason):
     except ValueError as exc:
         return _fail(request, str(exc))
     active = p.get("is_active") == "on"
+    if active and not pricing.has_price(cred.provider, model_id, cost_in, cost_out):
+        # spec 13 R3: no active route without a price
+        return _fail(request, _("This model has no price. Add it to the model price list, or enter the route's "
+                                "cost per 1000 tokens, before you make the route active."))
     try:
         with transaction.atomic():
             route = AIModelRoute.objects.select_for_update().filter(pk=p.get("route_id")).first() \
@@ -326,17 +357,36 @@ def _delete_route(request, reason):
 def _save_budget(request, reason):
     p = request.POST
     scope = p.get("scope")
-    if scope not in ("global", "feature"):
+    if scope not in ("global", "feature", "plan", "user_daily"):
         return _fail(request, _("Choose a budget scope."))
-    key = str(p.get("feature_key") or "").strip()[:60] if scope == "feature" else ""
+    key = str(p.get("feature_key") or "").strip()[:60] if scope != "global" else ""
     if scope == "feature" and not key:
         return _fail(request, _("A feature key is required for a feature budget."))
+    if scope == "plan" and not key:
+        return _fail(request, _("A plan slug is required for a plan budget."))
+    if scope == "user_daily" and not key:
+        return _fail(request, _("A user id is required for a user daily budget."))
+    if scope == "user_daily":
+        from django.contrib.auth import get_user_model
+
+        if (not key.isascii() or not key.isdigit() or len(key) > 18
+                or not get_user_model().objects.filter(pk=int(key)).exists()):
+            return _fail(request, _("Enter the id of an existing user."))
+    if scope == "plan":
+        from apps.payments.models_catalogue import Plan
+
+        if not Plan.objects.filter(slug=key).exists():
+            return _fail(request, _("Enter the slug of an existing plan."))
     try:
-        limit = _decimal(p.get("monthly_limit_usd"), lo=0, hi=10_000_000, allow_blank=False)
+        limit = _decimal(p.get("monthly_limit_usd"), lo=0, hi=10_000_000, allow_blank=scope == "user_daily")
         daily = _decimal(p.get("daily_limit_usd"), lo=0, hi=10_000_000)
     except ValueError as exc:
         return _fail(request, str(exc))
-    if daily is not None and daily > limit:
+    if scope == "user_daily" and daily is None:
+        return _fail(request, _("A daily limit is required for a user daily budget."))
+    if limit is None:
+        limit = 0
+    if daily is not None and limit and daily > limit:
         return _fail(request, _("The daily limit cannot be above the monthly limit."))
     hard = p.get("hard_stop") == "on"
     with transaction.atomic():
@@ -360,6 +410,54 @@ def _delete_budget(request, reason):
         b.delete()
         _audit(request, "ai.budget.delete", f"ai-budget:{pk}", reason, info, None)
     messages.success(request, _("Budget deleted."))
+    return True
+
+
+def _save_price(request, reason):
+    """Spec 13 R3: add or change one model price (USD per million tokens). Same day + model = the same row."""
+    from datetime import date
+
+    p = request.POST
+    provider = p.get("provider")
+    if provider not in dict(AIProviderCredential.PROVIDERS):
+        return _fail(request, _("Choose a provider."))
+    model_id = str(p.get("model_id") or "").strip()
+    if not model_id or len(model_id) > 200:
+        return _fail(request, _("A model id is required."))
+    try:
+        cin = _decimal(p.get("input_per_1m"), lo=0, hi=100000, allow_blank=False)
+        cout = _decimal(p.get("output_per_1m"), lo=0, hi=100000, allow_blank=False)
+        cread = _decimal(p.get("cache_read_per_1m"), lo=0, hi=100000)
+        cwrite = _decimal(p.get("cache_write_per_1m"), lo=0, hi=100000)
+        batch = _decimal(p.get("batch_discount") or "0", lo=0, hi=1, allow_blank=False)
+    except ValueError as exc:
+        return _fail(request, str(exc))
+    if not (cin or cout):
+        return _fail(request, _("A price of 0 for both input and output is not a price."))
+    raw_day = str(p.get("effective_from") or "").strip()
+    try:
+        day = date.fromisoformat(raw_day) if raw_day else timezone.localdate()
+    except ValueError:
+        return _fail(request, _("Enter the date as YYYY-MM-DD."))
+    url = str(p.get("source_url") or "").strip()
+    if url and (not url.startswith("https://") or len(url) > 300):
+        return _fail(request, _("The source link must start with https://."))
+    try:
+        with transaction.atomic():
+            existing = AIModelPrice.objects.select_for_update().filter(
+                provider=provider, model_id=model_id, effective_from=day).first()
+            before = _price_row(existing) if existing else None
+            row, _created = AIModelPrice.objects.update_or_create(
+                provider=provider, model_id=model_id, effective_from=day,
+                defaults={"input_per_1m": cin, "output_per_1m": cout, "cache_read_per_1m": cread,
+                          "cache_write_per_1m": cwrite, "batch_discount": batch, "source_url": url,
+                          "owner_to_confirm": p.get("owner_to_confirm") == "on"})
+            row.refresh_from_db()  # the audit shows the stored (rounded) values
+            _audit(request, "ai.price.save", f"ai-price:{provider}:{model_id}:{day}", reason, before,
+                   _price_row(row))
+    except IntegrityError:
+        return _fail(request, _("Someone else saved this price at the same time. Try again."))
+    messages.success(request, _("Model price saved."))
     return True
 
 
@@ -435,6 +533,7 @@ WRITE_ACTIONS = {
     "save_redaction": _save_redaction,
     "toggle_gateway": _toggle_gateway, "toggle_no_pii": _toggle_no_pii, "delete_credential": _delete_credential, "save_route": _save_route,
     "delete_route": _delete_route, "save_budget": _save_budget, "delete_budget": _delete_budget,
+    "save_price": _save_price,
 }
 
 
@@ -443,7 +542,8 @@ def _config_context(request, ctx):
     base = {
         **admin.site.each_context(request), "title": _("AI Model & API Key"),
         "source": active_source(), "credentials": credential_rows(), "routes": route_rows(),
-        "budgets": [_budget_row(b) for b in AIBudget.objects.all()],
+        "budgets": [_budget_row(b) for b in AIBudget.objects.all()], "prices": price_rows(),
+        "price_edit": _price_to_edit(request),
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
         "redaction": redaction_rows(), "gateway_on": AIGatewayConfig.get().enabled,
         "no_pii_on": AIGatewayConfig.get().no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
@@ -522,6 +622,53 @@ def usage_context(request, days: int) -> dict:
     }
 
 
+COSTS_TEMPLATE = "admin/intelligence/ai_costs.html"
+
+
+def costs_context(request, days: int) -> dict:
+    """Spec 13 R2: cost per user (top 20), feature, task, model and plan, from AICostDaily."""
+    from django.contrib.auth import get_user_model
+
+    from apps.intelligence.costs import breakdown
+
+    until = timezone.now().date()
+    data = breakdown(until - timedelta(days=days - 1), until)
+    users = {u.pk: u for u in get_user_model().objects.filter(
+        pk__in=[r["user_id"] for r in data["by_user"] if r["user_id"]])}
+
+    def rows(items, key, label=None):
+        return [{**r, "name": (label(r) if label else r[key])} for r in items]
+
+    blocks = [
+        {"title": _("Top 20 users by cost"), "label": _("User"),
+         "rows": rows(data["by_user"], "user_id",
+                      lambda r: _user_label(users[r["user_id"]]) if r["user_id"] in users
+                      else (_("Staff or system") if not r["user_id"] else str(r["user_id"])))},
+        {"title": _("Cost per plan"), "label": _("Plan"),
+         "rows": rows(data["by_plan"], "plan", lambda r: r["plan"] or _("No plan"))},
+        {"title": _("Cost per feature"), "label": _("Feature"), "rows": rows(data["by_feature"], "feature")},
+        {"title": _("Cost per task"), "label": _("Task"), "rows": rows(data["by_task"], "task")},
+        {"title": _("Cost per model"), "label": _("Model"), "rows": rows(data["by_model"], "model_id")},
+    ]
+    from apps.intelligence import costs as ai_costs
+
+    try:
+        margins = ai_costs.plan_margin(data["since"], data["until"])
+    except Exception:
+        logger.warning("ai_cost_margin_failed", exc_info=True)
+        margins = []
+    return {**admin.site.each_context(request), "title": _("AI cost centre"), "days": days, "data": data,
+            "blocks": blocks, "margins": margins}
+
+
+def ai_costs_view(request):
+    try:
+        days = max(1, min(int(request.GET.get("days", 30)), 366))
+    except ValueError:
+        days = 30
+    return render(request, COSTS_TEMPLATE, costs_context(request, days))
+
+
 def ai_usage_view(request):
     try:
         days = max(1, min(int(request.GET.get("days", 30)), 366))
@@ -536,9 +683,12 @@ register_admin_view, register_page = gated(register_admin_view, register_page,
                                                              "intelligence.AIUsage"))
 register_admin_view("ai-config/", ai_config_view, name="ai_config", permission=PERMISSION)
 register_admin_view("ai-usage/", ai_usage_view, name="ai_usage", permission=PERMISSION)
+register_admin_view("ai-costs/", ai_costs_view, name="ai_costs", permission=PERMISSION)
 register_page("ai", title_en="AI Model & API Key", title_ar="موديل الذكاء الاصطناعي ومفتاح الـAPI",
               icon="key", url_name="admin:ai_config", permission=PERMISSION)
 register_page("ai", title_en="AI usage and budgets", title_ar="استهلاك الذكاء الاصطناعي والميزانيات",
               icon="monitoring", url_name="admin:ai_usage", permission=PERMISSION)
+register_page("ai", title_en="AI cost centre", title_ar="مركز تكلفة الذكاء الاصطناعي",
+              icon="payments", url_name="admin:ai_costs", permission=PERMISSION)
 
 from . import admin_ai2_pages  # noqa: E402,F401  (AI evaluation set and assistant history pages)

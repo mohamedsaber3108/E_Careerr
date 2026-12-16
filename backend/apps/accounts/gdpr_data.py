@@ -83,6 +83,8 @@ CATEGORIES: tuple[Category, ...] = (
     Category("rashid_memory", "rashid.RashidMemory", DELETE),
     Category("rashid_story_bank", "rashid.RashidStoryBank", DELETE),
     Category("rashid_usage", "rashid.RashidUsage", DELETE),
+    Category("rashid_reaction_prefs", "rashid.RashidReactionPrefs", DELETE),
+    Category("rashid_reaction_log", "rashid.RashidReactionLog", DELETE),
     # --- notifications and mail
     Category("notifications", "users.Notification", DELETE),
     Category("user_notifications", "notifications.UserNotification", DELETE),
@@ -105,6 +107,7 @@ CATEGORIES: tuple[Category, ...] = (
                    "session_id": "", "data": {}}),
     Category("activity_log", "core.ActivityLog", ANONYMISE, blank={"user": None, "metadata": {}}),
     Category("ai_usage", "intelligence.AIUsage", ANONYMISE, blank={"user": None}),
+    Category("ai_cost_daily", "intelligence.AICostDaily", ANONYMISE, blank={"user": None}),
     Category("prompt_usage", "intelligence.PromptUsage", ANONYMISE, blank={"user": None, "error_message": ""}),
     # --- employer side
     Category("employer_profile", "employers.EmployerProfile", ANONYMISE,
@@ -179,6 +182,7 @@ NOT_PERSONAL: dict[str, str] = {
     "rashid.KnowledgeDocument": "staff",
     "rashid.KnowledgeDocumentVersion": "staff",
     "rashid.RashidRule": "staff",
+    "rashid.RashidReactionRule": "staff",
     "verification.VerificationResult": "override_by: staff",
     "verification.BlockedDomain": "staff",
     "verification.ApprovedATS": "staff",

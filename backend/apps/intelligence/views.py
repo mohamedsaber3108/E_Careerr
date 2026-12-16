@@ -46,9 +46,15 @@ def _knowledge_reply(request, message: str):
 
 
 def _limit_reply(request, message: str):
-    from .gateway.budget import LIMIT_NOTE
+    from .gateway import AIBudgetExceeded, limits
 
-    note = LIMIT_NOTE[_reply_language(message, str(request.data.get("language", "")))]
+    lang = _reply_language(message, str(request.data.get("language", "")))
+    outcome = limits.degraded_answer(request.user.pk, message, lang)
+    if hasattr(outcome, "content"):
+        return Response({"response": outcome.content, "model": outcome.model, "fallback": False,
+                         "ai_status": "degraded"})
+    notes = getattr(outcome, "notes", None) if isinstance(outcome, AIBudgetExceeded) else None
+    note = notes.get(lang, notes["en"]) if notes else limits.note_for(request.user.pk, lang)
     kb = _knowledge_reply(request, message)
     body = kb.data["response"].split("\n", 1)[1] if kb is not None else ""
     return Response({"response": note + body, "model": "knowledge_base", "fallback": True, "ai_status": "budget_reached"})
@@ -64,7 +70,8 @@ def chat_with_rashid(request):
 
     from .gateway import budget
 
-    if budget.reached("rashid_agent"):  # spec 01b: used-up budget, no-model answer with an "AI limit" note
+    # spec 01b + 13 R4: global/feature budget, or this user's plan/daily limit
+    if budget.reached("rashid_agent", request.user.pk):
         return _limit_reply(request, message)
     try:
         from apps.rashid.brain import composer

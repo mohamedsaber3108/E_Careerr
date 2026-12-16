@@ -48,6 +48,9 @@ def test_re_engagement_skips_users_without_marketing_opt_in(mock_send):
 @mock.patch("apps.emails.service.email_service.send_template_email", return_value=(True, "x"))
 def test_weekly_career_digest_skips_users_without_marketing_opt_in(mock_send, mock_ai):
     from apps.career.models import CareerProfile
+    from apps.core.models import FeatureFlag
+
+    FeatureFlag.objects.update_or_create(key="weekly_career_digest", defaults={"label": "x", "is_enabled": True})
 
     not_opted = User.objects.create_user(email="digest-no-optin@test.com", password="pw12345x", role="jobseeker")
     CareerProfile.objects.create(user=not_opted)
@@ -56,13 +59,8 @@ def test_weekly_career_digest_skips_users_without_marketing_opt_in(mock_send, mo
     CareerProfile.objects.create(user=opted)
     MarketingPreference.objects.create(user=opted, email_marketing_opt_in=True)
 
-    import sys
-    import types
-    fake_module = types.ModuleType("apps.vectors.matching_service")
-    fake_module.matching_service = mock.Mock(find_matching_jobs=mock.Mock(return_value=[]))
-    sys.modules.setdefault("apps.vectors", types.ModuleType("apps.vectors"))
-    sys.modules["apps.vectors.matching_service"] = fake_module
-
+    # No fake module any more: the digest uses the real matching interface (decision 0011). The old fake of
+    # apps.vectors.matching_service hid that the module did not exist.
     from apps.emails.tasks import send_weekly_career_digest
     send_weekly_career_digest()
 

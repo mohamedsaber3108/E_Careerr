@@ -179,6 +179,7 @@ IMMUTABLE_MODELS = {
     "legal.PolicyAcceptance", "legal.ConsentRecord", "legal.CookieConsent", "legal.PrivacyRequestEvent",
     "emails.EmailLog", "events.EventLog", "intelligence.PromptUsage", "intelligence.AIUsage",
     "outreach.OutreachMessage", "outreach.OutreachResponse", "rashid.RashidMessage", "rashid.RashidUsage",
+    "rashid.RashidReactionLog",
     "socialaccount.SocialToken", "scraper.ScraperRun", "jobs.CompanyResolutionIdentity", "jobs.CompanyEnrichment",
     "jobs.ApplyClick", "core.AuditEvent", "core.ActivityLog", "core.PipelineHealth",
 }
