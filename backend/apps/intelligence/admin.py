@@ -8,8 +8,8 @@ from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
 from .models import (
-    AIBudget, AICostDaily, AIGatewayConfig, AIModelPrice, AIModelRoute, AIProviderCredential, AIUsage, PromptUsage,
-    PromptVersion,
+    AIBatchJob, AIBudget, AICostDaily, AIGatewayConfig, AIModelPrice, AIModelRoute, AIProviderCredential, AIUsage,
+    PromptUsage, PromptVersion,
 )
 
 
@@ -174,6 +174,16 @@ class AIModelPriceAdmin(_PageOnlyAdmin):
     list_filter = ["provider", "owner_to_confirm"]
     search_fields = ["model_id"]
     ordering = ["provider", "model_id", "-effective_from"]
+
+
+@admin.register(AIBatchJob)
+class AIBatchJobAdmin(_PageOnlyAdmin):
+    """Spec 13 R6: batch ids and status only. No prompt or answer is stored."""
+
+    list_display = ["created_at", "provider", "task", "feature", "user", "status", "batch_id", "completed_at"]
+    list_filter = ["status", "provider", "task"]
+    search_fields = ["batch_id", "feature", "user__email"]
+    list_select_related = ["user"]
 
 
 @admin.register(AICostDaily)
