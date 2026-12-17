@@ -90,7 +90,7 @@ def test_valid_token_connects_and_exp_is_recorded():
         comm.scope["url_route"] = {"kwargs": {}}
         connected, _ = await comm.connect(timeout=10)
         await comm.receive_json_from(timeout=10)  # greeting
-        await comm.disconnect()
+        await comm.disconnect(timeout=10)
         return connected, seen.get("exp")
 
     connected, exp = async_to_sync(go)()
@@ -147,7 +147,7 @@ def test_privileged_tool_message_cannot_choose_its_user():
             await comm.receive_json_from(timeout=10)  # tool_result
         await comm.send_json_to({"type": "tool", "tool": "x", "context": "not a dict"})
         await comm.receive_json_from(timeout=10)
-        await comm.disconnect()
+        await comm.disconnect(timeout=10)
 
     async_to_sync(go)()
     assert seen["user"] == user and seen["n"] == 1
@@ -178,16 +178,16 @@ def test_user_a_never_sees_user_b_events_and_cannot_open_b_conversation():
 
     async def go():
         ca, cb = _comm(a), _comm(b)
-        assert (await ca.connect(timeout=10))[0] is True and (await cb.connect())[0] is True
+        assert (await ca.connect(timeout=10))[0] is True and (await cb.connect(timeout=10))[0] is True
         await ca.receive_json_from(timeout=10)
         await cb.receive_json_from(timeout=10)
         await ca.send_json_to({"type": "message", "message": "A private question"})
-        got = [await ca.receive_json_from(timeout=10), await ca.receive_json_from()]
+        got = [await ca.receive_json_from(timeout=10), await ca.receive_json_from(timeout=10)]
         b_nothing = await cb.receive_nothing(timeout=0.3)
         steal = _comm(a, conversation_id=str(b_conv.id))
         stolen, code = await steal.connect(timeout=10)
         for c in (ca, cb):
-            await c.disconnect()
+            await c.disconnect(timeout=10)
         return got, b_nothing, stolen, code
 
     got, b_nothing, stolen, code = async_to_sync(go)()
@@ -209,7 +209,7 @@ def test_a_socket_message_emits_ai_message_sent_without_the_text():
         await comm.send_json_to({"type": "message", "message": "call me on 0100 555 1234"})
         await comm.receive_json_from(timeout=10)
         await comm.receive_json_from(timeout=10)
-        await comm.disconnect()
+        await comm.disconnect(timeout=10)
 
     async_to_sync(go)()
     ev = EventLog.objects.get(event_type="ai_message_sent", user=user)
