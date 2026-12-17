@@ -93,7 +93,10 @@ def test_one_post_returns_one_reaction_even_with_several_matching_events():
     u = _user()
     _on()
     RashidReactionRule.objects.filter(name="Saved a job").update(is_active=True)
-    resp = _post(u, ("cv_uploaded", {"file_type": "pdf"}), ("job_saved", {"job_id": "j1"}))
+    RashidReactionRule.objects.filter(name="Saved a job").update(is_celebration=True)  # the gap cannot be the reason
+    with mock.patch.object(reactions, "react", wraps=reactions.react) as spy:
+        resp = _post(u, ("cv_uploaded", {"file_type": "pdf"}), ("job_saved", {"job_id": "j1"}))
+    assert spy.call_count == 1  # the loop stopped at the first answer
     assert resp.status_code == 202
     assert resp.data["data"]["reaction"]["message_key"] == "cv-uploaded"
     assert RashidReactionLog.objects.count() == 1  # the second event was never asked, so no cap was used up

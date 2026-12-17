@@ -66,10 +66,19 @@ describe("track", () => {
     expect(seen).toHaveBeenCalledTimes(1);
     expect(seen.mock.calls[0][0]).toMatchObject({ id: 3, message: "Your CV is in." });
 
-    setConsent(true); // the post now returns nothing
+    // A post without a reaction shows nothing; a post with a new id shows it.
+    setConsent(true);
     track("job_viewed", { job_id: "a" });
     await vi.advanceTimersByTimeAsync(2500);
     expect(seen).toHaveBeenCalledTimes(1);
+
+    apiRequest.mockImplementation(async (path: string) => {
+      if (path.includes("cookie-consent")) return { categories: { analytics: true } };
+      return { accepted: 1, dropped: 0, reaction: { ...reaction, id: 4 } };
+    });
+    track("job_viewed", { job_id: "b" });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(seen).toHaveBeenCalledTimes(2); // a new id is shown, so the earlier "nothing" was real, not the dedupe
   });
 
   it("tells the server which language the page shows", async () => {

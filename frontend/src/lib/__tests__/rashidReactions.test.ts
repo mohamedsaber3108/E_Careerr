@@ -93,7 +93,20 @@ describe("useRashidReaction", () => {
     act(() => void publishReaction({ ...good, id: 9, ttl: 9999 }));
     act(() => void vi.advanceTimersByTime(59_000));
     expect(result.current.reaction).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(1_100)); // past 60 s: the upper clamp ended it
+    expect(result.current.reaction).toBeNull();
+    act(() => void publishReaction({ ...good, id: 10 }));
     act(() => result.current.dismiss());
+    expect(result.current.reaction).toBeNull();
+  });
+
+  it("keeps a very short ttl on screen for at least two seconds", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useRashidReaction());
+    act(() => void publishReaction({ ...good, id: 11, ttl: 0.1 }));
+    act(() => void vi.advanceTimersByTime(1_900));
+    expect(result.current.reaction).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(200));
     expect(result.current.reaction).toBeNull();
   });
 });
