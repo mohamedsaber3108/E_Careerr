@@ -218,6 +218,48 @@ def test_the_old_log_rows_are_purged_even_while_the_switch_is_off():
     assert not RashidReactionLog.objects.filter(pk=row.pk).exists()
 
 
+def test_shadow_mode_counts_every_would_be_refusal_because_it_is_not_cached():
+    from django.db.models import Sum
+
+    from apps.payments.models_subscriptions import EntitlementShadowCount
+
+    call_command("seed_pricing_catalog", verbosity=0)
+    u = _user()
+    _flag("rashid_cosmetics", True)
+    _flag("entitlements_shadow", True)
+    PlanFeature.objects.filter(plan__slug="individual-free", feature__key="rashid_cosmetics").update(
+        source="admin", value_json=False)
+    for _ in range(3):
+        assert reactions.entitled(u, "rashid_cosmetics") is True  # watch only: nobody is refused
+    total = EntitlementShadowCount.objects.filter(feature_key="rashid_cosmetics").aggregate(n=Sum("count"))["n"]
+    assert total == 3  # a pricing input: three checks are three counts, not one per minute
+
+
+def test_a_cache_outage_falls_back_to_the_real_plan_check():
+    from unittest import mock
+
+    call_command("seed_pricing_catalog", verbosity=0)
+    u = _user()
+    _flag("rashid_cosmetics", True)
+    _flag("entitlements_enforced", True)
+    free = PlanFeature.objects.filter(plan__slug="individual-free", feature__key="rashid_cosmetics")
+    free.update(source="admin", value_json=True)
+    real_get, real_set = cache.get, cache.set
+
+    def flaky(real):  # only the plan answer's cache entry fails; the flag cache keeps working
+        def call(key, *args, **kwargs):
+            if str(key).startswith("rashid:plan:"):
+                raise ConnectionError("redis down")
+            return real(key, *args, **kwargs)
+        return call
+
+    with mock.patch("django.core.cache.cache.get", side_effect=flaky(real_get)), \
+            mock.patch("django.core.cache.cache.set", side_effect=flaky(real_set)):
+        assert reactions._plan_allows(u, "rashid_cosmetics") is True  # the plan says yes: the outage changes nothing
+        free.update(value_json=False)
+        assert reactions._plan_allows(u, "rashid_cosmetics") is False  # and it is not stuck on an old answer
+
+
 def test_the_plan_answer_is_kept_for_a_minute_and_the_switch_is_not():
     call_command("seed_pricing_catalog", verbosity=0)
     u = _user()

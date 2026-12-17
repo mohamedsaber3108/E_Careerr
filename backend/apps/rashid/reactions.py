@@ -64,18 +64,29 @@ def _plan_allows(user, key: str) -> bool:
     from apps.payments import entitlements
 
     try:
-        if entitlements.mode() == "off":
+        mode = entitlements.mode()
+        if mode == "off":
             return True
-        cache_key = f"rashid:plan:{int(user.pk)}:{key}"
-        known = cache.get(cache_key)
-        if known is not None:
-            return known
+        # Only "enforce" is cached. "shadow" must run the check every time, because each check is one counted
+        # would-be refusal (a pricing input for the owner) and a cache would count a user once a minute.
+        cache_key = f"rashid:plan:{int(user.pk)}:{key}" if mode == "enforce" else None
+        if cache_key:
+            try:
+                known = cache.get(cache_key)
+            except Exception:  # a cache outage must not turn every reaction off: fall back to the real check
+                known = None
+            if known is not None:
+                return known
         try:
             entitlements.check_user(user, key)
             allowed = True
         except entitlements.EntitlementDenied:
             allowed = False
-        cache.set(cache_key, allowed, PLAN_CACHE_SECONDS)
+        if cache_key:
+            try:
+                cache.set(cache_key, allowed, PLAN_CACHE_SECONDS)
+            except Exception:
+                logger.warning("rashid_plan_cache_failed key=%s", key)
         return allowed
     except Exception as exc:
         logger.warning("rashid_plan_check_failed key=%s error=%s", key, type(exc).__name__)  # class only: no flood
