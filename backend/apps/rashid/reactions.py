@@ -9,7 +9,8 @@ that cannot get a reaction never blocks the request that reported it. Rashid rea
   4. an ACTIVE rule exists for the event, inside its season dates, whose conditions hold and whose talkativeness fits;
   5. the caps hold, counted from RashidReactionLog with one query and edited in the admin (R4, R8): a rule that is in
      its own cooldown steps aside for the next rule; the short gap between appearances (celebrations skip it) and the
-     daily cap (nothing skips it) stop every rule. One event gets at most one reaction.
+     daily cap (nothing skips it) stop every rule: when the top rule is blocked by the gap, a weaker celebration rule
+     does not answer either. One event gets at most one reaction.
 
 The text comes from the message library (AR/EN, dialect variants), never from a model (R3). The library text is
 plain text: the admin form refuses angle brackets, and the client must still show it as text, never as HTML. The log
@@ -29,6 +30,7 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 SWITCH = "rashid_reactions"
+LOCK_FEATURE = 2111  # the high half of the advisory-lock key, so it never meets another feature's lock
 TALK_RANK = {"silent": 0, "helpful": 1, "chatty": 2}
 
 
@@ -118,7 +120,13 @@ def _lock(user) -> None:
 
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [2111, int(user.pk)])
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_lock_key(user)])
+
+
+def _lock_key(user) -> int:
+    """One bigint lock key per user: a feature id in the high 32 bits, the user's id (low 32 bits) below it. The
+    two-argument lock form takes int4 values, which a BigAutoField user id could outgrow."""
+    return (LOCK_FEATURE << 32) | (int(user.pk) & 0xFFFFFFFF)
 
 
 def _use_variant(rule, user) -> bool:

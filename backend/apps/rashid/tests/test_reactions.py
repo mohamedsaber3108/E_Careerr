@@ -367,6 +367,47 @@ def test_a_real_request_user_wrapper_works(user):
     assert got and RashidReactionLog.objects.get().user_id == user.pk
 
 
+def test_the_daily_cap_stops_a_weaker_rule_even_when_the_top_rule_is_cooling_down(user):
+    low, top = _two_rules()
+    RashidReactionConfig.objects.update(daily_cap=1)
+    with clock(NOON):
+        assert reactions.react(user, "cv_uploaded")["message_key"] == "applied"  # the top rule uses the only slot
+    with clock(NOON + timedelta(seconds=30)):
+        assert reactions.react(user, "cv_uploaded") is None  # the top rule cools down, the weaker rule is capped too
+    assert RashidReactionLog.objects.count() == 1
+
+
+# ── the PostgreSQL lock (its SQL is checked here; the race itself only in production) ──
+def test_the_lock_key_fits_one_bigint_for_any_user_id():
+    small, huge = SimpleNamespace(pk=7), SimpleNamespace(pk=2 ** 40 + 5)  # above the int4 limit
+    for person in (small, huge):
+        key = reactions._lock_key(person)
+        assert 0 <= key < 2 ** 63  # a valid PostgreSQL bigint
+        assert key >> 32 == reactions.LOCK_FEATURE
+    assert reactions._lock_key(small) == (reactions.LOCK_FEATURE << 32) | 7
+    assert reactions._lock_key(small) != reactions._lock_key(SimpleNamespace(pk=8))
+
+
+def test_on_postgresql_the_user_is_locked_with_a_transaction_advisory_lock(user):
+    from django.db import connection
+
+    cursor = mock.MagicMock()
+    cursor_context = mock.MagicMock()
+    cursor_context.__enter__.return_value = cursor
+    with mock.patch.object(connection, "vendor", "postgresql"), \
+            mock.patch.object(connection, "cursor", return_value=cursor_context):
+        reactions._lock(user)
+    cursor.execute.assert_called_once_with("SELECT pg_advisory_xact_lock(%s)", [reactions._lock_key(user)])
+
+
+def test_on_other_databases_the_lock_does_nothing(user):
+    from django.db import connection
+
+    with mock.patch.object(connection, "cursor") as cursor:
+        reactions._lock(user)  # the test database is SQLite
+    cursor.assert_not_called()
+
+
 # ── cost ──────────────────────────────────────────────────────────────────────
 def test_the_switch_off_exit_costs_almost_no_queries(user, django_assert_max_num_queries):
     from django.core.cache import cache
