@@ -1,6 +1,6 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-17 03:30 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+Updated 2026-12-17 02:10 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
 
 ## Morning summary
 

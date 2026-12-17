@@ -17,7 +17,7 @@ Nothing here was run against production or a live AI provider.
 | 6 | Cost-lever panel: semantic cache, auto route, per-task max tokens, savings (R5) | #214 | merged |
 | 7 | Spend anomaly and plan-margin alerts, admin-editable thresholds (R7) | #219 | merged |
 | 8 | Owner cockpit: today and 30-day tiles and a live BLOCKED list (R1) | #220 | merged |
-| 9 | Audit coverage tests for every write on the AI page, this report (R8) | this pull request | open |
+| 9 | Audit coverage tests for every write on the AI page, this report (R8) | #221 | merged together with this report |
 
 ## Requirements
 
@@ -87,7 +87,7 @@ cover: pages outside the AI Model & API Key page, and what the approval trail it
 
 - This pull request holds tests and this report only: reverting it removes only those.
 - To stop a lever at once, turn its switch OFF on the AI Model & API Key page ("Cost levers"). It takes effect
-  immediately, with no deploy. Prompt caching (`ai_prompt_cache`) is turned off in the feature flags.
+  immediately, with no deploy. Prompt caching (`ai_prompt_cache`) is turned off the same way, or in the feature flags.
 - To remove a feature from the code, revert its own pull request: #212 batch, #214 cost levers, #219 alerts,
   #220 cockpit. The tables and columns stay, and older code ignores them. Delete nothing in the database.
 - To go back to the previous live version, use the deploy script's `undo` step (see `DEPLOY.md`).
