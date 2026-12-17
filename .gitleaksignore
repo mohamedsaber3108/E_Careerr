@@ -52,3 +52,6 @@ bf85fe13ae1525f5dd6577068f1f4b84fb7449fb:backend/apps/core/tests_limits_abuse.py
 35bcec22bfcfd6515c2d4c0c49a4ad52418c09c7:backend/apps/emails/tests_center.py:generic-api-key:524
 # backend/apps/intelligence/tests_token_usage.py:26 - made-up provider key for a fake test credential (test DB only, llm.example.test), not a secret.
 47d2cc7124d0ff3f9e5d5cd603db876384d450c9:backend/apps/intelligence/tests_token_usage.py:generic-api-key:26
+
+# backend/apps/intelligence/tests/test_ai_audit_coverage.py:111 - made-up "sk-test-..." key posted to the AI config page in a test that checks the audit row never holds the key, not a real key.
+42f764b7c0fca035e4628ee84d9bd1e65a602ff3:backend/apps/intelligence/tests/test_ai_audit_coverage.py:generic-api-key:111
