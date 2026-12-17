@@ -30,8 +30,8 @@ def _consent(user, **categories):
 
 
 def _switch(on=True):
-    FeatureFlag.objects.update_or_create(key=reactions.SWITCH, defaults={"label": "Rashid reactions",
-                                                                        "is_enabled": on})
+    FeatureFlag.objects.update_or_create(
+        key=reactions.SWITCH, defaults={"label": "Rashid reactions", "is_enabled": on})
 
 
 def _rule(name="CV uploaded", **changes):
