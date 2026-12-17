@@ -43,6 +43,7 @@ def _prefs(user):
 
 
 def _season_open(rule, today) -> bool:
+    """A season runs on UTC calendar dates, like the daily cap (Cairo is 2 to 3 hours ahead of UTC)."""
     season = rule.season
     return season is None or (season.is_active and season.starts_on <= today <= season.ends_on)
 
@@ -64,10 +65,11 @@ def _caps_allow(user, rule, config, now) -> bool:
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     if logs.filter(created_at__gte=day_start).count() >= config.daily_cap:
         return False
-    if logs.filter(rule=rule, created_at__gte=now - timedelta(seconds=rule.cooldown_seconds)).exists():
+    # "gt": exactly N seconds after the last appearance is allowed again
+    if logs.filter(rule=rule, created_at__gt=now - timedelta(seconds=rule.cooldown_seconds)).exists():
         return False
     gap_start = now - timedelta(seconds=config.min_gap_seconds)
-    if not rule.is_celebration and logs.filter(created_at__gte=gap_start).exists():
+    if not rule.is_celebration and logs.filter(created_at__gt=gap_start).exists():
         return False
     return True
 
@@ -104,6 +106,8 @@ def react(user, event: str, properties: dict | None = None, *, language: str = "
 
 
 def _react(user, event, properties, language, channel, now):
+    from django.contrib.auth import get_user_model
+
     from apps.analytics.taxonomy import EVENTS, SERVER_EVENTS
     from apps.core.flags import is_enabled
     from apps.rashid.models import RashidReactionConfig, RashidReactionLog, RashidReactionRule
@@ -124,8 +128,10 @@ def _react(user, event, properties, language, channel, now):
     rules = (RashidReactionRule.objects.filter(event=event, is_active=True).select_related("season")
              .order_by("-priority", "name"))
     with transaction.atomic():
-        # one decision per user at a time, so two fast events cannot both pass the same cap
-        type(user).objects.select_for_update().filter(pk=user.pk).first()
+        # One decision per user at a time, so two fast events cannot both pass the same cap. This lock works on
+        # PostgreSQL; SQLite (tests) ignores it. `request.user` is a lazy object, so the model comes from
+        # get_user_model(), never from type(user).
+        get_user_model().objects.select_for_update().filter(pk=user.pk).first()
         for rule in rules:
             if TALK_RANK[prefs.talkativeness] < TALK_RANK[rule.min_talkativeness]:
                 continue
@@ -135,9 +141,15 @@ def _react(user, event, properties, language, channel, now):
                 return None  # the best matching rule is capped: show nothing, never fall through to a weaker rule
             variant = _use_variant(rule, user)
             key = rule.variant_message_key if variant else rule.message_key
+            text = message_text(key, language, prefs.dialect)
+            if not text and variant:  # the variant has no text in the library: use the rule's own message
+                variant, key = False, rule.message_key
+                text = message_text(key, language, prefs.dialect)
+            if not text:
+                return None  # nothing to show, so nothing is logged and no cap is used up
             RashidReactionLog.objects.create(user=user, rule=rule, event=event, expression=rule.expression,
                                              message_key=key, variant=variant, channel=channel)
             return {"state": rule.body_state, "expression": rule.expression, "message_key": key,
-                    "message": message_text(key, language, prefs.dialect), "params": {}, "ttl": rule.ttl_seconds,
+                    "message": text, "params": {}, "ttl": rule.ttl_seconds,
                     "celebration": rule.is_celebration, "theme": rule.season.theme if rule.season else ""}
     return None

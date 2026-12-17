@@ -1,10 +1,13 @@
 """Spec 11 task 4: the reaction service. One test per gate, rule kind and cap."""
-from datetime import timedelta
+import zlib
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone as dt_timezone
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.utils import timezone
 
 from apps.core.models import FeatureFlag
 from apps.legal.consent_purposes import ANALYTICS, FUNCTIONAL
@@ -46,6 +49,16 @@ def user():
     _consent(u)
     _switch()
     return u
+
+
+NOON = datetime(2026, 6, 15, 12, 0, tzinfo=dt_timezone.utc)  # mid-day: a test never crosses midnight UTC
+
+
+@contextmanager
+def clock(when):
+    """Freeze the clock. Log rows take their created_at from the same clock, so the caps see consistent times."""
+    with mock.patch("django.utils.timezone.now", return_value=when):
+        yield
 
 
 # ── the gates ─────────────────────────────────────────────────────────────────
@@ -128,34 +141,36 @@ def test_a_chatty_only_rule_needs_a_chatty_user(user):
 # ── caps ──────────────────────────────────────────────────────────────────────
 def test_a_rule_cooldown_blocks_a_repeat_until_it_ends(user):
     _rule(cooldown_seconds=600)
-    now = timezone.now()
-    assert reactions.react(user, "cv_uploaded", now=now)
-    assert reactions.react(user, "cv_uploaded", now=now + timedelta(seconds=599)) is None
-    assert reactions.react(user, "cv_uploaded", now=now + timedelta(seconds=601))
+    with clock(NOON):
+        assert reactions.react(user, "cv_uploaded")
+    with clock(NOON + timedelta(seconds=599)):
+        assert reactions.react(user, "cv_uploaded") is None  # one second short of the cooldown
+    with clock(NOON + timedelta(seconds=600)):
+        assert reactions.react(user, "cv_uploaded")  # the boundary second is allowed
 
 
 def test_the_short_gap_blocks_a_second_appearance_but_not_a_celebration(user):
     _rule("Saved a job", cooldown_seconds=1)  # a normal reaction
+    _rule("Onboarding step done", cooldown_seconds=1)  # a normal reaction
     _rule("CV uploaded", cooldown_seconds=1)  # a celebration (seeded as one)
-    now = timezone.now()
-    assert reactions.react(user, "job_saved", now=now)
-    assert reactions.react(user, "onboarding_step_completed", now=now) is None  # inactive rule, nothing
-    _rule("Onboarding step done", cooldown_seconds=1)
-    assert reactions.react(user, "onboarding_step_completed", {"step": "1"},
-                           now=now + timedelta(seconds=60)) is None  # a normal reaction inside the 180 s gap
-    assert reactions.react(user, "cv_uploaded", now=now + timedelta(seconds=60))  # a celebration skips the gap
-    assert reactions.react(user, "onboarding_step_completed", {"step": "1"}, now=now + timedelta(seconds=400))
+    with clock(NOON):
+        assert reactions.react(user, "job_saved")
+    with clock(NOON + timedelta(seconds=179)):
+        assert reactions.react(user, "onboarding_step_completed", {"step": "1"}) is None  # inside the 180 s gap
+    with clock(NOON + timedelta(seconds=60)):
+        assert reactions.react(user, "cv_uploaded")  # a celebration skips the gap
+    with clock(NOON + timedelta(seconds=60 + 180)):
+        assert reactions.react(user, "onboarding_step_completed", {"step": "1"})  # 180 s after the last one
 
 
 def test_the_daily_cap_stops_everything_even_celebrations(user):
     _rule(cooldown_seconds=1)
-    config = RashidReactionConfig.get()
-    config.daily_cap = 2
-    config.save()
-    now = timezone.now()
-    for i in range(2):
-        RashidReactionLog.objects.create(user=user, event="job_saved", expression="happy", message_key="job-saved")
-    assert reactions.react(user, "cv_uploaded", now=now + timedelta(seconds=10)) is None
+    RashidReactionConfig.objects.update(daily_cap=2)
+    with clock(NOON):
+        for _ in range(2):
+            RashidReactionLog.objects.create(user=user, event="job_saved", expression="happy", message_key="job-saved")
+    with clock(NOON + timedelta(seconds=10)):
+        assert reactions.react(user, "cv_uploaded") is None  # a celebration, but the day is full
 
 
 def test_the_daily_cap_resets_the_next_day_and_is_per_user(user):
@@ -163,39 +178,62 @@ def test_the_daily_cap_resets_the_next_day_and_is_per_user(user):
     RashidReactionConfig.objects.update(daily_cap=1)
     other = _user("other@example.test")
     _consent(other)
-    now = timezone.now()
-    assert reactions.react(user, "cv_uploaded", now=now)
-    assert reactions.react(user, "cv_uploaded", now=now + timedelta(seconds=5)) is None  # cap reached today
-    assert reactions.react(other, "cv_uploaded", now=now)  # another person has their own count
-    assert reactions.react(user, "cv_uploaded", now=now + timedelta(days=1, seconds=5))  # a new day
+    with clock(NOON):
+        assert reactions.react(user, "cv_uploaded")
+        assert reactions.react(other, "cv_uploaded")  # another person has their own count
+    with clock(NOON + timedelta(seconds=5)):
+        assert reactions.react(user, "cv_uploaded") is None  # cap reached today
+    with clock(NOON + timedelta(days=1, seconds=5)):
+        assert reactions.react(user, "cv_uploaded")  # a new UTC day
+
+
+def test_the_day_is_the_utc_day(user):
+    _rule(cooldown_seconds=1)
+    RashidReactionConfig.objects.update(daily_cap=1)
+    late = datetime(2026, 6, 15, 23, 59, 30, tzinfo=dt_timezone.utc)
+    with clock(late):
+        assert reactions.react(user, "cv_uploaded")
+    with clock(late + timedelta(seconds=40)):  # 00:00:10 the next UTC day
+        assert reactions.react(user, "cv_uploaded")
 
 
 def test_admin_edited_caps_are_used(user):
     _rule("Saved a job", cooldown_seconds=1)
     _rule("Onboarding step done", cooldown_seconds=1)
     RashidReactionConfig.objects.update(min_gap_seconds=5)
-    now = timezone.now()
-    assert reactions.react(user, "job_saved", now=now)
-    assert reactions.react(user, "onboarding_step_completed", {"step": "1"}, now=now + timedelta(seconds=6))
+    with clock(NOON):
+        assert reactions.react(user, "job_saved")
+    with clock(NOON + timedelta(seconds=4)):
+        assert reactions.react(user, "onboarding_step_completed", {"step": "1"}) is None
+    with clock(NOON + timedelta(seconds=6)):
+        assert reactions.react(user, "onboarding_step_completed", {"step": "1"})
 
 
 # ── rules: season, conditions, priority, A/B ─────────────────────────────────
 def test_a_seasonal_rule_only_fires_inside_its_dates_and_returns_the_theme(user):
-    today = timezone.now().date()
+    today = NOON.date()
     season = RashidSeason.objects.create(key="ramadan-test", name_en="Ramadan", name_ar="رمضان",
                                          starts_on=today - timedelta(days=1), ends_on=today + timedelta(days=1),
                                          theme="ramadan", is_active=True)
-    _rule(season=season)
-    assert reactions.react(user, "cv_uploaded")["theme"] == "ramadan"
-    RashidReactionLog.objects.all().delete()
+    _rule(season=season, cooldown_seconds=1)
+    RashidReactionConfig.objects.update(daily_cap=50)
+    with clock(NOON):
+        assert reactions.react(user, "cv_uploaded")["theme"] == "ramadan"
     season.is_active = False
     season.save()
-    assert reactions.react(user, "cv_uploaded") is None  # switched off
+    with clock(NOON + timedelta(minutes=10)):
+        assert reactions.react(user, "cv_uploaded") is None  # switched off
     season.is_active = True
     season.starts_on, season.ends_on = today + timedelta(days=5), today + timedelta(days=9)
     season.save()
-    assert reactions.react(user, "cv_uploaded") is None  # not yet
-    assert reactions.react(user, "cv_uploaded", now=timezone.now() + timedelta(days=6))  # inside the window
+    with clock(NOON + timedelta(minutes=20)):
+        assert reactions.react(user, "cv_uploaded") is None  # not yet
+    with clock(NOON + timedelta(days=5)):
+        assert reactions.react(user, "cv_uploaded")["theme"] == "ramadan"  # first day of the window
+    with clock(NOON + timedelta(days=9, minutes=5)):
+        assert reactions.react(user, "cv_uploaded")  # last day
+    with clock(NOON + timedelta(days=10)):
+        assert reactions.react(user, "cv_uploaded") is None  # one day after
 
 
 def test_conditions_decide_whether_a_rule_matches(user):
@@ -214,12 +252,15 @@ def test_the_higher_priority_rule_wins_and_a_capped_top_rule_shows_nothing(user)
     top = RashidReactionRule.objects.create(name="CV top", event="cv_uploaded", expression="celebrating",
                                             message_key="applied", priority=10, is_active=True,
                                             is_celebration=True, cooldown_seconds=3600)
-    now = timezone.now()
-    first = reactions.react(user, "cv_uploaded", now=now)
-    assert first["message_key"] == "applied"  # the top rule
-    again = reactions.react(user, "cv_uploaded", now=now + timedelta(seconds=30))
+    with clock(NOON):
+        first = reactions.react(user, "cv_uploaded")
+    assert first["message_key"] == "applied"  # the top rule won, not the seeded one
+    with clock(NOON + timedelta(seconds=30)):
+        again = reactions.react(user, "cv_uploaded")
     assert again is None  # the top rule is on cooldown: no fall-through to the weaker rule
-    assert low.pk != top.pk
+    assert RashidReactionLog.objects.count() == 1
+    low.refresh_from_db()
+    assert low.is_active and top.is_active  # both stayed active: the choice was made by priority, not by switching
 
 
 def test_a_b_variant_is_stable_per_user_and_logged(user):
@@ -231,10 +272,47 @@ def test_a_b_variant_is_stable_per_user_and_logged(user):
     RashidReactionRule.objects.update(variant_percent=0)
     RashidReactionLog.objects.all().delete()
     assert reactions.react(user, "cv_uploaded")["message_key"] == "cv-uploaded"
-    # the split is a pure function of rule and user: two calls agree
-    rule = RashidReactionRule.objects.get(name="CV uploaded")
-    rule.variant_message_key, rule.variant_percent = "cv-variant", 50
-    assert reactions._use_variant(rule, user) == reactions._use_variant(rule, user)
+
+
+def test_the_variant_split_boundary_and_share():
+    """crc32("rule:user") % 100 is the user's bucket; a user is in the variant when bucket < percent."""
+    rule = SimpleNamespace(pk=1, variant_message_key="v", variant_percent=0)
+    person = SimpleNamespace(pk=7)
+    bucket = zlib.crc32(b"1:7") % 100
+    rule.variant_percent = bucket
+    assert reactions._use_variant(rule, person) is False  # the boundary: equal is not inside
+    rule.variant_percent = bucket + 1
+    assert reactions._use_variant(rule, person) is True
+    rule.variant_percent = 0
+    assert reactions._use_variant(rule, person) is False
+    rule.variant_percent, rule.variant_message_key = 100, ""
+    assert reactions._use_variant(rule, person) is False  # no variant text, no variant
+    rule.variant_message_key = "v"
+    rule.variant_percent = 30
+    share = sum(reactions._use_variant(rule, SimpleNamespace(pk=n)) for n in range(2000)) / 2000
+    assert 0.25 < share < 0.35  # about 30 percent of people
+
+
+def test_a_variant_without_library_text_falls_back_to_the_rules_own_message(user):
+    _rule(variant_message_key="no-such-text", variant_percent=100)
+    got = reactions.react(user, "cv_uploaded")
+    assert got["message_key"] == "cv-uploaded" and RashidReactionLog.objects.get().variant is False
+
+
+def test_nothing_is_logged_when_there_is_no_text_to_show(user):
+    _rule()
+    RashidReactionMessage.objects.filter(key="cv-uploaded").delete()
+    assert reactions.react(user, "cv_uploaded") is None
+    assert RashidReactionLog.objects.count() == 0  # no cap or cooldown is used up for a reaction nobody saw
+
+
+def test_a_real_request_user_wrapper_works(user):
+    """request.user is a lazy object: the lock query and the log row must accept it."""
+    from django.utils.functional import SimpleLazyObject
+
+    _rule()
+    got = reactions.react(SimpleLazyObject(lambda: user), "cv_uploaded")
+    assert got and RashidReactionLog.objects.get().user_id == user.pk
 
 
 # ── message library ───────────────────────────────────────────────────────────
