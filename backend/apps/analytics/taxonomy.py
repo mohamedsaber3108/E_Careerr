@@ -57,6 +57,10 @@ EVENTS: dict[str, EventSpec] = {
     "upgrade_clicked": _spec("user", ANALYTICS, ["feature"], [], "feature"),
     "upgrade_viewed": _spec("user", ANALYTICS, ["feature"], ["reason"], "feature"),
     "onboarding_step_completed": _spec("user", FUNCTIONAL, ["step"], ["total_steps"], "step"),
+    # Spec 11 R5: the browser says a person stayed on one form step too long, or that a screen failed. `step` is
+    # a short step key (a route or form-step name) and never a field value; `seconds` is the time on the step.
+    "step_stuck": _spec("user", FUNCTIONAL, ["step"], ["seconds"], "step"),
+    "client_error": _spec("user", FUNCTIONAL, ["step"], ["surface"], "step"),
     # P09: first stage of the payment funnel, reported by the public pricing page.
     "pricing_viewed": _spec("user", ANALYTICS, [], ["audience"]),
 }

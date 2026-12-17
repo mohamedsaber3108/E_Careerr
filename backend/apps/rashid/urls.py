@@ -15,7 +15,7 @@ from .views import (
     list_tools
 )
 
-from . import admin_rules_views, admin_views, memory_views
+from . import admin_rules_views, admin_views, memory_views, views_reactions
 
 app_name = "rashid"
 
@@ -47,6 +47,7 @@ urlpatterns = [
     path('tools/execute/', execute_tool_endpoint, name='rashid-tool-execute'),
 
     # What Rashid remembers about the user (spec 05 task 4)
+    path('reactions/config/', views_reactions.ReactionConfigView.as_view(), name='reaction-config'),
     path('memory/', memory_views.MemoryListView.as_view(), name='memory'),
     path('memory/<int:memory_id>/', memory_views.MemoryDetailView.as_view(), name='memory-item'),
 

@@ -48,6 +48,11 @@ def _prefs(user):
     return RashidReactionPrefs.objects.filter(user=user).first() or RashidReactionPrefs(user=user)  # defaults, unsaved
 
 
+def prefs_for(user):
+    """The user's saved choices, or the defaults (unsaved) when they never set any."""
+    return _prefs(user)
+
+
 def _season_open(rule, today) -> bool:
     """A season runs on UTC calendar dates, like the daily cap (Cairo is 2 to 3 hours ahead of UTC)."""
     season = rule.season
