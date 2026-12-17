@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import zlib
 from datetime import timedelta, timezone as dt_timezone
+from itertools import islice
 
 from django.db import transaction
 from django.utils import timezone
@@ -58,7 +59,11 @@ def _clean_properties(properties) -> dict:
     """What a rule condition may see: a few short scalar values. The client controls these values, so anything else
     (nested data, long text) is dropped before the rule engine runs. The ingestion taxonomy limits them too."""
     clean = {}
-    for key, value in list((properties or {}).items())[:MAX_PROPS] if isinstance(properties, dict) else []:
+    if not isinstance(properties, dict):
+        return clean
+    for key, value in islice(properties.items(), 200):  # look at 200 entries at most; keep the first 10 good ones
+        if len(clean) >= MAX_PROPS:
+            break
         if isinstance(key, str) and len(key) <= MAX_KEY and isinstance(value, (str, int, float, bool)):
             clean[key] = value[:MAX_VALUE] if isinstance(value, str) else value
     return clean
@@ -160,7 +165,7 @@ def react(user, event: str, properties: dict | None = None, *, language: str = "
     try:
         return _react(user, event, properties or {}, language, channel, now or timezone.now())
     except Exception:
-        logger.exception("rashid_react_failed event=%s", event)
+        logger.exception("rashid_react_failed event=%r", event)  # %r: a client string cannot add a log line
         return None
 
 

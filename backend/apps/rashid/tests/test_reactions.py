@@ -254,6 +254,9 @@ def test_condition_input_is_a_few_short_scalar_values():
     assert reactions._clean_properties(None) == {} and reactions._clean_properties("text") == {}
     many = reactions._clean_properties({f"k{i}": i for i in range(30)})
     assert len(many) == 10
+    # leading junk does not push good values out of the first ten
+    junk_first = {**{f"n{i}": {"nested": i} for i in range(15)}, "mode": "quick"}
+    assert reactions._clean_properties(junk_first) == {"mode": "quick"}
 
 
 def test_a_failing_condition_logs_the_rule_and_error_class_not_the_value(user):
