@@ -77,6 +77,9 @@ HELD_OUT = [
     ("بنت عبد الله محمد الفقي تقدمت للوظيفة", ["الفقي"], 1, ["للوظيفة"]),
     ("الأستاذ فتحي الدسوقي مدير التدريب", ["فتحي"], 1, ["مدير التدريب"]),
     ("Contact Dr. Hana Ibrahim for details", ["Hana"], 1, ["details"]),
+    # the next two lines were added WITH the issue-188 fix, so they are tuned, not held out
+    ("Please call Dr. Hana tomorrow", ["Hana"], 1, ["tomorrow"]),
+    ("بنت محمد أحمد علي حسن تقدمت للوظيفة", ["حسن"], 1, ["للوظيفة"]),
     ("My name is Ziad Farouk Nabil", ["Ziad", "Farouk", "Nabil"], 1, []),
     ("Name: Mariam Adel\nEmail: m@x.org", ["Mariam"], 1, ["Email"]),
     ("عنوان السكن: 7 شارع الجمهورية، الإسكندرية", ["الجمهورية"], 1, ["الإسكندرية"]),
@@ -162,6 +165,51 @@ def test_diacritics_and_tatweel_do_not_stop_a_match_and_text_outside_is_kept():
     assert out.startswith("مرحبا. ") and out.endswith("، وأعمل مهندسا.")
     out = pii.redact_pii("شَارِع التحرير رَقم 5", names_addresses=True)
     assert out == "[ADDRESS]"
+
+
+def test_bint_takes_four_tokens_and_ibn_takes_three():
+    out = pii.redact_pii("بنت محمد أحمد علي حسن تقدمت", names_addresses=True)
+    assert out == "[NAME] تقدمت"  # issue 188: the fourth token after بنت used to stay visible
+    out = pii.redact_pii("بنت محمد أحمد علي حسن إبراهيم تقدمت", names_addresses=True)
+    assert "إبراهيم" in out and "حسن" not in out  # a fifth token is left
+
+
+def test_bint_before_a_common_noun_is_left_alone():
+    for plain in ("بنت الجيران", "هذه بنت الحارة", "بنت تعمل في الشركة"):
+        assert pii.redact_pii(plain, names_addresses=True) == plain
+
+
+def test_english_honorific_masks_a_single_first_name():
+    assert pii.redact_pii("Please call Dr. Hana tomorrow", names_addresses=True) == "Please call Dr. [NAME] tomorrow"
+    assert pii.redact_pii("Ask Eng. Omar Khaled about it", names_addresses=True) == "Ask Eng. [NAME] about it"
+    assert pii.redact_pii("Mrs Salma", names_addresses=True) == "Mrs [NAME]"
+
+
+def test_english_honorific_masks_the_whole_name_shape():
+    cases = {
+        "Dr. Al-Rashid Hassan will call": "Dr. [NAME] will call",
+        "Dr. McDonald will call": "Dr. [NAME] will call",
+        "Dr. O'Brien will call": "Dr. [NAME] will call",
+        "Dr. José will call": "Dr. [NAME] will call",
+        "Dr. Hana Thanks for the call": "Dr. [NAME] Thanks for the call",
+        "Arabic and Eng. Literature degree": "Arabic and Eng. Literature degree",
+        "Ms Office skills required": "Ms Office skills required",
+        "Dr.Hana called": "Dr. [NAME] called",
+        "Dr. Hana Ibrahim Hospital Cairo": "Dr. [NAME] Hospital Cairo",
+        "Dr. Hana Senior Lecturer": "Dr. [NAME] Senior Lecturer",
+        "Eng. SQL Developer wanted": "Eng. SQL Developer wanted",
+        "Dr. Hana CEO of the clinic": "Dr. [NAME] CEO of the clinic",
+        "Dr. Hana PhD in physics": "Dr. [NAME] PhD in physics",
+        "Ms Word and Ms Excel": "Ms Word and Ms Excel",
+    }
+    for text, want in cases.items():
+        assert pii.redact_pii(text, names_addresses=True) == want, text
+
+
+def test_english_honorific_does_not_mask_job_words():
+    for plain in ("Dr. of Engineering degree", "Prof. Software Engineer role", "Sir Manager"):
+        assert "[NAME]" not in pii.redact_pii(plain, names_addresses=True), plain
+    assert pii.redact_pii("Dr", names_addresses=True) == "Dr"
 
 
 def test_kinship_takes_up_to_three_tokens_and_umm_needs_a_name():

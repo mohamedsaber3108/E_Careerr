@@ -76,6 +76,8 @@ class RashidReactionMessage(models.Model):
     def clean(self):
         if self.language == "en" and self.dialect:
             raise ValidationError({"dialect": "Dialects are for Arabic messages only."})
+        if "<" in (self.text or "") or ">" in (self.text or ""):
+            raise ValidationError({"text": "Use plain text: angle brackets are not allowed in a Rashid message."})
 
 
 class RashidReactionRule(models.Model):

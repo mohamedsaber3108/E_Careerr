@@ -1,22 +1,22 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-16 21:40 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+Updated 2026-12-17 02:10 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
 
 ## Morning summary
 
-- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1216 is merged ([PR #213](https://github.com/mohamedsaber3108/E_Careerr/pull/213)) but NOT deployed. **Release 1217** (this branch, `ecareer/release-1217`) adds #212 and #214 on top of 1216. Deploy 1217 only; skip the 1216 script.
-- **Done since the last update:** [PR #212](https://github.com/mohamedsaber3108/E_Careerr/pull/212) batch AI (spec 13 task 5) and [PR #214](https://github.com/mohamedsaber3108/E_Careerr/pull/214) cost levers (spec 13 task 6). Both merged into `development` with green required CI and four judge accepts. Their switches are seeded OFF.
-- **Open on GitHub:** no open PRs. Open issues: #187 (SEC-28 follow-up), #188 (AI-11 follow-up). Both are queued.
+- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1217 is merged ([PR #215](https://github.com/mohamedsaber3108/E_Careerr/pull/215), merge commit `87569d3b`) and NOT deployed. It contains everything in 1216 plus batch AI (#212) and cost levers (#214). Deploy 1217 only; skip the 1216 script.
+- **In `development` but not in `main` (next release):** #216 (AI-11 name masking), #217 (SEC-28 secondary arguments), #219 (spend and margin alerts), #220 (owner cockpit), spec 13 task 9 (audit coverage and `audit/PHASE_13_REPORT.md`). Spec 13 is complete.
+- **Open issues:** #187 and #188 are fixed in `development` (#217, #216) and close when the next release reaches `main`.
 - **Blocked:** tasks that need you (accounts, money, legal, keys, design choices). See "Needs from me".
-- **Your first steps:** merge the 1217 release PR, run `DEPLOY.md`, rotate SECRET_KEY. The build continues with spec 13 tasks 7-9, then the rest.
+- **Your first steps:** run `DEPLOY.md` (release 1217 is already merged into `main`), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with spec 11 (Rashid reactions), then specs 12 and 14 Part B and the unstarted rows.
 
 ## Overall
 
-**48.6% done** (103 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **58.5%**. Remaining 51.4%.
+**50.0% done** (106 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **60.2%**. Remaining 50.0%.
 
 | ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
 |---|---|---|---|---|
-| 103 | 1 | 72 | 36 | 20 |
+| 106 | 1 | 69 | 36 | 20 |
 
 ## Needs from me
 
@@ -278,9 +278,9 @@ Undo: `bash /tmp/deploy-1217.sh undo`.
 | Spec 13 | S13-4 | Plan and user-daily budgets + degrade ladder + AR/EN messages. _R4_ | ✅ | #211 merged; plan/user-daily limits, cheaper short answer before refusal, EN/AR notes |
 | Spec 13 | S13-5 | Batch path for non-urgent jobs. _R6_ | ✅ | PR #212 merged into development 2026-12-16 (switch ai_batch_jobs OFF); in release 1217 |
 | Spec 13 | S13-6 | Cost levers panel with savings estimates. _R5_ | ✅ | PR #214 merged into development 2026-12-16 (semantic cache, auto route, max tokens; switches OFF); in release 1217 |
-| Spec 13 | S13-7 | Anomaly and margin alerts. _R7_ | ❌ |  |
-| Spec 13 | S13-8 | Owner cockpit with BLOCKED list and links. _R1_ | ❌ |  |
-| Spec 13 | S13-9 | Audit log coverage tests; `audit/PHASE_13_REPORT.md`. _R8_ | ❌ |  |
+| Spec 13 | S13-7 | Anomaly and margin alerts. _R7_ | ✅ | PR #219 merged into development 2026-12-17 (hourly spend alert, daily margin alert, admin thresholds) |
+| Spec 13 | S13-8 | Owner cockpit with BLOCKED list and links. _R1_ | ✅ | PR #220 merged into development 2026-12-17 (today and 30-day tiles, live Waiting for you list) |
+| Spec 13 | S13-9 | Audit log coverage tests; `audit/PHASE_13_REPORT.md`. _R8_ | ✅ | 35 audit tests and the report, merged with this pull request |
 | Spec 11 | S11-1 | Re-read the rashid components and analytics taxonomy; write `audit/research/RASH | ✅ | PR #204 merged (Rashid baseline) |
 | Spec 11 | S11-2 | Add emotion names and `react()` to rasheed-state with tests; vector renderer map | ✅ | PR #205 merged (8 new emotions, emote()) |
 | Spec 11 | S11-3 | Models + migration + admin for rules, messages, seasons, prefs, log; seed rules  | ✅ | PR #206 merged (reaction tables; rules seeded OFF) |
