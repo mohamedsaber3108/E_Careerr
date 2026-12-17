@@ -58,9 +58,10 @@ def test_the_events_refuse_field_values_missing_steps_and_unknown_keys():
 
 
 def test_a_step_is_a_short_route_like_key_and_nothing_else():
-    ok = ["onboarding/skills", "a", "jobs", "cv_builder/step-2", "a" * 40, "a/b/c", "a" * 40 + "/" + "b" * 40,
-          "step-1234"]
-    bad = ["", "Onboarding", "my name is Sam", "sam@example.com", "-start", "/jobs", "jobs/üñ", "a" * 41, "شاشة",
+    longest = "/".join(["a" * 32, "b" * 32, "c" * 32])  # 98 characters: inside the 100 the whole taxonomy allows
+    ok = ["onboarding/skills", "a", "jobs", "cv_builder/step-2", "a" * 32, "a/b/c", longest, "step-1234"]
+    assert len(longest) <= taxonomy.MAX_STR_LEN
+    bad = ["", "Onboarding", "my name is Sam", "sam@example.com", "-start", "/jobs", "jobs/üñ", "a" * 33, "شاشة",
            "a\n", "a\r\n", "jobs\n", "a/b/c/d", "a//b", "jane-doe-01234567890", "jobs/12345", "a/", "a" * 101]
     for name in ("step_stuck", "client_error"):
         for step in ok:
@@ -68,6 +69,16 @@ def test_a_step_is_a_short_route_like_key_and_nothing_else():
         for step in bad:
             with pytest.raises(taxonomy.TaxonomyError):
                 taxonomy.validate_event(name, {"step": step})
+
+
+def test_the_longest_step_key_the_browser_can_build_is_accepted_by_the_ingest_route():
+    """A key over 100 characters would fail the whole batch of events, so the shapes must agree."""
+    u = _user("longkey@example.test")
+    longest = "/".join(["a" * 32, "b" * 32, "c" * 32])
+    resp = _api(u).post("/api/v1/analytics/events/", {"events": [
+        {"name": "step_stuck", "properties": {"step": longest, "seconds": 120}},
+        {"name": "client_error", "properties": {"step": longest, "surface": "boundary"}}]}, format="json")
+    assert resp.status_code == 202 and resp.data["data"]["accepted"] == 2
 
 
 def test_seconds_and_surface_have_bounds():

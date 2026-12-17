@@ -112,9 +112,10 @@ def validate_event(name, properties) -> tuple[EventSpec, dict]:
 # Spec 11 R5. The step is a short route-like key, never free text (a name or an id typed by a modified client
 # would be stored). The client builds it the same way (frontend/src/lib/struggle.ts).
 STRUGGLE_EVENTS = frozenset({"step_stuck", "client_error"})
-# Up to 3 segments of 40 characters (a-z, 0-9, "_", "-"), and no run of 5 or more digits: an id or a phone number
-# typed by a modified client is not a step. `fullmatch`, because `$` would also accept a trailing newline.
-STEP_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}(?:/[a-z0-9][a-z0-9_-]{0,39}){0,2}")
+# Up to 3 segments of 32 characters (a-z, 0-9, "_", "-"): 3 x 32 + 2 slashes = 98, inside MAX_STR_LEN, so a key
+# the browser builds never fails the whole batch. No run of 5 or more digits: an id or a phone number typed by a
+# modified client is not a step. `fullmatch`, because `$` would also accept a trailing newline.
+STEP_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}(?:/[a-z0-9][a-z0-9_-]{0,31}){0,2}")
 DIGIT_RUN = re.compile(r"\d{5}")
 SURFACES = frozenset({"page", "boundary"})
 MAX_STEP_SECONDS = 3600

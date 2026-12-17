@@ -16,7 +16,7 @@ import { _resetStruggleForTests, reportStepError, stepKey, useStruggleWatch, wat
 const config = (enabled: boolean, struggle_seconds = 120) => apiRequest.mockResolvedValue({ enabled, struggle_seconds });
 const settle = () => vi.advanceTimersByTimeAsync(0);
 // Same rules as backend/apps/analytics/taxonomy.py (STEP_PATTERN and the digit-run check).
-const SERVER_STEP = /^[a-z0-9][a-z0-9_-]{0,39}(\/[a-z0-9][a-z0-9_-]{0,39}){0,2}$/;
+const SERVER_STEP = /^[a-z0-9][a-z0-9_-]{0,31}(\/[a-z0-9][a-z0-9_-]{0,31}){0,2}$/;
 const serverAccepts = (key: string) => SERVER_STEP.test(key) && !/\d{5}/.test(key);
 
 function setHidden(hidden: boolean) {
@@ -271,7 +271,13 @@ describe("stepKey", () => {
     expect(stepKey("onboarding/skills")).toBe("onboarding/skills");
     expect(stepKey("CV_Builder/Step-2")).toBe("cv_builder/step-2");
     expect(stepKey("شاشة")).toBe("other");
-    expect(stepKey("x".repeat(300))).toHaveLength(40);
+    expect(stepKey("x".repeat(300))).toHaveLength(32);
+  });
+
+  it("never builds a key over the 100 characters the server allows for any text", () => {
+    const key = stepKey(["x".repeat(80), "y".repeat(80), "z".repeat(80), "w"].join("/"));
+    expect(key).toBe(["x".repeat(32), "y".repeat(32), "z".repeat(32)].join("/"));
+    expect(key.length).toBeLessThanOrEqual(100);
   });
 
   it("keeps at most 3 segments and hides long digit runs", () => {

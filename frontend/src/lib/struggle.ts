@@ -18,7 +18,7 @@ interface StruggleConfig {
   struggle_seconds: number;
 }
 
-const MAX_SEGMENT = 40; // the server's limits for a step key (backend/apps/analytics/taxonomy.py)
+const MAX_SEGMENT = 32; // the server's limits for a step key (backend/apps/analytics/taxonomy.py)
 const MAX_SEGMENTS = 3;
 const DEFAULT_SECONDS = 120;
 const MIN_SECONDS = 10; // the admin form refuses less; a timer must never fire at once
@@ -57,7 +57,7 @@ function config(): Promise<StruggleConfig | null> {
 }
 
 /**
- * A short route-like key the server accepts: up to 3 segments of lower case a-z, 0-9, "_" and "-" (40 characters
+ * A short route-like key the server accepts: up to 3 segments of lower case a-z, 0-9, "_" and "-" (32 characters
  * each), with no run of 5 or more digits (an id or a phone number is not a step).
  */
 export function stepKey(step: string): string {
