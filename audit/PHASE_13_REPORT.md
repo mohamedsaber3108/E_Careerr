@@ -30,7 +30,7 @@ Nothing here was run against production or a live AI provider.
 | R5 levers and cache | `levers.py`, `semantic_cache.py`, `gateway/resolve.py`, `gateway/providers.py` | `test_ai_cost_levers.py` (13), `test_prompt_cache.py` |
 | R6 batch | `gateway/batch.py`, `AIBatchJob` | `test_ai_batch.py` |
 | R7 alerts | `apps/intelligence/alerts.py`, beat entries `check-ai-cost-alerts` (hourly) and `check-ai-margin-alerts` (daily 03:50 UTC) | `test_ai_cost_alerts.py` (23) |
-| R8 audit | `_audit()` in `admin_pages.py` | `test_ai_audit_coverage.py`: 16 write cases, one guard that fails when a write action is added without a case |
+| R8 audit | `_audit()` in `admin_pages.py` | `test_ai_audit_coverage.py` (35 tests): 16 cases that check the real before and after values, the same 16 refused without a reason, the key delete waits for a second person, no secret in the row for a new or a replaced key, and a guard that fails when a write action is added to `WRITE_ACTIONS` without a case |
 
 ## Migrations
 
@@ -45,15 +45,17 @@ JSON into encrypted text. 0013 and 0014 ship together in release 1217, so no dep
 ## Tests run
 
 Each file was run with the related suites before its pull request. Examples: `test_ai_cost_alerts.py` 23 passed,
-`test_ai_cost_levers.py` 13, `test_admin_cockpit.py` 15, `test_ai_audit_coverage.py` 19, the SEC-28 and PII suites
+`test_ai_cost_levers.py` 13, `test_admin_cockpit.py` 15, `test_ai_audit_coverage.py` 35, the SEC-28 and PII suites
 unchanged. Backend, frontend and credential-scan checks were green in CI for every merged pull request.
 
 ## What the audit coverage test found
 
-Every write action on the AI Model & API Key page already wrote one audit row with the reason, the before value and
-the after value (create cases have no before, delete cases have no after). No code change was needed. The key
-delete is the one exception by design: it waits for a second person and uses the approval trail. A change without a
-reason is refused and writes nothing. The audit row never holds the API key (only the last four characters).
+Every write action in the page's action table, plus the credential save, already wrote one audit row with the reason
+and the real before and after values (a create has no before, a delete has no after). No code change was needed.
+Each of those actions is refused without a reason and writes nothing. The key delete is the one exception by design:
+the test checks that it creates a pending approval and that the key stays until a second person approves. The audit
+row never holds the API key, for a new key or a replaced key: only its last four characters. What the tests do not
+cover: pages outside the AI Model & API Key page, and what the approval trail itself records for the key delete.
 
 ## Not done, and limits
 

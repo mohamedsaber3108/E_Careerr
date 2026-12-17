@@ -1,6 +1,6 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-16 21:40 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+Updated 2026-12-17 03:30 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
 
 ## Morning summary
 
@@ -280,7 +280,7 @@ Undo: `bash /tmp/deploy-1217.sh undo`.
 | Spec 13 | S13-6 | Cost levers panel with savings estimates. _R5_ | ✅ | PR #214 merged into development 2026-12-16 (semantic cache, auto route, max tokens; switches OFF); in release 1217 |
 | Spec 13 | S13-7 | Anomaly and margin alerts. _R7_ | ✅ | PR #219 merged into development 2026-12-17 (hourly spend alert, daily margin alert, admin thresholds) |
 | Spec 13 | S13-8 | Owner cockpit with BLOCKED list and links. _R1_ | ✅ | PR #220 merged into development 2026-12-17 (today and 30-day tiles, live Waiting for you list) |
-| Spec 13 | S13-9 | Audit log coverage tests; `audit/PHASE_13_REPORT.md`. _R8_ | ✅ | 19 audit tests and the report, merged with this pull request |
+| Spec 13 | S13-9 | Audit log coverage tests; `audit/PHASE_13_REPORT.md`. _R8_ | ✅ | 35 audit tests and the report, merged with this pull request |
 | Spec 11 | S11-1 | Re-read the rashid components and analytics taxonomy; write `audit/research/RASH | ✅ | PR #204 merged (Rashid baseline) |
 | Spec 11 | S11-2 | Add emotion names and `react()` to rasheed-state with tests; vector renderer map | ✅ | PR #205 merged (8 new emotions, emote()) |
 | Spec 11 | S11-3 | Models + migration + admin for rules, messages, seasons, prefs, log; seed rules  | ✅ | PR #206 merged (reaction tables; rules seeded OFF) |
