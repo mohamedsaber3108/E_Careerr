@@ -70,6 +70,18 @@ def _cards(request, allowed: set[str]) -> list[dict]:
         lambda t: f"{t['month_usd']:.2f}",
         lambda t: (_("Budget %(b)s, today %(d)s") % {"b": f"{t['monthly_budget_usd']:.2f}", "d": f"{t['today_usd']:.2f}"}
                    if t["monthly_budget_usd"] is not None else _("Today %(d)s") % {"d": f"{t['today_usd']:.2f}"}))
+    # "signed in" is what last_login measures: it changes when a person logs in, not when a token is refreshed
+    add("activity", _("Users: today and last 30 days (UTC)"), "diversity_3", _link("admin:accounts_user_changelist"),
+        lambda t: _("%(a)s signed in today, %(s)s new today") % {"a": t["active_today"], "s": t["signups_today"]},
+        lambda t: _("%(a)s signed in and %(s)s new in 30 days") % {"a": t["active_30d"], "s": t["signups_30d"]})
+    add("applies", _("Apply clicks, last 30 days"), "send", _link("admin:accounts_user_changelist"),
+        lambda t: _("%(d)s direct applies, %(q)s quick applies") % {"d": t["direct_30d"], "q": t["quick_30d"]},
+        lambda t: _("%(t)s today, %(f)s confirmed as finished") % {"t": t["today"], "f": t["finished_30d"]})
+    add("ai_cost", _("AI cost and margin, last 30 days"), "savings", _link("admin:ai_costs"),
+        lambda t: f"{t['cost_30d_usd']:.2f} USD",
+        lambda t: (_("Estimated margin %(m)s") % {"m": ", ".join(f"{v:,.2f} {c}" for c, v in t["margin"].items())}
+                   if t["margin"] else _("Margin unknown: set plan prices and the dollar rate")),
+        lambda t: "warn" if any(v < 0 for v in t["margin"].values()) else "neutral")
     if "system.health" in allowed:
         from apps.monitoring.models import Incident
 
@@ -136,9 +148,12 @@ def dashboard_callback(request, context):
     from apps.core import rbac
     from apps.core.admin_upgrade import sidebar_navigation
 
+    from apps.core.owner_blockers import blocked_items
+
     allowed = rbac.user_permissions(request.user)
     groups = sidebar_navigation(request)
     context.update({
+        "blocked": blocked_items(allowed),
         "cards": _cards(request, allowed),
         "area_cards": _area_cards(groups),
         "quick_links": _quick_links(request, groups),

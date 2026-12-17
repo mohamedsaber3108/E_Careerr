@@ -76,6 +76,15 @@ app.conf.beat_schedule = {
         'task': 'intelligence.build_ai_cost_daily', 'kwargs': {'days_back': 1},
         'schedule': crontab(minute=40),  # today's partial numbers, hourly
     },
+    # Spec 13 R7: spend anomaly alert hourly, ten minutes after the hourly cost rebuild; plan-margin alert once a day
+    'check-ai-cost-alerts': {
+        'task': 'intelligence.check_ai_cost_alerts', 'kwargs': {'margins': False},
+        'schedule': crontab(minute=50),
+    },
+    'check-ai-margin-alerts': {
+        'task': 'intelligence.check_ai_cost_alerts', 'kwargs': {'anomaly': False},
+        'schedule': crontab(minute=50, hour=3),
+    },
     # Admin AI agent duties (reports only; gated by the admin_agent switch)
     'admin-agent-daily-scraping-health': {
         'task': 'intelligence.admin_agent_duty', 'args': ('scraping_health',),
@@ -199,6 +208,11 @@ app.conf.beat_schedule = {
     'check-user-triggers': {
         'task': 'apps.rashid.tasks.check_all_user_triggers',
         'schedule': crontab(hour=11, minute=0),
+    },
+    # Spec 11: delete old rows of the Rashid reaction log (30 days, or the longest cooldown if longer)
+    'purge-rashid-reaction-log': {
+        'task': 'apps.rashid.tasks.purge_reaction_log',
+        'schedule': crontab(hour=3, minute=25),
     },
     # Interview session / voice-audio lifecycle cleanup (directive item 17).
     # Previously: no mechanism ever marked a stale in_progress session as

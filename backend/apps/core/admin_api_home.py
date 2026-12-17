@@ -72,6 +72,52 @@ def _ai():
             "monthly_budget_usd": float(budget) if budget is not None else None}
 
 
+def _day_start():
+    return timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)  # UTC day, like the AI cost code
+
+
+def _activity():
+    """Spec 13 R1: active users and sign-ups, today and over 30 days (UTC)."""
+    users = get_user_model().objects
+    day, since = _day_start(), timezone.now() - timedelta(days=30)
+    return {"active_today": users.filter(last_login__gte=day).count(),
+            "active_30d": users.filter(last_login__gte=since).count(),
+            "signups_today": users.filter(date_joined__gte=day).count(),
+            "signups_30d": users.filter(date_joined__gte=since).count()}
+
+
+def _applies():
+    """Spec 13 R1: Apply clicks (direct = opened the employer's page; quick = the extension filled the form)."""
+    from apps.jobs.models import ApplyClick
+
+    day, since = _day_start(), timezone.now() - timedelta(days=30)
+    last30 = ApplyClick.objects.filter(clicked_at__gte=since)
+    return {"today": ApplyClick.objects.filter(clicked_at__gte=day).count(),
+            "direct_30d": last30.filter(channel="external").count(),
+            "quick_30d": last30.filter(channel="assisted").count(),
+            "finished_30d": last30.filter(outcome="finished").count()}
+
+
+def _ai_cost():
+    """Spec 13 R1: AI cost over 30 days and the estimated margin per currency, from the cost centre's own tables."""
+    from decimal import Decimal
+
+    from apps.intelligence import costs
+    from apps.intelligence.models import AICostDaily
+
+    until = timezone.now().date() - timedelta(days=1)  # 30 full days: the same window as the margin alert
+    since = until - timedelta(days=29)
+    cost = AICostDaily.objects.filter(day__gte=since, day__lte=until).aggregate(s=Sum("cost_usd"))["s"] or 0
+    margin: dict[str, float] = {}
+    unknown = 0
+    for row in costs.plan_margin(since, until):
+        if row["margin"] is None:
+            unknown += 1
+        else:
+            margin[row["currency"]] = margin.get(row["currency"], 0.0) + float(Decimal(row["margin"]))
+    return {"cost_30d_usd": float(cost), "margin": margin, "plans_without_margin": unknown}
+
+
 def _payments():
     return {"enabled": bool(getattr(settings, "PAYMENTS_ENABLED", False))}
 
@@ -98,6 +144,9 @@ def _revenue():
 # tile key -> (permission code, builder, console module that the tile links to)
 TILES = {
     "users": ("users.view", _users, "users"),
+    "activity": ("users.view", _activity, "users"),
+    "applies": ("users.view", _applies, "users"),  # user behaviour: job moderators do not see it
+    "ai_cost": ("ai.config", _ai_cost, "ai"),
     "jobs": ("jobs.moderate", _jobs, "jobs"),
     "sources": ("sources.view", _sources, "sources"),
     "alerts": ("system.health", _alerts, "notifications"),

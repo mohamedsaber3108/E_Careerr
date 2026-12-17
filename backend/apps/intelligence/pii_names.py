@@ -16,7 +16,11 @@ was written. Call it after the e-mail and phone step (pii.redact_pii does), so t
 
 Known limits (shortcut: word lists and cues, no model; upgrade to Presidio or a name model if the measured gaps matter):
   - A bare name with no cue and not in known_names is not masked.
-  - Kinship words take up to 3 name tokens, a longer name leaks its tail.
+  - Kinship words take up to 3 name tokens (بنت takes 4), a longer name leaks its tail. A family name that starts
+    with "ال" after a first name is not taken as a name token.
+  - English honorifics (Dr, Mr, Mrs, Ms, Eng, Prof...) mask 1 to 3 capitalised tokens after them. The honorific
+    and the name must be capitalised the usual way ("DR. HANA" and "dr hana" are not masked), the name must be on
+    the same line, and a capitalised job, place or CV word ends the run (see _EN_NOT_NAME, _HEADER_EN).
   - منطقة / حي / ميدان / مجمع need a number or a following word that is not a common noun, so an unusual common
     noun after them (a "منطقة" + a work phrase) can still be masked, and an address given with a common noun can leak.
   - Precision and recall in tests/test_ai11_arabic_pii.py are SELF-MEASURED on lines the author wrote, not on real CVs.
@@ -133,7 +137,20 @@ def _sub_ar(text: str, prefix: re.Pattern, maxn: int, first_loose: bool = False,
 
 
 _TITLE = re.compile(_k(r"(?<!\w)(?:ال(?:[أا]ستاذ|مهندس|دكتور|سيد|حاج)[ة]?|[أا]ستاذ[ة]?|دكتور[ة]?|د\.)"))
-_KIN = re.compile(_k(r"(?<!\w)(?:ابن|بنت|[أا]بو)(?!\w)"))  # up to 3 name tokens after it
+_KIN = re.compile(_k(r"(?<!\w)(?:ابن|[أا]بو)(?!\w)"))  # up to 3 name tokens after it
+# "بنت" starts a full lineage ("بنت <father> <grandfather> <family> ..."), so it takes one token more.
+_BINT = re.compile(_k(r"(?<!\w)بنت(?!\w)"))
+# English honorific + a first name: "Dr. Hana", "Eng. Omar Khaled". Case-sensitive: the name is capitalised.
+_EN_HONOR = re.compile(r"(?<![\w])(?:Dr|Mr|Mrs|Ms|Miss|Eng|Engr|Prof|Professor|Sir|Madam)\b\.?")
+# A name token: capital letter, then letters of any script, joined by ' ’ or - (Al-Rashid, McDonald, O'Brien, José).
+# "Dr.Hana" too; a newline ends the run; two capitals in a row (SQL, AWS, CEO, PhD-style acronyms) are not a name.
+_EN_NAME_TOK = re.compile(r"[ \t]*(?![A-Z]{2})([A-Z][^\W\d_]*(?:['’-][^\W\d_]+)*)")
+# Capitalised words that follow a name in ordinary text, and the words that follow "Eng" meaning English.
+_EN_NOT_NAME = frozenset("""
+thanks thank please regards hello hi email phone tel mobile contact call today tomorrow yesterday monday tuesday
+wednesday thursday friday saturday sunday literature language level course class degree office development
+hospital clinic laboratory laboratories university college school company word excel powerpoint outlook access phd
+""".split())
 # أم is also the word "or": it is kinship only when a likely name follows (one token, no "ال", no common word).
 _UMM = re.compile(_k(r"(?<!\w)[أا]م(?!\w)"))
 _MYNAME = re.compile(_k(r"(?<!\w)اسمي(?:\s+هو)?(?!\w)"))
@@ -161,6 +178,28 @@ def _sub_en(text: str) -> str:
             continue
         out.append(text[last:m.start()])
         out.append("[NAME]")
+        last = end
+    out.append(text[last:])
+    return "".join(out)
+
+
+def _sub_en_honorific(text: str) -> str:
+    """Mask 1 to 3 capitalised name tokens after an English honorific. Job and CV words end the run."""
+    out, last = [], 0
+    for m in _EN_HONOR.finditer(text):
+        if m.start() < last:
+            continue
+        pos, end, n = m.end(), None, 0
+        while n < 3:
+            t = _EN_NAME_TOK.match(text, pos)
+            word = t.group(1).lower() if t else ""
+            if not t or word in _STOP_EN or word in _HEADER_EN or word in _EN_NOT_NAME:
+                break
+            end, pos, n = t.end(), t.end(), n + 1
+        if end is None:
+            continue
+        out.append(text[last:m.end()])
+        out.append(" [NAME]")
         last = end
     out.append(text[last:])
     return "".join(out)
@@ -217,10 +256,12 @@ def redact_names(text: str, known_names=(), cues: bool = True) -> str:
         return out
     out = _sub_ar(out, _TITLE, 3)
     out = _sub_ar(out, _KIN, 3)
+    out = _sub_ar(out, _BINT, 4)
     out = _sub_ar(out, _UMM, 1, stop=_STOP_AR)
     out = _sub_ar(out, _MYNAME, 4, first_loose=True)
     out = _sub_ar(out, _LABEL, 4, first_loose=True, keep_prefix=True)
     out = _sub_en(out)
+    out = _sub_en_honorific(out)
     return _header(out)
 
 

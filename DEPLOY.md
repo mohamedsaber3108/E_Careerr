@@ -1,37 +1,37 @@
-# E-Career deploy: release 1217
+# E-Career deploy: release 1218
 
-Use this file and `deploy/deploy-1217.sh` only. Release 1216 was never deployed; 1217 contains all of it. Do not run the 1216 script.
+Use this file and `deploy/deploy-1218.sh` only. Releases 1216 and 1217 were never deployed; 1218 contains all of them. Do not run the 1216 or 1217 scripts.
 
 ## What this release contains
 
-Verified, merged into `development`, with green required CI:
+Verified, merged into `development`, with green required CI and the review judges' accept:
 
-- Spec 11 tasks 1-3: Rashid baseline, emotion vocabulary, reaction tables and admin (rules seeded OFF).
-- Spec 13 task 1: model price list and activation guard.
-- Spec 13 task 2: prompt-cache token accounting (switch OFF).
-- Spec 13 task 3: AI cost centre, daily cost table, estimated margin per plan.
-- Spec 13 task 4: plan and user-daily budgets, cheaper-answer degrade, AR/EN limit notes.
-- Spec 13 task 5 (PR 212): provider batch path for non-urgent AI work. Switch `ai_batch_jobs` seeded OFF.
-- Spec 13 task 6 (PR 214): cost-lever panel, per-user semantic answer cache, auto route to the cheapest text model, per-task max tokens. Switches `ai_semantic_cache` and `ai_auto_route` seeded OFF.
+- Spec 11 tasks 1-4: Rashid baseline, emotion vocabulary, reaction tables and admin, and the reaction service (consent, user choices, caps, cooldowns, seasons, A/B). The switch `rashid_reactions` has no row yet and is OFF; all seeded rules are inactive. Nothing reacts until task 5 (delivery) and an admin turn it on.
+- Spec 13 tasks 1-9: model price list, prompt-cache accounting, AI cost centre and margin per plan, plan and user-daily budgets, batch AI (`ai_batch_jobs` OFF), cost levers (`ai_semantic_cache`, `ai_auto_route` OFF), spend anomaly and plan-margin alerts with admin thresholds, the owner cockpit on the admin home (today and 30-day tiles and a live "Waiting for you" list), audit tests for every write on the AI page, and `audit/PHASE_13_REPORT.md`.
 - Spec 14 Part A: dedup fix, watch-only plan limits, archived root docs, frontend smoke tests, one matching interface.
+- Issue 188: AI-11 name masking recall (a fourth token after "بنت", English honorifics).
+- Issue 187: SEC-28 secondary tool arguments must be stated by the user after a tainted read.
 - Research docs and the Rasheed reference/add-on.
 
-Not built yet: spec 13 tasks 7-9, spec 11 tasks 4-21, spec 12, spec 14 Part B, 27 matrix rows. See `PROGRESS.md`.
+Not built yet: spec 11 tasks 5-21, spec 12, spec 14 Part B, 27 matrix rows. See `PROGRESS.md`.
 
-New database tables (additive only): AI batch jobs, semantic cache entries and hits. No table is removed or renamed. The deploy script stops if the migration plan contains a delete or rename.
+New database objects (additive): AI batch jobs, semantic cache entries and hits, three alert-threshold columns on the AI gateway config. `intelligence` 0014 changes the cache `embedding` column from JSON to encrypted text; 0013 and 0014 ship together here, so no deployed database has cache rows. No table is removed or renamed. The deploy script stops if the migration plan contains a delete or rename.
 
-Live today: `0336805` (from the owner handover; the agent does not contact the server). After this release the live commit is the merge commit of the 1217 release PR.
+New scheduled jobs (Celery beat): `check-ai-cost-alerts` (hourly), `check-ai-margin-alerts` (daily 03:50 UTC), `purge-ai-semantic-cache` (daily 03:10), `poll-ai-batches` (every 10 min, a no-op while batch AI is OFF), `purge-rashid-reaction-log` (daily 03:25).
+
+Live today: `0336805` (from the owner handover; the agent does not contact the server). After this release the live commit is the merge commit of the 1218 release PR.
 
 ## Before you run anything
 
-1. Check that the 1217 release PR is merged into `main` (the agent tells you the PR number and the full commit). Do not deploy from a branch that has not passed CI.
+1. Check that the 1218 release PR is merged into `main` (the agent tells you the PR number and the full commit). Do not deploy from a branch that has not passed CI.
 2. You need your normal SSH access to `usam-backend` as `ubuntu`.
 3. No new ports, DNS records, security-group rules, nginx changes or package changes are needed.
 4. Existing required env names in `/var/www/usam/backend/.env`: `SECRET_KEY`, `ALLOWED_HOSTS`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEY`. The semantic cache encrypts with `FIELD_ENCRYPTION_KEY`; never change that key.
 5. The script adds these defaults only if they are missing:
    - `AI_DEGRADE_MAX_TOKENS=256`
-   - `AI_COST_EGP_PER_USD=0` (0 means the margin page shows "Unknown" for EGP plans; set the real rate when you know it)
-6. Optional: `SES_SNS_TOPIC_ARN` before any SES email campaign. Voice stays OFF. Payments stay OFF. Plan limits stay OFF. Prompt caching, batch AI, the semantic cache, auto route and the weekly digest stay OFF.
+   - `AI_COST_EGP_PER_USD=0` (0 means the margin shows "Unknown" for EGP plans; set the real rate when you know it)
+6. Optional: `SES_SNS_TOPIC_ARN` before any SES email campaign. Voice stays OFF. Payments stay OFF. Plan limits stay OFF. Prompt caching, batch AI, the semantic cache, auto route, Rashid reactions and the weekly digest stay OFF.
+7. Add your e-mail to the on-call contacts in the admin (Monitoring, on-call contacts). The new spend and margin alerts are e-mailed only to people on that list.
 
 ## Commands
 
@@ -46,8 +46,8 @@ ssh ubuntu@jobs.usamif.com
 This changes nothing live. It makes a Postgres dump, a code tarball, a media tarball and an nginx backup under `/var/backups/usam-YYYYMMDD-HHMM`, and refuses to continue if the release is not merged, the disk is low, an env name is missing, or a mock/payment switch is on.
 
 ```bash
-if git -C /var/www/usam fetch -q origin ecareer/release-1217 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1217.sh > /tmp/deploy-1217.sh && echo "ab6a4d7b289011696a1e9d70aec8dd2883eafe2fc9f3026b4d33e2cb0536a39a  /tmp/deploy-1217.sh" | sha256sum -c -; then
-  bash /tmp/deploy-1217.sh part1
+if git -C /var/www/usam fetch -q origin ecareer/release-1218 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1218.sh > /tmp/deploy-1218.sh && echo "3c7248cc5bcf7665a54d0ddfde55de7123d0f2ff4d8a70f3b220d4ae22937fc8  /tmp/deploy-1218.sh" | sha256sum -c -; then
+  bash /tmp/deploy-1218.sh part1
 else
   echo "STOP: the deploy file did not download or its sha256 does not match."
 fi
@@ -58,8 +58,8 @@ fi
 This checks out the merged `main` commit, installs Python packages, checks the migration plan, runs migrations, builds the frontend, runs `collectstatic` and `check --deploy`, reloads nginx and restarts `usam`, `daphne-usam`, `celery-usam` and `celery-beat-usam`. If a step fails, it undoes itself.
 
 ```bash
-if [ -f /var/backups/usam-deploy-1217.state ]; then
-  bash /tmp/deploy-1217.sh part2
+if [ -f /var/backups/usam-deploy-1218.state ]; then
+  bash /tmp/deploy-1218.sh part2
 else
   echo "STOP: run part 1 first."
 fi
@@ -67,11 +67,11 @@ fi
 
 ### 4. Live checks
 
-This runs the HTTP checks, confirms `/health/` reports the deployed commit, prints the feature-flag states, and fails if any of the three new cost levers is ON.
+This runs the HTTP checks, confirms `/health/` reports the deployed commit, prints the feature-flag states, and fails if any of the three cost levers or the Rashid reactions switch is ON.
 
 ```bash
-if [ -f /var/backups/usam-deploy-1217.state ]; then
-  bash /tmp/deploy-1217.sh part3
+if [ -f /var/backups/usam-deploy-1218.state ]; then
+  bash /tmp/deploy-1218.sh part3
 else
   echo "STOP: run part 1 first."
 fi
@@ -83,19 +83,19 @@ fi
 curl -s https://jobs.usamif.com/health/
 ```
 
-`git_sha` must be the merge commit of the 1217 release PR.
+`git_sha` must be the merge commit of the 1218 release PR.
 
 ## Rollback
 
 ```bash
-if [ -f /var/backups/usam-deploy-1217.state ]; then
-  bash /tmp/deploy-1217.sh undo
+if [ -f /var/backups/usam-deploy-1218.state ]; then
+  bash /tmp/deploy-1218.sh undo
 else
   echo "STOP: no deploy state found; nothing to undo."
 fi
 ```
 
-This restores the previous code, Python packages, frontend build, nginx file and services. The new database tables stay because the release is additive and the old code ignores them. The backup directory and the database dump path are printed at the end of part 1 and stored in `/var/backups/usam-deploy-1217.state`.
+This restores the previous code, Python packages, frontend build, nginx file and services. The new database tables and columns stay because the release is additive and the old code ignores them. The backup directory and the database dump path are printed at the end of part 1 and stored in `/var/backups/usam-deploy-1218.state`.
 
 Restore the database only if data is damaged. It overwrites everything written since the backup:
 
@@ -105,18 +105,17 @@ pg_restore --clean --if-exists -d <database> /var/backups/usam-YYYYMMDD-HHMM/db.
 
 Replace `<database>` with the database name from the Django settings. The deploy script prints the dump path; it never prints the database password.
 
-## After the deploy: turning the new levers on (optional, one at a time)
+## After the deploy
 
-All three start OFF. Turn one on in the admin page "AI Model & API Key", section "Cost levers", with a reason. Watch the cost centre for a day before the next one. Switching a lever OFF takes effect at once.
+Look first at the admin home: the "Waiting for you" list shows what only you can settle (key, dollar rate, on-call contact, payments, plan limits). Then, optionally and one at a time, turn on a cost lever in "AI Model & API Key", section "Cost levers", with a reason. Lowest risk first: prompt caching, then batch for job summaries, then the semantic cache; auto route last because it can change answer quality. Watch the cost centre for a day between steps. Switching a lever OFF takes effect at once.
 
-- `ai_batch_jobs`: sends job summaries to the provider batch path. Needs a provider that supports batches.
-- `ai_semantic_cache`: per-user answer cache for long prompts. Answers are encrypted and expire after 7 days.
-- `ai_auto_route`: sends chat, reasoning and fast tasks to the cheapest priced text route.
+Do not turn on `rashid_reactions` yet: the screen that shows the reactions (spec 11 task 5) is not built. Before you ever turn it on, run this once inside a transaction on the production database, and expect a one-row answer: `SELECT pg_advisory_xact_lock(9066675961857);` (the service skips the lock and logs `rashid_lock_failed` if it fails; it has never run on a live PostgreSQL).
 
 ## What the owner must do by hand
 
 - Rotate `SECRET_KEY`, then restart services and reboot the server.
 - Deactivate the old AWS key that was once in `backend/.env` (key id only, no secret in chat).
+- Add your e-mail to the on-call contacts (alerts reach you only that way).
 - Set `SES_SNS_TOPIC_ARN` before email campaigns.
 - Set `AI_COST_EGP_PER_USD` before using the margin estimates for EGP plans.
 - Review hard-stop AI budgets: model routes that used to cost 0 now count real money.

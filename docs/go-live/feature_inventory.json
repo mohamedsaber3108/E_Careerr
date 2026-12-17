@@ -417,7 +417,8 @@
     "/app/rashid"
    ],
    "beat": [
-    "apps.rashid.tasks.check_all_user_triggers"
+    "apps.rashid.tasks.check_all_user_triggers",
+    "apps.rashid.tasks.purge_reaction_log"
    ],
    "ai_tasks": [
     "chat"
@@ -760,7 +761,8 @@
     "intelligence.admin_agent_duty",
     "intelligence.build_ai_cost_daily",
     "intelligence.poll_ai_batches",
-    "intelligence.purge_semantic_cache"
+    "intelligence.purge_semantic_cache",
+    "intelligence.check_ai_cost_alerts"
    ]
   },
   {

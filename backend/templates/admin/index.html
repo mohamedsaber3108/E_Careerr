@@ -22,6 +22,26 @@
         </div>
     {% endif %}
 
+    {% if blocked %}
+        <section aria-label="{% translate 'Waiting for you' %}" data-testid="blocked-items">
+            <h2 class="mb-3 text-sm font-semibold text-base-600 dark:text-base-300">{% translate "Waiting for you" %} ({{ blocked|length }})</h2>
+            <ul class="grid gap-3 grid-cols-1 md:grid-cols-2">
+                {% for item in blocked %}
+                    <li class="bg-white border border-amber-300 rounded-default p-4 dark:bg-base-900 dark:border-amber-700" data-blocked="{{ item.key }}">
+                        <div class="text-sm font-semibold text-important">{{ item.title }}</div>
+                        <div class="mt-1 text-sm text-base-500">{{ item.why }}</div>
+                        {% if item.where %}
+                            <div class="mt-2 text-sm font-semibold text-base-700 dark:text-base-300">{{ item.where }}</div>
+                        {% endif %}
+                        {% if item.link %}
+                            <a href="{{ item.link }}" class="mt-2 inline-block text-sm font-semibold text-primary-600">{% translate "Open the screen" %}</a>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
     {% if quick_links %}
         <section aria-label="{% translate 'Quick links' %}">
             <h2 class="mb-3 text-sm font-semibold text-base-600 dark:text-base-300">{% translate "Quick links" %}</h2>

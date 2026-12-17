@@ -22334,3 +22334,126 @@ msgstr "مهام الذكاء الاصطناعي الدفعية"
 
 msgid "possible"
 msgstr "ممكن"
+
+msgid "Waiting for you"
+msgstr "بانتظارك"
+
+msgid "Open the screen"
+msgstr "افتح الشاشة"
+
+msgid "The AI gateway is off"
+msgstr "بوابة الذكاء الاصطناعي مطفأة"
+
+msgid "Rashid and every AI feature answer from the knowledge base only. Add and test a key, then turn it on."
+msgstr "راشد وكل ميزة ذكاء اصطناعي تجيب من قاعدة المعرفة فقط. أضف مفتاحًا وجرّبه ثم شغّل البوابة."
+
+msgid "The dollar rate is not set"
+msgstr "سعر الدولار غير محدد"
+
+msgid "The AI margin for plans priced in EGP shows as unknown until you give the EGP-per-USD rate."
+msgstr "هامش الذكاء الاصطناعي للخطط المسعرة بالجنيه يظهر غير معروف حتى تحدد سعر الدولار بالجنيه."
+
+msgid "Server setting AI_COST_EGP_PER_USD in the .env file"
+msgstr "إعداد الخادم AI_COST_EGP_PER_USD في ملف .env"
+
+msgid "Nobody is on call"
+msgstr "لا يوجد أحد مناوب"
+
+msgid "High and critical alerts are e-mailed to the on-call contacts. With none, nobody gets the e-mail."
+msgstr "التنبيهات العالية والحرجة تُرسل بالبريد إلى جهات المناوبة. بدون جهات لا يصل أي بريد."
+
+msgid "E-mail bounce topic is not set"
+msgstr "موضوع ارتداد البريد غير محدد"
+
+msgid "Bounces and complaints are refused until the SES topic is set. Set it before any e-mail campaign."
+msgstr "الارتدادات والشكاوى تُرفض حتى يتم تحديد موضوع SES. حدده قبل أي حملة بريد."
+
+msgid "Server setting SES_SNS_TOPIC_ARN in the .env file"
+msgstr "إعداد الخادم SES_SNS_TOPIC_ARN في ملف .env"
+
+msgid "Error tracking is off"
+msgstr "تتبع الأخطاء متوقف"
+
+msgid "Crashes are not collected anywhere. Choose a host, then set the address."
+msgstr "لا تُجمع أعطال النظام في أي مكان. اختر خادمًا ثم حدد العنوان."
+
+msgid "Server setting SENTRY_DSN in the .env file"
+msgstr "إعداد الخادم SENTRY_DSN في ملف .env"
+
+msgid "Payments are off"
+msgstr "الدفع متوقف"
+
+msgid "Nobody can pay yet. Payments need the payment provider's details, approved prices and a sandbox test."
+msgstr "لا يستطيع أحد الدفع بعد. يحتاج الدفع إلى بيانات مزود الدفع وأسعار معتمدة وتجربة في بيئة الاختبار."
+
+msgid "Plan limits are not enforced"
+msgstr "حدود الخطط غير مطبقة"
+
+msgid "Every plan feature is open to everyone until you approve the prices and turn plan limits on."
+msgstr "كل ميزات الخطط مفتوحة للجميع حتى تعتمد الأسعار وتشغّل حدود الخطط."
+
+msgid "Users: today and last 30 days (UTC)"
+msgstr "المستخدمون: اليوم وآخر 30 يومًا (بتوقيت UTC)"
+
+msgid "%(a)s signed in today, %(s)s new today"
+msgstr "%(a)s سجّلوا الدخول اليوم، %(s)s جدد اليوم"
+
+msgid "%(a)s signed in and %(s)s new in 30 days"
+msgstr "%(a)s سجّلوا الدخول و%(s)s جدد خلال 30 يومًا"
+
+msgid "Apply clicks, last 30 days"
+msgstr "نقرات التقديم، آخر 30 يومًا"
+
+msgid "%(d)s direct applies, %(q)s quick applies"
+msgstr "%(d)s تقديم مباشر، %(q)s تقديم سريع"
+
+msgid "%(t)s today, %(f)s confirmed as finished"
+msgstr "%(t)s اليوم، %(f)s مؤكد اكتماله"
+
+msgid "AI cost and margin, last 30 days"
+msgstr "تكلفة الذكاء الاصطناعي والهامش، آخر 30 يومًا"
+
+msgid "Estimated margin %(m)s"
+msgstr "الهامش المقدّر %(m)s"
+
+msgid "Margin unknown: set plan prices and the dollar rate"
+msgstr "الهامش غير معروف: حدد أسعار الخطط وسعر الدولار"
+
+msgid "Could not check: %(item)s"
+msgstr "تعذّر الفحص: %(item)s"
+
+msgid "The check failed. Look in the server log."
+msgstr "فشل الفحص. انظر في سجل الخادم."
+
+msgid "Alert thresholds saved."
+msgstr "تم حفظ حدود التنبيه."
+
+msgid "The spend multiplier must be a number from 1.5 to 100."
+msgstr "يجب أن يكون مضاعف الإنفاق رقمًا من 1.5 إلى 100."
+
+msgid "The smallest spend to alert on must be a number from 0 to 100000."
+msgstr "يجب أن يكون أقل إنفاق للتنبيه رقمًا من 0 إلى 100000."
+
+msgid "The margin alert must be a number from 0 to 100 (0 turns it off)."
+msgstr "يجب أن يكون تنبيه الهامش رقمًا من 0 إلى 100 (الصفر يوقفه)."
+
+msgid "Cost alerts"
+msgstr "تنبيهات التكلفة"
+
+msgid "Budget alerts at 80% and 100% are always on. These two extra alerts go to the notification centre and by e-mail to the on-call contacts."
+msgstr "تنبيهات الميزانية عند 80% و100% تعمل دائمًا. هذان التنبيهان الإضافيان يصلان إلى مركز الإشعارات وبالبريد الإلكتروني إلى جهات الاتصال المناوبة."
+
+msgid "Spend alert: when today is this many times the daily average of the last 7 days (x)"
+msgstr "تنبيه الإنفاق: عندما يبلغ إنفاق اليوم هذا العدد من أضعاف المتوسط اليومي لآخر 7 أيام (×)"
+
+msgid "Spend alert: and at least this many USD today (USD)"
+msgstr "تنبيه الإنفاق: وألا يقل إنفاق اليوم عن هذا المبلغ بالدولار (USD)"
+
+msgid "Margin alert: when a plan margin is below this percent (%, 0 = off)"
+msgstr "تنبيه الهامش: عندما يقل هامش الخطة عن هذه النسبة (%، الصفر يوقفه)"
+
+msgid "The spend alert needs 3 days of history. The margin is an estimate and needs the plan price and the EGP-per-USD rate."
+msgstr "يحتاج تنبيه الإنفاق إلى سجل 3 أيام. الهامش تقدير ويحتاج إلى سعر الخطة وسعر الدولار بالجنيه."
+
+msgid "Save alert thresholds"
+msgstr "حفظ حدود التنبيه"

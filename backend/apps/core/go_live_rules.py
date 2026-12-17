@@ -259,6 +259,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.interviews.tasks.mark_stale_interview_sessions_abandoned", "interview_practice_text"),
         ("apps.interviews.tasks.cleanup_orphaned_voice_interview_audio", "voice_interviews"),
         ("apps.rashid.tasks.check_all_user_triggers", "rashid_assistant"),
+        ("apps.rashid.tasks.purge_reaction_log", "rashid_assistant"),  # spec 11 reaction log retention
         ("apps.emails.tasks.send_job_alerts", "job_alerts"),
         ("apps.emails.tasks.send_weekly_digest", "job_alerts"),
         ("apps.emails.tasks.send_weekly_career_digest", "job_alerts"),
@@ -278,6 +279,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("intelligence.build_ai_cost_daily", "admin_ai_control"),  # spec 13 R2 cost centre
         ("intelligence.poll_ai_batches", "admin_ai_control"),       # spec 13 R6 batch AI
         ("intelligence.purge_semantic_cache", "admin_ai_control"),  # spec 13 R5 semantic cache
+        ("intelligence.check_ai_cost_alerts", "admin_ai_control"),  # spec 13 R7 anomaly and margin alerts
         ("apps.events.tasks.aggregate_daily_analytics", "admin_operations"),
         ("apps.monitoring.tasks.run_synthetic_checks", "admin_operations"),
         ("apps.analytics.tasks.resume_winback_sends", "admin_operations"),
