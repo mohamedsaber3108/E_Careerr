@@ -81,6 +81,25 @@ describe("track", () => {
     expect(seen).toHaveBeenCalledTimes(2); // a new id is shown, so the earlier "nothing" was real, not the dedupe
   });
 
+  it("drops a reaction that arrives after the person signed out", async () => {
+    const { subscribeReactions, clearReactions, _resetReactionsForTests } = await import("@/lib/rashidReactions");
+    _resetReactionsForTests();
+    const seen = vi.fn();
+    subscribeReactions(seen);
+    let answer: (v: unknown) => void = () => {};
+    apiRequest.mockImplementation(async (path: string) => {
+      if (path.includes("cookie-consent")) return { categories: { analytics: true } };
+      return new Promise((resolve) => (answer = resolve));
+    });
+    track("cv_uploaded", { file_type: "pdf" });
+    await vi.advanceTimersByTimeAsync(2500); // the post is now in flight
+    clearReactions(); // the person signs out
+    seen.mockClear(); // ignore the clear notice itself
+    answer({ accepted: 1, dropped: 0, reaction: { id: 30, state: "idle", message: "Hi", ttl: 8 } });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(seen).not.toHaveBeenCalled();
+  });
+
   it("tells the server which language the page shows", async () => {
     setConsent(true);
     document.documentElement.lang = "ar";

@@ -195,7 +195,8 @@ def test_a_socket_whose_account_was_disabled_is_closed_instead_of_pushed_to():
             first = await a.receive_output()
         return first
 
-    assert async_to_sync(go)()["type"] == "websocket.close"
+    closed = async_to_sync(go)()
+    assert closed["type"] == "websocket.close" and closed["code"] == 4401
 
 
 def test_anonymous_requests_never_ask_rashid():
@@ -217,14 +218,29 @@ def test_with_the_switch_off_rashid_is_not_asked_at_all():
     react.assert_not_called()  # one flag read, nothing more
 
 
-def test_only_the_first_events_of_a_post_are_asked():
+def test_events_without_an_active_rule_never_push_out_a_celebration():
+    u = _user()
+    _on()  # only the "CV uploaded" rule is active
+    events = [("job_viewed", {"job_id": f"j{i}"}) for i in range(5)] + [("cv_uploaded", {"file_type": "pdf"})]
+    with mock.patch.object(reactions, "react", wraps=reactions.react) as spy:
+        resp = _post(u, *events)
+    assert resp.status_code == 202 and resp.data["data"]["accepted"] == 6
+    assert resp.data["data"]["reaction"]["message_key"] == "cv-uploaded"
+    assert spy.call_count == 1  # the five views have no rule, so Rashid was asked about one event
+
+
+def test_at_most_three_events_with_rules_are_asked():
     u = _user()
     _on()
-    events = [("job_viewed", {"job_id": f"j{i}"}) for i in range(3)] + [("cv_uploaded", {"file_type": "pdf"})]
-    resp = _post(u, *events)
-    assert resp.status_code == 202 and resp.data["data"]["accepted"] == 4
-    assert "reaction" not in resp.data["data"]  # the matching event was the 4th, beyond the bound
-    assert RashidReactionLog.objects.count() == 0
+    names = sorted(set(RashidReactionRule.objects.values_list("event", flat=True)))[:5]
+    assert len(names) >= 4
+    RashidReactionRule.objects.filter(event__in=names).update(is_active=True)
+    from apps.analytics.views_events import EventIngestView
+
+    request = mock.Mock(user=u, data={}, headers={})
+    with mock.patch.object(reactions, "react", return_value=None) as spy:  # react is mocked: names need no taxonomy
+        assert EventIngestView._reaction(request, [(n, {}) for n in names]) is None
+    assert spy.call_count == 3
 
 
 def test_the_page_language_in_the_body_beats_the_browser_header():

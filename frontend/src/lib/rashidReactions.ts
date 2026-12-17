@@ -60,8 +60,16 @@ export function publishReaction(raw: unknown): boolean {
   return true;
 }
 
+let epoch = 0;
+
+/** Changes at every sign-out. A request that started before it must not publish its answer after it. */
+export function reactionEpoch(): number {
+  return epoch;
+}
+
 /** Sign-out: the next person on this screen must not see the last person's reaction. */
 export function clearReactions(): void {
+  epoch += 1;
   seen.length = 0;
   notify(null);
 }

@@ -122,7 +122,14 @@ class EventIngestView(APIView):
             if page not in ("ar", "en"):
                 page = request.headers.get("Accept-Language", "").lower()[:2]
             language = "ar" if page == "ar" else "en"
-            for name, props in taken[:REACTION_EVENTS_PER_POST]:
+            # One query picks the events that have an active rule, so page and job views in front of a
+            # celebration cannot push it out of the bound.
+            from apps.rashid.models import RashidReactionRule
+
+            with_rule = set(RashidReactionRule.objects.filter(
+                is_active=True, event__in={name for name, _ in taken}).values_list("event", flat=True))
+            asked = [item for item in taken if item[0] in with_rule][:REACTION_EVENTS_PER_POST]
+            for name, props in asked:
                 found = reactions.react(request.user, name, props, language=language, channel="poll")
                 if found:
                     reactions.deliver(request.user, found)
