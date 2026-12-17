@@ -327,6 +327,24 @@
       | <a href="{% url 'admin:ai_eval' %}">{% translate "AI evaluation set" %}</a></p>
   </section>
 
+  <section id="alert-thresholds">
+    <h2>{% translate "Cost alerts" %}</h2>
+    <p class="muted">{% translate "Budget alerts at 80% and 100% are always on. These two extra alerts go to the notification centre and by e-mail to the on-call contacts." %}</p>
+    <form method="post">
+      <input type="hidden" name="action" value="save_alert_thresholds">
+      <div class="row">
+        <label>{% translate "Spend alert: when today is this many times the daily average of the last 7 days (x)" %}<input type="number" step="0.01" min="1.5" max="100" name="anomaly_multiplier" value="{{ alert_cfg.anomaly_multiplier|stringformat:'s' }}"></label>
+        <label>{% translate "Spend alert: and at least this many USD today (USD)" %}<input type="number" step="0.01" min="0" max="100000" name="anomaly_min_usd" value="{{ alert_cfg.anomaly_min_usd|stringformat:'s' }}"></label>
+        <label>{% translate "Margin alert: when a plan margin is below this percent (%, 0 = off)" %}<input type="number" step="0.1" min="0" max="100" name="margin_alert_pct" value="{{ alert_cfg.margin_alert_pct|stringformat:'s' }}"></label>
+      </div>
+      <p class="muted">{% translate "The spend alert needs 3 days of history. The margin is an estimate and needs the plan price and the EGP-per-USD rate." %}</p>
+      <div class="row">
+        {% include "admin/intelligence/_ai_auth.html" %}
+        <button type="submit">{% translate "Save alert thresholds" %}</button>
+      </div>
+    </form>
+  </section>
+
   <section id="cost-levers">
     <h2>{% translate "Cost levers" %}</h2>
     <p class="muted">{% translate "Savings are estimates from the last 30 days of real usage and the model price list." %}</p>
