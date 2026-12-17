@@ -19,6 +19,7 @@ than 30 days (or than the longest cooldown) are deleted by `purge_log`, run dail
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import zlib
 from datetime import timedelta, timezone as dt_timezone
@@ -172,6 +173,9 @@ def message_text(key: str, language: str, dialect: str = "") -> str:
     return ""
 
 
+DELIVER_TIMEOUT = 0.5  # seconds a socket push may take inside the event request
+
+
 def group_name(user) -> str:
     """The Channels group of one user's open Rashid sockets (the pk is a number, so the name is always valid)."""
     return f"rashid_reactions_{int(user.pk)}"
@@ -189,7 +193,14 @@ def deliver(user, reaction: dict | None) -> bool:
         layer = get_channel_layer()
         if layer is None:
             return False
-        async_to_sync(layer.group_send)(group_name(user), {"type": "rashid.reaction", "reaction": reaction})
+
+        async def send():
+            # A slow Redis must not hold the event request: give up after DELIVER_TIMEOUT seconds.
+            await asyncio.wait_for(
+                layer.group_send(group_name(user), {"type": "rashid.reaction", "reaction": reaction}),
+                DELIVER_TIMEOUT)
+
+        async_to_sync(send)()
         return True
     except Exception:
         logger.warning("rashid_deliver_failed", exc_info=True)

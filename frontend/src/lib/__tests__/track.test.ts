@@ -72,6 +72,15 @@ describe("track", () => {
     expect(seen).toHaveBeenCalledTimes(1);
   });
 
+  it("tells the server which language the page shows", async () => {
+    setConsent(true);
+    document.documentElement.lang = "ar";
+    track("job_viewed", { job_id: "a" });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(postCalls()[0][1].body.language).toBe("ar");
+    document.documentElement.lang = "";
+  });
+
   it("swallows post failures", async () => {
     apiRequest.mockImplementation(async (path: string) => {
       if (path.includes("cookie-consent")) return { categories: { analytics: true } };

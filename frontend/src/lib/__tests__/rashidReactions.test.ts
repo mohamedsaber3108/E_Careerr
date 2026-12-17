@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRashidReaction } from "@/hooks/use-rashid-reaction";
-import { _resetReactionsForTests, parseReaction, publishReaction, subscribeReactions } from "../rashidReactions";
+import { _resetReactionsForTests, clearReactions, parseReaction, publishReaction, subscribeReactions } from "../rashidReactions";
 
 const good = {
   id: 5,
@@ -73,6 +73,18 @@ describe("useRashidReaction", () => {
     expect(result.current.reaction).not.toBeNull();
     act(() => void vi.advanceTimersByTime(200));
     expect(result.current.reaction).toBeNull();
+  });
+
+  it("forgets the current reaction on sign-out and shows the same id again for the next person", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useRashidReaction());
+    act(() => void publishReaction(good));
+    expect(result.current.reaction).not.toBeNull();
+    act(() => clearReactions());
+    expect(result.current.reaction).toBeNull();
+    act(() => void vi.advanceTimersByTime(60_000)); // the old timer is gone: nothing fires later
+    act(() => void publishReaction(good));
+    expect(result.current.reaction?.id).toBe(5);
   });
 
   it("clamps a huge ttl to one minute and can be dismissed", () => {

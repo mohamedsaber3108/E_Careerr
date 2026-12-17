@@ -45,10 +45,12 @@ def _on(on=True):
     RashidReactionRule.objects.filter(name="CV uploaded").update(is_active=True)
 
 
-def _post(user, *events, **headers):
+def _post(user, *events, language=None, **headers):
     client = APIClient()
     client.force_authenticate(user)
     body = {"events": [{"name": name, "properties": props} for name, props in events]}
+    if language:
+        body["language"] = language
     return client.post(URL, body, format="json", **headers)
 
 
@@ -143,14 +145,108 @@ def test_the_open_socket_gets_the_pushed_reaction_and_other_users_do_not():
 
 
 def test_a_closed_socket_leaves_its_group():
+    from channels.layers import get_channel_layer
+
+    u = _user()
+    group = reactions.group_name(u)
+
+    async def go():
+        a = _comm(u)
+        await a.connect()
+        await a.receive_output()
+        joined = len(get_channel_layer().groups.get(group, {}))
+        await a.disconnect()
+        return joined, len(get_channel_layer().groups.get(group, {}))
+
+    assert async_to_sync(go)() == (1, 0)
+
+
+def test_the_event_post_pushes_the_same_reaction_to_the_open_socket():
+    """Deleting the deliver() call in the view must turn this test red."""
+    u = _user()
+    _on()
+
+    async def go():
+        a = _comm(u)
+        assert (await a.connect())[0]
+        await a.receive_output()  # the greeting
+        resp = await sync_to_async(_post)(u, ("cv_uploaded", {"file_type": "pdf"}))
+        pushed = await a.receive_json_from()
+        await a.disconnect()
+        return resp, pushed
+
+    resp, pushed = async_to_sync(go)()
+    assert pushed["type"] == "reaction"
+    assert pushed["reaction"]["id"] == resp.data["data"]["reaction"]["id"]
+
+
+def test_a_socket_whose_account_was_disabled_is_closed_instead_of_pushed_to():
     u = _user()
 
     async def go():
         a = _comm(u)
         await a.connect()
         await a.receive_output()
-        await a.disconnect()
-        return await sync_to_async(reactions.deliver)(u, {"id": 1})
+        with mock.patch.object(RashidConsumer, "user_still_active", mock.AsyncMock(return_value=False)):
+            await sync_to_async(reactions.deliver)(u, {"id": 1, "state": "idle", "message": "Hi"})
+            first = await a.receive_output()
+        return first
 
-    # Sending to an empty group is fine; the point is that nothing raises after the socket is gone.
-    assert async_to_sync(go)() is True
+    assert async_to_sync(go)()["type"] == "websocket.close"
+
+
+def test_anonymous_requests_never_ask_rashid():
+    from django.contrib.auth.models import AnonymousUser
+    from apps.analytics.views_events import EventIngestView
+
+    request = mock.Mock(user=AnonymousUser())
+    with mock.patch("apps.rashid.reactions.react") as react:
+        assert EventIngestView._reaction(request, [("cv_uploaded", {})]) is None
+    react.assert_not_called()
+
+
+def test_with_the_switch_off_rashid_is_not_asked_at_all():
+    u = _user()
+    _on(on=False)
+    with mock.patch("apps.rashid.reactions.react") as react:
+        resp = _post(u, ("cv_uploaded", {"file_type": "pdf"}))
+    assert resp.status_code == 202
+    react.assert_not_called()  # one flag read, nothing more
+
+
+def test_only_the_first_events_of_a_post_are_asked():
+    u = _user()
+    _on()
+    events = [("job_viewed", {"job_id": f"j{i}"}) for i in range(3)] + [("cv_uploaded", {"file_type": "pdf"})]
+    resp = _post(u, *events)
+    assert resp.status_code == 202 and resp.data["data"]["accepted"] == 4
+    assert "reaction" not in resp.data["data"]  # the matching event was the 4th, beyond the bound
+    assert RashidReactionLog.objects.count() == 0
+
+
+def test_the_page_language_in_the_body_beats_the_browser_header():
+    u = _user()
+    _on()
+    got = _post(u, ("cv_uploaded", {"file_type": "pdf"}), language="ar", HTTP_ACCEPT_LANGUAGE="en-US")
+    assert not got.data["data"]["reaction"]["message"].startswith("Your CV is in")
+    cache.clear()
+    RashidReactionLog.objects.all().delete()
+    got = _post(u, ("cv_uploaded", {"file_type": "pdf"}), language="fr", HTTP_ACCEPT_LANGUAGE="ar")
+    assert not got.data["data"]["reaction"]["message"].startswith("Your CV is in")  # unknown value: header decides
+    RashidReactionLog.objects.all().delete()
+    got = _post(u, ("cv_uploaded", {"file_type": "pdf"}), language=["ar"])  # not a string: ignored, default English
+    assert got.data["data"]["reaction"]["message"].startswith("Your CV is in")
+
+
+def test_a_slow_channel_layer_cannot_hold_the_request():
+    import asyncio
+
+    u = _user()
+
+    class Slow:
+        async def group_send(self, group, message):
+            await asyncio.sleep(5)
+
+    with mock.patch("channels.layers.get_channel_layer", return_value=Slow()), \
+            mock.patch.object(reactions, "DELIVER_TIMEOUT", 0.05):
+        assert reactions.deliver(u, {"id": 1}) is False

@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 logger = structlog.get_logger()
 
 DROPPED_COUNTER_KEY = "analytics:events_dropped_no_consent"
+REACTION_EVENTS_PER_POST = 3  # Rashid is asked about the first events of a post only: each ask costs queries
 
 
 def has_consent(request, purpose: str) -> bool:
@@ -111,10 +112,17 @@ class EventIngestView(APIView):
         if not request.user.is_authenticated:
             return None
         try:
+            from apps.core.flags import is_enabled
             from apps.rashid import reactions
 
-            language = "ar" if request.headers.get("Accept-Language", "").lower().startswith("ar") else "en"
-            for name, props in taken:
+            if not is_enabled(reactions.SWITCH, user=request.user, default=False):
+                return None  # the default: one flag read, no consent, prefs or rule queries per event
+            # The page's own language wins; the browser header is only the fallback.
+            page = request.data.get("language")
+            if page not in ("ar", "en"):
+                page = request.headers.get("Accept-Language", "").lower()[:2]
+            language = "ar" if page == "ar" else "en"
+            for name, props in taken[:REACTION_EVENTS_PER_POST]:
                 found = reactions.react(request.user, name, props, language=language, channel="poll")
                 if found:
                     reactions.deliver(request.user, found)

@@ -21,7 +21,9 @@ export function useRashidReaction(): { reaction: RashidReaction | null; dismiss:
   useEffect(() => {
     const off = subscribeReactions((next) => {
       if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
       setReaction(next);
+      if (!next) return;
       timer.current = setTimeout(
         () => {
           timer.current = null;

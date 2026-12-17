@@ -28,6 +28,11 @@ function hasConsent(): Promise<boolean> {
   return ok;
 }
 
+/** The language the page shows now, so Rashid answers in it (the browser header can differ). */
+function uiLanguage(): "ar" | "en" {
+  return typeof document !== "undefined" && document.documentElement.lang?.toLowerCase().startsWith("ar") ? "ar" : "en";
+}
+
 async function flush(): Promise<void> {
   timer = null;
   const batch = queue.splice(0, MAX_BATCH);
@@ -35,7 +40,7 @@ async function flush(): Promise<void> {
   try {
     const res = await apiRequest<{ reaction?: unknown } | undefined>("/analytics/events/", {
       method: "POST",
-      body: { events: batch },
+      body: { events: batch, language: uiLanguage() },
     });
     if (res?.reaction) publishReaction(res.reaction); // spec 11: Rashid's answer to these events, if any
   } catch {

@@ -15,7 +15,8 @@ export interface RashidReaction {
   theme: string;
 }
 
-type Listener = (reaction: RashidReaction) => void;
+/** A reaction to show, or null: the screen must forget the current one (sign-out). */
+type Listener = (reaction: RashidReaction | null) => void;
 
 const listeners = new Set<Listener>();
 const seen: number[] = [];
@@ -40,11 +41,7 @@ export function parseReaction(raw: unknown): RashidReaction | null {
   };
 }
 
-export function publishReaction(raw: unknown): boolean {
-  const reaction = parseReaction(raw);
-  if (!reaction || seen.includes(reaction.id)) return false;
-  seen.push(reaction.id);
-  if (seen.length > REMEMBER) seen.shift();
+function notify(reaction: RashidReaction | null): void {
   listeners.forEach((fn) => {
     try {
       fn(reaction);
@@ -52,7 +49,21 @@ export function publishReaction(raw: unknown): boolean {
       // one broken listener must not stop the others
     }
   });
+}
+
+export function publishReaction(raw: unknown): boolean {
+  const reaction = parseReaction(raw);
+  if (!reaction || seen.includes(reaction.id)) return false;
+  seen.push(reaction.id);
+  if (seen.length > REMEMBER) seen.shift();
+  notify(reaction);
   return true;
+}
+
+/** Sign-out: the next person on this screen must not see the last person's reaction. */
+export function clearReactions(): void {
+  seen.length = 0;
+  notify(null);
 }
 
 export function subscribeReactions(fn: Listener): () => void {
