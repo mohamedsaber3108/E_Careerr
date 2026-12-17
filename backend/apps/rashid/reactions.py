@@ -119,8 +119,13 @@ def _lock(user) -> None:
     from django.db import connection
 
     if connection.vendor == "postgresql":
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_lock_key(user)])
+        try:
+            with transaction.atomic():  # a savepoint: a failed lock statement must not abort the outer transaction
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_lock_key(user)])
+        except Exception as exc:
+            # No lock only means two simultaneous events could both pass a cap; the reaction itself still works.
+            logger.warning("rashid_lock_failed error=%s", type(exc).__name__)
 
 
 def _lock_key(user) -> int:

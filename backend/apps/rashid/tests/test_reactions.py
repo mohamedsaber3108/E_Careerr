@@ -397,7 +397,21 @@ def test_on_postgresql_the_user_is_locked_with_a_transaction_advisory_lock(user)
     with mock.patch.object(connection, "vendor", "postgresql"), \
             mock.patch.object(connection, "cursor", return_value=cursor_context):
         reactions._lock(user)
-    cursor.execute.assert_called_once_with("SELECT pg_advisory_xact_lock(%s)", [reactions._lock_key(user)])
+    # the savepoint statements go through the same cursor: the lock call must be one of them, with one bigint
+    cursor.execute.assert_any_call("SELECT pg_advisory_xact_lock(%s)", [reactions._lock_key(user)])
+    lock_calls = [c for c in cursor.execute.call_args_list if "pg_advisory_xact_lock" in str(c)]
+    assert len(lock_calls) == 1
+
+
+def test_a_failing_lock_statement_does_not_stop_the_reaction(user):
+    from django.db import connection
+
+    _rule()
+    # Pretend to be PostgreSQL on the real SQLite connection: SQLite has no pg_advisory_xact_lock, so the statement
+    # fails for real, inside its own savepoint, and the reaction must carry on.
+    with mock.patch.object(connection, "vendor", "postgresql"):
+        assert reactions.react(user, "cv_uploaded")
+    assert RashidReactionLog.objects.count() == 1
 
 
 def test_on_other_databases_the_lock_does_nothing(user):
