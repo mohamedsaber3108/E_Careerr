@@ -272,20 +272,44 @@ def test_a_broken_condition_never_fires_and_never_raises(user):
     assert reactions.react(user, "cv_uploaded") is None
 
 
-def test_the_higher_priority_rule_wins_and_a_capped_top_rule_shows_nothing(user):
-    low = _rule(priority=0, cooldown_seconds=1)
+def _two_rules():
+    low = _rule(priority=0, cooldown_seconds=1)  # the seeded "CV uploaded" rule: a celebration
     top = RashidReactionRule.objects.create(name="CV top", event="cv_uploaded", expression="celebrating",
                                             message_key="applied", priority=10, is_active=True,
                                             is_celebration=True, cooldown_seconds=3600)
+    return low, top
+
+
+def test_the_higher_priority_rule_wins(user):
+    low, top = _two_rules()
     with clock(NOON):
         first = reactions.react(user, "cv_uploaded")
-    assert first["message_key"] == "applied"  # the top rule won, not the seeded one
+    assert first["message_key"] == "applied"  # the top rule, not the seeded one
+    log = RashidReactionLog.objects.get()
+    assert log.rule_id == top.pk  # exactly one reaction for one event
+
+
+def test_a_rule_in_its_own_cooldown_steps_aside_for_the_next_rule(user):
+    low, top = _two_rules()
+    with clock(NOON):
+        reactions.react(user, "cv_uploaded")
     with clock(NOON + timedelta(seconds=30)):
         again = reactions.react(user, "cv_uploaded")
-    assert again is None  # the top rule is on cooldown: no fall-through to the weaker rule
-    assert RashidReactionLog.objects.count() == 1
-    low.refresh_from_db()
-    assert low.is_active and top.is_active  # both stayed active: the choice was made by priority, not by switching
+    assert again["message_key"] == "cv-uploaded"  # the top rule is cooling down for an hour: the weaker one answers
+    assert list(RashidReactionLog.objects.order_by("pk").values_list("rule_id", flat=True)) == [top.pk, low.pk]
+
+
+def test_the_gap_and_the_daily_cap_stop_every_rule_not_only_the_top_one(user):
+    low, top = _two_rules()
+    low.is_celebration = False
+    low.save()
+    top.is_celebration = False
+    top.save()
+    RashidReactionConfig.objects.update(min_gap_seconds=180)
+    with clock(NOON):
+        assert reactions.react(user, "cv_uploaded")["message_key"] == "applied"
+    with clock(NOON + timedelta(seconds=30)):
+        assert reactions.react(user, "cv_uploaded") is None  # inside the gap: no rule may answer
 
 
 def test_a_b_variant_is_stable_per_user_and_logged(user):
@@ -338,6 +362,41 @@ def test_a_real_request_user_wrapper_works(user):
     _rule()
     got = reactions.react(SimpleLazyObject(lambda: user), "cv_uploaded")
     assert got and RashidReactionLog.objects.get().user_id == user.pk
+
+
+# ── cost ──────────────────────────────────────────────────────────────────────
+def test_the_switch_off_exit_costs_almost_no_queries(user, django_assert_max_num_queries):
+    from django.core.cache import cache
+
+    _rule()
+    _switch(on=False)
+    cache.clear()
+    with django_assert_max_num_queries(3):
+        assert reactions.react(user, "cv_uploaded") is None
+
+
+def test_no_consent_and_no_rule_exits_are_cheap(django_assert_max_num_queries):
+    u = _user("cheap@example.test")
+    _switch()
+    _rule()
+    with django_assert_max_num_queries(6):
+        assert reactions.react(u, "cv_uploaded") is None  # no consent snapshot
+    _consent(u)
+    with django_assert_max_num_queries(8):
+        assert reactions.react(u, "job_saved") is None  # consent is fine, but the rule for this event is inactive
+
+
+def test_a_reaction_uses_one_history_query_and_a_bounded_total(user, django_assert_max_num_queries):
+    _rule()
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as queries:
+        assert reactions.react(user, "cv_uploaded")
+    log_reads = [q["sql"] for q in queries.captured_queries if "rashid_rashidreactionlog" in q["sql"].lower()
+                 and q["sql"].lstrip().upper().startswith("SELECT")]
+    assert len(log_reads) == 1  # the three caps are answered from one read
+    assert len(queries) <= 14  # counts the savepoint statements too; it was 13 when this was written
 
 
 # ── retention ─────────────────────────────────────────────────────────────────

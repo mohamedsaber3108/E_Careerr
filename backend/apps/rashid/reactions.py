@@ -7,8 +7,9 @@ that cannot get a reaction never blocks the request that reported it. Rashid rea
   2. the event is in apps/analytics/taxonomy.py and the user granted that event's consent purpose (decision 0010);
   3. the user's own choices allow it: reactions on, not silent, the event's category not muted (R6, R7);
   4. an ACTIVE rule exists for the event, inside its season dates, whose conditions hold and whose talkativeness fits;
-  5. the caps hold: the rule's own cooldown, the short gap between appearances (celebrations skip it) and the daily
-     cap (nothing skips it). All three are counted from RashidReactionLog and edited in the admin (R4, R8).
+  5. the caps hold, counted from RashidReactionLog with one query and edited in the admin (R4, R8): a rule that is in
+     its own cooldown steps aside for the next rule; the short gap between appearances (celebrations skip it) and the
+     daily cap (nothing skips it) stop every rule. One event gets at most one reaction.
 
 The text comes from the message library (AR/EN, dialect variants), never from a model (R3). The library text is
 plain text: the admin form refuses angle brackets, and the client must still show it as text, never as HTML. The log
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 import logging
 import zlib
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 
 from django.db import transaction
 from django.utils import timezone
@@ -76,20 +77,43 @@ def _conditions_hold(rule, event: str, properties: dict) -> bool:
         return False  # a broken rule never fires
 
 
-def _caps_allow(user, rule, config, now) -> bool:
-    from apps.rashid.models import RashidReactionLog
+class _History:
+    """One user's recent reactions, read with ONE query, with the three cap questions answered in Python.
 
-    logs = RashidReactionLog.objects.filter(user=user)
-    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    if logs.filter(created_at__gte=day_start).count() >= config.daily_cap:
-        return False
-    # "gt": exactly N seconds after the last appearance is allowed again
-    if logs.filter(rule=rule, created_at__gt=now - timedelta(seconds=rule.cooldown_seconds)).exists():
-        return False
-    gap_start = now - timedelta(seconds=config.min_gap_seconds)
-    if not rule.is_celebration and logs.filter(created_at__gt=gap_start).exists():
-        return False
-    return True
+    Times are compared with "greater than": exactly N seconds after the last appearance is allowed again. The day
+    is the UTC day (the same day the seasons use)."""
+
+    def __init__(self, user, rules, config, now):
+        from apps.rashid.models import RashidReactionLog
+
+        self.now = now
+        self.day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        self.gap_start = now - timedelta(seconds=config.min_gap_seconds)
+        longest = max([config.min_gap_seconds] + [r.cooldown_seconds for r in rules])
+        since = min(self.day_start, now - timedelta(seconds=longest))
+        self.rows = list(RashidReactionLog.objects.filter(user=user, created_at__gte=since)
+                         .values_list("rule_id", "created_at"))
+
+    def today(self) -> int:
+        return sum(1 for _, at in self.rows if at >= self.day_start)
+
+    def in_gap(self) -> bool:
+        return any(at > self.gap_start for _, at in self.rows)
+
+    def cooling_down(self, rule) -> bool:
+        start = self.now - timedelta(seconds=rule.cooldown_seconds)
+        return any(rule_id == rule.pk and at > start for rule_id, at in self.rows)
+
+
+def _lock(user) -> None:
+    """One decision per user at a time, so two fast events cannot both pass the same cap. On PostgreSQL this is a
+    transaction-scoped advisory lock (it does not lock the user's row, so login and profile writes are not held up).
+    SQLite, used by the unit tests, has no such lock: the race is covered by the lock in production only."""
+    from django.db import connection
+
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [2111, int(user.pk)])
 
 
 def _use_variant(rule, user) -> bool:
@@ -141,12 +165,11 @@ def react(user, event: str, properties: dict | None = None, *, language: str = "
 
 
 def _react(user, event, properties, language, channel, now):
-    from django.contrib.auth import get_user_model
-
     from apps.analytics.taxonomy import EVENTS, SERVER_EVENTS
     from apps.core.flags import is_enabled
     from apps.rashid.models import RashidReactionConfig, RashidReactionLog, RashidReactionRule
 
+    now = now.astimezone(dt_timezone.utc)  # the day and the seasons are UTC, whatever zone the caller's clock has
     if user is None or not getattr(user, "is_authenticated", False):
         return None
     if not is_enabled(SWITCH, user=user, default=False):
@@ -158,22 +181,26 @@ def _react(user, event, properties, language, channel, now):
     if not prefs.enabled or prefs.talkativeness == "silent" or spec.category in (prefs.muted_categories or []):
         return None
 
-    config = RashidReactionConfig.get()
     today = now.date()
-    rules = (RashidReactionRule.objects.filter(event=event, is_active=True).select_related("season")
-             .order_by("-priority", "name"))
+    candidates = [
+        rule for rule in (RashidReactionRule.objects.filter(event=event, is_active=True).select_related("season")
+                          .order_by("-priority", "name"))
+        if TALK_RANK[prefs.talkativeness] >= TALK_RANK[rule.min_talkativeness]
+        and _season_open(rule, today) and _conditions_hold(rule, event, properties)
+    ]
+    if not candidates:
+        return None  # no rule for this event: no lock and no history query
+    config = RashidReactionConfig.get()
     with transaction.atomic():
-        # One decision per user at a time, so two fast events cannot both pass the same cap. This lock works on
-        # PostgreSQL; SQLite (tests) ignores it. `request.user` is a lazy object, so the model comes from
-        # get_user_model(), never from type(user).
-        get_user_model().objects.select_for_update().filter(pk=user.pk).first()
-        for rule in rules:
-            if TALK_RANK[prefs.talkativeness] < TALK_RANK[rule.min_talkativeness]:
-                continue
-            if not _season_open(rule, today) or not _conditions_hold(rule, event, properties):
-                continue
-            if not _caps_allow(user, rule, config, now):
-                return None  # the best matching rule is capped: show nothing, never fall through to a weaker rule
+        _lock(user)
+        history = _History(user, candidates, config, now)
+        for rule in candidates:  # best rule first; one event gets at most one reaction
+            if history.cooling_down(rule):
+                continue  # this rule's own cooldown: the next rule may still answer the event
+            if history.today() >= config.daily_cap:
+                return None  # the day is full for everyone, celebrations included
+            if not rule.is_celebration and history.in_gap():
+                return None  # too soon after the last appearance (celebrations skip this gap)
             variant = _use_variant(rule, user)
             key = rule.variant_message_key if variant else rule.message_key
             text = message_text(key, language, prefs.dialect)
