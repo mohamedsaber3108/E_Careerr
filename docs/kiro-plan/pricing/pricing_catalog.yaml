@@ -58,6 +58,8 @@ features:
   - {key: career_brain, type: enum, values: [basic, full]}
   - {key: career_goals, type: limit}
   - {key: rashid_assistant, type: bool}
+  - {key: rashid_reactions, type: bool}   # spec 11: Rashid reacts to what the user does (switch OFF until the owner turns it on)
+  - {key: rashid_cosmetics, type: bool}   # spec 11: cosmetic Rashid themes (the theme screen is spec 11 task 7)
   - {key: notification_center, type: bool}
   - {key: portfolio_analysis, type: limit, period: month}
   - {key: billing_checkout, type: bool}

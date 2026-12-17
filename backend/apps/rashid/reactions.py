@@ -49,6 +49,29 @@ def _prefs(user):
     return RashidReactionPrefs.objects.filter(user=user).first() or RashidReactionPrefs(user=user)  # defaults, unsaved
 
 
+COSMETICS = "rashid_cosmetics"  # the catalogue feature that gates seasonal and cosmetic themes
+
+
+def entitled(user, key: str, switch_known_on: bool = False) -> bool:
+    """The catalogue lets this user have the feature: its switch is on, and (once plan limits are enforced) the plan
+    includes it. A refusal or any error means no, so Rashid shows less and never more."""
+    from apps.core.flags import is_enabled
+    from apps.payments import entitlements
+
+    try:
+        if entitlements.mode() == "off":
+            # Plan limits are not enforced yet: only the admin switch counts, and a missing row means OFF here.
+            # (check_user would read the whole plan and the grants, about 16 queries, for the same answer.)
+            return switch_known_on or bool(is_enabled(key, user=user, default=False))
+        entitlements.check_user(user, key)  # enforce or shadow: the plan and the grants decide
+        return True
+    except entitlements.EntitlementDenied:
+        return False
+    except Exception:
+        logger.warning("rashid_entitlement_failed key=%s", key, exc_info=True)
+        return False
+
+
 def prefs_for(user):
     """The user's saved choices, or the defaults (unsaved) when they never set any."""
     return _prefs(user)
@@ -212,6 +235,12 @@ def deliver(user, reaction: dict | None) -> bool:
         return False
 
 
+def _theme(rule, user) -> str:
+    """The seasonal theme of the rule, only for a user the catalogue feature `rashid_cosmetics` allows."""
+    theme = rule.season.theme if rule.season else ""
+    return theme if theme and entitled(user, COSMETICS) else ""
+
+
 def react(user, event: str, properties: dict | None = None, *, language: str = "en", channel: str = "poll",
           now=None) -> dict | None:
     """The reaction for this event, or None. On success it also writes one log row (which is what the caps count)."""
@@ -262,6 +291,8 @@ def _react(user, event, properties, language, channel, now):
         return None  # no rule for this event: no lock and no history query
     if not is_enabled("rashid", user=user):
         return None  # Rashid itself is switched off (checked here so the early exits above stay cheap)
+    if not entitled(user, SWITCH, switch_known_on=True):  # the switch was read at the top of this function
+        return None  # the plan does not include reactions (only once plan limits are enforced)
     config = config or RashidReactionConfig.get()
     with transaction.atomic():
         _lock(user)
@@ -285,5 +316,5 @@ def _react(user, event, properties, language, channel, now):
                                                    message_key=key, variant=variant, channel=channel)
             return {"id": row.pk, "state": rule.body_state, "expression": rule.expression, "message_key": key,
                     "message": text, "params": {}, "ttl": rule.ttl_seconds,
-                    "celebration": rule.is_celebration, "theme": rule.season.theme if rule.season else ""}
+                    "celebration": rule.is_celebration, "theme": _theme(rule, user)}
     return None

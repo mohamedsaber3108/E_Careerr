@@ -23,6 +23,8 @@ SUGGESTED: dict[str, dict[str, object]] = {
     "career_brain": dict(zip(INDIVIDUAL, ("basic", "full", "full"))),
     "career_goals": dict(zip(INDIVIDUAL, (1, 5, -1))),
     "rashid_assistant": {p: True for p in INDIVIDUAL},  # usage is metered through ai_credits
+    "rashid_reactions": {p: True for p in INDIVIDUAL},  # a light touch for all; the switch is OFF until the owner decides
+    "rashid_cosmetics": dict(zip(INDIVIDUAL, (False, True, True))),  # themes are a perk of the paid plans
     "notification_center": {p: True for p in ALL_PLANS},
     "portfolio_analysis": dict(zip(INDIVIDUAL, (0, 2, 10))),
     "billing_checkout": {p: True for p in ALL_PLANS},
