@@ -67,6 +67,7 @@ class EventIngestView(APIView):
             return resp
 
         accepted = dropped = 0
+        taken = []  # (name, properties) of the events that passed consent, for Rashid
         consent_cache = {}
         for name, spec, props in validated:
             if spec.purpose not in consent_cache:
@@ -85,6 +86,7 @@ class EventIngestView(APIView):
                 request=request,
             )
             accepted += 1
+            taken.append((name, props))
 
         if dropped:
             try:
@@ -95,4 +97,28 @@ class EventIngestView(APIView):
             logger.info("analytics_events_dropped_no_consent", count=dropped)
         if not accepted:
             return Response(status=204)
-        return Response({"success": True, "data": {"accepted": accepted, "dropped": dropped}}, status=202)
+        data = {"accepted": accepted, "dropped": dropped}
+        reaction = self._reaction(request, taken)
+        if reaction:
+            data["reaction"] = reaction
+        return Response({"success": True, "data": data}, status=202)
+
+    @staticmethod
+    def _reaction(request, taken):
+        """Spec 11 task 5: the first reaction Rashid has for the accepted events, or None. It goes back in this
+        response (the polling path) and to the user's open sockets (the push path); the id lets the client show it once.
+        One request gives at most one reaction, and any failure here never fails the event post."""
+        if not request.user.is_authenticated:
+            return None
+        try:
+            from apps.rashid import reactions
+
+            language = "ar" if request.headers.get("Accept-Language", "").lower().startswith("ar") else "en"
+            for name, props in taken:
+                found = reactions.react(request.user, name, props, language=language, channel="poll")
+                if found:
+                    reactions.deliver(request.user, found)
+                    return found
+        except Exception:
+            logger.warning("analytics_reaction_failed", exc_info=True)
+        return None

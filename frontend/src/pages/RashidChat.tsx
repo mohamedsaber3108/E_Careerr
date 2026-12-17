@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { authFetch } from '@/services/client';
 import { cn } from '@/lib/utils';
+import { publishReaction } from '@/lib/rashidReactions';
 import ToolSelector from '@/components/rashid/ToolSelector';
 import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
 import { MemoryPanel } from '@/components/rashid/MemoryPanel';
@@ -186,6 +187,8 @@ export default function RashidChat() {
            },
          ]);
          setIsProcessing(false);
+       } else if (data.type === 'reaction') {
+         publishReaction(data.reaction); // spec 11: pushed by the event ingestion; shown once by id
        } else if (data.type === 'error') {
          console.error('WebSocket error:', data.message);
          setIsProcessing(false);

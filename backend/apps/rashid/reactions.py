@@ -172,6 +172,30 @@ def message_text(key: str, language: str, dialect: str = "") -> str:
     return ""
 
 
+def group_name(user) -> str:
+    """The Channels group of one user's open Rashid sockets (the pk is a number, so the name is always valid)."""
+    return f"rashid_reactions_{int(user.pk)}"
+
+
+def deliver(user, reaction: dict | None) -> bool:
+    """Push a reaction to the user's open Rashid sockets. Best effort: a missing layer or Redis outage is logged and
+    returns False. The same reaction is also in the HTTP response of the event post, so nothing depends on this."""
+    if not reaction:
+        return False
+    try:
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+
+        layer = get_channel_layer()
+        if layer is None:
+            return False
+        async_to_sync(layer.group_send)(group_name(user), {"type": "rashid.reaction", "reaction": reaction})
+        return True
+    except Exception:
+        logger.warning("rashid_deliver_failed", exc_info=True)
+        return False
+
+
 def react(user, event: str, properties: dict | None = None, *, language: str = "en", channel: str = "poll",
           now=None) -> dict | None:
     """The reaction for this event, or None. On success it also writes one log row (which is what the caps count)."""
@@ -227,9 +251,9 @@ def _react(user, event, properties, language, channel, now):
                 text = message_text(key, language, prefs.dialect)
             if not text:
                 return None  # nothing to show, so nothing is logged and no cap is used up
-            RashidReactionLog.objects.create(user=user, rule=rule, event=event, expression=rule.expression,
-                                             message_key=key, variant=variant, channel=channel)
-            return {"state": rule.body_state, "expression": rule.expression, "message_key": key,
+            row = RashidReactionLog.objects.create(user=user, rule=rule, event=event, expression=rule.expression,
+                                                   message_key=key, variant=variant, channel=channel)
+            return {"id": row.pk, "state": rule.body_state, "expression": rule.expression, "message_key": key,
                     "message": text, "params": {}, "ttl": rule.ttl_seconds,
                     "celebration": rule.is_celebration, "theme": rule.season.theme if rule.season else ""}
     return None

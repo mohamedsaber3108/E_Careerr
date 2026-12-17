@@ -5,6 +5,7 @@
  * backend/apps/analytics/taxonomy.py; the server validates them again.
  */
 import { apiRequest } from "@/services/client";
+import { publishReaction } from "@/lib/rashidReactions";
 import type { CookieConsentSnapshot } from "@/services/legal";
 
 export type TrackProps = Record<string, string | number | boolean>;
@@ -32,7 +33,11 @@ async function flush(): Promise<void> {
   const batch = queue.splice(0, MAX_BATCH);
   if (batch.length === 0) return;
   try {
-    await apiRequest("/analytics/events/", { method: "POST", body: { events: batch } });
+    const res = await apiRequest<{ reaction?: unknown } | undefined>("/analytics/events/", {
+      method: "POST",
+      body: { events: batch },
+    });
+    if (res?.reaction) publishReaction(res.reaction); // spec 11: Rashid's answer to these events, if any
   } catch {
     // tracking must never affect the app
   }

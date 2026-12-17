@@ -51,6 +51,27 @@ describe("track", () => {
     expect(postCalls()).toHaveLength(0);
   });
 
+  it("hands the reaction in the response to Rashid, and ignores a response without one", async () => {
+    const { subscribeReactions, _resetReactionsForTests } = await import("@/lib/rashidReactions");
+    _resetReactionsForTests();
+    const seen = vi.fn();
+    subscribeReactions(seen);
+    const reaction = { id: 3, state: "celebrating", message: "Your CV is in.", ttl: 8 };
+    apiRequest.mockImplementation(async (path: string) => {
+      if (path.includes("cookie-consent")) return { categories: { analytics: true } };
+      return { accepted: 1, dropped: 0, reaction };
+    });
+    track("cv_uploaded", { file_type: "pdf" });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0][0]).toMatchObject({ id: 3, message: "Your CV is in." });
+
+    setConsent(true); // the post now returns nothing
+    track("job_viewed", { job_id: "a" });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
   it("swallows post failures", async () => {
     apiRequest.mockImplementation(async (path: string) => {
       if (path.includes("cookie-consent")) return { categories: { analytics: true } };
