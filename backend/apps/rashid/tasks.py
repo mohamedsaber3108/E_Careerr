@@ -23,6 +23,16 @@ def build_knowledge_base(kinds=None, reason: str = "") -> dict:
     return result
 
 
+@shared_task(name='apps.rashid.tasks.purge_reaction_log')
+def purge_reaction_log() -> int:
+    """Spec 11: delete old rows of the reaction log (event names per user; the caps need only recent rows)."""
+    from apps.rashid import reactions
+
+    deleted = reactions.purge_log()
+    logger.info("rashid_reaction_log_purged deleted=%s", deleted)
+    return deleted
+
+
 @shared_task(name='apps.rashid.tasks.check_all_user_triggers')
 def check_all_user_triggers():
     """Check all active users for proactive coaching triggers."""

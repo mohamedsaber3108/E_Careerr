@@ -259,6 +259,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.interviews.tasks.mark_stale_interview_sessions_abandoned", "interview_practice_text"),
         ("apps.interviews.tasks.cleanup_orphaned_voice_interview_audio", "voice_interviews"),
         ("apps.rashid.tasks.check_all_user_triggers", "rashid_assistant"),
+        ("apps.rashid.tasks.purge_reaction_log", "rashid_assistant"),  # spec 11 reaction log retention
         ("apps.emails.tasks.send_job_alerts", "job_alerts"),
         ("apps.emails.tasks.send_weekly_digest", "job_alerts"),
         ("apps.emails.tasks.send_weekly_career_digest", "job_alerts"),

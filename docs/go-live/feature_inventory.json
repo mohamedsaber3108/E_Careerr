@@ -417,7 +417,8 @@
     "/app/rashid"
    ],
    "beat": [
-    "apps.rashid.tasks.check_all_user_triggers"
+    "apps.rashid.tasks.check_all_user_triggers",
+    "apps.rashid.tasks.purge_reaction_log"
    ],
    "ai_tasks": [
     "chat"

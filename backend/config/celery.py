@@ -209,6 +209,11 @@ app.conf.beat_schedule = {
         'task': 'apps.rashid.tasks.check_all_user_triggers',
         'schedule': crontab(hour=11, minute=0),
     },
+    # Spec 11: delete old rows of the Rashid reaction log (30 days, or the longest cooldown if longer)
+    'purge-rashid-reaction-log': {
+        'task': 'apps.rashid.tasks.purge_reaction_log',
+        'schedule': crontab(hour=3, minute=25),
+    },
     # Interview session / voice-audio lifecycle cleanup (directive item 17).
     # Previously: no mechanism ever marked a stale in_progress session as
     # abandoned, and raw audio S3 objects could be orphaned on any
