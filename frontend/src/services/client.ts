@@ -4,6 +4,7 @@
  */
 
 import { API_V1 as API_BASE } from "@/lib/api-base";
+import { clearReactions } from "@/lib/rashidReactions";
 
 const TOKEN_KEY = "usam_access";
 const REFRESH_KEY = "usam_refresh";
@@ -65,6 +66,7 @@ export function clearTokens() {
   localStorage.removeItem(SESSION_KEY);
   PRIVATE_BROWSER_KEYS.forEach((k) => localStorage.removeItem(k));
   csrfToken = null;
+  clearReactions(); // the last person's Rashid bubble must not stay for the next one
 }
 
 // ── Fetch wrapper ────────────────────────────────────────────────────────────
