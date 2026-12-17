@@ -39,7 +39,7 @@ def has_consent(user, purpose: str) -> bool:
     """The user's latest cookie-consent snapshot grants the purpose. No snapshot means no (same rule as ingestion)."""
     from apps.legal.models import CookieConsent
 
-    latest = CookieConsent.objects.filter(user=user).order_by("-created_at").first()
+    latest = CookieConsent.objects.filter(user=user).order_by("-created_at", "-pk").first()
     return bool(latest and (latest.categories or {}).get(purpose) is True)
 
 
@@ -47,6 +47,11 @@ def _prefs(user):
     from apps.rashid.models import RashidReactionPrefs
 
     return RashidReactionPrefs.objects.filter(user=user).first() or RashidReactionPrefs(user=user)  # defaults, unsaved
+
+
+def prefs_for(user):
+    """The user's saved choices, or the defaults (unsaved) when they never set any."""
+    return _prefs(user)
 
 
 def _season_open(rule, today) -> bool:
@@ -230,6 +235,18 @@ def _react(user, event, properties, language, channel, now):
     spec = EVENTS.get(event) or SERVER_EVENTS.get(event)
     if spec is None or not has_consent(user, spec.purpose):
         return None
+    config = None  # read once, only when this event needs it
+    if event == "step_stuck":
+        # R5: "longer than the admin time". The seconds are what the browser declares: this stops a stale or odd
+        # client (and an admin who just raised the time), not a modified one, which can only affect its own user's
+        # bubble and is still bound by the caps, the cooldown and consent.
+        try:
+            waited = float(properties.get("seconds") if isinstance(properties, dict) else None)
+        except (TypeError, ValueError):
+            return None
+        config = RashidReactionConfig.get()
+        if waited < config.struggle_seconds:
+            return None
     prefs = _prefs(user)
     if not prefs.enabled or prefs.talkativeness == "silent" or spec.category in (prefs.muted_categories or []):
         return None
@@ -243,7 +260,9 @@ def _react(user, event, properties, language, channel, now):
     ]
     if not candidates:
         return None  # no rule for this event: no lock and no history query
-    config = RashidReactionConfig.get()
+    if not is_enabled("rashid", user=user):
+        return None  # Rashid itself is switched off (checked here so the early exits above stay cheap)
+    config = config or RashidReactionConfig.get()
     with transaction.atomic():
         _lock(user)
         history = _History(user, candidates, config, now)

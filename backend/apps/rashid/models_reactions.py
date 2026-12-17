@@ -7,7 +7,7 @@ These are separate from `RashidRule`, which is a chat prompt rule, not an event-
 """
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 # Same names as frontend/src/components/rashid/rasheed-state.tsx (RASHEED_EXPRESSIONS).
@@ -38,8 +38,9 @@ class RashidReactionConfig(models.Model):
                                                   help_text="At most one appearance in this time.")
     daily_cap = models.PositiveIntegerField(default=8, validators=[MinValueValidator(1)],
                                             help_text="Appearances per user per day.")
-    struggle_seconds = models.PositiveIntegerField(default=120, validators=[MinValueValidator(1)],
-                                                   help_text="Time on one form step before help.")
+    struggle_seconds = models.PositiveIntegerField(
+        default=120, validators=[MinValueValidator(10), MaxValueValidator(3600)],
+        help_text="Time on one form step before help (10 to 3600).")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
