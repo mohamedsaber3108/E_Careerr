@@ -13,6 +13,7 @@ Rules enforced by ``validate_event``:
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from apps.legal.consent_purposes import ANALYTICS, FUNCTIONAL  # catalogue ids, values unchanged
@@ -59,8 +60,10 @@ EVENTS: dict[str, EventSpec] = {
     "onboarding_step_completed": _spec("user", FUNCTIONAL, ["step"], ["total_steps"], "step"),
     # Spec 11 R5: the browser says a person stayed on one form step too long, or that a screen failed. `step` is
     # a short step key (a route or form-step name) and never a field value; `seconds` is the time on the step.
-    "step_stuck": _spec("user", FUNCTIONAL, ["step"], ["seconds"], "step"),
-    "client_error": _spec("user", FUNCTIONAL, ["step"], ["surface"], "step"),
+    # Analytics purpose, like the browser's own track() gate: time on a step is behaviour, so one consent rule
+    # covers the client and the server.
+    "step_stuck": _spec("user", ANALYTICS, ["step"], ["seconds"], "step"),
+    "client_error": _spec("user", ANALYTICS, ["step"], ["surface"], "step"),
     # P09: first stage of the payment funnel, reported by the public pricing page.
     "pricing_viewed": _spec("user", ANALYTICS, [], ["audience"]),
 }
@@ -101,4 +104,25 @@ def validate_event(name, properties) -> tuple[EventSpec, dict]:
             raise TaxonomyError("invalid_value")
     if not spec.required <= clean.keys():
         raise TaxonomyError("missing_property")
+    if name in STRUGGLE_EVENTS:
+        _check_struggle(clean)
     return spec, clean
+
+
+# Spec 11 R5. The step is a short route-like key, never free text (a name or an id typed by a modified client
+# would be stored). The client builds it the same way (frontend/src/lib/struggle.ts).
+STRUGGLE_EVENTS = frozenset({"step_stuck", "client_error"})
+STEP_PATTERN = re.compile(r"^[a-z0-9][a-z0-9/_-]{0,99}$")
+SURFACES = frozenset({"page", "boundary"})
+MAX_STEP_SECONDS = 3600
+
+
+def _check_struggle(clean: dict) -> None:
+    if not STEP_PATTERN.match(str(clean.get("step", ""))):
+        raise TaxonomyError("invalid_value")
+    seconds = clean.get("seconds")
+    if seconds is not None and (isinstance(seconds, bool) or not isinstance(seconds, (int, float))
+                                or not 0 <= seconds <= MAX_STEP_SECONDS):
+        raise TaxonomyError("invalid_value")
+    if "surface" in clean and clean["surface"] not in SURFACES:
+        raise TaxonomyError("invalid_value")

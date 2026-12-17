@@ -41,10 +41,10 @@ def _api(user):
 
 
 # ── the events ────────────────────────────────────────────────────────────────
-def test_both_events_are_in_the_taxonomy_with_the_functional_purpose():
+def test_both_events_are_in_the_taxonomy_with_the_analytics_purpose():
     for name in ("step_stuck", "client_error"):
         spec, props = taxonomy.validate_event(name, {"step": "cv-builder/step-2"})
-        assert spec.purpose == FUNCTIONAL and props == {"step": "cv-builder/step-2"}
+        assert spec.purpose == ANALYTICS and props == {"step": "cv-builder/step-2"}
     assert taxonomy.validate_event("step_stuck", {"step": "s", "seconds": 130})[1]["seconds"] == 130
     assert taxonomy.validate_event("client_error", {"step": "s", "surface": "page"})[1]["surface"] == "page"
 
@@ -55,8 +55,43 @@ def test_the_events_refuse_field_values_missing_steps_and_unknown_keys():
             taxonomy.validate_event(name, {})  # no step
         with pytest.raises(taxonomy.TaxonomyError):
             taxonomy.validate_event(name, {"step": "s", "field_value": "my phone number"})
+
+
+def test_a_step_is_a_short_route_like_key_and_nothing_else():
+    ok = ["onboarding/skills", "a", "jobs", "cv_builder/step-2", "a" * 100]
+    bad = ["", "Onboarding", "my name is Sam", "sam@example.com", "-start", "/jobs", "jobs/üñ", "a" * 101, "شاشة"]
+    for name in ("step_stuck", "client_error"):
+        for step in ok:
+            assert taxonomy.validate_event(name, {"step": step})[1]["step"] == step, step
+        for step in bad:
+            with pytest.raises(taxonomy.TaxonomyError):
+                taxonomy.validate_event(name, {"step": step})
+
+
+def test_seconds_and_surface_have_bounds():
+    for seconds in (0, 120, 3600, 99.5):
+        taxonomy.validate_event("step_stuck", {"step": "s", "seconds": seconds})
+    for seconds in (-1, 3601, 10 ** 9, True, "120"):
         with pytest.raises(taxonomy.TaxonomyError):
-            taxonomy.validate_event(name, {"step": "s" * 500})  # too long to be a step key
+            taxonomy.validate_event("step_stuck", {"step": "s", "seconds": seconds})
+    for surface in ("page", "boundary"):
+        taxonomy.validate_event("client_error", {"step": "s", "surface": surface})
+    for surface in ("modal", "", "<b>"):
+        with pytest.raises(taxonomy.TaxonomyError):
+            taxonomy.validate_event("client_error", {"step": "s", "surface": surface})
+
+
+def test_the_admin_time_has_limits():
+    from django.core.exceptions import ValidationError
+
+    cfg = RashidReactionConfig.get()
+    for bad in (0, 5, 3601, 10 ** 8):
+        cfg.struggle_seconds = bad
+        with pytest.raises(ValidationError):
+            cfg.full_clean()
+    for good in (10, 120, 3600):
+        cfg.struggle_seconds = good
+        cfg.full_clean()
 
 
 # ── the seed ──────────────────────────────────────────────────────────────────
@@ -104,14 +139,54 @@ def test_the_config_is_off_while_rashid_itself_is_switched_off():
     assert _api(u).get(CONFIG).data["data"]["enabled"] is False
 
 
+def test_the_config_is_off_without_the_analytics_choice_and_when_the_category_is_muted():
+    from apps.legal.models import CookieConsent
+
+    u = _user()
+    _switch()
+    CookieConsent.objects.create(user=u, action="custom", categories={FUNCTIONAL: True, ANALYTICS: False})
+    assert _api(u).get(CONFIG).data["data"]["enabled"] is False  # the server would drop the events: no timers
+    CookieConsent.objects.create(user=u, action="custom", categories={FUNCTIONAL: True, ANALYTICS: True})
+    assert _api(u).get(CONFIG).data["data"]["enabled"] is True
+    RashidReactionPrefs.objects.create(user=u, muted_categories=["user"])
+    assert _api(u).get(CONFIG).data["data"]["enabled"] is False
+
+
 # ── the answer ────────────────────────────────────────────────────────────────
-def test_a_stuck_step_gets_the_offer_once_and_not_again_inside_the_cooldown():
+def test_the_master_rashid_switch_stops_every_reaction_not_only_the_config():
+    u = _user()
+    _switch()
+    RashidReactionRule.objects.filter(name="CV uploaded").update(is_active=True)
+    assert reactions.react(u, "cv_uploaded") is not None
+    RashidReactionLog.objects.all().delete()
+    FeatureFlag.objects.update_or_create(key="rashid", defaults={"label": "Rashid", "is_enabled": False})
+    assert reactions.react(u, "cv_uploaded") is None
+
+
+def test_a_stuck_step_before_the_admin_time_or_without_seconds_gets_nothing():
     u = _user()
     _switch()
     RashidReactionRule.objects.filter(name="Stuck on a step").update(is_active=True)
+    for props in ({"step": "cv/2"}, {"step": "cv/2", "seconds": 5}, {"step": "cv/2", "seconds": 119},
+                  {"step": "cv/2", "seconds": "soon"}):
+        assert reactions.react(u, "step_stuck", props) is None, props
+    assert RashidReactionLog.objects.count() == 0
+    assert reactions.react(u, "step_stuck", {"step": "cv/2", "seconds": 120}) is not None  # exactly the time counts
+    cfg = RashidReactionConfig.get()
+    cfg.struggle_seconds = 300
+    cfg.save()
+    RashidReactionLog.objects.all().delete()
+    assert reactions.react(u, "step_stuck", {"step": "cv/2", "seconds": 130}) is None  # the admin raised the time
+
+
+def test_a_stuck_step_gets_the_offer_and_the_rule_cooldown_alone_blocks_the_second():
+    u = _user()
+    _switch()
+    RashidReactionConfig.objects.all().update(min_gap_seconds=0)  # so the 3 minute gap cannot be the reason
+    RashidReactionRule.objects.filter(name="Stuck on a step").update(is_active=True)
     got = reactions.react(u, "step_stuck", {"step": "cv/2", "seconds": 121})
     assert got["expression"] == "concerned" and got["message"] == "Stuck on this step? I can help."
-    assert reactions.react(u, "step_stuck", {"step": "cv/2"}) is None  # the rule's own cooldown (and the 3 min gap)
+    assert reactions.react(u, "step_stuck", {"step": "cv/2", "seconds": 121}) is None  # the 600 s cooldown
     assert RashidReactionLog.objects.filter(event="step_stuck").count() == 1
 
 
@@ -120,7 +195,8 @@ def test_the_browser_post_of_a_stuck_step_comes_back_with_the_offer():
     _switch()
     RashidReactionRule.objects.filter(name="Stuck on a step").update(is_active=True)
     resp = _api(u).post("/api/v1/analytics/events/",
-                        {"events": [{"name": "step_stuck", "properties": {"step": "onboarding/skills"}}],
+                        {"events": [{"name": "step_stuck",
+                                     "properties": {"step": "onboarding/skills", "seconds": 120}}],
                          "language": "ar"}, format="json")
     got = resp.data["data"]["reaction"]
     assert got["expression"] == "concerned" and got["message"] == "هل أساعدك في هذه الخطوة؟"

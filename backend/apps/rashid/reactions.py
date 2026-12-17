@@ -235,6 +235,15 @@ def _react(user, event, properties, language, channel, now):
     spec = EVENTS.get(event) or SERVER_EVENTS.get(event)
     if spec is None or not has_consent(user, spec.purpose):
         return None
+    if event == "step_stuck":
+        # R5: "longer than the admin time". The browser sends the seconds; an old or odd client cannot get an
+        # offer early, and one that sends no seconds gets none.
+        try:
+            waited = float(properties.get("seconds") if isinstance(properties, dict) else None)
+        except (TypeError, ValueError):
+            return None
+        if waited < RashidReactionConfig.get().struggle_seconds:
+            return None
     prefs = _prefs(user)
     if not prefs.enabled or prefs.talkativeness == "silent" or spec.category in (prefs.muted_categories or []):
         return None
@@ -248,6 +257,8 @@ def _react(user, event, properties, language, channel, now):
     ]
     if not candidates:
         return None  # no rule for this event: no lock and no history query
+    if not is_enabled("rashid", user=user):
+        return None  # Rashid itself is switched off (checked here so the early exits above stay cheap)
     config = RashidReactionConfig.get()
     with transaction.atomic():
         _lock(user)

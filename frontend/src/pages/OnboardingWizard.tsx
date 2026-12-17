@@ -59,7 +59,9 @@ export default function OnboardingWizard() {
   const [report, setReport] = useState<OnboardingReport | null>(null);
   const [reportFailed, setReportFailed] = useState(false);
   const alive = useRef(true);
-  useStruggleWatch(`onboarding/${STEPS[index]}`); // spec 11 R5: Rashid offers help when a step takes long
+  // Spec 11 R5: Rashid offers help when a form step takes long. The report is a result to read, not a form step.
+  const formStep = STEPS[index] && STEPS[index] !== "report" ? `onboarding/${STEPS[index]}` : null;
+  useStruggleWatch(formStep);
 
   useEffect(() => {
     alive.current = true;
