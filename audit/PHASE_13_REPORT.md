@@ -16,7 +16,7 @@ Nothing here was run against production or a live AI provider.
 | 5 | Provider batch path for non-urgent AI work, switch OFF (R6) | #212 | merged |
 | 6 | Cost-lever panel: semantic cache, auto route, per-task max tokens, savings (R5) | #214 | merged |
 | 7 | Spend anomaly and plan-margin alerts, admin-editable thresholds (R7) | #219 | merged |
-| 8 | Owner cockpit: today and 30-day tiles and a live BLOCKED list (R1) | #220 | see "Open" |
+| 8 | Owner cockpit: today and 30-day tiles and a live BLOCKED list (R1) | #220 | merged |
 | 9 | Audit coverage tests for every write on the AI page, this report (R8) | this pull request | open |
 
 ## Requirements
