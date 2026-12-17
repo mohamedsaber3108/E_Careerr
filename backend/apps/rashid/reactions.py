@@ -10,8 +10,10 @@ that cannot get a reaction never blocks the request that reported it. Rashid rea
   5. the caps hold: the rule's own cooldown, the short gap between appearances (celebrations skip it) and the daily
      cap (nothing skips it). All three are counted from RashidReactionLog and edited in the admin (R4, R8).
 
-The text comes from the message library (AR/EN, dialect variants), never from a model (R3). The log row holds the rule,
-the event name and the message key only: no event properties and no message text.
+The text comes from the message library (AR/EN, dialect variants), never from a model (R3). The library text is
+plain text: the admin form refuses angle brackets, and the client must still show it as text, never as HTML. The log
+row holds the rule, the event name and the message key only: no event properties and no message text. Rows older
+than 30 days (or than the longest cooldown) are deleted by `purge_log`, run daily.
 """
 from __future__ import annotations
 
@@ -48,13 +50,29 @@ def _season_open(rule, today) -> bool:
     return season is None or (season.is_active and season.starts_on <= today <= season.ends_on)
 
 
+MAX_PROPS, MAX_KEY, MAX_VALUE = 10, 60, 200
+
+
+def _clean_properties(properties) -> dict:
+    """What a rule condition may see: a few short scalar values. The client controls these values, so anything else
+    (nested data, long text) is dropped before the rule engine runs. The ingestion taxonomy limits them too."""
+    clean = {}
+    for key, value in list((properties or {}).items())[:MAX_PROPS] if isinstance(properties, dict) else []:
+        if isinstance(key, str) and len(key) <= MAX_KEY and isinstance(value, (str, int, float, bool)):
+            clean[key] = value[:MAX_VALUE] if isinstance(value, str) else value
+    return clean
+
+
 def _conditions_hold(rule, event: str, properties: dict) -> bool:
     from apps.core.rule_engine import ConditionEvaluator
 
     try:
-        return ConditionEvaluator({"event": event, **(properties or {})}).evaluate(rule.conditions or {})
-    except Exception:
-        logger.warning("rashid_rule_conditions_failed rule=%s", rule.pk, exc_info=True)
+        # the real event name is last, so a property called "event" can never replace it
+        context = {**_clean_properties(properties), "event": event}
+        return ConditionEvaluator(context).evaluate(rule.conditions or {})
+    except Exception as exc:
+        # the rule id and the error class only: an error message could echo a client-supplied value into the logs
+        logger.warning("rashid_rule_conditions_failed rule=%s error=%s", rule.pk, type(exc).__name__)
         return False  # a broken rule never fires
 
 
@@ -79,6 +97,23 @@ def _use_variant(rule, user) -> bool:
     if not rule.variant_percent or not rule.variant_message_key:
         return False
     return zlib.crc32(f"{rule.pk}:{user.pk}".encode()) % 100 < rule.variant_percent
+
+
+LOG_DAYS = 30  # the log is a short timeline for the caps, not a history: older rows are deleted
+
+
+def purge_log(now=None) -> int:
+    """Delete log rows older than LOG_DAYS, or older than the longest rule cooldown if that is longer, so a cap
+    never loses a row it still needs. Returns the number of rows deleted."""
+    from django.db.models import Max
+
+    from apps.rashid.models import RashidReactionLog, RashidReactionRule
+
+    now = now or timezone.now()
+    longest = RashidReactionRule.objects.aggregate(m=Max("cooldown_seconds"))["m"] or 0
+    keep = max(timedelta(days=LOG_DAYS), timedelta(seconds=longest))
+    deleted, _ = RashidReactionLog.objects.filter(created_at__lt=now - keep).delete()
+    return deleted
 
 
 def message_text(key: str, language: str, dialect: str = "") -> str:

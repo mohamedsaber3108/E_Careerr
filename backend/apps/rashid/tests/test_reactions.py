@@ -242,6 +242,31 @@ def test_conditions_decide_whether_a_rule_matches(user):
     assert reactions.react(user, "apply_redirected", {"job_id": "7", "mode": "quick"})
 
 
+def test_a_property_named_event_cannot_replace_the_real_event(user):
+    _rule(conditions={"field": "event", "operator": "eq", "value": "cv_uploaded"})
+    assert reactions.react(user, "cv_uploaded", {"event": "something_else"})
+
+
+def test_condition_input_is_a_few_short_scalar_values():
+    clean = reactions._clean_properties({"mode": "x" * 500, "nested": {"a": 1}, "items": [1], "n": 3, "ok": True,
+                                         "k" * 61: "long key", 5: "int key"})
+    assert clean == {"mode": "x" * 200, "n": 3, "ok": True}
+    assert reactions._clean_properties(None) == {} and reactions._clean_properties("text") == {}
+    many = reactions._clean_properties({f"k{i}": i for i in range(30)})
+    assert len(many) == 10
+
+
+def test_a_failing_condition_logs_the_rule_and_error_class_not_the_value(user):
+    rule = _rule(conditions={"field": "mode", "operator": "gt", "value": 5})
+    secret = "client-supplied-value-123"
+    with mock.patch.object(reactions, "logger") as log:
+        assert reactions.react(user, "cv_uploaded", {"mode": secret}) is None
+    (call,) = log.warning.call_args_list
+    text = " ".join(str(part) for part in call.args) + str(call.kwargs)
+    assert rule.pk in call.args and "TypeError" in call.args  # the rule id and the error class
+    assert secret not in text and not call.kwargs.get("exc_info")  # no value, no traceback
+
+
 def test_a_broken_condition_never_fires_and_never_raises(user):
     _rule(conditions={"field": "x", "operator": "no_such_operator", "value": 1})
     assert reactions.react(user, "cv_uploaded") is None
@@ -313,6 +338,44 @@ def test_a_real_request_user_wrapper_works(user):
     _rule()
     got = reactions.react(SimpleLazyObject(lambda: user), "cv_uploaded")
     assert got and RashidReactionLog.objects.get().user_id == user.pk
+
+
+# ── retention ─────────────────────────────────────────────────────────────────
+def _old_log(user, days_old, event="job_saved"):
+    row = RashidReactionLog.objects.create(user=user, event=event, expression="happy", message_key="job-saved")
+    RashidReactionLog.objects.filter(pk=row.pk).update(created_at=NOON - timedelta(days=days_old))
+    return row.pk
+
+
+def test_the_log_keeps_30_days_and_deletes_older_rows(user):
+    old, recent = _old_log(user, 31), _old_log(user, 29)
+    assert reactions.purge_log(now=NOON) == 1
+    assert list(RashidReactionLog.objects.values_list("pk", flat=True)) == [recent] and old != recent
+
+
+def test_the_log_keeps_rows_a_long_cooldown_still_needs(user):
+    _rule(cooldown_seconds=40 * 86400)  # the longest cooldown is 40 days: a 35-day-old row still counts
+    kept, gone = _old_log(user, 35), _old_log(user, 41)
+    assert reactions.purge_log(now=NOON) == 1
+    assert RashidReactionLog.objects.filter(pk=kept).exists() and not RashidReactionLog.objects.filter(pk=gone).exists()
+
+
+def test_the_daily_task_runs_the_purge(user):
+    from apps.rashid.tasks import purge_reaction_log
+
+    _old_log(user, 400)
+    assert purge_reaction_log() == 1
+
+
+def test_a_message_with_angle_brackets_is_refused_by_the_admin_form():
+    from django.core.exceptions import ValidationError
+
+    bad = RashidReactionMessage(key="bad-html", language="en", text="Hi <script>alert(1)</script>")
+    with pytest.raises(ValidationError):
+        bad.full_clean()
+    with pytest.raises(ValidationError):
+        RashidReactionMessage(key="gt", language="en", text="5 > 3").full_clean()
+    RashidReactionMessage(key="plain", language="en", text="Nice work!").full_clean()
 
 
 # ── message library ───────────────────────────────────────────────────────────
