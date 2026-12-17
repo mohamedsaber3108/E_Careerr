@@ -115,6 +115,17 @@ def test_a_stuck_step_gets_the_offer_once_and_not_again_inside_the_cooldown():
     assert RashidReactionLog.objects.filter(event="step_stuck").count() == 1
 
 
+def test_the_browser_post_of_a_stuck_step_comes_back_with_the_offer():
+    u = _user()
+    _switch()
+    RashidReactionRule.objects.filter(name="Stuck on a step").update(is_active=True)
+    resp = _api(u).post("/api/v1/analytics/events/",
+                        {"events": [{"name": "step_stuck", "properties": {"step": "onboarding/skills"}}],
+                         "language": "ar"}, format="json")
+    got = resp.data["data"]["reaction"]
+    assert got["expression"] == "concerned" and got["message"] == "هل أساعدك في هذه الخطوة؟"
+
+
 def test_a_client_error_gets_the_empathetic_offer():
     u = _user()
     _switch()

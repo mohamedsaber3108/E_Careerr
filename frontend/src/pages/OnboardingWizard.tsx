@@ -21,6 +21,7 @@ import {
   type WizardStep,
 } from "@/services/onboardingWizard";
 import { track } from "@/lib/track";
+import { useStruggleWatch } from "@/lib/struggle";
 // Named imports: the build ships only this block of each language file.
 import { onboardingWizard as enBlock } from "@/i18n/en.json";
 import { onboardingWizard as arBlock } from "@/i18n/ar.json";
@@ -58,6 +59,7 @@ export default function OnboardingWizard() {
   const [report, setReport] = useState<OnboardingReport | null>(null);
   const [reportFailed, setReportFailed] = useState(false);
   const alive = useRef(true);
+  useStruggleWatch(`onboarding/${STEPS[index]}`); // spec 11 R5: Rashid offers help when a step takes long
 
   useEffect(() => {
     alive.current = true;
