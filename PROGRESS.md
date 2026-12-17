@@ -8,7 +8,7 @@ Updated 2026-12-16 21:40 UTC. Written from live GitHub PRs, the owner requiremen
 - **In `development` but not in `main` (next release):** #216 (AI-11 name masking), #217 (SEC-28 secondary arguments), #219 (spend and margin alerts), #220 (owner cockpit), spec 13 task 9 (audit coverage and `audit/PHASE_13_REPORT.md`). Spec 13 is complete.
 - **Open issues:** #187 and #188 are fixed in `development` (#217, #216) and close when the next release reaches `main`.
 - **Blocked:** tasks that need you (accounts, money, legal, keys, design choices). See "Needs from me".
-- **Your first steps:** merge the 1217 release PR, run `DEPLOY.md`, rotate SECRET_KEY. The build continues with spec 13 tasks 7-9, then the rest.
+- **Your first steps:** run `DEPLOY.md` (release 1217 is already merged into `main`), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with spec 11 (Rashid reactions), then specs 12 and 14 Part B and the unstarted rows.
 
 ## Overall
 

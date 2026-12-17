@@ -32,11 +32,15 @@ Nothing here was run against production or a live AI provider.
 | R7 alerts | `apps/intelligence/alerts.py`, beat entries `check-ai-cost-alerts` (hourly) and `check-ai-margin-alerts` (daily 03:50 UTC) | `test_ai_cost_alerts.py` (23) |
 | R8 audit | `_audit()` in `admin_pages.py` | `test_ai_audit_coverage.py`: 16 write cases, one guard that fails when a write action is added without a case |
 
-## Migrations (all additive)
+## Migrations
 
 `intelligence` 0008 price list, 0009 cache tokens, 0010 daily cost table, 0011 budget scopes, 0012 batch jobs,
-0013 and 0014 semantic cache (encrypted answer and embedding), 0015 alert thresholds.
+0013 and 0014 semantic cache, 0015 alert thresholds.
 `core` 0024 and 0025 seed the switches `ai_batch_jobs`, `ai_semantic_cache` and `ai_auto_route`, all OFF.
+
+All of them add tables, columns or rows. One changes an existing column: 0014 turns the cache `embedding` column from
+JSON into encrypted text. 0013 and 0014 ship together in release 1217, so no deployed database has cache rows. Keep
+`ai_semantic_cache` OFF until both are applied, and never turn it on before the deploy that carries 0014.
 
 ## Tests run
 
@@ -55,6 +59,14 @@ reason is refused and writes nothing. The audit row never holds the API key (onl
 
 - The three cost levers (batch, semantic cache, auto route) and prompt caching are OFF. They were tested with fake
   providers only. Turn one on at a time and watch the cost centre. No live provider batch call was made.
+- The semantic cache matches near-identical questions only for `rashid_chat` (similarity 0.995), per user, and
+  expires answers after 7 days. Other features get exact repeats only.
+- Auto route sends chat, reasoning and fast tasks to the cheapest priced text model. That can change answer
+  quality. Check a few Rashid answers after turning it on.
+- Every saving in the lever panel is an estimate from real usage and the price list, not a bill. The max-tokens
+  saving reads 0 once the cap is enforced, because no answer is longer than the cap any more.
+- The alert titles and bodies (notification centre and e-mail) are English only. The cockpit tiles, the blocked list
+  and the threshold form are translated to Arabic.
 - Margin is an estimate (plan price x users minus AI cost). It is unknown for a plan with no price, and for EGP
   plans until `AI_COST_EGP_PER_USD` is set.
 - The anomaly alert needs 3 built days of history. Days without cost rows are skipped in its average.
@@ -71,11 +83,17 @@ reason is refused and writes nothing. The audit row never holds the API key (onl
 
 ## Roll back
 
-Revert the pull request. The additive tables and columns stay and are ignored by older code. The switches stay OFF.
+- This pull request holds tests and this report only: reverting it removes only those.
+- To stop a lever at once, turn its switch OFF on the AI Model & API Key page ("Cost levers"). It takes effect
+  immediately, with no deploy. Prompt caching (`ai_prompt_cache`) is turned off in the feature flags.
+- To remove a feature from the code, revert its own pull request: #212 batch, #214 cost levers, #219 alerts,
+  #220 cockpit. The tables and columns stay, and older code ignores them. Delete nothing in the database.
+- To go back to the previous live version, use the deploy script's `undo` step (see `DEPLOY.md`).
 
 ## Decisions needed from the owner
 
 - Set `AI_COST_EGP_PER_USD` and confirm the Bedrock prices (cost centre and margin).
 - Add your e-mail to the on-call contacts, or no alert e-mail reaches you.
 - Approve prices before plan limits are turned on.
-- Choose which cost lever to try first.
+- Choose which cost lever to try first. Lowest risk first: prompt caching, then batch for job summaries, then the
+  semantic cache. Auto route last, because it can change answer quality.
