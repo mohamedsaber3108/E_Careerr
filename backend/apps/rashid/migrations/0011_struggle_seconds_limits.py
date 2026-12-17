@@ -4,6 +4,13 @@ import django.core.validators
 from django.db import migrations, models
 
 
+def clamp(apps, schema_editor):
+    """A saved time outside 10 to 3600 (the model had a minimum of 1 and no maximum before) is moved to the edge."""
+    Config = apps.get_model("rashid", "RashidReactionConfig")
+    Config.objects.filter(struggle_seconds__lt=10).update(struggle_seconds=10)
+    Config.objects.filter(struggle_seconds__gt=3600).update(struggle_seconds=3600)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -11,6 +18,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(clamp, migrations.RunPython.noop),
         migrations.AlterField(
             model_name='rashidreactionconfig',
             name='struggle_seconds',

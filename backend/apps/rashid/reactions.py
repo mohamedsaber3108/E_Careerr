@@ -39,7 +39,7 @@ def has_consent(user, purpose: str) -> bool:
     """The user's latest cookie-consent snapshot grants the purpose. No snapshot means no (same rule as ingestion)."""
     from apps.legal.models import CookieConsent
 
-    latest = CookieConsent.objects.filter(user=user).order_by("-created_at").first()
+    latest = CookieConsent.objects.filter(user=user).order_by("-created_at", "-pk").first()
     return bool(latest and (latest.categories or {}).get(purpose) is True)
 
 
@@ -235,14 +235,17 @@ def _react(user, event, properties, language, channel, now):
     spec = EVENTS.get(event) or SERVER_EVENTS.get(event)
     if spec is None or not has_consent(user, spec.purpose):
         return None
+    config = None  # read once, only when this event needs it
     if event == "step_stuck":
-        # R5: "longer than the admin time". The browser sends the seconds; an old or odd client cannot get an
-        # offer early, and one that sends no seconds gets none.
+        # R5: "longer than the admin time". The seconds are what the browser declares: this stops a stale or odd
+        # client (and an admin who just raised the time), not a modified one, which can only affect its own user's
+        # bubble and is still bound by the caps, the cooldown and consent.
         try:
             waited = float(properties.get("seconds") if isinstance(properties, dict) else None)
         except (TypeError, ValueError):
             return None
-        if waited < RashidReactionConfig.get().struggle_seconds:
+        config = RashidReactionConfig.get()
+        if waited < config.struggle_seconds:
             return None
     prefs = _prefs(user)
     if not prefs.enabled or prefs.talkativeness == "silent" or spec.category in (prefs.muted_categories or []):
@@ -259,7 +262,7 @@ def _react(user, event, properties, language, channel, now):
         return None  # no rule for this event: no lock and no history query
     if not is_enabled("rashid", user=user):
         return None  # Rashid itself is switched off (checked here so the early exits above stay cheap)
-    config = RashidReactionConfig.get()
+    config = config or RashidReactionConfig.get()
     with transaction.atomic():
         _lock(user)
         history = _History(user, candidates, config, now)

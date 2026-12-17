@@ -9,7 +9,7 @@
  * Time counts only while the tab is visible: a hidden tab pauses the timer and a returning person gets the rest.
  */
 import { useEffect } from "react";
-import { apiRequest } from "@/services/client";
+import { apiRequest, hasSession } from "@/services/client";
 import { reactionEpoch } from "@/lib/rashidReactions";
 import { track } from "@/lib/track";
 
@@ -18,15 +18,18 @@ interface StruggleConfig {
   struggle_seconds: number;
 }
 
-const MAX_STEP = 100; // the server refuses longer keys
+const MAX_SEGMENT = 40; // the server's limits for a step key (backend/apps/analytics/taxonomy.py)
+const MAX_SEGMENTS = 3;
 const DEFAULT_SECONDS = 120;
 const MIN_SECONDS = 10; // the admin form refuses less; a timer must never fire at once
 const MAX_SECONDS = 3600; // and never beyond what setTimeout can hold
 const CONFIG_TTL_MS = 5 * 60_000; // a person who sets Rashid to silent stops being watched within minutes
+const FAILED_TTL_MS = 60_000; // a failed read is remembered for a minute, so a failing page does not hammer the route
 
-let cached: { epoch: number; at: number; promise: Promise<StruggleConfig | null> } | null = null;
+let cached: { epoch: number; at: number; ttl: number; promise: Promise<StruggleConfig | null> } | null = null;
 const reported = new Set<string>();
 let reportedEpoch = 0;
+const watchers = new Set<() => void>(); // cancel functions of the timers that are armed
 
 function config(): Promise<StruggleConfig | null> {
   const epoch = reactionEpoch();
@@ -34,31 +37,43 @@ function config(): Promise<StruggleConfig | null> {
     reported.clear(); // a sign-out happened: the next person gets their own once-per-step
     reportedEpoch = epoch;
   }
-  if (!cached || cached.epoch !== epoch || Date.now() - cached.at > CONFIG_TTL_MS) {
+  if (!hasSession()) return Promise.resolve(null); // nobody is signed in (a public page): no request at all
+  if (!cached || cached.epoch !== epoch || Date.now() - cached.at > cached.ttl) {
     const promise: Promise<StruggleConfig | null> = apiRequest<StruggleConfig>("/rashid/reactions/config/")
       .then((c) => ({
         enabled: c?.enabled === true,
         struggle_seconds:
           typeof c?.struggle_seconds === "number" && c.struggle_seconds > 0 ? c.struggle_seconds : DEFAULT_SECONDS,
       }))
-      .catch(() => null); // signed out or offline
-    cached = { epoch, at: Date.now(), promise };
-    // A failed read is not kept: the next call (for example after sign-in) asks again.
+      .catch(() => null); // offline, or the session ended
+    const entry = { epoch, at: Date.now(), ttl: CONFIG_TTL_MS, promise };
+    cached = entry;
     void promise.then((value) => {
-      if (value === null && cached?.promise === promise) cached = null;
+      entry.at = Date.now();
+      entry.ttl = value ? CONFIG_TTL_MS : FAILED_TTL_MS;
     });
   }
   return cached.promise;
 }
 
-/** A short route-like key the server accepts: lower case a-z, 0-9, "/", "_" and "-", at most 100 characters. */
+/**
+ * A short route-like key the server accepts: up to 3 segments of lower case a-z, 0-9, "_" and "-" (40 characters
+ * each), with no run of 5 or more digits (an id or a phone number is not a step).
+ */
 export function stepKey(step: string): string {
-  const clean = step
+  const parts = step
     .toLowerCase()
-    .replace(/[^a-z0-9/_-]+/g, "-")
-    .replace(/^[^a-z0-9]+/, "")
-    .slice(0, MAX_STEP);
-  return clean || "other";
+    .split("/")
+    .map((part) =>
+      part
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^[^a-z0-9]+/, "")
+        .replace(/\d{5,}/g, "n")
+        .slice(0, MAX_SEGMENT),
+    )
+    .filter(Boolean)
+    .slice(0, MAX_SEGMENTS);
+  return parts.join("/") || "other";
 }
 
 /** True the first time this kind of report is made for this step (and marks it). */
@@ -86,8 +101,16 @@ export function watchStep(step: string): () => void {
   const fire = () => {
     timer = null;
     remaining = 0;
-    if (cancelled || reactionEpoch() !== startedInEpoch) return; // a sign-out happened while we waited
-    if (firstTime("stuck", key)) track("step_stuck", { step: key, seconds });
+    try {
+      // A sign-out while we waited means the step belonged to the earlier person.
+      if (!cancelled && reactionEpoch() === startedInEpoch && firstTime("stuck", key)) {
+        track("step_stuck", { step: key, seconds });
+      }
+    } catch {
+      // a timer callback must never throw
+    } finally {
+      cancel(); // done: drop the document listener and the registry entry
+    }
   };
   const arm = () => {
     if (cancelled || timer || remaining <= 0) return;
@@ -118,12 +141,15 @@ export function watchStep(step: string): () => void {
       // watching is best effort
     });
 
-  return () => {
+  const cancel = () => {
     cancelled = true;
     if (timer) clearTimeout(timer);
     timer = null;
     if (listening) document.removeEventListener("visibilitychange", onVisibility);
+    watchers.delete(cancel);
   };
+  watchers.add(cancel);
+  return cancel;
 }
 
 /** A screen failed. Sends one `client_error` per step; the step is the first path segment unless given. */
@@ -150,6 +176,7 @@ export function useStruggleWatch(step: string | null): void {
 
 /** Test helper: forget the cached config and the once-per-step marks. */
 export function _resetStruggleForTests(): void {
+  [...watchers].forEach((cancel) => cancel()); // no timer or document listener is left from an earlier test
   cached = null;
   reported.clear();
   reportedEpoch = reactionEpoch();

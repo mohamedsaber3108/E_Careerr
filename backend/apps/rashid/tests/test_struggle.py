@@ -58,8 +58,10 @@ def test_the_events_refuse_field_values_missing_steps_and_unknown_keys():
 
 
 def test_a_step_is_a_short_route_like_key_and_nothing_else():
-    ok = ["onboarding/skills", "a", "jobs", "cv_builder/step-2", "a" * 100]
-    bad = ["", "Onboarding", "my name is Sam", "sam@example.com", "-start", "/jobs", "jobs/üñ", "a" * 101, "شاشة"]
+    ok = ["onboarding/skills", "a", "jobs", "cv_builder/step-2", "a" * 40, "a/b/c", "a" * 40 + "/" + "b" * 40,
+          "step-1234"]
+    bad = ["", "Onboarding", "my name is Sam", "sam@example.com", "-start", "/jobs", "jobs/üñ", "a" * 41, "شاشة",
+           "a\n", "a\r\n", "jobs\n", "a/b/c/d", "a//b", "jane-doe-01234567890", "jobs/12345", "a/", "a" * 101]
     for name in ("step_stuck", "client_error"):
         for step in ok:
             assert taxonomy.validate_event(name, {"step": step})[1]["step"] == step, step
@@ -79,6 +81,19 @@ def test_seconds_and_surface_have_bounds():
     for surface in ("modal", "", "<b>"):
         with pytest.raises(taxonomy.TaxonomyError):
             taxonomy.validate_event("client_error", {"step": "s", "surface": surface})
+
+
+def test_the_migration_moves_an_old_out_of_range_time_to_the_edge():
+    import importlib
+
+    from django.apps import apps as live_apps
+
+    migration = importlib.import_module("apps.rashid.migrations.0011_struggle_seconds_limits")
+    cfg = RashidReactionConfig.get()
+    for stored, expected in ((1, 10), (9, 10), (10, 10), (120, 120), (3600, 3600), (5000, 3600)):
+        RashidReactionConfig.objects.filter(pk=cfg.pk).update(struggle_seconds=stored)
+        migration.clamp(live_apps, None)
+        assert RashidReactionConfig.objects.get(pk=cfg.pk).struggle_seconds == expected, stored
 
 
 def test_the_admin_time_has_limits():

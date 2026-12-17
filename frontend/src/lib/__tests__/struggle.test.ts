@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiRequest = vi.fn();
 const track = vi.fn();
-vi.mock("@/services/client", () => ({ apiRequest: (...a: unknown[]) => apiRequest(...a) }));
+let signedIn = true;
+vi.mock("@/services/client", () => ({
+  apiRequest: (...a: unknown[]) => apiRequest(...a),
+  hasSession: () => signedIn,
+}));
 vi.mock("@/lib/track", () => ({ track: (...a: unknown[]) => track(...a) }));
 
 import { clearReactions } from "@/lib/rashidReactions";
@@ -11,7 +15,9 @@ import { _resetStruggleForTests, reportStepError, stepKey, useStruggleWatch, wat
 
 const config = (enabled: boolean, struggle_seconds = 120) => apiRequest.mockResolvedValue({ enabled, struggle_seconds });
 const settle = () => vi.advanceTimersByTimeAsync(0);
-const SERVER_STEP = /^[a-z0-9][a-z0-9/_-]{0,99}$/; // same pattern as backend/apps/analytics/taxonomy.py
+// Same rules as backend/apps/analytics/taxonomy.py (STEP_PATTERN and the digit-run check).
+const SERVER_STEP = /^[a-z0-9][a-z0-9_-]{0,39}(\/[a-z0-9][a-z0-9_-]{0,39}){0,2}$/;
+const serverAccepts = (key: string) => SERVER_STEP.test(key) && !/\d{5}/.test(key);
 
 function setHidden(hidden: boolean) {
   Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
@@ -23,9 +29,11 @@ describe("struggle detection", () => {
     vi.useFakeTimers();
     apiRequest.mockReset();
     track.mockReset();
+    signedIn = true;
     _resetStruggleForTests();
   });
   afterEach(() => {
+    _resetStruggleForTests(); // cancels any timer and document listener a test left armed
     vi.useRealTimers();
     Object.defineProperty(document, "hidden", { value: false, configurable: true });
   });
@@ -53,18 +61,43 @@ describe("struggle detection", () => {
     expect(track).not.toHaveBeenCalled();
   });
 
-  it("a failed config read is not kept: the next step asks again and then works", async () => {
-    apiRequest.mockRejectedValueOnce(new Error("401")); // signed out, offline, or a login page
+  it("a failed config read is remembered for a minute, then asked again and then works", async () => {
+    apiRequest.mockRejectedValueOnce(new Error("offline"));
     watchStep("a");
     await settle();
-    await vi.advanceTimersByTimeAsync(200_000);
+    config(true, 60); // the network is back
+    for (const step of ["b", "c", "d"]) reportStepError("boundary", step); // a failing page: three errors
+    await settle();
+    expect(apiRequest).toHaveBeenCalledTimes(1); // no request storm
     expect(track).not.toHaveBeenCalled();
-    config(true, 60); // the person signed in
-    watchStep("b");
+    await vi.advanceTimersByTimeAsync(61_000);
+    watchStep("e");
     await settle();
     await vi.advanceTimersByTimeAsync(61_000);
-    expect(track).toHaveBeenCalledWith("step_stuck", { step: "b", seconds: 60 });
     expect(apiRequest).toHaveBeenCalledTimes(2);
+    expect(track).toHaveBeenCalledWith("step_stuck", { step: "e", seconds: 60 });
+  });
+
+  it("makes no request at all when nobody is signed in", async () => {
+    signedIn = false;
+    config(true, 10);
+    watchStep("a");
+    reportStepError("boundary", "a");
+    await settle();
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(apiRequest).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("a track() that throws inside the step timer escapes nowhere", async () => {
+    config(true, 10);
+    track.mockImplementation(() => {
+      throw new Error("track failed");
+    });
+    watchStep("a");
+    await settle();
+    await expect(vi.advanceTimersByTimeAsync(11_000)).resolves.not.toThrow();
+    expect(track).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a good config for a few minutes, then asks again so a changed choice takes effect", async () => {
@@ -229,13 +262,22 @@ describe("stepKey", () => {
       "---",
       "a b/c?d=e",
     ];
-    for (const raw of inputs) expect(stepKey(raw), raw).toMatch(SERVER_STEP);
+    for (const raw of [...inputs, "a/b/c/d/e", "jobs/12345678", "tel-01234567890", "a//b", "jane-doe-01234567890"]) {
+      expect(serverAccepts(stepKey(raw)), `${raw} -> ${stepKey(raw)}`).toBe(true);
+    }
   });
 
   it("keeps a clean key as it is, lowers case, and falls back to 'other' when nothing is left", () => {
     expect(stepKey("onboarding/skills")).toBe("onboarding/skills");
     expect(stepKey("CV_Builder/Step-2")).toBe("cv_builder/step-2");
     expect(stepKey("شاشة")).toBe("other");
-    expect(stepKey("x".repeat(300))).toHaveLength(100);
+    expect(stepKey("x".repeat(300))).toHaveLength(40);
+  });
+
+  it("keeps at most 3 segments and hides long digit runs", () => {
+    expect(stepKey("a/b/c/d/e")).toBe("a/b/c");
+    expect(stepKey("jobs/12345678")).toBe("jobs/n");
+    expect(stepKey("step-2")).toBe("step-2"); // short numbers are fine
+    expect(stepKey("a//b")).toBe("a/b");
   });
 });
