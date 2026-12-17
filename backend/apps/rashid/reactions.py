@@ -1,0 +1,143 @@
+"""Spec 11 (R2, R4, R6, R7, R8): the engine that turns a first-party product event into a Rashid reaction.
+
+`react(user, event, properties)` answers with one small dict for the client, or None. It never raises, so an event
+that cannot get a reaction never blocks the request that reported it. Rashid reacts only when every gate is open:
+
+  1. the `rashid_reactions` feature switch is on (it is OFF until an admin turns it on);
+  2. the event is in apps/analytics/taxonomy.py and the user granted that event's consent purpose (decision 0010);
+  3. the user's own choices allow it: reactions on, not silent, the event's category not muted (R6, R7);
+  4. an ACTIVE rule exists for the event, inside its season dates, whose conditions hold and whose talkativeness fits;
+  5. the caps hold: the rule's own cooldown, the short gap between appearances (celebrations skip it) and the daily
+     cap (nothing skips it). All three are counted from RashidReactionLog and edited in the admin (R4, R8).
+
+The text comes from the message library (AR/EN, dialect variants), never from a model (R3). The log row holds the rule,
+the event name and the message key only: no event properties and no message text.
+"""
+from __future__ import annotations
+
+import logging
+import zlib
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+SWITCH = "rashid_reactions"
+TALK_RANK = {"silent": 0, "helpful": 1, "chatty": 2}
+
+
+def has_consent(user, purpose: str) -> bool:
+    """The user's latest cookie-consent snapshot grants the purpose. No snapshot means no (same rule as ingestion)."""
+    from apps.legal.models import CookieConsent
+
+    latest = CookieConsent.objects.filter(user=user).order_by("-created_at").first()
+    return bool(latest and (latest.categories or {}).get(purpose) is True)
+
+
+def _prefs(user):
+    from apps.rashid.models import RashidReactionPrefs
+
+    return RashidReactionPrefs.objects.filter(user=user).first() or RashidReactionPrefs(user=user)  # defaults, unsaved
+
+
+def _season_open(rule, today) -> bool:
+    season = rule.season
+    return season is None or (season.is_active and season.starts_on <= today <= season.ends_on)
+
+
+def _conditions_hold(rule, event: str, properties: dict) -> bool:
+    from apps.core.rule_engine import ConditionEvaluator
+
+    try:
+        return ConditionEvaluator({"event": event, **(properties or {})}).evaluate(rule.conditions or {})
+    except Exception:
+        logger.warning("rashid_rule_conditions_failed rule=%s", rule.pk, exc_info=True)
+        return False  # a broken rule never fires
+
+
+def _caps_allow(user, rule, config, now) -> bool:
+    from apps.rashid.models import RashidReactionLog
+
+    logs = RashidReactionLog.objects.filter(user=user)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if logs.filter(created_at__gte=day_start).count() >= config.daily_cap:
+        return False
+    if logs.filter(rule=rule, created_at__gte=now - timedelta(seconds=rule.cooldown_seconds)).exists():
+        return False
+    gap_start = now - timedelta(seconds=config.min_gap_seconds)
+    if not rule.is_celebration and logs.filter(created_at__gte=gap_start).exists():
+        return False
+    return True
+
+
+def _use_variant(rule, user) -> bool:
+    """A stable A/B split: the same user always lands on the same side of one rule."""
+    if not rule.variant_percent or not rule.variant_message_key:
+        return False
+    return zlib.crc32(f"{rule.pk}:{user.pk}".encode()) % 100 < rule.variant_percent
+
+
+def message_text(key: str, language: str, dialect: str = "") -> str:
+    """The library text for a key. Arabic prefers the user's dialect, then the plain Arabic text. Any missing language
+    falls back to English, then to an empty string (the client then shows nothing rather than a raw key)."""
+    from apps.rashid.models import RashidReactionMessage
+
+    rows = {(m.language, m.dialect): m.text for m in RashidReactionMessage.objects.filter(key=key)}
+    language = "ar" if (language or "")[:2] == "ar" else "en"
+    order = [("ar", dialect), ("ar", "")] if language == "ar" and dialect else [(language, "")]
+    for pick in order + [(language, ""), ("en", "")]:
+        if rows.get(pick):
+            return rows[pick]
+    return ""
+
+
+def react(user, event: str, properties: dict | None = None, *, language: str = "en", channel: str = "poll",
+          now=None) -> dict | None:
+    """The reaction for this event, or None. On success it also writes one log row (which is what the caps count)."""
+    try:
+        return _react(user, event, properties or {}, language, channel, now or timezone.now())
+    except Exception:
+        logger.exception("rashid_react_failed event=%s", event)
+        return None
+
+
+def _react(user, event, properties, language, channel, now):
+    from apps.analytics.taxonomy import EVENTS, SERVER_EVENTS
+    from apps.core.flags import is_enabled
+    from apps.rashid.models import RashidReactionConfig, RashidReactionLog, RashidReactionRule
+
+    if user is None or not getattr(user, "is_authenticated", False):
+        return None
+    if not is_enabled(SWITCH, user=user, default=False):
+        return None
+    spec = EVENTS.get(event) or SERVER_EVENTS.get(event)
+    if spec is None or not has_consent(user, spec.purpose):
+        return None
+    prefs = _prefs(user)
+    if not prefs.enabled or prefs.talkativeness == "silent" or spec.category in (prefs.muted_categories or []):
+        return None
+
+    config = RashidReactionConfig.get()
+    today = now.date()
+    rules = (RashidReactionRule.objects.filter(event=event, is_active=True).select_related("season")
+             .order_by("-priority", "name"))
+    with transaction.atomic():
+        # one decision per user at a time, so two fast events cannot both pass the same cap
+        type(user).objects.select_for_update().filter(pk=user.pk).first()
+        for rule in rules:
+            if TALK_RANK[prefs.talkativeness] < TALK_RANK[rule.min_talkativeness]:
+                continue
+            if not _season_open(rule, today) or not _conditions_hold(rule, event, properties):
+                continue
+            if not _caps_allow(user, rule, config, now):
+                return None  # the best matching rule is capped: show nothing, never fall through to a weaker rule
+            variant = _use_variant(rule, user)
+            key = rule.variant_message_key if variant else rule.message_key
+            RashidReactionLog.objects.create(user=user, rule=rule, event=event, expression=rule.expression,
+                                             message_key=key, variant=variant, channel=channel)
+            return {"state": rule.body_state, "expression": rule.expression, "message_key": key,
+                    "message": message_text(key, language, prefs.dialect), "params": {}, "ttl": rule.ttl_seconds,
+                    "celebration": rule.is_celebration, "theme": rule.season.theme if rule.season else ""}
+    return None
