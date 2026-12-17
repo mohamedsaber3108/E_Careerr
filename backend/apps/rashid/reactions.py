@@ -49,6 +49,58 @@ def _prefs(user):
     return RashidReactionPrefs.objects.filter(user=user).first() or RashidReactionPrefs(user=user)  # defaults, unsaved
 
 
+COSMETICS = "rashid_cosmetics"  # the catalogue feature that gates seasonal and cosmetic themes
+
+
+PLAN_CACHE_SECONDS = 60  # a plan answer is kept this long (the admin switch is never cached)
+
+
+def _plan_allows(user, key: str) -> bool:
+    """The plan and the grants allow the feature. Always True while plan limits are off (`entitlements.mode()` is
+    "off"). In "shadow" nothing is refused (the check only counts), in "enforce" a refusal means False. The answer is
+    kept for a minute: the check reads the plan and the grants, about 16 queries. Any error means False."""
+    from django.core.cache import cache
+
+    from apps.payments import entitlements
+
+    try:
+        mode = entitlements.mode()
+        if mode == "off":
+            return True
+        # Only "enforce" is cached. "shadow" must run the check every time, because each check is one counted
+        # would-be refusal (a pricing input for the owner) and a cache would count a user once a minute.
+        cache_key = f"rashid:plan:{int(user.pk)}:{key}" if mode == "enforce" else None
+        if cache_key:
+            try:
+                known = cache.get(cache_key)
+            except Exception:  # a cache outage must not turn every reaction off: fall back to the real check
+                known = None
+            if known is not None:
+                return known
+        try:
+            entitlements.check_user(user, key)
+            allowed = True
+        except entitlements.EntitlementDenied:
+            allowed = False
+        if cache_key:
+            try:
+                cache.set(cache_key, allowed, PLAN_CACHE_SECONDS)
+            except Exception:
+                logger.warning("rashid_plan_cache_failed key=%s", key)
+        return allowed
+    except Exception as exc:
+        logger.warning("rashid_plan_check_failed key=%s error=%s", key, type(exc).__name__)  # class only: no flood
+        return False
+
+
+def entitled(user, key: str) -> bool:
+    """The catalogue lets this user have the feature: its admin switch is on (a missing row means OFF, in every plan
+    mode) and the plan allows it. Anything unclear means no: Rashid shows less, never more."""
+    from apps.core.flags import is_enabled
+
+    return bool(is_enabled(key, user=user, default=False)) and _plan_allows(user, key)
+
+
 def prefs_for(user):
     """The user's saved choices, or the defaults (unsaved) when they never set any."""
     return _prefs(user)
@@ -212,6 +264,11 @@ def deliver(user, reaction: dict | None) -> bool:
         return False
 
 
+def _theme(rule, themes_ok: bool) -> str:
+    """The seasonal theme of the rule, only when the catalogue feature `rashid_cosmetics` allows this user."""
+    return rule.season.theme if themes_ok and rule.season else ""
+
+
 def react(user, event: str, properties: dict | None = None, *, language: str = "en", channel: str = "poll",
           now=None) -> dict | None:
     """The reaction for this event, or None. On success it also writes one log row (which is what the caps count)."""
@@ -262,6 +319,10 @@ def _react(user, event, properties, language, channel, now):
         return None  # no rule for this event: no lock and no history query
     if not is_enabled("rashid", user=user):
         return None  # Rashid itself is switched off (checked here so the early exits above stay cheap)
+    if not _plan_allows(user, SWITCH):  # the switch was read at the top of this function
+        return None  # the plan does not include reactions (only once plan limits are enforced)
+    # The theme is decided before the lock, so no plan query runs while the lock is held.
+    themes_ok = any(r.season and r.season.theme for r in candidates) and entitled(user, COSMETICS)
     config = config or RashidReactionConfig.get()
     with transaction.atomic():
         _lock(user)
@@ -285,5 +346,5 @@ def _react(user, event, properties, language, channel, now):
                                                    message_key=key, variant=variant, channel=channel)
             return {"id": row.pk, "state": rule.body_state, "expression": rule.expression, "message_key": key,
                     "message": text, "params": {}, "ttl": rule.ttl_seconds,
-                    "celebration": rule.is_celebration, "theme": rule.season.theme if rule.season else ""}
+                    "celebration": rule.is_celebration, "theme": _theme(rule, themes_ok)}
     return None

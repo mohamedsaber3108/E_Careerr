@@ -17,7 +17,10 @@ CATEGORY = "catalogue"
 #   featured_jobs   employer job boost is not built (catalogue_labels.PLANNED_NOTES)
 #   priority_support  needs an owner decision on what support is offered (PLANNED_NOTES)
 #   urgent_badge    shown on a job post; the badge is not built (granted by the add-on)
-SEED_OFF = frozenset({"featured_jobs", "priority_support", "urgent_badge"})
+#   rashid_reactions, rashid_cosmetics  (spec 11) have a live surface but start OFF by owner order: Rashid reacts
+#                   to nothing until the owner turns the switch on. The reaction engine reads rashid_reactions with
+#                   default=False so a database without the row behaves the same.
+SEED_OFF = frozenset({"featured_jobs", "priority_support", "urgent_badge", "rashid_reactions", "rashid_cosmetics"})
 
 
 def seed_state(key: str) -> bool:

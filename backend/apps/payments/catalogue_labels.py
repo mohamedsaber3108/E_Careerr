@@ -53,6 +53,8 @@ NEW_FEATURES = {
     "career_brain": ("enum", "none", "Career brain", "العقل المهني"),
     "career_goals": ("limit", "none", "Career goals and learning plan", "الأهداف المهنية وخطة التعلم"),
     "rashid_assistant": ("bool", "none", "Rashid assistant", "المساعد رشيد"),
+    "rashid_reactions": ("bool", "none", "Rashid reactions", "تفاعل رشيد مع نشاطك"),
+    "rashid_cosmetics": ("bool", "none", "Rashid themes", "مظاهر رشيد"),
     "notification_center": ("bool", "none", "Notification center", "مركز الإشعارات"),
     "portfolio_analysis": ("limit", "month", "Portfolio analysis", "تحليل الأعمال والمشاريع"),
     "billing_checkout": ("bool", "none", "Checkout and billing history", "الدفع وسجل الفواتير"),

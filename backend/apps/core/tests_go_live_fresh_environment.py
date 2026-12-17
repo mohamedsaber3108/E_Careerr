@@ -41,8 +41,10 @@ SEED_ORDER = [
 # features not listed here are read with FeatureEnabled(key), whose default is True.
 # daily_picks is read with default=False. featured_jobs, priority_support and urgent_badge are planned features
 # (seed_pricing_catalog seeds them OFF, nothing reads them yet), so OFF is their intended state.
+# rashid_reactions is read with default=False (spec 11: Rashid reacts to nothing until the owner turns it on) and
+# rashid_cosmetics is its sibling theme perk; both are seeded OFF.
 CODE_DEFAULT_OFF_EXTRA = {"entitlements_enforced", "promotions", "daily_picks", "featured_jobs", "priority_support",
-                          "urgent_badge"}
+                          "urgent_badge", "rashid_reactions", "rashid_cosmetics"}
 
 
 def _code_default(key: str) -> bool:
