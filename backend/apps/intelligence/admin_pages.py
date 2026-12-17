@@ -275,6 +275,46 @@ def _toggle_gateway(request, reason):
     return True
 
 
+def _decimal_in(raw, low, high):
+    """A Decimal within [low, high], or None."""
+    try:
+        value = Decimal(str(raw or "").strip())
+    except (InvalidOperation, ValueError):
+        return None
+    return value if value.is_finite() and low <= value <= high else None
+
+
+def _save_alert_thresholds(request, reason):
+    """Spec 13 R7: the numbers behind the anomaly and margin alerts. Same guards as every write here."""
+    p = request.POST
+    multiplier = _decimal_in(p.get("anomaly_multiplier"), Decimal("1.5"), Decimal("100"))
+    min_usd = _decimal_in(p.get("anomaly_min_usd"), Decimal("0"), Decimal("100000"))
+    margin = _decimal_in(p.get("margin_alert_pct"), Decimal("0"), Decimal("100"))
+    if multiplier is None:
+        return _fail(request, _("The spend multiplier must be a number from 1.5 to 100."))
+    if min_usd is None:
+        return _fail(request, _("The smallest spend to alert on must be a number from 0 to 100000."))
+    if margin is None:
+        return _fail(request, _("The margin alert must be a number from 0 to 100 (0 turns it off)."))
+    # the audit row must hold what the database will hold: round to the columns' decimal places first
+    multiplier, min_usd, margin = (multiplier.quantize(Decimal("0.01")), min_usd.quantize(Decimal("0.01")),
+                                   margin.quantize(Decimal("0.1")))
+    with transaction.atomic():
+        cfg = AIGatewayConfig.get()
+        before = {"anomaly_multiplier": str(cfg.anomaly_multiplier), "anomaly_min_usd": str(cfg.anomaly_min_usd),
+                  "margin_alert_pct": str(cfg.margin_alert_pct)}
+        cfg.anomaly_multiplier, cfg.anomaly_min_usd, cfg.margin_alert_pct = multiplier, min_usd, margin
+        cfg.updated_by = request.user
+        # only these columns: a concurrent change of `enabled` or `no_pii_mode` must not be overwritten
+        cfg.save(update_fields=["anomaly_multiplier", "anomaly_min_usd", "margin_alert_pct", "updated_by",
+                                "updated_at"])
+        _audit(request, "ai.alert_thresholds", "ai-gateway", reason, before,
+               {"anomaly_multiplier": str(multiplier), "anomaly_min_usd": str(min_usd),
+                "margin_alert_pct": str(margin)})
+    messages.success(request, _("Alert thresholds saved."))
+    return True
+
+
 def _toggle_no_pii(request, reason):
     """SEC-24: the 'no PII to the model' mode. Same guards as every write here: ai.config, step-up, reason, audit."""
     enabled = request.POST.get("no_pii_mode") == "1"
@@ -609,20 +649,21 @@ WRITE_ACTIONS = {
     "save_redaction": _save_redaction, "toggle_lever": _toggle_lever, "save_max_tokens": _save_max_tokens,
     "toggle_gateway": _toggle_gateway, "toggle_no_pii": _toggle_no_pii, "delete_credential": _delete_credential, "save_route": _save_route,
     "delete_route": _delete_route, "save_budget": _save_budget, "delete_budget": _delete_budget,
-    "save_price": _save_price,
+    "save_price": _save_price, "save_alert_thresholds": _save_alert_thresholds,
 }
 
 
 # ── views ─────────────────────────────────────────────────────────────────────
 def _config_context(request, ctx):
+    cfg = AIGatewayConfig.get()
     base = {
         **admin.site.each_context(request), "title": _("AI Model & API Key"),
         "source": active_source(), "credentials": credential_rows(), "routes": route_rows(),
         "budgets": [_budget_row(b) for b in AIBudget.objects.all()], "prices": price_rows(),
         "price_edit": _price_to_edit(request),
         "tasks": AI_TASKS, "providers": AIProviderCredential.PROVIDERS, "cards": status_cards(),
-        "redaction": redaction_rows(), "levers": lever_rows(), "gateway_on": AIGatewayConfig.get().enabled,
-        "no_pii_on": AIGatewayConfig.get().no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
+        "redaction": redaction_rows(), "levers": lever_rows(), "gateway_on": cfg.enabled, "alert_cfg": cfg,
+        "no_pii_on": cfg.no_pii_mode, "stepup_needed": mfa.mfa_required_setting(),
         "feature_keys": sorted({k for feats in PRODUCT_AREAS.values() for k in feats}),
     }
     return {**base, **ctx}

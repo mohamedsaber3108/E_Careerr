@@ -22424,3 +22424,36 @@ msgstr "تعذّر الفحص: %(item)s"
 
 msgid "The check failed. Look in the server log."
 msgstr "فشل الفحص. انظر في سجل الخادم."
+
+msgid "Alert thresholds saved."
+msgstr "تم حفظ حدود التنبيه."
+
+msgid "The spend multiplier must be a number from 1.5 to 100."
+msgstr "يجب أن يكون مضاعف الإنفاق رقمًا من 1.5 إلى 100."
+
+msgid "The smallest spend to alert on must be a number from 0 to 100000."
+msgstr "يجب أن يكون أقل إنفاق للتنبيه رقمًا من 0 إلى 100000."
+
+msgid "The margin alert must be a number from 0 to 100 (0 turns it off)."
+msgstr "يجب أن يكون تنبيه الهامش رقمًا من 0 إلى 100 (الصفر يوقفه)."
+
+msgid "Cost alerts"
+msgstr "تنبيهات التكلفة"
+
+msgid "Budget alerts at 80% and 100% are always on. These two extra alerts go to the notification centre and by e-mail to the on-call contacts."
+msgstr "تنبيهات الميزانية عند 80% و100% تعمل دائمًا. هذان التنبيهان الإضافيان يصلان إلى مركز الإشعارات وبالبريد الإلكتروني إلى جهات الاتصال المناوبة."
+
+msgid "Spend alert: when today is this many times the daily average of the last 7 days (x)"
+msgstr "تنبيه الإنفاق: عندما يبلغ إنفاق اليوم هذا العدد من أضعاف المتوسط اليومي لآخر 7 أيام (×)"
+
+msgid "Spend alert: and at least this many USD today (USD)"
+msgstr "تنبيه الإنفاق: وألا يقل إنفاق اليوم عن هذا المبلغ بالدولار (USD)"
+
+msgid "Margin alert: when a plan margin is below this percent (%, 0 = off)"
+msgstr "تنبيه الهامش: عندما يقل هامش الخطة عن هذه النسبة (%، الصفر يوقفه)"
+
+msgid "The spend alert needs 3 days of history. The margin is an estimate and needs the plan price and the EGP-per-USD rate."
+msgstr "يحتاج تنبيه الإنفاق إلى سجل 3 أيام. الهامش تقدير ويحتاج إلى سعر الخطة وسعر الدولار بالجنيه."
+
+msgid "Save alert thresholds"
+msgstr "حفظ حدود التنبيه"

@@ -179,6 +179,12 @@ class AIGatewayConfig(models.Model):
     # SEC-24: when on, every prompt is PII-redacted before it leaves the server and a call that still holds an
     # email or phone after redaction is refused. OFF by default.
     no_pii_mode = models.BooleanField(default=False)
+    # Spec 13 R7 alert thresholds (admin-editable). Anomaly: today's spend is at least `anomaly_multiplier` times
+    # the average of the last 7 built days AND at least `anomaly_min_usd`. Margin: a plan whose estimated margin
+    # over the last 30 days is below `margin_alert_pct` percent (0 turns the margin alert off).
+    anomaly_multiplier = models.DecimalField(max_digits=5, decimal_places=2, default=3)
+    anomaly_min_usd = models.DecimalField(max_digits=10, decimal_places=2, default=5)
+    margin_alert_pct = models.DecimalField(max_digits=5, decimal_places=1, default=20)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
