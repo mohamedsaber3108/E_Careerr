@@ -67,7 +67,10 @@ describe("track", () => {
     expect(seen.mock.calls[0][0]).toMatchObject({ id: 3, message: "Your CV is in." });
 
     // A post without a reaction shows nothing; a post with a new id shows it.
-    setConsent(true);
+    apiRequest.mockImplementation(async (path: string) => {
+      if (path.includes("cookie-consent")) return { categories: { analytics: true } };
+      return { accepted: 1, dropped: 0 }; // explicit: no reaction, so the dedupe is not what keeps it quiet
+    });
     track("job_viewed", { job_id: "a" });
     await vi.advanceTimersByTimeAsync(2500);
     expect(seen).toHaveBeenCalledTimes(1);
@@ -102,11 +105,14 @@ describe("track", () => {
 
   it("tells the server which language the page shows", async () => {
     setConsent(true);
-    document.documentElement.lang = "ar";
-    track("job_viewed", { job_id: "a" });
-    await vi.advanceTimersByTimeAsync(2500);
-    expect(postCalls()[0][1].body.language).toBe("ar");
-    document.documentElement.lang = "";
+    try {
+      document.documentElement.lang = "ar";
+      track("job_viewed", { job_id: "a" });
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(postCalls()[0][1].body.language).toBe("ar");
+    } finally {
+      document.documentElement.lang = ""; // a failed assertion must not leak "ar" into later tests
+    }
   });
 
   it("swallows post failures", async () => {

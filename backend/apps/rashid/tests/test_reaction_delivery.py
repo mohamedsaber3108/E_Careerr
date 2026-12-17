@@ -190,9 +190,12 @@ def test_a_socket_whose_account_was_disabled_is_closed_instead_of_pushed_to():
         a = _comm(u)
         await a.connect()
         await a.receive_output()
-        with mock.patch.object(RashidConsumer, "user_still_active", mock.AsyncMock(return_value=False)):
-            await sync_to_async(reactions.deliver)(u, {"id": 1, "state": "idle", "message": "Hi"})
-            first = await a.receive_output()
+        try:
+            with mock.patch.object(RashidConsumer, "user_still_active", mock.AsyncMock(return_value=False)):
+                await sync_to_async(reactions.deliver)(u, {"id": 1, "state": "idle", "message": "Hi"})
+                first = await a.receive_output()
+        finally:
+            await a.wait()  # the application has finished: no task is left pending
         return first
 
     closed = async_to_sync(go)()
