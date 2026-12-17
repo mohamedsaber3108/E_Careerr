@@ -52,24 +52,42 @@ def _prefs(user):
 COSMETICS = "rashid_cosmetics"  # the catalogue feature that gates seasonal and cosmetic themes
 
 
-def entitled(user, key: str, switch_known_on: bool = False) -> bool:
-    """The catalogue lets this user have the feature: its switch is on, and (once plan limits are enforced) the plan
-    includes it. A refusal or any error means no, so Rashid shows less and never more."""
-    from apps.core.flags import is_enabled
+PLAN_CACHE_SECONDS = 60  # a plan answer is kept this long (the admin switch is never cached)
+
+
+def _plan_allows(user, key: str) -> bool:
+    """The plan and the grants allow the feature. Always True while plan limits are off (`entitlements.mode()` is
+    "off"). In "shadow" nothing is refused (the check only counts), in "enforce" a refusal means False. The answer is
+    kept for a minute: the check reads the plan and the grants, about 16 queries. Any error means False."""
+    from django.core.cache import cache
+
     from apps.payments import entitlements
 
     try:
         if entitlements.mode() == "off":
-            # Plan limits are not enforced yet: only the admin switch counts, and a missing row means OFF here.
-            # (check_user would read the whole plan and the grants, about 16 queries, for the same answer.)
-            return switch_known_on or bool(is_enabled(key, user=user, default=False))
-        entitlements.check_user(user, key)  # enforce or shadow: the plan and the grants decide
-        return True
-    except entitlements.EntitlementDenied:
+            return True
+        cache_key = f"rashid:plan:{int(user.pk)}:{key}"
+        known = cache.get(cache_key)
+        if known is not None:
+            return known
+        try:
+            entitlements.check_user(user, key)
+            allowed = True
+        except entitlements.EntitlementDenied:
+            allowed = False
+        cache.set(cache_key, allowed, PLAN_CACHE_SECONDS)
+        return allowed
+    except Exception as exc:
+        logger.warning("rashid_plan_check_failed key=%s error=%s", key, type(exc).__name__)  # class only: no flood
         return False
-    except Exception:
-        logger.warning("rashid_entitlement_failed key=%s", key, exc_info=True)
-        return False
+
+
+def entitled(user, key: str) -> bool:
+    """The catalogue lets this user have the feature: its admin switch is on (a missing row means OFF, in every plan
+    mode) and the plan allows it. Anything unclear means no: Rashid shows less, never more."""
+    from apps.core.flags import is_enabled
+
+    return bool(is_enabled(key, user=user, default=False)) and _plan_allows(user, key)
 
 
 def prefs_for(user):
@@ -235,10 +253,9 @@ def deliver(user, reaction: dict | None) -> bool:
         return False
 
 
-def _theme(rule, user) -> str:
-    """The seasonal theme of the rule, only for a user the catalogue feature `rashid_cosmetics` allows."""
-    theme = rule.season.theme if rule.season else ""
-    return theme if theme and entitled(user, COSMETICS) else ""
+def _theme(rule, themes_ok: bool) -> str:
+    """The seasonal theme of the rule, only when the catalogue feature `rashid_cosmetics` allows this user."""
+    return rule.season.theme if themes_ok and rule.season else ""
 
 
 def react(user, event: str, properties: dict | None = None, *, language: str = "en", channel: str = "poll",
@@ -291,8 +308,10 @@ def _react(user, event, properties, language, channel, now):
         return None  # no rule for this event: no lock and no history query
     if not is_enabled("rashid", user=user):
         return None  # Rashid itself is switched off (checked here so the early exits above stay cheap)
-    if not entitled(user, SWITCH, switch_known_on=True):  # the switch was read at the top of this function
+    if not _plan_allows(user, SWITCH):  # the switch was read at the top of this function
         return None  # the plan does not include reactions (only once plan limits are enforced)
+    # The theme is decided before the lock, so no plan query runs while the lock is held.
+    themes_ok = any(r.season and r.season.theme for r in candidates) and entitled(user, COSMETICS)
     config = config or RashidReactionConfig.get()
     with transaction.atomic():
         _lock(user)
@@ -316,5 +335,5 @@ def _react(user, event, properties, language, channel, now):
                                                    message_key=key, variant=variant, channel=channel)
             return {"id": row.pk, "state": rule.body_state, "expression": rule.expression, "message_key": key,
                     "message": text, "params": {}, "ttl": rule.ttl_seconds,
-                    "celebration": rule.is_celebration, "theme": _theme(rule, user)}
+                    "celebration": rule.is_celebration, "theme": _theme(rule, themes_ok)}
     return None

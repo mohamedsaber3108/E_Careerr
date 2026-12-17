@@ -1,21 +1,24 @@
 """Spec 11 task 11: the catalogue features `rashid_reactions` and `rashid_cosmetics`, and their kill switches (OFF).
 
 Data step only. Feature rows and switch rows are get_or_create: an admin's edit is never overwritten, and no
-Package, Plan, PlanPrice or price is read or written. Plan matrix cells come from the seed command
-(`apps/payments/catalogue_suggested.py`).
+Package, Plan, PlanPrice or price is read or written. The rows are written out here (not read from app code), so a
+later edit of the label tables cannot change what a fresh database builds. Plan matrix cells come from the seed
+command (`seed_pricing_catalog`, values in `apps/payments/catalogue_suggested.py`): until it has run, a plan has no
+cell for these keys.
 """
 from django.db import migrations
 
-KEYS = ("rashid_reactions", "rashid_cosmetics")
+# key: (type, period, English label, Arabic label)
+FEATURES = {
+    "rashid_reactions": ("bool", "none", "Rashid reactions", "تفاعل رشيد مع نشاطك"),
+    "rashid_cosmetics": ("bool", "none", "Rashid themes", "مظاهر رشيد"),
+}
 
 
 def add(apps, schema_editor):
-    from apps.payments.catalogue_labels import NEW_FEATURES
-
     Feature = apps.get_model("payments", "Feature")
     FeatureFlag = apps.get_model("core", "FeatureFlag")
-    for key in KEYS:
-        ftype, period, label_en, label_ar = NEW_FEATURES[key]
+    for key, (ftype, period, label_en, label_ar) in FEATURES.items():
         Feature.objects.get_or_create(key=key, defaults={
             "type": ftype, "period": period, "label_en": label_en, "label_ar": label_ar,
             "audience": "individual", "enum_values": []})
@@ -29,7 +32,8 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("payments", "0017_entitlement_shadow_count"),
-        ("core", "0025_ai_cost_lever_flags"),
+        # FeatureFlag.category exists since core 0003; no later core migration is needed.
+        ("core", "0003_rule_featureflag_category_featureflag_employer_only_and_more"),
     ]
 
     operations = [

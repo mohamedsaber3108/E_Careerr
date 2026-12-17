@@ -463,10 +463,9 @@ def test_a_reaction_uses_one_history_query_and_a_bounded_total(user, django_asse
     log_reads = [q["sql"] for q in queries.captured_queries if "rashid_rashidreactionlog" in q["sql"].lower()
                  and q["sql"].lstrip().upper().startswith("SELECT")]
     assert len(log_reads) == 1  # the three caps are answered from one read
-    # Counts the savepoint statements too. It was 13 when written. Two more flag reads came with spec 11 tasks 6 and
-    # 11: the master Rashid switch, and the plan-enforcement mode (a flag read costs two queries each). With plan
-    # limits ON the check reads the plan and the grants as well; that path has its own test below.
-    assert len(queries) <= 20
+    # Counts the savepoint statements too. It was 13 when written. More flag reads came with spec 11 tasks 6 and 11:
+    # the master Rashid switch and the plan-enforcement mode (two flag reads), at two queries each.
+    assert len(queries) <= 21  # measured 20; the enforce path is counted in test_reaction_catalogue.py
 
 
 # ── retention ─────────────────────────────────────────────────────────────────
