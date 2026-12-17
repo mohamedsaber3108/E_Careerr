@@ -139,11 +139,12 @@ def test_django_admin_needs_a_code_after_the_password(settings):
         assert r.status_code == 200 and b"Two-step sign-in" in r.content
         r = c.post(base + "login/", {"code": "000000", "next": base})
         assert r.status_code == 403 and b"not right" in r.content
-        r = c.post(base + "login/", {"code": _code(secret), "next": base})
+        code = _code(secret)  # one code for both posts: a new 30 s window between them would make a new code
+        r = c.post(base + "login/", {"code": code, "next": base})
         assert r.status_code == 302
         assert c.get(base).status_code == 200  # now the admin opens
         c2 = _django_client(u)  # the same code is not accepted twice
-        r = c2.post(base + "login/", {"code": _code(secret), "next": base})
+        r = c2.post(base + "login/", {"code": code, "next": base})
         assert r.status_code == 403 and b"already used" in r.content
         assert AuditEvent.objects.filter(action="mfa.admin_login", result="allowed").exists()
 
