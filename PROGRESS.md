@@ -1,28 +1,31 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-17 02:10 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+Updated 2026-12-17 17:00 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
 
 ## Morning summary
 
-- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1217 is merged ([PR #215](https://github.com/mohamedsaber3108/E_Careerr/pull/215), merge commit `87569d3b`) and NOT deployed. It contains everything in 1216 plus batch AI (#212) and cost levers (#214). Deploy 1217 only; skip the 1216 script.
-- **In `development` but not in `main` (next release):** #216 (AI-11 name masking), #217 (SEC-28 secondary arguments), #219 (spend and margin alerts), #220 (owner cockpit), spec 13 task 9 (audit coverage and `audit/PHASE_13_REPORT.md`). Spec 13 is complete.
-- **Open issues:** #187 and #188 are fixed in `development` (#217, #216) and close when the next release reaches `main`.
+- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1218 is merged ([PR #224](https://github.com/mohamedsaber3108/E_Careerr/pull/224), merge `16dcc7f8`) and NOT deployed. It replaces the 1216 and 1217 scripts: deploy 1218 only.
+- **In release 1218:** AI-11 name masking (#216), SEC-28 secondary arguments (#217), spend and margin alerts (#219), the owner cockpit (#220), audit coverage and `audit/PHASE_13_REPORT.md` (#221), and the Rashid reaction service, spec 11 task 4 (#222, switch OFF). Spec 13 is complete.
+- **In `development`, after 1218 (not in `main` yet):** reactions reach the browser by the event response and the open socket, spec 11 task 5 (#225); struggle detection, spec 11 task 6 (#227: a stuck step or a failed screen, rules inactive, switch OFF); two flaky tests steadied (#226). They go out with the next release.
+- **Open issues:** #187 and #188 are fixed (#217, #216) and are in `main`, but the agent's token cannot close issues: please close them by hand. #223 (two flaky tests) is fixed by #226 and can be closed too.
 - **Blocked:** tasks that need you (accounts, money, legal, keys, design choices). See "Needs from me".
-- **Your first steps:** run `DEPLOY.md` (release 1217 is already merged into `main`), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with spec 11 (Rashid reactions), then specs 12 and 14 Part B and the unstarted rows.
+- **Your first steps:** run `DEPLOY.md` (release 1218), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with spec 11 tasks 7 and 11, then specs 12 and 14 Part B and the unstarted rows.
+- **Before you ever turn `rashid_reactions` ON:** two rules are inactive by default; turn on one rule at a time in the admin. Watch the log line `rashid_lock_failed`. The event routes need the analytics cookie choice, so a person with only the functional choice sees no reactions.
 
 ## Overall
 
-**50.0% done** (106 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **60.2%**. Remaining 50.0%.
+**51.4% done** (109 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **61.9%**. Remaining 48.6%.
 
 | ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
 |---|---|---|---|---|
-| 106 | 1 | 69 | 36 | 20 |
+| 109 | 1 | 66 | 36 | 20 |
 
 ## Needs from me
 
 | What | Where it is used | What to give |
 |---|---|---|
-| Merge the 1217 release PR and run release 1217 | server | merge the 1217 PR first, then run the 3 deploy parts below and send the output (do not run the 1216 script) |
+| Run release 1218 (already merged into `main`) | server | run the 3 deploy parts in `DEPLOY.md` and send the output (do not run the 1216 or 1217 scripts) |
+| Close issues #187, #188 and #223 | GitHub | the agent's token cannot close issues; the fixes are merged |
 | Rotate SECRET_KEY | `/var/www/usam/backend/.env` | a new random value of 50+ characters, then restart services and reboot |
 | Rotate the old AWS key (SEC-16) | AWS IAM | deactivate the key that was once in backend/.env; tell me when done (key id only) |
 | SES_SNS_TOPIC_ARN | `/var/www/usam/backend/.env` | the SNS topic ARN for SES bounces (only before email campaigns) |
@@ -65,23 +68,23 @@ Updated 2026-12-17 02:10 UTC. Written from live GitHub PRs, the owner requiremen
 
 ## Deploy commands
 
-Release 1217 = everything in 1216 plus #212 and #214, as one PR into `main` (merge it first). Full runbook: `DEPLOY.md` in this branch. Additive migrations only; no package, nginx, port, DNS or security-group change. New optional env defaults: `AI_DEGRADE_MAX_TOKENS=256`, `AI_COST_EGP_PER_USD=0`.
+Release 1218 = everything in 1216 and 1217 plus #216, #217, #219, #220, #221 and #222, as one PR into `main` (merge it first). Full runbook: `DEPLOY.md` in this branch. Additive migrations only; no package, nginx, port, DNS or security-group change. New optional env defaults: `AI_DEGRADE_MAX_TOKENS=256`, `AI_COST_EGP_PER_USD=0`.
 
 1. Connect: `ssh ubuntu@jobs.usamif.com`
 2. Download the checked script and back up (changes nothing live):
 ```bash
-if git -C /var/www/usam fetch -q origin ecareer/release-1217 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1217.sh > /tmp/deploy-1217.sh && echo "ab6a4d7b289011696a1e9d70aec8dd2883eafe2fc9f3026b4d33e2cb0536a39a  /tmp/deploy-1217.sh" | sha256sum -c -; then bash /tmp/deploy-1217.sh part1; else echo "STOP: download or sha256 failed"; fi
+if git -C /var/www/usam fetch -q origin ecareer/release-1218 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1218.sh > /tmp/deploy-1218.sh && echo "3c7248cc5bcf7665a54d0ddfde55de7123d0f2ff4d8a70f3b220d4ae22937fc8  /tmp/deploy-1218.sh" | sha256sum -c -; then bash /tmp/deploy-1218.sh part1; else echo "STOP: download or sha256 failed"; fi
 ```
 3. Deploy (checkout the merged main commit, pip, migrations, collectstatic, npm ci, frontend build, restart usam, daphne-usam, celery-usam, celery-beat-usam; undoes itself on failure):
 ```bash
-if [ -f /var/backups/usam-deploy-1217.state ]; then bash /tmp/deploy-1217.sh part2; else echo "STOP: run part 1 first."; fi
+if [ -f /var/backups/usam-deploy-1218.state ]; then bash /tmp/deploy-1218.sh part2; else echo "STOP: run part 1 first."; fi
 ```
 4. Live checks:
 ```bash
-if [ -f /var/backups/usam-deploy-1217.state ]; then bash /tmp/deploy-1217.sh part3; else echo "STOP: run part 1 first."; fi
+if [ -f /var/backups/usam-deploy-1218.state ]; then bash /tmp/deploy-1218.sh part3; else echo "STOP: run part 1 first."; fi
 ```
-5. Verify: `curl -s https://jobs.usamif.com/health/` shows `git_sha` equal to the 1217 release merge commit.
-Undo: `bash /tmp/deploy-1217.sh undo`.
+5. Verify: `curl -s https://jobs.usamif.com/health/` shows `git_sha` equal to the 1218 release merge commit.
+Undo: `bash /tmp/deploy-1218.sh undo`.
 
 ## Every task
 
@@ -284,9 +287,9 @@ Undo: `bash /tmp/deploy-1217.sh undo`.
 | Spec 11 | S11-1 | Re-read the rashid components and analytics taxonomy; write `audit/research/RASH | ✅ | PR #204 merged (Rashid baseline) |
 | Spec 11 | S11-2 | Add emotion names and `react()` to rasheed-state with tests; vector renderer map | ✅ | PR #205 merged (8 new emotions, emote()) |
 | Spec 11 | S11-3 | Models + migration + admin for rules, messages, seasons, prefs, log; seed rules  | ✅ | PR #206 merged (reaction tables; rules seeded OFF) |
-| Spec 11 | S11-4 | Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule  | ❌ |  |
-| Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ❌ |  |
-| Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ❌ |  |
+| Spec 11 | S11-4 | Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule  | ✅ | PR #222 merged into development 2026-12-17 (switch rashid_reactions OFF, rules inactive; 49 tests); in release 1218 |
+| Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ✅ | PR #225 merged into development 2026-12-17 (event response and socket push, hook `useRashidReaction`, no UI mounted yet) |
+| Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ✅ | PR #227 merged into development 2026-12-17 (events `step_stuck` and `client_error`, 2 inactive rules, config route, onboarding wizard wired) |
 | Spec 11 | S11-7 | "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_ | ❌ |  |
 | Spec 11 | S11-8 | Rive renderer + renderer switch + asset validation + lazy load; fallback test. _ | ❌ |  |
 | Spec 11 | S11-9 | TalkingHead 3D renderer for chat and interview pages behind the switch; adoption | ⛔ | 3D needs a validated GLB; vector fallback stays default |
