@@ -59,10 +59,14 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit 0
 
-  backend-tests:
-    name: Backend tests
+  backend-tests-shard:
+    name: Backend tests (shard ${{ matrix.shard }} of 4)
     needs: changes
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     # Test settings use in-memory SQLite (config/settings/test.py), so no
@@ -92,6 +96,7 @@ jobs:
           mkdir -p logs
           echo "FIELD_ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" >> "$GITHUB_ENV"
       - name: Migrations from zero, then no pending model changes (blocking)
+        if: matrix.shard == 0
         # Spec 00 task 6. Same database engine as the tests below (in-memory
         # SQLite); this job has no Postgres service. Both commands pass on
         # the current branch, so the step is blocking.
@@ -104,17 +109,60 @@ jobs:
         # Two passes: tests that flush the database (marked serial_db in
         # conftest.py) would wipe migration-seeded rows for later tests on the
         # same xdist worker, so they run after the parallel pass, on their own.
+        # Four shards split the suite by file (conftest.py --num-shards);
+        # the "Backend tests" job below combines their coverage.
         run: |
+          SHARD="--num-shards 4 --shard-id ${{ matrix.shard }}"
           DESELECT="--deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_jobposting_extracted_correctly
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_array_of_jobpostings_all_extracted
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_microdata_jobposting_used_as_fallback_when_no_jsonld
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_preferred_over_microdata_when_both_present"
-          pytest -q -n auto --dist loadfile --ds=config.settings.test -m "not serial_db" \
+          pytest -q -n auto --dist loadfile --ds=config.settings.test -m "not serial_db" $SHARD \
             --cov=apps --cov-report= --cov-fail-under=0 $DESELECT
-          pytest -q --ds=config.settings.test -m serial_db \
-            --cov=apps --cov-append --cov-report=xml --cov-fail-under=30 $DESELECT
+          # exit code 5 = no serial_db test in this shard, which is fine
+          pytest -q --ds=config.settings.test -m serial_db $SHARD \
+            --cov=apps --cov-append --cov-report= --cov-fail-under=0 $DESELECT || [ $? -eq 5 ]
         env:
           DJANGO_SETTINGS_MODULE: config.settings.test
+          COVERAGE_FILE: .coverage.shard${{ matrix.shard }}
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: backend/.coverage.shard${{ matrix.shard }}
+          include-hidden-files: true
+          retention-days: 3
+
+  backend-tests:
+    # Keeps the required check name. Passes only when every shard passed,
+    # then applies the 30% coverage gate to the combined data.
+    name: Backend tests
+    needs: [changes, backend-tests-shard]
+    if: always() && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: All shards passed
+        working-directory: .
+        run: |
+          echo "shards: ${{ needs.backend-tests-shard.result }}"
+          [ "${{ needs.backend-tests-shard.result }}" = "success" ]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: coverage-shard-*
+          path: backend
+          merge-multiple: true
+      - name: Combine coverage and apply the 30% gate
+        run: |
+          pip install coverage==7.6.1
+          coverage combine .coverage.shard*
+          coverage report --fail-under=30 | tail -3
+          coverage xml
 
   backend-lint:
     name: Backend lint (report only)
