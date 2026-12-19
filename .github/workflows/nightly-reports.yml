@@ -1,0 +1,113 @@
+name: Nightly reports
+
+# Scanners that find known debt (Bandit, OSV, Lighthouse) run here once a night,
+# not on every change. A finding is written to the job summary and to an
+# artifact and the job stays green. The job goes red only when the scanner
+# itself breaks (crash, no report file). Triage is tracked in a GitHub issue.
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-reports
+  cancel-in-progress: true
+
+jobs:
+  bandit:
+    name: Bandit (nightly report)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+      - run: pip install bandit==1.9.4
+      - name: Run bandit (findings do not fail the job)
+        run: bandit -r backend/apps backend/config -x "*/tests/*,*/tests_*.py,*/migrations/*" -f json -o bandit.json --exit-zero
+      - name: Summary
+        run: python3 scripts/ci/summarize_reports.py bandit bandit.json
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: sec-bandit
+          path: bandit.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  osv:
+    name: OSV scanner (nightly report)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+      - name: Install osv-scanner 2.7.1 (sha256 checked)
+        run: |
+          curl -sSfL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+      - name: Scan the lockfiles (exit 1 means "advisories found", not a failure)
+        run: |
+          set +e
+          /tmp/osv-scanner scan source -L backend/requirements.txt -L backend/uv.lock -L frontend/package-lock.json --format json --output-file osv.json
+          code=$?
+          if [ "$code" -gt 1 ]; then echo "osv-scanner crashed (exit $code)"; exit "$code"; fi
+          exit 0
+      - name: Summary
+        run: python3 scripts/ci/summarize_reports.py osv osv.json
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: sec-osv
+          path: osv.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  lighthouse:
+    name: Lighthouse mobile (nightly report)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Serve dist with vite preview
+        run: |
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null || (cat /tmp/preview.log; exit 1)
+      - name: Run Lighthouse 12.8.2 (mobile) on /, /pricing, /for-individuals
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          mkdir -p lh-out
+          for page in "home:/" "pricing:/pricing" "for-individuals:/for-individuals"; do
+            name="${page%%:*}"; path="${page#*:}"
+            npx --yes lighthouse@12.8.2 "http://127.0.0.1:4173${path}" \
+              --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
+              --output=json --output-path="lh-out/lh-${name}.json" \
+              --chrome-flags="--headless=new --no-sandbox" --quiet
+          done
+      - name: Summary
+        working-directory: .
+        run: python3 scripts/ci/summarize_reports.py lighthouse frontend/lh-out
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: lighthouse-mobile
+          path: frontend/lh-out/
+          if-no-files-found: ignore
+          retention-days: 30

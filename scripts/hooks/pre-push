@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Local leak scan before anything leaves this machine. Same gitleaks version
+# and the same .gitleaks.toml as CI, so a finding is caught here and never
+# costs a CI run. Install once per clone: scripts/hooks/install.sh
+set -u
+ROOT="$(git rev-parse --show-toplevel)"
+GL="${GITLEAKS_BIN:-$(command -v gitleaks || true)}"
+WANT="8.30.1"
+
+if [ -z "$GL" ] || [ ! -x "$GL" ]; then
+  echo "pre-push: gitleaks $WANT not found. Set GITLEAKS_BIN or put it on PATH." >&2
+  echo "pre-push: refusing to continue without the scan." >&2
+  exit 1
+fi
+HAVE="$("$GL" version 2>/dev/null | head -1)"
+case "$HAVE" in
+  *"$WANT"*) ;;
+  *) echo "pre-push: gitleaks is '$HAVE', CI uses $WANT. Use the same version." >&2; exit 1 ;;
+esac
+
+ZERO=0000000000000000000000000000000000000000
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue            # branch delete
+  if [ "$remote_sha" = "$ZERO" ]; then
+    # New branch: everything not yet on origin/development.
+    range="origin/development..$local_sha"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  if ! (cd "$ROOT" && "$GL" git --redact --no-banner --config "$ROOT/.gitleaks.toml" --log-opts="$range" .); then
+    echo "pre-push: gitleaks found a possible secret in $range." >&2
+    echo "pre-push: fake test values must start with FAKE-TEST- (see docs/decisions/0012-test-secret-marker.md)." >&2
+    echo "pre-push: a real secret must be rotated, never allowlisted." >&2
+    status=1
+  fi
+done
+exit $status

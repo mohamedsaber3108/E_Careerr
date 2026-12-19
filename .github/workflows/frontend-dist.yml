@@ -1,0 +1,67 @@
+name: Frontend dist
+
+# Builds the frontend once on a GitHub runner when main moves, and publishes
+# the result with its sha256. The deploy script downloads it, checks the hash
+# and switches the dist symlink, so the 1.9 GB server never has to run vite.
+# The on-server build stays as the fallback in the deploy script.
+#
+# Release assets of a public repository download without a token, which a
+# workflow artifact does not. Only the 10 newest builds are kept.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frontend-dist
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish dist
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Build (same command as the deploy script)
+        run: NODE_OPTIONS=--max-old-space-size=3072 npx vite build --outDir dist
+      - name: Package with sha256
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          test -f dist/index.html
+          tar -czf "../frontend-dist-${SHA}.tar.gz" -C dist .
+          cd ..
+          sha256sum "frontend-dist-${SHA}.tar.gz" > "frontend-dist-${SHA}.tar.gz.sha256"
+          cat "frontend-dist-${SHA}.tar.gz.sha256"
+      - name: Publish as a release asset
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh release create "frontend-dist-${SHA:0:12}" \
+            "frontend-dist-${SHA}.tar.gz" "frontend-dist-${SHA}.tar.gz.sha256" \
+            --target "${SHA}" --prerelease \
+            --title "Frontend dist ${SHA:0:12}" \
+            --notes "Built by GitHub Actions from ${SHA}. Verify with the .sha256 file before use."
+      - name: Keep the 10 newest builds
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("frontend-dist-"))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' \
+            | while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
