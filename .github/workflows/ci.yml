@@ -101,13 +101,18 @@ jobs:
       - name: Run tests (SQLite settings, as on the dev host)
         # scrapling is disabled in requirements.txt (lxml conflict), so its 4
         # runner tests cannot pass; they are deselected, not deleted.
-        run: >-
-          pytest -q -n auto --dist loadfile --ds=config.settings.test
-          --cov=apps --cov-report=xml --cov-fail-under=30
-          --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_jobposting_extracted_correctly
-          --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_array_of_jobpostings_all_extracted
-          --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_microdata_jobposting_used_as_fallback_when_no_jsonld
-          --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_preferred_over_microdata_when_both_present
+        # Two passes: tests that flush the database (marked serial_db in
+        # conftest.py) would wipe migration-seeded rows for later tests on the
+        # same xdist worker, so they run after the parallel pass, on their own.
+        run: |
+          DESELECT="--deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_jobposting_extracted_correctly
+            --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_array_of_jobpostings_all_extracted
+            --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_microdata_jobposting_used_as_fallback_when_no_jsonld
+            --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_preferred_over_microdata_when_both_present"
+          pytest -q -n auto --dist loadfile --ds=config.settings.test -m "not serial_db" \
+            --cov=apps --cov-report= --cov-fail-under=0 $DESELECT
+          pytest -q --ds=config.settings.test -m serial_db \
+            --cov=apps --cov-append --cov-report=xml --cov-fail-under=30 $DESELECT
         env:
           DJANGO_SETTINGS_MODULE: config.settings.test
 
