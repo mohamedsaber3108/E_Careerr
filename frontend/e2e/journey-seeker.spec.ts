@@ -41,7 +41,7 @@ async function registerThroughTheUi(page: Page, email: string, lang: "en" | "ar"
   }, lang);
   await page.goto("/login");
   await dismissCookieBanner(page);
-  await page.getByRole("button", { name: /sign up|إنشاء حساب|التسجيل/i }).click();
+  await page.getByRole("button", { name: /sign up|سجّل الآن|إنشاء حساب|التسجيل/i }).click();
   await page.getByLabel(/first name|الاسم الأول/i).fill("E2E");
   await page.getByLabel(/last name|اسم العائلة/i).fill("Seeker");
   await page.getByPlaceholder(/you@example\.com/i).fill(email);
