@@ -354,7 +354,11 @@ class CVParser:
             if file_type == 'pdf' and len(text.strip()) < self.MIN_TEXT_LENGTH_FOR_OCR_FALLBACK:
                 ocr_parser = self._find_ocr_parser(temp_path, file_type)
                 if ocr_parser and ocr_parser is not parser:
-                    logger.info("cv_ocr_fallback", file=file.name, primary_parser=parser.name, text_length=len(text))
+                    # stdlib logging takes no keyword fields (the old call raised TypeError and failed the upload)
+                    logger.info(
+                        "cv_ocr_fallback",
+                        extra={"cv_file": file.name, "primary_parser": parser.name, "text_length": len(text)},
+                    )
                     ocr_text = ocr_parser.extract_text(temp_path)
                     if len(ocr_text.strip()) > len(text.strip()):
                         text = ocr_text
@@ -362,9 +366,7 @@ class CVParser:
 
             logger.info(
                 "cv_text_extracted",
-                parser=parser.name,
-                file=file.name,
-                text_length=len(text),
+                extra={"parser": parser.name, "cv_file": file.name, "text_length": len(text)},
             )
 
             return text
