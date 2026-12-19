@@ -1,11 +1,23 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
-import { jobPageCopy } from "../src/components/job-page/copy";
 import {
   API, PASSWORD, SLUGS, blockExternalHosts, dismissCookieBanner, expectNoHorizontalScroll,
   requireSeed, signInBrowser, uniqueEmail,
 } from "./helpers/journey";
+
+// Read the real strings from the language files. The spec must not import app
+// code: Playwright's loader rejects a JSON import without an import attribute
+// under Node 22 ("needs an import attribute of type: json"), which stopped the
+// whole e2e run before any test started.
+const i18nDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/i18n");
+const readJobPage = (lang: "en" | "ar") =>
+  JSON.parse(fs.readFileSync(path.join(i18nDir, `${lang}.json`), "utf8")).jobPage;
+const jobPageCopy = { en: readJobPage("en"), ar: readJobPage("ar") } as {
+  en: Record<string, string>;
+  ar: Record<string, string>;
+};
 
 /**
  * Critical journeys 1, 2 and 5 (CI only, needs the e2e backend and `manage.py seed_e2e`).

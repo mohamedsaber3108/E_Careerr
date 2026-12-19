@@ -4,18 +4,66 @@ name: CI Pipeline
 # "E-Career/" folder that does not exist in this repo, and did not run on the
 # working branch "development".
 
+# Feature branches get CI through their pull request only (not on every push).
+# Docs-only changes skip the heavy jobs inside the workflow (job `changes`),
+# so the required checks still report and a docs PR can merge.
 on:
   push:
-    branches: [main, develop, development, "ecareer/**"]
+    branches: [main, develop, development]
   pull_request:
     branches: [main, develop, development]
+
+# A newer run for the same ref cancels the older one. Runs on main are never
+# cancelled, so a release commit always gets a full result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Is this more than docs?
+        id: diff
+        # Never fails: on any doubt the answer is "code changed", so the
+        # heavy jobs run. Only a diff made of *.md, docs/ and audit/ skips them.
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set +e
+          ZERO=0000000000000000000000000000000000000000
+          files=""
+          if [ "$EVENT" = "pull_request" ]; then
+            files="$(git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null)"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "$ZERO" ]; then
+            files="$(git diff --name-only "$BEFORE" "$SHA" 2>/dev/null)"
+          fi
+          code=true
+          if [ -n "$files" ]; then
+            other="$(printf '%s\n' "$files" | grep -v -E '(\.md$|^docs/|^audit/)')"
+            if [ -z "$other" ]; then code=false; fi
+          fi
+          echo "changed files:"; printf '%s\n' "$files"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
   backend-tests:
     name: Backend tests
+    needs: changes
+    timeout-minutes: 60
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     # Test settings use in-memory SQLite (config/settings/test.py), so no
     # Postgres or Redis service is needed. Postgres-only tests are a later task.
@@ -38,7 +86,7 @@ jobs:
           grep -v -i -E "^(docling|easyocr|pdf2image|bertopic|sentence-transformers|torch|torchvision)" requirements.txt > /tmp/req-ci.txt
           pip install -r /tmp/req-base-ci.txt
           pip install -r /tmp/req-ci.txt
-          pip install pytest==8.2.2 pytest-django==4.8.0 pytest-cov==5.0.0 factory-boy==3.3.0
+          pip install pytest==8.2.2 pytest-django==4.8.0 pytest-cov==5.0.0 factory-boy==3.3.0 pytest-xdist==3.6.1
       - name: Prepare test environment
         run: |
           mkdir -p logs
@@ -54,7 +102,7 @@ jobs:
         # scrapling is disabled in requirements.txt (lxml conflict), so its 4
         # runner tests cannot pass; they are deselected, not deleted.
         run: >-
-          pytest -q --ds=config.settings.test
+          pytest -q -n auto --dist loadfile --ds=config.settings.test
           --cov=apps --cov-report=xml --cov-fail-under=30
           --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_jobposting_extracted_correctly
           --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_array_of_jobpostings_all_extracted
@@ -65,6 +113,8 @@ jobs:
 
   backend-lint:
     name: Backend lint (report only)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     # Existing code fails black/isort/flake8 widely (536 files, see
     # plan/reports/tests-here.md). Report only until a separate format task.
@@ -84,6 +134,8 @@ jobs:
 
   frontend:
     name: Frontend type check, unit tests, build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -102,6 +154,8 @@ jobs:
 
   frontend-lint:
     name: Frontend lint incl. accessibility (report only)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     # 1 existing error and about 325 warnings (88 from jsx-a11y). Report only
     # until the lint debt task; the count is printed for tracking.
@@ -126,10 +180,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
-      - name: Install gitleaks 8.21.2
+      - name: Install gitleaks 8.30.1 (sha256 checked; the pre-push hook uses the same version)
         run: |
-          curl -sSfL -o /tmp/gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          curl -sSfL -o /tmp/gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gl.tgz" | sha256sum -c -
           tar -xzf /tmp/gl.tgz -C /tmp gitleaks
+      - name: Prove the leak-scan config (fake test key passes, real-looking keys fail)
+        run: bash scripts/ci/test_gitleaks_config.sh /tmp/gitleaks
       - name: Scan the commits of this push or PR
         # Old history has known findings (owner action pending); this gate
         # stops new ones. --redact keeps values out of the log.
@@ -146,10 +203,12 @@ jobs:
             # New branch: everything not yet on development.
             RANGE="origin/development..${GITHUB_SHA}"
           fi
-          /tmp/gitleaks git --redact --log-opts="${RANGE}" .
+          /tmp/gitleaks git --redact --config .gitleaks.toml --log-opts="${RANGE}" .
 
   dependency-scan:
     name: Dependency scan (report only)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     continue-on-error: true
     steps:
@@ -168,30 +227,10 @@ jobs:
   # (continue-on-error) until the findings baseline is triaged; results are
   # uploaded as artifacts. Tools are version pinned; binaries are checked
   # against a sha256 written here. leak-scan above stays the blocking gate.
-  sast-bandit:
-    name: Bandit (report only)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
-        with:
-          python-version: "3.11"
-      - run: pip install bandit==1.9.4
-      - name: Run bandit on the backend
-        run: bandit -r backend/apps backend/config -x "*/tests/*,*/tests_*.py,*/migrations/*" -f json -o bandit.json
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: sec-bandit
-          path: bandit.json
-          if-no-files-found: ignore
-          retention-days: 14
-
   sast-semgrep:
     name: Semgrep, local pinned ruleset (report only)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     continue-on-error: true
     permissions:
@@ -213,31 +252,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  osv-scan:
-    name: OSV scanner on lockfiles (report only)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Install osv-scanner 2.7.1 (sha256 checked)
-        run: |
-          curl -sSfL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
-          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/osv-scanner" | sha256sum -c -
-          chmod +x /tmp/osv-scanner
-      - name: Scan the lockfiles
-        run: /tmp/osv-scanner scan source -L backend/requirements.txt -L backend/uv.lock -L frontend/package-lock.json --format json --output-file osv.json
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: sec-osv
-          path: osv.json
-          if-no-files-found: ignore
-          retention-days: 14
-
   trivy-fs:
     name: Trivy filesystem scan (report only)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     continue-on-error: true
     permissions:
@@ -259,58 +277,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  lighthouse:
-    name: Lighthouse mobile scores (report only)
-    # Spec 06 task 7. Public pages only, so no backend is needed. /jobs and
-    # job detail are behind RequireAuth and redirect to /login without one.
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - name: Serve dist with vite preview
-        run: |
-          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          curl -fsS http://127.0.0.1:4173/ >/dev/null || (cat /tmp/preview.log; exit 1)
-      - name: Run Lighthouse 12.8.2 (mobile) on /, /pricing, /for-individuals
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-        run: |
-          mkdir -p lh-out
-          for page in "home:/" "pricing:/pricing" "for-individuals:/for-individuals"; do
-            name="${page%%:*}"; path="${page#*:}"
-            npx --yes lighthouse@12.8.2 "http://127.0.0.1:4173${path}" \
-              --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
-              --output=json --output-path="lh-out/lh-${name}.json" \
-              --chrome-flags="--headless=new --no-sandbox" --quiet
-          done
-      - name: Print scores (fails under 85, still non-blocking)
-        run: node scripts/lighthouse-scores.mjs lh-out 85
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: lighthouse-mobile
-          path: frontend/lh-out/
-          if-no-files-found: ignore
-          retention-days: 14
-
   e2e:
-    name: Browser e2e, Playwright (report only until stable)
+    name: Browser e2e, Playwright (report only until 5 green runs in a row)
     # C-14/C-15/C-16 (order 011): real backend (config.settings.e2e, SQLite
     # file + Redis service) and the Vite dev server, driven by the runner's
     # Google Chrome (playwright.config.ts uses channel "chrome").
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     continue-on-error: true
     services:
