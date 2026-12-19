@@ -73,13 +73,15 @@ export async function criticalAxeViolations(page: Page): Promise<string[]> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const axe = (window as any).axe;
     const r = await axe.run(document, { resultTypes: ["violations"] });
-    return r.violations.map((v: { id: string; impact: string | null; nodes: unknown[] }) => ({
+    return r.violations.map((v: { id: string; impact: string | null; nodes: { target: unknown[] }[] }) => ({
       id: v.id,
       impact: v.impact,
       count: v.nodes.length,
+      // first offending element, so a CI failure says where to look
+      target: v.nodes.length ? String(v.nodes[0].target.join(" ")) : "",
     }));
   });
-  const all = results as { id: string; impact: string | null; count: number }[];
+  const all = results as { id: string; impact: string | null; count: number; target: string }[];
   const nonCritical = all.filter((v) => v.impact !== "critical");
   if (nonCritical.length) {
     test.info().annotations.push({
@@ -87,7 +89,7 @@ export async function criticalAxeViolations(page: Page): Promise<string[]> {
       description: nonCritical.map((v) => `${v.id}(${v.impact}) x${v.count}`).join(", "),
     });
   }
-  return all.filter((v) => v.impact === "critical").map((v) => `${v.id} x${v.count}`);
+  return all.filter((v) => v.impact === "critical").map((v) => `${v.id} x${v.count} at ${v.target}`);
 }
 
 /**
