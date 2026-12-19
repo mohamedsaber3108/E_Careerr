@@ -112,6 +112,15 @@ ENTRIES: dict[str, Entry] = {
         "model:rashid.KnowledgeDocument", "model:rashid.RashidConversation", "model:rashid.RashidUsage",
         "url:ai_config", "url:ai_chat_history",
     ),
+    "rashid_reactions": cat(
+        "model:rashid.RashidReactionRule", "model:rashid.RashidReactionMessage", "model:rashid.RashidSeason",
+        "model:rashid.RashidReactionConfig", "model:rashid.RashidReactionPrefs", "model:rashid.RashidReactionLog",
+    ),
+    "rashid_cosmetics": cat(
+        "model:rashid.RashidSeason", "model:rashid.RashidReactionPrefs",
+        gap="The theme choice screen for people is spec 11 task 7. Until then the switch and the plan cell exist "
+            "and the admin edits the seasonal themes (RashidSeason).",
+    ),
     "job_alerts": cat("model:users.Alert", "model:emails.EmailTemplate", "model:emails.EmailLog",
                       "model:emails.EmailAccount", "url:email_center_home"),
     "applications_tracker": cat("model:employers.JobApplication"),
