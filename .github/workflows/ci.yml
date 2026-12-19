@@ -60,13 +60,13 @@ jobs:
           exit 0
 
   backend-tests-shard:
-    name: Backend tests (shard ${{ matrix.shard }} of 4)
+    name: Backend tests (shard ${{ matrix.shard }} of 6)
     needs: changes
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     # Test settings use in-memory SQLite (config/settings/test.py), so no
@@ -109,10 +109,10 @@ jobs:
         # Two passes: tests that flush the database (marked serial_db in
         # conftest.py) would wipe migration-seeded rows for later tests on the
         # same xdist worker, so they run after the parallel pass, on their own.
-        # Four shards split the suite by file (conftest.py --num-shards);
+        # Six shards split the suite by file (conftest.py --num-shards);
         # the "Backend tests" job below combines their coverage.
         run: |
-          SHARD="--num-shards 4 --shard-id ${{ matrix.shard }}"
+          SHARD="--num-shards 6 --shard-id ${{ matrix.shard }}"
           DESELECT="--deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_jobposting_extracted_correctly
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_array_of_jobpostings_all_extracted
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_microdata_jobposting_used_as_fallback_when_no_jsonld
