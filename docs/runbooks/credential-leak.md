@@ -21,5 +21,17 @@ Applies to any secret: AI provider key, database password, Django secret key, fi
 5. **Scan**: gitleaks runs in CI on each pull request. Run it locally on the full history after the fix.
 6. **Record** what leaked, the window, the rotation time, what the key could reach, and who was told.
 
+## Fake secrets in tests (prevents false CI failures)
+The "Credential leak scan" job blocks a merge on anything that looks like a key or password.
+Tests need fake ones, so:
+- Put the marker `FAKE-TEST` in every fake key, token or password in a test file
+  (for example `sk-FAKE-TEST-0123456789` or `FAKE-TEST-wrong-pass-123`), or build the value at run time
+  (for example `Fernet.generate_key()`).
+- `.gitleaks.toml` accepts the marker only in test files and only for the generic key rule.
+  The same value in a non-test file still fails the scan.
+- Do not add SHA-pinned lines to `.gitleaksignore`. They break again after a rebase or squash.
+- Run the scan before pushing: `git config core.hooksPath .githooks` once per clone turns on
+  `.githooks/pre-push`, which runs gitleaks 8.21.2 with the same config as CI.
+
 ## Known open item
 An AWS key found in old git history (SEC-16) is waiting for the owner to rotate it (see `docs/closeout/REMAINING.md`, P1).
