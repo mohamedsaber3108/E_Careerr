@@ -7,7 +7,7 @@ from apps.scraper.ats.comeet import ComeetScraper
 from apps.scraper.source_secret import connector_slug, public_slug
 from apps.scraper.strategy_router import decide_route
 
-TOKEN = "ABCDEF1234567890"
+TOKEN = "FAKE-TEST-ABCDEF1234567890"
 
 
 @pytest.fixture

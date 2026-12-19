@@ -223,7 +223,7 @@ def test_cached_rashid_and_admin_agents_rebuild_when_the_route_changes(monkeypat
     assert second_r is not first_r and second_r.model.model_name == "openai_compat:a-2"
     assert second_a is not first_a and second_a.model.model_name == "google:s-1"
     # a rotated key also counts as a change
-    chat.credential.api_key = "sk-ROTATED0123456789abcdefgh"
+    chat.credential.api_key = "sk-FAKE-TEST-ROTATED0123456789abcdefgh"
     chat.credential.save()
     assert rashid_agent.get_rashid_agent() is not second_r
 

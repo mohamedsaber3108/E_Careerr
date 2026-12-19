@@ -108,7 +108,7 @@ def _save_redaction():
 
 def _save_credential_create():
     return {"action": "save_credential", "provider": "openai_compat", "label": "fresh", "is_active": "on",
-            "base_url": "https://llm.example.test/v1", "api_key": "sk-test-0123456789", "save_anyway": "on"}
+            "base_url": "https://llm.example.test/v1", "api_key": "sk-FAKE-TEST-0123456789", "save_anyway": "on"}
 
 
 def _save_credential_update():
@@ -238,7 +238,7 @@ def test_the_audit_row_never_holds_a_secret(client, boss):
         "api_key": "sk-new-ABCDEFGHIJ-9876", "save_anyway": "on", "reason": REASON})
     replaced = AuditEvent.objects.filter(action="ai.credential.update").order_by("pk").last()
 
-    for event, key, last4 in ((created, "sk-test-0123456789", "6789"), (replaced, "sk-new-ABCDEFGHIJ-9876", "9876")):
+    for event, key, last4 in ((created, "sk-FAKE-TEST-0123456789", "6789"), (replaced, "sk-new-ABCDEFGHIJ-9876", "9876")):
         text = f"{event.before} {event.after} {event.reason} {event.target}"
         assert key not in text and key[3:] not in text
         assert event.after["key_last4"] == last4 and event.after["key_replaced"] is True

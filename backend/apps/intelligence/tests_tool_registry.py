@@ -125,8 +125,8 @@ class TestCrossUserAuthorizationBoundaries(TestCase):
     as an argument alongside their own authenticated user_id."""
 
     def setUp(self):
-        self.user_a = User.objects.create_user(email="user-a@example.com", password="pw-strong-123")
-        self.user_b = User.objects.create_user(email="user-b@example.com", password="pw-strong-123")
+        self.user_a = User.objects.create_user(email="user-a@example.com", password="FAKE-TEST-pw-strong-123")
+        self.user_b = User.objects.create_user(email="user-b@example.com", password="FAKE-TEST-pw-strong-123")
         self.profile_a = CareerProfile.objects.create(user=self.user_a, current_role="Engineer A")
         self.profile_b = CareerProfile.objects.create(user=self.user_b, current_role="Engineer B")
 

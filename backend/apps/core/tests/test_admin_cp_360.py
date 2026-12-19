@@ -205,14 +205,14 @@ def test_note_password_reset_and_grants(boss, target):
 def test_entitlement_grant_with_expiry_and_revoke(boss, target):
     from apps.payments.models import Feature, Grant
 
-    Feature.objects.create(key="cv_tailor360", type="limit", period="month", label_en="CV tailor")
+    Feature.objects.create(key="cv_tailor_cp", type="limit", period="month", label_en="CV tailor")
     c = _client(boss)
     url = f"/admin/user-360/{target.pk}/"
-    c.post(url, {"action": "entitlement_grant", "kind": "extra_limit", "feature": "cv_tailor360", "amount": "5",
+    c.post(url, {"action": "entitlement_grant", "kind": "extra_limit", "feature": "cv_tailor_cp", "amount": "5",
                  "expires_at": "2099-01-01T10:00", "reason": "support gift"})
     g = Grant.objects.get(target_type="user", target_id=str(target.pk))
     assert g.payload_json == {"amount": 5} and g.expires_at is not None
-    assert "cv_tailor360" in c.get(url).content.decode()
+    assert "cv_tailor_cp" in c.get(url).content.decode()
     c.post(url, {"action": "entitlement_revoke", "grant_uuid": str(g.uuid), "reason": "mistake"})
     g.refresh_from_db()
     assert g.revoked_at is not None and _audit("pricing.grant.revoke").exists()

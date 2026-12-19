@@ -434,10 +434,12 @@ def _production_proxies(value):
     import subprocess
     import sys
 
+    from cryptography.fernet import Fernet
+
     env = {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings.production",
            "SECRET_KEY": "x-test-secret-key-for-import-only-1234567890", "DATABASE_URL": "sqlite:///tmp.db",
            "ALLOWED_HOSTS": "example.com",
-           "FIELD_ENCRYPTION_KEY": "8OL2hbq6XQb3Y5mK1bQe0tY2o9Jc7rZxVn4lQe3sT0w="}
+           "FIELD_ENCRYPTION_KEY": Fernet.generate_key().decode()}
     env.pop("NUM_PROXIES", None)
     if value is not None:
         env["NUM_PROXIES"] = value

@@ -26,7 +26,7 @@ def _fresh():
 
 def _setup(monkeypatch, body, **route_kw):
     cred = AIProviderCredential.objects.create(provider="openai_compat", label="o", base_url="https://llm.example.test/v1",
-                                               api_key="sk-x1234567890", key_last4="7890", is_active=True)
+                                               api_key="sk-FAKE-TEST-x1234567890", key_last4="7890", is_active=True)
     AIModelRoute.objects.create(task="chat", credential=cred, model_id="gpt-x", is_active=True, **route_kw)
     cfg = AIGatewayConfig.get()
     cfg.enabled = True

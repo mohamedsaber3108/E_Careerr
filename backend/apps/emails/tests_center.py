@@ -521,7 +521,7 @@ def test_pages_refuse_role_without_the_code(client, narrow):
 # ── 6. invitations ────────────────────────────────────────────────────────────────────────────────
 def _register(client, email, **extra):
     return client.post("/api/v1/auth/register/", {"email": email, "first_name": "Inv", "last_name": "Ited",
-                                                  "password": "Str0ng-pass-123", "password_confirm": "Str0ng-pass-123",
+                                                  "password": "FAKE-TEST-Str0ng-pass-123", "password_confirm": "FAKE-TEST-Str0ng-pass-123",
                                                   **extra}, content_type="application/json")
 
 

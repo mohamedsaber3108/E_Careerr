@@ -18,7 +18,7 @@ pytestmark = pytest.mark.django_db
 PROD = Path(settings.BASE_DIR) / "config" / "settings" / "production.py"
 RATES = {"anon": "30/minute", "user": "100/minute", "burst": "10/second", "auth": "10/minute",
          "admin_exports": "5/hour", "legal_public": "120/minute", "analytics_events": "60/minute"}
-LOGIN = {"email": "nobody@example.test", "password": "wrong-pass-123"}
+LOGIN = {"email": "nobody@example.test", "password": "FAKE-TEST-wrong-pass-123"}
 
 
 @pytest.fixture(autouse=True)

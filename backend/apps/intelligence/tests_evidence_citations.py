@@ -49,7 +49,7 @@ class FormatEvidenceTrailerTests(TestCase):
 class FormatCareerProfileTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
-            email="profile-user@example.com", password="pw-strong-123"
+            email="profile-user@example.com", password="FAKE-TEST-pw-strong-123"
         )
 
     def test_no_profile_returns_plain_message_without_trailer(self):
@@ -130,7 +130,7 @@ class FormatSalaryInsightsTests(TestCase):
 class FormatMatchScoreTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
-            email="match-user@example.com", password="pw-strong-123"
+            email="match-user@example.com", password="FAKE-TEST-pw-strong-123"
         )
         self.company = Company.objects.create(name="Acme", slug="acme-corp-match-test")
         self.source = Source.objects.create(

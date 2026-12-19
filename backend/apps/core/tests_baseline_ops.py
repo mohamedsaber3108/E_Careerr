@@ -265,8 +265,8 @@ def test_preflight_missing_exits_one(monkeypatch, capsys):
 
 
 def test_preflight_weak_secret_exits_zero_with_a_warning(monkeypatch, capsys):
-    code, out = _preflight(monkeypatch, dict(GOOD, SECRET_KEY="short-key-0123456789"), capsys)
-    assert code == 0 and "WEAK" in out and "warnings" in out and "short-key-0123456789" not in out
+    code, out = _preflight(monkeypatch, dict(GOOD, SECRET_KEY="FAKE-TEST-short-0123"), capsys)
+    assert code == 0 and "WEAK" in out and "warnings" in out and "FAKE-TEST-short-0123" not in out
 
 
 def test_preflight_refuses_a_mock_provider(monkeypatch, capsys):
@@ -309,10 +309,10 @@ def test_production_settings_refuse_a_mock_provider(var, value):
 
 
 def test_production_settings_still_load_with_a_short_secret_key():
-    r = _boot_production({"SECRET_KEY": "short-secret-key-1234"})
+    r = _boot_production({"SECRET_KEY": "FAKE-TEST-short-1234"})
     assert "LOADED" in r.stdout, r.stderr[-600:]
     assert "SECRET_KEY" in r.stderr and "shorter" in r.stderr  # the logged warning
-    assert "short-secret-key-1234" not in r.stderr
+    assert "FAKE-TEST-short-1234" not in r.stderr
 
 
 def test_production_settings_refuse_a_placeholder_secret_key():

@@ -16,7 +16,7 @@ class PlatformToolsEndpointTests(APITestCase):
         self.url = reverse("intelligence:platform-tools")
         self.user = User.objects.create_user(
             email="tools-user@example.com",
-            password="pw-strong-123",
+            password="FAKE-TEST-pw-strong-123",
         )
 
     def test_requires_authentication(self):

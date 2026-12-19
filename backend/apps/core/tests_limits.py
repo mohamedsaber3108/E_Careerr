@@ -41,7 +41,7 @@ def test_configured_rates_match_the_ones_these_tests_assume():
 
 def test_login_is_throttled_after_ten_attempts_a_minute():
     c = APIClient()
-    codes = [c.post("/api/v1/auth/login/", {"email": "nobody@example.test", "password": "wrong-pass-123"},
+    codes = [c.post("/api/v1/auth/login/", {"email": "nobody@example.test", "password": "FAKE-TEST-wrong-pass-123"},
                     format="json").status_code for _ in range(11)]
     assert 429 not in codes[:10]
     assert codes[10] == 429
@@ -56,9 +56,9 @@ def test_register_shares_the_auth_throttle():
 def test_login_throttle_is_per_client_address():
     c = APIClient()
     for _ in range(11):
-        c.post("/api/v1/auth/login/", {"email": "x@example.test", "password": "wrong-pass-123"}, format="json")
+        c.post("/api/v1/auth/login/", {"email": "x@example.test", "password": "FAKE-TEST-wrong-pass-123"}, format="json")
     other = APIClient(REMOTE_ADDR="10.9.8.7")
-    assert other.post("/api/v1/auth/login/", {"email": "x@example.test", "password": "wrong-pass-123"},
+    assert other.post("/api/v1/auth/login/", {"email": "x@example.test", "password": "FAKE-TEST-wrong-pass-123"},
                       format="json").status_code != 429
 
 

@@ -1,0 +1,25 @@
+# gitleaks config for E-Career (read by the "Credential leak scan" CI job and the local pre-push hook).
+#
+# Rule for fake secrets in tests: write them with the marker FAKE-TEST in the value
+# (for example "sk-FAKE-TEST-0123456789" or "FAKE-TEST-wrong-pass-123"), or build them at run time.
+# The allowlist below accepts the marker ONLY in test files and ONLY for the generic-api-key rule.
+# A real-looking key in any other file, or any other rule (AWS, private keys, tokens), still fails the scan.
+# Do not add SHA-pinned lines to .gitleaksignore any more; they break when a branch is rebased or squashed.
+title = "E-Career gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Fake secrets in tests carry the FAKE-TEST marker"
+condition = "AND"
+paths = [
+  '''(^|/)tests?(_[^/]*)?\.py$''',
+  '''(^|/)tests/''',
+  '''(^|/)__tests__/''',
+  '''\.(test|spec)\.(ts|tsx|js)$''',
+  '''^frontend/e2e/''',
+]
+regexes = ['''FAKE-TEST''']
