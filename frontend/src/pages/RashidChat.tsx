@@ -61,7 +61,10 @@ export default function RashidChat() {
   const [inputMessage, setInputMessage] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [showSidebar, setShowSidebar] = useState(true);
+  // Below lg the sidebar overlays the chat, so it starts closed there (a 256px column overflowed 375px screens).
+  const [showSidebar, setShowSidebar] = useState(
+    () => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches,
+  );
   const [showModeSelect, setShowModeSelect] = useState(false);
   const [selectedMode, setSelectedMode] = useState('general');
    const [showTools, setShowTools] = useState(false);
@@ -462,12 +465,14 @@ export default function RashidChat() {
 
   return (
     <Layout>
-      <div className="flex h-[calc(100vh-4rem)] bg-surface-2">
+      <div className="relative flex h-[calc(100vh-4rem)] bg-surface-2">
         {/* Sidebar */}
         <aside
           className={cn(
             'w-64 bg-card border-e flex flex-col transition-all duration-300',
-            showSidebar ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full absolute'
+            showSidebar
+              ? 'translate-x-0 absolute inset-y-0 start-0 z-30 shadow-lg lg:static lg:shadow-none'
+              : '-translate-x-full rtl:translate-x-full absolute'
           )}
           dir={dir}
         >
@@ -554,15 +559,17 @@ export default function RashidChat() {
         </aside>
 
         {/* Main Chat Area */}
-        <main className="flex-1 flex flex-col" dir={dir}>
+        <main className="flex-1 min-w-0 flex flex-col" dir={dir}>
           {/* Header */}
           <header className="bg-card border-b px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setShowSidebar(!showSidebar)}
                 className="p-2 hover:bg-surface-1 rounded-lg lg:hidden"
+                aria-label={isAr ? 'المحادثات' : 'Conversations'}
+                aria-expanded={showSidebar}
               >
-                <MessageSquare className="h-5 w-5" />
+                <MessageSquare className="h-5 w-5" aria-hidden="true" />
               </button>
               <div>
                 <h1 className="text-lg font-semibold flex items-center gap-2">
@@ -677,6 +684,7 @@ export default function RashidChat() {
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyPress={handleKeyPress}
                 placeholder={isAr ? 'اكتب رسالتك...' : 'Type your message...'}
+                aria-label={isAr ? 'رسالتك لرشيد' : 'Your message to Rashid'}
                 className="flex-1 px-4 py-3 bg-surface-1 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50"
                 disabled={!isConnected || isProcessing}
                 dir={dir}
@@ -686,8 +694,9 @@ export default function RashidChat() {
                 disabled={!isConnected || !inputMessage.trim() || isProcessing}
                 size="icon"
                 className="h-12 w-12 rounded-xl"
+                aria-label={isAr ? 'إرسال الرسالة' : 'Send message'}
               >
-                <Send className="h-5 w-5 rtl:-scale-x-100" />
+                <Send className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" />
               </Button>
             </div>
           </div>
