@@ -23,7 +23,8 @@ from apps.core import admin_urls
 from apps.payments import urls as payment_urls
 
 FAKE = {
-    "uuid": str(uuid.uuid4()),
+    # Fixed value: test ids must be identical on every pytest-xdist worker.
+    "uuid": "00000000-0000-4000-8000-000000000001",
     "int": "1",
     "str": "x",
     "slug": "x",
