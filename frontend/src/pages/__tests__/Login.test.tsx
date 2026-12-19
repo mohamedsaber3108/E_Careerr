@@ -74,7 +74,7 @@ describe("Login Page", () => {
   it("renders login form", () => {
     renderLogin();
     expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Sign in$/i })).toBeInTheDocument();
   });
 
@@ -87,7 +87,7 @@ describe("Login Page", () => {
 
   it("handles password input", () => {
     renderLogin();
-    const passwordInput = screen.getByLabelText(/Password/i);
+    const passwordInput = screen.getByLabelText(/^Password$/i);
     fireEvent.change(passwordInput, { target: { value: "password123" } });
     expect(passwordInput).toHaveValue("password123");
   });
@@ -97,7 +97,7 @@ describe("Login Page", () => {
     renderLogin();
 
     fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: "test@example.com" } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "password123" } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
     await waitFor(() => {
@@ -110,7 +110,7 @@ describe("Login Page", () => {
     renderLogin();
 
     fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: "wrong@example.com" } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "wrongpassword" } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "wrongpassword" } });
     fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
     await waitFor(() => {
@@ -259,7 +259,7 @@ describe("Login Page", () => {
       renderLogin();
 
       fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: "test@example.com" } });
-      fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "password123" } });
+      fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "password123" } });
       fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
       await waitFor(() => expect(hooks.signIn).toHaveBeenCalled());
@@ -315,7 +315,7 @@ describe("Login Page", () => {
       renderLogin("/login?next=%2Fapp%2Fjobs");
 
       fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: "test@example.com" } });
-      fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "password123" } });
+      fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "password123" } });
       fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
       await waitFor(() => {
@@ -333,7 +333,7 @@ describe("Login Page", () => {
       renderLogin("/login?next=https%3A%2F%2Fevil.example.com");
 
       fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: "test@example.com" } });
-      fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "password123" } });
+      fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "password123" } });
       fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
       await waitFor(() => {
