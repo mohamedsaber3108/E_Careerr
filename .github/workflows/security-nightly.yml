@@ -1,0 +1,164 @@
+# Security and quality scans, moved out of ci.yml so that a red CI run means a real failure.
+# These jobs finish green and write their finding counts to the job summary, with the full
+# reports as artifacts. A finding is triaged in the tracked issue, not by making the job red.
+# The blocking gates (tests, lint, leak scan) stay in ci.yml.
+name: Security nightly
+
+on:
+  schedule:
+    - cron: "0 0 * * *"   # 02:00 Cairo
+  pull_request:
+    branches: [main]      # once per release PR, before it reaches production
+  workflow_dispatch:
+
+concurrency:
+  group: security-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sast-bandit:
+    name: Bandit (report only)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+      - run: pip install bandit==1.9.4
+      - name: Run bandit on the backend
+        run: |
+          bandit -r backend/apps backend/config -x "*/tests/*,*/tests_*.py,*/migrations/*" -f json -o bandit.json || true
+          python3 -c "import json;r=json.load(open('bandit.json'))['results'];from collections import Counter;c=Counter(x['issue_severity'] for x in r);print('### Bandit findings\n\n| Severity | Count |\n|---|---|\n'+''.join(f'| {k} | {v} |\n' for k,v in sorted(c.items())) + f'\nTotal: {len(r)}')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: sec-bandit
+          path: bandit.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sast-semgrep:
+    name: Semgrep, local pinned ruleset (report only)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+      - run: pip install semgrep==1.188.0
+      - name: Run semgrep with the committed ruleset (.semgrep/ci-rules.yml)
+        # The ruleset is a file in this repo, so it changes only by review.
+        run: |
+          semgrep scan --config .semgrep/ci-rules.yml --metrics=off --disable-version-check --exclude tests --exclude "tests_*.py" --exclude migrations --json --output semgrep.json backend/apps backend/config || true
+          python3 -c "import json;r=json.load(open('semgrep.json')).get('results',[]);print(f'### Semgrep findings\n\nTotal: {len(r)}')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: sec-semgrep
+          path: semgrep.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  osv-scan:
+    name: OSV scanner on lockfiles (report only)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install osv-scanner 2.7.1 (sha256 checked)
+        run: |
+          curl -sSfL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+      - name: Scan the lockfiles
+        run: |
+          /tmp/osv-scanner scan source -L backend/requirements.txt -L backend/uv.lock -L frontend/package-lock.json --format json --output-file osv.json || true
+          python3 -c "import json;d=json.load(open('osv.json'));n=sum(len(p.get('vulnerabilities',[])) for r in d.get('results',[]) for p in r.get('packages',[]));print(f'### OSV findings\n\nKnown vulnerabilities in lockfiles: {n}')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: sec-osv
+          path: osv.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  trivy-fs:
+    name: Trivy filesystem scan (report only)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install trivy 0.77.0 (sha256 checked)
+        run: |
+          curl -sSfL -o /tmp/trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  /tmp/trivy.tgz" | sha256sum -c -
+          tar -xzf /tmp/trivy.tgz -C /tmp trivy
+      - name: Scan the repository (vulnerabilities, misconfig; secrets stay with gitleaks)
+        run: |
+          /tmp/trivy fs --scanners vuln,misconfig --format json --output trivy.json . || true
+          python3 -c "import json;d=json.load(open('trivy.json'));v=sum(len(r.get('Vulnerabilities') or []) for r in d.get('Results',[]));m=sum(len(r.get('Misconfigurations') or []) for r in d.get('Results',[]));print(f'### Trivy findings\n\nVulnerabilities: {v}  Misconfigurations: {m}')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: sec-trivy
+          path: trivy.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  lighthouse:
+    name: Lighthouse mobile scores (report only)
+    # Spec 06 task 7. Public pages only, so no backend is needed. /jobs and
+    # job detail are behind RequireAuth and redirect to /login without one.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Serve dist with vite preview
+        run: |
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null || (cat /tmp/preview.log; exit 1)
+      - name: Run Lighthouse 12.8.2 (mobile) on /, /pricing, /for-individuals
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          mkdir -p lh-out
+          for page in "home:/" "pricing:/pricing" "for-individuals:/for-individuals"; do
+            name="${page%%:*}"; path="${page#*:}"
+            npx --yes lighthouse@12.8.2 "http://127.0.0.1:4173${path}" \
+              --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
+              --output=json --output-path="lh-out/lh-${name}.json" \
+              --chrome-flags="--headless=new --no-sandbox" --quiet
+          done
+      - name: Print scores (under 85 is a warning, not a red run)
+        run: |
+          if ! node scripts/lighthouse-scores.mjs lh-out 85 | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::warning::A Lighthouse score is under 85. See the job summary."
+          fi
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        if: always()
+        with:
+          name: lighthouse-mobile
+          path: frontend/lh-out/
+          if-no-files-found: ignore
+          retention-days: 14

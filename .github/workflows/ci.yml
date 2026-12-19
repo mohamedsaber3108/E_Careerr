@@ -5,10 +5,19 @@ name: CI Pipeline
 # working branch "development".
 
 on:
+  # Feature branches get CI through their pull request only (no second run per push).
+  # Docs-only pushes are skipped; pull requests always run so required checks never hang.
   push:
-    branches: [main, develop, development, "ecareer/**"]
+    branches: [main, develop, development]
+    paths-ignore: ["**/*.md", "docs/**", "audit/**"]
   pull_request:
     branches: [main, develop, development]
+  workflow_dispatch:
+
+# A newer push or PR update cancels the older run of the same ref.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -164,147 +173,9 @@ jobs:
           node-version: "22"
       - run: npm audit --prefix frontend --omit=dev --audit-level=high || true
 
-  # Security chain (spec 09 task 4). All four jobs are report only
-  # (continue-on-error) until the findings baseline is triaged; results are
-  # uploaded as artifacts. Tools are version pinned; binaries are checked
-  # against a sha256 written here. leak-scan above stays the blocking gate.
-  sast-bandit:
-    name: Bandit (report only)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
-        with:
-          python-version: "3.11"
-      - run: pip install bandit==1.9.4
-      - name: Run bandit on the backend
-        run: bandit -r backend/apps backend/config -x "*/tests/*,*/tests_*.py,*/migrations/*" -f json -o bandit.json
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: sec-bandit
-          path: bandit.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-  sast-semgrep:
-    name: Semgrep, local pinned ruleset (report only)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
-        with:
-          python-version: "3.11"
-      - run: pip install semgrep==1.188.0
-      - name: Run semgrep with the committed ruleset (.semgrep/ci-rules.yml)
-        # The ruleset is a file in this repo, so it changes only by review.
-        run: semgrep scan --config .semgrep/ci-rules.yml --metrics=off --disable-version-check --exclude tests --exclude "tests_*.py" --exclude migrations --json --output semgrep.json backend/apps backend/config
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: sec-semgrep
-          path: semgrep.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-  osv-scan:
-    name: OSV scanner on lockfiles (report only)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Install osv-scanner 2.7.1 (sha256 checked)
-        run: |
-          curl -sSfL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
-          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/osv-scanner" | sha256sum -c -
-          chmod +x /tmp/osv-scanner
-      - name: Scan the lockfiles
-        run: /tmp/osv-scanner scan source -L backend/requirements.txt -L backend/uv.lock -L frontend/package-lock.json --format json --output-file osv.json
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: sec-osv
-          path: osv.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-  trivy-fs:
-    name: Trivy filesystem scan (report only)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Install trivy 0.77.0 (sha256 checked)
-        run: |
-          curl -sSfL -o /tmp/trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
-          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  /tmp/trivy.tgz" | sha256sum -c -
-          tar -xzf /tmp/trivy.tgz -C /tmp trivy
-      - name: Scan the repository (vulnerabilities, misconfig; secrets stay with gitleaks)
-        run: /tmp/trivy fs --scanners vuln,misconfig --format json --output trivy.json .
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: sec-trivy
-          path: trivy.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-  lighthouse:
-    name: Lighthouse mobile scores (report only)
-    # Spec 06 task 7. Public pages only, so no backend is needed. /jobs and
-    # job detail are behind RequireAuth and redirect to /login without one.
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - name: Serve dist with vite preview
-        run: |
-          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          curl -fsS http://127.0.0.1:4173/ >/dev/null || (cat /tmp/preview.log; exit 1)
-      - name: Run Lighthouse 12.8.2 (mobile) on /, /pricing, /for-individuals
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-        run: |
-          mkdir -p lh-out
-          for page in "home:/" "pricing:/pricing" "for-individuals:/for-individuals"; do
-            name="${page%%:*}"; path="${page#*:}"
-            npx --yes lighthouse@12.8.2 "http://127.0.0.1:4173${path}" \
-              --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
-              --output=json --output-path="lh-out/lh-${name}.json" \
-              --chrome-flags="--headless=new --no-sandbox" --quiet
-          done
-      - name: Print scores (fails under 85, still non-blocking)
-        run: node scripts/lighthouse-scores.mjs lh-out 85
-      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        if: always()
-        with:
-          name: lighthouse-mobile
-          path: frontend/lh-out/
-          if-no-files-found: ignore
-          retention-days: 14
+  # Bandit, Semgrep, OSV, Trivy and Lighthouse moved to security-nightly.yml
+  # (daily, on demand, and on pull requests to main). They report findings in
+  # the job summary and as artifacts, and no longer turn every push red.
 
   e2e:
     name: Browser e2e, Playwright (report only until stable)
@@ -369,12 +240,29 @@ jobs:
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 2; done
           curl -fsS http://127.0.0.1:5173/ >/dev/null || (tail -50 /tmp/vite.log; exit 1)
       - name: Run Playwright
+        id: playwright
+        # Report only until 5 green runs in a row; then remove continue-on-error.
+        continue-on-error: true
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:5173
         run: npx playwright test
+      - name: Playwright summary
+        if: always()
+        working-directory: frontend
+        env:
+          OUTCOME: ${{ steps.playwright.outcome }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            let stats = "no e2e-results.json";
+            try { const r = JSON.parse(fs.readFileSync("e2e-results.json", "utf8")).stats || {};
+                  stats = `expected ${r.expected ?? 0}, unexpected ${r.unexpected ?? 0}, flaky ${r.flaky ?? 0}, skipped ${r.skipped ?? 0}`; } catch (e) {}
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Playwright (report only)\nOutcome: ${process.env.OUTCOME}\n\n${stats}\n`);
+          '
+          if [ "$OUTCOME" != "success" ]; then echo "::warning title=Playwright (report only)::e2e failed; see the job summary and the e2e-results artifact"; fi
       - name: Logs on failure
-        if: failure()
+        if: steps.playwright.outcome == 'failure'
         run: |
           tail -80 /tmp/backend.log || true
           tail -40 /tmp/vite.log || true
