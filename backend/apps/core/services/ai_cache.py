@@ -79,17 +79,13 @@ class AICacheService:
         if cached:
             logger.info(
                 'Cache hit',
-                endpoint=endpoint,
-                user_id=user_id,
-                cache_key=cache_key,
+                extra={"endpoint": endpoint, "user_id": user_id, "cache_key": cache_key},
             )
             return cached
         
         logger.info(
             'Cache miss',
-            endpoint=endpoint,
-            user_id=user_id,
-            cache_key=cache_key,
+            extra={"endpoint": endpoint, "user_id": user_id, "cache_key": cache_key},
         )
         return None
     
@@ -131,10 +127,7 @@ class AICacheService:
         
         logger.info(
             'Cache set',
-            endpoint=endpoint,
-            user_id=user_id,
-            ttl=ttl,
-            cache_key=cache_key,
+            extra={"endpoint": endpoint, "user_id": user_id, "ttl": ttl, "cache_key": cache_key},
         )
         return True
     
