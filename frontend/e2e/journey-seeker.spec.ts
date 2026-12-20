@@ -98,7 +98,7 @@ test.describe("journey 1: seeker, English", () => {
     await seeCompleteness(page, "en");
     await applyThroughTheVerifiedLink(page, "en");
     await page.goto("/app/applications");
-    await expect(page.getByText("E2E Verified Link Job")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("E2E Verified Link Job").first()).toBeVisible({ timeout: 15_000 });
   });
 });
 
@@ -136,7 +136,7 @@ test.describe("journey 5: seeker, Arabic, 375px", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expectNoHorizontalScroll(page, "job page");
     await page.goto("/app/applications");
-    await expect(page.getByText("E2E Verified Link Job")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("E2E Verified Link Job").first()).toBeVisible({ timeout: 15_000 });
     await expectNoHorizontalScroll(page, "applications");
   });
 });
