@@ -47,7 +47,7 @@ async function registerThroughTheUi(page: Page, email: string, lang: "en" | "ar"
   await page.getByPlaceholder(/you@example\.com/i).fill(email);
   await page.getByLabel(/^password$|^كلمة المرور$/i).fill(PASSWORD);
   await page.getByRole("checkbox").first().check();
-  await page.getByRole("button", { name: /create account|إنشاء حساب/i }).click();
+  await page.getByRole("button", { name: /create account|إنشاء الحساب|إنشاء حساب/i }).click();
   await expect(page).not.toHaveURL(/\/login$/, { timeout: 15_000 });
 }
 

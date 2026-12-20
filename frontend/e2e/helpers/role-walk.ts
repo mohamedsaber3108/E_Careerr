@@ -40,7 +40,13 @@ export async function prepare(page: Page, locale: Locale) {
 
 export async function dismissCookieBanner(page: Page) {
   const acceptAll = page.getByRole("button", { name: /accept all|قبول الكل/i });
-  if (await acceptAll.isVisible().catch(() => false)) await acceptAll.click();
+  // The banner appears only after its consent API calls return, so wait briefly for it.
+  try {
+    await acceptAll.waitFor({ state: "visible", timeout: 5_000 });
+    await acceptAll.click();
+  } catch {
+    /* no banner on this page */
+  }
 }
 
 export async function signUp(page: Page, email: string, accountType: "individual" | "company") {

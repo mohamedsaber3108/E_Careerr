@@ -50,8 +50,14 @@ function unwrap<T>(body: unknown): T {
 }
 
 async function dismissCookieBanner(page: Page) {
-  const acceptAll = page.getByRole("button", { name: /accept all/i });
-  if (await acceptAll.isVisible().catch(() => false)) await acceptAll.click();
+  const acceptAll = page.getByRole("button", { name: /accept all|قبول الكل/i });
+  // The banner appears only after its consent API calls return, so wait briefly for it.
+  try {
+    await acceptAll.waitFor({ state: "visible", timeout: 5_000 });
+    await acceptAll.click();
+  } catch {
+    /* no banner on this page */
+  }
 }
 
 async function signUpIndividual(page: Page, email: string) {
@@ -152,7 +158,15 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
     await planCard.getByRole("link", { name: /choose this plan/i }).click();
     await expect(page).toHaveURL(/\/app\/billing/);
 
-    // 2. Checkout. The gateway page does not exist (".invalid"), so the browser is handed a stand-in page.
+    // 2. Checkout. Since the MPGS hosted checkout (Dec 8), Billing opens the bank's own script when the server says
+    // checkout is available. That path needs the real gateway, which the e2e server does not have, and it is covered
+    // by src/services/__tests__/hostedCheckout.test.ts. Here the browser is told "not available", so Billing uses the
+    // server-side checkout with the AlexBank test gateway: order, payment, VAT invoice and refund stay real.
+    await page.route("**/api/v1/payments/checkout/available/", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { available: false } }) }),
+    );
+    await page.reload();
+    // The gateway page does not exist (".invalid"), so the browser is handed a stand-in page.
     await page.route("https://sandbox.alexbank.invalid/**", (route) =>
       route.fulfill({ status: 200, contentType: "text/html", body: "<h1>Test gateway</h1>" }),
     );
@@ -168,9 +182,10 @@ test.describe("Payments on: price, checkout, VAT invoice, two-person refund", ()
 
     // 3. The fake gateway reports paid (its webhook; the test double needs no signature and exists only with DEBUG).
     const hook = await request.post(`${API}/payments/webhooks/alexbank_mock/`, {
-      data: { event_id: `evt-${orderRef}`, event_type: "payment.paid", provider_reference: providerRef, status: "paid" },
+      // Since Dec 7 a paid event must carry amount and currency, matching the payment (114.00 EGP = 11400 minor units).
+      data: { event_id: `evt-${orderRef}`, event_type: "payment.paid", provider_reference: providerRef, status: "paid", amount: 11400, currency: "EGP" },
     });
-    expect(hook.ok()).toBeTruthy();
+    expect(hook.ok(), `webhook ${hook.status()} ${await hook.text()}`).toBeTruthy();
 
     // 4. Billing shows the plan and the paid transaction.
     await page.goto("/app/billing?status=success");
