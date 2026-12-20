@@ -416,7 +416,9 @@ export const getApplications = async (filters?: {
   status?: string;
   job_id?: number;
 }): Promise<JobApplication[]> => {
-  return apiRequest<JobApplication[]>('/employer/applications/', { params: filters as any });
+  // The endpoint is paginated ({count, results}); unwrap it like getJobPostings, or the page shows no applicants.
+  const data = await apiRequest<any>('/employer/applications/', { params: filters as any });
+  return Array.isArray(data) ? data : data?.results ?? [];
 };
 
 export const getApplication = async (id: number): Promise<JobApplication> => {
