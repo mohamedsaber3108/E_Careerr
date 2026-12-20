@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 
 /**
@@ -16,14 +14,7 @@ function uniqueEmail(prefix: string) {
 
 // /app/jobs lists direct-apply jobs only (the verified-link moat), and the jobs from seed_jobs have no verified
 // employer link, so the list was empty when this spec ran before any other spec had seeded one.
-// seed_e2e (idempotent, DEBUG-only) adds a job with a verified link.
-test.beforeAll(() => {
-  execFileSync(process.env.E2E_PYTHON ?? "python", ["manage.py", "seed_e2e"], {
-    cwd: path.resolve(process.cwd(), "..", "backend"),
-    env: { ...process.env, DJANGO_SETTINGS_MODULE: "config.settings.e2e" },
-    stdio: "pipe",
-  });
-});
+// The CI e2e step runs manage.py seed_e2e before the server starts; it adds a job with a verified link.
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
