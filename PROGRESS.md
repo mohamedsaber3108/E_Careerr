@@ -8,8 +8,24 @@ Updated 2026-12-17 17:00 UTC. Written from live GitHub PRs, the owner requiremen
 - **In release 1218:** AI-11 name masking (#216), SEC-28 secondary arguments (#217), spend and margin alerts (#219), the owner cockpit (#220), audit coverage and `audit/PHASE_13_REPORT.md` (#221), and the Rashid reaction service, spec 11 task 4 (#222, switch OFF). Spec 13 is complete.
 - **In `development`, after 1218 (not in `main` yet):** reactions reach the browser by the event response and the open socket, spec 11 task 5 (#225); struggle detection, spec 11 task 6 (#227: a stuck step or a failed screen, rules inactive, switch OFF); two flaky tests steadied (#226). They go out with the next release.
 - **Open issues:** #187 and #188 are fixed (#217, #216) and are in `main`, but the agent's token cannot close issues: please close them by hand. #223 (two flaky tests) is fixed by #226 and can be closed too.
+- **In progress (batch1, PR pending):** Spec 14 B1-E4, Spec 11 S11-8, S11-13-17. 10 tasks, ETA 54h total.
+
+## Batch1 (PR pending)
+
+| ID | Task | ETA |
+|---|---|---|
+| S14-B1 | E1 visible trust + repost count | 2h |
+| S14-B2 | E2 daily plan | 3h |
+| S14-B3 | E3 outcome learning | 4h |
+| S14-B4 | E4 company insight card | 3h |
+| S11-8 | Rive renderer + renderer switch + asset validation + lazy load | 6h |
+| S11-13 | Write the 15 `docs/rashid/` documents | 8h |
+| S11-14 | Runtime decision record + adoption checklist | 4h |
+| S11-15 | Brand tokens replace teal | 4h |
+| S11-16 | Extend controller to 17 states | 8h |
+| S11-17 | pointAt/lookAt/present/highlight/guide with RTL | 6h |
 - **Blocked:** tasks that need you (accounts, money, legal, keys, design choices). See "Needs from me".
-- **Your first steps:** run `DEPLOY.md` (release 1218), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with spec 11 tasks 7 and 11, then specs 12 and 14 Part B and the unstarted rows.
+- **Your first steps:** run `DEPLOY.md` (release 1218), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with batch1 (Spec 14 B1-E4, Spec 11 S11-8, S11-13-17), then spec 11 tasks 7 and 11, then specs 12 and 14 Part B and the unstarted rows.
 - **Before you ever turn `rashid_reactions` ON:** two rules are inactive by default; turn on one rule at a time in the admin. Watch the log line `rashid_lock_failed`. The event routes need the analytics cookie choice, so a person with only the functional choice sees no reactions.
 
 ## Overall
@@ -18,7 +34,7 @@ Updated 2026-12-17 17:00 UTC. Written from live GitHub PRs, the owner requiremen
 
 | ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
 |---|---|---|---|---|
-| 109 | 1 | 66 | 36 | 20 |
+| 109 | 11 | 56 | 36 | 20 |
 
 ## Needs from me
 
