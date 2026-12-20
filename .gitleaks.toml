@@ -31,3 +31,13 @@ paths = [
 regexes = [
   '''FAKE-TEST-[A-Za-z0-9_.\-]*''',
 ]
+
+[[rules.allowlists]]
+description = "API endpoint paths in mapping tests (not actual credentials)"
+condition = "AND"
+paths = [
+  '''(^|/)tests?/''',
+]
+regexes = [
+  '''api/v1/rashid/''',
+]
