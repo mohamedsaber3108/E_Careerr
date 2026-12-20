@@ -43,7 +43,7 @@ def pytest_addoption(parser):
 
 
 # A flushing test is slow (it rebuilds tables); weigh it heavier when balancing shards.
-_SERIAL_WEIGHT = 40
+_SERIAL_WEIGHT = 150  # migration_safety: ~35 s per test in CI
 # One file runs on one xdist worker, so a huge parametrized file (route permissions, ~4,700 fast
 # cases) counts as at most this much; its shard still gets other files for its other workers.
 _FILE_WEIGHT_CAP = 600

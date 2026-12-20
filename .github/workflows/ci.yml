@@ -117,7 +117,7 @@ jobs:
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_array_of_jobpostings_all_extracted
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_microdata_jobposting_used_as_fallback_when_no_jsonld
             --deselect apps/scraper/extraction_runners/tests_scrapling_runner.py::test_jsonld_preferred_over_microdata_when_both_present"
-          pytest -q -n auto --dist loadfile --ds=config.settings.test -m "not serial_db" $SHARD \
+          pytest -q -n auto --dist loadfile --ds=config.settings.test -m "not serial_db" $SHARD --durations=10 \
             --cov=apps --cov-report= --cov-fail-under=0 $DESELECT
           # exit code 5 = no serial_db test in this shard, which is fine
           pytest -q --ds=config.settings.test -m serial_db $SHARD \
