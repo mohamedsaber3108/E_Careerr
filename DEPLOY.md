@@ -39,7 +39,7 @@ ssh ubuntu@jobs.usamif.com
 This changes nothing live. It prints the live commit, makes a Postgres dump (and reads it back), a code tarball, a media tarball and an nginx backup under `/var/backups/usam-YYYYMMDD-HHMM`, downloads the frontend build and checks its sha256. It refuses to continue if the release is not merged, disk or memory is low, an env name is missing, or a mock or payment switch is on.
 
 ```bash
-if git -C /var/www/usam fetch -q origin ecareer/release-1219 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1219.sh > /tmp/deploy-1219.sh && echo "cb871389a8a5f98868572c9aa241a38a81390eae818cfec72a242b02455b5cec  /tmp/deploy-1219.sh" | sha256sum -c -; then
+if git -C /var/www/usam fetch -q origin ecareer/release-1219 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1219.sh > /tmp/deploy-1219.sh && echo "5202edad24f196149fe633dbfcbc5d5f8fbd0d889df9a22d486f6cd7867b84db  /tmp/deploy-1219.sh" | sha256sum -c -; then
   bash /tmp/deploy-1219.sh part1
 else
   echo "STOP: the deploy file did not download or its sha256 does not match."

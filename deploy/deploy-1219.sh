@@ -67,7 +67,10 @@ part1(){
   URL=https://github.com/$REPO/releases/download/frontend-dist-${SHA:0:12}
   if curl -fsSL --max-time 300 -o "$BK/frontend-dist-$SHA.tar.gz" "$URL/frontend-dist-$SHA.tar.gz" \
      && curl -fsSL --max-time 60 -o "$BK/frontend-dist-$SHA.tar.gz.sha256" "$URL/frontend-dist-$SHA.tar.gz.sha256"; then
-    if (cd "$BK" && sha256sum -c "frontend-dist-$SHA.tar.gz.sha256") && tar -tzf "$BK/frontend-dist-$SHA.tar.gz" | grep -q '^\./index.html$'; then
+    # No pipe into grep -q here: with pipefail, grep quits at the first match, tar gets SIGPIPE (exit 141) and the
+    # good build was refused on the first live run. List to a file, then search the file.
+    if (cd "$BK" && sha256sum -c "frontend-dist-$SHA.tar.gz.sha256") \
+       && tar -tzf "$BK/frontend-dist-$SHA.tar.gz" > "$BK/dist-files.txt" && grep -qx './index.html' "$BK/dist-files.txt"; then
       DIST_MODE=asset; note "frontend: GitHub build downloaded, sha256 ok"
     else
       note "WARN frontend: downloaded build failed the sha256 or content check; it will not be used"
