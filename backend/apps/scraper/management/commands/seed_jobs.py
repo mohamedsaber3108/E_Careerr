@@ -83,7 +83,7 @@ class Command(BaseCommand):
         # Create or get seed source
         source, _ = Source.objects.get_or_create(
             name='seed_data',
-            defaults={'url': 'https://jobs.usamif.com', 'type': 'manual', 'is_active': True}
+            defaults={'slug': 'seed-data', 'url': 'https://jobs.usamif.com', 'type': 'manual', 'is_active': True}
         )
         
         # Create companies

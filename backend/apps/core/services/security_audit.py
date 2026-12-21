@@ -88,8 +88,7 @@ class SecurityAuditService:
             if re.search(pattern, input_string, re.IGNORECASE):
                 logger.warning(
                     'SQL injection attempt detected',
-                    pattern=pattern,
-                    input=input_string[:100],
+                    extra={"pattern": pattern, "input": input_string[:100]},
                 )
                 return True
         return False
@@ -108,8 +107,7 @@ class SecurityAuditService:
             if re.search(pattern, input_string, re.IGNORECASE):
                 logger.warning(
                     'XSS attempt detected',
-                    pattern=pattern,
-                    input=input_string[:100],
+                    extra={"pattern": pattern, "input": input_string[:100]},
                 )
                 return True
         return False
@@ -128,7 +126,7 @@ class SecurityAuditService:
             if re.search(pattern, user_agent, re.IGNORECASE):
                 logger.warning(
                     'Suspicious user agent detected',
-                    user_agent=user_agent[:100],
+                    extra={"user_agent": user_agent[:100]},
                 )
                 return True
         return False

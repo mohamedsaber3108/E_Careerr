@@ -41,13 +41,13 @@ async function registerThroughTheUi(page: Page, email: string, lang: "en" | "ar"
   }, lang);
   await page.goto("/login");
   await dismissCookieBanner(page);
-  await page.getByRole("button", { name: /sign up|إنشاء حساب|التسجيل/i }).click();
+  await page.getByRole("button", { name: /sign up|سجّل الآن|إنشاء حساب|التسجيل/i }).click();
   await page.getByLabel(/first name|الاسم الأول/i).fill("E2E");
   await page.getByLabel(/last name|اسم العائلة/i).fill("Seeker");
   await page.getByPlaceholder(/you@example\.com/i).fill(email);
   await page.getByLabel(/^password$|^كلمة المرور$/i).fill(PASSWORD);
   await page.getByRole("checkbox").first().check();
-  await page.getByRole("button", { name: /create account|إنشاء حساب/i }).click();
+  await page.getByRole("button", { name: /create account|إنشاء الحساب|إنشاء حساب/i }).click();
   await expect(page).not.toHaveURL(/\/login$/, { timeout: 15_000 });
 }
 
@@ -98,7 +98,7 @@ test.describe("journey 1: seeker, English", () => {
     await seeCompleteness(page, "en");
     await applyThroughTheVerifiedLink(page, "en");
     await page.goto("/app/applications");
-    await expect(page.getByText("E2E Verified Link Job")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("E2E Verified Link Job").first()).toBeVisible({ timeout: 15_000 });
   });
 });
 
@@ -136,7 +136,7 @@ test.describe("journey 5: seeker, Arabic, 375px", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expectNoHorizontalScroll(page, "job page");
     await page.goto("/app/applications");
-    await expect(page.getByText("E2E Verified Link Job")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("E2E Verified Link Job").first()).toBeVisible({ timeout: 15_000 });
     await expectNoHorizontalScroll(page, "applications");
   });
 });

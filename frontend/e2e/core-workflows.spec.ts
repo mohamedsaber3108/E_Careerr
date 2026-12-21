@@ -12,6 +12,10 @@ function uniqueEmail(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`;
 }
 
+// /app/jobs lists direct-apply jobs only (the verified-link moat), and the jobs from seed_jobs have no verified
+// employer link, so the list was empty when this spec ran before any other spec had seeded one.
+// The CI e2e step runs manage.py seed_e2e before the server starts; it adds a job with a verified link.
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("usam_onboarding_complete", "true");
@@ -19,8 +23,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function dismissCookieBanner(page: Page) {
+  // The banner appears after its API calls return; wait for it briefly instead of checking once.
   const acceptAll = page.getByRole("button", { name: /accept all/i });
-  if (await acceptAll.isVisible().catch(() => false)) await acceptAll.click();
+  try {
+    await acceptAll.waitFor({ state: "visible", timeout: 5_000 });
+    await acceptAll.click();
+  } catch {
+    // no banner
+  }
 }
 
 async function signUpIndividual(page: Page, email: string) {

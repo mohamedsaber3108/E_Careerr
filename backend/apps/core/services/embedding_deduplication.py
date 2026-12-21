@@ -92,9 +92,7 @@ class EmbeddingDeduplicator:
         if existing_id:
             logger.info(
                 'Exact duplicate found',
-                collection=collection,
-                embedding_hash=embedding_hash,
-                existing_id=existing_id,
+                extra={"collection": collection, "embedding_hash": embedding_hash, "existing_id": existing_id},
             )
             return True, existing_id
         
@@ -106,9 +104,7 @@ class EmbeddingDeduplicator:
             if existing_content_id:
                 logger.info(
                     'Content duplicate found',
-                    collection=collection,
-                    content_hash=content_hash,
-                    existing_id=existing_content_id,
+                    extra={"collection": collection, "content_hash": content_hash, "existing_id": existing_content_id},
                 )
                 return True, existing_content_id
         
@@ -117,8 +113,7 @@ class EmbeddingDeduplicator:
         if ann_match:
             logger.info(
                 'Approximate duplicate found',
-                collection=collection,
-                ann_match=ann_match,
+                extra={"collection": collection, "ann_match": ann_match},
             )
             return True, ann_match
         
@@ -175,9 +170,7 @@ class EmbeddingDeduplicator:
         
         logger.info(
             'Embedding stored',
-            collection=collection,
-            item_id=item_id,
-            embedding_hash=embedding_hash,
+            extra={"collection": collection, "item_id": item_id, "embedding_hash": embedding_hash},
         )
         return True
     
@@ -200,8 +193,7 @@ class EmbeddingDeduplicator:
         # In production, you might want to track all hashes for an item
         logger.info(
             'Embedding removed',
-            collection=collection,
-            item_id=item_id,
+            extra={"collection": collection, "item_id": item_id},
         )
         return True
     

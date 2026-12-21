@@ -215,8 +215,15 @@ const P07_AUTH_PAGES = [
 type P07Page = import("@playwright/test").Page;
 
 async function p07Dismiss(page: P07Page) {
+  // The banner appears only after its API calls return, so a one-off isVisible() check raced it and the banner
+  // later covered the sign-up button. Wait for it briefly; if it never shows, carry on.
   const acceptAll = page.getByRole("button", { name: /accept all|قبول الكل/i });
-  if (await acceptAll.isVisible().catch(() => false)) await acceptAll.click();
+  try {
+    await acceptAll.waitFor({ state: "visible", timeout: 5_000 });
+    await acceptAll.click();
+  } catch {
+    // no banner (consent already stored)
+  }
 }
 
 async function p07NoHorizontalScroll(page: P07Page) {
@@ -231,13 +238,14 @@ async function p07SignUp(page: P07Page) {
   const email = `e2e-p07-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`;
   await page.goto("/login");
   await p07Dismiss(page);
-  await page.getByRole("button", { name: /sign up/i }).click();
-  await page.getByLabel(/first name/i).fill("E2E");
-  await page.getByLabel(/last name/i).fill("Candidate");
+  // The P07 tests run in Arabic, so every label matches both languages (as in journey-seeker.spec.ts).
+  await page.getByRole("button", { name: /sign up|سجّل الآن|إنشاء حساب|التسجيل/i }).click();
+  await page.getByLabel(/first name|الاسم الأول/i).fill("E2E");
+  await page.getByLabel(/last name|اسم العائلة/i).fill("Candidate");
   await page.getByPlaceholder(/you@example\.com/i).fill(email);
-  await page.getByLabel(/^password$/i).fill("E2ETestPass!2345");
+  await page.getByLabel(/^password$|^كلمة المرور$/i).fill("E2ETestPass!2345");
   await page.getByRole("checkbox").first().check();
-  await page.getByRole("button", { name: /create account/i }).click();
+  await page.getByRole("button", { name: /create account|إنشاء الحساب|إنشاء حساب/i }).click();
   await expect(page).not.toHaveURL(/\/login$/, { timeout: 10_000 });
 }
 

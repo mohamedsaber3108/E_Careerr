@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.career.models import CareerProfile
 from apps.users.models import JobMatchScore
-from .cv_parser import CVParser
+from .cv_parser import cv_parser  # module-level instance; extract_text is an instance method
 from apps.events.emitter import emit
 from apps.events.types import CV_UPLOADED, CV_PARSED
 
@@ -145,7 +145,7 @@ class CVUploadSerializer(serializers.Serializer):
             raise serializers.ValidationError(f"File rejected by malware scanner: {detail}")
 
         try:
-            CVParser.extract_text(value)
+            cv_parser.extract_text(value)
             value.seek(0)
             return value
         except ValueError as e:
@@ -172,7 +172,7 @@ class CVUploadSerializer(serializers.Serializer):
             logger.warning("serializers.save: suppressed error", exc_info=True)
 
         try:
-            cv_text = CVParser.extract_text(cv_file)
+            cv_text = cv_parser.extract_text(cv_file)
             cv_file.seek(0)
         except Exception as e:
             raise serializers.ValidationError(f"Failed to extract text from CV: {str(e)}")

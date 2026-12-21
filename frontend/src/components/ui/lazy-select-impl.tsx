@@ -12,7 +12,9 @@ export default function LazySelectImpl({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {options.map((o) => (
+        {/* radix throws on an empty value and the whole page falls into the error screen,
+            so an option without a value (e.g. a job source saved without a slug) is left out */}
+        {options.filter((o) => o.value !== "").map((o) => (
           <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
         ))}
       </SelectContent>

@@ -145,10 +145,7 @@ class ABTestingService:
         
         logger.info(
             'Conversion tracked',
-            experiment=experiment_name,
-            variation=variation,
-            conversion_type=conversion_type,
-            user_id=user_id,
+            extra={"experiment": experiment_name, "variation": variation, "conversion_type": conversion_type, "user_id": user_id},
         )
         
         return True
