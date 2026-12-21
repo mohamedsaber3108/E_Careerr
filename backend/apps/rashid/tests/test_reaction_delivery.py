@@ -119,8 +119,30 @@ def test_deliver_is_best_effort():
         assert reactions.deliver(u, {"id": 1}) is False
 
 
+WAIT = 15  # seconds
+
+
+class _Comm(WebsocketCommunicator):
+    """The stock communicator waits 1 second for a connect or a message. A busy CI worker (four test processes)
+    needs more than that for the first connect, which failed test_a_closed_socket_leaves_its_group with a
+    TimeoutError on the release PR. The assertions are unchanged; a socket that never answers still fails, after
+    WAIT seconds. receive_nothing keeps its own short wait: it asserts that nothing arrives."""
+
+    async def connect(self, timeout=WAIT):
+        return await super().connect(timeout)
+
+    async def receive_output(self, timeout=WAIT):
+        return await super().receive_output(timeout)
+
+    async def receive_from(self, timeout=WAIT):
+        return await super().receive_from(timeout)
+
+    async def receive_json_from(self, timeout=WAIT):
+        return await super().receive_json_from(timeout)
+
+
 def _comm(user):
-    comm = WebsocketCommunicator(RashidConsumer.as_asgi(), "/ws/rashid/")
+    comm = _Comm(RashidConsumer.as_asgi(), "/ws/rashid/")
     comm.scope["user"] = user
     comm.scope["url_route"] = {"kwargs": {}}
     return comm
