@@ -209,7 +209,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Matrix | FT-22 | Scrapling adaptive extraction, ATS connectors (Breezy, Personio, Recruitee, Bamb | ✅ | merged: base `5d96856`, `02c6172`, `58a496d`, `c64e5fb`, `714e219`, `3964123`, `d1f7fd7`.  |
 | Matrix | FT-23 | Company claim workflow, discovery engine, business contacts, DRY_RUN outreach sc | ✅ | merged: base `002cc6d`, `26ed4c5`, `eb6b77f`, `e66fbb5` (code: `jobs/company_claim.py`, `c |
 | Matrix | FT-24 | Organisation layer, team management, employer billing and seats, hiring analytic | ✅ | merged: base `08af965`, `b8bf31a`, `60cedb0`, `9b793da`, `eef04d1` |
-| Matrix | FT-25 | Move practice and learning features from Career to Education; remove the Career  | ⛔ | owner decision (approve removal) |
+| Matrix | FT-25 | Move practice and learning features from Career to Education; remove the Career  | 🟡 | owner approved removal (2026-12-21). Step 1 DONE in this branch: self-contained package `docs/exports/education-practice-hub/` (49 files, README, MANIFEST). Step 2 next: hide the three pages behind a switch, default OFF. Step 3 waits: no push to another repo and no deletion from Career until the owner names the destination repo |
 | Matrix | FT-26 | Search filters: country and city, MENA-eligible remote, mode, type, level, salar | ✅ | DONE (dev 2f0ec75, PR #184; live 0336805) |
 | Matrix | FT-27 | The task the visitor chose (search, CV, interview, alerts) survives login and si | ❌ | not started (`Login.tsx` and `RequireAuth.tsx` carry a `from` route only; intents not chec |
 | Matrix | FT-28 | Market simulation (MiroFish AGPL), sales tools (Harvey/sellbird AGPL), video too | 🚫 | rejected: AGPL or off-scope, no Career requirement |
