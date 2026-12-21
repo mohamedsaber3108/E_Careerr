@@ -15,7 +15,7 @@ PRs #236, #237 and #238 (Dec 20) only added these plans to this file; they conta
 
 ## Morning summary
 
-- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1218 is merged ([PR #224](https://github.com/mohamedsaber3108/E_Careerr/pull/224), merge `16dcc7f8`) and NOT deployed. It replaces the 1216 and 1217 scripts: deploy 1218 only.
+- **Live now (2026-12-21 13:27 UTC):** `9577e742` = release 1219 = main, deployed by the owner (part 3: 18 checks PASS, flags OFF). It contains everything of 1218. The older text below about 1218 is history. **Main:** release 1218 is merged ([PR #224](https://github.com/mohamedsaber3108/E_Careerr/pull/224), merge `16dcc7f8`) and was NOT deployed on its own. It replaces the 1216 and 1217 scripts: deploy 1218 only.
 - **In release 1218:** AI-11 name masking (#216), SEC-28 secondary arguments (#217), spend and margin alerts (#219), the owner cockpit (#220), audit coverage and `audit/PHASE_13_REPORT.md` (#221), and the Rashid reaction service, spec 11 task 4 (#222, switch OFF). Spec 13 is complete.
 - **In `development`, after 1218 (not in `main` yet):** reactions reach the browser by the event response and the open socket, spec 11 task 5 (#225); struggle detection, spec 11 task 6 (#227: a stuck step or a failed screen, rules inactive, switch OFF); two flaky tests steadied (#226). They go out with the next release.
 - **Open issues:** #187 and #188 are fixed (#217, #216) and are in `main`, but the agent's token cannot close issues: please close them by hand. #223 (two flaky tests) is fixed by #226 and can be closed too.
