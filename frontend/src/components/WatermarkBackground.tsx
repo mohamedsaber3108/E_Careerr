@@ -73,7 +73,7 @@ export function WatermarkBackground({
   const shimmerPeak = SHIMMER_PEAK[theme];
 
   // Color: use a neutral that works as SVG fill
-  const tileUrl = createWatermarkTile(inheritColor ? "currentColor" : (theme === "light" ? "%230A3836" : "%23BECFCF"));
+  const tileUrl = createWatermarkTile(inheritColor ? "currentColor" : (theme === "light" ? "%23092522" : "%23BECFCF"));
 
   /* ── Tilt: cursor tracking via rAF ── */
   const handleMouseMove = useCallback((e: MouseEvent) => {

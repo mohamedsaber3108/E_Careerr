@@ -30,7 +30,7 @@ All colors are HSL CSS variables with three themes (`:root` light, `.dark`,
 
 | Role | Token / Tailwind class | Meaning |
 |---|---|---|
-| Brand | `primary`, `primary-hover`, `primary-muted`, `primary-deep` | Brand teal `#0A3836`. Primary actions, active states, "chamber" sections. |
+| Brand | `primary`, `primary-hover`, `primary-muted`, `primary-deep` | Brand ink `#092522` (was teal `#0A3836`, decision 0014). Primary actions, active states, "chamber" sections. |
 | Signal | `signal`, `signal-foreground` | Single warm amber accent. "Pay attention here" — live dots, key highlights, verification. Used sparingly, never decoration. |
 | Canvas | `background`, `foreground` | Warm paper `#F8F6F1` + warm near-black ink. |
 | Surfaces | `card`, `surface-1/2/3`, `surface-elevated`, `popover` | Layered surfaces. `surface-2` = card wash, `surface-3` = teal-tinted. |
