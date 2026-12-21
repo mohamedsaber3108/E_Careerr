@@ -1,101 +1,114 @@
-# E-Career deploy: release 1218
+# E-Career deploy: release 1220
 
-Use this file and `deploy/deploy-1218.sh` only. Releases 1216 and 1217 were never deployed; 1218 contains all of them. Do not run the 1216 or 1217 scripts.
+Use this file and `deploy/deploy-1220.sh` only. Live today is release 1219 (`9577e742`).
 
 ## What this release contains
 
-Verified, merged into `development`, with green required CI and the review judges' accept:
+Everything below is merged into `development` first and reaches `main` when the 1220 release PR is merged. Nothing
+except the colours changes what a visitor sees: every new feature starts OFF.
 
-- Spec 11 tasks 1-4: Rashid baseline, emotion vocabulary, reaction tables and admin, and the reaction service (consent, user choices, caps, cooldowns, seasons, A/B). The switch `rashid_reactions` has no row yet and is OFF; all seeded rules are inactive. Nothing reacts until task 5 (delivery) and an admin turn it on.
-- Spec 13 tasks 1-9: model price list, prompt-cache accounting, AI cost centre and margin per plan, plan and user-daily budgets, batch AI (`ai_batch_jobs` OFF), cost levers (`ai_semantic_cache`, `ai_auto_route` OFF), spend anomaly and plan-margin alerts with admin thresholds, the owner cockpit on the admin home (today and 30-day tiles and a live "Waiting for you" list), audit tests for every write on the AI page, and `audit/PHASE_13_REPORT.md`.
-- Spec 14 Part A: dedup fix, watch-only plan limits, archived root docs, frontend smoke tests, one matching interface.
-- Issue 188: AI-11 name masking recall (a fourth token after "بنت", English honorifics).
-- Issue 187: SEC-28 secondary tool arguments must be stated by the user after a tainted read.
-- Research docs and the Rasheed reference/add-on.
+- Brand colours (FE-05, PR 242): the ink anchor `#092522` and a calm gold replace the old teal and amber. Decision
+  record `docs/decisions/0014-brand-colours.md`. This is the only visible change.
+- Job trust signals (S14-B1), switch `job_trust_signals`, OFF: "still open, checked N hours ago", repost count, a soft
+  warning.
+- Daily plan (S14-B2), switch `daily_plan`, OFF: up to 3 jobs a day with reasons and the CV to send.
+- Weekly career digest fix: it could never send before (no template row). The row exists now, Arabic and English.
+  The switch `weekly_career_digest` stays OFF. New test command `send_test_career_digest` (below).
+- Decision 0013 (matching engine stays), the triage of the owner-blocked rows, trackers.
+- A fix for a flaky websocket test timeout (tests only).
 
-Not built yet: spec 11 tasks 5-21, spec 12, spec 14 Part B, 27 matrix rows. See `PROGRESS.md`.
-
-New database objects (additive): AI batch jobs, semantic cache entries and hits, three alert-threshold columns on the AI gateway config. `intelligence` 0014 changes the cache `embedding` column from JSON to encrypted text; 0013 and 0014 ship together here, so no deployed database has cache rows. No table is removed or renamed. The deploy script stops if the migration plan contains a delete or rename.
-
-New scheduled jobs (Celery beat): `check-ai-cost-alerts` (hourly), `check-ai-margin-alerts` (daily 03:50 UTC), `purge-ai-semantic-cache` (daily 03:10), `poll-ai-batches` (every 10 min, a no-op while batch AI is OFF), `purge-rashid-reaction-log` (daily 03:25).
-
-Live today: `0336805` (from the owner handover; the agent does not contact the server). After this release the live commit is the merge commit of the 1218 release PR.
+New database objects (all additive): `jobs` 0026 (a number column on jobs, default 0), `analytics` 0007 (a new table
+for plan lines), `payments` 0019 and 0020 (catalogue rows and OFF switches), `emails` 0007 (the digest template row).
+The deploy script stops if the migration plan contains a delete or rename. No package, nginx, port, DNS or
+security-group change. No new environment variable.
 
 ## Before you run anything
 
-1. Check that the 1218 release PR is merged into `main` (the agent tells you the PR number and the full commit). Do not deploy from a branch that has not passed CI.
-2. You need your normal SSH access to `usam-backend` as `ubuntu`.
-3. No new ports, DNS records, security-group rules, nginx changes or package changes are needed.
-4. Existing required env names in `/var/www/usam/backend/.env`: `SECRET_KEY`, `ALLOWED_HOSTS`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEY`. The semantic cache encrypts with `FIELD_ENCRYPTION_KEY`; never change that key.
-5. The script adds these defaults only if they are missing:
-   - `AI_DEGRADE_MAX_TOKENS=256`
-   - `AI_COST_EGP_PER_USD=0` (0 means the margin shows "Unknown" for EGP plans; set the real rate when you know it)
-6. Optional: `SES_SNS_TOPIC_ARN` before any SES email campaign. Voice stays OFF. Payments stay OFF. Plan limits stay OFF. Prompt caching, batch AI, the semantic cache, auto route, Rashid reactions and the weekly digest stay OFF.
-7. Add your e-mail to the on-call contacts in the admin (Monitoring, on-call contacts). The new spend and margin alerts are e-mailed only to people on that list.
+1. The 1220 release PR is merged into `main` with a MERGE COMMIT (not squash), and the workflow "Frontend dist" is
+   green on that `main` commit.
+2. You are logged in on the server as `ubuntu`. No `ssh` is needed if the prompt already shows the server.
+3. The server has 1.9 GB of memory. Stop the background workers first, so there is room. The deploy starts them
+   again by itself:
+
+```bash
+sudo systemctl stop celery-usam celery-beat-usam
+```
+
+Then check that the available memory is above 500 MB (the script refuses below that):
+
+```bash
+free -m
+```
 
 ## Commands
 
-### 1. SSH to the server
+### 1. Download the checked script, then back up and check
+
+This changes nothing live. It prints the live commit, makes a Postgres dump (and reads it back), a code tarball, a
+media tarball and an nginx backup under `/var/backups/usam-YYYYMMDD-HHMM`, downloads the frontend build and checks
+its sha256. It refuses to continue if the release is not merged, disk or memory is low, an env name is missing, or a
+mock or payment switch is on.
 
 ```bash
-ssh ubuntu@jobs.usamif.com
-```
-
-### 2. Download the checked script, then back up and check
-
-This changes nothing live. It makes a Postgres dump, a code tarball, a media tarball and an nginx backup under `/var/backups/usam-YYYYMMDD-HHMM`, and refuses to continue if the release is not merged, the disk is low, an env name is missing, or a mock/payment switch is on.
-
-```bash
-if git -C /var/www/usam fetch -q origin ecareer/release-1218 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1218.sh > /tmp/deploy-1218.sh && echo "3c7248cc5bcf7665a54d0ddfde55de7123d0f2ff4d8a70f3b220d4ae22937fc8  /tmp/deploy-1218.sh" | sha256sum -c -; then
-  bash /tmp/deploy-1218.sh part1
+if git -C /var/www/usam fetch -q origin ecareer/release-1220 && git -C /var/www/usam show FETCH_HEAD:deploy/deploy-1220.sh > /tmp/deploy-1220.sh && echo "ceae453369441ceaf7981089f0f2b1d7e4c1bfed76ae204173b6c1639ad6049f  /tmp/deploy-1220.sh" | sha256sum -c -; then
+  bash /tmp/deploy-1220.sh part1
 else
   echo "STOP: the deploy file did not download or its sha256 does not match."
 fi
 ```
 
-### 3. Deploy
+Expect: `new commit (main): ...`, `release branch tip ... is in main`, `frontend: GitHub build downloaded, sha256 ok` (no
+`WARN` line), `PART 1 OK`.
 
-This checks out the merged `main` commit, installs Python packages, checks the migration plan, runs migrations, builds the frontend, runs `collectstatic` and `check --deploy`, reloads nginx and restarts `usam`, `daphne-usam`, `celery-usam` and `celery-beat-usam`. If a step fails, it undoes itself.
+### 2. Deploy
+
+Checks out the merged `main` commit, installs Python packages, checks the migration plan, runs migrations, unpacks the
+verified frontend build, runs `collectstatic` and `check --deploy`, reloads nginx, restarts the four services, and
+waits until `/health/` shows the new commit. If any step fails, it undoes itself.
 
 ```bash
-if [ -f /var/backups/usam-deploy-1218.state ]; then
-  bash /tmp/deploy-1218.sh part2
+if [ -f /var/backups/usam-deploy-1220.state ]; then
+  bash /tmp/deploy-1220.sh part2
 else
   echo "STOP: run part 1 first."
 fi
 ```
 
-### 4. Live checks
+Expect: `migrate plan: ... none destructive`, `frontend: unpacked the GitHub build (sha256 checked)`,
+`services active: ...`, `health git_sha is now ...`, `PART 2 OK`.
 
-This runs the HTTP checks, confirms `/health/` reports the deployed commit, prints the feature-flag states, and fails if any of the three cost levers or the Rashid reactions switch is ON.
+### 3. Live checks
 
 ```bash
-if [ -f /var/backups/usam-deploy-1218.state ]; then
-  bash /tmp/deploy-1218.sh part3
+if [ -f /var/backups/usam-deploy-1220.state ]; then
+  bash /tmp/deploy-1220.sh part3
 else
   echo "STOP: run part 1 first."
 fi
 ```
 
-### 5. Quick check from anywhere
+Expect many `PASS` lines, the live commit before (`9577e7420e65`) and after, and `PART 3 OK. Deploy is done.`
+
+### 4. Quick check from anywhere
 
 ```bash
 curl -s https://jobs.usamif.com/health/
 ```
 
-`git_sha` must be the merge commit of the 1218 release PR.
+`git_sha` must be the first 12 characters of the merge commit of the 1220 release PR on `main`.
 
 ## Rollback
 
 ```bash
-if [ -f /var/backups/usam-deploy-1218.state ]; then
-  bash /tmp/deploy-1218.sh undo
+if [ -f /var/backups/usam-deploy-1220.state ]; then
+  bash /tmp/deploy-1220.sh undo
 else
   echo "STOP: no deploy state found; nothing to undo."
 fi
 ```
 
-This restores the previous code, Python packages, frontend build, nginx file and services. The new database tables and columns stay because the release is additive and the old code ignores them. The backup directory and the database dump path are printed at the end of part 1 and stored in `/var/backups/usam-deploy-1218.state`.
+This restores the previous code, Python packages, frontend build, nginx file and services. The new tables, columns and
+rows stay because the release is additive and the old code ignores them.
 
 Restore the database only if data is damaged. It overwrites everything written since the backup:
 
@@ -103,23 +116,31 @@ Restore the database only if data is damaged. It overwrites everything written s
 pg_restore --clean --if-exists -d <database> /var/backups/usam-YYYYMMDD-HHMM/db.dump
 ```
 
-Replace `<database>` with the database name from the Django settings. The deploy script prints the dump path; it never prints the database password.
+Replace `<database>` with the database name from the Django settings.
 
-## After the deploy
+## After the deploy: what to look at
 
-Look first at the admin home: the "Waiting for you" list shows what only you can settle (key, dollar rate, on-call contact, payments, plan limits). Then, optionally and one at a time, turn on a cost lever in "AI Model & API Key", section "Cost levers", with a reason. Lowest risk first: prompt caching, then batch for job summaries, then the semantic cache; auto route last because it can change answer quality. Watch the cost centre for a day between steps. Switching a lever OFF takes effect at once.
+- Colours: open `https://jobs.usamif.com` in light, dark and night. The change is small: a slightly deeper dark green
+  anchor and a calmer gold. To go back, revert PR 242 (a new release).
+- Job trust signals: turn `job_trust_signals` ON in the admin (Feature flags), open `/jobs`: a card with a verified
+  link shows "Still open, checked N hours ago". Turn it OFF again to hide it.
+- Daily plan: turn `daily_plan` ON for your own account only (Feature flags, override for one user), open the
+  dashboard. It needs a career profile with skills. Do not turn it on for everyone before the privacy wording is
+  confirmed.
+- Weekly digest test (one message to you, nobody else). The account must be staff or admin and must have agreed to
+  marketing email, otherwise the command says why it did not send:
 
-Do not turn on `rashid_reactions` yet: the screen that shows the reactions (spec 11 task 5) is not built. Before you ever turn it on, run this once inside a transaction on the production database, and expect a one-row answer: `SELECT pg_advisory_xact_lock(9066675961857);` (the service skips the lock and logs `rashid_lock_failed` if it fails; it has never run on a live PostgreSQL).
+```bash
+cd /var/www/usam/backend && source ../venv/bin/activate && DJANGO_SETTINGS_MODULE=config.settings.production python manage.py send_test_career_digest --to YOUR_ADMIN_EMAIL
+```
 
-## What the owner must do by hand
+Replace `YOUR_ADMIN_EMAIL` with your admin address. Check the Arabic and English text, then decide about the switch
+`weekly_career_digest`.
 
-- Rotate `SECRET_KEY`, then restart services and reboot the server.
+## What the owner must do by hand (unchanged)
+
+- Rotate `SECRET_KEY` (the server warns it is weak), then restart services.
 - Deactivate the old AWS key that was once in `backend/.env` (key id only, no secret in chat).
-- Add your e-mail to the on-call contacts (alerts reach you only that way).
-- Set `SES_SNS_TOPIC_ARN` before email campaigns.
-- Set `AI_COST_EGP_PER_USD` before using the margin estimates for EGP plans.
-- Review hard-stop AI budgets: model routes that used to cost 0 now count real money.
-- Approve prices before turning on `entitlements_enforced`; use `entitlements_shadow` first.
-- Send one test weekly digest and one job alert in Arabic and English before enabling those sends.
-- Confirm the 4 Bedrock model prices in the admin price list.
-- Free disk space on the server (it was about 85% full).
+- Add your e-mail to the on-call contacts.
+- Set `SES_SNS_TOPIC_ARN` before email campaigns, and `AI_COST_EGP_PER_USD` before using the margin estimates.
+- Server size: 1.9 GB is tight. A bigger instance costs money and needs a snapshot first.
