@@ -153,6 +153,24 @@ class DailyPick(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "day", "job"], name="analytics_dailypick_once")]
 
 
+class MonthlyReport(models.Model):
+    """One person's monthly self-development report (FT-18), built from Career data only.
+
+    `data` is the report as it was built, so next month's report can say what changed (the talent score keeps
+    no history of its own). One row per user and period end."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="monthly_reports")
+    period_start = models.DateField()
+    period_end = models.DateField(db_index=True)
+    data = models.JSONField(default=dict)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-period_end"]
+        constraints = [models.UniqueConstraint(fields=["user", "period_end"], name="analytics_monthlyreport_once")]
+
+
 class DailyPlanItem(models.Model):
     """One line of a user's plan for one day (spec 14 E2): a job, why, and which of the user's CVs to send.
 
