@@ -32,16 +32,25 @@ interface Application {
   job: {
     id: string;
     title: string;
-    company: {
-      name: string;
-      logo: string;
-    };
+    /** /users/me/applications/ sends the job through JobListSerializer: flat company_name / company_logo. */
+    company_name?: string;
+    company_logo?: string | null;
+    /** Older shape, kept so a nested company still renders. */
+    company?: { name?: string; logo?: string | null };
     location: string;
   };
   status: "applied" | "pending" | "reviewing" | "interview" | "rejected" | "accepted";
   applied_at: string;
   last_updated: string;
   custom_form_responses?: Record<string, unknown> | null;
+}
+
+function companyName(job: Application["job"]): string {
+  return job.company_name ?? job.company?.name ?? "";
+}
+
+function companyLogo(job: Application["job"]): string {
+  return job.company_logo ?? job.company?.logo ?? "";
 }
 
 const STATUS_CONFIG = {
@@ -72,8 +81,8 @@ export default function Applications() {
   });
 
   const filteredApplications = applications.filter((app) => {
-    const matchesSearch = app.job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         app.job.company.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = (app.job.title ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         companyName(app.job).toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "all" || app.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -256,10 +265,10 @@ export default function Applications() {
                       <div className="flex items-start gap-4">
                         {/* Company Logo */}
                         <div className="flex-shrink-0">
-                          {app.job.company.logo ? (
+                          {companyLogo(app.job) ? (
                             <img
-                              src={app.job.company.logo}
-                              alt={app.job.company.name}
+                              src={companyLogo(app.job)}
+                              alt={companyName(app.job)}
                               className="w-12 h-12 rounded-lg object-cover border"
                             />
                           ) : (
@@ -277,7 +286,7 @@ export default function Applications() {
                           <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mb-3">
                             <div className="flex items-center gap-1">
                               <Building2 className="h-4 w-4" />
-                              <span>{app.job.company.name}</span>
+                              <span>{companyName(app.job)}</span>
                             </div>
                             <div className="flex items-center gap-1">
                               <MapPin className="h-4 w-4" />

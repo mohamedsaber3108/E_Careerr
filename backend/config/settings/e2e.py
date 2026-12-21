@@ -25,6 +25,14 @@ PAYMENTS_E2E_GATEWAY = "alexbank_mock"
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "noreply@usam.dev"
 CORS_ALLOW_ALL_ORIGINS = True
+# The browser tests open /admin/ through the Vite dev server's proxy, so the form posts carry the Vite origin.
+# Without these, Django's CSRF Origin check refuses every admin sign-in (CI has no .env to supply them).
+CSRF_TRUSTED_ORIGINS = [
+    *globals().get("CSRF_TRUSTED_ORIGINS", []),
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://localhost:8080",
+]
 
 # Every browser test comes from one IP and shares the Redis throttle cache, so the
 # production budgets (anon 30/min, auth 10/min) turn a busy suite into 429s: sign-up

@@ -1,28 +1,58 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-17 13:00 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+Updated 2026-12-17 17:00 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+
+
+## Planned batches (plans only — NOTHING below is built yet)
+PRs #236, #237 and #238 (Dec 20) only added these plans to this file; they contain no code. #237 also deleted the
+212-row tracker below by mistake; it was restored from cb496786 on Dec 21. Rows stay ❌ until code is merged.
+
+| Batch | Rows | State |
+|---|---|---|
+| 1 | S14-B1, S14-B2, S14-B3, S14-B4, S11-8, S11-13, S11-14, S11-15, S11-16, S11-17 | ❌ not started |
+| 2 | S11-18, S11-19, S11-20, S11-21, S14-B5, S14-B6, S14-B7, S14-B8 | ❌ not started |
+| 3 | S12-1 … S12-17 | ❌ not started. Only S12-12 needs a GPU; Langfuse and Uptime Kuma are free self-hosted tools that need a host, not a licence. |
 
 ## Morning summary
 
-- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1217 is merged ([PR #215](https://github.com/mohamedsaber3108/E_Careerr/pull/215)) and NOT deployed. **Release 1218** (branch `ecareer/release-1218`, one PR into `main`) adds #216, #217, #219, #220, #221 and #222 on top of it. Deploy 1218 only; skip the 1216 and 1217 scripts.
+- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1218 is merged ([PR #224](https://github.com/mohamedsaber3108/E_Careerr/pull/224), merge `16dcc7f8`) and NOT deployed. **Release 1219** (`ecareer/release-1219`, development into main) contains 1218 and replaces it: deploy 1219 only, see `DEPLOY.md`.
 - **In release 1218:** AI-11 name masking (#216), SEC-28 secondary arguments (#217), spend and margin alerts (#219), the owner cockpit (#220), audit coverage and `audit/PHASE_13_REPORT.md` (#221), and the Rashid reaction service, spec 11 task 4 (#222, switch OFF). Spec 13 is complete.
-- **Open issues:** #187 and #188 are fixed (#217, #216) and close when release 1218 reaches `main`. #223 is two flaky CI tests (not blocking).
+- **In `development`, after 1218 (goes to `main` with release 1219; also the 6 bug fixes of #235):** reactions reach the browser by the event response and the open socket, spec 11 task 5 (#225); struggle detection, spec 11 task 6 (#227: a stuck step or a failed screen, rules inactive, switch OFF); two flaky tests steadied (#226). They go out with the next release.
+- **Open issues:** #187 and #188 are fixed (#217, #216) and are in `main`, but the agent's token cannot close issues: please close them by hand. #223 (two flaky tests) is fixed by #226 and can be closed too.
+- **In progress (batch1, PR pending):** Spec 14 B1-E4, Spec 11 S11-8, S11-13-17. 10 tasks, ETA 54h total.
+
+## Batch1 (PR pending)
+
+| ID | Task | ETA |
+|---|---|---|
+| S14-B1 | E1 visible trust + repost count | 2h |
+| S14-B2 | E2 daily plan | 3h |
+| S14-B3 | E3 outcome learning | 4h |
+| S14-B4 | E4 company insight card | 3h |
+| S11-8 | Rive renderer + renderer switch + asset validation + lazy load | 6h |
+| S11-13 | Write the 15 `docs/rashid/` documents | 8h |
+| S11-14 | Runtime decision record + adoption checklist | 4h |
+| S11-15 | Brand tokens replace teal | 4h |
+| S11-16 | Extend controller to 17 states | 8h |
+| S11-17 | pointAt/lookAt/present/highlight/guide with RTL | 6h |
 - **Blocked:** tasks that need you (accounts, money, legal, keys, design choices). See "Needs from me".
-- **Your first steps:** merge the 1218 release PR, run `DEPLOY.md`, rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with spec 11 task 5 (showing reactions in the browser), then specs 12 and 14 Part B and the unstarted rows.
+- **Your first steps:** run `DEPLOY.md` (release 1218), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with batch1 (Spec 14 B1-E4, Spec 11 S11-8, S11-13-17), then spec 11 tasks 7 and 11, then specs 12 and 14 Part B and the unstarted rows.
+- **Before you ever turn `rashid_reactions` ON:** two rules are inactive by default; turn on one rule at a time in the admin. Watch the log line `rashid_lock_failed`. The event routes need the analytics cookie choice, so a person with only the functional choice sees no reactions.
 
 ## Overall
 
-**50.5% done** (107 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **60.8%**. Remaining 49.5%.
+**51.4% done** (109 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **61.9%**. Remaining 48.6%.
 
 | ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
 |---|---|---|---|---|
-| 107 | 1 | 68 | 36 | 20 |
+| 109 | 11 | 56 | 36 | 20 |
 
 ## Needs from me
 
 | What | Where it is used | What to give |
 |---|---|---|
-| Merge the 1218 release PR and run release 1218 | server | merge the 1218 PR first, then run the 3 deploy parts below and send the output (do not run the 1216 or 1217 scripts) |
+| Run release 1218 (already merged into `main`) | server | run the 3 deploy parts in `DEPLOY.md` and send the output (do not run the 1216 or 1217 scripts) |
+| Close issues #187, #188 and #223 | GitHub | the agent's token cannot close issues; the fixes are merged |
 | Rotate SECRET_KEY | `/var/www/usam/backend/.env` | a new random value of 50+ characters, then restart services and reboot |
 | Rotate the old AWS key (SEC-16) | AWS IAM | deactivate the key that was once in backend/.env; tell me when done (key id only) |
 | SES_SNS_TOPIC_ARN | `/var/www/usam/backend/.env` | the SNS topic ARN for SES bounces (only before email campaigns) |
@@ -285,8 +315,8 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 11 | S11-2 | Add emotion names and `react()` to rasheed-state with tests; vector renderer map | ✅ | PR #205 merged (8 new emotions, emote()) |
 | Spec 11 | S11-3 | Models + migration + admin for rules, messages, seasons, prefs, log; seed rules  | ✅ | PR #206 merged (reaction tables; rules seeded OFF) |
 | Spec 11 | S11-4 | Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule  | ✅ | PR #222 merged into development 2026-12-17 (switch rashid_reactions OFF, rules inactive; 49 tests); in release 1218 |
-| Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ❌ |  |
-| Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ❌ |  |
+| Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ✅ | PR #225 merged into development 2026-12-17 (event response and socket push, hook `useRashidReaction`, no UI mounted yet) |
+| Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ✅ | PR #227 merged into development 2026-12-17 (events `step_stuck` and `client_error`, 2 inactive rules, config route, onboarding wizard wired) |
 | Spec 11 | S11-7 | "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_ | ❌ |  |
 | Spec 11 | S11-8 | Rive renderer + renderer switch + asset validation + lazy load; fallback test. _ | ❌ |  |
 | Spec 11 | S11-9 | TalkingHead 3D renderer for chat and interview pages behind the switch; adoption | ⛔ | 3D needs a validated GLB; vector fallback stays default |

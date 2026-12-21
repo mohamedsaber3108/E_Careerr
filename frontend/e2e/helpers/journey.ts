@@ -81,7 +81,13 @@ export async function signInBrowser(page: Page, session: Session, lang: "en" | "
 
 export async function dismissCookieBanner(page: Page) {
   const accept = page.getByRole("button", { name: /accept all|قبول الكل/i });
-  if (await accept.isVisible().catch(() => false)) await accept.click();
+  // The banner appears only after its consent API calls return, so wait briefly for it.
+  try {
+    await accept.waitFor({ state: "visible", timeout: 5_000 });
+    await accept.click();
+  } catch {
+    /* no banner on this page */
+  }
 }
 
 /** The journeys click links to employer sites; refuse every request to those hosts so nothing leaves the runner. */

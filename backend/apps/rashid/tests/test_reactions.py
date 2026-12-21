@@ -37,6 +37,11 @@ def _switch(on=True):
         key=reactions.SWITCH, defaults={"label": "Rashid reactions", "is_enabled": on})
 
 
+def _cosmetics(on=True):
+    FeatureFlag.objects.update_or_create(
+        key=reactions.COSMETICS, defaults={"label": "Rashid themes", "is_enabled": on})
+
+
 def _rule(name="CV uploaded", **changes):
     """The seeded rule, activated (seed rules start inactive)."""
     RashidReactionRule.objects.filter(name=name).update(is_active=True, **changes)
@@ -218,6 +223,10 @@ def test_a_seasonal_rule_only_fires_inside_its_dates_and_returns_the_theme(user)
     _rule(season=season, cooldown_seconds=1)
     RashidReactionConfig.objects.update(daily_cap=50)
     with clock(NOON):
+        got = reactions.react(user, "cv_uploaded")
+        assert got and got["theme"] == ""  # `rashid_cosmetics` is seeded OFF: the season is there, the theme is not
+    _cosmetics()
+    with clock(NOON + timedelta(minutes=1)):
         assert reactions.react(user, "cv_uploaded")["theme"] == "ramadan"
     season.is_active = False
     season.save()
@@ -454,7 +463,9 @@ def test_a_reaction_uses_one_history_query_and_a_bounded_total(user, django_asse
     log_reads = [q["sql"] for q in queries.captured_queries if "rashid_rashidreactionlog" in q["sql"].lower()
                  and q["sql"].lstrip().upper().startswith("SELECT")]
     assert len(log_reads) == 1  # the three caps are answered from one read
-    assert len(queries) <= 14  # counts the savepoint statements too; it was 13 when this was written
+    # Counts the savepoint statements too. It was 13 when written. More flag reads came with spec 11 tasks 6 and 11:
+    # the master Rashid switch and the plan-enforcement mode (two flag reads), at two queries each.
+    assert len(queries) <= 21  # measured 20; the enforce path is counted in test_reaction_catalogue.py
 
 
 # ── retention ─────────────────────────────────────────────────────────────────

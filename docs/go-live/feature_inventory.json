@@ -417,8 +417,7 @@
     "/app/rashid"
    ],
    "beat": [
-    "apps.rashid.tasks.check_all_user_triggers",
-    "apps.rashid.tasks.purge_reaction_log"
+    "apps.rashid.tasks.check_all_user_triggers"
    ],
    "ai_tasks": [
     "chat"
@@ -426,6 +425,24 @@
    "notifications": [
     "message_response"
    ]
+  },
+  {
+   "key": "rashid_reactions",
+   "label": "Rashid reactions to what the user does",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/rashid/reactions"
+   ],
+   "beat": [
+    "apps.rashid.tasks.purge_reaction_log"
+   ]
+  },
+  {
+   "key": "rashid_cosmetics",
+   "label": "Rashid cosmetic themes",
+   "kind": "individual",
+   "in_catalogue_yaml": true
   },
   {
    "key": "job_alerts",

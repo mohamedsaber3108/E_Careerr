@@ -63,9 +63,7 @@ class RateLimitMiddleware(MiddlewareMixin):
         if len(requests) >= max_requests:
             logger.warning(
                 'Rate limit exceeded',
-                path=request.path,
-                user=request.user.id if request.user.is_authenticated else 'anonymous',
-                ip=request.META.get('REMOTE_ADDR'),
+                extra={"path": request.path, "user": request.user.id if request.user.is_authenticated else 'anonymous', "ip": request.META.get('REMOTE_ADDR')},
             )
             
             return JsonResponse({

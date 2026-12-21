@@ -13,6 +13,7 @@ Rules enforced by ``validate_event``:
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from apps.legal.consent_purposes import ANALYTICS, FUNCTIONAL  # catalogue ids, values unchanged
@@ -57,6 +58,12 @@ EVENTS: dict[str, EventSpec] = {
     "upgrade_clicked": _spec("user", ANALYTICS, ["feature"], [], "feature"),
     "upgrade_viewed": _spec("user", ANALYTICS, ["feature"], ["reason"], "feature"),
     "onboarding_step_completed": _spec("user", FUNCTIONAL, ["step"], ["total_steps"], "step"),
+    # Spec 11 R5: the browser says a person stayed on one form step too long, or that a screen failed. `step` is
+    # a short step key (a route or form-step name) and never a field value; `seconds` is the time on the step.
+    # Analytics purpose, like the browser's own track() gate: time on a step is behaviour, so one consent rule
+    # covers the client and the server.
+    "step_stuck": _spec("user", ANALYTICS, ["step"], ["seconds"], "step"),
+    "client_error": _spec("user", ANALYTICS, ["step"], ["surface"], "step"),
     # P09: first stage of the payment funnel, reported by the public pricing page.
     "pricing_viewed": _spec("user", ANALYTICS, [], ["audience"]),
 }
@@ -97,4 +104,30 @@ def validate_event(name, properties) -> tuple[EventSpec, dict]:
             raise TaxonomyError("invalid_value")
     if not spec.required <= clean.keys():
         raise TaxonomyError("missing_property")
+    if name in STRUGGLE_EVENTS:
+        _check_struggle(clean)
     return spec, clean
+
+
+# Spec 11 R5. The step is a short route-like key, never free text (a name or an id typed by a modified client
+# would be stored). The client builds it the same way (frontend/src/lib/struggle.ts).
+STRUGGLE_EVENTS = frozenset({"step_stuck", "client_error"})
+# Up to 3 segments of 32 characters (a-z, 0-9, "_", "-"): 3 x 32 + 2 slashes = 98, inside MAX_STR_LEN, so a key
+# the browser builds never fails the whole batch. No run of 5 or more digits: an id or a phone number typed by a
+# modified client is not a step. `fullmatch`, because `$` would also accept a trailing newline.
+STEP_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}(?:/[a-z0-9][a-z0-9_-]{0,31}){0,2}")
+DIGIT_RUN = re.compile(r"\d{5}")
+SURFACES = frozenset({"page", "boundary"})
+MAX_STEP_SECONDS = 3600
+
+
+def _check_struggle(clean: dict) -> None:
+    step = str(clean.get("step", ""))
+    if not STEP_PATTERN.fullmatch(step) or DIGIT_RUN.search(step):
+        raise TaxonomyError("invalid_value")
+    seconds = clean.get("seconds")
+    if seconds is not None and (isinstance(seconds, bool) or not isinstance(seconds, (int, float))
+                                or not 0 <= seconds <= MAX_STEP_SECONDS):
+        raise TaxonomyError("invalid_value")
+    if "surface" in clean and clean["surface"] not in SURFACES:
+        raise TaxonomyError("invalid_value")

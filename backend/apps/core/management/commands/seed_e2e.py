@@ -122,5 +122,11 @@ class Command(BaseCommand):
                 setattr(posting, key, value)
             posting.save()
 
+        # The journey specs walk the spec 06 job page (Quick Apply and assisted-apply panels), which shows only
+        # while the new_job_page switch is on. Off by default in production; this seed runs only with DEBUG.
+        from apps.core.models import FeatureFlag
+
+        FeatureFlag.objects.update_or_create(key="new_job_page", defaults={"label": "new_job_page", "is_enabled": True})
+
         self.stdout.write(self.style.SUCCESS(
             f"Seeded e2e fixtures. Employer {EMPLOYER_EMAIL}, staff {ADMIN_EMAIL} and {STAFF_EMAIL}, password {PASSWORD}."))

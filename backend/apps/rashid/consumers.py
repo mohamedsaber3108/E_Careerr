@@ -59,7 +59,18 @@ class RashidConsumer(AsyncWebsocketConsumer):
             self.conversation = await self.create_conversation()
 
         await self.accept()
-        
+
+        # Spec 11 task 5: reactions pushed to this user arrive on the same socket. A missing layer never blocks chat.
+        self.reaction_group = None
+        try:
+            from .reactions import group_name
+
+            group = group_name(self.user)
+            await self.channel_layer.group_add(group, self.channel_name)
+            self.reaction_group = group
+        except Exception:
+            logger.warning("rashid_reaction_group_failed", exc_info=True)
+
         # Send greeting if new conversation
         message_count = await self.get_message_count()
         if message_count == 0:
@@ -80,6 +91,19 @@ class RashidConsumer(AsyncWebsocketConsumer):
     async def disconnect(self, close_code):
         """Handle WebSocket disconnection"""
         logger.info(f"WebSocket disconnected: {close_code}")
+        group = getattr(self, "reaction_group", None)
+        if group:
+            try:
+                await self.channel_layer.group_discard(group, self.channel_name)
+            except Exception:
+                logger.warning("rashid_reaction_group_discard_failed", exc_info=True)
+
+    async def rashid_reaction(self, event):
+        """A reaction pushed by the event ingestion. The sign-in is re-checked like on every message."""
+        if await self.credentials_expired() or not await self.user_still_active():
+            await self.close(code=4401)
+            return
+        await self.send(text_data=json.dumps({"type": "reaction", "reaction": event["reaction"]}))
 
     async def receive(self, text_data):
         """Handle incoming message"""

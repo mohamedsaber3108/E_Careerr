@@ -125,7 +125,7 @@ function FilterControls({
             onValueChange={(v) => setParam("source", v === "all" ? "" : v)}
             triggerClassName="text-body"
             ariaLabelledby="filter-source-label"
-            options={[{ value: "all", label: t.allSources }, ...sources.map((s) => ({ value: s.slug, label: s.name }))]}
+            options={[{ value: "all", label: t.allSources }, ...sources.filter((s) => s.slug).map((s) => ({ value: s.slug, label: s.name }))]}
           />
         </div>
       )}

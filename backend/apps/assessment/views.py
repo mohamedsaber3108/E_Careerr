@@ -53,7 +53,7 @@ def get_user_assessments(request):
             'data': AssessmentSerializer(assessments, many=True).data,
         })
     except Exception as e:
-        logger.error("get_user_assessments_failed", error=str(e))
+        logger.error("get_user_assessments_failed", extra={"error": str(e)})
         return Response({
             'success': False,
             'error': str(e),
@@ -73,7 +73,7 @@ def get_assessment_attempts(request):
             'data': AssessmentAttemptSerializer(attempts, many=True).data,
         })
     except Exception as e:
-        logger.error("get_assessment_attempts_failed", error=str(e))
+        logger.error("get_assessment_attempts_failed", extra={"error": str(e)})
         return Response({
             'success': False,
             'error': str(e),
@@ -108,7 +108,7 @@ def start_assessment(request):
             'data': AssessmentAttemptSerializer(attempt).data,
         })
     except Exception as e:
-        logger.error("start_assessment_failed", error=str(e))
+        logger.error("start_assessment_failed", extra={"error": str(e)})
         return Response({
             'success': False,
             'error': str(e),
@@ -245,7 +245,7 @@ def submit_assessment(request, attempt_id):
             'error': 'Assessment attempt not found',
         }, status=status.HTTP_404_NOT_FOUND)
     except Exception as e:
-        logger.error("submit_assessment_failed", error=str(e))
+        logger.error("submit_assessment_failed", extra={"error": str(e)})
         return Response({
             'success': False,
             'error': str(e),
@@ -265,7 +265,7 @@ def get_skill_badges(request):
             'data': SkillBadgeSerializer(badges, many=True).data,
         })
     except Exception as e:
-        logger.error("get_skill_badges_failed", error=str(e))
+        logger.error("get_skill_badges_failed", extra={"error": str(e)})
         return Response({
             'success': False,
             'error': str(e),
@@ -299,7 +299,7 @@ def create_skill_badge(request):
             'data': SkillBadgeSerializer(badge).data,
         })
     except Exception as e:
-        logger.error("create_skill_badge_failed", error=str(e))
+        logger.error("create_skill_badge_failed", extra={"error": str(e)})
         return Response({
             'success': False,
             'error': str(e),
@@ -319,7 +319,7 @@ def get_assessment_templates(request):
             'data': AssessmentTemplateSerializer(templates, many=True).data,
         })
     except Exception as e:
-        logger.error("get_assessment_templates_failed", error=str(e))
+        logger.error("get_assessment_templates_failed", extra={"error": str(e)})
         return Response({
             'success': False,
             'error': str(e),
@@ -340,7 +340,7 @@ class AssessmentViewSet(APIView):
                 'data': AssessmentSerializer(assessments, many=True).data,
             })
         except Exception as e:
-            logger.error("get_assessments_failed", error=str(e))
+            logger.error("get_assessments_failed", extra={"error": str(e)})
             return Response({
                 'success': False,
                 'error': str(e),
@@ -362,7 +362,7 @@ class AssessmentViewSet(APIView):
                 'data': AssessmentSerializer(assessment).data,
             })
         except Exception as e:
-            logger.error("create_assessment_failed", error=str(e))
+            logger.error("create_assessment_failed", extra={"error": str(e)})
             return Response({
                 'success': False,
                 'error': str(e),
@@ -383,7 +383,7 @@ class AssessmentQuestionViewSet(APIView):
                 'data': AssessmentQuestionSerializer(questions, many=True).data,
             })
         except Exception as e:
-            logger.error("get_assessment_questions_failed", error=str(e))
+            logger.error("get_assessment_questions_failed", extra={"error": str(e)})
             return Response({
                 'success': False,
                 'error': str(e),
@@ -404,7 +404,7 @@ class AssessmentAttemptViewSet(APIView):
                 'data': AssessmentAttemptSerializer(attempts, many=True).data,
             })
         except Exception as e:
-            logger.error("get_assessment_attempts_failed", error=str(e))
+            logger.error("get_assessment_attempts_failed", extra={"error": str(e)})
             return Response({
                 'success': False,
                 'error': str(e),
@@ -425,7 +425,7 @@ class SkillBadgeViewSet(APIView):
                 'data': SkillBadgeSerializer(badges, many=True).data,
             })
         except Exception as e:
-            logger.error("get_skill_badges_failed", error=str(e))
+            logger.error("get_skill_badges_failed", extra={"error": str(e)})
             return Response({
                 'success': False,
                 'error': str(e),
@@ -444,7 +444,7 @@ class AssessmentTemplateViewSet(APIView):
                 'data': AssessmentTemplateSerializer(templates, many=True).data,
             })
         except Exception as e:
-            logger.error("get_assessment_templates_failed", error=str(e))
+            logger.error("get_assessment_templates_failed", extra={"error": str(e)})
             return Response({
                 'success': False,
                 'error': str(e),

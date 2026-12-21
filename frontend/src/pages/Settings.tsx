@@ -140,16 +140,17 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>{isAr ? "الاسم" : "Name"}</Label>
+                <Label htmlFor="settings-name">{isAr ? "الاسم" : "Name"}</Label>
                 <Input
+                  id="settings-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={isAr ? "اسمك الكامل" : "Your full name"}
                 />
               </div>
               <div className="space-y-2">
-                <Label>{isAr ? "البريد الإلكتروني" : "Email"}</Label>
-                <Input type="email" value={email} disabled />
+                <Label htmlFor="settings-email">{isAr ? "البريد الإلكتروني" : "Email"}</Label>
+                <Input id="settings-email" type="email" value={email} disabled />
               </div>
               <Button onClick={handleSaveProfile} disabled={saving}>
                 {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}

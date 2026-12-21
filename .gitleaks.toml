@@ -1,0 +1,43 @@
+# Gitleaks config for E-Career. CI and the local pre-push hook use this file,
+# so both give the same answer.
+#
+# Convention for fake credentials in tests (docs/decisions/0012-test-secret-marker.md):
+# every made-up key, token or password in a test starts with the marker
+# "FAKE-TEST-" (or is built at runtime). The allowlist below applies to the
+# generic-api-key rule only, and needs BOTH:
+#   1. the file is a test file, and
+#   2. the matched value contains the marker.
+# Specific rules (AWS, private keys, GitHub tokens ...) are never allowlisted,
+# in tests or elsewhere. A test value without the marker still fails. The scan
+# stays blocking.
+
+title = "E-Career gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Fake test credentials: marker FAKE-TEST- inside test files only"
+condition = "AND"
+paths = [
+  '''(^|/)tests?/''',
+  '''(^|/)tests_[^/]*\.py$''',
+  '''(^|/)test_[^/]*\.py$''',
+  '''\.test\.(ts|tsx|js)$''',
+]
+regexes = [
+  '''FAKE-TEST-[A-Za-z0-9_.\-]*''',
+]
+
+[[rules.allowlists]]
+description = "API endpoint paths in mapping tests (not actual credentials)"
+condition = "AND"
+paths = [
+  '''(^|/)tests?/''',
+]
+regexes = [
+  '''api/v1/rashid/''',
+]

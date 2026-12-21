@@ -1,11 +1,23 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
-import { jobPageCopy } from "../src/components/job-page/copy";
 import {
   API, PASSWORD, SLUGS, blockExternalHosts, dismissCookieBanner, expectNoHorizontalScroll,
   requireSeed, signInBrowser, uniqueEmail,
 } from "./helpers/journey";
+
+// Read the real strings from the language files. The spec must not import app
+// code: Playwright's loader rejects a JSON import without an import attribute
+// under Node 22 ("needs an import attribute of type: json"), which stopped the
+// whole e2e run before any test started.
+const i18nDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/i18n");
+const readJobPage = (lang: "en" | "ar") =>
+  JSON.parse(fs.readFileSync(path.join(i18nDir, `${lang}.json`), "utf8")).jobPage;
+const jobPageCopy = { en: readJobPage("en"), ar: readJobPage("ar") } as {
+  en: Record<string, string>;
+  ar: Record<string, string>;
+};
 
 /**
  * Critical journeys 1, 2 and 5 (CI only, needs the e2e backend and `manage.py seed_e2e`).
@@ -29,13 +41,13 @@ async function registerThroughTheUi(page: Page, email: string, lang: "en" | "ar"
   }, lang);
   await page.goto("/login");
   await dismissCookieBanner(page);
-  await page.getByRole("button", { name: /sign up|إنشاء حساب|التسجيل/i }).click();
+  await page.getByRole("button", { name: /sign up|سجّل الآن|إنشاء حساب|التسجيل/i }).click();
   await page.getByLabel(/first name|الاسم الأول/i).fill("E2E");
   await page.getByLabel(/last name|اسم العائلة/i).fill("Seeker");
   await page.getByPlaceholder(/you@example\.com/i).fill(email);
   await page.getByLabel(/^password$|^كلمة المرور$/i).fill(PASSWORD);
   await page.getByRole("checkbox").first().check();
-  await page.getByRole("button", { name: /create account|إنشاء حساب/i }).click();
+  await page.getByRole("button", { name: /create account|إنشاء الحساب|إنشاء حساب/i }).click();
   await expect(page).not.toHaveURL(/\/login$/, { timeout: 15_000 });
 }
 
@@ -86,7 +98,7 @@ test.describe("journey 1: seeker, English", () => {
     await seeCompleteness(page, "en");
     await applyThroughTheVerifiedLink(page, "en");
     await page.goto("/app/applications");
-    await expect(page.getByText("E2E Verified Link Job")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("E2E Verified Link Job").first()).toBeVisible({ timeout: 15_000 });
   });
 });
 
@@ -124,7 +136,7 @@ test.describe("journey 5: seeker, Arabic, 375px", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expectNoHorizontalScroll(page, "job page");
     await page.goto("/app/applications");
-    await expect(page.getByText("E2E Verified Link Job")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("E2E Verified Link Job").first()).toBeVisible({ timeout: 15_000 });
     await expectNoHorizontalScroll(page, "applications");
   });
 });

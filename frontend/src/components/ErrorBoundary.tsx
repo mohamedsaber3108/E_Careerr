@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import { captureError } from "@/lib/error-tracking";
+import { reportStepError } from "@/lib/struggle";
 import { errorPageDir, errorPageText, getErrorPageLang } from "@/lib/error-pages";
 import i18n from "@/i18n/i18n";
 
@@ -53,6 +54,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
     // No-op unless VITE_SENTRY_DSN is set; the message and stack are scrubbed.
     captureError(error);
+
+    // Spec 11 R5: tell Rashid a screen failed (only when it is on for this person; one report per page).
+    try {
+      reportStepError("boundary");
+    } catch {
+      // reporting must never make the failure worse
+    }
   }
 
   handleReset = () => {

@@ -5,6 +5,7 @@
  * backend/apps/analytics/taxonomy.py; the server validates them again.
  */
 import { apiRequest } from "@/services/client";
+import { publishReaction, reactionEpoch } from "@/lib/rashidReactions";
 import type { CookieConsentSnapshot } from "@/services/legal";
 
 export type TrackProps = Record<string, string | number | boolean>;
@@ -27,12 +28,23 @@ function hasConsent(): Promise<boolean> {
   return ok;
 }
 
+/** The language the page shows now, so Rashid answers in it (the browser header can differ). */
+function uiLanguage(): "ar" | "en" {
+  return typeof document !== "undefined" && document.documentElement.lang?.toLowerCase().startsWith("ar") ? "ar" : "en";
+}
+
 async function flush(): Promise<void> {
   timer = null;
   const batch = queue.splice(0, MAX_BATCH);
   if (batch.length === 0) return;
   try {
-    await apiRequest("/analytics/events/", { method: "POST", body: { events: batch } });
+    const started = reactionEpoch();
+    const res = await apiRequest<{ reaction?: unknown } | undefined>("/analytics/events/", {
+      method: "POST",
+      body: { events: batch, language: uiLanguage() },
+    });
+    // spec 11: Rashid's answer to these events, if any. Not after a sign-out that happened while we waited.
+    if (res?.reaction && started === reactionEpoch()) publishReaction(res.reaction);
   } catch {
     // tracking must never affect the app
   }
