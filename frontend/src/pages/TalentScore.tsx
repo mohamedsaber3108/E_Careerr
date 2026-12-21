@@ -123,7 +123,7 @@ export default function TalentScore() {
   }));
 
   // Theme-aware chart colors (read once per render).
-  const cPrimary = cssVar("--primary", "#0A3836");
+  const cPrimary = cssVar("--primary", "#092522");
   const cGrid = cssVar("--border", "#e5e7eb");
   const cMuted = cssVar("--muted-foreground", "#6b7280");
 
