@@ -77,6 +77,16 @@ export interface MatchBreakdown {
   };
 }
 
+export type JobGhostWarning = "reposted_often" | "last_check_failed";
+
+export interface JobTrust {
+  still_open: boolean;
+  checked_hours_ago: number | null;
+  checked_at: string | null;
+  repost_count: number;
+  ghost_warning: JobGhostWarning | null;
+}
+
 export interface Job {
   id: number;
   uuid: string;
@@ -116,6 +126,8 @@ export interface Job {
   ai_summary?: { text: string; language: string; generated_at: string; is_ai: boolean } | null;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;
+  /** Spec 14 E1: still open / checked N hours ago / repost count / ghost warning. null while the switch is off. */
+  trust?: JobTrust | null;
   /** O19-8.3: true only when E-Career itself takes the application. */
   on_platform_apply?: boolean;
   posted_at: string;

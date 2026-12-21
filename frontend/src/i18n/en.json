@@ -1139,6 +1139,26 @@
     "match": "Match",
     "flagged": "This job has been flagged for potential issues. Please verify before applying."
   },
+  "jobTrust": {
+    "stillOpen": "Still open",
+    "checked": {
+      "lt1": "checked less than an hour ago",
+      "one": "checked 1 hour ago",
+      "two": "checked {{n}} hours ago",
+      "few": "checked {{n}} hours ago",
+      "many": "checked {{n}} hours ago"
+    },
+    "reposts": {
+      "one": "Posted again 1 time",
+      "two": "Posted again {{n}} times",
+      "few": "Posted again {{n}} times",
+      "many": "Posted again {{n}} times"
+    },
+    "warning": {
+      "reposted_often": "This role has been posted again several times. It may be an old opening or an open pipeline. Check with the employer before you spend time on a long application.",
+      "last_check_failed": "At the last check we could not confirm this posting on the employer's page."
+    }
+  },
   "resumeUi2": {
     "skillHint": "Type a skill and press Enter to add it."
   },

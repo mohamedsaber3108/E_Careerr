@@ -69,6 +69,11 @@ ENTRIES: dict[str, Entry] = {
         "model:verification.ApplyLinkSetting", "model:verification.VerificationResult",
         "model:verification.ApprovedATS", "model:verification.BlockedDomain", "model:jobs.ApplyClick",
     ),
+    "job_trust_signals": cat(
+        "model:jobs.Job", "model:verification.ApplyLinkSetting", "model:verification.VerificationResult",
+        gap="The number of reposts from which the warning shows is a server setting (JOB_GHOST_REPOST_THRESHOLD, "
+            "default 3), not an admin screen. The switch, the plan cell and grants are in the admin.",
+    ),
     "native_quick_apply": cat("model:employers.JobApplication", "model:employers.KnockoutQuestion"),
     "assisted_apply": cat(
         gap="The extension token model (accounts.ExtensionToken) is not registered in the admin: staff cannot list or "

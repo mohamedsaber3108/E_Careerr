@@ -58,6 +58,7 @@ NEW_FEATURES = {
     "notification_center": ("bool", "none", "Notification center", "مركز الإشعارات"),
     "portfolio_analysis": ("limit", "month", "Portfolio analysis", "تحليل الأعمال والمشاريع"),
     "billing_checkout": ("bool", "none", "Checkout and billing history", "الدفع وسجل الفواتير"),
+    "job_trust_signals": ("bool", "none", "Job trust signals", "مؤشرات الثقة في الوظيفة"),
 }
 
 # Catalogue keys with no code surface of their own yet. They stay in the catalogue, marked planned in the

@@ -473,7 +473,8 @@ class ScraperOrchestrator:
                     level = dedup_seniority(job_data.get('title', ''))
                     loc = (job_data.get('location', '') or '').lower().strip()
                     for cand in Job.objects.filter(company=company).only(
-                        'id', 'title', 'location', 'is_expired', 'quality_state'
+                        'id', 'title', 'location', 'is_expired', 'quality_state',
+                        'ats_platform', 'ats_job_id', 'created_at', 'field_provenance', 'repost_count',
                     )[:200]:
                         # Same core title, compatible level, same place [spec 14 T1]: a Junior role
                         # is never dropped as a duplicate of the Senior one.
@@ -488,6 +489,11 @@ class ScraperOrchestrator:
 
                 if existing:
                     existing.mark_reseen()
+                    # Spec 14 E1: the same role under a new id on the same ATS is a repost; count it once per id.
+                    try:
+                        existing.record_repost(job_data.get('ats_job_id', ''), job_data.get('ats_platform', ''))
+                    except Exception as re_err:
+                        logger.warning("repost_count_failed job=%s error=%s", existing.pk, re_err)
                     metrics.updated += 1
                     metrics.duplicates += 1
                     metrics.reject(DUPLICATE, job_data.get('title'))

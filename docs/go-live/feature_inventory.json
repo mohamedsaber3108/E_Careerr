@@ -445,6 +445,12 @@
    "in_catalogue_yaml": true
   },
   {
+   "key": "job_trust_signals",
+   "label": "Job trust signals (still open, repost count, ghost warning)",
+   "kind": "individual",
+   "in_catalogue_yaml": true
+  },
+  {
    "key": "job_alerts",
    "label": "Job alerts and email digests",
    "kind": "individual",
