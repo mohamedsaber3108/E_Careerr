@@ -13,6 +13,7 @@ import {
   NavigationMenuLink,
 } from "@/components/ui/navigation-menu";
 import { useTheme } from "@/hooks/use-theme";
+import { useWithoutPractice } from "@/hooks/use-practice-visible";
 
 /**
  * PublicNavMenu — mega-menu for unauthenticated visitors.
@@ -67,9 +68,10 @@ function state(f: Feature) {
   return f.gated ? { state: { from: f.to } } : {};
 }
 
-function FeatureGrid({ items, cols = 2 }: { items: Feature[]; cols?: 1 | 2 }) {
+function FeatureGrid({ items: allItems, cols = 2 }: { items: Feature[]; cols?: 1 | 2 }) {
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  const items = useWithoutPractice(allItems);
   return (
     <ul className={`grid gap-1 p-3 ${cols === 2 ? "w-[560px] grid-cols-2" : "w-[340px] grid-cols-1"}`}>
       {items.map((f) => (

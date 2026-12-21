@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle, LangToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { usePracticeVisible, withoutPractice } from "@/hooks/use-practice-visible";
 import { UserMenuButton } from "@/components/nav/UserMenuButton";
 
 // Not needed at first paint for visitors: the account menu and bell (signed-in only) and the mobile drawer
@@ -108,8 +109,9 @@ export function AuthNavbar() {
   const reduced = useReducedMotion();
 
   const isEmployer = user?.role === 'employer';
-  const primaryNav = !isAuthenticated ? publicNavItems : isEmployer ? employerPrimaryNav : appPrimaryNav;
-  const secondaryNav = isEmployer ? employerSecondaryNav : appSecondaryNav;
+  const practiceVisible = usePracticeVisible();
+  const primaryNav = withoutPractice(!isAuthenticated ? publicNavItems : isEmployer ? employerPrimaryNav : appPrimaryNav, practiceVisible);
+  const secondaryNav = withoutPractice(isEmployer ? employerSecondaryNav : appSecondaryNav, practiceVisible);
   const mobileNav = !isAuthenticated ? publicNavItems : [...primaryNav, ...secondaryNav];
 
   // Scroll-aware chrome: transparent-ish at top, solid + hairline once scrolled.
@@ -290,7 +292,7 @@ export function AuthNavbar() {
                         <p className="px-4 pt-2 pb-1 text-overline tracking-widest text-muted-foreground">
                           {isAr ? group.titleAr : group.titleEn}
                         </p>
-                        {group.items.map((f) => (
+                        {withoutPractice(group.items, practiceVisible).map((f) => (
                           <Link
                             key={f.to}
                             to={publicHref(f)}

@@ -397,6 +397,13 @@ def send_re_engagement_emails():
 DEFAULT_CAREER_TIP = "Keep learning and applying to jobs regularly!"
 
 
+def _practice_visible(user) -> bool:
+    """True only while the `education_practice_visible` switch is on for this user. A missing switch means off."""
+    from apps.core.flags import is_enabled
+
+    return is_enabled("education_practice_visible", user=user, default=False)
+
+
 def build_career_digest_context(user, week_start=None, with_ai_tip=True) -> dict:
     """The variables of the weekly career digest for ONE person. The task and the test-send command both use it,
     so a test shows exactly what a real digest would carry. `with_ai_tip=False` skips the model call (the test
@@ -434,6 +441,8 @@ def build_career_digest_context(user, week_start=None, with_ai_tip=True) -> dict
         'progress': progress_data,
         'skill_tip': tip,
         'platform_url': _site(),
+        # FT-25 step 2: the practice call-to-action shows only while the practice pages are visible.
+        'show_practice': _practice_visible(user),
     }
 
 

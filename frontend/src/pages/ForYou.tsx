@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { usePracticeVisible, withoutPractice } from "@/hooks/use-practice-visible";
 
 interface Item { icon: typeof Search; to: string; en: string; ar: string; descEn: string; descAr: string; }
 interface Group { titleEn: string; titleAr: string; items: Item[]; }
@@ -53,6 +54,7 @@ export default function ForYou() {
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const name = (user?.name || user?.first_name || "").split(" ")[0];
+  const practiceVisible = usePracticeVisible();
 
   return (
     <AppShell>
@@ -69,7 +71,7 @@ export default function ForYou() {
               <h2 className="text-heading-3 font-semibold">{isAr ? g.titleAr : g.titleEn}</h2>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {g.items.map((it) => (
+              {withoutPractice(g.items, practiceVisible).map((it) => (
                 <Link key={it.en} to={it.to} className="card-premium card-accent-top group flex h-full flex-col p-5">
                   <span className="icon-tile mb-3 h-11 w-11"><it.icon className="h-5 w-5 text-primary" /></span>
                   <h3 className="text-body font-semibold mb-1 group-hover:text-primary transition-colors">{isAr ? it.ar : it.en}</h3>
