@@ -59,6 +59,7 @@ NEW_FEATURES = {
     "portfolio_analysis": ("limit", "month", "Portfolio analysis", "تحليل الأعمال والمشاريع"),
     "billing_checkout": ("bool", "none", "Checkout and billing history", "الدفع وسجل الفواتير"),
     "job_trust_signals": ("bool", "none", "Job trust signals", "مؤشرات الثقة في الوظيفة"),
+    "daily_plan": ("bool", "none", "Daily plan", "الخطة اليومية"),
 }
 
 # Catalogue keys with no code surface of their own yet. They stay in the catalogue, marked planned in the

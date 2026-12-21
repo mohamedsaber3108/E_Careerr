@@ -129,6 +129,7 @@ CATEGORIES: tuple[Category, ...] = (
     Category("admin_notes_about_user", "core.AdminUserNote", DELETE, note="staff notes about this user"),
     Category("winback_targets", "analytics.WinbackTarget", DELETE),
     Category("daily_picks", "analytics.DailyPick", DELETE),                       # P10
+    Category("daily_plan", "analytics.DailyPlanItem", DELETE),                    # spec 14 E2
     Category("campaign_deliveries", "notifications.CampaignDelivery", DELETE),    # P10
     Category("problem_reports", "monitoring.Issue", ANONYMISE, fk=("reporter",),  # P10 "report a problem"
              blank={"reporter": None, "report_text": "", "page_url": ""}),

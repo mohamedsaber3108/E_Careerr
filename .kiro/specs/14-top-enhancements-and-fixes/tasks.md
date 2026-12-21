@@ -7,7 +7,7 @@
 - [ ] A5. T10 matching design doc `docs/decisions/0011-matching-interface.md`, then adapters.
 ## Part B (after specs 13, 11, 12)
 - [x] B1. E1 visible trust + repost count. (PR #241, branch ecareer/batch-01-trust-and-plan, switch `job_trust_signals` OFF)
-- [ ] B2. E2 daily plan.
+- [x] B2. E2 daily plan. (PR #241, branch ecareer/batch-01-trust-and-plan, switch `daily_plan` OFF)
 - [ ] B3. E3 outcome learning.
 - [ ] B4. E4 company insight card.
 - [ ] B5. E11 upgrade moments.

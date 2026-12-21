@@ -263,6 +263,7 @@ MODEL_LABELS_AR: dict[str, str] = {
     "analytics.Segment": "الشرائح",
     "analytics.SavedReport": "التقارير المحفوظة",
     "analytics.DailyPick": "الاختيارات اليومية",
+    "analytics.DailyPlanItem": "الخطة اليومية",
     "analytics.WinbackTarget": "المستهدفون لاستعادة النشاط",
     "analytics.WinbackDraft": "مسودات استعادة النشاط",
 }

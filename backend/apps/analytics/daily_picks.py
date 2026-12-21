@@ -78,10 +78,6 @@ def _evaluate(profile, job):
 
 def build_for_user(user, day=None) -> list:
     """Create (or return) today's picks. Empty list when not switched on, not entitled, or no profile."""
-    from apps.employers.models import JobApplication
-    from apps.jobs.visibility import public_visible_jobs
-    from apps.users.models import SavedJob
-
     day = day or timezone.localdate()
     existing = list(DailyPick.objects.filter(user=user, day=day).select_related("job", "job__company")
                     .order_by("-score", "job_id"))
@@ -89,13 +85,37 @@ def build_for_user(user, day=None) -> list:
         return existing
     if not enabled(user) or not profile_ready(user) or not entitled(user):
         return []
-    profile = _profile(user)
-    skip = set(SavedJob.objects.filter(user=user).values_list("job_id", flat=True))
-    skip |= set(JobApplication.objects.filter(user=user).values_list("job_id", flat=True))
+    skip = seen_job_ids(user)
     skip |= set(DailyPick.objects.filter(user=user, day__gte=day - timedelta(days=NO_REPEAT_DAYS))
                 .values_list("job_id", flat=True))
+    out = []
+    for score, job, m in select_jobs(user, skip, PICKS):
+        reasons = (list(m.strengths) or [m.recommendation])[:4]
+        out.append(DailyPick.objects.get_or_create(
+            user=user, day=day, job=job, defaults={"score": round(score, 1), "reasons": reasons})[0])
+    return out
+
+
+def seen_job_ids(user) -> set:
+    """Jobs the user saved or applied to: never picked, never planned."""
+    from apps.employers.models import JobApplication
+    from apps.users.models import SavedJob
+
+    ids = set(SavedJob.objects.filter(user=user).values_list("job_id", flat=True))
+    ids |= set(JobApplication.objects.filter(user=user).values_list("job_id", flat=True))
+    return ids
+
+
+def select_jobs(user, skip_ids, limit) -> list:
+    """The best matches among recent jobs the user can apply to directly: [(score, job, match)], best first.
+
+    One selection for the daily picks and the daily plan (spec 14 E2): same rules, same engine, so the two never
+    disagree about what a good job is. `skip_ids` are jobs to leave out."""
+    from apps.jobs.visibility import public_visible_jobs
+
+    profile = _profile(user)
     jobs = (public_visible_jobs().filter(apply_url_verified=True).exclude(direct_apply_url="")
-            .exclude(pk__in=skip).select_related("company").prefetch_related("tags")
+            .exclude(pk__in=skip_ids).select_related("company").prefetch_related("tags")
             .order_by("-posted_at", "-created_at")[:CANDIDATES])
     scored = []
     for job in jobs:
@@ -103,12 +123,7 @@ def build_for_user(user, day=None) -> list:
         if found and found[0].overall_score >= MIN_SCORE:
             scored.append((found[0].overall_score, job, found[0]))
     scored.sort(key=lambda t: (-t[0], str(t[1].pk)))
-    out = []
-    for score, job, m in scored[:PICKS]:
-        reasons = (list(m.strengths) or [m.recommendation])[:4]
-        out.append(DailyPick.objects.get_or_create(
-            user=user, day=day, job=job, defaults={"score": round(score, 1), "reasons": reasons})[0])
-    return out
+    return scored[:limit]
 
 
 def present(user, picks) -> list:

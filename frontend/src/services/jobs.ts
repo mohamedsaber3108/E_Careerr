@@ -396,3 +396,32 @@ export interface DailyPicks {
 export async function fetchDailyPicks(): Promise<DailyPicks> {
   return apiRequest<DailyPicks>("/analytics/daily-picks/");
 }
+
+/**
+ * Spec 14 E2: today's plan, up to 3 jobs with reasons and the CV to send (GET /analytics/daily-plan/,
+ * apps/analytics/daily_plan.py). 403 feature_disabled while the daily_plan switch is off. The plan only suggests;
+ * the user applies by hand on the job page.
+ */
+export interface DailyPlanCv {
+  id: string;
+  title: string;
+  /** skills: the CV lists skills the job asks for. latest: none does, so the newest CV is suggested. */
+  basis: "skills" | "latest";
+  skills: string[];
+}
+
+export interface DailyPlanItem extends DailyPick {
+  position: number;
+  cv: DailyPlanCv | null;
+}
+
+export interface DailyPlan {
+  profile_ready: boolean;
+  entitled: boolean;
+  upgrade: UpgradeInfo | null;
+  plan: DailyPlanItem[];
+}
+
+export async function fetchDailyPlan(): Promise<DailyPlan> {
+  return apiRequest<DailyPlan>("/analytics/daily-plan/");
+}

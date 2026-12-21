@@ -451,6 +451,15 @@
    "in_catalogue_yaml": true
   },
   {
+   "key": "daily_plan",
+   "label": "Daily plan (up to 3 jobs a day with reasons and the CV to send)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/analytics/daily-plan"
+   ]
+  },
+  {
    "key": "job_alerts",
    "label": "Job alerts and email digests",
    "kind": "individual",

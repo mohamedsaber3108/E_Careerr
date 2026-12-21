@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MOTION } from "@/lib/motion-tokens";
 import { DailyPicks } from "@/components/dashboard/DailyPicks";
+import { DailyPlan } from "@/components/dashboard/DailyPlan";
 import { ApplicationsSummaryCard, ProfileStrengthCard, StartHereCard, hasNoCv } from "@/components/dashboard/CandidateCards";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
@@ -133,6 +134,7 @@ export default function Dashboard() {
         {/* A brand-new user starts with the CV; picks follow once the server has something to match. */}
         {hasNoCv(completion) && <StartHereCard isAr={isAr} />}
 
+        <DailyPlan isAr={isAr} />
         <DailyPicks isAr={isAr} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

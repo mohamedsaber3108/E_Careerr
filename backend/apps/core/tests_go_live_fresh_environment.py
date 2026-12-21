@@ -45,7 +45,7 @@ SEED_ORDER = [
 # rashid_cosmetics is its sibling theme perk; both are seeded OFF.
 # job_trust_signals (spec 14 E1) is read with default=False in the job serializers and seeded OFF.
 CODE_DEFAULT_OFF_EXTRA = {"entitlements_enforced", "promotions", "daily_picks", "featured_jobs", "priority_support",
-                          "urgent_badge", "rashid_reactions", "rashid_cosmetics", "job_trust_signals"}
+                          "urgent_badge", "rashid_reactions", "rashid_cosmetics", "job_trust_signals", "daily_plan"}
 
 
 def _code_default(key: str) -> bool:

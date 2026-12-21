@@ -22,8 +22,10 @@ CATEGORY = "catalogue"
 #                   default=False so a database without the row behaves the same.
 #   job_trust_signals  (spec 14 E1) is live in the job list and page API but starts OFF by owner order; the
 #                   serializers read it with default=False (apps/jobs/serializers.py::_trust_for).
+#   daily_plan      (spec 14 E2) has a live API route and starts OFF by owner order; the view and the builder read
+#                   it with default=False (apps/analytics/daily_plan.py, views_plan.py).
 SEED_OFF = frozenset({"featured_jobs", "priority_support", "urgent_badge", "rashid_reactions", "rashid_cosmetics",
-                      "job_trust_signals"})
+                      "job_trust_signals", "daily_plan"})
 
 
 def seed_state(key: str) -> bool:
