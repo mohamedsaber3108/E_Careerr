@@ -12,6 +12,7 @@ Updated 2026-12-21 13:40 UTC by Kiro.
 | Last green CI | #241 head: all checks green (read 2026-12-21 13:40 UTC); main 9577e742 deployed |
 | Host disk (Kiro host) | 94%; production server disk 21 GB free, memory 1.9 GB (tight: Celery had to be stopped for the deploy; see "Needs" in the chat about a bigger instance) |
 | Deploy notes | Part 1 of deploy-1219 refused a good frontend build on the first live run (grep -q under pipefail, exit 141). Fixed on branch `ecareer/release-1219` (sha256 5202edad...), NOT in main: main still has the first version of `deploy/deploy-1219.sh`. Next release script must not pipe into `grep -q` |
+| Blocked-rows triage | DONE 2026-12-21 (owner order "reduce what waits on me"): 36 rows tested; ADM-17 and AI-02 moved to 🟡; S14-B9 and the WhatsApp part of FT-10 queued to be built OFF in batch 04; 32 stay with the owner (list in PROGRESS.md). Built under that order: `send_test_career_digest` command, digest template row (emails 0007), Arabic section of the digest template, ADR 0013. The weekly digest could never have sent before (no template row, invalid type) |
 | Next step for Kiro | 1) read CI of #241, then build S14-B3 (outcome learning) on `ecareer/batch-01-trust-and-plan`; 2) sync main into development in a small PR after batch 01 (RUN_STATE.md, PROGRESS.md, DEPLOY.md conflict on purpose: take development text plus this file); 3) release 1220 = development with batch 01. Issue #231: the agent token cannot comment (HTTP 403); CLAIM/DONE lives here and in PR bodies |
 
 ## Rules for this file
