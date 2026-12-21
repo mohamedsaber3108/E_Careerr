@@ -292,7 +292,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 14 | S14-A3 | T8 move root docs; T9 logs out of git (report personal data found, do not print  | ✅ | PR #199 merged (57 root docs archived, 3 logs untracked) |
 | Spec 14 | S14-A4 | T7 frontend smoke tests for pages without tests. | ✅ | PR #200 merged (smoke tests for 9 untested pages) |
 | Spec 14 | S14-A5 | T10 matching design doc `docs/decisions/0011-matching-interface.md`, then adapte | ✅ | PR #202 merged (one matching interface; digest and alert bugs fixed; digest switch OFF) |
-| Spec 14 | S14-B1 | E1 visible trust + repost count. | ❌ |  |
+| Spec 14 | S14-B1 | E1 visible trust + repost count. | ✅ | PR #241 (batch 01), 7efee2cc: `Job.repost_count`, `jobs/trust.py`, `JobTrustLine` on card and page, AR/EN; switch `job_trust_signals` OFF. Built; not in a release yet (goes live only after a deploy and the owner turning the switch on) |
 | Spec 14 | S14-B2 | E2 daily plan. | ❌ |  |
 | Spec 14 | S14-B3 | E3 outcome learning. | ❌ |  |
 | Spec 14 | S14-B4 | E4 company insight card. | ❌ |  |
