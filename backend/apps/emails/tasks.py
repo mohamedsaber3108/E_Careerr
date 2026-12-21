@@ -496,6 +496,44 @@ def send_weekly_career_digest():
     return digests_sent
 
 
+@shared_task
+def send_monthly_career_report():
+    """FT-18: email each eligible job seeker their monthly self-development report (Career data only).
+    Runs on the 1st of each month at 9 AM. Needs BOTH switches: `monthly_report` (the feature) and
+    `monthly_report_email` (this send), seeded OFF. One email per person and month (MonthlyReport.emailed_at)."""
+    from apps.analytics import monthly_report
+    from apps.core.flags import is_enabled
+
+    if not is_enabled(monthly_report.EMAIL_FLAG, default=False) or not is_enabled(monthly_report.FLAG, default=False):
+        logger.info("Monthly career report skipped: a switch is off")
+        return 0
+
+    from apps.legal.services import can_send_marketing
+
+    sent = skipped = 0
+    for user in User.objects.filter(role__in=['jobseeker', 'user'], is_active=True).iterator():
+        try:
+            if not monthly_report.enabled(user) or not monthly_report.email_enabled(user):
+                continue  # a per-user or per-company override turned it off
+            if not monthly_report.entitlement(user)[0] or not can_send_marketing(user, "email"):
+                skipped += 1
+                continue
+            report = monthly_report.get_or_build(user)
+            if report is None or report.emailed_at is not None:
+                continue
+            ok, _ = email_service.send_template_email(
+                user=user, template_type='monthly_career_report',
+                context_data=monthly_report.email_context(user, report.data))
+            if ok:
+                report.emailed_at = timezone.now()
+                report.save(update_fields=["emailed_at"])
+                sent += 1
+        except Exception:
+            logger.exception("Error sending the monthly career report to user %s", user.pk)
+    logger.info("Monthly career reports sent: %s, skipped (not entitled or not marketing-eligible): %s", sent, skipped)
+    return sent
+
+
 @shared_task(time_limit=120, soft_time_limit=100)
 def dispatch_center_campaigns():
     """Email Center: start scheduled campaigns that are due, send one rate-limited batch of each running campaign,

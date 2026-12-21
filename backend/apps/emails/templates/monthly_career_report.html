@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your monthly career report</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; background-color: #f4f4f4; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .header { background: #092522; color: white; padding: 30px 20px; text-align: center; }
+        .header h1 { margin: 0; font-size: 26px; }
+        .content { padding: 30px 20px; }
+        .section { margin-bottom: 26px; }
+        .section h2 { color: #092522; font-size: 19px; margin-bottom: 12px; border-bottom: 2px solid #092522; padding-bottom: 8px; }
+        .stats { background: #F8F6F1; padding: 14px 18px; border-radius: 8px; }
+        .stats p { margin: 4px 0; }
+        .stats strong { color: #092522; }
+        .steps { margin: 0; padding-inline-start: 22px; }
+        .footer { background: #333; color: #fff; padding: 20px; text-align: center; font-size: 12px; }
+        .cta-button { display: inline-block; background: #092522; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <!-- Arabic first, then English: the same facts in both. Career data only: no practice pages. -->
+    <div class="container" dir="rtl" lang="ar" style="text-align: right;">
+        <div class="header">
+            <img src="https://jobs.usamif.com/brand/usam-jobs-email-logo.png?v=2" alt="USAM Jobs" width="180" height="40" style="height: 40px; width: 180px; margin-bottom: 16px; border: 0;" />
+            <h1>تقريرك المهني الشهري</h1>
+            <p>مرحبًا {{ user_name }}، هذا ملخص الفترة من {{ period_start }} إلى {{ period_end }}.</p>
+        </div>
+        <div class="content">
+            <div class="section">
+                <h2>طلباتك</h2>
+                <div class="stats">
+                    <p>وظائف حفظتها: <strong>{{ applications.saved }}</strong></p>
+                    <p>وظائف فتحت صفحة التقديم لها: <strong>{{ applications.opened }}</strong></p>
+                    <p>طلبات قدّمت عليها: <strong>{{ applications.applied }}</strong></p>
+                    <p>وصلت إلى مقابلة: <strong>{{ applications.interview }}</strong></p>
+                    <p>عروض عمل: <strong>{{ applications.offer }}</strong></p>
+                </div>
+            </div>
+            <div class="section">
+                <h2>مهاراتك</h2>
+                <div class="stats">
+                    <p>عدد مهاراتك الآن: <strong>{{ skills.total }}</strong>{% if skills.previous_total is not None %} (الشهر الماضي: {{ skills.previous_total }}){% endif %}</p>
+                    <p>مهارات أضفتها هذا الشهر: <strong>{{ skills.added }}</strong></p>
+                    <p>مهارات موثّقة: <strong>{{ skills.verified }}</strong></p>
+                </div>
+            </div>
+            {% if score %}
+            <div class="section">
+                <h2>درجة موهبتك</h2>
+                <div class="stats">
+                    <p>الدرجة الآن: <strong>{{ score.overall }}</strong> من 100</p>
+                    {% if score.change is not None %}
+                    <p>التغيير عن الشهر الماضي: <strong>{% if score.change > 0 %}+{{ score_change_abs }}{% elif score.change < 0 %}-{{ score_change_abs }}{% else %}0{% endif %}</strong></p>
+                    {% endif %}
+                    <p>أقوى جانب: <strong>{{ strongest_ar }}</strong> · أضعف جانب: <strong>{{ weakest_ar }}</strong></p>
+                </div>
+            </div>
+            {% endif %}
+            {% if steps %}
+            <div class="section">
+                <h2>خطواتك القادمة</h2>
+                <ol class="steps">
+                    {% for step in steps %}<li><a href="{{ platform_url }}{{ step.link }}">{{ step.ar }}</a></li>{% endfor %}
+                </ol>
+            </div>
+            {% endif %}
+            <a href="{{ platform_url }}/app/dashboard" class="cta-button">افتح لوحة التحكم</a>
+        </div>
+    </div>
+
+    <div class="container" dir="ltr" lang="en" style="text-align: left;">
+        <div class="header">
+            <h1>Your monthly career report</h1>
+            <p>Hi {{ user_name }}, here is {{ period_start }} to {{ period_end }}.</p>
+        </div>
+        <div class="content">
+            <div class="section">
+                <h2>Your applications</h2>
+                <div class="stats">
+                    <p>Jobs you saved: <strong>{{ applications.saved }}</strong></p>
+                    <p>Jobs where you opened the apply page: <strong>{{ applications.opened }}</strong></p>
+                    <p>Applications you made: <strong>{{ applications.applied }}</strong></p>
+                    <p>Reached an interview: <strong>{{ applications.interview }}</strong></p>
+                    <p>Offers: <strong>{{ applications.offer }}</strong></p>
+                </div>
+            </div>
+            <div class="section">
+                <h2>Your skills</h2>
+                <div class="stats">
+                    <p>Skills now: <strong>{{ skills.total }}</strong>{% if skills.previous_total is not None %} (last month: {{ skills.previous_total }}){% endif %}</p>
+                    <p>Skills you added this month: <strong>{{ skills.added }}</strong></p>
+                    <p>Verified skills: <strong>{{ skills.verified }}</strong></p>
+                </div>
+            </div>
+            {% if score %}
+            <div class="section">
+                <h2>Your talent score</h2>
+                <div class="stats">
+                    <p>Score now: <strong>{{ score.overall }}</strong> out of 100</p>
+                    {% if score.change is not None %}
+                    <p>Change since last month: <strong>{% if score.change > 0 %}+{{ score_change_abs }}{% elif score.change < 0 %}-{{ score_change_abs }}{% else %}0{% endif %}</strong></p>
+                    {% endif %}
+                    <p>Strongest: <strong>{{ strongest_en }}</strong> · Weakest: <strong>{{ weakest_en }}</strong></p>
+                </div>
+            </div>
+            {% endif %}
+            {% if steps %}
+            <div class="section">
+                <h2>Your next steps</h2>
+                <ol class="steps">
+                    {% for step in steps %}<li><a href="{{ platform_url }}{{ step.link }}">{{ step.en }}</a></li>{% endfor %}
+                </ol>
+            </div>
+            {% endif %}
+            <a href="{{ platform_url }}/app/dashboard" class="cta-button">Open your dashboard</a>
+        </div>
+        <div class="footer">
+            <p>You get this email because you agreed to emails from USAM Jobs. You can change this in your notification settings.</p>
+            <p><a href="{{ platform_url }}/app/notification-preferences" style="color:#fff;">{{ platform_url }}/app/notification-preferences</a></p>
+        </div>
+    </div>
+</body>
+</html>

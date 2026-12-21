@@ -198,7 +198,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Matrix | FT-15 | CV builder: Arabic/English RTL, ATS view, PDF and DOCX export, versions, delete  | ❌ | not started (part exists: `pages/ResumeBuilder.tsx`, `backend/apps/resume/export_service.p |
 | Matrix | FT-16 | Cross-sell loop: skill gap to an Education course, mastery raises Talent Score,  | ⛔ | owner decision (waits for SSO, SHC-11) |
 | Matrix | FT-17 | Ads inside agents and promoted listings (Sponsored label, never in CV or intervi | ⛔ | owner decision (money, advertiser billing) |
-| Matrix | FT-18 | Monthly "self development and skills" report | ⛔ | owner decision (which products; the owner note is unclear) |
+| Matrix | FT-18 | Monthly "self development and skills" report | 🟡 | built, Career data only (owner 2026-12-21), both switches OFF: `monthly_report` (dashboard card + API) and `monthly_report_email` (1st of the month, 9 AM). Test send: `send_test_monthly_report --to <staff email>`. Needs the owner to turn the switches on and set which plans get it |
 | Matrix | FT-19 | Commercial plans: 90-day plan, university graduate programme, hire-train pilot,  | ⛔ | owner decision (commercial terms, spend). Part exists: `pages/Referrals.tsx` |
 | Matrix | FT-20 | Meilisearch instant search | 🚫 | rejected: Typesense and Postgres fallback in base (`search/typesense_plugin.py`, `postgres |
 | Matrix | FT-21 | 12 starter docs sections for every platform | 🚫 | rejected: landing owns docs |
