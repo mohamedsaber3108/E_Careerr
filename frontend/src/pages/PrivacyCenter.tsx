@@ -248,7 +248,8 @@ export default function PrivacyCenter() {
             <div className="flex items-center justify-between rounded-xl border border-border p-3">
               <p className="text-body">{isAr ? "مرئي لأصحاب العمل الموثقين" : "Discoverable by verified employers"}</p>
               {discoverable === null ? <Loader2 className="h-4 w-4 animate-spin" /> : (
-                <Switch checked={discoverable} disabled={savingDiscover} onCheckedChange={toggleDiscoverable} />
+                <Switch checked={discoverable} disabled={savingDiscover} onCheckedChange={toggleDiscoverable}
+                  aria-label={isAr ? "مرئي لأصحاب العمل الموثقين" : "Discoverable by verified employers"} />
               )}
             </div>
           </CardContent>
@@ -268,12 +269,14 @@ export default function PrivacyCenter() {
                 <div className="flex items-center justify-between rounded-xl border border-border p-3">
                   <p className="text-body">{isAr ? "رسائل بريد تسويقية" : "Marketing emails"}</p>
                   <Switch checked={marketing.email_marketing_opt_in} disabled={savingMarketing}
-                    onCheckedChange={(v) => toggleMarketing("email_marketing_opt_in", v)} />
+                    onCheckedChange={(v) => toggleMarketing("email_marketing_opt_in", v)}
+                    aria-label={isAr ? "رسائل بريد تسويقية" : "Marketing emails"} />
                 </div>
                 <div className="flex items-center justify-between rounded-xl border border-border p-3">
                   <p className="text-body">{isAr ? "رسائل نصية تسويقية" : "Marketing SMS"}</p>
                   <Switch checked={marketing.sms_marketing_opt_in} disabled={savingMarketing}
-                    onCheckedChange={(v) => toggleMarketing("sms_marketing_opt_in", v)} />
+                    onCheckedChange={(v) => toggleMarketing("sms_marketing_opt_in", v)}
+                    aria-label={isAr ? "رسائل نصية تسويقية" : "Marketing SMS"} />
                 </div>
               </>
             )}
@@ -289,8 +292,9 @@ export default function PrivacyCenter() {
           <CardContent className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label>{isAr ? "نوع الطلب" : "Request type"}</Label>
+                <Label htmlFor="dsr-type">{isAr ? "نوع الطلب" : "Request type"}</Label>
                 <select
+                  id="dsr-type"
                   value={dsrType}
                   onChange={(e) => setDsrType(e.target.value)}
                   className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-body"

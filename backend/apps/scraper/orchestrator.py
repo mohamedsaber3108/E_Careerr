@@ -589,8 +589,7 @@ class ScraperOrchestrator:
                 except Exception as ce:
                     # Capture the REAL persistence error instead of hiding it.
                     metrics.reject(PERSISTENCE_ERROR, f"{type(ce).__name__}: {ce}")
-                    logger.error("job_persistence_failed", error=str(ce),
-                                 error_type=type(ce).__name__, title=job_data.get('title'))
+                    logger.error("job_persistence_failed", extra={"error": str(ce), "error_type": type(ce).__name__, "title": job_data.get('title')})
                     continue
 
                 added_count += 1

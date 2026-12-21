@@ -187,7 +187,7 @@ class ToolRegistry:
                 result.text = f"{result.text}\n\n{ESTIMATE_LABEL.get(ctx.language, ESTIMATE_LABEL['en'])}"
             return result
         except Exception as exc:  # pragma: no cover - defensive
-            logger.warning("tool_execution_failed", tool=name, error=str(exc))
+            logger.warning("tool_execution_failed", extra={"tool": name, "error": str(exc)})
             return ToolResult(text=f"Could not complete '{name}' right now. Please try again shortly.")
 
 
@@ -258,7 +258,7 @@ def _search_jobs(ctx: ToolContext) -> ToolResult:
     try:
         response = service.search_jobs(SearchQuery(q=query, filters=filters, page=1, per_page=limit))
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("tool_search_jobs_failed", error=str(exc))
+        logger.warning("tool_search_jobs_failed", extra={"error": str(exc)})
         return ToolResult(text="Job search is temporarily unavailable. Please try again shortly.")
 
     hits = getattr(response, "hits", []) or []
@@ -293,7 +293,7 @@ def _analyze_skill_gap(ctx: ToolContext) -> ToolResult:
     try:
         result = SkillGapAnalyzer(user).analyze()
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("tool_skill_gap_failed", error=str(exc))
+        logger.warning("tool_skill_gap_failed", extra={"error": str(exc)})
         return ToolResult(text="Could not perform skill gap analysis. Please add target roles and skills to your career profile first.")
 
     missing = result.get("missing_skills", []) or []
@@ -368,7 +368,7 @@ def _get_recommendations(ctx: ToolContext) -> ToolResult:
         engine = RecommendationEngine(user)
         jobs = engine.get_recommendations(n_recommendations=limit)
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("tool_recommendations_failed", error=str(exc))
+        logger.warning("tool_recommendations_failed", extra={"error": str(exc)})
         return ToolResult(text="Recommendations are temporarily unavailable. Please try again shortly.")
 
     if not jobs:
@@ -653,7 +653,7 @@ def _cv_review(ctx: ToolContext) -> ToolResult:
     try:
         response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.5, operation="cv_review")
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("tool_cv_review_failed", error=str(exc))
+        logger.warning("tool_cv_review_failed", extra={"error": str(exc)})
         return ToolResult(text="Could not review the CV right now. Please try again shortly.")
 
     sources = [EvidenceSource(source_type="cv", source_id=str(profile.pk), label="CV", owner_user_id=ctx.user_id)]
@@ -718,7 +718,7 @@ def _cover_letter(ctx: ToolContext) -> ToolResult:
     try:
         response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.7, operation="cover_letter")
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("tool_cover_letter_failed", error=str(exc))
+        logger.warning("tool_cover_letter_failed", extra={"error": str(exc)})
         return ToolResult(text="Could not write the cover letter right now. Please try again shortly.")
 
     note = COVER_LETTER_CONTACT_NOTE.get((getattr(ctx, "language", "") or "en")[:2], COVER_LETTER_CONTACT_NOTE["en"])
@@ -750,7 +750,7 @@ def _linkedin_optimizer(ctx: ToolContext) -> ToolResult:
     try:
         response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=2000, temperature=0.7, operation="linkedin_optimizer")
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("tool_linkedin_optimizer_failed", error=str(exc))
+        logger.warning("tool_linkedin_optimizer_failed", extra={"error": str(exc)})
         return ToolResult(text="Could not generate LinkedIn suggestions right now. Please try again shortly.")
 
     sources = []
@@ -833,7 +833,7 @@ def _course_advisor(ctx: ToolContext) -> ToolResult:
     try:
         response = bedrock_service.invoke_model(prompt=prompt, system_prompt=system_prompt, max_tokens=1500, temperature=0.5, operation="course_advisor")
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("tool_course_advisor_failed", error=str(exc))
+        logger.warning("tool_course_advisor_failed", extra={"error": str(exc)})
         return ToolResult(text="Could not generate course recommendations right now. Please try again shortly.")
 
     return ToolResult(text=response)

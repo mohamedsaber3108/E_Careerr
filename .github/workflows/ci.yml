@@ -379,6 +379,9 @@ jobs:
           # /legal/* pages; --activate-drafts is allowed because DEBUG is on.
           python manage.py seed_legal --activate-drafts
           python manage.py seed_jobs
+          # Direct-apply jobs, the employer and staff test accounts. Seeded here, before the server starts:
+          # running it from a spec while the server writes to the same SQLite file locks the database.
+          python manage.py seed_e2e
           nohup python manage.py runserver 0.0.0.0:8000 > /tmp/backend.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:8000/health/ >/dev/null && break; sleep 2; done
           curl -fsS http://localhost:8000/health/ || (tail -50 /tmp/backend.log; exit 1)
