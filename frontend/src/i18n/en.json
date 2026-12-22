@@ -1693,5 +1693,16 @@
     "doneCancel": "Your plan will end at the period end.",
     "doneUndo": "Your plan will continue.",
     "failed": "Could not change the plan. Please try again."
+  },
+  "rashidEmployer": {
+    "ranking_note": "This order comes from the scores on each card and the criteria you set. It is a guide. A person decides who moves forward.",
+    "shortlist_note": "A shortlist saves time. It does not replace your review. A person decides who is invited.",
+    "pool_note": "Talent pools only group people you chose. Nothing is sent to a candidate until a person on your team decides to.",
+    "title": "Rashid, your hiring guide"
+  },
+  "rashidStage": {
+    "previous": "Previous",
+    "next": "Next",
+    "stop": "Stop the tour"
   }
 }

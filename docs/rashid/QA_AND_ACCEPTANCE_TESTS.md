@@ -18,7 +18,8 @@ means the work is in the next batch.
 | Vector fallback when the asset is missing | | next (with the Rive renderer) |
 | Asset validator refuses a bad `.riv` | | next |
 | One snapshot per state, Arabic and English | Playwright | next |
-| pointAt mirrors in RTL | | next |
+| pointAt mirrors in RTL | `rasheed-attention.test.tsx` | done |
+| Two modes share one runtime; employer outfit follows the area | `rasheed-modes.test.tsx` | done |
 | Reduced motion shows a still pose | | next |
 | Cleanup on unmount, no growth over 200 changes | | next |
 

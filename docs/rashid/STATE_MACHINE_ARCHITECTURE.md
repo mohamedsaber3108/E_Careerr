@@ -20,7 +20,7 @@ keeps running.
 | `talking` | boolean | The mouth layer is speaking |
 | `listening` | boolean | Lean in, attentive |
 | `thinking` | boolean | Hand to chin, eyes up |
-| `lookX`, `lookY` | number -1..1 | Gaze (already mirrored for Arabic by the code) |
+| `lookX`, `lookY` | number -1..1 | Gaze, physical: -1 is the left of the screen, +1 the right, in Arabic too (the artboard is never flipped) |
 | `progress` | number 0..100 | A progress moment |
 | `viseme` | number 0..14 | Mouth shape, Oculus order: sil, PP, FF, TH, DD, kk, CH, SS, nn, RR, aa, E, I, O, U |
 

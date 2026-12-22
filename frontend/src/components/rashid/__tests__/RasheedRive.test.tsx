@@ -108,7 +108,7 @@ describe("RasheedRive", () => {
     expect(value(rive, "viseme")).toBe(10);
   });
 
-  it("mirrors the gaze in an Arabic layout and not in English", async () => {
+  it("sends the same physical gaze in an Arabic layout as in English (the artboard is never flipped)", async () => {
     const rive = fakeRive();
     const { unmount } = mount();
     act(() => controller.setGaze({ x: 0.6, y: 0.2 }));
@@ -119,7 +119,7 @@ describe("RasheedRive", () => {
     const arabic = fakeRive();
     mount();
     act(() => controller.setGaze({ x: 0.6, y: 0.2 }));
-    await waitFor(() => expect(value(arabic, "lookX")).toBe(-0.6));
+    await waitFor(() => expect(value(arabic, "lookX")).toBe(0.6));
     expect(value(arabic, "lookY")).toBe(0.2);
   });
 

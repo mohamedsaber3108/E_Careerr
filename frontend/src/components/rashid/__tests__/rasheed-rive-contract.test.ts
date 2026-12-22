@@ -10,7 +10,7 @@ import {
   TRIGGER_FOR_STATE,
   checkRiveContract,
   emotionIndex,
-  mirrorGaze,
+  clampGaze,
   stateIndex,
   strongestViseme,
   type RiveFileInfo,
@@ -102,12 +102,13 @@ describe("what is sent to the state machine", () => {
     expect(strongestViseme(w)).toBe(10);
   });
 
-  it("the gaze is mirrored only in a right-to-left layout and always clamped", () => {
-    expect(mirrorGaze(0.5, false)).toBe(0.5);
-    expect(mirrorGaze(0.5, true)).toBe(-0.5);
-    expect(mirrorGaze(3, false)).toBe(1);
-    expect(mirrorGaze(3, true)).toBe(-1);
-    expect(mirrorGaze(0, true)).toBe(-0);
+  it("the gaze is physical: it is clamped and never mirrored, so Rasheed looks at the real element in Arabic too", () => {
+    expect(clampGaze(0.5)).toBe(0.5);
+    expect(clampGaze(-0.5)).toBe(-0.5);
+    expect(clampGaze(3)).toBe(1);
+    expect(clampGaze(-3)).toBe(-1);
+    expect(clampGaze(0)).toBe(0);
+    expect(clampGaze(Number.NaN)).toBe(0);
   });
 
   it("every trigger a state fires is in the contract, and only one-shot or presenting states fire", () => {

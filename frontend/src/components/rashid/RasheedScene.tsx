@@ -3,6 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Search, Sparkles, FileText, CheckCircle2 } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { RASHEED_PALETTE } from "./rasheed-tokens";
+import { useRasheed } from "./rasheed-state";
 
 /**
  * RasheedScene — Rasheed, the platform's AI career coach, as a LIVE character.
@@ -47,6 +48,9 @@ export function RasheedScene({ className = "" }: { className?: string }) {
   const reduced = useReducedMotion();
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  // Employer area (spec 11 R17): a dark blazer over the T-shirt. Outside a provider this is always the candidate look.
+  const employer = useRasheed().variant === "employer";
+  const sleeve = employer ? C.blazer : "url(#rs-body)";
   const [i, setI] = useState(0);
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
   const figureRef = useRef<HTMLElement>(null);
@@ -156,6 +160,15 @@ export function RasheedScene({ className = "" }: { className?: string }) {
           {/* Subtle chest zip + collar seam */}
           <path d="M200 300 V392" stroke={C.bodyDeep} strokeWidth="3" opacity="0.5" strokeLinecap="round" />
           <path d="M168 306 Q200 296 232 306" stroke={C.bodyHi} strokeWidth="3" fill="none" opacity="0.55" strokeLinecap="round" />
+          {employer && (
+            <g data-testid="rasheed-blazer">
+              <path d="M104 400 Q108 300 200 288 L200 400 Z" fill={C.blazer} />
+              <path d="M296 400 Q292 300 200 288 L200 400 Z" fill={C.blazer} />
+              <path d="M178 294 L200 344 L222 294 Z" fill={C.tshirt} />
+              <path d="M166 298 L200 356 L172 400" stroke={C.blazerEdge} strokeWidth="4" fill="none" strokeLinejoin="round" />
+              <path d="M234 298 L200 356 L228 400" stroke={C.blazerEdge} strokeWidth="4" fill="none" strokeLinejoin="round" />
+            </g>
+          )}
           {/* Lanyard/badge — a coach credential, brand touch */}
           <path d="M186 300 L182 348" stroke={C.accent} strokeWidth="4" strokeLinecap="round" />
           <path d="M214 300 L218 348" stroke={C.accent} strokeWidth="4" strokeLinecap="round" />
@@ -164,7 +177,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
           <rect x="186" y="360" width="20" height="4" rx="2" fill={C.body} opacity="0.4" />
 
           {/* Left arm — resting */}
-          <path d="M118 322 Q98 356 110 392" stroke="url(#rs-body)" strokeWidth="30" strokeLinecap="round" fill="none" />
+          <path d="M118 322 Q98 356 110 392" stroke={sleeve} strokeWidth="30" strokeLinecap="round" fill="none" />
 
           {/* Right arm — holds device, lifts when presenting */}
           <motion.g
@@ -172,7 +185,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
             transition={{ type: "spring", stiffness: 70, damping: 12 }}
             style={{ transformOrigin: "284px 318px" }}
           >
-            <path d="M284 318 Q322 340 302 372" stroke="url(#rs-body)" strokeWidth="30" strokeLinecap="round" fill="none" />
+            <path d="M284 318 Q322 340 302 372" stroke={sleeve} strokeWidth="30" strokeLinecap="round" fill="none" />
             <ellipse cx="300" cy="372" rx="16" ry="13" fill={C.hand} />
           </motion.g>
         </motion.g>
