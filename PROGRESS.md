@@ -163,7 +163,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Matrix | FE-02 | First-visit onboarding dialog off-screen behind a full-page blur: content and Sk | ✅ | DONE (dev 2eda824, PR #183; live 0336805) |
 | Matrix | FE-03 | Public job search, job pages and category pages without login; pre-render or ser | ✅ | merged: #157 `75ec572` (job pages show in search). Code: `/jobs`, `/jobs/:id`, `/companies |
 | Matrix | FE-04 | Brand colours kept but used better on every page: one primary action colour, sur | ❌ | not started (part exists: tokens in `frontend/src/index.css`, `tailwind.usam.ts`, `fronten |
-| Matrix | FE-05 | Which brand colour set is current: night #071F1D / gold #D8AF55 (new_4) or ink # | ⛔ | owner decision (pick one set; code today uses #0A3836 teal, `index.css`) |
+| Matrix | FE-05 | Which brand colour set is current: night #071F1D / gold #D8AF55 (new_4) or ink # | ✅ | owner delegated the pick (2026-12-21): "ink" anchor `#092522` + calm gold, emerald stays the action accent; `docs/decisions/0014-brand-colours.md`; own PR, revert = revert the PR. Built; not live until merged and deployed |
 | Matrix | FE-06 | Motion pack: hover .16 s, panels and page fade-in .25 s, dialog fade+scale .2 s, | ❌ | not started (part exists: `components/motion/*` with `RouteTransition.tsx`, `PageTransitio |
 | Matrix | FE-07 | Landing page finish: real Egyptian jobs above the fold (5), one primary CTA, no  | ❌ | not started (part exists: `components/landing/HeroSection.tsx`, `HeroAssistant.tsx`, `FaqS |
 | Matrix | FE-08 | Fonts: heading serif plus an Arabic font pair, self-hosted (no external font cal | ✅ | merged: #37 `783c877` (fonts). Code: `frontend/src/index.css` header says Inter (Latin) pl |

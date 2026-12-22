@@ -20,17 +20,17 @@
 
   /* ─── LIGHT THEME (default) ─── */
   :root {
-    /* Core palette — brand teal preserved */
-    --primary: 178 72% 13%;          /* #0A3836 — brand teal */
+    /* Core palette — brand ink (docs/decisions/0014-brand-colours.md; was teal #0A3836) */
+    --primary: 174 61% 9%;           /* #092522 — brand ink */
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 178 66% 19%;    /* slightly lifted teal for the "chamber" gradient */
-    --primary-muted: 178 38% 90%;
-    --primary-deep: 178 78% 9%;      /* deepest teal for chamber floors */
+    --primary-hover: 174 58% 15%;    /* slightly lifted ink for the "chamber" gradient */
+    --primary-muted: 174 32% 90%;
+    --primary-deep: 174 70% 6%;      /* deepest ink for chamber floors */
 
     /* Signal accent — one warm signal color, used sparingly (badges, live dots,
-       key highlights). Warm amber reads against the cool teal without competing. */
-    --signal: 38 92% 55%;            /* warm amber signal */
-    --signal-foreground: 178 78% 9%;
+       key highlights). A calm gold (#D7A842) reads against the ink without competing. */
+    --signal: 41 65% 55%;            /* gold signal */
+    --signal-foreground: 174 70% 6%;
 
     /* Brand green — energetic action/accent (Section 26). The deep-teal
        --primary stays the anchor; this is the lively green for CTAs, hovers and
@@ -51,14 +51,14 @@
     /* Surface levels */
     --surface-1: 0 0% 100%;
     --surface-2: 40 24% 94%;         /* warm sand card wash */
-    --surface-3: 178 20% 88%;        /* teal-tinted */
+    --surface-3: 174 18% 88%;        /* ink-tinted */
     --surface-elevated: 0 0% 100%;
 
     /* Secondary / Accent */
-    --secondary: 178 26% 86%;        /* soft teal mist #BECFCF-ish, richer */
-    --secondary-foreground: 178 72% 13%;
-    --accent: 178 30% 93%;
-    --accent-foreground: 178 72% 13%;
+    --secondary: 174 24% 86%;        /* soft ink mist, richer */
+    --secondary-foreground: 174 61% 9%;
+    --accent: 174 28% 93%;
+    --accent-foreground: 174 61% 9%;
 
     /* Muted / Subtle */
     --muted: 40 20% 93%;             /* warm muted */
@@ -80,7 +80,7 @@
     --border: 40 14% 85%;
     --border-subtle: 40 16% 90%;
     --input: 40 14% 54%;
-    --ring: 178 72% 13%;
+    --ring: 174 61% 9%;
 
     /* Radius scale */
     --radius-xs: 0.25rem;
@@ -97,7 +97,7 @@
     --shadow-md: 0 4px 6px -1px hsl(0 0% 0% / 0.07), 0 2px 4px -2px hsl(0 0% 0% / 0.05);
     --shadow-lg: 0 10px 15px -3px hsl(0 0% 0% / 0.08), 0 4px 6px -4px hsl(0 0% 0% / 0.04);
     --shadow-xl: 0 20px 25px -5px hsl(0 0% 0% / 0.1), 0 8px 10px -6px hsl(0 0% 0% / 0.04);
-    --shadow-glow: 0 0 20px hsl(178 72% 13% / 0.12);
+    --shadow-glow: 0 0 20px hsl(174 61% 9% / 0.12);
 
     /* Blur levels */
     --blur-sm: 4px;
@@ -119,12 +119,12 @@
     /* Sidebar tokens */
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 0 0% 20%;
-    --sidebar-primary: 178 72% 13%;
+    --sidebar-primary: 174 61% 9%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 180 18% 93%;
-    --sidebar-accent-foreground: 178 72% 13%;
+    --sidebar-accent-foreground: 174 61% 9%;
     --sidebar-border: 0 0% 90%;
-    --sidebar-ring: 178 72% 13%;
+    --sidebar-ring: 174 61% 9%;
 
     /* Location type semantic tokens */
     --location-remote-bg: 152 50% 92%;
@@ -148,7 +148,7 @@
     --primary-hover: 160 66% 54%;    /* Brand Bright — hover/lift */
     --primary-muted: 168 34% 16%;    /* Brand Surface — tinted fill */
     --primary-deep: 170 50% 12%;     /* Brand Deep — chamber floors */
-    --signal: 38 90% 60%;            /* warm amber, unchanged (distinct accent) */
+    --signal: 41 65% 58%;            /* gold (#D7A842 family), a distinct accent */
     --signal-foreground: 0 0% 7%;
 
     /* Layered deep-green surfaces (not one flat black). Hue drifts 174→168 and
@@ -224,7 +224,7 @@
     --primary-hover: 158 68% 58%;
     --primary-muted: 168 38% 12%;
     --primary-deep: 170 52% 10%;
-    --signal: 38 88% 58%;
+    --signal: 41 64% 56%;
     --signal-foreground: 0 0% 2%;
 
     /* Deepest layered green-black. */

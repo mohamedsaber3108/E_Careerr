@@ -27,7 +27,7 @@ interface CareerGuideProps {
 
 /* ── Brand palette ── */
 const P = {
-  primary: "#0A3836",
+  primary: "#092522",
   primaryLight: "#134E4A",
   primaryMid: "#1A5C58",
   primaryGlow: "#1D6B66",
