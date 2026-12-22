@@ -42,7 +42,7 @@ describe("brand icon v2", () => {
     const m = JSON.parse(read("public/manifest.json"));
     expect(m.name).toBe("USAM Jobs");
     expect(m.short_name).toBe("USAM Jobs");
-    expect(m.theme_color).toBe("#0A3836");
+    expect(m.theme_color).toBe("#092522");
     expect(m.icons.some((i: { purpose: string }) => i.purpose === "maskable")).toBe(true);
     for (const i of [...m.icons, ...m.shortcuts.flatMap((s: { icons: unknown[] }) => s.icons)] as { src: string }[]) {
       expect(existsSync(path.join(pub, i.src.split("?")[0]))).toBe(true);
