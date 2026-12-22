@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 
 from apps.payments.entitlements import EntitlementDenied, consume_user
 from .models import RashidConversation, RashidMessage
-from .service import rashid_service, estimate_tokens
+from .service import emotion_of, rashid_service, estimate_tokens
 from .tools import execute_tool
 
 logger = logging.getLogger(__name__)
@@ -170,12 +170,16 @@ class RashidConsumer(AsyncWebsocketConsumer):
                 self.user, str(self.conversation.pk), user_message, "ws")
 
             # Send response
-            await self.send(text_data=json.dumps({
+            payload = {
                 'type': 'message',
                 'role': 'assistant',
-                'content': response,
+                'content': str(response),
                 'timestamp': str(timezone.now())
-            }))
+            }
+            emotion = emotion_of(response)
+            if emotion:  # spec 11 R18: only while the rashid_reactions feature is on
+                payload['emotion'] = emotion
+            await self.send(text_data=json.dumps(payload))
 
         except Exception as e:
             logger.error(f"Error generating response: {e}")

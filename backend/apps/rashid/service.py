@@ -53,6 +53,26 @@ def estimate_tokens(text: str) -> int:
     return _estimate(text)
 
 
+class Reply(str):
+    """A reply text that also carries its validated `emotion` (spec 11 R18), or None while the feature is off.
+
+    It is a plain `str` everywhere (compare, store, send, join), so every caller and test that treats a reply as text
+    keeps working; only code that wants the face reads `.emotion`."""
+
+    emotion: str | None = None
+
+    def __new__(cls, text: str, emotion: str | None = None):
+        obj = super().__new__(cls, text)
+        obj.emotion = emotion
+        return obj
+
+
+def emotion_of(reply) -> str | None:
+    """The emotion of a reply, or None (a plain string, a mock, or the feature being off)."""
+    value = getattr(reply, "emotion", None)
+    return value if isinstance(value, str) else None
+
+
 class RashidService:
     """Core Rashid AI service"""
 
@@ -268,6 +288,17 @@ class RashidService:
         usage.tokens_used += tokens_used
         usage.save()
 
+    @staticmethod
+    def _emotion_on(user) -> bool:
+        """The reply `emotion` field is part of the `rashid_reactions` feature: OFF means no field and no prompt line."""
+        try:
+            from . import reactions
+
+            return bool(reactions.entitled(user, reactions.SWITCH))
+        except Exception:
+            logger.warning("Rashid emotion switch check failed; the field stays off", exc_info=True)
+            return False
+
     def generate_response(self, conversation, user_message, ui_language: str = ""):
         """
         Generate Rashid's response to user message
@@ -277,7 +308,7 @@ class RashidService:
             user_message: User's message text
         
         Returns:
-            str: Rashid's response
+            str: Rashid's response (a `Reply`: text plus `.emotion`, None while `rashid_reactions` is off)
         """
         start_time = time.time()
         
@@ -285,8 +316,9 @@ class RashidService:
         from .brain.language import detect, text as fixed_text
 
         lang = detect(user_message, ui_language)
+        emotion_on = self._emotion_on(conversation.user)
         if not self.check_token_limit(conversation.user):
-            return fixed_text("daily_limit", lang)
+            return Reply(fixed_text("daily_limit", lang), "empathetic" if emotion_on else None)
         
         # Save user message
         user_msg = RashidMessage.objects.create(
@@ -306,6 +338,10 @@ class RashidService:
 
         # last, so it overrides any stored dialect setting: Arabic (any dialect) in, clear Arabic out
         system_prompt += turn.prompt_extra + reply_directive(lang)
+        if emotion_on:
+            from apps.intelligence.gateway.emotion import emotion_directive
+
+            system_prompt += emotion_directive(lang)
         conversation_history = self.get_conversation_history(conversation)
         
         # Build messages for Bedrock
@@ -325,6 +361,7 @@ class RashidService:
         # Call the model. With the brain on, a missing model or a failed call is answered from the knowledge
         # base (spec 05 task 5); with it off, the old fixed replies stay exactly as they were.
         served_by_model = False
+        face = "neutral"  # the fixed replies set a face of their own below; a model reply may choose one
         from apps.intelligence.gateway.tokens import start_tally
 
         tally = start_tally()  # the provider-reported tokens of this reply's model calls (AI-09)
@@ -333,6 +370,7 @@ class RashidService:
             if self._ai_limit_reached(conversation):
                 # Spec 13 R4: a plan/daily limit first gets a cheaper short answer; otherwise the limit note.
                 response = self._degraded_limit_reply(conversation, user_message, brain_on, lang)
+                face = "empathetic"
             elif bedrock_service.is_available and not (brain_on and not brain.model_configured()):
                 try:
                     from apps.intelligence.untrusted import guard_output
@@ -347,6 +385,7 @@ class RashidService:
 
                     if isinstance(exc, AIBudgetExceeded):
                         response = self._limit_reply(conversation, user_message, brain_on, lang, exc)
+                        face = "empathetic"
                     elif not brain_on:
                         raise
                     else:
@@ -361,11 +400,20 @@ class RashidService:
 
         except Exception as e:
             logger.error(f"Bedrock error: {e}")
+            face = "concerned"
             # Check if circuit breaker is open
             if "circuit breaker" in str(e).lower():
                 response = fixed_text("server_busy", lang)
             else:
                 response = fixed_text("technical_error", lang)
+
+        # The emotion tag is always cut out of the text (a person never sees it). Its name counts only when the
+        # reply came from the model; the gateway checks the name against the fixed list.
+        from apps.intelligence.gateway.emotion import split_emotion_tag
+
+        response, tagged = split_emotion_tag(response)
+        if served_by_model and tagged:
+            face = tagged
 
         # Calculate latency
         latency_ms = int((time.time() - start_time) * 1000)
@@ -397,7 +445,7 @@ class RashidService:
         if served_by_model:
             self.record_token_usage(conversation.user, total_tokens)
         
-        return response
+        return Reply(response, face if emotion_on else None)
 
     def reply_safely(self, conversation, user_message, ui_language: str = ""):
         """generate_response that never raises: the chat WebSocket and REST always get a useful answer.
@@ -424,7 +472,7 @@ class RashidService:
             RashidMessage.objects.create(conversation=conversation, role="assistant", content=text, tokens_used=0)
         except Exception:
             logger.warning("Could not store the fallback reply", exc_info=True)
-        return text
+        return Reply(text, "concerned" if self._emotion_on(conversation.user) else None)
 
     def _ai_limit_reached(self, conversation) -> bool:
         from apps.intelligence.gateway import budget

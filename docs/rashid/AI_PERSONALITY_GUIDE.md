@@ -24,12 +24,22 @@ guessing how they feel, no pressure.
 - No inference of sensitive traits. No hiring decisions, ever, in either mode.
 - Employer mode explains why a candidate ranks where they do and says that a person decides.
 
-## The `emotion` field (task 20, next batch)
+## The `emotion` field (task 20, built)
 
-Each reply will carry `emotion`, one of the expression names in EXPRESSIONS_AND_REACTIONS. The model gateway
-validates it against `RASHEED_EXPRESSIONS`; an unknown or missing value becomes `neutral`. The face then moves with the
-meaning of the reply, and the body state comes from the real flow (thinking while a request is in flight, speaking
-while the reply or audio plays). The model cannot pick a body state.
+Each reply can carry `emotion`, one of the 12 expression names in EXPRESSIONS_AND_REACTIONS. It is part of the
+`rashid_reactions` feature: while that feature is OFF there is no prompt line, no field, and nothing changes.
+
+When it is ON:
+1. The prompt gets one line asking the model to end its reply with `[[emotion:NAME]]`.
+2. `apps/intelligence/gateway/emotion.py` cuts the tag out of the text (a person never sees it), checks the name
+   against the fixed list, and turns an unknown name into `neutral`. A test keeps the list equal to
+   `RASHEED_EXPRESSIONS` in the front end.
+3. A fixed reply sets its own face: `empathetic` for a limit, `concerned` for an error.
+4. The WebSocket `message` frame and the REST `send_message` response carry `emotion`. The chat page calls
+   `setEmotion`; the controller ignores any name it does not know.
+
+The model can only choose a face. The body state comes from the real flow: `thinking` while a request is in
+flight, `speaking` while the reply or audio plays. A tag like `[[emotion:speaking]]` becomes `neutral`.
 
 ## With no model key
 
