@@ -90,10 +90,26 @@ def _raw_source_url(serializer, obj):
     return obj.source_url if rbac.has_admin_permission(user, "sources.manage") else None
 
 
+def _trust_for(serializer, obj):
+    """Spec 14 E1: the trust block (still open, checked N hours ago, repost count, ghost warning), or None while the
+    `job_trust_signals` switch is OFF (default OFF, also when the row does not exist)."""
+    from apps.core.flags import is_enabled
+    from apps.jobs import trust
+
+    request = serializer.context.get("request")
+    if not is_enabled(trust.SWITCH, user=getattr(request, "user", None), default=False):
+        return None
+    return trust.trust_signals(obj)
+
+
 class JobListSerializer(serializers.ModelSerializer):
     """Compact serializer for job list views."""
     status = serializers.SerializerMethodField()
     source_url = serializers.SerializerMethodField()
+    trust = serializers.SerializerMethodField()
+
+    def get_trust(self, obj):
+        return _trust_for(self, obj)
 
     def get_source_url(self, obj):
         return _raw_source_url(self, obj)
@@ -125,7 +141,7 @@ class JobListSerializer(serializers.ModelSerializer):
             "tags", "source_name", "source_logo", "source_url",
             "posted_at", "posted_ago", "deadline", "status", "is_saved",
             "match_score", "employment_type", "legitimacy_score",
-            "work_arrangement", "can_apply_direct",
+            "work_arrangement", "can_apply_direct", "trust",
         ]
         read_only_fields = fields
 
@@ -204,6 +220,10 @@ class JobDetailSerializer(serializers.ModelSerializer):
     direct_apply_url = serializers.URLField(source="public_apply_url", read_only=True, allow_null=True)
     apply_url_verified = serializers.BooleanField(read_only=True)
     apply_url_checked_at = serializers.SerializerMethodField()
+    trust = serializers.SerializerMethodField()
+
+    def get_trust(self, obj):
+        return _trust_for(self, obj)
 
     def get_apply_url_checked_at(self, obj):
         """O19-8.2/8.4: the check date only for a verified employer URL; else null."""
@@ -312,7 +332,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "employment_type", "legitimacy_score", "legitimacy_flags",
             "custom_form_fields", "on_platform_apply", "work_arrangement", "can_apply_direct",
             "new_job_page", "company_open_roles", "ai_summary", "native_quick_apply", "assisted_apply",
-            "salary_estimate", "company_snapshot", "fit_skills",
+            "salary_estimate", "company_snapshot", "fit_skills", "trust",
             "created_at", "updated_at",
         ]
         read_only_fields = fields

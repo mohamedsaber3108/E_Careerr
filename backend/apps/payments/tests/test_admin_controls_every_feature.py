@@ -68,7 +68,8 @@ def test_every_yaml_feature_is_in_the_database_with_a_switch_row(world):
     assert set(Feature.objects.values_list("key", flat=True)) <= set(FeatureFlag.objects.values_list("key", flat=True))
     # a row starts in the state the code has with no row (see test_catalogue_switch_defaults.py)
     off = set(FeatureFlag.objects.filter(key__in=keys, category="catalogue", is_enabled=False).values_list("key", flat=True))
-    assert off == {"featured_jobs", "priority_support", "urgent_badge", "rashid_reactions", "rashid_cosmetics"}
+    assert off == {"featured_jobs", "priority_support", "urgent_badge", "rashid_reactions", "rashid_cosmetics",
+                   "job_trust_signals", "daily_plan"}
 
 
 def test_seeding_the_switches_changes_no_behaviour_and_keeps_existing_rows(world):

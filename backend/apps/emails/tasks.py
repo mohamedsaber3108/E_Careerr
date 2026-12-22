@@ -394,6 +394,49 @@ def send_re_engagement_emails():
     
     logger.info(f"Re-engagement emails sent: {emails_sent}, skipped (not marketing-eligible): {skipped_not_eligible}")
 
+DEFAULT_CAREER_TIP = "Keep learning and applying to jobs regularly!"
+
+
+def build_career_digest_context(user, week_start=None, with_ai_tip=True) -> dict:
+    """The variables of the weekly career digest for ONE person. The task and the test-send command both use it,
+    so a test shows exactly what a real digest would carry. `with_ai_tip=False` skips the model call (the test
+    send uses the fixed tip, so a test never spends tokens)."""
+    week_start = week_start or timezone.now() - timedelta(days=7)
+
+    # Fetch new matching jobs this week through the one matching interface (decision 0011).
+    # This used to import apps.vectors.matching_service, a module that does not exist, so every
+    # digest failed with an import error that the except below logged and swallowed.
+    from apps.matching.interface import jobs_for_user
+    matching_jobs = jobs_for_user(user, since_hours=168, limit=5)
+
+    # Career progress stats
+    progress_data = {
+        'applications_this_week': user.applications.filter(applied_at__gte=week_start).count() if hasattr(user, 'applications') else 0,
+        'interviews_completed': user.interview_sessions.filter(completed_at__gte=week_start).count() if hasattr(user, 'interview_sessions') else 0,
+        'profile_completeness': user.career_profile.completeness_score if hasattr(user.career_profile, 'completeness_score') else 50,
+    }
+
+    tip = DEFAULT_CAREER_TIP
+    if with_ai_tip:
+        # AI-generated skill tips
+        from apps.intelligence.career_ai import career_ai_service as bedrock_service
+        user_skills = [s.skill.name for s in user.career_profile.career_user_skills.all()[:10]] if hasattr(user.career_profile, 'career_user_skills') else []
+        tip_prompt = f"Give 1 short career tip (max 2 sentences) for someone with skills: {', '.join(user_skills) or 'entry-level'}."
+        try:
+            tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7, operation="email_tip")
+            tip = tip_result if isinstance(tip_result, str) else DEFAULT_CAREER_TIP
+        except Exception:
+            tip = DEFAULT_CAREER_TIP
+
+    return {
+        'user_name': user.get_full_name() or user.email.split('@')[0],
+        'matching_jobs': matching_jobs[:5],
+        'progress': progress_data,
+        'skill_tip': tip,
+        'platform_url': _site(),
+    }
+
+
 @shared_task
 def send_weekly_career_digest():
     """
@@ -435,38 +478,8 @@ def send_weekly_career_digest():
                 skipped_not_eligible += 1
                 continue
 
-            # Fetch new matching jobs this week through the one matching interface (decision 0011).
-            # This used to import apps.vectors.matching_service, a module that does not exist, so every
-            # digest failed with an import error that the except below logged and swallowed.
-            from apps.matching.interface import jobs_for_user
-            matching_jobs = jobs_for_user(user, since_hours=168, limit=5)
-            
-            # Career progress stats
-            progress_data = {
-                'applications_this_week': user.applications.filter(applied_at__gte=week_start).count() if hasattr(user, 'applications') else 0,
-                'interviews_completed': user.interview_sessions.filter(completed_at__gte=week_start).count() if hasattr(user, 'interview_sessions') else 0,
-                'profile_completeness': user.career_profile.completeness_score if hasattr(user.career_profile, 'completeness_score') else 50,
-            }
-            
-            # AI-generated skill tips
-            from apps.intelligence.career_ai import career_ai_service as bedrock_service
-            user_skills = [s.skill.name for s in user.career_profile.career_user_skills.all()[:10]] if hasattr(user.career_profile, 'career_user_skills') else []
-            tip_prompt = f"Give 1 short career tip (max 2 sentences) for someone with skills: {', '.join(user_skills) or 'entry-level'}."
-            try:
-                tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7, operation="email_tip")
-                tip = tip_result if isinstance(tip_result, str) else "Keep learning and applying to jobs regularly!"
-            except Exception:
-                tip = "Keep learning and applying to jobs regularly!"
-            
-            # Send digest
-            context = {
-                'user_name': user.get_full_name() or user.email.split('@')[0],
-                'matching_jobs': matching_jobs[:5],
-                'progress': progress_data,
-                'skill_tip': tip,
-                'platform_url': _site(),
-            }
-            
+            context = build_career_digest_context(user, week_start)
+
             success, _ = email_service.send_template_email(
                 user=user,
                 template_type='weekly_career_digest',

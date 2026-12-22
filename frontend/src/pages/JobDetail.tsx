@@ -34,6 +34,7 @@ import { QuickApplyPanel } from "@/components/QuickApplyPanel";
 import { JobPageV2 } from "@/components/job-page/JobPageV2";
 import { ApplyFollowUp } from "@/components/job-page/ApplyFollowUp";
 import { applyHref, applyMode, verifiedCheckedLabel } from "@/lib/apply-url";
+import { JobTrustLine } from "@/components/JobTrustLine";
 import { ApiError } from "@/services/client";
 import { deadlineLabel } from "@/lib/job-dates";
 import { track } from "@/lib/track";
@@ -122,6 +123,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
           </Badge>
         )}
       </div>
+      <JobTrustLine trust={job.trust} variant="page" />
     </div>
   );
 }

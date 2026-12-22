@@ -1,16 +1,20 @@
 # RUN_STATE — read this first every time you start (see KIRO_MASTER_RUN_ORDER.md section 1)
 
-Updated 2026-12-22 12:40 UTC by Claude.
+Updated 2026-12-22 12:50 UTC by Claude.
 
 | Field | Value |
 |---|---|
-| Phase | A done: main == live == `9577e742` (release 1219). B1 building. |
-| Current step | S14-B1 and B2 built on `ecareer/batch-01-trust-and-plan` (PR #241, open, CI green, mergeable clean). FE-05 brand colours done on `ecareer/feat-fe05-brand-colours` (PR #242, open, CI green, mergeable clean). Both PRs are waiting on the owner's merge — that is the actual block on Kiro continuing, since the open-PR cap is 2 and both slots are taken. |
-| Waiting on owner | merge #241 and/or #242 to free a PR slot so Kiro can open the FT-25 step-2 PR and keep building B3–B5 |
-| FT-25 / Education transfer | **Side track — see `docs/FT25_EDUCATION_TRANSFER_SIDE_TRACK.md` for everything about it (destination repo, steps, status, rules).** Owner instruction (2026-12-22): this must stay out of the main batch order and never block it. Build it only when there's spare PR-slot capacity and nothing from the main order (KIRO_MASTER_RUN_ORDER.md Phase B) is ready to build. |
-| Branch / PR in progress | #241 `ecareer/batch-01-trust-and-plan` (open); #242 `ecareer/feat-fe05-brand-colours` (open); `ecareer/feat-ft25-practice-export` (no PR yet — side track, see above) |
-| Last green CI | #241 head and #242 head both green (read 2026-12-21) |
-| Next step for Kiro | 1) once a PR slot frees up (owner merges #241 or #242): continue Phase B main order — S14-B3 (outcome learning) on `ecareer/batch-01-trust-and-plan`; 2) only use spare capacity for the FT-25 side track per the file above; 3) keep posting CLAIM/DONE in issue #231 |
+| Phase | A done: main == live == `9577e742` (release 1219). B1 building |
+| Current step | FE-05 brand colours MERGED (PR #242, squash `0b61ecfa`, into development). PR #241 (S14-B1 trust, S14-B2 daily plan) merging now — owner approved both merges 2026-12-22; this commit resolves the development-merge conflict on `ecareer/batch-01-trust-and-plan` before it merges. |
+| Waiting on owner | 1) look at the site ("شوف دلوقتي") once #241 merges and a release goes out; 2) SES_SNS_TOPIC_ARN (printed by part 3) |
+| Batch | 01 = S14-B1..B5. B1 and B2 built/merging now. B3, B4, B5 not started — build B3 next |
+| FT-25 / Education transfer | **Side track — see `docs/FT25_EDUCATION_TRANSFER_SIDE_TRACK.md` for everything about it.** Owner instruction (2026-12-22): keep it out of the main batch order; never let it block or reorder Phase A/B/C. Build it only with spare PR-slot capacity. |
+| Owner decisions 2026-12-21 | FE-05 delegated and DONE (PR #242, decision 0014, merged). FT-25 approved (see side-track file for status). FT-17 ads approved: NOT STARTED (admin-controlled, OFF, never in a CV, an interview or Rashid's chat bubble). FT-18 monthly report approved, Career data only: NOT STARTED. |
+| Last green CI | #241 head and #242 head both green (read 2026-12-21/22); main `9577e742` deployed |
+| Host disk (Kiro host) | 94%; production server disk 21 GB free, memory 1.9 GB (tight: Celery had to be stopped for the deploy; see "Needs" in the chat about a bigger instance) |
+| Deploy notes | Part 1 of deploy-1219 refused a good frontend build on the first live run (grep -q under pipefail, exit 141). Fixed on branch `ecareer/release-1219` (sha256 5202edad...), NOT in main: main still has the first version of `deploy/deploy-1219.sh`. Next release script must not pipe into `grep -q` |
+| Blocked-rows triage | DONE 2026-12-21: 36 rows tested; ADM-17 and AI-02 moved to 🟡; S14-B9 and the WhatsApp part of FT-10 queued to be built OFF in batch 04; 32 stay with the owner (list in PROGRESS.md) |
+| Next step for Kiro | 1) a PR slot is now free — build S14-B3 (outcome learning) next on `ecareer/batch-01-trust-and-plan`, or open the FT-25 step-2 PR per the side-track file, whichever the main order calls for first (main order wins); 2) then FT-18 (Career-only monthly report), then FT-17 (ads); 3) keep posting CLAIM/DONE in issue #231 |
 
 ## Rules for this file
 - Update it in every PR. One task at a time; mark DONE only when merged with green CI.

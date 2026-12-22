@@ -62,6 +62,7 @@ class EmailTemplate(models.Model):
         ('welcome', 'Welcome Email'),
         ('job_alert', 'Job Alert'),
         ('weekly_digest', 'Weekly Digest'),
+        ('weekly_career_digest', 'Weekly Career Digest'),
         ('employer_application', 'Employer: New Application'),
         ('employer_url_dead', 'Employer: Dead Apply URL'),
         ('re_engagement', 'Re-engagement Email'),

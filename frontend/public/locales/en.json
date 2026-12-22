@@ -753,6 +753,26 @@
     "match": "Match",
     "flagged": "This job has been flagged for potential issues. Please verify before applying."
   },
+  "jobTrust": {
+    "stillOpen": "Still open",
+    "checked": {
+      "lt1": "checked less than an hour ago",
+      "one": "checked 1 hour ago",
+      "two": "checked {{n}} hours ago",
+      "few": "checked {{n}} hours ago",
+      "many": "checked {{n}} hours ago"
+    },
+    "reposts": {
+      "one": "Posted again 1 time",
+      "two": "Posted again {{n}} times",
+      "few": "Posted again {{n}} times",
+      "many": "Posted again {{n}} times"
+    },
+    "warning": {
+      "reposted_often": "This role has been posted again several times. It may be an old opening or an open pipeline. Check with the employer before you spend time on a long application.",
+      "last_check_failed": "At the last check we could not confirm this posting on the employer's page."
+    }
+  },
   "resumeUi2": {
     "skillHint": "Type a skill and press Enter to add it."
   },
@@ -1459,6 +1479,28 @@
     "upgrade": "Daily picks are part of a paid plan.",
     "seePlans": "See plans",
     "loading": "Loading today's picks"
+  },
+  "dailyPlan": {
+    "loading": "Loading your plan for today",
+    "title": "Your plan for today",
+    "subtitle": "Rashid picked up to 3 jobs with a verified apply link. You decide and apply yourself.",
+    "profileNeeded": "Add your CV or skills to get a daily plan.",
+    "completeProfile": "Complete profile",
+    "upgrade": "The daily plan is part of a paid plan.",
+    "upgradeWith": "Available on: {{plans}}",
+    "seePlans": "See plans",
+    "error": "We could not load your plan.",
+    "retry": "Try again",
+    "empty": "No plan today. Check back tomorrow, or add skills to your profile.",
+    "match": "{{score}}% match",
+    "matched": "Matches your skills",
+    "step": "Job {{n}}",
+    "openJob": "Open job and apply",
+    "cvTitle": "CV to send",
+    "cvSkills": "Lists: {{skills}}",
+    "cvLatest": "None of your CVs lists the skills this job asks for. Your latest one is suggested. Consider tailoring it first.",
+    "cvNone": "You have no CV yet.",
+    "buildCv": "Build a CV"
   },
   "companyPage": {
     "notFoundTitle": "Company not found",

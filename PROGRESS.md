@@ -1,82 +1,78 @@
 # PROGRESS (E-Career)
 
-Updated 2026-12-17 17:00 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
+Updated 2026-12-21 14:30 UTC. Written from live GitHub PRs, the owner requirement matrices (`usam-ops-status/outputs/ecareer/REQUIREMENTS_MATRIX*.md`) and `.kiro/specs/11..14/tasks.md`. A task is ✅ only when its PR is merged into `development` after review and green CI. Built means merged; an open or red-CI task is not counted as done.
 
 
-## Planned batches (plans only — NOTHING below is built yet)
-PRs #236, #237 and #238 (Dec 20) only added these plans to this file; they contain no code. #237 also deleted the
-212-row tracker below by mistake; it was restored from cb496786 on Dec 21. Rows stay ❌ until code is merged.
+## Where things stand (2026-12-21 14:30 UTC)
 
-| Batch | Rows | State |
-|---|---|---|
-| 1 | S14-B1, S14-B2, S14-B3, S14-B4, S11-8, S11-13, S11-14, S11-15, S11-16, S11-17 | ❌ not started |
-| 2 | S11-18, S11-19, S11-20, S11-21, S14-B5, S14-B6, S14-B7, S14-B8 | ❌ not started |
-| 3 | S12-1 … S12-17 | ❌ not started. Only S12-12 needs a GPU; Langfuse and Uptime Kuma are free self-hosted tools that need a host, not a licence. |
-
-## Morning summary
-
-- **Live now:** `0336805` (from the owner handover; the agent does not contact the server). **Main:** release 1218 is merged ([PR #224](https://github.com/mohamedsaber3108/E_Careerr/pull/224), merge `16dcc7f8`) and NOT deployed. It replaces the 1216 and 1217 scripts: deploy 1218 only.
-- **In release 1218:** AI-11 name masking (#216), SEC-28 secondary arguments (#217), spend and margin alerts (#219), the owner cockpit (#220), audit coverage and `audit/PHASE_13_REPORT.md` (#221), and the Rashid reaction service, spec 11 task 4 (#222, switch OFF). Spec 13 is complete.
-- **In `development`, after 1218 (not in `main` yet):** reactions reach the browser by the event response and the open socket, spec 11 task 5 (#225); struggle detection, spec 11 task 6 (#227: a stuck step or a failed screen, rules inactive, switch OFF); two flaky tests steadied (#226). They go out with the next release.
-- **Open issues:** #187 and #188 are fixed (#217, #216) and are in `main`, but the agent's token cannot close issues: please close them by hand. #223 (two flaky tests) is fixed by #226 and can be closed too.
-- **In progress (batch1, PR pending):** Spec 14 B1-E4, Spec 11 S11-8, S11-13-17. 10 tasks, ETA 54h total.
-
-## Batch1 (PR pending)
-
-| ID | Task | ETA |
-|---|---|---|
-| S14-B1 | E1 visible trust + repost count | 2h |
-| S14-B2 | E2 daily plan | 3h |
-| S14-B3 | E3 outcome learning | 4h |
-| S14-B4 | E4 company insight card | 3h |
-| S11-8 | Rive renderer + renderer switch + asset validation + lazy load | 6h |
-| S11-13 | Write the 15 `docs/rashid/` documents | 8h |
-| S11-14 | Runtime decision record + adoption checklist | 4h |
-| S11-15 | Brand tokens replace teal | 4h |
-| S11-16 | Extend controller to 17 states | 8h |
-| S11-17 | pointAt/lookAt/present/highlight/guide with RTL | 6h |
-- **Blocked:** tasks that need you (accounts, money, legal, keys, design choices). See "Needs from me".
-- **Your first steps:** run `DEPLOY.md` (release 1218), rotate SECRET_KEY, put your e-mail in the on-call contacts, set `AI_COST_EGP_PER_USD`. The build continues with batch1 (Spec 14 B1-E4, Spec 11 S11-8, S11-13-17), then spec 11 tasks 7 and 11, then specs 12 and 14 Part B and the unstarted rows.
-- **Before you ever turn `rashid_reactions` ON:** two rules are inactive by default; turn on one rule at a time in the admin. Watch the log line `rashid_lock_failed`. The event routes need the analytics cookie choice, so a person with only the functional choice sees no reactions.
+- **Live now:** `9577e742` = release 1219 = `main`, deployed by the owner at 13:27 UTC (18 live checks PASS, every new switch OFF). It contains release 1218 and the six bug fixes of #235.
+- **Batch 01 (PR #241, draft, not merged):** S14-B1 trust signals and S14-B2 daily plan are built, tested and OFF. B3, B4 and B5 are next. Built does not mean live: nothing in batch 01 is on the site until the owner merges it and a release is deployed.
+- **Statuses:** ✅ merged (or built in an open PR, said in the note), 🟡 built or decided by default and waiting for the owner's OK (or partly done), ❌ not built, ⛔ needs the owner (money, account, legal, an irreversible production step, or a choice between products), 🚫 rejected.
+- **Not done by an agent:** closing issues and commenting on #231 (the agent token gets HTTP 403).
 
 ## Overall
 
-**51.4% done** (109 of 212 tasks; rejected ones left out). Without the tasks that wait on you: **61.9%**. Remaining 48.6%.
+**51.4% live** (109 of 212 tasks; rejected ones left out). **52.4% built** (111, counting batch 01 tasks that wait for the merge). With the two rows now waiting only for the owner's OK: **53.3%**. Without the rows that need the owner: **61.9% live**.
 
-| ✅ Done | 🟡 In progress | ❌ Not started | ⛔ Blocked (needs you) | 🚫 Rejected |
+| ✅ Done or built | 🟡 Waiting for OK or partial | ❌ Not built | ⛔ Needs the owner | 🚫 Rejected |
 |---|---|---|---|---|
-| 109 | 11 | 56 | 36 | 20 |
+| 111 | 3 | 64 | 34 | 20 |
 
-## Needs from me
+## Blocked rows: triage of 2026-12-21 (owner order "reduce what waits on me, safely")
 
-| What | Where it is used | What to give |
+Test used on every ⛔ row: A = already built or decided by default, only the owner's OK or switch is left; B = the code part can be built OFF, no signup and no spend (queued, built in the batch order); C = stays with the owner (money, account, legal, irreversible production step, product choice).
+
+| Row | Class | What was done, or why it stays |
 |---|---|---|
-| Run release 1218 (already merged into `main`) | server | run the 3 deploy parts in `DEPLOY.md` and send the output (do not run the 1216 or 1217 scripts) |
-| Close issues #187, #188 and #223 | GitHub | the agent's token cannot close issues; the fixes are merged |
-| Rotate SECRET_KEY | `/var/www/usam/backend/.env` | a new random value of 50+ characters, then restart services and reboot |
-| Rotate the old AWS key (SEC-16) | AWS IAM | deactivate the key that was once in backend/.env; tell me when done (key id only) |
-| SES_SNS_TOPIC_ARN | `/var/www/usam/backend/.env` | the SNS topic ARN for SES bounces (only before email campaigns) |
-| Disk report | server (84% full) | run the read-only DISK_REPORT.md and send the output |
-| Prices approval, then plan limits ON (FT-09) | admin, Pricing; switch entitlements_enforced | approve the plan values; optionally turn on 'Plan limits: watch only' first |
-| Payment gateway (FT-11, SEC-25, TST-15) | apps/payments (stays OFF) | provider, merchant account, legal entity, sandbox credentials |
-| WhatsApp Business (FT-10, spec 14 E5) | alerts | WhatsApp Business Cloud account and approved templates |
-| Voice (FT-07, spec 12 R10) | interviews (voice OFF) | GPU approval, 20 Egyptian voice clips, LLM choice |
-| Rashid renderer and art (spec 11 R9, R19) | Rashid | choose the default renderer; the final rigged .riv file; confirm commercial rights for the art |
-| Paid tools (Rive plan, voice vendors, Langfuse host, Uptime Kuma host) | spec 11, 12 | yes or no per tool and who pays |
-| SSO and shared platform (SHC-11, SHC-12, SHC-13, FT-16, AI-19, ADM-25) | USAM ID | Cognito or Keycloak, repo ownership, admin hostname |
-| Legal (SEC-17, SEC-23, AI-17, FT-02) | legal center, sources | counsel review of policies, scraped-source terms, screener rules |
-| Commercial choices (FT-17, FT-18, FT-19, ADM-17, ADM-21) | growth, ads, plans | go or no-go per item |
-| Engine and model choices (AI-02, AI-14, AI-21, AI-29, AI-30, FE-05) | AI, brand | pick one option per item (listed in the matrices) |
-| Error tracking and uptime host (SEC-22) | ops | Sentry or GlitchTip, alert channel |
-| Staging accounts (TST-09) | tests | staging host and one account per role |
-| Rashid daily token limit | admin, Rashid config, Limits | keep 100000 or a new number |
-| Remove Career practice pages (FT-25) | Career app | approve or keep |
-| Weekly career digest switch (`weekly_career_digest`, OFF) | admin, Feature flags | send one test digest in Arabic and English, then turn it on |
-| Job alerts may start sending after the next deploy (they crashed before) | email | check one real alert email after the deploy |
-| Bedrock model prices (marked owner to confirm) | admin, AI Model & API Key, Model prices | confirm or correct the 4 Bedrock prices |
-| Privacy text for Rashid reactions (before the rashid_reactions feature goes live) | legal pages (privacy, section 2 and 3) | approve text that says what Rashid reacts to, the stored choices and the reaction log |
-| AI budgets before deploying prices (#203) | admin, AI Model & API Key, Budgets | check hard-stop budgets: spend that used to count as 0 now counts real money |
-| Host disk almost full (dev machine, 94-99% at night) | the Kiro host (not the live server) | free disk space; tests and pushes fail when it is full |
+| ADM-17 win-back and growth tools | A → 🟡 | Built (#124): switch `winback` OFF, a second staff member must approve a send. The owner flips the switch when ready. |
+| AI-02 base engine for job matching | A → 🟡 | Default kept and written as `docs/decisions/0013-job-matching-base-engine.md`: the unified engine stays. No comparison against `ai-job-search` or `career-ops` was run; the record says so. Reply OK, or order the measured comparison. |
+| S14-B9 WhatsApp alerts (spec 14 E5) | B | Everything except real sending (opt-in, templates, quiet hours, plan limits, signed webhook) is queued in batch 04, OFF. The WhatsApp Business account stays with the owner. |
+| FT-10 WhatsApp and SMS alerts | B/C | The WhatsApp code shares S14-B9. SMS needs a paid provider: stays with the owner. |
+| ADM-07 user and company centre with read-only impersonation | C | Parked by the owner. Impersonation is a security decision. Say "unpark" to start. |
+| ADM-21 free-plans register | C | The document is not in the repository (only named in `docs/closeout/REMAINING.md`). Provider free tiers change; say if it should be written now from a research session. |
+| ADM-25 super admin at `admin.usamif.com`, SHC-11 USAM ID, SHC-12 shared skill graph, SHC-13 shared repos, FT-16 cross-sell, AI-19 cross-platform agents | C | One product decision: Cognito or Keycloak, who owns the shared repos, the admin hostname. The other four wait for it. |
+| FE-05 brand colour set | C | Pick one set. After that the tokens in S11-15 make the change one edit. |
+| FT-02 source register, SEC-23 scraped-source terms | C | A legal reading of each source's terms and licence. The code side (rate limits, robots check) is built. |
+| FT-07 voice coach, S11-10 lip-sync | C | Voice is OFF by owner order. Needs GPU approval, 20 Egyptian voice clips and the model choice. |
+| FT-09 monetisation, FT-11 payment gateway, SEC-25 saved cards, SHC-18 shared payments, TST-15 payment sandbox tests | C | Real money and a provider: prices, merchant account, legal entity, sandbox credentials. Payments stay OFF. |
+| FT-17 ads and promoted listings | C | Needs a product rule first: may a sponsored listing sit above verified direct-apply results? Advertiser billing is money. |
+| FT-18 monthly self-development report | C | One question: which products' data go in it (Career only, or also Education)? With "Career only" it is built OFF at once. |
+| FT-19 commercial plans | C | Commercial terms and spend. Nothing invented. |
+| FT-25 move practice pages to Education | C | Removal is irreversible. |
+| AI-14 model gateway extras (vLLM, Ollama, Arabic models) | C | GPU and training cost. The one-gateway part is built. |
+| AI-17 recruiter screener | C | Legal review of the screening rules. |
+| AI-21 bring your own API key | C | Storing users' own keys is a security and liability decision. |
+| AI-29 humanize-text and external CV API | C | A key and a cost approval. |
+| AI-30 decision-optimisation engine | C | Scope: what it decides, and in which product. |
+| SEC-16 rotate the old AWS key | C | An account action only the owner can do. |
+| SEC-17 publish the 13 legal policies | C | Counsel review. |
+| SEC-22 error tracking and uptime host | C | A host, an alert channel and a cost. The code hooks are built. |
+| TST-09 staging accounts and read-only replica | C | A staging host and accounts. |
+| S11-9 TalkingHead 3D | C | Needs a validated GLB file from the owner. The vector fallback stays the default. |
+
+Result of this pass: 2 rows moved to 🟡 (ADM-17, AI-02), 2 rows are queued to be built OFF (S14-B9, FT-10 WhatsApp part), 32 stay with the owner. A real finding: the weekly career digest could never have sent (no email template row existed and the type was not a valid choice); fixed below, still OFF.
+
+## Needs from me (short list; "new" means new since the last time it was asked)
+
+| What | New? | What to give |
+|---|---|---|
+| Merge PR #241 (batch 01) when B1 to B5 are in and CI is green | new | one click; then a release |
+| Look at the test digest (AR + EN) | new | after the next release, run on the server: `cd /var/www/usam/backend && source ../venv/bin/activate && DJANGO_SETTINGS_MODULE=config.settings.production python manage.py send_test_career_digest --to <your admin email>`. It sends one message to a staff account only. The account needs marketing opt-in, otherwise the command says why it did not send. Then turn `weekly_career_digest` on or not. The Arabic text is a translation of the existing English template: check it. |
+| Confirm the wording | new | `daily_plan` (before turning it on): the privacy text line "daily job picks" covers it, same facts. Also the Rashid reactions line (asked before). |
+| Choose: keep matching engine (OK) or order a comparison | new | AI-02, see decision 0013 |
+| Win-back: switch `winback` when ready | new | ADM-17 |
+| Product choice: SSO (Cognito or Keycloak), repo owner, admin hostname | repeated | unblocks 6 rows |
+| Prices approval, then plan limits | repeated | FT-09 |
+| Payment gateway, merchant account, entity, sandbox keys | repeated | FT-11, SEC-25, SHC-18, TST-15 |
+| WhatsApp Business account and approved templates | repeated; the code part will be built first | S14-B9, FT-10 |
+| GPU approval, 20 voice clips, model choice | repeated | FT-07, S11-10, S12-12, AI-14 |
+| Rashid renderer: default choice, the rigged `.riv` file, a GLB, art rights | repeated | S11-8, S11-9 |
+| Hosts: Langfuse, Uptime Kuma, error tracking, staging | repeated | S12-8, S12-16, SEC-22, TST-09 |
+| Legal: counsel on the 13 policies and on scraped sources, screener rules | repeated | SEC-17, SEC-23, FT-02, AI-17 |
+| One-line answers | new | FT-18 (which products?), FT-17 (may a sponsored listing sit above direct-apply results?), FE-05 (colour set), FT-25 (remove or keep), ADM-07 (unpark?) |
+| Account and server hygiene | repeated | rotate `SECRET_KEY` (server warns it is weak), rotate the old AWS key (SEC-16), `SES_SNS_TOPIC_ARN`, `AI_COST_EGP_PER_USD`, your e-mail in the on-call contacts, check the 4 Bedrock prices and the hard-stop AI budgets |
+| Server size | new | 1.9 GB memory is tight (Celery had to be stopped to deploy). A bigger instance costs money and needs a snapshot first; say when. |
+| Kiro host disk (94%) | repeated | not the live server; other projects' folders are not mine to clean |
 
 ## Decisions I made
 
@@ -133,7 +129,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Matrix | ADM-14 | Finance console: transaction timeline, funnel cart to entitlement, refunds with  | ✅ | merged: #154 `dd9ffd3`, #155 `b0e58cb` (test card checkout), #80 `0c42871`. Files: `paymen |
 | Matrix | ADM-15 | Pricing, plans, coupons and vouchers admin: price versions, 40% stacked cap, rac | ✅ | merged: #111 `bb6fdc0`, #126 `fea910c`, #134 `f6a2cc3`, #154 `dd9ffd3`. Files: `payments/a |
 | Matrix | ADM-16 | Reporting centre: scheduled PDF/XLSX/CSV, watermark, download audit; recheck per | ✅ | merged: #115 `2658c55`. Files: `analytics/report_builder.py`, `report_exports.py`, `core/a |
-| Matrix | ADM-17 | Growth tools: win-back (idle 2 to 3 months, holdout, caps, approval), internal h | ⛔ | owner decision: turn on outbound sending. Win-back is built (#124 `2658c55`, `analytics/wi |
+| Matrix | ADM-17 | Growth tools: win-back (idle 2 to 3 months, holdout, caps, approval), internal h | 🟡 | built, switch `winback` OFF, a second staff member approves each send; owner turns the switch on (triage 2026-12-21). Win-back is built (#124 `2658c55`, `analytics/wi |
 | Matrix | ADM-18 | Quality centre: route monitor, deployed git_sha vs main, test runs by journey, f | ✅ | merged: #98 `8c09075` (site checks, daily link samples), #66 `0e610b9` (live code version) |
 | Matrix | ADM-19 | Feature-to-admin matrix: every existing Career feature has a screen or a written | ✅ | merged: #161 `f24ae53` (development). `core/feature_admin_map.py`, command `feature_admin_ |
 | Matrix | ADM-20 | Full plugin registry (states, signatures, namespaces) | 🚫 | rejected |
@@ -214,7 +210,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Matrix | FT-27 | The task the visitor chose (search, CV, interview, alerts) survives login and si | ❌ | not started (`Login.tsx` and `RequireAuth.tsx` carry a `from` route only; intents not chec |
 | Matrix | FT-28 | Market simulation (MiroFish AGPL), sales tools (Harvey/sellbird AGPL), video too | 🚫 | rejected: AGPL or off-scope, no Career requirement |
 | Matrix | AI-01 | "Get me ready for this job": fit score with reasons, tailored CV, cover letter,  | ❌ | not started (part exists: `pages/CoverLetters.tsx`, `components/TailorResumePanel.tsx`, `Q |
-| Matrix | AI-02 | Which engine is the base for job matching: ai-job-search or career-ops (MIT) tes | ⛔ | owner decision (engine choice) |
+| Matrix | AI-02 | Which engine is the base for job matching: ai-job-search or career-ops (MIT) tes | 🟡 | default kept, written as `docs/decisions/0013-job-matching-base-engine.md` (no comparison run); owner replies OK or orders the comparison (triage 2026-12-21) |
 | Matrix | AI-03 | Explainable match: matched, missing and unknown skills with source and freshness | ❌ | not started (part exists: `jobs/tests_match_explanation.py`, `components/MatchBreakdownMod |
 | Matrix | AI-04 | No invented match score for a seeker without profile data | ✅ | merged: #28 `7ea9273` |
 | Matrix | AI-05 | Resume tailor: real profile only, ATS readability check, before/after diff, "no  | ❌ | not started (part exists: `components/TailorResumePanel.tsx`; no-invention checker not che |
@@ -292,8 +288,8 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 14 | S14-A3 | T8 move root docs; T9 logs out of git (report personal data found, do not print  | ✅ | PR #199 merged (57 root docs archived, 3 logs untracked) |
 | Spec 14 | S14-A4 | T7 frontend smoke tests for pages without tests. | ✅ | PR #200 merged (smoke tests for 9 untested pages) |
 | Spec 14 | S14-A5 | T10 matching design doc `docs/decisions/0011-matching-interface.md`, then adapte | ✅ | PR #202 merged (one matching interface; digest and alert bugs fixed; digest switch OFF) |
-| Spec 14 | S14-B1 | E1 visible trust + repost count. | ❌ |  |
-| Spec 14 | S14-B2 | E2 daily plan. | ❌ |  |
+| Spec 14 | S14-B1 | E1 visible trust + repost count. | ✅ | PR #241 (batch 01), 7efee2cc: `Job.repost_count`, `jobs/trust.py`, `JobTrustLine` on card and page, AR/EN; switch `job_trust_signals` OFF. Built; not in a release yet (goes live only after a deploy and the owner turning the switch on) |
+| Spec 14 | S14-B2 | E2 daily plan. | ✅ | PR #241 (batch 01): `analytics/daily_plan.py`, `DailyPlanItem` (migration analytics 0007), `GET /analytics/daily-plan/`, `DailyPlan` card on the dashboard, AR/EN; up to 3 jobs, reasons, CV to send; switch `daily_plan` OFF, Pro and Plus suggested. Built; not in a release yet. Privacy text may need a line about the daily plan (owner) |
 | Spec 14 | S14-B3 | E3 outcome learning. | ❌ |  |
 | Spec 14 | S14-B4 | E4 company insight card. | ❌ |  |
 | Spec 14 | S14-B5 | E11 upgrade moments. | ❌ |  |

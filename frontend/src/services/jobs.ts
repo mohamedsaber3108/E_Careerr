@@ -77,6 +77,16 @@ export interface MatchBreakdown {
   };
 }
 
+export type JobGhostWarning = "reposted_often" | "last_check_failed";
+
+export interface JobTrust {
+  still_open: boolean;
+  checked_hours_ago: number | null;
+  checked_at: string | null;
+  repost_count: number;
+  ghost_warning: JobGhostWarning | null;
+}
+
 export interface Job {
   id: number;
   uuid: string;
@@ -116,6 +126,8 @@ export interface Job {
   ai_summary?: { text: string; language: string; generated_at: string; is_ai: boolean } | null;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;
+  /** Spec 14 E1: still open / checked N hours ago / repost count / ghost warning. null while the switch is off. */
+  trust?: JobTrust | null;
   /** O19-8.3: true only when E-Career itself takes the application. */
   on_platform_apply?: boolean;
   posted_at: string;
@@ -383,4 +395,33 @@ export interface DailyPicks {
 
 export async function fetchDailyPicks(): Promise<DailyPicks> {
   return apiRequest<DailyPicks>("/analytics/daily-picks/");
+}
+
+/**
+ * Spec 14 E2: today's plan, up to 3 jobs with reasons and the CV to send (GET /analytics/daily-plan/,
+ * apps/analytics/daily_plan.py). 403 feature_disabled while the daily_plan switch is off. The plan only suggests;
+ * the user applies by hand on the job page.
+ */
+export interface DailyPlanCv {
+  id: string;
+  title: string;
+  /** skills: the CV lists skills the job asks for. latest: none does, so the newest CV is suggested. */
+  basis: "skills" | "latest";
+  skills: string[];
+}
+
+export interface DailyPlanItem extends DailyPick {
+  position: number;
+  cv: DailyPlanCv | null;
+}
+
+export interface DailyPlan {
+  profile_ready: boolean;
+  entitled: boolean;
+  upgrade: UpgradeInfo | null;
+  plan: DailyPlanItem[];
+}
+
+export async function fetchDailyPlan(): Promise<DailyPlan> {
+  return apiRequest<DailyPlan>("/analytics/daily-plan/");
 }
