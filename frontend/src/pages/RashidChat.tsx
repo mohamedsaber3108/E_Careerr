@@ -17,6 +17,7 @@ import { publishReaction } from '@/lib/rashidReactions';
 import ToolSelector from '@/components/rashid/ToolSelector';
 import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
 import { MemoryPanel } from '@/components/rashid/MemoryPanel';
+import { RashidKnowsPanel } from '@/components/rashid/RashidKnowsPanel';
 import { useRasheed, type RasheedExpressionName } from '@/components/rashid/rasheed-state';
 
 import { API_V1 as API_BASE_URL } from '@/lib/api-base';
@@ -534,6 +535,7 @@ export default function RashidChat() {
           </div>
 
           <MemoryPanel />
+          <RashidKnowsPanel />
 
           {/* Conversations List */}
           <div className="flex-1 overflow-y-auto p-2">

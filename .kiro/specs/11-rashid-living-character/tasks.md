@@ -5,7 +5,7 @@
 - [x] 4. Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule and cap. _R2, R4, R6_
 - [x] 5. Channel delivery + polling fallback; frontend hook; integration test. _R3_
 - [x] 6. Struggle detection (client timer + error boundary report) with once-per-step guard. _R5_
-- [ ] 7. "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_
+- [x] 7. "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_
 - [x] 8. Rive renderer + renderer switch + asset validation + lazy load; fallback test. _R9, R11_
 - [ ] 9. TalkingHead 3D renderer for chat and interview pages behind the switch; adoption checklist in PR. _R9_
 - [ ] 10. Lip-sync from TTS timings and Rhubarb tool script for recorded lines. _R10_
