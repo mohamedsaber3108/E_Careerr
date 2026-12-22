@@ -313,7 +313,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 11 | S11-4 | Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule  | ✅ | PR #222 merged into development 2026-12-17 (switch rashid_reactions OFF, rules inactive; 49 tests); in release 1218 |
 | Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ✅ | PR #225 merged into development 2026-12-17 (event response and socket push, hook `useRashidReaction`, no UI mounted yet) |
 | Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ✅ | PR #227 merged into development 2026-12-17 (events `step_stuck` and `client_error`, 2 inactive rules, config route, onboarding wizard wired) |
-| Spec 11 | S11-7 | "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_ | ❌ |  |
+| Spec 11 | S11-7 | "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_ | ✅ | `GET/PATCH /rashid/reactions/prefs/` (validated, own row only); panel `RashidKnowsPanel` on the chat page: categories, consent, off switches, talkativeness, position, size, dialect, voice (disabled while voice is OFF), theme (plan-gated); batch-03 branch |
 | Spec 11 | S11-8 | Rive renderer + renderer switch + asset validation + lazy load; fallback test. _ | 🟡 | renderer, contract and fallback built, OFF by default; no real `.riv` file yet (owner/artist); PR batch-02 |
 | Spec 11 | S11-9 | TalkingHead 3D renderer for chat and interview pages behind the switch; adoption | ⛔ | 3D needs a validated GLB; vector fallback stays default |
 | Spec 11 | S11-10 | Lip-sync from TTS timings and Rhubarb tool script for recorded lines. _R10_ | ⛔ | voice is OFF by owner order; lip-sync waits for TTS |
