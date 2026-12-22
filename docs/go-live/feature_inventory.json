@@ -469,6 +469,18 @@
    ]
   },
   {
+   "key": "monthly_report",
+   "label": "Monthly self-development report (applications, skills, talent score, next steps)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/analytics/monthly-report"
+   ],
+   "beat": [
+    "apps.emails.tasks.send_monthly_career_report"
+   ]
+  },
+  {
    "key": "job_alerts",
    "label": "Job alerts and email digests",
    "kind": "individual",

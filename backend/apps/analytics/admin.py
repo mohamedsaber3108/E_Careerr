@@ -18,7 +18,8 @@ from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
 from apps.analytics import dashboards, dictionary, segments
-from apps.analytics.models import DailyPick, DailyPlanItem, SavedReport, Segment, WinbackDraft, WinbackTarget
+from apps.analytics.models import (DailyPick, DailyPlanItem, MonthlyReport, SavedReport, Segment, WinbackDraft,
+                                   WinbackTarget)
 from apps.analytics.reports import MAX_RECIPIENTS
 from apps.core import rbac
 
@@ -227,6 +228,16 @@ class DailyPlanItemAdmin(ReadOnlyAdmin):
     list_select_related = ["user", "job"]
     date_hierarchy = "day"
     ordering = ["-day", "position"]
+
+
+@admin.register(MonthlyReport)
+class MonthlyReportAdmin(ReadOnlyAdmin):
+    """FT-18: the monthly self-development report built for each user. Read only; the system builds it."""
+    list_display = ["period_end", "user", "emailed_at", "created_at"]
+    list_filter = ["period_end"]
+    search_fields = ["user__email"]
+    list_select_related = ["user"]
+    ordering = ["-period_end"]
 
 
 from . import admin_pages  # noqa: E402,F401  (registers the dashboards, builder and win-back pages)

@@ -10,6 +10,7 @@ from apps.analytics.views import (
 from apps.analytics.views_events import EventIngestView
 from apps.analytics.views_picks import DailyPicksView
 from apps.analytics.views_plan import DailyPlanView
+from apps.analytics.views_monthly import MonthlyReportView
 from apps.analytics.views_dismiss import RecommendationDismissView
 from apps.analytics.views_dashboard import AnalyticsDashboardView, UserJourneyView
 
@@ -17,6 +18,7 @@ urlpatterns = [
     path("events/", EventIngestView.as_view(), name="analytics-events"),
     path("daily-picks/", DailyPicksView.as_view(), name="analytics-daily-picks"),
     path("daily-plan/", DailyPlanView.as_view(), name="analytics-daily-plan"),
+    path("monthly-report/", MonthlyReportView.as_view(), name="analytics-monthly-report"),
     path("recommendation-dismiss/", RecommendationDismissView.as_view(), name="analytics-recommendation-dismiss"),
     path("stats/", AdminStatsView.as_view(), name="analytics-stats"),
     path("charts/", AdminChartsView.as_view(), name="analytics-charts"),
