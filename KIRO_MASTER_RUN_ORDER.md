@@ -41,6 +41,12 @@ B9. Frontend and features: FE-04, FE-06, FE-07, FE-11b, FE-15, FT-06, FT-08, FT-
 B10. Tests: TST-05, TST-06, TST-07, TST-10, TST-11, TST-12.
 Each batch: build → PR → CI green → review → ask me to merge → add to the next release → deploy → "شوف دلوقتي".
 
+### Side track — FT-25 (Education transfer), never reorders the phases above
+Everything about moving Career's practice/training pages to E-USAM lives in
+one file: `docs/FT25_EDUCATION_TRANSFER_SIDE_TRACK.md`. Owner order
+(2026-12-22): keep it self-contained there and never let it take a batch
+slot or block Phase A/B/C work. Touch it only with spare capacity.
+
 ### Phase C — Owner-blocked rows (⛔)
 Do not build them. Keep one table in my chat and in PROGRESS.md "Owner actions": what you need from me, where, and the exact value or decision. Ask again only when a batch depends on one.
 
