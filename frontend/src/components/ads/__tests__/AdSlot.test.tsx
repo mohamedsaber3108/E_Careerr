@@ -121,8 +121,8 @@ describe("AdSlot", () => {
   });
 
   it("counts at once where the browser has no IntersectionObserver", async () => {
-    // @ts-expect-error simulate an old browser
-    delete global.IntersectionObserver;
+    // simulate an old browser that has no IntersectionObserver
+    (global as { IntersectionObserver?: unknown }).IntersectionObserver = undefined;
     try {
       mocks.fetchAds.mockResolvedValue(two);
       wrap();
