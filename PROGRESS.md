@@ -326,7 +326,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 11 | S11-17 | pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_ | ✅ | lookAt/pointAt/highlight/present/guide + RTL tests; batch-03 branch (stacked on batch-02) |
 | Spec 11 | S11-18 | Presentation modes sharing one runtime instance. _R16_ | ❌ |  |
 | Spec 11 | S11-19 | Employer mode messages and variant switch. _R17_ | ❌ |  |
-| Spec 11 | S11-20 | Agent `emotion` field validated in the gateway and wired to the controller. _R18 | ❌ |  |
+| Spec 11 | S11-20 | Agent `emotion` field validated in the gateway and wired to the controller. _R18 | ✅ | gateway/emotion.py validates; WebSocket + REST carry `emotion`; chat page wired; part of `rashid_reactions` (OFF); batch-03 branch |
 | Spec 11 | S11-21 | Asset validator, `/dev/rasheed-lab`, Playwright snapshots per state in AR and EN | 🟡 | validator and dev-only `/dev/rasheed-lab` done; Playwright snapshots not built (no baselines); PR batch-02 |
 | Spec 12 | S12-1 | Baseline measurements: search nDCG on AR/EN set, dedup throughput, PII held-out  | ❌ |  |
 | Spec 12 | S12-2 | Arabic PII: CAMeL NER + Presidio in redaction; re-measure. _R2, R3_ | ❌ |  |
