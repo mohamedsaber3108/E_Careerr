@@ -30,6 +30,7 @@ SUGGESTED: dict[str, dict[str, object]] = {
     "billing_checkout": {p: True for p in ALL_PLANS},
     "job_trust_signals": {p: True for p in ALL_PLANS},  # spec 14 E1: trust is for everybody; the switch is OFF until the owner decides
     "daily_plan": dict(zip(INDIVIDUAL, (False, True, True))),  # spec 14 E2: a curated daily list is a paid feature (owner direction)
+    "ad_free": dict(zip(INDIVIDUAL, (False, True, True))),  # FT-17: paid plans see no ads; the master switch `ads` is OFF anyway
 }
 
 # The first seed wrote these placeholders on individual-pro and individual-plus; they may be replaced.

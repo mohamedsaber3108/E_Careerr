@@ -828,6 +828,11 @@
     "cvNone": "ليست لديك سيرة ذاتية بعد.",
     "buildCv": "أنشئ سيرة ذاتية"
   },
+  "ads": {
+    "sponsored": "إعلان",
+    "region": "محتوى إعلاني",
+    "by": "من {{advertiser}}"
+  },
   "companyPage": {
     "notFoundTitle": "الشركة غير موجودة",
     "notFoundBody": "لم نتمكن من العثور على هذه الشركة",

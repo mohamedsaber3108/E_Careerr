@@ -460,6 +460,15 @@
    ]
   },
   {
+   "key": "ad_free",
+   "label": "Ad-free experience (sponsored cards are admin-controlled and never in a CV, interview or Rashid chat)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/ads"
+   ]
+  },
+  {
    "key": "job_alerts",
    "label": "Job alerts and email digests",
    "kind": "individual",

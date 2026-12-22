@@ -264,6 +264,9 @@ MODEL_LABELS_AR: dict[str, str] = {
     "analytics.SavedReport": "التقارير المحفوظة",
     "analytics.DailyPick": "الاختيارات اليومية",
     "analytics.DailyPlanItem": "الخطة اليومية",
+    "ads.AdPlacement": "أماكن الإعلانات",
+    "ads.AdCreative": "الإعلانات",
+    "ads.AdDailyStat": "إحصاءات الإعلانات",
     "analytics.WinbackTarget": "المستهدفون لاستعادة النشاط",
     "analytics.WinbackDraft": "مسودات استعادة النشاط",
 }

@@ -828,6 +828,11 @@
     "cvNone": "You have no CV yet.",
     "buildCv": "Build a CV"
   },
+  "ads": {
+    "sponsored": "Sponsored",
+    "region": "Sponsored content",
+    "by": "By {{advertiser}}"
+  },
   "companyPage": {
     "notFoundTitle": "Company not found",
     "notFoundBody": "We couldn't find this company",

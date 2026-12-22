@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.jobs",
     "apps.users",
     "apps.analytics",
+    "apps.ads",
     # New apps for Phase 1A
     "apps.rashid",
     "apps.emails",

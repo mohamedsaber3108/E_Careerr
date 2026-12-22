@@ -156,6 +156,8 @@ CATEGORIES: tuple[Category, ...] = (
 NOT_PERSONAL: dict[str, str] = {
     "accounts.StaffSecurityKey": "staff security keys; staff accounts are not erased through this flow",
     "accounts.BreakGlassCode": "staff emergency sign-in codes; staff accounts are not erased through this flow",
+    "ads.AdCreative": "created_by and approved_by: staff only (SET_NULL); no visitor or job seeker is stored",
+    "ads.AdPlacement": "updated_by: staff only (SET_NULL)",
     "analytics.ReportRun": "created_by: staff report runs",
     "analytics.SegmentSnapshot": "counts only; created_by: staff",
     "core.AdminJob": "requested_by: staff background jobs",

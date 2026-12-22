@@ -21,6 +21,7 @@ import { ReadingProgress, SectionReveal } from "@/components/motion";
 import { fetchJobBySlug, fetchSimilarJobs, logApplyClick, submitApplication } from "@/services/jobs";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
+import { AdSlot } from "@/components/ads/AdSlot";
 import { usePageMeta, useBreadcrumbStructuredData } from "@/hooks/use-seo";
 import { useJobDetailSeo } from "@/hooks/use-job-seo";
 import { isJobExpired, jobTitleLine, metaDescription } from "@/lib/job-seo";
@@ -516,6 +517,8 @@ export default function JobDetail() {
                 </SectionReveal>
               </>
             )}
+            {/* FT-17: a labelled sponsored card, admin-controlled and OFF by default. Below the job, never beside Apply. */}
+            <AdSlot surface="job_detail" isAr={isAr} />
           </div>
           <div className="space-y-4">
             <SidebarCard job={job} expired={expired} saved={saved} isAr={isAr}
