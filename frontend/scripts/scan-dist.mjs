@@ -16,6 +16,7 @@ const RULES = [
   ["server env name", /\b(AWS_SECRET_ACCESS_KEY|DJANGO_SECRET_KEY|SECRET_KEY|FIELD_ENCRYPTION_KEY|DATABASE_URL|REDIS_URL|TYPESENSE_API_KEY|SENTRY_DSN|ANTHROPIC_API_KEY|OPENAI_API_KEY|BEDROCK)\b/],
   ["local address with a port (a dev API default)", /https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0):\d+/],
   ["query-devtools", /ReactQueryDevtools/],
+  ["development-only page (Rasheed lab)", /rasheed-lab/],
 ];
 
 function* walk(dir) {

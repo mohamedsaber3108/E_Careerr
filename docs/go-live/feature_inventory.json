@@ -414,6 +414,7 @@
     "api/v1/jobs/<slug:slug>/ask-rashid"
    ],
    "frontend": [
+    "/dev/rasheed-lab",
     "/app/rashid"
    ],
    "beat": [

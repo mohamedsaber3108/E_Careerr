@@ -24,6 +24,9 @@ import { i18nReady } from "@/i18n/ready";
 function lazy<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return reactLazy(() => Promise.all([factory(), i18nReady]).then(([m]) => m));
 }
+// Development only (spec 11 task 21): the Rasheed lab. `import.meta.env.DEV` is false in a production build, so the
+// condition and the page are removed from the bundle; scripts/scan-dist.mjs fails the build if they are not.
+const RasheedLab = import.meta.env.DEV ? lazy(() => import("./pages/dev/RasheedLab")) : null;
 // Global widgets that render nothing until an event or a toast: loaded after first paint, not in the main chunk.
 const Toaster = lazy(() => import("@/components/ui/toaster").then((m) => ({ default: m.Toaster })));
 const Sonner = lazy(() => import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })));
@@ -182,6 +185,7 @@ export function AnimatedRoutes() {
         <Route path="/saved" element={<RequireAuth><SavedJobs /></RequireAuth>} />
         <Route path="/alerts" element={<RequireAuth><Alerts /></RequireAuth>} />
 
+        {RasheedLab && <Route path="/dev/rasheed-lab" element={<RasheedLab />} />}
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "framer-motion";
 import { vectorFace } from "./expression-map";
 import type { RasheedExpressionName } from "./rasheed-state";
+import { RASHEED_PALETTE } from "./rasheed-tokens";
 
 /**
  * RasheedAvatar — the platform's AI career-coach identity, as a round headshot.
@@ -31,19 +32,7 @@ interface RasheedAvatarProps {
   className?: string;
 }
 
-const C = {
-  bodyHi: "#1E7E77",
-  body: "#0E5852",
-  bodyDeep: "#0A403C",
-  face: "#F4E9DC",
-  faceShade: "#E4D3C0",
-  visor: "#0A3A37",
-  visorEdge: "#1C6D66",
-  eye: "#0B2E2C",
-  eyeGlow: "#5FE0D2",
-  accent: "#F2B44C",
-  accentDeep: "#D89327",
-};
+const C = RASHEED_PALETTE;
 
 export function RasheedAvatar({
   expression = "idle",
@@ -87,12 +76,12 @@ export function RasheedAvatar({
       >
         <defs>
           <radialGradient id="ra-bg" cx="0.5" cy="0.3" r="0.85">
-            <stop offset="0" stopColor="#15605B" />
-            <stop offset="0.6" stopColor="#0C433F" />
-            <stop offset="1" stopColor="#082E2C" />
+            <stop offset="0" stopColor={C.bgHi} />
+            <stop offset="0.6" stopColor={C.bgMid} />
+            <stop offset="1" stopColor={C.bgDeep} />
           </radialGradient>
           <radialGradient id="ra-face" cx="0.42" cy="0.34" r="0.8">
-            <stop offset="0" stopColor="#FBF3E9" />
+            <stop offset="0" stopColor={C.faceHi} />
             <stop offset="0.7" stopColor={C.face} />
             <stop offset="1" stopColor={C.faceShade} />
           </radialGradient>

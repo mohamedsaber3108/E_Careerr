@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { RasheedScene } from "./RasheedScene";
 import { RASHEED_GLB_URL } from "./glb-url";
+import { probeRiveAsset } from "./rive-probe";
 
 /**
  * Rasheed3DOrFallback — the single drop-in point for the Rasheed character.
@@ -18,6 +19,11 @@ import { RASHEED_GLB_URL } from "./glb-url";
  * A GLB that loads but fails validation is treated as "not ready" and the app
  * stays on the fallback (it does NOT pretend the 3D character is complete).
  */
+
+// Code-split: the Rive runtime and its WASM load only when the Rive renderer is switched on AND the file passed the
+// probe (spec 11 task 8, decision 0012). Off by default: the vector character stays the default renderer.
+const RasheedRive = lazy(() => import("./RasheedRive").then((m) => ({ default: m.RasheedRive })));
+const ENABLE_RIVE = import.meta.env.VITE_RASHEED_RENDERER === "rive";
 
 // Code-split: the entire three/R3F layer loads only when the GLB is present.
 const RasheedAvatar3D = lazy(() =>
@@ -86,7 +92,40 @@ interface Props {
   fallback?: ReactNode;
 }
 
-export function Rasheed3DOrFallback({ className = "", frame = "bust", fallback }: Props) {
+/**
+ * The Rive gate. Used only when VITE_RASHEED_RENDERER=rive. The vector (or 3D) character shows while the file is
+ * checked, and again whenever the file is missing, too big, fails the contract, or the runtime throws.
+ */
+function RiveOrFallback({ className, fallback }: { className: string; fallback: ReactNode }) {
+  const [state, setState] = useState<"checking" | "ready" | "refused">("checking");
+
+  useEffect(() => {
+    let alive = true;
+    probeRiveAsset().then((p) => alive && setState(p.ok ? "ready" : "refused"));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (state !== "ready") return <>{fallback}</>;
+  return (
+    <div className={`relative aspect-[3/4] w-full max-w-[440px] mx-auto ${className}`}>
+      <Avatar3DBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <RasheedRive onInvalid={() => setState("refused")} />
+        </Suspense>
+      </Avatar3DBoundary>
+    </div>
+  );
+}
+
+export function Rasheed3DOrFallback(props: Props) {
+  const vectorOr3d = <Rasheed3DOrVector {...props} />;
+  if (!ENABLE_RIVE) return vectorOr3d;
+  return <RiveOrFallback className={props.className ?? ""} fallback={vectorOr3d} />;
+}
+
+function Rasheed3DOrVector({ className = "", frame = "bust", fallback }: Props) {
   const [probe, setProbe] = useState<Probe>(cachedProbe);
 
   useEffect(() => {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Search, Sparkles, FileText, CheckCircle2 } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
+import { RASHEED_PALETTE } from "./rasheed-tokens";
 
 /**
  * RasheedScene — Rasheed, the platform's AI career coach, as a LIVE character.
@@ -23,24 +24,8 @@ import { useTheme } from "@/hooks/use-theme";
  * the consuming components stay the same.
  */
 
-const C = {
-  // Brand-forward character palette (teal identity + warm signal accent).
-  bodyHi: "#1E7E77",
-  body: "#0E5852",
-  bodyDeep: "#0A403C",
-  face: "#F4E9DC",
-  faceShade: "#E4D3C0",
-  visor: "#0A3A37",
-  visorEdge: "#1C6D66",
-  eye: "#0B2E2C",
-  eyeGlow: "#5FE0D2",
-  accent: "#F2B44C", // warm amber — headset light + accents
-  accentDeep: "#D89327",
-  hand: "#F4E9DC",
-  device: "#0A2F2C",
-  deviceEdge: "#1C6D66",
-  screen: "#06201E",
-};
+// The character palette comes from the tokens (spec 11 R13); no colour is written here.
+const C = RASHEED_PALETTE;
 
 type Screen = {
   key: string;
@@ -139,7 +124,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
             <stop offset="1" stopColor={C.bodyDeep} />
           </linearGradient>
           <radialGradient id="rs-face" cx="0.42" cy="0.34" r="0.75">
-            <stop offset="0" stopColor="#FBF3E9" />
+            <stop offset="0" stopColor={C.faceHi} />
             <stop offset="0.7" stopColor={C.face} />
             <stop offset="1" stopColor={C.faceShade} />
           </radialGradient>
