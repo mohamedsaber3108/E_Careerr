@@ -290,9 +290,9 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 14 | S14-A5 | T10 matching design doc `docs/decisions/0011-matching-interface.md`, then adapte | ✅ | PR #202 merged (one matching interface; digest and alert bugs fixed; digest switch OFF) |
 | Spec 14 | S14-B1 | E1 visible trust + repost count. | ✅ | PR #241 (batch 01), 7efee2cc: `Job.repost_count`, `jobs/trust.py`, `JobTrustLine` on card and page, AR/EN; switch `job_trust_signals` OFF. Built; not in a release yet (goes live only after a deploy and the owner turning the switch on) |
 | Spec 14 | S14-B2 | E2 daily plan. | ✅ | PR #241 (batch 01): `analytics/daily_plan.py`, `DailyPlanItem` (migration analytics 0007), `GET /analytics/daily-plan/`, `DailyPlan` card on the dashboard, AR/EN; up to 3 jobs, reasons, CV to send; switch `daily_plan` OFF, Pro and Plus suggested. Built; not in a release yet. Privacy text may need a line about the daily plan (owner) |
-| Spec 14 | S14-B3 | E3 outcome learning. | ❌ |  |
-| Spec 14 | S14-B4 | E4 company insight card. | ❌ |  |
-| Spec 14 | S14-B5 | E11 upgrade moments. | ❌ |  |
+| Spec 14 | S14-B3 | E3 outcome learning. | ✅ | built, no switch needed (the numbers show only to the candidate, from their own board); PR pending (branch ecareer/batch-01-part-2) |
+| Spec 14 | S14-B4 | E4 company insight card. | ✅ | built, switch `company_insight` OFF (response rate hides below 10 applications from 5 people); PR pending |
+| Spec 14 | S14-B5 | E11 upgrade moments. | ✅ | built, switch `rashid_upgrade_moments` OFF, fixed text with the server numbers (no model call), never account or safety; PR pending |
 | Spec 14 | S14-B6 | E6 interview pack; E7 negotiation practice. | ❌ |  |
 | Spec 14 | S14-B7 | E8 weekly report and streaks. | ❌ |  |
 | Spec 14 | S14-B8 | E9 employer upgrades; E10 API keys. | ❌ |  |

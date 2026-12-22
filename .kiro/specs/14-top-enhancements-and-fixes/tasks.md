@@ -8,9 +8,9 @@
 ## Part B (after specs 13, 11, 12)
 - [x] B1. E1 visible trust + repost count. (PR #241, branch ecareer/batch-01-trust-and-plan, switch `job_trust_signals` OFF)
 - [x] B2. E2 daily plan. (PR #241, branch ecareer/batch-01-trust-and-plan, switch `daily_plan` OFF)
-- [ ] B3. E3 outcome learning.
-- [ ] B4. E4 company insight card.
-- [ ] B5. E11 upgrade moments.
+- [x] B3. E3 outcome learning. (branch ecareer/batch-01-part-2)
+- [x] B4. E4 company insight card. (switch `company_insight` OFF)
+- [x] B5. E11 upgrade moments. (switch `rashid_upgrade_moments` OFF)
 - [ ] B6. E6 interview pack; E7 negotiation practice.
 - [ ] B7. E8 weekly report and streaks.
 - [ ] B8. E9 employer upgrades; E10 API keys.

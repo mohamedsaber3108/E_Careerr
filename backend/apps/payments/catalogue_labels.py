@@ -60,6 +60,8 @@ NEW_FEATURES = {
     "billing_checkout": ("bool", "none", "Checkout and billing history", "الدفع وسجل الفواتير"),
     "job_trust_signals": ("bool", "none", "Job trust signals", "مؤشرات الثقة في الوظيفة"),
     "daily_plan": ("bool", "none", "Daily plan", "الخطة اليومية"),
+    "company_insight": ("bool", "none", "Company insight card", "بطاقة معلومات الشركة"),
+    "rashid_upgrade_moments": ("bool", "none", "Rashid explains plan limits", "رشيد يشرح حدود الباقة"),
 }
 
 # Catalogue keys with no code surface of their own yet. They stay in the catalogue, marked planned in the

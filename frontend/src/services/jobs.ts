@@ -346,8 +346,13 @@ export interface TrackerCard {
   notes: string;
   reminder_at: string | null;
   stage_changed_at: string;
+  /** Spec 14 E3: the CV that went with the application (uuid) and how the candidate found the job. */
+  resume?: string | null;
+  cv_label?: string;
+  source?: string;
   job: { slug: string; title: string; company_name: string };
 }
+export type TrackerPatch = Partial<Pick<TrackerCard, "stage" | "notes" | "reminder_at" | "resume" | "source">>;
 export interface TrackerBoard { stages: TrackerStage[]; cards: TrackerCard[] }
 
 export async function fetchTrackerBoard(): Promise<TrackerBoard> {
@@ -357,13 +362,50 @@ export async function fetchTrackerBoard(): Promise<TrackerBoard> {
 
 export async function updateTrackerCard(
   id: number,
-  patch: Partial<Pick<TrackerCard, "stage" | "notes" | "reminder_at">>,
+  patch: TrackerPatch,
 ): Promise<TrackerCard> {
   const res = await apiRequest<TrackerCard | { data?: TrackerCard }>(`/jobs/tracker/${id}/`, {
     method: "PATCH",
     body: patch,
   });
   return ("data" in res && res.data ? res.data : res) as TrackerCard;
+}
+
+/**
+ * Spec 14 E4: the company insight card (GET /jobs/companies/<slug>/insight/, apps/jobs/company_insight.py).
+ * 403 feature_disabled while the company_insight switch is off. `response.rate` is null until the server has
+ * enough applications from enough people.
+ */
+export interface CompanyInsight {
+  velocity: { window_days: number; posted_recent: number; posted_before: number; trend: "up" | "down" | "same" | null };
+  direct_apply: { open_jobs: number; direct_jobs: number; share: number | null };
+  response: {
+    enough_data: boolean;
+    min_applications: number;
+    min_users: number;
+    applications: number | null;
+    responses: number | null;
+    rate: number | null;
+  };
+}
+
+export async function fetchCompanyInsight(slug: string): Promise<CompanyInsight> {
+  const res = await apiRequest<CompanyInsight | { data?: CompanyInsight }>(`/jobs/companies/${encodeURIComponent(slug)}/insight/`, { auth: false });
+  return ("data" in res && res.data ? res.data : res) as CompanyInsight;
+}
+
+/** Spec 14 E3: the candidate's own response rate by CV and by source (GET /jobs/tracker/outcomes/). */
+export interface TrackerOutcomeRow { key: string; label: string; applied: number; responses: number; rate: number | null }
+export interface TrackerOutcomes {
+  min_sample: number;
+  total: { applied: number; responses: number; rate: number | null };
+  by_cv: TrackerOutcomeRow[];
+  by_source: TrackerOutcomeRow[];
+}
+
+export async function fetchTrackerOutcomes(): Promise<TrackerOutcomes> {
+  const res = await apiRequest<TrackerOutcomes | { data?: TrackerOutcomes }>("/jobs/tracker/outcomes/");
+  return ("data" in res && res.data ? res.data : res) as TrackerOutcomes;
 }
 
 /**

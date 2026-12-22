@@ -9,6 +9,7 @@ import { ScrollReveal, JobCardMotion } from "@/components/motion";
 import { Layout } from "@/components/Layout";
 import { BackButton } from "@/components/BackButton";
 import { JobCard } from "@/components/JobCard";
+import { CompanyInsightCard } from "@/components/CompanyInsightCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
@@ -164,6 +165,9 @@ export default function CompanyProfile() {
             </div>
           </div>
         </ScrollReveal>
+
+        {/* Spec 14 E4: hiring pace, verified-link share and our users' reply rate; hidden while the switch is off. */}
+        <CompanyInsightCard slug={company.slug} isAr={isAr} />
 
         <Tabs defaultValue="jobs">
           <TabsList className="mb-6">

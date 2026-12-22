@@ -29,6 +29,8 @@ SUGGESTED: dict[str, dict[str, object]] = {
     "portfolio_analysis": dict(zip(INDIVIDUAL, (0, 2, 10))),
     "billing_checkout": {p: True for p in ALL_PLANS},
     "job_trust_signals": {p: True for p in ALL_PLANS},  # spec 14 E1: trust is for everybody; the switch is OFF until the owner decides
+    "rashid_upgrade_moments": {p: True for p in INDIVIDUAL},  # spec 14 E11: an explanation, not a perk; the switch is OFF until the owner decides
+    "company_insight": {p: True for p in ALL_PLANS},  # spec 14 E4: knowing the company is for everybody; the switch is OFF until the owner decides
     "daily_plan": dict(zip(INDIVIDUAL, (False, True, True))),  # spec 14 E2: a curated daily list is a paid feature (owner direction)
 }
 

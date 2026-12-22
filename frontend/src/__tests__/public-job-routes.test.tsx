@@ -47,6 +47,7 @@ vi.mock("@/services/jobs", async (orig) => ({
   fetchSimilarJobs: mocks.fetchSimilarJobs,
   fetchJobs: mocks.fetchJobs,
   fetchCompanyBySlug: mocks.fetchCompanyBySlug,
+  fetchCompanyInsight: () => Promise.reject(new Error("off")),
   logApplyClick: mocks.logApplyClick,
   answerApplyFollowup: vi.fn(),
 }));
