@@ -4,6 +4,7 @@ import { RouteTransition } from "@/components/motion/RouteTransition";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { AuthProvider } from "@/hooks/use-auth";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
+import { RasheedVariantSync } from "@/components/rashid/RasheedVariantSync";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RequireCandidate, RequireEmployer } from "@/components/RequireRole";
@@ -255,6 +256,7 @@ function AppContent() {
           </Suspense>
           <BrowserRouter>
             <PageViewTracker />
+            <RasheedVariantSync />
             <AnimatedRoutes />
             {/* Global widgets are isolated so a failure in any one of them can
                 never take down the whole app / every route. Each degrades to

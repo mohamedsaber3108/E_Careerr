@@ -18,7 +18,7 @@
 - [x] 15. Brand tokens from the reference sheet; replace teal usage through tokens. _R13_
 - [x] 16. Extend the controller to the full interface and 17 states with layering and priority tests. _R14_
 - [x] 17. pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_
-- [ ] 18. Presentation modes sharing one runtime instance. _R16_
-- [ ] 19. Employer mode messages and variant switch. _R17_
+- [x] 18. Presentation modes sharing one runtime instance. _R16_
+- [x] 19. Employer mode messages and variant switch. _R17_
 - [x] 20. Agent `emotion` field validated in the gateway and wired to the controller. _R18_
 - [ ] 21. Asset validator, `/dev/rasheed-lab`, Playwright snapshots per state in AR and EN. _R19_

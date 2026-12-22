@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { RasheedHighlight } from "./RasheedHighlight";
+import type { RasheedVariant } from "./rasheed-modes";
 import {
   EMPTY_MODEL,
   ONE_SHOT_SEMANTIC,
@@ -152,6 +153,8 @@ export interface RasheedSnapshot {
   epoch: number;
   /** Where Rasheed looks, points and highlights on the real screen (spec 11 R15). */
   attention: RasheedAttention;
+  /** The outfit: `employer` (dark blazer) only in the employer area (spec 11 R17). */
+  variant: RasheedVariant;
 }
 
 export interface RasheedController extends RasheedSnapshot {
@@ -207,6 +210,8 @@ export interface RasheedController extends RasheedSnapshot {
   guideStop: () => void;
   /** Clear gaze, pointing and highlight (the state and the caption stay). */
   clearAttention: () => void;
+  /** Candidate or employer outfit. Unknown values are ignored. */
+  setVariant: (variant: RasheedVariant) => void;
 }
 
 interface Store {
@@ -220,6 +225,7 @@ interface Store {
   attention: RasheedAttention;
   anchor: AttentionRect | null;
   tour: readonly GuideStep[] | null;
+  variant: RasheedVariant;
 }
 
 const INITIAL: Store = {
@@ -233,6 +239,7 @@ const INITIAL: Store = {
   attention: NO_ATTENTION,
   anchor: null,
   tour: null,
+  variant: "candidate",
 };
 
 function snapshotOf(store: Store): RasheedSnapshot {
@@ -250,6 +257,7 @@ function snapshotOf(store: Store): RasheedSnapshot {
     progress: store.progress,
     epoch: store.epoch,
     attention: store.attention,
+    variant: store.variant,
   };
 }
 
@@ -511,6 +519,10 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
     setStore((s) => ({ ...s, attention: NO_ATTENTION, gaze: { x: 0, y: 0 } }));
   }, []);
 
+  const setVariant = useCallback((variant: RasheedVariant) => {
+    if (variant === "candidate" || variant === "employer") setStore((s) => (s.variant === variant ? s : { ...s, variant }));
+  }, []);
+
   useEffect(() => () => clearReturn(), [clearReturn]);
 
   const snap = useMemo(() => snapshotOf(store), [store]);
@@ -542,10 +554,11 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
       guidePrev,
       guideStop,
       clearAttention,
+      setVariant,
     }),
     [snap, setState, setExpression, setEmotion, setGaze, setTalking, setListening, setThinking, setProgress,
       playReaction, reset, say, hush, react, emote, setVisemes, setAnchor, lookAt, pointAt, highlight, present, guide,
-      guideNext, guidePrev, guideStop, clearAttention],
+      guideNext, guidePrev, guideStop, clearAttention, setVariant],
   );
 
   return (
@@ -595,4 +608,5 @@ const NOOP_CONTROLLER: RasheedController = {
   guidePrev: () => {},
   guideStop: () => {},
   clearAttention: () => {},
+  setVariant: () => {},
 };

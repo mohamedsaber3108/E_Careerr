@@ -54,12 +54,12 @@ describe("Rasheed lab", () => {
     expect(screen.getByTestId("r-state").textContent).toBe("speaking");
   });
 
-  it("the gaze readout is mirrored only in the Arabic layout", () => {
+  it("the gaze readout is physical: the Arabic layout does not change it", () => {
     render(<RasheedLab />);
     fireEvent.click(button("look right"));
     expect(screen.getByTestId("r-gaze").textContent).toBe("1, 0");
     fireEvent.click(button("RTL (Arabic)"));
-    expect(screen.getByTestId("r-gaze").textContent).toBe("-1, 0");
+    expect(screen.getByTestId("r-gaze").textContent).toBe("1, 0");
     expect(screen.getByTestId("rasheed-lab").getAttribute("dir")).toBe("rtl");
     fireEvent.click(button("LTR (English)"));
     expect(screen.getByTestId("rasheed-lab").getAttribute("dir")).toBe("ltr");

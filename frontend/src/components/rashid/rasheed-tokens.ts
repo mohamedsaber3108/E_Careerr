@@ -32,6 +32,9 @@ export const RASHEED_PALETTE = {
   // The calm gold of decision 0014 (headset light, small accents)
   accent: "#D7A842", // hsl(41 65% 55%)  = --signal
   accentDeep: "#AE8329", // hsl(41 62% 42%)
+  // The employer variant: a dark blazer over the same T-shirt (spec 11 R17)
+  blazer: "#1F2A33", // hsl(205 25% 16%)
+  blazerEdge: "#3A4A57", // hsl(205 20% 28%)
   // Tablet and laptop
   device: "#242A2E", // hsl(200 12% 16%)
   deviceEdge: "#4E5A5F", // hsl(200 10% 34%)

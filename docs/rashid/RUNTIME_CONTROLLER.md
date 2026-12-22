@@ -16,7 +16,7 @@ safe no-op.
 |---|---|---|
 | `setState(name)` | Replace what plays with a state (nine old names or 17 new ones). Unknown names are ignored. | v1, extended |
 | `setExpression(e)`, `setEmotion(e)` | Face layer. `setEmotion` ignores unknown names. | v1, new alias |
-| `setGaze({x, y})` | Gaze, -1..1 | v1 |
+| `setGaze({x, y})` | Gaze, -1..1. Physical: x -1 is the left of the screen, +1 the right, in Arabic too. | v1 |
 | `setTalking(on)`, `setListening(on)`, `setThinking(on)` | The three flags; they combine and the highest priority shows. Talking off clears the visemes. | new |
 | `setProgress(0..100)` | Clamped; NaN becomes 0. | new |
 | `playReaction(state, emotion?)` | A one-shot by priority: dropped while a higher state shows. The face still updates. | new |
@@ -25,8 +25,29 @@ safe no-op.
 | `react(kind, emotion?)`, `emote(emotion)` | One-shot that replaces what plays (v1 behaviour kept). New code uses `playReaction`. | v1 |
 | `setVisemes(weights)` | 15 weights for the mouth | v1 |
 
-Not built yet (spec task 17, next batch): `presentContent`, `pointAt`, `guide`, `lookAt`, `highlight`. They are not
-stubbed: calling something that does not exist is a type error today.
+### Looking at the real screen (task 17)
+
+| Call | Does |
+|---|---|
+| `setAnchor(rect)` | Where Rasheed is on screen. A `RasheedStage` reports it. Without it, the bottom inline-end corner is used. |
+| `lookAt(target)` | Turn the head toward a target (an element, a CSS selector of our own code, or a rectangle). Returns false and changes nothing when the target is missing. |
+| `pointAt(target, text?)` | Look, play `pointing` (by priority), set `attention.pointing` to `left` or `right`. |
+| `highlight(target)` | Draw a ring around the target (`RasheedHighlight`: aria-hidden, no pointer events, pulse only without reduced motion). |
+| `present(text, target?)` | `demonstrating` state, caption, optional ring. |
+| `guide(steps)`, `guideNext()`, `guidePrev()`, `guideStop()` | A tour. Steps with a missing target are skipped. After the last step the tour ends and everything clears. |
+| `clearAttention()` | Clear gaze, pointing and ring. |
+
+Arabic: gaze and the pointing side come from real rectangles, so they are physical and need no change. The anchor of a
+stage sits on the inline end, so the same tour data points to opposite sides in English and Arabic
+(`rasheed-attention.ts`: `physicalSide`, `mirrorX`, `defaultAnchor`). The Rive artboard is never flipped.
+
+### Modes and the employer outfit (tasks 18, 19)
+
+`RasheedStage` shows one of six modes (`rasheed-modes.ts`): full, compact, floating, tour, voiceCoach, reaction. All
+stages on a page read the page's one controller. `voiceCoach` shows as `compact` while voice is not available. The
+`reaction` and `tour` stages draw nothing until there is a message or a tour. `variant` (`candidate` or `employer`) is
+set by `RasheedVariantSync` from the route; `employer` draws the dark blazer and writes the optional Rive input
+`variant`.
 
 ## Rules
 
