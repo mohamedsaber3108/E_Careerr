@@ -323,7 +323,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 11 | S11-14 | Runtime decision record `docs/decisions/0012-rasheed-runtime.md` + adoption chec | 🟡 | decision 0012 written; owner signs the checklist; PR batch-02 |
 | Spec 11 | S11-15 | Brand tokens from the reference sheet; replace teal usage through tokens. _R13_ | ✅ | tokens in `rasheed-tokens.ts`, no hex literals in avatar/scene; PR batch-02 |
 | Spec 11 | S11-16 | Extend the controller to the full interface and 17 states with layering and prio | ✅ | 17 states, layering, priority; legacy names kept; PR batch-02 |
-| Spec 11 | S11-17 | pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_ | ❌ |  |
+| Spec 11 | S11-17 | pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_ | ✅ | lookAt/pointAt/highlight/present/guide + RTL tests; batch-03 branch (stacked on batch-02) |
 | Spec 11 | S11-18 | Presentation modes sharing one runtime instance. _R16_ | ❌ |  |
 | Spec 11 | S11-19 | Employer mode messages and variant switch. _R17_ | ❌ |  |
 | Spec 11 | S11-20 | Agent `emotion` field validated in the gateway and wired to the controller. _R18 | ❌ |  |
