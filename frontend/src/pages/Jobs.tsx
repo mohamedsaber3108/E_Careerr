@@ -18,6 +18,7 @@ import { fetchJobs, fetchSources } from "@/services/jobs";
 async function logSearch(_query: string, _filters: Record<string, string>, _count: number) {}
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
+import { AdSlot } from "@/components/ads/AdSlot";
 import { usePageMeta } from "@/hooks/use-seo";
 import { useJobListSeo } from "@/hooks/use-job-seo";
 import { filterLabel } from "@/lib/filter-labels";
@@ -473,6 +474,10 @@ export default function Jobs() {
                 </Button>
               </div>
             )}
+
+            {/* FT-17: a labelled sponsored card below the results (never between them), admin-controlled, OFF by default. */}
+            <AdSlot surface="jobs_list" isAr={isAr} />
+
           </div>
         </div>
       </div>

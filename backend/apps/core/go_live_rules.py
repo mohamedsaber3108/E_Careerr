@@ -39,6 +39,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/profile/profile/calculate_matches", "match_score"),
         ("api/v1/jobs/<uuid:job_id>/match-explanation", "match_explanation"),
         ("api/v1/analytics/daily-plan", "daily_plan"),  # spec 14 E2
+        ("api/v1/ads", "ad_free"),  # FT-17: sponsored cards; served only while the master switch `ads` is on
         ("api/v1/analytics/monthly-report", "monthly_report"),  # FT-18
         ("api/v1/career/recommendations", "daily_picks"),
         ("api/v1/profile/recommendations", "daily_picks"),

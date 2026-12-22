@@ -828,6 +828,11 @@
     "cvNone": "You have no CV yet.",
     "buildCv": "Build a CV"
   },
+  "ads": {
+    "sponsored": "Sponsored",
+    "region": "Sponsored content",
+    "by": "By {{advertiser}}"
+  },
   "monthlyReport": {
     "loading": "Loading your monthly report",
     "title": "Your monthly report",
