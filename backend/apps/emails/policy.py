@@ -20,7 +20,7 @@ from django.utils import timezone
 MANDATORY_TYPES = frozenset({
     "password_reset", "email_verification", "security", "receipt", "invoice", "legal", "account_deletion",
 })
-MARKETING_TYPES = frozenset({"winback", "campaign", "re_engagement", "weekly_career_digest"})
+MARKETING_TYPES = frozenset({"winback", "campaign", "re_engagement", "weekly_career_digest", "monthly_career_report"})
 OPTIONAL_TYPES = MARKETING_TYPES | {"job_alert", "weekly_digest", "notification_digest", "notification"}
 # Service notices sent through the campaign tool (account or policy changes). Decision: they honour the
 # "email off" setting but not the marketing unsubscribe, because they are not marketing and not optional.

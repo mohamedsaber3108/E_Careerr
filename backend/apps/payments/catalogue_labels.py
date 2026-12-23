@@ -62,6 +62,8 @@ NEW_FEATURES = {
     "daily_plan": ("bool", "none", "Daily plan", "الخطة اليومية"),
     "company_insight": ("bool", "none", "Company insight card", "بطاقة معلومات الشركة"),
     "rashid_upgrade_moments": ("bool", "none", "Rashid explains plan limits", "رشيد يشرح حدود الباقة"),
+    "ad_free": ("bool", "none", "Ad-free experience", "تجربة بدون إعلانات"),
+    "monthly_report": ("bool", "none", "Monthly self-development report", "تقرير التطوير الذاتي الشهري"),
 }
 
 # Catalogue keys with no code surface of their own yet. They stay in the catalogue, marked planned in the

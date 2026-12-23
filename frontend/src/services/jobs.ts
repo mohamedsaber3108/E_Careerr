@@ -467,3 +467,40 @@ export interface DailyPlan {
 export async function fetchDailyPlan(): Promise<DailyPlan> {
   return apiRequest<DailyPlan>("/analytics/daily-plan/");
 }
+
+/**
+ * FT-18: the monthly self-development report (GET /analytics/monthly-report/, apps/analytics/monthly_report.py).
+ * Career data only. 403 feature_disabled while the monthly_report switch is off. `report` is null when there is
+ * nothing to report yet, or when the plan lacks the feature (then `entitled` is false).
+ */
+export interface MonthlyReportNextStep {
+  key: string;
+  link: string;
+}
+
+export interface MonthlyReportData {
+  period_start: string;
+  period_end: string;
+  applications: { saved: number; opened: number; applied: number; interview: number; offer: number; on_board: number };
+  skills: { total: number; added: number; added_names: string[]; verified: number; previous_total: number | null };
+  score: null | {
+    overall: number;
+    previous: number | null;
+    change: number | null;
+    dimensions: Record<string, number>;
+    weakest: string;
+    strongest: string;
+  };
+  next_steps: MonthlyReportNextStep[];
+  has_activity: boolean;
+}
+
+export interface MonthlyReport {
+  entitled: boolean;
+  upgrade: UpgradeInfo | null;
+  report: MonthlyReportData | null;
+}
+
+export async function fetchMonthlyReport(): Promise<MonthlyReport> {
+  return apiRequest<MonthlyReport>("/analytics/monthly-report/");
+}

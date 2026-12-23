@@ -56,7 +56,7 @@ def test_the_seeded_template_renders_arabic_and_english_with_the_persons_data():
 
 def test_a_staff_account_gets_exactly_one_test_message_and_the_ai_model_is_not_called():
     staff = _staff()
-    with mock.patch("apps.emails.service.EmailService.send_email", return_value=(True, "trk-1")) as send, \
+    with mock.patch("apps.emails.service.email_service.send_email", return_value=(True, "trk-1")) as send, \
             mock.patch("apps.intelligence.career_ai.career_ai_service.invoke_model") as ai:
         out = _run(staff.email)
     assert "Sent one test digest" in out and "trk-1" in out

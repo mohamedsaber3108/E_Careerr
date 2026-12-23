@@ -65,6 +65,11 @@ def test_no_catalogue_key_is_read_with_default_false():
     assert upgrade_moment.FLAG == "rashid_upgrade_moments"
     assert "rashid_upgrade_moments" in catalogue_switches.SEED_OFF
     assert "company_insight" in catalogue_switches.SEED_OFF and not catalogue_switches.seed_state("company_insight")
+    # FT-18: the monthly report builder and its view read monthly_report with default=False on purpose.
+    from apps.analytics import monthly_report
+
+    assert monthly_report.FLAG == "monthly_report"
+    assert "monthly_report" in catalogue_switches.SEED_OFF and not catalogue_switches.seed_state("monthly_report")
     # reads with no default use FeatureEnabled's own default, which is True
     from apps.core.flags import FeatureEnabled
     import inspect
@@ -83,7 +88,8 @@ def test_seeded_rows_equal_the_code_default_with_no_row():
             assert on == (key in CODE_DEFAULT_ON), key  # the table from core 0016 decides
         elif key in CODE_DEFAULTS_0019:
             assert on is CODE_DEFAULTS_0019[key], key  # core 0019 seeded it first (daily_picks OFF)
-        elif key in {"rashid_reactions", "rashid_cosmetics", "job_trust_signals", "daily_plan", "company_insight", "rashid_upgrade_moments"}:
+        elif key in {"rashid_reactions", "rashid_cosmetics", "job_trust_signals", "daily_plan", "company_insight",
+                     "rashid_upgrade_moments", "monthly_report"}:
             assert on is False, key  # specs 11 and 14: built, but OFF by the owner's order until the owner turns it on
         elif key in no_surface:
             assert on is True, key  # a live surface read with default True
@@ -91,7 +97,7 @@ def test_seeded_rows_equal_the_code_default_with_no_row():
             assert on is catalogue_switches.seed_state(key), key
     assert {k for k, on in rows.items() if not on} == {
         "featured_jobs", "priority_support", "urgent_badge", "daily_picks", "rashid_reactions", "rashid_cosmetics",
-        "job_trust_signals", "daily_plan", "company_insight", "rashid_upgrade_moments"}
+        "job_trust_signals", "daily_plan", "company_insight", "rashid_upgrade_moments", "monthly_report"}
     # none of the unbuilt OFF keys has a live surface in the go-live inventory (the two Rashid keys are built and
     # OFF by the owner's order, so they are in the inventory on purpose)
     assert not ({"featured_jobs", "priority_support", "urgent_badge"} & no_surface)

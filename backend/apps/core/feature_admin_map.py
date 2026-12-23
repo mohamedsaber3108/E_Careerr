@@ -88,6 +88,8 @@ ENTRIES: dict[str, Entry] = {
     "daily_plan": cat("model:analytics.DailyPlanItem", "model:resume.Resume"),
     "company_insight": cat("model:jobs.Company", "model:jobs.Job"),
     "rashid_upgrade_moments": cat("model:payments.Feature", "model:payments.Plan", "model:payments.PlanFeature"),
+    "ad_free": cat("model:ads.AdPlacement", "model:ads.AdCreative", "model:ads.AdDailyStat"),
+    "monthly_report": cat("model:analytics.MonthlyReport", "model:emails.EmailTemplate"),
     "cv_tailor": cat("model:intelligence.AIModelRoute", "model:intelligence.PromptVersion", "model:intelligence.AIUsage"),
     "cover_letters": cat("model:career.CoverLetter", "model:intelligence.PromptVersion"),
     "resume_builder": cat("model:resume.Resume", "model:resume.ResumeTemplate", "model:resume.ResumeExport",
