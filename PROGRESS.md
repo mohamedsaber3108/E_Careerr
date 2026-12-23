@@ -328,6 +328,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 11 | S11-19 | Employer mode messages and variant switch. _R17_ | ✅ | employer blazer (vector + optional Rive input), RasheedVariantSync, fixed employer notes AR/EN ("a person decides"), note on the ranking page; batch-03 branch |
 | Spec 11 | S11-20 | Agent `emotion` field validated in the gateway and wired to the controller. _R18 | ✅ | gateway/emotion.py validates; WebSocket + REST carry `emotion`; chat page wired; part of `rashid_reactions` (OFF); batch-03 branch |
 | Spec 11 | S11-21 | Asset validator, `/dev/rasheed-lab`, Playwright snapshots per state in AR and EN | 🟡 | validator and dev-only `/dev/rasheed-lab` done; Playwright snapshots not built (no baselines); PR batch-02 |
+| Spec 11 | S11-22 | Rashid placement (owner 2026-12-22): floating bubble on the dashboard, job search results (`Jobs.tsx`) and job page; first-login guided tour on the dashboard only; short replies and server reactions in the bubble caption. Nothing shows while `rashid_assistant` is off. | ✅ | `RasheedPlacement`; tour remembered in `rasheed_tour_seen` (browser only); steps aside for the site tour; `ForYou.tsx` is not a job search page, so it is not included; branch `ecareer/feat-rashid-placement` |
 | Spec 12 | S12-1 | Baseline measurements: search nDCG on AR/EN set, dedup throughput, PII held-out  | ❌ |  |
 | Spec 12 | S12-2 | Arabic PII: CAMeL NER + Presidio in redaction; re-measure. _R2, R3_ | ❌ |  |
 | Spec 12 | S12-3 | Dedup LSH with datasketch + fix from spec 14 T1 landed first. _R4_ | ❌ |  |

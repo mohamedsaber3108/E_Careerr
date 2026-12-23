@@ -1,3 +1,4 @@
+import { RasheedPlacement } from "@/components/rashid/RasheedPlacement";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
@@ -481,6 +482,7 @@ export default function Jobs() {
           </div>
         </div>
       </div>
+      <RasheedPlacement />
     </Layout>
   );
 }

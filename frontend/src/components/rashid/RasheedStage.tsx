@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Rasheed3DOrFallback } from "./Rasheed3DOrFallback";
+import { currentDirection } from "./rasheed-attention";
 import { MODE_SPECS, effectiveMode, type RasheedMode } from "./rasheed-modes";
 import { useRasheed } from "./rasheed-state";
 
@@ -43,7 +44,9 @@ export function RasheedStage({ mode, voiceAvailable = false, className = "" }: P
 
   if (!visible) return null;
 
-  const placement = spec.floating ? "fixed bottom-4 end-4 z-50" : "relative mx-auto";
+  // Floating stages sit in the companion's corner (it is always on the right of the screen), above its avatar.
+  const side = currentDirection() === "rtl" ? "start-4 md:start-6" : "end-4 md:end-6";
+  const placement = spec.floating ? `fixed bottom-28 ${side} z-50` : "relative mx-auto";
   return (
     <div
       ref={ref}
