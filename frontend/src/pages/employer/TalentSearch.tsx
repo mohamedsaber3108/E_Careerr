@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { RasheedEmployerNote } from '@/components/rashid/RasheedEmployerNote';
 import { Users, Plus, Search, Trophy, AlertCircle, ArrowLeft, Briefcase } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -362,6 +363,7 @@ const TalentSearch: React.FC = () => {
                   <p className="text-sm text-muted-foreground mb-4">
                     {rankings.length === 1 ? t("talentUi.rankedOne") : t("talentUi.rankedMany", { count: rankings.length })}
                   </p>
+                  <RasheedEmployerNote messageKey="ranking_note" />
                   {rankings
                     .sort((a, b) => b.overall_score - a.overall_score)
                     .map((ranking) => (

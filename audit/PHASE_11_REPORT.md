@@ -38,3 +38,32 @@ Revert the PR. No data, no migration. The Rive path only turns on with `VITE_RAS
 2. Confirm commercial rights for the character art.
 3. Choose the production default renderer (vector today).
 4. Supply or approve an artist for `rasheed.riv`, following `docs/rashid/CHARACTER_DESIGN_SPECIFICATION.md`.
+
+---
+
+# Part 2 (batch B3, branch `ecareer/batch-03-rashid-part-2`, stacked on part 1)
+
+## Done
+- S11-17: `lookAt`, `pointAt`, `highlight`, `present`, `guide` (+ next, prev, stop) in the controller; geometry in `rasheed-attention.ts`; ring `RasheedHighlight` (aria-hidden, no pointer events, pulse only without reduced motion). Gaze and point side are physical; logical sides map with `physicalSide` and `mirrorX`. 17 tests, including the same tour pointing to opposite sides in English and Arabic.
+- Fix found while doing it: part 1 mirrored the gaze sent to Rive in Arabic. The gaze is physical and the artboard is never flipped, so that sent Rashid the wrong way. Now `clampGaze` passes it through. Tests and the lab page updated.
+- S11-18: `RasheedStage` with six modes (`full, compact, floating, tour, voiceCoach, reaction`) on the page's one controller. A voice mode shows as compact while voice is off. Floating uses the logical class `end-4`. Not placed on any page yet: the owner decides where the floating companion and tours appear.
+- S11-19: employer outfit (dark blazer in the vector scene, optional Rive input `variant`), `RasheedVariantSync` (mounted once in `App.tsx`), three fixed employer notes in Arabic and English that each say a person decides, shown on the candidate ranking page (`TalentSearch.tsx`). A test blocks decision words.
+- S11-20: `apps/intelligence/gateway/emotion.py` (list equals the front-end list, tested). The reply carries `emotion` on the WebSocket and REST while the `rashid_reactions` feature is ON. With it OFF: no prompt line, no field. The model picks a face only; a body state name becomes `neutral`. The chat page calls `setEmotion` and sets thinking from the real flow.
+- S11-7: `GET/PATCH /rashid/reactions/prefs/` and `RashidKnowsPanel` on the chat page (what Rashid reacts to, consent status, off switch per category, on/off, talkativeness, position, size, dialect, voice, theme).
+
+## Not done
+- No new migration, no new catalogue feature (everything sits under `rashid_reactions` and `rashid_cosmetics`).
+- Voice stays disabled (switch `voice_interviews` is off). A voice-coach stage is built but falls back to compact.
+- Where the floating companion, tour and reaction stages appear is not decided. They draw nothing until used.
+- Real `.riv` art, Playwright snapshots: unchanged from part 1.
+
+## Tests run
+- Frontend: 185+ files, all passed; `tsc -p tsconfig.app.json` clean; `npm run build` and `scan-dist.mjs` clean.
+- Backend: `apps/rashid` + `apps/intelligence` 1150 passed; go-live, catalogue, privacy gates passed (1195 with the new prefs tests).
+
+## How to roll back
+Revert the PR. No migration. The emotion field and the panel's data depend on `rashid_reactions`; turning that switch off removes the field at once.
+
+## Decisions needed from the owner
+1. Where should the floating Rashid, the guided tour and the contextual reaction appear first?
+2. Should `rashid_reactions` be turned on for a test group (this also turns on the emotion field)?

@@ -8,6 +8,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { RasheedHighlight } from "./RasheedHighlight";
+import type { RasheedVariant } from "./rasheed-modes";
 import {
   EMPTY_MODEL,
   ONE_SHOT_SEMANTIC,
@@ -19,6 +21,19 @@ import {
   type RasheedModel,
   type RasheedSemanticState,
 } from "./rasheed-machine";
+import {
+  NO_ATTENTION,
+  defaultAnchor,
+  gazeFromRects,
+  nextGuideIndex,
+  pointSide,
+  prevGuideIndex,
+  resolveTarget,
+  type AttentionRect,
+  type AttentionTarget,
+  type GuideStep,
+  type RasheedAttention,
+} from "./rasheed-attention";
 
 /**
  * rasheed-state — the SEMANTIC state layer for the Rasheed character system.
@@ -136,6 +151,10 @@ export interface RasheedSnapshot {
   progress: number;
   /** Monotonic tick bumped on every one-shot trigger so renderers can replay. */
   epoch: number;
+  /** Where Rasheed looks, points and highlights on the real screen (spec 11 R15). */
+  attention: RasheedAttention;
+  /** The outfit: `employer` (dark blazer) only in the employer area (spec 11 R17). */
+  variant: RasheedVariant;
 }
 
 export interface RasheedController extends RasheedSnapshot {
@@ -173,6 +192,26 @@ export interface RasheedController extends RasheedSnapshot {
   emote: (expression: RasheedExpressionName) => void;
   /** Push viseme weights for the current audio frame (future TTS lip-sync). */
   setVisemes: (weights: Float32Array | null) => void;
+  /** Tell the controller where Rasheed is on screen (a rectangle), so gaze and pointing start from the right place. */
+  setAnchor: (rect: AttentionRect | null) => void;
+  /** Turn the head toward a target. Returns false (and changes nothing) when the target is not on the page. */
+  lookAt: (target: AttentionTarget) => boolean;
+  /** Look at a target and play the pointing reaction toward it. Returns false when the target is missing. */
+  pointAt: (target: AttentionTarget, message?: string) => boolean;
+  /** Draw the highlight ring around a target (also looks at it). Returns false when the target is missing. */
+  highlight: (target: AttentionTarget) => boolean;
+  /** Show something to the person: the demonstrating state, a caption, and a highlight on the target when given. */
+  present: (message: string, target?: AttentionTarget) => void;
+  /** Start a guided tour at step 0. Steps whose target is missing are skipped. Returns false when no step can show. */
+  guide: (steps: readonly GuideStep[]) => boolean;
+  guideNext: () => void;
+  guidePrev: () => void;
+  /** End the tour and clear gaze, pointing and highlight. */
+  guideStop: () => void;
+  /** Clear gaze, pointing and highlight (the state and the caption stay). */
+  clearAttention: () => void;
+  /** Candidate or employer outfit. Unknown values are ignored. */
+  setVariant: (variant: RasheedVariant) => void;
 }
 
 interface Store {
@@ -183,6 +222,10 @@ interface Store {
   visemes: Float32Array | null;
   progress: number;
   epoch: number;
+  attention: RasheedAttention;
+  anchor: AttentionRect | null;
+  tour: readonly GuideStep[] | null;
+  variant: RasheedVariant;
 }
 
 const INITIAL: Store = {
@@ -193,6 +236,10 @@ const INITIAL: Store = {
   visemes: null,
   progress: 0,
   epoch: 0,
+  attention: NO_ATTENTION,
+  anchor: null,
+  tour: null,
+  variant: "candidate",
 };
 
 function snapshotOf(store: Store): RasheedSnapshot {
@@ -209,6 +256,8 @@ function snapshotOf(store: Store): RasheedSnapshot {
     isThinking: store.model.thinking,
     progress: store.progress,
     epoch: store.epoch,
+    attention: store.attention,
+    variant: store.variant,
   };
 }
 
@@ -329,6 +378,151 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
     [react],
   );
 
+  const setAnchor = useCallback((rect: AttentionRect | null) => {
+    setStore((s) => ({ ...s, anchor: rect }));
+  }, []);
+
+  /** Attention toward a rectangle; `point` also plays the pointing reaction. */
+  const aim = useCallback((s: Store, rect: AttentionRect, opts: { point?: boolean; ring?: boolean }): Store => {
+    const anchor = s.anchor ?? defaultAnchor();
+    const attention: RasheedAttention = {
+      ...s.attention,
+      lookingAt: rect,
+      pointing: opts.point ? pointSide(anchor, rect) : s.attention.pointing,
+      highlight: opts.ring ? rect : s.attention.highlight,
+    };
+    const model = opts.point ? playReactionOn(s.model, "pointing") : s.model;
+    return {
+      ...s,
+      attention,
+      gaze: gazeFromRects(anchor, rect),
+      model,
+      epoch: model !== s.model ? s.epoch + 1 : s.epoch,
+    };
+  }, []);
+
+  const lookAt = useCallback(
+    (target: AttentionTarget) => {
+      const rect = resolveTarget(target);
+      if (!rect) return false;
+      setStore((s) => aim(s, rect, {}));
+      return true;
+    },
+    [aim],
+  );
+
+  const pointAt = useCallback(
+    (target: AttentionTarget, message?: string) => {
+      const rect = resolveTarget(target);
+      if (!rect) return false;
+      setStore((s) => ({ ...aim(s, rect, { point: true }), message: message ?? s.message }));
+      armReturn();
+      return true;
+    },
+    [aim, armReturn],
+  );
+
+  const highlight = useCallback(
+    (target: AttentionTarget) => {
+      const rect = resolveTarget(target);
+      if (!rect) return false;
+      setStore((s) => aim(s, rect, { ring: true }));
+      return true;
+    },
+    [aim],
+  );
+
+  const present = useCallback(
+    (message: string, target?: AttentionTarget) => {
+      const rect = target ? resolveTarget(target) : null;
+      clearReturn();
+      setStore((s) => {
+        const base: Store = { ...s, model: replaceWith(s.model, "demonstrating"), message, epoch: s.epoch + 1 };
+        return rect ? aim(base, rect, { ring: true }) : base;
+      });
+    },
+    [aim, clearReturn],
+  );
+
+  /** Show one step of a tour; the first step whose target exists from `from` onward wins. Null when none. */
+  const showStep = useCallback(
+    (s: Store, steps: readonly GuideStep[], from: number, direction: 1 | -1): Store | null => {
+      for (let i = from; i >= 0 && i < steps.length; i += direction) {
+        const rect = resolveTarget(steps[i].target);
+        if (!rect) continue;
+        const expression = steps[i].expression;
+        const face = expression && isRasheedExpression(expression) ? expression : s.expression;
+        const base: Store = {
+          ...s,
+          model: replaceWith(s.model, "pointing"),
+          message: steps[i].message,
+          expression: face,
+          tour: steps,
+          epoch: s.epoch + 1,
+        };
+        const aimed = aim(base, rect, { point: true, ring: true });
+        return { ...aimed, attention: { ...aimed.attention, guide: { index: i, total: steps.length } } };
+      }
+      return null;
+    },
+    [aim],
+  );
+
+  const guide = useCallback(
+    (steps: readonly GuideStep[]) => {
+      let shown = false;
+      clearReturn();
+      setStore((s) => {
+        const next = showStep(s, steps, 0, 1);
+        shown = next !== null;
+        return next ?? s;
+      });
+      return shown;
+    },
+    [clearReturn, showStep],
+  );
+
+  const endTour = useCallback((s: Store): Store => ({
+    ...s,
+    attention: NO_ATTENTION,
+    tour: null,
+    gaze: { x: 0, y: 0 },
+    model: replaceWith(s.model, "idle"),
+    message: null,
+  }), []);
+
+  const guideNext = useCallback(() => {
+    setStore((s) => {
+      const at = s.attention.guide;
+      if (!at || !s.tour) return s;
+      const idx = nextGuideIndex(at.index, at.total);
+      if (idx === null) return endTour(s);
+      return showStep(s, s.tour, idx, 1) ?? endTour(s);
+    });
+  }, [showStep, endTour]);
+
+  const guidePrev = useCallback(() => {
+    setStore((s) => {
+      const at = s.attention.guide;
+      if (!at || !s.tour) return s;
+      const idx = prevGuideIndex(at.index);
+      return showStep(s, s.tour, idx, -1) ?? s;
+    });
+  }, [showStep]);
+
+  const guideStop = useCallback(() => {
+    clearReturn();
+    setStore((s) => endTour(s));
+  }, [clearReturn, endTour]);
+
+  const clearAttention = useCallback(() => {
+    setStore((s) => ({ ...s, attention: NO_ATTENTION, gaze: { x: 0, y: 0 } }));
+  }, []);
+
+  const setVariant = useCallback((variant: RasheedVariant) => {
+    if (variant === "candidate" || variant === "employer") setStore((s) => (s.variant === variant ? s : { ...s, variant }));
+  }, []);
+
   useEffect(() => () => clearReturn(), [clearReturn]);
 
   const snap = useMemo(() => snapshotOf(store), [store]);
@@ -350,12 +544,29 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
       react,
       emote,
       setVisemes,
+      setAnchor,
+      lookAt,
+      pointAt,
+      highlight,
+      present,
+      guide,
+      guideNext,
+      guidePrev,
+      guideStop,
+      clearAttention,
+      setVariant,
     }),
     [snap, setState, setExpression, setEmotion, setGaze, setTalking, setListening, setThinking, setProgress,
-      playReaction, reset, say, hush, react, emote, setVisemes],
+      playReaction, reset, say, hush, react, emote, setVisemes, setAnchor, lookAt, pointAt, highlight, present, guide,
+      guideNext, guidePrev, guideStop, clearAttention, setVariant],
   );
 
-  return <RasheedContext.Provider value={value}>{children}</RasheedContext.Provider>;
+  return (
+    <RasheedContext.Provider value={value}>
+      {children}
+      <RasheedHighlight rect={snap.attention.highlight} />
+    </RasheedContext.Provider>
+  );
 }
 
 /**
@@ -387,4 +598,15 @@ const NOOP_CONTROLLER: RasheedController = {
   react: () => {},
   emote: () => {},
   setVisemes: () => {},
+  setAnchor: () => {},
+  lookAt: () => false,
+  pointAt: () => false,
+  highlight: () => false,
+  present: () => {},
+  guide: () => false,
+  guideNext: () => {},
+  guidePrev: () => {},
+  guideStop: () => {},
+  clearAttention: () => {},
+  setVariant: () => {},
 };

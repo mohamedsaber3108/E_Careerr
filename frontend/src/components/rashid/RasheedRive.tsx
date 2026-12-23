@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { RuntimeLoader, useRive } from "@rive-app/react-canvas";
 // Self-hosted: Vite emits the WASM into our own build, so the runtime never asks a public CDN for it (decision 0012).
 import riveWasmUrl from "@rive-app/canvas/rive.wasm?url";
-import { useTheme } from "@/hooks/use-theme";
 import { useRasheed } from "./rasheed-state";
 import {
   RIVE_ARTBOARD,
@@ -12,7 +11,7 @@ import {
   TRIGGER_FOR_STATE,
   checkRiveContract,
   emotionIndex,
-  mirrorGaze,
+  clampGaze,
   stateIndex,
   strongestViseme,
   type RiveFileInfo,
@@ -48,7 +47,6 @@ interface Props {
  */
 export function RasheedRive({ className = "", onInvalid }: Props) {
   const rasheed = useRasheed();
-  const { dir } = useTheme();
   const inputs = useRef<Record<string, RiveInput>>({});
   const loaded = useRef(false);
   const lastEpoch = useRef(rasheed.epoch);
@@ -90,15 +88,15 @@ export function RasheedRive({ className = "", onInvalid }: Props) {
   // Face, body and mouth layers: copy the controller into the state machine.
   useEffect(() => {
     if (!Object.keys(inputs.current).length) return;
-    const rtl = dir === "rtl";
     set("state", stateIndex(rasheed.semantic));
     set("emotion", emotionIndex(rasheed.expression));
     set("talking", rasheed.isTalking);
     set("listening", rasheed.isListening);
     set("thinking", rasheed.isThinking);
-    set("lookX", mirrorGaze(rasheed.gaze.x, rtl));
+    set("lookX", clampGaze(rasheed.gaze.x));
     set("lookY", Math.max(-1, Math.min(1, rasheed.gaze.y)));
     set("progress", rasheed.progress);
+    set("variant", rasheed.variant === "employer" ? 1 : 0); // optional input: 0 candidate, 1 employer blazer
     set("viseme", strongestViseme(rasheed.visemes));
     if (rasheed.epoch !== lastEpoch.current) {
       lastEpoch.current = rasheed.epoch;

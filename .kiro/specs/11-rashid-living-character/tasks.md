@@ -5,7 +5,7 @@
 - [x] 4. Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule and cap. _R2, R4, R6_
 - [x] 5. Channel delivery + polling fallback; frontend hook; integration test. _R3_
 - [x] 6. Struggle detection (client timer + error boundary report) with once-per-step guard. _R5_
-- [ ] 7. "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_
+- [x] 7. "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_
 - [x] 8. Rive renderer + renderer switch + asset validation + lazy load; fallback test. _R9, R11_
 - [ ] 9. TalkingHead 3D renderer for chat and interview pages behind the switch; adoption checklist in PR. _R9_
 - [ ] 10. Lip-sync from TTS timings and Rhubarb tool script for recorded lines. _R10_
@@ -17,8 +17,8 @@
 - [x] 14. Runtime decision record `docs/decisions/0012-rasheed-runtime.md` + adoption checklist. _R9_
 - [x] 15. Brand tokens from the reference sheet; replace teal usage through tokens. _R13_
 - [x] 16. Extend the controller to the full interface and 17 states with layering and priority tests. _R14_
-- [ ] 17. pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_
-- [ ] 18. Presentation modes sharing one runtime instance. _R16_
-- [ ] 19. Employer mode messages and variant switch. _R17_
-- [ ] 20. Agent `emotion` field validated in the gateway and wired to the controller. _R18_
+- [x] 17. pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_
+- [x] 18. Presentation modes sharing one runtime instance. _R16_
+- [x] 19. Employer mode messages and variant switch. _R17_
+- [x] 20. Agent `emotion` field validated in the gateway and wired to the controller. _R18_
 - [ ] 21. Asset validator, `/dev/rasheed-lab`, Playwright snapshots per state in AR and EN. _R19_

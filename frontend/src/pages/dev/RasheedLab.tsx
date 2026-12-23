@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { RasheedAvatar } from "@/components/rashid/RasheedAvatar";
 import { SEMANTIC_STATES, ONE_SHOT_SEMANTIC } from "@/components/rashid/rasheed-machine";
 import { RASHEED_EXPRESSIONS, RasheedProvider, useRasheed } from "@/components/rashid/rasheed-state";
-import { mirrorGaze } from "@/components/rashid/rasheed-rive-contract";
+import { clampGaze } from "@/components/rashid/rasheed-rive-contract";
 import { probeRiveAsset, type RiveProbe } from "@/components/rashid/rive-probe";
 
 const RasheedRive = lazy(() => import("@/components/rashid/RasheedRive").then((m) => ({ default: m.RasheedRive })));
@@ -66,7 +66,7 @@ function Lab() {
           <dt>talking / listening / thinking</dt>
           <dd data-testid="r-flags">{String(r.isTalking)} / {String(r.isListening)} / {String(r.isThinking)}</dd>
           <dt>progress</dt><dd>{r.progress}</dd>
-          <dt>gaze (sent to Rive)</dt><dd data-testid="r-gaze">{mirrorGaze(r.gaze.x, rtl)}, {r.gaze.y}</dd>
+          <dt>gaze (sent to Rive)</dt><dd data-testid="r-gaze">{clampGaze(r.gaze.x)}, {r.gaze.y}</dd>
           <dt>epoch</dt><dd>{r.epoch}</dd>
           <dt>Rive file</dt>
           <dd data-testid="r-rive">{probe === null ? "checking" : probe.ok ? "found" : `not used: ${probe.reason}`}</dd>

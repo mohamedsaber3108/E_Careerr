@@ -36,6 +36,11 @@ export const REQUIRED_INPUTS: Readonly<Record<string, RiveInputKind>> = {
   blink: "trigger",
 };
 
+/** Inputs a file may have; the renderer writes them when present and a file without them is still valid. */
+export const OPTIONAL_INPUTS: Readonly<Record<string, RiveInputKind>> = {
+  variant: "number", // 0 = candidate outfit, 1 = employer blazer (spec 11 R17)
+};
+
 export interface RiveFileInfo {
   artboards: readonly string[];
   stateMachines: readonly string[];
@@ -89,10 +94,14 @@ export function strongestViseme(weights: Float32Array | null): number {
   return max > 0.05 ? best : 0;
 }
 
-/** Gaze for the state machine. Arabic layouts mirror it left to right (spec 11 R15) so he looks at the real element. */
-export function mirrorGaze(x: number, rtl: boolean): number {
-  const clamped = Math.max(-1, Math.min(1, x));
-  return rtl ? -clamped : clamped;
+/**
+ * Gaze for the state machine. The controller's gaze is PHYSICAL (-1 left of the screen, +1 right; spec 11 R15), and the
+ * artboard is never flipped, not even in Arabic (the logo must not mirror). So it passes through unchanged and Rasheed
+ * looks at the real element in both directions. Only the range is limited.
+ */
+export function clampGaze(x: number): number {
+  if (!Number.isFinite(x)) return 0;
+  return Math.max(-1, Math.min(1, x)) + 0;
 }
 
 /** Triggers to fire when a new one-shot state starts. The key is the semantic state. */

@@ -35,7 +35,7 @@ from .serializers import (
     SendMessageSerializer,
     RashidConfigSerializer
 )
-from .service import rashid_service, estimate_tokens
+from .service import emotion_of, rashid_service, estimate_tokens
 from .tools import execute_tool, get_available_tools
 from apps.events.emitter import emit
 from apps.events.types import AI_CONVERSATION_STARTED, AI_MESSAGE_SENT
@@ -202,11 +202,15 @@ class ConversationViewSet(viewsets.ModelViewSet):
         # Generate response (never a 500: no model or a failure answers from the knowledge base)
         response = rashid_service.reply_safely(conversation, message, str(request.data.get('language', '')))
 
-        return Response(success_response(data={
+        payload = {
             'user_message': message,
-            'assistant_response': response,
+            'assistant_response': str(response),
             'timestamp': str(timezone.now())
-        }))
+        }
+        emotion = emotion_of(response)
+        if emotion:  # spec 11 R18: only while the rashid_reactions feature is on
+            payload['emotion'] = emotion
+        return Response(success_response(data=payload))
 
     @action(detail=False, methods=['get'])
     def active(self, request):

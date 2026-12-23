@@ -313,7 +313,7 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 11 | S11-4 | Reaction service with consent, caps, cooldowns, prefs; unit tests for each rule  | ✅ | PR #222 merged into development 2026-12-17 (switch rashid_reactions OFF, rules inactive; 49 tests); in release 1218 |
 | Spec 11 | S11-5 | Channel delivery + polling fallback; frontend hook; integration test. _R3_ | ✅ | PR #225 merged into development 2026-12-17 (event response and socket push, hook `useRashidReaction`, no UI mounted yet) |
 | Spec 11 | S11-6 | Struggle detection (client timer + error boundary report) with once-per-step gua | ✅ | PR #227 merged into development 2026-12-17 (events `step_stuck` and `client_error`, 2 inactive rules, config route, onboarding wizard wired) |
-| Spec 11 | S11-7 | "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_ | ❌ |  |
+| Spec 11 | S11-7 | "What Rashid knows" panel extension and user prefs UI (AR/EN, RTL). _R6, R7_ | ✅ | `GET/PATCH /rashid/reactions/prefs/` (validated, own row only); panel `RashidKnowsPanel` on the chat page: categories, consent, off switches, talkativeness, position, size, dialect, voice (disabled while voice is OFF), theme (plan-gated); batch-03 branch |
 | Spec 11 | S11-8 | Rive renderer + renderer switch + asset validation + lazy load; fallback test. _ | 🟡 | renderer, contract and fallback built, OFF by default; no real `.riv` file yet (owner/artist); PR batch-02 |
 | Spec 11 | S11-9 | TalkingHead 3D renderer for chat and interview pages behind the switch; adoption | ⛔ | 3D needs a validated GLB; vector fallback stays default |
 | Spec 11 | S11-10 | Lip-sync from TTS timings and Rhubarb tool script for recorded lines. _R10_ | ⛔ | voice is OFF by owner order; lip-sync waits for TTS |
@@ -323,10 +323,10 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 11 | S11-14 | Runtime decision record `docs/decisions/0012-rasheed-runtime.md` + adoption chec | 🟡 | decision 0012 written; owner signs the checklist; PR batch-02 |
 | Spec 11 | S11-15 | Brand tokens from the reference sheet; replace teal usage through tokens. _R13_ | ✅ | tokens in `rasheed-tokens.ts`, no hex literals in avatar/scene; PR batch-02 |
 | Spec 11 | S11-16 | Extend the controller to the full interface and 17 states with layering and prio | ✅ | 17 states, layering, priority; legacy names kept; PR batch-02 |
-| Spec 11 | S11-17 | pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_ | ❌ |  |
-| Spec 11 | S11-18 | Presentation modes sharing one runtime instance. _R16_ | ❌ |  |
-| Spec 11 | S11-19 | Employer mode messages and variant switch. _R17_ | ❌ |  |
-| Spec 11 | S11-20 | Agent `emotion` field validated in the gateway and wired to the controller. _R18 | ❌ |  |
+| Spec 11 | S11-17 | pointAt / lookAt / present / highlight / guide with RTL mirroring tests. _R15_ | ✅ | lookAt/pointAt/highlight/present/guide + RTL tests; batch-03 branch (stacked on batch-02) |
+| Spec 11 | S11-18 | Presentation modes sharing one runtime instance. _R16_ | ✅ | RasheedStage with 6 modes on one controller; voiceCoach falls back to compact (voice OFF); not yet placed on pages; batch-03 branch |
+| Spec 11 | S11-19 | Employer mode messages and variant switch. _R17_ | ✅ | employer blazer (vector + optional Rive input), RasheedVariantSync, fixed employer notes AR/EN ("a person decides"), note on the ranking page; batch-03 branch |
+| Spec 11 | S11-20 | Agent `emotion` field validated in the gateway and wired to the controller. _R18 | ✅ | gateway/emotion.py validates; WebSocket + REST carry `emotion`; chat page wired; part of `rashid_reactions` (OFF); batch-03 branch |
 | Spec 11 | S11-21 | Asset validator, `/dev/rasheed-lab`, Playwright snapshots per state in AR and EN | 🟡 | validator and dev-only `/dev/rasheed-lab` done; Playwright snapshots not built (no baselines); PR batch-02 |
 | Spec 12 | S12-1 | Baseline measurements: search nDCG on AR/EN set, dedup throughput, PII held-out  | ❌ |  |
 | Spec 12 | S12-2 | Arabic PII: CAMeL NER + Presidio in redaction; re-measure. _R2, R3_ | ❌ |  |
