@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { openCookiePreferences } from "@/components/legal/CookieConsentBanner";
 import { ReportProblemDialog } from "@/components/ReportProblemDialog";
 import { usePublicSwitch } from "@/hooks/use-public-switch";
+import { useWithoutPractice } from "@/hooks/use-practice-visible";
 
 /**
  * Footer — grouped, complete navigation surface.
@@ -24,7 +25,7 @@ export function Footer() {
   const g = (to: string) => (isAuthenticated ? to : "/login");
   const gs = (to: string) => (isAuthenticated ? {} : { state: { from: to } });
 
-  const individuals = [
+  const individualsAll = [
     { to: "/app/jobs", en: "Find Jobs", ar: "ابحث عن وظائف" },
     { to: "/app/rashid", en: "Rasheed AI Coach", ar: "المساعد رشيد" },
     { to: "/app/resume", en: "Resume Builder", ar: "منشئ السيرة" },
@@ -32,6 +33,7 @@ export function Footer() {
     { to: "/app/recommendations", en: "For You", ar: "مقترحة لك" },
     { to: "/app/saved", en: "Saved Jobs", ar: "الوظائف المحفوظة" },
   ];
+  const individuals = useWithoutPractice(individualsAll);
   const employers = [
     { to: "/app/employer/register", en: "Become an Employer", ar: "سجّل كصاحب عمل" },
     { to: "/app/employer/post-job", en: "Post a Job", ar: "انشر وظيفة" },

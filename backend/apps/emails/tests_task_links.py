@@ -32,6 +32,7 @@ def test_weekly_digest_template_links_are_real_routes():
         "progress": {},
         "skill_tip": "tip",
         "platform_url": "https://jobs.usamif.com",
+        "show_practice": True,
     })
     assert 'href="https://jobs.usamif.com/app/jobs/python-dev"' in html
     assert 'href="https://jobs.usamif.com/app/interviews"' in html

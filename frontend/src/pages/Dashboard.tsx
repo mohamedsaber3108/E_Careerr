@@ -27,6 +27,7 @@ import { MonthlyReport } from "@/components/dashboard/MonthlyReport";
 import { ApplicationsSummaryCard, ProfileStrengthCard, StartHereCard, hasNoCv } from "@/components/dashboard/CandidateCards";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { isPracticePath, usePracticeVisible } from "@/hooks/use-practice-visible";
 import { apiRequest } from "@/services/client";
 import { profileApi, type ProfileCompletion } from "@/services/profile";
 import { getRecommendations, type RecommendedJob } from "@/services/recommendations";
@@ -53,6 +54,7 @@ export default function Dashboard() {
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const { user } = useAuth();
+  const practiceVisible = usePracticeVisible();
   const firstName = (user?.name || "").split(" ")[0];
 
   const completionQuery = useQuery({
@@ -298,7 +300,7 @@ export default function Dashboard() {
                   { to: "/app/cover-letters", icon: FileText, en: "Write a cover letter", ar: "اكتب خطاب تغطية" },
                   { to: "/app/interviews", icon: TrendingUp, en: "Practice interviews", ar: "تدرّب على المقابلات" },
                   { to: "/app/rashid", icon: Sparkles, en: "Ask Rasheed", ar: "اسأل رشيد" },
-                ].map((a) => (
+                ].filter((a) => practiceVisible === true || !isPracticePath(a.to)).map((a) => (
                   <Link
                     key={a.to}
                     to={a.to}

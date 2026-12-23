@@ -6,6 +6,7 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { RasheedProvider } from "@/components/rashid/rasheed-state";
 import { apiRequest } from "@/services/client";
 import { RequireAuth } from "@/components/RequireAuth";
+import { PracticeGate } from "@/components/PracticeGate";
 import { RequireCandidate, RequireEmployer } from "@/components/RequireRole";
 import DjangoAdminRedirect from "@/components/DjangoAdminRedirect";
 import { PageViewTracker } from "@/components/PageViewTracker";
@@ -146,7 +147,7 @@ export function AnimatedRoutes() {
         <Route path="/app/alerts" element={<RequireAuth><Alerts /></RequireAuth>} />
         <Route path="/app/recommendations" element={<RequireCandidate><Recommendations /></RequireCandidate>} />
         <Route path="/app/rashid" element={<RequireAuth><RashidChat /></RequireAuth>} />
-        <Route path="/app/interviews" element={<RequireAuth><InterviewPractice /></RequireAuth>} />
+        <Route path="/app/interviews" element={<RequireAuth><PracticeGate><InterviewPractice /></PracticeGate></RequireAuth>} />
         <Route path="/app/resume" element={<RequireCandidate><ResumeBuilder /></RequireCandidate>} />
         <Route path="/app/notification-preferences" element={<RequireAuth><NotificationPreferences /></RequireAuth>} />
         <Route path="/app/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
@@ -163,9 +164,9 @@ export function AnimatedRoutes() {
         {/* Employer routes */}
         <Route path="/app/employer/dashboard" element={<RequireEmployer><EmployerDashboard /></RequireEmployer>} />
         <Route path="/app/employer/register" element={<RequireAuth><EmployerRegister /></RequireAuth>} />
-        <Route path="/app/coding-practice" element={<RequireAuth><CodingPractice /></RequireAuth>} />
+        <Route path="/app/coding-practice" element={<RequireAuth><PracticeGate><CodingPractice /></PracticeGate></RequireAuth>} />
         <Route path="/app/salary" element={<RequireAuth><SalaryInsights /></RequireAuth>} />
-        <Route path="/app/assessments" element={<RequireAuth><Assessments /></RequireAuth>} />
+        <Route path="/app/assessments" element={<RequireAuth><PracticeGate><Assessments /></PracticeGate></RequireAuth>} />
         <Route path="/app/employer/post-job" element={<RequireEmployer><JobPostingForm /></RequireEmployer>} />
         <Route path="/app/employer/jobs/:id/edit" element={<RequireEmployer><EditJobPosting /></RequireEmployer>} />
         <Route path="/app/employer/talent-search" element={<RequireEmployer><TalentSearch /></RequireEmployer>} />
