@@ -63,6 +63,8 @@ features:
   - {key: notification_center, type: bool}
   - {key: portfolio_analysis, type: limit, period: month}
   - {key: billing_checkout, type: bool}
+  - {key: rashid_upgrade_moments, type: bool}   # spec 14 E11: Rashid explains a plan limit and the plan that removes it (switch OFF until the owner turns it on)
+  - {key: company_insight, type: bool}   # spec 14 E4: hiring velocity, direct-apply share, our users' response rate (switch OFF until the owner turns it on)
   - {key: ad_free, type: bool}   # FT-17: plans with this never see ads (the master switch `ads` is OFF until the owner turns it on)
   - {key: daily_plan, type: bool}   # spec 14 E2: up to 3 jobs a day with reasons and the CV to send (switch OFF until the owner turns it on)
   - {key: monthly_report, type: bool}   # FT-18: monthly self-development report from Career data only (switch OFF until the owner turns it on)

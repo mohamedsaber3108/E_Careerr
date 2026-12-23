@@ -212,6 +212,7 @@
     "info": "Information"
   },
   "upgrade": {
+    "rashidSays": "Rashid explains",
     "title": "Upgrade to continue",
     "notIncluded": "{{feature}} is not part of your current plan.",
     "limitReached": "You have used {{used}} of {{limit}} {{feature}} for this period.",
@@ -771,7 +772,28 @@
     "saveNotes": "Save notes",
     "reminder": "Reminder date",
     "saveReminder": "Save reminder",
-    "reminderHint": "We will send you an in-app notification on that date. Nothing is sent to the employer."
+    "reminderHint": "We will send you an in-app notification on that date. Nothing is sent to the employer.",
+    "cvUsed": "CV used",
+    "sourceLabel": "How you found it",
+    "notRecorded": "Not recorded",
+    "sources": {
+      "search": "Job search",
+      "daily_picks": "Daily picks",
+      "daily_plan": "Daily plan",
+      "recommendation": "Recommendation",
+      "saved": "Saved job",
+      "company": "Company page",
+      "other": "Other"
+    },
+    "outcomesTitle": "What works for you",
+    "outcomesHint": "Your own numbers only. A response is an interview or an offer, as you marked it.",
+    "byCv": "By CV",
+    "bySource": "By how you found the job",
+    "appliedCount": "Applied",
+    "responsesCount": "Responses",
+    "rateLabel": "Response rate",
+    "notEnough": "Not enough applications yet (at least {{n}} needed)",
+    "outcomesEmpty": "Mark a few jobs as applied and your numbers appear here."
   },
   "extensionConnect": {
     "title": "Browser extension",
@@ -827,6 +849,22 @@
     "cvLatest": "None of your CVs lists the skills this job asks for. Your latest one is suggested. Consider tailoring it first.",
     "cvNone": "You have no CV yet.",
     "buildCv": "Build a CV"
+  },
+  "companyInsight": {
+    "title": "Company at a glance",
+    "velocityTitle": "Hiring pace",
+    "velocity": "{{n}} jobs posted in the last 30 days",
+    "trendUp": "Up from {{before}} the 30 days before",
+    "trendDown": "Down from {{before}} the 30 days before",
+    "trendSame": "Same as the 30 days before",
+    "velocityNone": "No jobs posted in the last 60 days",
+    "directTitle": "Verified apply links",
+    "direct": "{{pct}}% of open jobs have a verified employer apply link ({{direct}} of {{open}})",
+    "directNone": "No open jobs right now",
+    "responseTitle": "Replies to our users",
+    "response": "{{pct}}% of applications from our users reached an interview or an offer ({{responses}} of {{applications}})",
+    "responseNotEnough": "Not enough applications from our users yet to show a reply rate",
+    "note": "Counts only, from applications our users marked themselves. Nobody is named."
   },
   "ads": {
     "sponsored": "Sponsored",

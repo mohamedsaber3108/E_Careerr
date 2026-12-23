@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
 import { track } from "@/lib/track";
 import { VatNote } from "@/components/pricing/VatNote";
+import { fetchUpgradeMoment } from "@/services/upgradeMoment";
 
 /** Body of a 402 `upgrade_required` answer (apps/payments/entitlements.py). */
 export interface UpgradeInfo {
@@ -43,6 +44,8 @@ export function UpgradePrompt() {
   const { t } = useTranslation();
   const { lang, dir } = useTheme();
   const [info, setInfo] = useState<UpgradeInfo | null>(null);
+  // Spec 14 E11: Rashid's own words for this limit. Empty while the switch is off or on any failure: the plain text shows.
+  const [rashidText, setRashidText] = useState("");
 
   useEffect(() => {
     const on = (e: Event) => {
@@ -53,6 +56,18 @@ export function UpgradePrompt() {
     window.addEventListener("entitlement:upgrade", on);
     return () => window.removeEventListener("entitlement:upgrade", on);
   }, []);
+
+  useEffect(() => {
+    setRashidText("");
+    if (!info?.feature) return;
+    let alive = true;
+    fetchUpgradeMoment(info.feature, lang === "ar" ? "ar" : "en")
+      .then((m) => alive && m.needed && m.text && setRashidText(m.text))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [info, lang]);
 
   if (!info) return null;
   const feature = (lang === "ar" ? info.feature_label_ar : info.feature_label_en) || info.feature_label_en || info.feature;
@@ -69,6 +84,12 @@ export function UpgradePrompt() {
           <DialogTitle>{t("upgrade.title")}</DialogTitle>
           <DialogDescription>{text}</DialogDescription>
         </DialogHeader>
+        {rashidText && (
+          <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="rashid-upgrade-moment">
+            <p className="mb-1 font-medium text-primary">{t("upgrade.rashidSays")}</p>
+            <p>{rashidText}</p>
+          </div>
+        )}
         {info.upgrade_options.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("upgrade.noOptions")}</p>
         ) : (

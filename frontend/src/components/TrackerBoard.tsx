@@ -3,11 +3,26 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { fetchTrackerBoard, updateTrackerCard, type TrackerCard, type TrackerStage } from "@/services/jobs";
+import { fetchTrackerBoard, updateTrackerCard, type TrackerCard, type TrackerPatch, type TrackerStage } from "@/services/jobs";
+import { apiRequest } from "@/services/client";
+import { TrackerOutcomes } from "@/components/TrackerOutcomes";
 import en from "@/i18n/en.json";
 import ar from "@/i18n/ar.json";
 
 type Dict = Record<string, any>;
+type CvChoice = { id: string; title: string };
+const SOURCES = ["search", "daily_picks", "daily_plan", "recommendation", "saved", "company", "other"];
+
+/** The candidate's own CVs for the "CV used" choice. Any failure means an empty list: the choice is then hidden. */
+async function fetchCvChoices(): Promise<CvChoice[]> {
+  try {
+    const res = await apiRequest<any[] | { data?: any[] }>("/resume/resumes/");
+    const list = Array.isArray(res) ? res : res?.data ?? [];
+    return list.map((r) => ({ id: String(r.uuid ?? r.id), title: String(r.title ?? "") })).filter((r) => r.id && r.title);
+  } catch {
+    return [];
+  }
+}
 
 function localDate(iso: string | null): string {
   if (!iso) return "";
@@ -16,12 +31,13 @@ function localDate(iso: string | null): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function CardItem({ card, stages, d, onPatch, busy }: {
+function CardItem({ card, stages, d, onPatch, busy, cvs }: {
   card: TrackerCard;
   stages: TrackerStage[];
   d: Dict;
-  onPatch: (id: number, patch: Partial<Pick<TrackerCard, "stage" | "notes" | "reminder_at">>) => void;
+  onPatch: (id: number, patch: TrackerPatch) => void;
   busy: boolean;
+  cvs: CvChoice[];
 }) {
   const [notes, setNotes] = useState(card.notes);
   const [day, setDay] = useState(localDate(card.reminder_at));
@@ -50,6 +66,24 @@ function CardItem({ card, stages, d, onPatch, busy }: {
       <details>
         <summary className="cursor-pointer text-xs">{d.notes} / {d.reminder}</summary>
         <div className="mt-2 space-y-2">
+          {cvs.length > 0 && (
+            <label className="block text-xs">
+              {d.cvUsed}
+              <select className="mt-1 block w-full rounded border bg-background p-1 text-sm" disabled={busy}
+                value={card.resume ?? ""} onChange={(e) => onPatch(card.id, { resume: e.target.value || null })}>
+                <option value="">{d.notRecorded}</option>
+                {cvs.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="block text-xs">
+            {d.sourceLabel}
+            <select className="mt-1 block w-full rounded border bg-background p-1 text-sm" disabled={busy}
+              value={card.source ?? ""} onChange={(e) => onPatch(card.id, { source: e.target.value })}>
+              <option value="">{d.notRecorded}</option>
+              {SOURCES.map((k) => <option key={k} value={k}>{(d.sources as Dict)[k]}</option>)}
+            </select>
+          </label>
           <label className="block text-xs">
             {d.notes}
             <textarea className="mt-1 block w-full rounded border bg-background p-1 text-sm" rows={3} maxLength={2000}
@@ -81,11 +115,13 @@ export function TrackerBoard({ isAr }: { isAr: boolean }) {
   const d = (isAr ? ar : en).tracker as Dict;
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["tracker-board"], queryFn: fetchTrackerBoard });
+  const cvQuery = useQuery({ queryKey: ["tracker-cv-choices"], queryFn: fetchCvChoices, retry: false, staleTime: 5 * 60 * 1000 });
   const patch = useMutation({
-    mutationFn: (v: { id: number; patch: Partial<Pick<TrackerCard, "stage" | "notes" | "reminder_at">> }) =>
+    mutationFn: (v: { id: number; patch: TrackerPatch }) =>
       updateTrackerCard(v.id, v.patch),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tracker-board"] });
+      qc.invalidateQueries({ queryKey: ["tracker-outcomes"] });
       qc.invalidateQueries({ queryKey: ["applications"] });
       qc.invalidateQueries({ queryKey: ["pending-apply-clicks"] });
     },
@@ -111,7 +147,7 @@ export function TrackerBoard({ isAr }: { isAr: boolean }) {
                   <h3 className="mb-2 text-sm font-medium">{d.stage[s]} <span className="text-muted-foreground">({col.length})</span></h3>
                   <ul className="space-y-2">
                     {col.map((c) => (
-                      <CardItem key={`${c.id}-${c.stage}`} card={c} stages={stages} d={d} busy={patch.isPending}
+                      <CardItem key={`${c.id}-${c.stage}`} card={c} stages={stages} d={d} busy={patch.isPending} cvs={cvQuery.data ?? []}
                         onPatch={(id, p) => patch.mutate({ id, patch: p })} />
                     ))}
                   </ul>
@@ -121,6 +157,7 @@ export function TrackerBoard({ isAr }: { isAr: boolean }) {
           </div>
         )}
         {patch.isError && <p role="alert" className="text-sm text-destructive">{d.saveError}</p>}
+        <TrackerOutcomes isAr={isAr} />
       </CardContent>
     </Card>
   );

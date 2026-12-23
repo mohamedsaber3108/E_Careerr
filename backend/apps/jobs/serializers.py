@@ -495,7 +495,14 @@ class TrackerCardSerializer(serializers.Serializer):
     notes = serializers.CharField()
     reminder_at = serializers.DateTimeField()
     stage_changed_at = serializers.DateTimeField()
+    # Spec 14 E3: which CV went with it and how the candidate found the job (the candidate's own record).
+    resume = serializers.SerializerMethodField()
+    cv_label = serializers.CharField()
+    source = serializers.CharField()
     job = serializers.SerializerMethodField()
+
+    def get_resume(self, obj):
+        return str(obj.resume.uuid) if obj.resume_id else None
 
     def get_job(self, obj):
         return {"slug": obj.job.slug, "title": obj.job.title, "company_name": obj.job.company.name}
@@ -505,3 +512,6 @@ class TrackerCardUpdateSerializer(serializers.Serializer):
     stage = serializers.ChoiceField(choices=["saved", "opened", "applied", "interview", "offer", "closed"], required=False)
     notes = serializers.CharField(max_length=2000, allow_blank=True, required=False)
     reminder_at = serializers.DateTimeField(allow_null=True, required=False)
+    resume = serializers.UUIDField(allow_null=True, required=False)
+    source = serializers.ChoiceField(choices=["", "search", "daily_picks", "daily_plan", "recommendation", "saved",
+                                              "company", "other"], allow_blank=True, required=False)

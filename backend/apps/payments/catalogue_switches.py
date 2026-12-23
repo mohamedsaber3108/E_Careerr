@@ -24,10 +24,15 @@ CATEGORY = "catalogue"
 #                   serializers read it with default=False (apps/jobs/serializers.py::_trust_for).
 #   daily_plan      (spec 14 E2) has a live API route and starts OFF by owner order; the view and the builder read
 #                   it with default=False (apps/analytics/daily_plan.py, views_plan.py).
+#   company_insight (spec 14 E4) has a live API route and starts OFF by owner order; the view reads it with
+#                   default=False (apps/jobs/views.py::CompanyInsightView).
+#   rashid_upgrade_moments (spec 14 E11) has a live API route and starts OFF by owner order; the view reads it with
+#                   default=False (apps/rashid/views_upgrade.py).
 #   monthly_report  (FT-18) has a live API route and starts OFF by owner order; the view and the builder read it
 #                   with default=False (apps/analytics/monthly_report.py, views_monthly.py).
 SEED_OFF = frozenset({"featured_jobs", "priority_support", "urgent_badge", "rashid_reactions", "rashid_cosmetics",
-                      "job_trust_signals", "daily_plan", "monthly_report"})
+                      "job_trust_signals", "daily_plan", "company_insight", "rashid_upgrade_moments",
+                      "monthly_report"})
 
 
 def seed_state(key: str) -> bool:

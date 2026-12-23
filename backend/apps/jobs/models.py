@@ -1255,6 +1255,15 @@ class TrackerCard(models.Model):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="tracker_cards")
     stage = models.CharField(max_length=12, choices=STAGE_CHOICES, default="saved")
     notes = models.TextField(blank=True, default="", max_length=2000)
+    # Spec 14 E3 (outcome learning): which CV went with this application and how the candidate found the job.
+    # Both are the candidate's own record (or filled from their own daily plan / picks); they feed only their own
+    # "what works" numbers. `cv_label` keeps the CV title as it was, so the numbers survive a renamed or deleted CV.
+    SOURCES = ["search", "daily_picks", "daily_plan", "recommendation", "saved", "company", "other"]
+    resume = models.ForeignKey("resume.Resume", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    cv_label = models.CharField(max_length=200, blank=True, default="")
+    source = models.CharField(max_length=20, blank=True, default="", choices=[(s, s) for s in SOURCES])
+    applied_at = models.DateTimeField(null=True, blank=True)    # first time the card reached 'applied' or later
+    responded_at = models.DateTimeField(null=True, blank=True)  # first time it reached 'interview' or 'offer'
     reminder_at = models.DateTimeField(null=True, blank=True)
     reminder_sent_at = models.DateTimeField(null=True, blank=True)
     reminder_attempts = models.PositiveSmallIntegerField(default=0)

@@ -15,7 +15,7 @@ from .views import (
     list_tools
 )
 
-from . import admin_rules_views, admin_views, memory_views, views_reactions
+from . import admin_rules_views, admin_views, memory_views, views_reactions, views_upgrade
 
 app_name = "rashid"
 
@@ -48,6 +48,7 @@ urlpatterns = [
 
     # What Rashid remembers about the user (spec 05 task 4)
     path('reactions/config/', views_reactions.ReactionConfigView.as_view(), name='reaction-config'),
+    path('upgrade-moment/', views_upgrade.UpgradeMomentView.as_view(), name='upgrade-moment'),
     path('memory/', memory_views.MemoryListView.as_view(), name='memory'),
     path('memory/<int:memory_id>/', memory_views.MemoryDetailView.as_view(), name='memory-item'),
 

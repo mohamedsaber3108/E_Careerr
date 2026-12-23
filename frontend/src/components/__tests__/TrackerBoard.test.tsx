@@ -3,9 +3,10 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const mocks = vi.hoisted(() => ({ fetchBoard: vi.fn(), update: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchBoard: vi.fn(), update: vi.fn(), outcomes: vi.fn() }));
 vi.mock("@/services/jobs", () => ({
   fetchTrackerBoard: mocks.fetchBoard,
+  fetchTrackerOutcomes: mocks.outcomes,
   updateTrackerCard: mocks.update,
 }));
 
@@ -24,6 +25,8 @@ describe("TrackerBoard", () => {
   beforeEach(() => {
     mocks.fetchBoard.mockReset();
     mocks.update.mockReset();
+    mocks.outcomes.mockReset();
+    mocks.outcomes.mockResolvedValue({ min_sample: 5, total: { applied: 0, responses: 0, rate: null }, by_cv: [], by_source: [] });
     mocks.update.mockResolvedValue(CARD);
     mocks.fetchBoard.mockResolvedValue({ stages: STAGES, cards: [CARD] });
   });

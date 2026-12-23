@@ -46,7 +46,7 @@ SEED_ORDER = [
 # job_trust_signals (spec 14 E1) is read with default=False in the job serializers and seeded OFF.
 CODE_DEFAULT_OFF_EXTRA = {"entitlements_enforced", "promotions", "daily_picks", "featured_jobs", "priority_support",
                           "urgent_badge", "rashid_reactions", "rashid_cosmetics", "job_trust_signals", "daily_plan",
-                          "monthly_report"}
+                          "company_insight", "rashid_upgrade_moments", "monthly_report"}
 
 
 def _code_default(key: str) -> bool:

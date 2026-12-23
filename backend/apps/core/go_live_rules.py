@@ -39,6 +39,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/profile/profile/calculate_matches", "match_score"),
         ("api/v1/jobs/<uuid:job_id>/match-explanation", "match_explanation"),
         ("api/v1/analytics/daily-plan", "daily_plan"),  # spec 14 E2
+        ("api/v1/jobs/companies/<slug:slug>/insight", "company_insight"),  # spec 14 E4
         ("api/v1/ads", "ad_free"),  # FT-17: sponsored cards; served only while the master switch `ads` is on
         ("api/v1/analytics/monthly-report", "monthly_report"),  # FT-18
         ("api/v1/career/recommendations", "daily_picks"),
@@ -80,7 +81,8 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/interviews/<int:pk>/voice-answer", "voice_interviews"),
         ("api/v1/interviews/<int:pk>/question-audio", "voice_interviews"),
         ("api/v1/rashid/", "rashid_assistant"),
-        ("api/v1/rashid/reactions", "rashid_reactions"),  # spec 11: what the browser reads to watch for a stuck step
+        ("api/v1/rashid/reactions", "rashid_reactions"),
+        ("api/v1/rashid/upgrade-moment", "rashid_upgrade_moments"),  # spec 14 E11  # spec 11: what the browser reads to watch for a stuck step
         ("api/v1/intelligence/rashid", "rashid_assistant"),
         ("api/v1/jobs/<slug:slug>/ask-rashid", "rashid_assistant"),
         ("api/v1/users/me/alerts", "job_alerts"),

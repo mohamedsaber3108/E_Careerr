@@ -22,6 +22,7 @@ from django.core.exceptions import ValidationError
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
 from apps.core.flags import FeatureEnabled
+from apps.jobs import company_insight
 from rest_framework.decorators import permission_classes
 from apps.core.pagination import StandardPagination
 from apps.events.emitter import emit
@@ -206,6 +207,25 @@ class CompanyListView(generics.ListCreateAPIView):
             {"success": True, "data": serializer.data, "message": "Company created.", "errors": None},
             status=status.HTTP_201_CREATED,
         )
+
+
+@extend_schema(tags=["Companies"])
+class CompanyInsightView(APIView):
+    """GET /api/v1/jobs/companies/<slug>/insight/: hiring velocity, direct-apply share and our users' response rate
+    (spec 14 E4, apps/jobs/company_insight.py). Public like the company page; 403 `feature_disabled` while the
+    `company_insight` switch is off. The response rate is null until enough applications from enough people exist."""
+
+    # Public and cookie-free: no authentication, so a closed switch answers 403 (never a 401 that would make the
+    # client try to refresh a session it does not have).
+    authentication_classes: list = []
+    permission_classes = [AllowAny, FeatureEnabled(company_insight.FLAG, default=False)]
+
+    def get(self, request, slug):
+        company = Company.objects.filter(slug=slug, is_active=True).first()
+        if company is None:
+            return Response({"success": False, "data": None, "message": "Not found.", "errors": {"code": "not_found"}},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response({"success": True, "data": company_insight.build(company), "message": "", "errors": None})
 
 
 @extend_schema(tags=["Companies"])
@@ -831,6 +851,19 @@ class TrackerBoardView(APIView):
 
         cards = TrackerCardSerializer(board(request.user), many=True).data
         return Response({"success": True, "data": {"stages": STAGES, "cards": cards}, "message": "", "errors": None})
+
+
+class TrackerOutcomesView(APIView):
+    """GET /api/v1/jobs/tracker/outcomes/: the signed-in user's own response rate by CV and by source (spec 14 E3).
+
+    A rate is null while fewer than `min_sample` applications are behind it. Only the user's own board is read."""
+
+    permission_classes = [IsAuthenticated, FeatureEnabled("applications_tracker")]
+
+    def get(self, request):
+        from apps.jobs.tracker import outcomes
+
+        return Response({"success": True, "data": outcomes(request.user), "message": "", "errors": None})
 
 
 class TrackerCardView(APIView):
