@@ -40,6 +40,7 @@ urlpatterns = [
         path("jobs/", include("apps.jobs.urls")),
         path("profile/", include("apps.profiles.urls")),
         path("analytics/", include("apps.analytics.urls")),
+        path("ads/", include("apps.ads.urls")),
         path("admin-api/", include("apps.core.admin_urls")),
         # Rashid AI Assistant (Phase 2B)
         path("rashid/", include("apps.rashid.urls")),
