@@ -204,6 +204,11 @@ app.conf.beat_schedule = {
         'task': 'apps.emails.tasks.send_weekly_career_digest',
         'schedule': crontab(hour=8, minute=0, day_of_week=3),
     },
+    # Monthly career report (FT-18): the 1st of each month, 9 AM. Both switches are OFF until the owner turns them on.
+    'send-monthly-career-report': {
+        'task': 'apps.emails.tasks.send_monthly_career_report',
+        'schedule': crontab(hour=9, minute=0, day_of_month=1),
+    },
     # Proactive Rashid coaching triggers (daily at 11 AM)
     'check-user-triggers': {
         'task': 'apps.rashid.tasks.check_all_user_triggers',

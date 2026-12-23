@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { usePracticeVisible, withoutPractice } from "@/hooks/use-practice-visible";
+import { AdSlot } from "@/components/ads/AdSlot";
 
 interface Item { icon: typeof Search; to: string; en: string; ar: string; descEn: string; descAr: string; }
 interface Group { titleEn: string; titleAr: string; items: Item[]; }
@@ -84,6 +85,8 @@ export default function ForYou() {
             </div>
           </section>
         ))}
+        {/* FT-17: a labelled sponsored card below the services, admin-controlled, OFF by default. */}
+        <AdSlot surface="for_you" isAr={isAr} />
       </div>
     </AppShell>
   );

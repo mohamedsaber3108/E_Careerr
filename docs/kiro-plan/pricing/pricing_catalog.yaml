@@ -63,7 +63,9 @@ features:
   - {key: notification_center, type: bool}
   - {key: portfolio_analysis, type: limit, period: month}
   - {key: billing_checkout, type: bool}
+  - {key: ad_free, type: bool}   # FT-17: plans with this never see ads (the master switch `ads` is OFF until the owner turns it on)
   - {key: daily_plan, type: bool}   # spec 14 E2: up to 3 jobs a day with reasons and the CV to send (switch OFF until the owner turns it on)
+  - {key: monthly_report, type: bool}   # FT-18: monthly self-development report from Career data only (switch OFF until the owner turns it on)
   - {key: job_trust_signals, type: bool}   # spec 14 E1: still open / checked N hours ago / repost count / ghost warning (switch OFF until the owner turns it on)
   - {key: urgent_badge, type: limit}   # employer; granted by addon-urgent-badge
 # Plan values for the 11 features above are SUGGESTED (pending owner approval) and live in apps/payments/catalogue_suggested.py.

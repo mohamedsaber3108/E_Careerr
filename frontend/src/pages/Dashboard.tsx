@@ -22,6 +22,8 @@ import { Badge } from "@/components/ui/badge";
 import { MOTION } from "@/lib/motion-tokens";
 import { DailyPicks } from "@/components/dashboard/DailyPicks";
 import { DailyPlan } from "@/components/dashboard/DailyPlan";
+import { AdSlot } from "@/components/ads/AdSlot";
+import { MonthlyReport } from "@/components/dashboard/MonthlyReport";
 import { ApplicationsSummaryCard, ProfileStrengthCard, StartHereCard, hasNoCv } from "@/components/dashboard/CandidateCards";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
@@ -138,6 +140,7 @@ export default function Dashboard() {
 
         <DailyPlan isAr={isAr} />
         <DailyPicks isAr={isAr} />
+        <MonthlyReport isAr={isAr} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: recommendations */}
@@ -316,6 +319,8 @@ export default function Dashboard() {
             </div>
           </motion.aside>
         </div>
+        {/* FT-17: a labelled sponsored card below the main cards, admin-controlled, OFF by default. */}
+        <AdSlot surface="dashboard" isAr={isAr} />
       </div>
     </AppShell>
   );
