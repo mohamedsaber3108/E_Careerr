@@ -8,6 +8,17 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {
+  EMPTY_MODEL,
+  ONE_SHOT_SEMANTIC,
+  SEMANTIC_TO_LEGACY,
+  playReactionOn,
+  replaceWith,
+  resolveState,
+  toSemantic,
+  type RasheedModel,
+  type RasheedSemanticState,
+} from "./rasheed-machine";
 
 /**
  * rasheed-state — the SEMANTIC state layer for the Rasheed character system.
@@ -22,6 +33,10 @@ import {
  * makes Rasheed drivable from ANY page (hero, companion, chat, onboarding) via
  * a single shared store, and is future-ready for TTS/viseme lip-sync and
  * AI-driven behavior (feed `visemes` + `state` from a backend agent).
+ *
+ * Spec 11 R14: the 17 semantic states, their priority and the face / body / mouth layers live in rasheed-machine.ts
+ * (pure, tested). `state` below stays the first version's nine names so every existing renderer keeps working;
+ * `semantic` is the 17-state name for renderers written for the artist contract.
  */
 
 // ── Semantic states (the vocabulary the app speaks) ────────────────────────
@@ -95,8 +110,14 @@ export interface RasheedGaze {
   y: number;
 }
 
+/** What `setState` accepts: one of the first version's names or one of the 17 semantic names. */
+export type RasheedAnyState = RasheedStateName | RasheedSemanticState;
+
 export interface RasheedSnapshot {
+  /** The body state in the first version's nine names (what the existing renderers read). */
   state: RasheedStateName;
+  /** The body state in the 17 semantic names, resolved by priority (what the Rive renderer reads). */
+  semantic: RasheedSemanticState;
   expression: RasheedExpressionName;
   /** Head/eye look target, normalized -1..1. */
   gaze: RasheedGaze;
@@ -107,24 +128,45 @@ export interface RasheedSnapshot {
    * speaking. Future TTS pipelines write here each audio frame.
    */
   visemes: Float32Array | null;
+  /** The mouth layer: Rasheed is speaking. */
+  isTalking: boolean;
+  isListening: boolean;
+  isThinking: boolean;
+  /** 0..100, for a progress moment (a CV analysis, a form). */
+  progress: number;
   /** Monotonic tick bumped on every one-shot trigger so renderers can replay. */
   epoch: number;
 }
 
 export interface RasheedController extends RasheedSnapshot {
-  /** Set the persistent semantic state (idle/talking/listening/…). */
-  setState: (state: RasheedStateName) => void;
+  /** Set the persistent semantic state (idle/talking/listening/...), replacing whatever was playing. */
+  setState: (state: RasheedAnyState) => void;
   /** Set facial expression independent of body state. */
   setExpression: (expression: RasheedExpressionName) => void;
-  /** Point the head/eyes toward a normalized target. */
+  /** Same as setExpression, under the name of the controller interface in the brief. Unknown names are ignored. */
+  setEmotion: (expression: RasheedExpressionName) => void;
+  /** Point the head/eye toward a normalized target. */
   setGaze: (gaze: RasheedGaze | null) => void;
+  /** Mouth layer on or off; combines with listening and thinking and is resolved by priority. */
+  setTalking: (on: boolean) => void;
+  setListening: (on: boolean) => void;
+  setThinking: (on: boolean) => void;
+  /** 0..100; values outside are clamped. */
+  setProgress: (value: number) => void;
+  /**
+   * Play a one-shot reaction by priority: dropped (not queued) while something more important shows (speaking,
+   * listening, thinking, an error, hidden). The face layer is still updated when an emotion is given.
+   */
+  playReaction: (reaction: RasheedSemanticState, expression?: RasheedExpressionName) => void;
+  /** Back to idle and neutral: clears every flag, reaction, message, progress, visemes and gaze. */
+  reset: () => void;
   /** Convenience: enter talking + show a message (+ expression). */
   say: (message: string, expression?: RasheedExpressionName) => void;
-  /** Stop talking / clear message → back to idle. */
+  /** Stop talking / clear message -> back to idle. */
   hush: () => void;
   /**
    * Fire a one-shot reaction that auto-returns to idle. The optional expression is set at the same time
-   * (spec 11 R1); without it the expression is left as it is, as before.
+   * (spec 11 R1); without it the expression is left as it is, as before. Replaces what was playing (first version).
    */
   react: (kind?: RasheedReactionKind, expression?: RasheedExpressionName) => void;
   /** Show an emotion: sets the expression and plays its body reaction (see EMOTION_BODY). Unknown names are ignored. */
@@ -133,14 +175,44 @@ export interface RasheedController extends RasheedSnapshot {
   setVisemes: (weights: Float32Array | null) => void;
 }
 
-const DEFAULT_SNAPSHOT: RasheedSnapshot = {
-  state: "idle",
+interface Store {
+  model: RasheedModel;
+  expression: RasheedExpressionName;
+  gaze: RasheedGaze;
+  message: string | null;
+  visemes: Float32Array | null;
+  progress: number;
+  epoch: number;
+}
+
+const INITIAL: Store = {
+  model: EMPTY_MODEL,
   expression: "neutral",
   gaze: { x: 0, y: 0 },
   message: null,
   visemes: null,
+  progress: 0,
   epoch: 0,
 };
+
+function snapshotOf(store: Store): RasheedSnapshot {
+  const semantic = resolveState(store.model);
+  return {
+    state: SEMANTIC_TO_LEGACY[semantic],
+    semantic,
+    expression: store.expression,
+    gaze: store.gaze,
+    message: store.message,
+    visemes: store.visemes,
+    isTalking: store.model.talking,
+    isListening: store.model.listening,
+    isThinking: store.model.thinking,
+    progress: store.progress,
+    epoch: store.epoch,
+  };
+}
+
+const DEFAULT_SNAPSHOT: RasheedSnapshot = snapshotOf(INITIAL);
 
 const RasheedContext = createContext<RasheedController | null>(null);
 
@@ -148,7 +220,7 @@ const RasheedContext = createContext<RasheedController | null>(null);
 const ONE_SHOT_MS = 2400;
 
 export function RasheedProvider({ children }: { children: ReactNode }) {
-  const [snap, setSnap] = useState<RasheedSnapshot>(DEFAULT_SNAPSHOT);
+  const [store, setStore] = useState<Store>(INITIAL);
   const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearReturn = useCallback(() => {
@@ -158,49 +230,87 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /** After a one-shot reaction starts, clear it (only it) when its time is up. */
+  const armReturn = useCallback(() => {
+    clearReturn();
+    returnTimer.current = setTimeout(() => {
+      setStore((s) => (s.model.reaction ? { ...s, model: { ...s.model, reaction: null } } : s));
+    }, ONE_SHOT_MS);
+  }, [clearReturn]);
+
   const setState = useCallback(
-    (state: RasheedStateName) => {
+    (name: RasheedAnyState) => {
+      const target = toSemantic(name);
+      if (!target) return;
       clearReturn();
-      setSnap((s) => {
-        const next: RasheedSnapshot = {
-          ...s,
-          state,
-          epoch: s.epoch + 1,
-        };
-        return next;
+      setStore((s) => {
+        const model = replaceWith(s.model, target);
+        return { ...s, model, epoch: s.epoch + 1 };
       });
-      if (ONE_SHOT_STATES.has(state)) {
-        returnTimer.current = setTimeout(() => {
-          setSnap((s) => (ONE_SHOT_STATES.has(s.state) ? { ...s, state: "idle" } : s));
-        }, ONE_SHOT_MS);
-      }
+      if (ONE_SHOT_SEMANTIC.has(target)) armReturn();
     },
-    [clearReturn],
+    [clearReturn, armReturn],
   );
 
   const setExpression = useCallback((expression: RasheedExpressionName) => {
-    setSnap((s) => ({ ...s, expression }));
+    setStore((s) => ({ ...s, expression }));
+  }, []);
+
+  const setEmotion = useCallback((expression: RasheedExpressionName) => {
+    if (isRasheedExpression(expression)) setStore((s) => ({ ...s, expression }));
   }, []);
 
   const setGaze = useCallback((gaze: RasheedGaze | null) => {
-    setSnap((s) => ({ ...s, gaze: gaze ?? { x: 0, y: 0 } }));
+    setStore((s) => ({ ...s, gaze: gaze ?? { x: 0, y: 0 } }));
   }, []);
 
   const setVisemes = useCallback((weights: Float32Array | null) => {
-    setSnap((s) => ({ ...s, visemes: weights }));
+    setStore((s) => ({ ...s, visemes: weights }));
   }, []);
+
+  const setTalking = useCallback((on: boolean) => {
+    setStore((s) => ({ ...s, model: { ...s.model, talking: on }, visemes: on ? s.visemes : null }));
+  }, []);
+  const setListening = useCallback((on: boolean) => {
+    setStore((s) => ({ ...s, model: { ...s.model, listening: on } }));
+  }, []);
+  const setThinking = useCallback((on: boolean) => {
+    setStore((s) => ({ ...s, model: { ...s.model, thinking: on } }));
+  }, []);
+  const setProgress = useCallback((value: number) => {
+    const n = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
+    setStore((s) => ({ ...s, progress: n }));
+  }, []);
+
+  const playReaction = useCallback(
+    (reaction: RasheedSemanticState, expression?: RasheedExpressionName) => {
+      setStore((s) => {
+        const model = playReactionOn(s.model, reaction);
+        const face = expression && isRasheedExpression(expression) ? expression : s.expression;
+        return { ...s, model, expression: face, epoch: model !== s.model ? s.epoch + 1 : s.epoch };
+      });
+      // A dropped reaction leaves `reaction` unset, so the timer then clears nothing.
+      armReturn();
+    },
+    [armReturn],
+  );
+
+  const reset = useCallback(() => {
+    clearReturn();
+    setStore((s) => ({ ...INITIAL, epoch: s.epoch + 1 }));
+  }, [clearReturn]);
 
   const say = useCallback(
     (message: string, expression: RasheedExpressionName = "encouraging") => {
       clearReturn();
-      setSnap((s) => ({ ...s, state: "talking", message, expression, epoch: s.epoch + 1 }));
+      setStore((s) => ({ ...s, model: replaceWith(s.model, "speaking"), message, expression, epoch: s.epoch + 1 }));
     },
     [clearReturn],
   );
 
   const hush = useCallback(() => {
     clearReturn();
-    setSnap((s) => ({ ...s, state: "idle", message: null, visemes: null }));
+    setStore((s) => ({ ...s, model: replaceWith(s.model, "idle"), message: null, visemes: null }));
   }, [clearReturn]);
 
   const react = useCallback(
@@ -221,19 +331,28 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => clearReturn(), [clearReturn]);
 
+  const snap = useMemo(() => snapshotOf(store), [store]);
   const value = useMemo<RasheedController>(
     () => ({
       ...snap,
       setState,
       setExpression,
+      setEmotion,
       setGaze,
+      setTalking,
+      setListening,
+      setThinking,
+      setProgress,
+      playReaction,
+      reset,
       say,
       hush,
       react,
       emote,
       setVisemes,
     }),
-    [snap, setState, setExpression, setGaze, say, hush, react, emote, setVisemes],
+    [snap, setState, setExpression, setEmotion, setGaze, setTalking, setListening, setThinking, setProgress,
+      playReaction, reset, say, hush, react, emote, setVisemes],
   );
 
   return <RasheedContext.Provider value={value}>{children}</RasheedContext.Provider>;
@@ -255,7 +374,14 @@ const NOOP_CONTROLLER: RasheedController = {
   ...DEFAULT_SNAPSHOT,
   setState: () => {},
   setExpression: () => {},
+  setEmotion: () => {},
   setGaze: () => {},
+  setTalking: () => {},
+  setListening: () => {},
+  setThinking: () => {},
+  setProgress: () => {},
+  playReaction: () => {},
+  reset: () => {},
   say: () => {},
   hush: () => {},
   react: () => {},

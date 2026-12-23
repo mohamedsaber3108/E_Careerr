@@ -199,6 +199,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/app/companies", "companies_directory"),
         ("/app/companies/:id", "companies_directory"),
         ("/companies/:id", "companies_directory"),
+        ("/dev/rasheed-lab", "rashid_assistant"),  # development only: absent from the production build (scan-dist.mjs)
         ("/app/for-you", "daily_picks"),
         ("/app/recommendations", "daily_picks"),
         ("/app/cover-letters", "cover_letters"),
