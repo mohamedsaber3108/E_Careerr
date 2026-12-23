@@ -394,6 +394,58 @@ def send_re_engagement_emails():
     
     logger.info(f"Re-engagement emails sent: {emails_sent}, skipped (not marketing-eligible): {skipped_not_eligible}")
 
+DEFAULT_CAREER_TIP = "Keep learning and applying to jobs regularly!"
+
+
+def _practice_visible(user) -> bool:
+    """True only while the `education_practice_visible` switch is on for this user. A missing switch means off."""
+    from apps.core.flags import is_enabled
+
+    return is_enabled("education_practice_visible", user=user, default=False)
+
+
+def build_career_digest_context(user, week_start=None, with_ai_tip=True) -> dict:
+    """The variables of the weekly career digest for ONE person. The task and the test-send command both use it,
+    so a test shows exactly what a real digest would carry. `with_ai_tip=False` skips the model call (the test
+    send uses the fixed tip, so a test never spends tokens)."""
+    week_start = week_start or timezone.now() - timedelta(days=7)
+
+    # Fetch new matching jobs this week through the one matching interface (decision 0011).
+    # This used to import apps.vectors.matching_service, a module that does not exist, so every
+    # digest failed with an import error that the except below logged and swallowed.
+    from apps.matching.interface import jobs_for_user
+    matching_jobs = jobs_for_user(user, since_hours=168, limit=5)
+
+    # Career progress stats
+    progress_data = {
+        'applications_this_week': user.applications.filter(applied_at__gte=week_start).count() if hasattr(user, 'applications') else 0,
+        'interviews_completed': user.interview_sessions.filter(completed_at__gte=week_start).count() if hasattr(user, 'interview_sessions') else 0,
+        'profile_completeness': user.career_profile.completeness_score if hasattr(user.career_profile, 'completeness_score') else 50,
+    }
+
+    tip = DEFAULT_CAREER_TIP
+    if with_ai_tip:
+        # AI-generated skill tips
+        from apps.intelligence.career_ai import career_ai_service as bedrock_service
+        user_skills = [s.skill.name for s in user.career_profile.career_user_skills.all()[:10]] if hasattr(user.career_profile, 'career_user_skills') else []
+        tip_prompt = f"Give 1 short career tip (max 2 sentences) for someone with skills: {', '.join(user_skills) or 'entry-level'}."
+        try:
+            tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7, operation="email_tip")
+            tip = tip_result if isinstance(tip_result, str) else DEFAULT_CAREER_TIP
+        except Exception:
+            tip = DEFAULT_CAREER_TIP
+
+    return {
+        'user_name': user.get_full_name() or user.email.split('@')[0],
+        'matching_jobs': matching_jobs[:5],
+        'progress': progress_data,
+        'skill_tip': tip,
+        'platform_url': _site(),
+        # FT-25 step 2: the practice call-to-action shows only while the practice pages are visible.
+        'show_practice': _practice_visible(user),
+    }
+
+
 @shared_task
 def send_weekly_career_digest():
     """
@@ -435,38 +487,8 @@ def send_weekly_career_digest():
                 skipped_not_eligible += 1
                 continue
 
-            # Fetch new matching jobs this week through the one matching interface (decision 0011).
-            # This used to import apps.vectors.matching_service, a module that does not exist, so every
-            # digest failed with an import error that the except below logged and swallowed.
-            from apps.matching.interface import jobs_for_user
-            matching_jobs = jobs_for_user(user, since_hours=168, limit=5)
-            
-            # Career progress stats
-            progress_data = {
-                'applications_this_week': user.applications.filter(applied_at__gte=week_start).count() if hasattr(user, 'applications') else 0,
-                'interviews_completed': user.interview_sessions.filter(completed_at__gte=week_start).count() if hasattr(user, 'interview_sessions') else 0,
-                'profile_completeness': user.career_profile.completeness_score if hasattr(user.career_profile, 'completeness_score') else 50,
-            }
-            
-            # AI-generated skill tips
-            from apps.intelligence.career_ai import career_ai_service as bedrock_service
-            user_skills = [s.skill.name for s in user.career_profile.career_user_skills.all()[:10]] if hasattr(user.career_profile, 'career_user_skills') else []
-            tip_prompt = f"Give 1 short career tip (max 2 sentences) for someone with skills: {', '.join(user_skills) or 'entry-level'}."
-            try:
-                tip_result = bedrock_service.invoke_model(prompt=tip_prompt, max_tokens=100, temperature=0.7, operation="email_tip")
-                tip = tip_result if isinstance(tip_result, str) else "Keep learning and applying to jobs regularly!"
-            except Exception:
-                tip = "Keep learning and applying to jobs regularly!"
-            
-            # Send digest
-            context = {
-                'user_name': user.get_full_name() or user.email.split('@')[0],
-                'matching_jobs': matching_jobs[:5],
-                'progress': progress_data,
-                'skill_tip': tip,
-                'platform_url': _site(),
-            }
-            
+            context = build_career_digest_context(user, week_start)
+
             success, _ = email_service.send_template_email(
                 user=user,
                 template_type='weekly_career_digest',
@@ -481,6 +503,44 @@ def send_weekly_career_digest():
     
     logger.info(f"Weekly career digests sent: {digests_sent}, skipped (not marketing-eligible): {skipped_not_eligible}")
     return digests_sent
+
+
+@shared_task
+def send_monthly_career_report():
+    """FT-18: email each eligible job seeker their monthly self-development report (Career data only).
+    Runs on the 1st of each month at 9 AM. Needs BOTH switches: `monthly_report` (the feature) and
+    `monthly_report_email` (this send), seeded OFF. One email per person and month (MonthlyReport.emailed_at)."""
+    from apps.analytics import monthly_report
+    from apps.core.flags import is_enabled
+
+    if not is_enabled(monthly_report.EMAIL_FLAG, default=False) or not is_enabled(monthly_report.FLAG, default=False):
+        logger.info("Monthly career report skipped: a switch is off")
+        return 0
+
+    from apps.legal.services import can_send_marketing
+
+    sent = skipped = 0
+    for user in User.objects.filter(role__in=['jobseeker', 'user'], is_active=True).iterator():
+        try:
+            if not monthly_report.enabled(user) or not monthly_report.email_enabled(user):
+                continue  # a per-user or per-company override turned it off
+            if not monthly_report.entitlement(user)[0] or not can_send_marketing(user, "email"):
+                skipped += 1
+                continue
+            report = monthly_report.get_or_build(user)
+            if report is None or report.emailed_at is not None:
+                continue
+            ok, _ = email_service.send_template_email(
+                user=user, template_type='monthly_career_report',
+                context_data=monthly_report.email_context(user, report.data))
+            if ok:
+                report.emailed_at = timezone.now()
+                report.save(update_fields=["emailed_at"])
+                sent += 1
+        except Exception:
+            logger.exception("Error sending the monthly career report to user %s", user.pk)
+    logger.info("Monthly career reports sent: %s, skipped (not entitled or not marketing-eligible): %s", sent, skipped)
+    return sent
 
 
 @shared_task(time_limit=120, soft_time_limit=100)

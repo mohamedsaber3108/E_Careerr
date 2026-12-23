@@ -21,9 +21,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MOTION } from "@/lib/motion-tokens";
 import { DailyPicks } from "@/components/dashboard/DailyPicks";
+import { DailyPlan } from "@/components/dashboard/DailyPlan";
+import { AdSlot } from "@/components/ads/AdSlot";
+import { MonthlyReport } from "@/components/dashboard/MonthlyReport";
 import { ApplicationsSummaryCard, ProfileStrengthCard, StartHereCard, hasNoCv } from "@/components/dashboard/CandidateCards";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { isPracticePath, usePracticeVisible } from "@/hooks/use-practice-visible";
 import { apiRequest } from "@/services/client";
 import { profileApi, type ProfileCompletion } from "@/services/profile";
 import { getRecommendations, type RecommendedJob } from "@/services/recommendations";
@@ -50,6 +54,7 @@ export default function Dashboard() {
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const { user } = useAuth();
+  const practiceVisible = usePracticeVisible();
   const firstName = (user?.name || "").split(" ")[0];
 
   const completionQuery = useQuery({
@@ -133,7 +138,9 @@ export default function Dashboard() {
         {/* A brand-new user starts with the CV; picks follow once the server has something to match. */}
         {hasNoCv(completion) && <StartHereCard isAr={isAr} />}
 
+        <DailyPlan isAr={isAr} />
         <DailyPicks isAr={isAr} />
+        <MonthlyReport isAr={isAr} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: recommendations */}
@@ -293,7 +300,7 @@ export default function Dashboard() {
                   { to: "/app/cover-letters", icon: FileText, en: "Write a cover letter", ar: "اكتب خطاب تغطية" },
                   { to: "/app/interviews", icon: TrendingUp, en: "Practice interviews", ar: "تدرّب على المقابلات" },
                   { to: "/app/rashid", icon: Sparkles, en: "Ask Rasheed", ar: "اسأل رشيد" },
-                ].map((a) => (
+                ].filter((a) => practiceVisible === true || !isPracticePath(a.to)).map((a) => (
                   <Link
                     key={a.to}
                     to={a.to}
@@ -312,6 +319,8 @@ export default function Dashboard() {
             </div>
           </motion.aside>
         </div>
+        {/* FT-17: a labelled sponsored card below the main cards, admin-controlled, OFF by default. */}
+        <AdSlot surface="dashboard" isAr={isAr} />
       </div>
     </AppShell>
   );

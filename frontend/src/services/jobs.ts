@@ -77,6 +77,16 @@ export interface MatchBreakdown {
   };
 }
 
+export type JobGhostWarning = "reposted_often" | "last_check_failed";
+
+export interface JobTrust {
+  still_open: boolean;
+  checked_hours_ago: number | null;
+  checked_at: string | null;
+  repost_count: number;
+  ghost_warning: JobGhostWarning | null;
+}
+
 export interface Job {
   id: number;
   uuid: string;
@@ -116,6 +126,8 @@ export interface Job {
   ai_summary?: { text: string; language: string; generated_at: string; is_ai: boolean } | null;
   apply_url_verified?: boolean;
   apply_url_checked_at?: string | null;
+  /** Spec 14 E1: still open / checked N hours ago / repost count / ghost warning. null while the switch is off. */
+  trust?: JobTrust | null;
   /** O19-8.3: true only when E-Career itself takes the application. */
   on_platform_apply?: boolean;
   posted_at: string;
@@ -334,8 +346,13 @@ export interface TrackerCard {
   notes: string;
   reminder_at: string | null;
   stage_changed_at: string;
+  /** Spec 14 E3: the CV that went with the application (uuid) and how the candidate found the job. */
+  resume?: string | null;
+  cv_label?: string;
+  source?: string;
   job: { slug: string; title: string; company_name: string };
 }
+export type TrackerPatch = Partial<Pick<TrackerCard, "stage" | "notes" | "reminder_at" | "resume" | "source">>;
 export interface TrackerBoard { stages: TrackerStage[]; cards: TrackerCard[] }
 
 export async function fetchTrackerBoard(): Promise<TrackerBoard> {
@@ -345,13 +362,50 @@ export async function fetchTrackerBoard(): Promise<TrackerBoard> {
 
 export async function updateTrackerCard(
   id: number,
-  patch: Partial<Pick<TrackerCard, "stage" | "notes" | "reminder_at">>,
+  patch: TrackerPatch,
 ): Promise<TrackerCard> {
   const res = await apiRequest<TrackerCard | { data?: TrackerCard }>(`/jobs/tracker/${id}/`, {
     method: "PATCH",
     body: patch,
   });
   return ("data" in res && res.data ? res.data : res) as TrackerCard;
+}
+
+/**
+ * Spec 14 E4: the company insight card (GET /jobs/companies/<slug>/insight/, apps/jobs/company_insight.py).
+ * 403 feature_disabled while the company_insight switch is off. `response.rate` is null until the server has
+ * enough applications from enough people.
+ */
+export interface CompanyInsight {
+  velocity: { window_days: number; posted_recent: number; posted_before: number; trend: "up" | "down" | "same" | null };
+  direct_apply: { open_jobs: number; direct_jobs: number; share: number | null };
+  response: {
+    enough_data: boolean;
+    min_applications: number;
+    min_users: number;
+    applications: number | null;
+    responses: number | null;
+    rate: number | null;
+  };
+}
+
+export async function fetchCompanyInsight(slug: string): Promise<CompanyInsight> {
+  const res = await apiRequest<CompanyInsight | { data?: CompanyInsight }>(`/jobs/companies/${encodeURIComponent(slug)}/insight/`, { auth: false });
+  return ("data" in res && res.data ? res.data : res) as CompanyInsight;
+}
+
+/** Spec 14 E3: the candidate's own response rate by CV and by source (GET /jobs/tracker/outcomes/). */
+export interface TrackerOutcomeRow { key: string; label: string; applied: number; responses: number; rate: number | null }
+export interface TrackerOutcomes {
+  min_sample: number;
+  total: { applied: number; responses: number; rate: number | null };
+  by_cv: TrackerOutcomeRow[];
+  by_source: TrackerOutcomeRow[];
+}
+
+export async function fetchTrackerOutcomes(): Promise<TrackerOutcomes> {
+  const res = await apiRequest<TrackerOutcomes | { data?: TrackerOutcomes }>("/jobs/tracker/outcomes/");
+  return ("data" in res && res.data ? res.data : res) as TrackerOutcomes;
 }
 
 /**
@@ -383,4 +437,70 @@ export interface DailyPicks {
 
 export async function fetchDailyPicks(): Promise<DailyPicks> {
   return apiRequest<DailyPicks>("/analytics/daily-picks/");
+}
+
+/**
+ * Spec 14 E2: today's plan, up to 3 jobs with reasons and the CV to send (GET /analytics/daily-plan/,
+ * apps/analytics/daily_plan.py). 403 feature_disabled while the daily_plan switch is off. The plan only suggests;
+ * the user applies by hand on the job page.
+ */
+export interface DailyPlanCv {
+  id: string;
+  title: string;
+  /** skills: the CV lists skills the job asks for. latest: none does, so the newest CV is suggested. */
+  basis: "skills" | "latest";
+  skills: string[];
+}
+
+export interface DailyPlanItem extends DailyPick {
+  position: number;
+  cv: DailyPlanCv | null;
+}
+
+export interface DailyPlan {
+  profile_ready: boolean;
+  entitled: boolean;
+  upgrade: UpgradeInfo | null;
+  plan: DailyPlanItem[];
+}
+
+export async function fetchDailyPlan(): Promise<DailyPlan> {
+  return apiRequest<DailyPlan>("/analytics/daily-plan/");
+}
+
+/**
+ * FT-18: the monthly self-development report (GET /analytics/monthly-report/, apps/analytics/monthly_report.py).
+ * Career data only. 403 feature_disabled while the monthly_report switch is off. `report` is null when there is
+ * nothing to report yet, or when the plan lacks the feature (then `entitled` is false).
+ */
+export interface MonthlyReportNextStep {
+  key: string;
+  link: string;
+}
+
+export interface MonthlyReportData {
+  period_start: string;
+  period_end: string;
+  applications: { saved: number; opened: number; applied: number; interview: number; offer: number; on_board: number };
+  skills: { total: number; added: number; added_names: string[]; verified: number; previous_total: number | null };
+  score: null | {
+    overall: number;
+    previous: number | null;
+    change: number | null;
+    dimensions: Record<string, number>;
+    weakest: string;
+    strongest: string;
+  };
+  next_steps: MonthlyReportNextStep[];
+  has_activity: boolean;
+}
+
+export interface MonthlyReport {
+  entitled: boolean;
+  upgrade: UpgradeInfo | null;
+  report: MonthlyReportData | null;
+}
+
+export async function fetchMonthlyReport(): Promise<MonthlyReport> {
+  return apiRequest<MonthlyReport>("/analytics/monthly-report/");
 }

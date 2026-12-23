@@ -8,7 +8,8 @@ import en from "@/i18n/en.json";
 import ar from "@/i18n/ar.json";
 import { UpgradePrompt, type UpgradeInfo } from "@/components/UpgradePrompt";
 
-const cur = vi.hoisted(() => ({ lang: "en" as "en" | "ar" }));
+const cur = vi.hoisted(() => ({ lang: "en" as "en" | "ar", moment: vi.fn() }));
+vi.mock("@/services/upgradeMoment", () => ({ fetchUpgradeMoment: cur.moment }));
 vi.mock("@/services/catalogue", () => ({
   getCatalogueData: async () => ({ plans: [], addons: [], bundles: [], purchase: { addons: false },
     vat: { rate_percent: 14, display_mode: "inclusive", audience_override: { individual: "inclusive", employer: "exclusive" } } }),
@@ -19,6 +20,8 @@ vi.mock("@/hooks/use-theme", () => ({
 
 async function setup(lang: "en" | "ar") {
   cur.lang = lang;
+  cur.moment.mockReset();
+  cur.moment.mockResolvedValue({ needed: false });
   const inst = i18next.createInstance();
   await inst.use(initReactI18next).init({
     lng: lang, fallbackLng: "en", interpolation: { escapeValue: false },
@@ -78,5 +81,32 @@ describe("UpgradePrompt", () => {
     await setup("en");
     fire({ ...info, upgrade_options: [] });
     expect(await screen.findByText(/not available yet/)).toBeInTheDocument();
+  });
+
+  it("shows Rashid's own words for the limit when the server sends them (spec 14 E11)", async () => {
+    await setup("en");
+    cur.moment.mockResolvedValue({ needed: true, text: "I stopped here: you have used 3 of 3 CV tailoring this month." });
+    fire(info);
+    expect(await screen.findByTestId("rashid-upgrade-moment")).toHaveTextContent("Rashid explains");
+    expect(screen.getByTestId("rashid-upgrade-moment")).toHaveTextContent("I stopped here: you have used 3 of 3");
+    expect(cur.moment).toHaveBeenCalledWith("cv_tailor", "en");
+    expect(screen.getByTestId("upgrade-prompt")).toBeInTheDocument(); // the plain dialog and its plans stay
+  });
+
+  it("shows the plain dialog only while the Rashid switch is off or the call fails", async () => {
+    await setup("en");
+    cur.moment.mockRejectedValue(new Error("403"));
+    fire(info);
+    await screen.findByTestId("upgrade-prompt");
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryByTestId("rashid-upgrade-moment")).toBeNull();
+  });
+
+  it("asks in Arabic on an Arabic page", async () => {
+    await setup("ar");
+    cur.moment.mockResolvedValue({ needed: true, text: "توقفتُ هنا." });
+    fire(info);
+    expect(await screen.findByTestId("rashid-upgrade-moment")).toHaveTextContent("رشيد يوضّح");
+    expect(cur.moment).toHaveBeenCalledWith("cv_tailor", "ar");
   });
 });

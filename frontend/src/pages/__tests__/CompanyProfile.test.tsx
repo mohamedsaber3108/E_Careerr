@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/services/jobs", () => ({
   fetchJobs: mocks.fetchJobs,
   fetchCompanyBySlug: mocks.fetchCompanyBySlug,
+  fetchCompanyInsight: () => Promise.reject(new Error("off")),
 }));
 
 vi.mock("@/hooks/use-saved-jobs", () => ({

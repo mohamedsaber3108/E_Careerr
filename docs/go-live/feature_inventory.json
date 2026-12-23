@@ -414,6 +414,7 @@
     "api/v1/jobs/<slug:slug>/ask-rashid"
    ],
    "frontend": [
+    "/dev/rasheed-lab",
     "/app/rashid"
    ],
    "beat": [
@@ -443,6 +444,60 @@
    "label": "Rashid cosmetic themes",
    "kind": "individual",
    "in_catalogue_yaml": true
+  },
+  {
+   "key": "job_trust_signals",
+   "label": "Job trust signals (still open, repost count, ghost warning)",
+   "kind": "individual",
+   "in_catalogue_yaml": true
+  },
+  {
+   "key": "daily_plan",
+   "label": "Daily plan (up to 3 jobs a day with reasons and the CV to send)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/analytics/daily-plan"
+   ]
+  },
+  {
+   "key": "rashid_upgrade_moments",
+   "label": "Rashid explains plan limits (the limit and the plan that removes it)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/rashid/upgrade-moment"
+   ]
+  },
+  {
+   "key": "company_insight",
+   "label": "Company insight card (hiring velocity, direct-apply share, response rate from our users)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/jobs/companies/<slug:slug>/insight"
+   ]
+  },
+  {
+   "key": "ad_free",
+   "label": "Ad-free experience (sponsored cards are admin-controlled and never in a CV, interview or Rashid chat)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/ads"
+   ]
+  },
+  {
+   "key": "monthly_report",
+   "label": "Monthly self-development report (applications, skills, talent score, next steps)",
+   "kind": "individual",
+   "in_catalogue_yaml": true,
+   "api": [
+    "api/v1/analytics/monthly-report"
+   ],
+   "beat": [
+    "apps.emails.tasks.send_monthly_career_report"
+   ]
   },
   {
    "key": "job_alerts",

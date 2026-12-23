@@ -21,6 +21,7 @@ import { ReadingProgress, SectionReveal } from "@/components/motion";
 import { fetchJobBySlug, fetchSimilarJobs, logApplyClick, submitApplication } from "@/services/jobs";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 import { useTheme } from "@/hooks/use-theme";
+import { AdSlot } from "@/components/ads/AdSlot";
 import { usePageMeta, useBreadcrumbStructuredData } from "@/hooks/use-seo";
 import { useJobDetailSeo } from "@/hooks/use-job-seo";
 import { isJobExpired, jobTitleLine, metaDescription } from "@/lib/job-seo";
@@ -34,6 +35,7 @@ import { QuickApplyPanel } from "@/components/QuickApplyPanel";
 import { JobPageV2 } from "@/components/job-page/JobPageV2";
 import { ApplyFollowUp } from "@/components/job-page/ApplyFollowUp";
 import { applyHref, applyMode, verifiedCheckedLabel } from "@/lib/apply-url";
+import { JobTrustLine } from "@/components/JobTrustLine";
 import { ApiError } from "@/services/client";
 import { deadlineLabel } from "@/lib/job-dates";
 import { track } from "@/lib/track";
@@ -122,6 +124,7 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
           </Badge>
         )}
       </div>
+      <JobTrustLine trust={job.trust} variant="page" />
     </div>
   );
 }
@@ -514,6 +517,8 @@ export default function JobDetail() {
                 </SectionReveal>
               </>
             )}
+            {/* FT-17: a labelled sponsored card, admin-controlled and OFF by default. Below the job, never beside Apply. */}
+            <AdSlot surface="job_detail" isAr={isAr} />
           </div>
           <div className="space-y-4">
             <SidebarCard job={job} expired={expired} saved={saved} isAr={isAr}

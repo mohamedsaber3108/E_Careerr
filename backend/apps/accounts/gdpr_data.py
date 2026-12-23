@@ -129,6 +129,8 @@ CATEGORIES: tuple[Category, ...] = (
     Category("admin_notes_about_user", "core.AdminUserNote", DELETE, note="staff notes about this user"),
     Category("winback_targets", "analytics.WinbackTarget", DELETE),
     Category("daily_picks", "analytics.DailyPick", DELETE),                       # P10
+    Category("daily_plan", "analytics.DailyPlanItem", DELETE),                    # spec 14 E2
+    Category("monthly_report", "analytics.MonthlyReport", DELETE),                # FT-18
     Category("campaign_deliveries", "notifications.CampaignDelivery", DELETE),    # P10
     Category("problem_reports", "monitoring.Issue", ANONYMISE, fk=("reporter",),  # P10 "report a problem"
              blank={"reporter": None, "report_text": "", "page_url": ""}),
@@ -155,6 +157,8 @@ CATEGORIES: tuple[Category, ...] = (
 NOT_PERSONAL: dict[str, str] = {
     "accounts.StaffSecurityKey": "staff security keys; staff accounts are not erased through this flow",
     "accounts.BreakGlassCode": "staff emergency sign-in codes; staff accounts are not erased through this flow",
+    "ads.AdCreative": "created_by and approved_by: staff only (SET_NULL); no visitor or job seeker is stored",
+    "ads.AdPlacement": "updated_by: staff only (SET_NULL)",
     "analytics.ReportRun": "created_by: staff report runs",
     "analytics.SegmentSnapshot": "counts only; created_by: staff",
     "core.AdminJob": "requested_by: staff background jobs",

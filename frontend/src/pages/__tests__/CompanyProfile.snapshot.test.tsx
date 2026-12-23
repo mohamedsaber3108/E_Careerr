@@ -9,7 +9,7 @@ import { buildOrganizationJsonLd } from "@/lib/job-seo";
 
 const mocks = vi.hoisted(() => ({ fetchJobs: vi.fn(), fetchCompanyBySlug: vi.fn(), lang: "en" }));
 
-vi.mock("@/services/jobs", () => ({ fetchJobs: mocks.fetchJobs, fetchCompanyBySlug: mocks.fetchCompanyBySlug }));
+vi.mock("@/services/jobs", () => ({ fetchJobs: mocks.fetchJobs, fetchCompanyBySlug: mocks.fetchCompanyBySlug, fetchCompanyInsight: () => Promise.reject(new Error("off")) }));
 vi.mock("@/hooks/use-saved-jobs", () => ({ useSavedJobs: () => ({ isSaved: () => false, save: vi.fn(), remove: vi.fn() }) }));
 vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ lang: mocks.lang, dir: mocks.lang === "ar" ? "rtl" : "ltr" }) }));
 vi.mock("@/hooks/use-seo", () => ({ usePageMeta: vi.fn() }));

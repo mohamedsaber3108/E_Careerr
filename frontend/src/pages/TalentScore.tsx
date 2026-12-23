@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/hooks/use-theme";
+import { isPracticePath, usePracticeVisible } from "@/hooks/use-practice-visible";
 import { useToast } from "@/hooks/use-toast";
 import { MOTION } from "@/lib/motion-tokens";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,9 @@ function cssVar(name: string, fallback: string): string {
 
 export default function TalentScore() {
   const { lang, dir } = useTheme();
+  const practiceVisible = usePracticeVisible();
+  // A link to a hidden practice page goes to the profile instead.
+  const linkOf = (to: string) => (isPracticePath(to) && practiceVisible !== true ? "/app/profile" : to);
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const { toast } = useToast();
@@ -123,7 +127,7 @@ export default function TalentScore() {
   }));
 
   // Theme-aware chart colors (read once per render).
-  const cPrimary = cssVar("--primary", "#0A3836");
+  const cPrimary = cssVar("--primary", "#092522");
   const cGrid = cssVar("--border", "#e5e7eb");
   const cMuted = cssVar("--muted-foreground", "#6b7280");
 
@@ -279,7 +283,7 @@ export default function TalentScore() {
               <ul className="space-y-2">
                 {gaps.map((d) => (
                   <li key={d.key} className="flex items-center justify-between">
-                    <Link to={d.meta.link} className="flex items-center gap-2 text-body hover:text-primary transition-colors">
+                    <Link to={linkOf(d.meta.link)} className="flex items-center gap-2 text-body hover:text-primary transition-colors">
                       <d.meta.icon className="h-4 w-4 text-warning-foreground" />{isAr ? d.meta.ar : d.meta.en}
                     </Link>
                     <span className="font-mono-data text-body font-semibold">{Math.round(d.value * 100)}%</span>
@@ -353,7 +357,7 @@ export default function TalentScore() {
                         </p>
                       )}
                       <Button asChild variant="outline" size="sm" className="gap-1">
-                        <Link to={d.meta.link}>
+                        <Link to={linkOf(d.meta.link)}>
                           {isAr ? "تحسين هذا البعد" : "Improve this"}
                           <Arrow className="h-3.5 w-3.5" />
                         </Link>

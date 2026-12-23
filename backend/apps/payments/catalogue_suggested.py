@@ -28,6 +28,12 @@ SUGGESTED: dict[str, dict[str, object]] = {
     "notification_center": {p: True for p in ALL_PLANS},
     "portfolio_analysis": dict(zip(INDIVIDUAL, (0, 2, 10))),
     "billing_checkout": {p: True for p in ALL_PLANS},
+    "job_trust_signals": {p: True for p in ALL_PLANS},  # spec 14 E1: trust is for everybody; the switch is OFF until the owner decides
+    "rashid_upgrade_moments": {p: True for p in INDIVIDUAL},  # spec 14 E11: an explanation, not a perk; the switch is OFF until the owner decides
+    "company_insight": {p: True for p in ALL_PLANS},  # spec 14 E4: knowing the company is for everybody; the switch is OFF until the owner decides
+    "daily_plan": dict(zip(INDIVIDUAL, (False, True, True))),  # spec 14 E2: a curated daily list is a paid feature (owner direction)
+    "ad_free": dict(zip(INDIVIDUAL, (False, True, True))),  # FT-17: paid plans see no ads; the master switch `ads` is OFF anyway
+    "monthly_report": dict(zip(INDIVIDUAL, (False, True, True))),  # FT-18: deep analysis is a paid feature (owner direction)
 }
 
 # The first seed wrote these placeholders on individual-pro and individual-plus; they may be replaced.

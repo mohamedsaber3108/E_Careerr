@@ -58,6 +58,12 @@ NEW_FEATURES = {
     "notification_center": ("bool", "none", "Notification center", "مركز الإشعارات"),
     "portfolio_analysis": ("limit", "month", "Portfolio analysis", "تحليل الأعمال والمشاريع"),
     "billing_checkout": ("bool", "none", "Checkout and billing history", "الدفع وسجل الفواتير"),
+    "job_trust_signals": ("bool", "none", "Job trust signals", "مؤشرات الثقة في الوظيفة"),
+    "daily_plan": ("bool", "none", "Daily plan", "الخطة اليومية"),
+    "company_insight": ("bool", "none", "Company insight card", "بطاقة معلومات الشركة"),
+    "rashid_upgrade_moments": ("bool", "none", "Rashid explains plan limits", "رشيد يشرح حدود الباقة"),
+    "ad_free": ("bool", "none", "Ad-free experience", "تجربة بدون إعلانات"),
+    "monthly_report": ("bool", "none", "Monthly self-development report", "تقرير التطوير الذاتي الشهري"),
 }
 
 # Catalogue keys with no code surface of their own yet. They stay in the catalogue, marked planned in the

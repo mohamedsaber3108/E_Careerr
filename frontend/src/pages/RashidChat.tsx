@@ -17,6 +17,8 @@ import { publishReaction } from '@/lib/rashidReactions';
 import ToolSelector from '@/components/rashid/ToolSelector';
 import { RasheedAvatar } from '@/components/rashid/RasheedAvatar';
 import { MemoryPanel } from '@/components/rashid/MemoryPanel';
+import { RashidKnowsPanel } from '@/components/rashid/RashidKnowsPanel';
+import { useRasheed, type RasheedExpressionName } from '@/components/rashid/rasheed-state';
 
 import { API_V1 as API_BASE_URL } from '@/lib/api-base';
 
@@ -53,6 +55,9 @@ export default function RashidChat() {
   const { conversationId } = useParams<{ conversationId?: string }>();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const rasheed = useRasheed();
+  const rasheedRef = useRef(rasheed);
+  rasheedRef.current = rasheed;
   const { lang } = useTheme();
   const isAr = lang === 'ar';
   const dir = isAr ? 'rtl' : 'ltr';
@@ -159,6 +164,10 @@ export default function RashidChat() {
        }
 
        if (data.type === 'message') {
+         // Spec 11 R18: the server checked the face name; the controller ignores any name it does not know.
+         // The body state comes from the real flow (thinking while a reply is in flight), never from the model.
+         rasheedRef.current.setThinking(false);
+         if (typeof data.emotion === 'string') rasheedRef.current.setEmotion(data.emotion as RasheedExpressionName);
          setMessages((prev) => [
            ...prev,
            {
@@ -169,6 +178,7 @@ export default function RashidChat() {
          ]);
          setIsProcessing(false);
        } else if (data.type === 'message_received') {
+         rasheedRef.current.setThinking(true);
          setIsProcessing(true);
        } else if (data.type === 'tool_processing') {
          setIsProcessing(true);
@@ -194,6 +204,7 @@ export default function RashidChat() {
          publishReaction(data.reaction); // spec 11: pushed by the event ingestion; shown once by id
        } else if (data.type === 'error') {
          console.error('WebSocket error:', data.message);
+         rasheedRef.current.setThinking(false);
          setIsProcessing(false);
        }
      };
@@ -353,6 +364,7 @@ export default function RashidChat() {
        })
          .then((res) => res.json())
          .then((data) => {
+           if (typeof data.emotion === 'string') rasheedRef.current.setEmotion(data.emotion as RasheedExpressionName);
            setRestMessages((prev) => [
              ...prev,
              {
@@ -442,6 +454,7 @@ export default function RashidChat() {
        })
          .then((res) => res.json())
          .then((data) => {
+           if (typeof data.emotion === 'string') rasheedRef.current.setEmotion(data.emotion as RasheedExpressionName);
            setRestMessages((prev) => [
              ...prev,
              {
@@ -522,6 +535,7 @@ export default function RashidChat() {
           </div>
 
           <MemoryPanel />
+          <RashidKnowsPanel />
 
           {/* Conversations List */}
           <div className="flex-1 overflow-y-auto p-2">

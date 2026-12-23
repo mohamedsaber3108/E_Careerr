@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Search, Sparkles, FileText, CheckCircle2 } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
+import { RASHEED_PALETTE } from "./rasheed-tokens";
+import { useRasheed } from "./rasheed-state";
 
 /**
  * RasheedScene — Rasheed, the platform's AI career coach, as a LIVE character.
@@ -23,24 +25,8 @@ import { useTheme } from "@/hooks/use-theme";
  * the consuming components stay the same.
  */
 
-const C = {
-  // Brand-forward character palette (teal identity + warm signal accent).
-  bodyHi: "#1E7E77",
-  body: "#0E5852",
-  bodyDeep: "#0A403C",
-  face: "#F4E9DC",
-  faceShade: "#E4D3C0",
-  visor: "#0A3A37",
-  visorEdge: "#1C6D66",
-  eye: "#0B2E2C",
-  eyeGlow: "#5FE0D2",
-  accent: "#F2B44C", // warm amber — headset light + accents
-  accentDeep: "#D89327",
-  hand: "#F4E9DC",
-  device: "#0A2F2C",
-  deviceEdge: "#1C6D66",
-  screen: "#06201E",
-};
+// The character palette comes from the tokens (spec 11 R13); no colour is written here.
+const C = RASHEED_PALETTE;
 
 type Screen = {
   key: string;
@@ -62,6 +48,9 @@ export function RasheedScene({ className = "" }: { className?: string }) {
   const reduced = useReducedMotion();
   const { lang } = useTheme();
   const isAr = lang === "ar";
+  // Employer area (spec 11 R17): a dark blazer over the T-shirt. Outside a provider this is always the candidate look.
+  const employer = useRasheed().variant === "employer";
+  const sleeve = employer ? C.blazer : "url(#rs-body)";
   const [i, setI] = useState(0);
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
   const figureRef = useRef<HTMLElement>(null);
@@ -139,7 +128,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
             <stop offset="1" stopColor={C.bodyDeep} />
           </linearGradient>
           <radialGradient id="rs-face" cx="0.42" cy="0.34" r="0.75">
-            <stop offset="0" stopColor="#FBF3E9" />
+            <stop offset="0" stopColor={C.faceHi} />
             <stop offset="0.7" stopColor={C.face} />
             <stop offset="1" stopColor={C.faceShade} />
           </radialGradient>
@@ -171,6 +160,15 @@ export function RasheedScene({ className = "" }: { className?: string }) {
           {/* Subtle chest zip + collar seam */}
           <path d="M200 300 V392" stroke={C.bodyDeep} strokeWidth="3" opacity="0.5" strokeLinecap="round" />
           <path d="M168 306 Q200 296 232 306" stroke={C.bodyHi} strokeWidth="3" fill="none" opacity="0.55" strokeLinecap="round" />
+          {employer && (
+            <g data-testid="rasheed-blazer">
+              <path d="M104 400 Q108 300 200 288 L200 400 Z" fill={C.blazer} />
+              <path d="M296 400 Q292 300 200 288 L200 400 Z" fill={C.blazer} />
+              <path d="M178 294 L200 344 L222 294 Z" fill={C.tshirt} />
+              <path d="M166 298 L200 356 L172 400" stroke={C.blazerEdge} strokeWidth="4" fill="none" strokeLinejoin="round" />
+              <path d="M234 298 L200 356 L228 400" stroke={C.blazerEdge} strokeWidth="4" fill="none" strokeLinejoin="round" />
+            </g>
+          )}
           {/* Lanyard/badge — a coach credential, brand touch */}
           <path d="M186 300 L182 348" stroke={C.accent} strokeWidth="4" strokeLinecap="round" />
           <path d="M214 300 L218 348" stroke={C.accent} strokeWidth="4" strokeLinecap="round" />
@@ -179,7 +177,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
           <rect x="186" y="360" width="20" height="4" rx="2" fill={C.body} opacity="0.4" />
 
           {/* Left arm — resting */}
-          <path d="M118 322 Q98 356 110 392" stroke="url(#rs-body)" strokeWidth="30" strokeLinecap="round" fill="none" />
+          <path d="M118 322 Q98 356 110 392" stroke={sleeve} strokeWidth="30" strokeLinecap="round" fill="none" />
 
           {/* Right arm — holds device, lifts when presenting */}
           <motion.g
@@ -187,7 +185,7 @@ export function RasheedScene({ className = "" }: { className?: string }) {
             transition={{ type: "spring", stiffness: 70, damping: 12 }}
             style={{ transformOrigin: "284px 318px" }}
           >
-            <path d="M284 318 Q322 340 302 372" stroke="url(#rs-body)" strokeWidth="30" strokeLinecap="round" fill="none" />
+            <path d="M284 318 Q322 340 302 372" stroke={sleeve} strokeWidth="30" strokeLinecap="round" fill="none" />
             <ellipse cx="300" cy="372" rx="16" ry="13" fill={C.hand} />
           </motion.g>
         </motion.g>

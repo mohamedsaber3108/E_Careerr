@@ -38,6 +38,10 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/profile/matches", "match_score"),
         ("api/v1/profile/profile/calculate_matches", "match_score"),
         ("api/v1/jobs/<uuid:job_id>/match-explanation", "match_explanation"),
+        ("api/v1/analytics/daily-plan", "daily_plan"),  # spec 14 E2
+        ("api/v1/jobs/companies/<slug:slug>/insight", "company_insight"),  # spec 14 E4
+        ("api/v1/ads", "ad_free"),  # FT-17: sponsored cards; served only while the master switch `ads` is on
+        ("api/v1/analytics/monthly-report", "monthly_report"),  # FT-18
         ("api/v1/career/recommendations", "daily_picks"),
         ("api/v1/profile/recommendations", "daily_picks"),
         ("api/v1/search/recommendations", "daily_picks"),
@@ -77,7 +81,8 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("api/v1/interviews/<int:pk>/voice-answer", "voice_interviews"),
         ("api/v1/interviews/<int:pk>/question-audio", "voice_interviews"),
         ("api/v1/rashid/", "rashid_assistant"),
-        ("api/v1/rashid/reactions", "rashid_reactions"),  # spec 11: what the browser reads to watch for a stuck step
+        ("api/v1/rashid/reactions", "rashid_reactions"),
+        ("api/v1/rashid/upgrade-moment", "rashid_upgrade_moments"),  # spec 14 E11  # spec 11: what the browser reads to watch for a stuck step
         ("api/v1/intelligence/rashid", "rashid_assistant"),
         ("api/v1/jobs/<slug:slug>/ask-rashid", "rashid_assistant"),
         ("api/v1/users/me/alerts", "job_alerts"),
@@ -194,6 +199,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("/app/companies", "companies_directory"),
         ("/app/companies/:id", "companies_directory"),
         ("/companies/:id", "companies_directory"),
+        ("/dev/rasheed-lab", "rashid_assistant"),  # development only: absent from the production build (scan-dist.mjs)
         ("/app/for-you", "daily_picks"),
         ("/app/recommendations", "daily_picks"),
         ("/app/cover-letters", "cover_letters"),
@@ -264,6 +270,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.emails.tasks.send_job_alerts", "job_alerts"),
         ("apps.emails.tasks.send_weekly_digest", "job_alerts"),
         ("apps.emails.tasks.send_weekly_career_digest", "job_alerts"),
+        ("apps.emails.tasks.send_monthly_career_report", "monthly_report"),  # FT-18
         ("apps.emails.tasks.send_re_engagement_emails", "job_alerts"),
         ("apps.emails.tasks.reset_email_account_counters", "job_alerts"),
         ("apps.emails.tasks.dispatch_center_campaigns", "admin_operations"),

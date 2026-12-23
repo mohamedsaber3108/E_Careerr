@@ -9,6 +9,7 @@ import type { Job } from "@/services/jobs";
 import { formatDistanceToNow } from "date-fns";
 import { MOTION } from "@/lib/motion-tokens";
 import { formatNumber } from "@/lib/format";
+import { JobTrustLine } from "@/components/JobTrustLine";
 
 interface JobCardProps {
   job: Job;
@@ -104,6 +105,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
                   </span>
                 )}
               </div>
+              <JobTrustLine trust={job.trust} />
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">

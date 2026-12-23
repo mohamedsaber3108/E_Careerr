@@ -983,6 +983,8 @@ class Job(UUIDModel):
     )
     last_verified_at = models.DateTimeField(null=True, blank=True)
     expired_reason = models.CharField(max_length=50, blank=True)
+    # Spec 14 E1: how many times the employer posted this same role again under a new ATS id (see record_repost).
+    repost_count = models.PositiveSmallIntegerField(default=0)
     
     # Legitimacy scoring (Block G)
     legitimacy_score = models.FloatField(
@@ -1076,6 +1078,39 @@ class Job(UUIDModel):
         else:
             self.quality_state = "probably_active"
         self.save(update_fields=fields)
+
+    REPOST_IDS_KEY = "_repost_ids"
+    REPOST_IDS_KEPT = 50
+    REPOST_MIN_GAP_DAYS = 7
+
+    def record_repost(self, new_ats_job_id: str, new_ats_platform: str = "", now=None) -> bool:
+        """Spec 14 E1: the same employer posted this same role again under a NEW ATS id on the same ATS.
+
+        Counted once per new id (the ids are kept in field_provenance, no extra table). Not counted when:
+        the id is empty or unchanged, the platform differs (that is another source showing the same role, not a
+        repost), the id was already counted, or the first posting is less than REPOST_MIN_GAP_DAYS old (an employer
+        who opens five identical vacancies on one day has not reposted anything). Returns True when it counted."""
+        from datetime import timedelta
+        from django.utils import timezone
+
+        new_id = (new_ats_job_id or "").strip()
+        if not new_id or new_id == self.ats_job_id:
+            return False
+        if self.ats_platform and new_ats_platform and self.ats_platform != new_ats_platform:
+            return False
+        now = now or timezone.now()
+        if self.created_at is None or self.created_at > now - timedelta(days=self.REPOST_MIN_GAP_DAYS):
+            return False
+        prov = dict(self.field_provenance or {})
+        ids = [str(i) for i in (prov.get(self.REPOST_IDS_KEY) or [])]
+        if new_id in ids:
+            return False
+        ids = (ids + [new_id])[-self.REPOST_IDS_KEPT:]
+        prov[self.REPOST_IDS_KEY] = ids
+        self.field_provenance = prov
+        self.repost_count = len(ids)
+        self.save(update_fields=["field_provenance", "repost_count"])
+        return True
 
     @property
     def has_verified_direct_apply(self) -> bool:
@@ -1220,6 +1255,15 @@ class TrackerCard(models.Model):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="tracker_cards")
     stage = models.CharField(max_length=12, choices=STAGE_CHOICES, default="saved")
     notes = models.TextField(blank=True, default="", max_length=2000)
+    # Spec 14 E3 (outcome learning): which CV went with this application and how the candidate found the job.
+    # Both are the candidate's own record (or filled from their own daily plan / picks); they feed only their own
+    # "what works" numbers. `cv_label` keeps the CV title as it was, so the numbers survive a renamed or deleted CV.
+    SOURCES = ["search", "daily_picks", "daily_plan", "recommendation", "saved", "company", "other"]
+    resume = models.ForeignKey("resume.Resume", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    cv_label = models.CharField(max_length=200, blank=True, default="")
+    source = models.CharField(max_length=20, blank=True, default="", choices=[(s, s) for s in SOURCES])
+    applied_at = models.DateTimeField(null=True, blank=True)    # first time the card reached 'applied' or later
+    responded_at = models.DateTimeField(null=True, blank=True)  # first time it reached 'interview' or 'offer'
     reminder_at = models.DateTimeField(null=True, blank=True)
     reminder_sent_at = models.DateTimeField(null=True, blank=True)
     reminder_attempts = models.PositiveSmallIntegerField(default=0)

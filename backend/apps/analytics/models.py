@@ -151,3 +151,50 @@ class DailyPick(models.Model):
     class Meta:
         ordering = ["-day", "-score"]
         constraints = [models.UniqueConstraint(fields=["user", "day", "job"], name="analytics_dailypick_once")]
+
+
+class MonthlyReport(models.Model):
+    """One person's monthly self-development report (FT-18), built from Career data only.
+
+    `data` is the report as it was built, so next month's report can say what changed (the talent score keeps
+    no history of its own). One row per user and period end."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="monthly_reports")
+    period_start = models.DateField()
+    period_end = models.DateField(db_index=True)
+    data = models.JSONField(default=dict)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-period_end"]
+        constraints = [models.UniqueConstraint(fields=["user", "period_end"], name="analytics_monthlyreport_once")]
+
+
+class DailyPlanItem(models.Model):
+    """One line of a user's plan for one day (spec 14 E2): a job, why, and which of the user's CVs to send.
+
+    The plan is at most 3 lines. The CV is a suggestion only; the user applies by hand. When the CV is deleted
+    later, `resume` becomes null and the line shows no CV suggestion."""
+
+    CV_BASIS_SKILLS = "skills"   # the CV lists skills the job asks for
+    CV_BASIS_LATEST = "latest"   # no CV lists them; the most recently edited CV is suggested
+    CV_BASIS_NONE = ""           # the user has no CV yet
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="daily_plan_items")
+    day = models.DateField(db_index=True)
+    position = models.PositiveSmallIntegerField()
+    job = models.ForeignKey("jobs.Job", on_delete=models.CASCADE, related_name="+")
+    score = models.FloatField(default=0)
+    reasons = models.JSONField(default=list)
+    resume = models.ForeignKey("resume.Resume", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    cv_basis = models.CharField(max_length=10, blank=True, default="")
+    cv_skills = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-day", "position"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "day", "job"], name="analytics_dailyplan_job_once"),
+            models.UniqueConstraint(fields=["user", "day", "position"], name="analytics_dailyplan_position_once"),
+        ]

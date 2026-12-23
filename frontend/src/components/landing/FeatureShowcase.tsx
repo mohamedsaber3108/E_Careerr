@@ -7,6 +7,7 @@ import { Briefcase, Users2, ListChecks } from "lucide-react";
 import { ScrollReveal, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { useWithoutPractice } from "@/hooks/use-practice-visible";
 import { useAudience } from "./AudienceSwitcher";
 
 /**
@@ -51,7 +52,8 @@ export function FeatureShowcase() {
     { icon: ShieldCheck, en: "Domain-verified posting", ar: "نشر موثّق بالنطاق", descEn: "Your apply URL is verified against your company domain for trust.", descAr: "يتم التحقق من رابط التقديم مقابل نطاق شركتك لبناء الثقة.", to: "/app/employer/register", span: true },
   ];
 
-  const features = audience === "businesses" ? businessFeatures : individualFeatures;
+  const shownIndividual = useWithoutPractice(individualFeatures);
+  const features = audience === "businesses" ? businessFeatures : shownIndividual;
 
   return (
     <section id="platform" className="section-y scroll-mt-20">

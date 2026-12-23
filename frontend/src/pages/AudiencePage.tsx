@@ -7,6 +7,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { usePublicPageSeo } from "@/hooks/use-public-seo";
 import { INDIVIDUALS, BUSINESSES, type AudienceContent } from "@/components/landing/audience-content";
+import { useWithoutPractice } from "@/hooks/use-practice-visible";
 
 /**
  * AudiencePage — the dedicated, forward-navigable page for a single audience
@@ -19,6 +20,7 @@ export function AudiencePage({ content }: { content: AudienceContent }) {
   const { isAuthenticated } = useAuth();
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
+  const shownFeatures = useWithoutPractice(content.features);
 
   usePublicPageSeo(`/for-${content.key}` as "/for-individuals" | "/for-businesses");
 
@@ -71,7 +73,7 @@ export function AudiencePage({ content }: { content: AudienceContent }) {
             </div>
           </ScrollReveal>
           <StaggerContainer className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 md:gap-5" staggerDelay={0.06}>
-            {content.features.map((f) => (
+            {shownFeatures.map((f) => (
               <StaggerItem key={f.en}>
                 <Link
                   to={gate(f.to)}

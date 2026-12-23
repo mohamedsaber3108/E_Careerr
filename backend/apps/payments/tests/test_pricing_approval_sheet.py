@@ -23,12 +23,12 @@ def _run(*args):
     return out.getvalue()
 
 
-def test_the_table_lists_all_13_features_across_7_plans_with_the_seeded_values():
+def test_the_table_lists_all_19_features_across_7_plans_with_the_seeded_values():
     text = cmd.build()
     assert _run().strip() == text.strip()
     section = text.split("## 1.")[1].split("## 2.")[0]
     rows = [r for r in section.splitlines() if r.startswith("| ") and "`" in r]
-    assert len(rows) == len(NEW_FEATURES) == 13  # the 11 of spec 07 and the 2 Rashid features of spec 11
+    assert len(rows) == len(NEW_FEATURES) == 19  # the 11 of spec 07, the 2 Rashid features of spec 11, trust and daily plan of spec 14, company insight and upgrade moments (E4, E11), ad_free (FT-17), monthly report (FT-18)
     for (key, (_t, _p, label, _ar)), row in zip(NEW_FEATURES.items(), rows):
         cells = [c.strip() for c in row.strip("|").split("|")]
         assert len(cells) == 8 and f"`{key}`" in cells[0]

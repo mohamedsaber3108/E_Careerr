@@ -40,7 +40,7 @@ interface OnboardingFlowProps {
 /* ── Mini character SVG ── */
 function MiniGuide({ phase }: { phase: "wave" | "think" | "point" | "celebrate" }) {
   const reduced = useReducedMotion();
-  const P = { primary: "#0A3836", skin: "#D4C4B0", skinShadow: "#C4B09A", white: "#fff", neutral3: "#BECFCF", dark: "#1A1A1A", primaryLight: "#134E4A" };
+  const P = { primary: "#092522", skin: "#D4C4B0", skinShadow: "#C4B09A", white: "#fff", neutral3: "#BECFCF", dark: "#1A1A1A", primaryLight: "#134E4A" };
 
   const armRotation = phase === "wave" ? [0, -25, 0] : phase === "point" ? -15 : phase === "celebrate" ? [0, -30, -15, -30, 0] : 0;
 

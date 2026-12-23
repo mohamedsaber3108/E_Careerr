@@ -18,7 +18,8 @@ from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
 from apps.analytics import dashboards, dictionary, segments
-from apps.analytics.models import DailyPick, SavedReport, Segment, WinbackDraft, WinbackTarget
+from apps.analytics.models import (DailyPick, DailyPlanItem, MonthlyReport, SavedReport, Segment, WinbackDraft,
+                                   WinbackTarget)
 from apps.analytics.reports import MAX_RECIPIENTS
 from apps.core import rbac
 
@@ -216,6 +217,27 @@ class DailyPickAdmin(ReadOnlyAdmin):
     list_select_related = ["user", "job"]
     date_hierarchy = "day"
     ordering = ["-day", "-score"]
+
+
+@admin.register(DailyPlanItem)
+class DailyPlanItemAdmin(ReadOnlyAdmin):
+    """Spec 14 E2: what each user was planned for a day. Read only; the plan is rebuilt by the system."""
+    list_display = ["day", "position", "user", "job", "score", "cv_basis", "created_at"]
+    list_filter = ["day", "cv_basis"]
+    search_fields = ["user__email", "job__title"]
+    list_select_related = ["user", "job"]
+    date_hierarchy = "day"
+    ordering = ["-day", "position"]
+
+
+@admin.register(MonthlyReport)
+class MonthlyReportAdmin(ReadOnlyAdmin):
+    """FT-18: the monthly self-development report built for each user. Read only; the system builds it."""
+    list_display = ["period_end", "user", "emailed_at", "created_at"]
+    list_filter = ["period_end"]
+    search_fields = ["user__email"]
+    list_select_related = ["user"]
+    ordering = ["-period_end"]
 
 
 from . import admin_pages  # noqa: E402,F401  (registers the dashboards, builder and win-back pages)
