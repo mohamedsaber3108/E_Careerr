@@ -138,8 +138,8 @@ class RecommendationEngine:
             # Get job skills
             job_skills = job.skills.all() if hasattr(job, 'skills') else []
             for skill in job_skills:
-                if skill.id in self.skill_mapping:
-                    skill_idx = self.skill_mapping[skill.id]
+                if skill.skill_id in self.skill_mapping:
+                    skill_idx = self.skill_mapping[skill.skill_id]
                     item_features[job_idx, skill_idx] = 1.0
             
             # Add job type features
@@ -415,7 +415,7 @@ class RecommendationEngine:
             user_skills = set(
                 s.skill.id for s in CareerUserSkill.objects.filter(user=self.user)
             )
-            job_skills = set(s.id for s in job.skills.all()) if hasattr(job, 'skills') else set()
+            job_skills = set(s.skill_id for s in job.skills.all()) if hasattr(job, 'skills') else set()
             if user_skills and job_skills:
                 inter = len(user_skills & job_skills)
                 union = len(user_skills | job_skills)
@@ -439,7 +439,7 @@ class RecommendationEngine:
             user_skill_ids = set(
                 s.skill.id for s in CareerUserSkill.objects.filter(user=self.user)
             )
-            job_skill_ids = set(s.id for s in job.skills.all()) if hasattr(job, "skills") else set()
+            job_skill_ids = set(s.skill_id for s in job.skills.all()) if hasattr(job, "skills") else set()
             overlap = len(user_skill_ids & job_skill_ids)
             if user_skill_ids and job_skill_ids:
                 pct = round(100 * overlap / max(1, len(job_skill_ids)))

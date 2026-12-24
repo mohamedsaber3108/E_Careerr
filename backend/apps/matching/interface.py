@@ -91,7 +91,7 @@ def jobs_for_user(user, since_hours: int | None = None, limit: int = 5, min_scor
     profile = profile_for(user)
     if profile is None:
         return []
-    jobs = public_visible_jobs().select_related("company").prefetch_related("tags")
+    jobs = public_visible_jobs().select_related("company").prefetch_related("tags", "skills__skill")
     if since_hours:
         jobs = jobs.filter(posted_at__gte=window_start(since_hours))
     jobs = jobs.order_by(F("posted_at").desc(nulls_last=True), "-id")[:CANDIDATE_CAP]

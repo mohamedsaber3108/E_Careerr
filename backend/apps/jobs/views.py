@@ -1175,22 +1175,21 @@ def match_explanation(request, job_id):
     job = get_object_or_404(Job, uuid=job_id)
     user = request.user
     
-    # Simple scoring
-    user_skills = {s.skill.name for s in user.career_userskills.select_related('skill')[:20]}
-    job_skills = {js.skill.name for js in job.skills.select_related('skill')[:20]}
-    
-    matched = user_skills & job_skills
-    missing = job_skills - user_skills
-    skill_score = (len(matched) / len(job_skills) * 100) if job_skills else 0
-    
+    from apps.matching import interface
+
+    profile = interface.profile_for(user)
+    if profile is None:
+        return Response({"overall_score": None, "breakdown": {}, "top_reasons": [], "gaps": [], "code": "no_profile"})
+    result = interface.score(profile, job)
+    parts = dict(result.breakdown)
+    skills = parts.pop("skills", {})
     return Response({
-        "overall_score": int(skill_score),
+        "overall_score": round(result.overall_score),
         "breakdown": {
-            "skill_match": {"score": int(skill_score), "matched": list(matched), "missing": list(missing)},
-            "experience": {"score": 75, "reason": "Relevant experience detected"},
-            "seniority": {"score": 80, "reason": "Level matches requirements"},
-            "location": {"score": 100, "reason": "Remote work available"}
+            "skill_match": {"score": skills.get("score", 0), "matched": result.matched_requirements,
+                            "missing": result.missing_requirements},
+            **{key: {"score": part["score"], "reason": part["reasoning"]} for key, part in parts.items()},
         },
-        "top_reasons": [f"Matched {len(matched)} required skills", "Experience aligns well", "Remote compatible"],
-        "gaps": list(missing)[:5]
+        "top_reasons": result.strengths[:3],
+        "gaps": result.missing_requirements[:5],
     })

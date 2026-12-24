@@ -258,6 +258,8 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.skills.tasks.compute_esco_embeddings", "semantic_search"),
         ("apps.jobs.tasks.send_tracker_reminders", "applications_tracker"),
         ("apps.scraper.tasks.verify_apply_urls", "direct_apply_link"),
+        ("apps.scraper.tasks.enrich_empty_jobs", "job_search"),
+        ("apps.skills.tasks.store_recent_job_skills", "match_score"),
         ("apps.verification.tasks.reverify_visible_jobs", "direct_apply_link"),
         ("apps.verification.tasks.daily_liveness_check", "direct_apply_link"),
         ("apps.verification.tasks.weekly_reverification", "direct_apply_link"),
