@@ -146,10 +146,12 @@ class Command(BaseCommand):
                 cell.value_json = value
                 cell.save(update_fields=["value_json", "updated_at"])
         for price in spec.get("prices") or []:
-            if PlanPrice.objects.filter(plan=plan, interval=price["interval"]).exists():
+            currency = price.get("currency", "EGP")
+            if PlanPrice.objects.filter(plan=plan, interval=price["interval"], currency=currency).exists():
                 continue
             PlanPrice.objects.create(
-                plan=plan, interval=price["interval"], amount=int(price["amount"]), version=1, is_active=False,
+                plan=plan, interval=price["interval"], amount=int(price["amount"]), currency=currency,
+                version=1, is_active=False,
                 package=Package.objects.filter(slug=price.get("slug")).first())
             stats["prices"] += 1
 

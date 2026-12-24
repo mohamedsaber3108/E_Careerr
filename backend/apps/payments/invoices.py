@@ -32,6 +32,7 @@ from django.utils import timezone
 from apps.core import flags
 
 from .finance_labels import FINANCE_LABELS
+from .fx import decimals, to_major
 from .models import FinancialAuditLog, Invoice, InvoiceItem, Order, PricingSetting
 
 log = logging.getLogger(__name__)
@@ -199,8 +200,7 @@ _T = {
 
 def _money(minor: int, currency: str) -> str:
     sign = "-" if minor < 0 else ""
-    minor = abs(int(minor))
-    return f"{sign}{minor // 100}.{minor % 100:02d} {currency}"
+    return f"{sign}{to_major(abs(int(minor)), currency):.{decimals(currency)}f} {currency}"
 
 
 def render(doc: dict, lang: str = "en") -> tuple[str, str, str]:

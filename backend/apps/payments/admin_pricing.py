@@ -30,7 +30,7 @@ from apps.core.role_views import _audit_down, _audited, _AuditWriteFailed, _body
 
 from . import catalogue_cache, catalogue_switches, entitlements as ent, price_schedule
 from .catalogue_suggested import ADMIN_SOURCE, SUGGESTED_SOURCE
-from .models import (AddonSpec, Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
+from .models import (AddonSpec, Currency, Feature, Grant, Package, Plan, PlanFeature, PlanPrice, PricingSetting)
 
 PERM = "pricing.manage"
 SETTING_KEYS = ("ai_credit_weights", "vat", "max_discount_percent")
@@ -422,6 +422,9 @@ class PlanPriceView(APIView):
             amount = body.get("amount")
             if interval not in {c for c, _ in PlanPrice.INTERVALS}:
                 raise _Bad("Unknown interval.", "bad_price", "interval")
+            currency = body.get("currency", Currency.EGP)
+            if currency not in Currency.values:
+                raise _Bad("Unknown currency.", "bad_price", "currency")
             if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
                 raise _Bad("amount is a whole number of piastres, 0 or more.", "bad_price", "amount")
             with transaction.atomic():
@@ -434,25 +437,26 @@ class PlanPriceView(APIView):
                     if package is None:
                         raise _Bad("package not found.", "bad_price", "package")
                 else:
-                    prev = plan.prices.filter(interval=interval).exclude(package=None).first()
+                    prev = plan.prices.filter(interval=interval, currency=currency).exclude(package=None).first()
                     package = prev.package if prev else None
-                latest = plan.prices.filter(interval=interval).aggregate(m=Max("version"))["m"] or 0
+                latest = plan.prices.filter(interval=interval, currency=currency).aggregate(m=Max("version"))["m"] or 0
                 effective = _effective_at(body.get("effective_at"))
                 grandfather = body.get("grandfather_existing", True)
                 if not isinstance(grandfather, bool):
                     raise _Bad("grandfather_existing must be true or false.", "bad_price", "grandfather_existing")
-                price = PlanPrice.objects.create(plan=plan, interval=interval, amount=amount, version=latest + 1,
+                price = PlanPrice.objects.create(plan=plan, interval=interval, amount=amount, currency=currency,
+                                                 version=latest + 1,
                                                  package=package, is_active=False, created_by=request.user,
                                                  grandfather_existing=grandfather,
                                                  **({"valid_from": effective} if effective else {}))
                 _audited(request=request, action="pricing.price.propose", target=f"plan:{plan.slug} {interval}",
                          result="allowed", status_code=201, reason=reason, before=None,
-                         after={"version": price.version, "amount": amount,
+                         after={"version": price.version, "amount": amount, "currency": currency,
                                 "grandfather_existing": grandfather,
                                 "effective_at": effective.isoformat() if effective else None})
                 req = approvals.create_request(
                     user=request.user, action="pricing.price_activate", payload={"price_id": price.pk},
-                    summary=(f"Price {plan.slug} {interval} v{price.version}: {amount} piastres"
+                    summary=(f"Price {plan.slug} {interval} v{price.version}: {amount} minor units {currency}"
                              f"{' from ' + effective.date().isoformat() if effective else ''}. {reason}"),
                     request=request)
         except _Bad as e:

@@ -1,3 +1,4 @@
+import { formatMinor } from "@/lib/format";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
@@ -8,7 +9,7 @@ import type { CataloguePlan } from "@/services/catalogue";
 import { intervalKey, valueText } from "./featureText";
 
 function money(minor: number, currency: string, lang: string): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency }).format(minor / 100);
+  return formatMinor(minor, currency, lang === "ar" ? "ar-EG" : "en-EG");
 }
 
 /** One public plan, exactly as the catalogue has it. Prices appear only when an admin approved one. */

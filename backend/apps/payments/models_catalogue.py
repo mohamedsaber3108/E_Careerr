@@ -119,7 +119,8 @@ class PlanPrice(UUIDModel):
     class Meta:
         db_table = "payments_planprice"
         constraints = [
-            models.UniqueConstraint(fields=["plan", "interval", "version"], name="payments_planprice_unique_version"),
+            models.UniqueConstraint(fields=["plan", "interval", "currency", "version"],
+                                    name="payments_planprice_unique_ccy_version"),
             models.CheckConstraint(check=models.Q(amount__gte=0), name="payments_planprice_amount_gte0"),
         ]
         ordering = ["plan_id", "interval", "-version"]

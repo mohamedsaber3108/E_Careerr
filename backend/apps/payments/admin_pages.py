@@ -37,6 +37,7 @@ from apps.core.admin_upgrade import _role_ok, register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record_strict
 
 from . import admin_pricing, analytics, catalogue_cache, services, student_evidence  # noqa: F401  (admin_pricing registers its approval actions)
+from .fx import decimals, to_major
 from . import admin_promotions  # noqa: F401  (registers pricing.promotion_activate)
 from .models import (SourceCode, FinancialAuditLog, Invoice, Order, Package, Payment, PaymentAttempt, Plan, PlanFeature,
                      PlanPrice, Refund, RefundRequest, StudentVerification)
@@ -49,7 +50,7 @@ PRICE_PERM = "pricing.manage"
 def money(minor, currency="EGP") -> str:
     """Minor units (piastres) as a readable amount."""
     try:
-        return f"{Decimal(int(minor)) / 100:,.2f} {currency}"
+        return f"{to_major(int(minor), currency):,.{decimals(currency)}f} {currency}"
     except (TypeError, ValueError):
         return "-"
 
@@ -71,19 +72,19 @@ def propose_price(request, *, plan, interval, amount, currency="EGP", package=No
     with transaction.atomic():
         plan = Plan.objects.select_for_update().get(pk=plan.pk)
         if package is None:
-            prev = plan.prices.filter(interval=interval).exclude(package=None).first()
+            prev = plan.prices.filter(interval=interval, currency=currency).exclude(package=None).first()
             package = prev.package if prev else None
-        latest = plan.prices.filter(interval=interval).aggregate(m=Max("version"))["m"] or 0
+        latest = plan.prices.filter(interval=interval, currency=currency).aggregate(m=Max("version"))["m"] or 0
         extra = {"valid_from": effective_at} if effective_at else {}
         price = PlanPrice.objects.create(plan=plan, interval=interval, amount=amount, currency=currency,
                                          version=latest + 1, package=package, is_active=False,
                                          created_by=request.user, grandfather_existing=grandfather, **extra)
         _audit_page(request, "pricing.price.propose", f"plan:{plan.slug} {interval}", reason, None,
-                    {"version": price.version, "amount": amount, "grandfather_existing": grandfather,
+                    {"version": price.version, "amount": amount, "currency": currency, "grandfather_existing": grandfather,
                      "effective_at": effective_at.isoformat() if effective_at else None})
         req = approvals.create_request(
             user=request.user, action="pricing.price_activate", payload={"price_id": price.pk},
-            summary=(f"Price {plan.slug} {interval} v{price.version}: {amount} piastres"
+            summary=(f"Price {plan.slug} {interval} v{price.version}: {money(amount, currency)}"
                      f"{' from ' + effective_at.date().isoformat() if effective_at else ''}. {reason}"),
             request=request)
     return price, req

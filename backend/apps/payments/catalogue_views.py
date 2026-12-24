@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from . import catalogue_cache
 from .catalogue_suggested import VAT_DEFAULT
-from .models import Bundle, Feature, Package, Plan, PricingSetting
+from .models import Currency, Bundle, Feature, Package, Plan, PricingSetting
 
 
 def _vat() -> dict:
@@ -73,7 +73,8 @@ def build(audience: str | None) -> dict:
         ]
         features.sort(key=lambda f: f["key"])
         prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
-                  for p in live_prices(plan.prices.all())]
+                  for p in live_prices(plan.prices.all())
+                  if p.currency == Currency.EGP]  # the pages show one market until spec 16 picks it per visitor
         out.append({"slug": plan.slug, "name_en": plan.name_en, "name_ar": plan.name_ar,
                     "audience": plan.audience, "features": features, "prices": prices})
     addons = []

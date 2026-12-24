@@ -1,3 +1,4 @@
+import { formatMinor } from "@/lib/format";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -20,7 +21,7 @@ import { VatLine } from "@/components/pricing/VatNote";
 export const QUOTE_LINK = "/contact?topic=quote";
 
 function money(minor: number, currency: string, lang: string): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency }).format(minor / 100);
+  return formatMinor(minor, currency, lang === "ar" ? "ar-EG" : "en-EG");
 }
 
 /** Everything on this page comes from the public catalogue endpoint; nothing is listed in code. */
