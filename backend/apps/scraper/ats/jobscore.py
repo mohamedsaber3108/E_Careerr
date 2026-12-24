@@ -58,7 +58,7 @@ class JobScoreScraper(BaseATSScraper):
                 "description": p.get("description", "") or "",
                 "location": loc if isinstance(loc, str) else "",
                 "id": job_id,
-                "posted_at": p.get("date_published") or p.get("updated_at") or "",
+                "posted_at": p.get("date_published") or "",
                 "employment_type": p.get("employment_type", ""),
                 "remote_type": "remote" if "remote" in (loc or "").lower() else "onsite",
             }))

@@ -805,6 +805,7 @@ class Job(UUIDModel):
         ("remote", "Remote"),
         ("onsite", "On-Site"),
         ("hybrid", "Hybrid"),
+        ("not_stated", "Not stated"),
     ]
 
     EXPERIENCE_LEVEL_CHOICES = [
@@ -812,6 +813,7 @@ class Job(UUIDModel):
         ("mid", "Mid"),
         ("senior", "Senior"),
         ("lead", "Lead"),
+        ("not_stated", "Not stated"),
     ]
 
     INDUSTRY_CHOICES = [
@@ -868,7 +870,11 @@ class Job(UUIDModel):
     experience_level = models.CharField(
         max_length=20, choices=EXPERIENCE_LEVEL_CHOICES, db_index=True
     )
+    # Plain text: search, AI, matching and email read this one.
     description = models.TextField()
+    description_html = models.TextField(
+        blank=True, default="", editable=False,
+        help_text="The same text with its headings and lists (scraper/pipeline/text.py to_safe_html). Page only.")
     tags = models.ManyToManyField(Tag, through="JobTag", blank=True, related_name="jobs")
     salary_min = models.PositiveIntegerField(null=True, blank=True)
     salary_max = models.PositiveIntegerField(null=True, blank=True)
@@ -901,6 +907,10 @@ class Job(UUIDModel):
         Source, through="JobAlsoOnSource", blank=True, related_name="also_on_jobs"
     )
     posted_at = models.DateField(db_index=True)
+    posted_at_source = models.CharField(
+        max_length=10, choices=[("source", "Given by the source"), ("first_seen", "First seen by us")],
+        default="first_seen",
+        help_text="Whether the source gave the posting date, or it is the day we first saw the job.")
     deadline = models.DateField(null=True, blank=True)
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default="active", db_index=True
@@ -1164,6 +1174,11 @@ class Job(UUIDModel):
             if self.deadline < timezone.localdate():
                 return False
         return True
+
+    @property
+    def posted_at_is_known(self) -> bool:
+        """False when posted_at is only the day we first saw the job."""
+        return self.posted_at_source == "source" or self.source_type == "employer_posted"
 
     @property
     def public_apply_url(self) -> str | None:

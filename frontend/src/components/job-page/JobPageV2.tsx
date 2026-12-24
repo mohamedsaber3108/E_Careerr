@@ -1,3 +1,4 @@
+import { SafeJobText } from "@/components/job-page/SafeJobText";
 import { useAuth } from "@/hooks/use-auth";
 import { JobFitCard } from "./JobFitCard";
 import { JobFactsStrip } from "./JobFactsStrip";
@@ -14,6 +15,7 @@ interface V2Job extends FactsJob, Partial<ApplyAssistJob> {
   slug: string;
   title: string;
   description?: string;
+  description_html?: string;
   match_score?: number | null;
   company?: { name: string; slug: string; industry?: string; snippet?: string } | null;
   company_open_roles?: number | null;
@@ -47,7 +49,7 @@ export function JobPageV2({ job, isAr, verifiedLabel, onQuickApply }: Props) {
       {job.description && (
         <details className="rounded-xl border p-4 min-w-0">
           <summary className="cursor-pointer text-heading-3">{t.fullDescription}</summary>
-          <p className="mt-3 text-body leading-[1.8] text-foreground/80 whitespace-pre-line break-words">{job.description}</p>
+          <div className="mt-3"><SafeJobText html={job.description_html} text={job.description} /></div>
         </details>
       )}
     </div>

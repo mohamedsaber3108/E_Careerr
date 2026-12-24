@@ -60,7 +60,7 @@ class GemScraper(BaseATSScraper):
                 "description": p.get("content", "") or "",
                 "location": loc.get("name", "") or "",
                 "id": p["id"],
-                "posted_at": p.get("first_published_at") or p.get("updated_at") or "",
+                "posted_at": p.get("first_published_at") or "",
                 "employment_type": p.get("employment_type", ""),
                 "remote_type": remote,
             }))

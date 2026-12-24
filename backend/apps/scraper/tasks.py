@@ -24,9 +24,6 @@ from .pipeline.legitimacy import calculate_legitimacy_score
 from .pipeline.deduplicator import generate_job_hash, generate_job_slug
 from .source_secret import base_slug, public_slug
 from .pipeline.normalizer import (
-    normalize_employment_type,
-    normalize_seniority,
-    infer_work_arrangement,
     normalize_location,
     build_provenance,
     resolve_salary_currency,
@@ -34,6 +31,7 @@ from .pipeline.normalizer import (
 
 # Import verification engine
 from .pipeline.enrich import fill_missing
+from .pipeline.job_facts import facts_provenance, stated_facts
 from .pipeline.text import to_plain
 from apps.skills.job_skills import store as store_job_skills
 from apps.verification.engine import VerificationEngine
@@ -463,20 +461,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                 job_data.get('ats_job_id', '')
             )
             
-            from datetime import date
-
-            # location_type + industry are REQUIRED on Job; clamp experience_level
-            # to valid choices (entry/mid/senior/lead). Previously omitted →
-            # every create raised and was swallowed (fetched N / added 0).
-            _exp = normalize_seniority(job_data.get('title', ''), job_data.get('experience_level', ''))[0] or 'mid'
-            _exp = {'director': 'lead', 'executive': 'lead', 'c_level': 'lead',
-                    'student': 'entry', 'junior': 'entry'}.get(_exp, _exp)
-            if _exp not in {'entry', 'mid', 'senior', 'lead'}:
-                _exp = 'mid'
-            _work_arr = infer_work_arrangement(
-                job_data.get('remote_type'), job_data.get('title', ''), job_data.get('location', '')) or 'onsite'
-            _loc_type = _work_arr if _work_arr in {'remote', 'hybrid', 'onsite'} else 'onsite'
-            _industry = getattr(company, 'industry', '') or 'technology'
+            facts = stated_facts(job_data, company)
             # Never invent a currency the source didn't actually supply.
             _resolved_currency, _raw_currency = resolve_salary_currency(
                 job_data.get('salary_currency')
@@ -490,18 +475,13 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                     slug=slug,
                     description=to_plain(job_data.get('description', '')),
                     location=normalize_location(job_data.get('location', '')) or 'Not specified',
-                    location_type=_loc_type,
-                    industry=_industry,
                     direct_apply_url=apply_url,
                     source_type='scraped',
-                    employment_type=normalize_employment_type(job_data.get('employment_type')) or 'full_time',
-                    experience_level=_exp,
-                    work_arrangement=_work_arr,
+                    **facts,
                     salary_min=job_data.get('salary_min'),
                     salary_max=job_data.get('salary_max'),
                     salary_currency=_resolved_currency,
                     salary_currency_raw=_raw_currency,
-                    posted_at=date.today(),
                     scraped_at=timezone.now(),
                     expires_at=timezone.now() + timedelta(days=90),
                     legitimacy_score=legitimacy_score,
@@ -509,12 +489,16 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                     ats_platform=job_data.get('ats_platform', ''),
                     ats_job_id=job_data.get('ats_job_id', ''),
                     raw_data=job_data.get('raw_data', {}),
-                    field_provenance=build_provenance(
-                        job_data,
-                        source=job_data.get('ats_platform') or public_slug(source.slug),
-                        method='ats_api',
-                        confidence=1.0,
-                    ),
+                    field_provenance={
+                        **build_provenance(
+                            job_data,
+                            source=job_data.get('ats_platform') or public_slug(source.slug),
+                            method='ats_api',
+                            confidence=1.0,
+                        ),
+                        **facts_provenance(
+                            job_data, facts, job_data.get('ats_platform') or public_slug(source.slug)),
+                    },
                 )
             except Exception as ce:
                 import structlog

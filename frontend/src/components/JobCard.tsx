@@ -1,3 +1,4 @@
+import { filterLabel } from "@/lib/filter-labels";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { MapPin, Clock, Bookmark, BookmarkCheck, DollarSign, Star, AlertTriangle, Briefcase } from "lucide-react";
@@ -8,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Job } from "@/services/jobs";
 import { formatDistanceToNow } from "date-fns";
 import { MOTION } from "@/lib/motion-tokens";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, isArabic } from "@/lib/format";
 import { JobTrustLine } from "@/components/JobTrustLine";
 
 interface JobCardProps {
@@ -92,7 +93,7 @@ export function JobCard({ job, isSaved, onToggleSave }: JobCardProps) {
                   {job.location}
                 </span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${locationClass}`}>
-                  {job.location_type}
+                  {filterLabel("locationType", job.location_type, isArabic(i18n.language))}
                 </span>
                 <span className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />

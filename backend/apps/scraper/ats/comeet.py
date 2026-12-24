@@ -67,7 +67,7 @@ class ComeetScraper(BaseATSScraper):
                 "description": desc,
                 "location": loc.get("name") or ", ".join(x for x in (loc.get("city"), loc.get("country")) if x),
                 "id": p["uid"],
-                "posted_at": p.get("time_updated") or "",
+                "posted_at": "",  # the feed has only an update time
                 "employment_type": p.get("employment_type", ""),
                 "experience_level": p.get("experience_level", ""),
                 "remote_type": "remote" if loc.get("is_remote") is True else "onsite",

@@ -148,7 +148,7 @@ function FilterControls({
           onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}
           triggerClassName="text-body"
           ariaLabelledby="filter-loc-label"
-          options={[{ value: "all", label: t.allTypes }, { value: "remote", label: t.remote }, { value: "hybrid", label: t.hybrid }, { value: "onsite", label: t.onsite }]}
+          options={[{ value: "all", label: t.allTypes }, { value: "remote", label: t.remote }, { value: "hybrid", label: t.hybrid }, { value: "onsite", label: t.onsite }, { value: "not_stated", label: filterLabel("locationType", "not_stated", isAr) }]}
         />
       </div>
       <div>
@@ -158,7 +158,7 @@ function FilterControls({
           onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}
           triggerClassName="text-body"
           ariaLabelledby="filter-industry-label"
-          options={[{ value: "all", label: t.allIndustries }, { value: "technology", label: t.technology }, { value: "finance", label: t.finance }, { value: "healthcare", label: t.healthcare }, { value: "education", label: t.education }, { value: "marketing", label: t.marketing }, { value: "engineering", label: t.engineering }, { value: "design", label: t.design }, { value: "sales", label: t.sales }]}
+          options={[{ value: "all", label: t.allIndustries }, { value: "technology", label: t.technology }, { value: "finance", label: t.finance }, { value: "healthcare", label: t.healthcare }, { value: "education", label: t.education }, { value: "marketing", label: t.marketing }, { value: "engineering", label: t.engineering }, { value: "design", label: t.design }, { value: "sales", label: t.sales }, { value: "other", label: filterLabel("industry", "other", isAr) }]}
         />
       </div>
       <div>
@@ -168,7 +168,7 @@ function FilterControls({
           onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}
           triggerClassName="text-body"
           ariaLabelledby="filter-exp-label"
-          options={[{ value: "all", label: t.allLevels }, { value: "entry", label: t.entry }, { value: "mid", label: t.mid }, { value: "senior", label: t.senior }, { value: "lead", label: t.lead }]}
+          options={[{ value: "all", label: t.allLevels }, { value: "entry", label: t.entry }, { value: "mid", label: t.mid }, { value: "senior", label: t.senior }, { value: "lead", label: t.lead }, { value: "not_stated", label: filterLabel("experienceLevel", "not_stated", isAr) }]}
         />
       </div>
     </div>

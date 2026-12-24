@@ -169,7 +169,7 @@ def _job_to_text(job) -> str:
     if job.employment_type:
         parts.append(f"Type: {job.employment_type}")
 
-    if job.experience_level:
+    if job.experience_level and job.experience_level != "not_stated":
         parts.append(f"Experience: {job.experience_level}")
 
     return "\n".join(parts)

@@ -15,7 +15,8 @@ from django.utils import timezone
 from apps.scraper.ats.detail import DETAIL, DetailError
 from apps.skills.job_skills import store as store_job_skills
 
-from .text import to_plain
+from .job_facts import newly_stated
+from .text import to_plain, to_safe_html
 
 logger = logging.getLogger(__name__)
 TRIED_KEY = "_text_tried_at"     # in Job.field_provenance: the next runs move on to other jobs
@@ -23,17 +24,27 @@ RETRY_AFTER = timedelta(days=7)
 
 
 def _save(job, text: str) -> bool:
-    text = to_plain(text)
+    text, layout = to_plain(text), to_safe_html(text)
     if not text:
         return False
-    job.description = text
-    type(job).objects.filter(pk=job.pk).update(description=text)  # updated_at means "last seen", so leave it
+    job.description, job.description_html = text, layout
+    # An update, not save(): updated_at means "last seen", so leave it.
+    type(job).objects.filter(pk=job.pk).update(description=text, description_html=layout)
     store_job_skills(job)
     return True
 
 
 def fill_missing(job, job_data: dict) -> bool:
-    """A job seen again: take the text when ours is empty. Never replaces text we have."""
+    """A job seen again: take the text when ours is empty, its layout, and facts that were not stated before.
+    Never replaces what we have."""
+    raw = job_data.get("description") or ""
+    new = newly_stated(job, job_data)
+    if raw and not job.description_html and to_plain(raw) == (job.description or "").strip():
+        new["description_html"] = to_safe_html(raw)
+    if new:
+        for field, value in new.items():
+            setattr(job, field, value)
+        type(job).objects.filter(pk=job.pk).update(**new)
     return not (job.description or "").strip() and _save(job, job_data.get("description") or "")
 
 

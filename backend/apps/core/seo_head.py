@@ -103,7 +103,7 @@ def job_posting_json_ld(job, origin: str) -> dict:
         "@type": "JobPosting",
         "title": job.title,
         "description": (job.description or "")[:5000],
-        "datePosted": job.posted_at.isoformat() if job.posted_at else None,
+        "datePosted": job.posted_at.isoformat() if job.posted_at and job.posted_at_is_known else None,
         "validThrough": job.deadline.isoformat() if job.deadline else None,
         "hiringOrganization": org,
         "url": f"{origin}/jobs/{quote(job.slug, safe='')}",
