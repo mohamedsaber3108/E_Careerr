@@ -34,7 +34,6 @@ from .serializers import (
     AssessmentTemplateSerializer,
     AssessmentResultSerializer,
     AssessmentSubmitSerializer,
-    SkillBadgeRequestSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -275,35 +274,11 @@ def get_skill_badges(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated, FeatureEnabled("assessments")])
 def create_skill_badge(request):
-    """
-    Create a skill badge for the authenticated user.
-    """
-    try:
-        serializer = SkillBadgeRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        
-        skill_id = serializer.validated_data['skill_id']
-        level = serializer.validated_data.get('level', 'verified')
-        
-        # Create badge
-        badge = SkillBadge.objects.create(
-            user=request.user,
-            skill_id=skill_id,
-            level=level,
-            verification_method='assessment',
-            score=serializer.validated_data.get('score', 100),
-        )
-        
-        return Response({
-            'success': True,
-            'data': SkillBadgeSerializer(badge).data,
-        })
-    except Exception as e:
-        logger.error("create_skill_badge_failed", extra={"error": str(e)})
-        return Response({
-            'success': False,
-            'error': str(e),
-        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    """Closed: a badge comes from a passed attempt our code recorded, never from the person who shows it."""
+    return Response({
+        'success': False,
+        'error': 'badge_not_self_service',
+    }, status=status.HTTP_403_FORBIDDEN)
 
 
 @api_view(['GET'])
