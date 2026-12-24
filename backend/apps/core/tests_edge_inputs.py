@@ -68,7 +68,7 @@ REGISTER_BASE = {"email": "p11-edge@example.test", "password": "EdgePass123!xy",
                  "first_name": "E", "last_name": "D"}
 
 
-def test_register_edge_inputs():
+def test_register_edge_inputs(live_policies):
     table = {"first_name": "short", "last_name": "short", "email": "short", "password": "text"}
     for field, kind in table.items():
         for value in TEXT_ODD + [LONG, "x" * 400 + "@example.test", UNICODE, "a@b", "@@", " ", "ü@exämple.test"]:
@@ -83,7 +83,7 @@ def test_register_edge_inputs():
     assert over.status_code == 400
 
 
-def test_register_keeps_unicode_names_intact():
+def test_register_keeps_unicode_names_intact(live_policies):
     r = _send(_client(), "post", "/api/v1/auth/register/", {**REGISTER_BASE, "email": "p11-uni@example.test",
                                                            "first_name": "محمد 😀", "last_name": "Ünal 日本"})
     assert r.status_code == 201, r.content[:200]

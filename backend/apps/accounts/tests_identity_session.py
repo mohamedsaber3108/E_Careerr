@@ -172,13 +172,13 @@ def _register(email):
         "first_name": "R", "last_name": "R"}, format="json")
 
 
-def test_registering_an_existing_email_in_any_case_makes_no_duplicate(person):
+def test_registering_an_existing_email_in_any_case_makes_no_duplicate(person, live_policies):
     for variant in (person.email.upper(), person.email.title(), f" {person.email}".strip()):
         assert _register(variant).status_code == 400
     assert User.objects.filter(email__iexact=person.email).count() == 1
 
 
-def test_a_plus_alias_is_a_separate_address_and_gets_its_own_account(person):
+def test_a_plus_alias_is_a_separate_address_and_gets_its_own_account(person, live_policies):
     r = _register("p11-person+alias@example.test")
     assert r.status_code == 201
     assert User.objects.filter(email="p11-person+alias@example.test").count() == 1

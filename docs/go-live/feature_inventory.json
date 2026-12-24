@@ -13,6 +13,7 @@
    "in_catalogue_yaml": true,
    "api": [
     "api/v1/jobs/",
+    "api/v1/public/stats",
     "api/v1/search/",
     "jobs/<slug>/?"
    ],

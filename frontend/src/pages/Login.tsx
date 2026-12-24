@@ -16,7 +16,7 @@ import { postAuthDestination } from "@/lib/role-routing";
 import { navigateOrAdmin } from "@/lib/admin-url";
 import { readNextParam } from "@/lib/return-url";
 import { readGoalParam, readStoredGoal, storeGoal, clearGoal, goalPath } from "@/lib/goal-handoff";
-import { acceptPolicy, setConsent, listPolicies } from "@/services/legal";
+import { setConsent, listPolicies } from "@/services/legal";
 import { MfaRequiredError } from "@/services/auth";
 import { mfaErrorMessage } from "@/services/mfa";
 
@@ -157,13 +157,11 @@ export default function Login() {
           : await signUp(email, password, firstName, lastName, accountType, invite);
 
       if (mode === "register") {
-        // Record Terms + Privacy acceptance (required) and the two
-        // independent OPT-IN consents, if the user chose them. Each call is
+        // The server records Terms + Privacy acceptance with the account itself.
+        // Here: the two independent OPT-IN consents, if the user chose them. Each call is
         // best-effort — a failure here must not block account creation that
         // already succeeded; the user can always revisit these in the
         // Privacy Center / Settings.
-        void acceptPolicy("terms", "signup").catch(() => {});
-        void acceptPolicy("privacy", "signup").catch(() => {});
         if (marketingOptIn) void setConsent("marketing_emails", true, "signup").catch(() => {});
         if (talentPoolOptIn) void setConsent("talent_pool", true, "signup").catch(() => {});
       }

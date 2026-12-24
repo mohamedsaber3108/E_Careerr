@@ -13,6 +13,7 @@ import { JobCard } from "@/components/JobCard";
 import { EmptyState } from "@/components/EmptyState";
 import { AnimatedFilterChipList, SearchBarMotion, JobCardMotion } from "@/components/motion";
 import { fetchJobs, fetchSources } from "@/services/jobs";
+import { visitorCountry } from "@/lib/visitor-country";
 // NOTE: logSearch is currently a no-op stub kept only for call-site
 // compatibility until search analytics logging is implemented.
 async function logSearch(_query: string, _filters: Record<string, string>, _count: number) {}
@@ -281,6 +282,7 @@ export default function Jobs() {
       seniority: experienceLevel || undefined,
       employment_type: employmentType || undefined,
       country: country || undefined,
+      prefer_country: country ? undefined : visitorCountry(),
       posted_within: postedWithin ? Number(postedWithin) : undefined,
       city: city || undefined,
       mena_remote: menaRemote ? true : undefined,

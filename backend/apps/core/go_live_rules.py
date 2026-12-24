@@ -17,6 +17,7 @@ from fnmatch import fnmatchcase
 RULES: dict[str, list[tuple[str, str]]] = {
     "api": [
         ("api/v1/jobs/", "job_search"),
+        ("api/v1/public/stats", "job_search"),              # numbers on the public pages
         ("api/v1/search/", "job_search"),
         ("api/v1/vectors/", "semantic_search"),
         ("api/v1/search/similar-jobs", "semantic_search"),

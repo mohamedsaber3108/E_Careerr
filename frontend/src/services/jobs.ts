@@ -189,6 +189,8 @@ export interface FetchJobsParams {
   page?: number;
   page_size?: number;
   ordering?: string;
+  /** Puts jobs in this country first and hides none; the server ignores it while `country_first_jobs` is off. */
+  prefer_country?: string;
 }
 
 export async function fetchJobs(params: FetchJobsParams = {}): Promise<PaginatedJobs> {
@@ -249,6 +251,20 @@ export async function fetchSources(): Promise<Source[]> {
   if (Array.isArray(data)) return data;
   if (data?.results) return data.results;
   return data;
+}
+
+/** Numbers for the public pages, counted by the server from the jobs the public list shows. */
+export interface PublicStats {
+  open_jobs: number;
+  companies: number;
+  sources: number;
+  checked_24h: number;
+  top_company: { company: Company; open_jobs: number } | null;
+  as_of: string;
+}
+
+export async function fetchPublicStats(): Promise<PublicStats> {
+  return apiRequest<PublicStats>("/public/stats/", { auth: false });
 }
 
 export async function fetchTags(): Promise<Tag[]> {

@@ -9,6 +9,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from apps.core.permissions import StaffDocsAccess
 from apps.core.views import HealthCheckView, DetailedHealthCheckView
 from apps.core.readiness import ReadinessView
+from apps.jobs.public_stats import PublicStatsView
 from apps.core import seo, seo_head
 
 from django.views.generic import RedirectView
@@ -38,6 +39,7 @@ urlpatterns = [
         path("auth/", include("apps.accounts.urls")),
         path("users/", include("apps.users.urls")),
         path("jobs/", include("apps.jobs.urls")),
+        path("public/stats/", PublicStatsView.as_view(), name="public-stats"),
         path("profile/", include("apps.profiles.urls")),
         path("analytics/", include("apps.analytics.urls")),
         path("ads/", include("apps.ads.urls")),

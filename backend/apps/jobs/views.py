@@ -15,13 +15,13 @@ from apps.jobs.serializers import (
     SourceSerializer, PublicSourceSerializer, TagSerializer,
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
-from apps.jobs.filters import JobFilter
+from apps.jobs.filters import JobFilter, country_first
 from apps.payments.entitlements import RequiresFeatureFor
 from rest_framework.throttling import UserRateThrottle
 from django.core.exceptions import ValidationError
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
-from apps.core.flags import FeatureEnabled
+from apps.core.flags import FeatureEnabled, is_enabled
 from apps.jobs import company_insight
 from rest_framework.decorators import permission_classes
 from apps.core.pagination import StandardPagination
@@ -582,6 +582,10 @@ class JobListView(generics.ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
+        prefer = request.query_params.get("prefer_country", "")
+        if prefer and request.query_params.get("ordering", "-posted_at") == "-posted_at" \
+                and is_enabled("country_first_jobs", user=request.user, default=False):
+            queryset = country_first(queryset, prefer)
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page or queryset, many=True)
         if page is not None:

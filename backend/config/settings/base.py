@@ -256,6 +256,7 @@ if AUTH_COOKIE_MODE:
     CSRF_TRUSTED_ORIGINS = [o for o in config("CORS_ALLOWED_ORIGINS", default="", cast=Csv()) if o.startswith("http")]
 
 # ── django-allauth ────────────────────────────────────────────────────────────
+ACCOUNT_ADAPTER = "apps.accounts.adapters.AccountAdapter"
 ACCOUNT_EMAIL_REQUIRED = True
 ACCOUNT_USERNAME_REQUIRED = False
 ACCOUNT_AUTHENTICATION_METHOD = "email"

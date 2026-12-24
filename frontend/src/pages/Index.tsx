@@ -50,7 +50,7 @@ export default function Index() {
   const { lang, dir } = useTheme();
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
-  const jobsPath = isAuthenticated ? "/app/jobs" : "/login";
+  const jobsPath = isAuthenticated ? "/app/jobs" : "/jobs";
   const reduced = useReducedMotion();
 
   const { data: landing } = useLandingData();
@@ -66,11 +66,7 @@ export default function Index() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isAuthenticated) {
-      navigate(`/app/jobs?q=${encodeURIComponent(query)}`);
-    } else {
-      navigate("/login", { state: { from: `/app/jobs?q=${encodeURIComponent(query)}` } });
-    }
+    navigate(`${jobsPath}?q=${encodeURIComponent(query)}`);
   };
 
   const howItWorksSteps = [
@@ -78,8 +74,8 @@ export default function Index() {
       icon: MousePointerClick,
       title: isAr ? "ابحث" : "Search",
       description: isAr
-        ? "اكتب المسمى الوظيفي أو المهارة — نبحث في كل المنصات دفعة واحدة"
-        : "Type a job title or skill — we search all platforms at once",
+        ? "اكتب المسمى الوظيفي أو المهارة، وشوف وظايف من مواقع الشركات نفسها"
+        : "Type a job title or skill and see jobs from the companies' own career pages",
     },
     {
       icon: Filter,
@@ -101,12 +97,8 @@ export default function Index() {
     const params = new URLSearchParams();
     if (prefs.track) params.set("q", prefs.track);
     if (prefs.mode && prefs.mode !== "any") params.set("locationType", prefs.mode);
-    if (isAuthenticated) {
-      navigate(`/app/jobs?${params.toString()}`);
-    } else {
-      navigate("/login", { state: { from: `/app/jobs?${params.toString()}` } });
-    }
-  }, [isAuthenticated, navigate]);
+    navigate(`${jobsPath}?${params.toString()}`);
+  }, [jobsPath, navigate]);
 
   return (
     <Layout>
@@ -226,9 +218,9 @@ export default function Index() {
       <StatsStrip
         stats={[
           { n: shownJobs?.value ?? null, suffix: shownJobs?.suffix ?? "", label: isAr ? "فرصة متاحة" : "Opportunities", unknownLabel: isAr ? "مش متاح لسه" : "not available yet" },
-          { n: landing ? landing.sourcesCount : null, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources", unknownLabel: isAr ? "مش متاح لسه" : "not available yet" },
+          { n: landing?.sourcesCount ?? null, suffix: "", label: isAr ? "مصادر موثقة" : "Verified Sources", unknownLabel: isAr ? "مش متاح لسه" : "not available yet" },
           { n: categoryMeta.length, suffix: "", label: isAr ? "قطاعات" : "Industries" },
-          { n: 10, suffix: "+", label: isAr ? "دول" : "Countries" },
+          { n: landing?.companiesCount ?? null, suffix: "", label: isAr ? "شركات عندها وظايف مفتوحة" : "Companies with open jobs", unknownLabel: isAr ? "مش متاح لسه" : "not available yet" },
         ]}
         reduced={reduced}
       />
