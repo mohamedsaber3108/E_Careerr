@@ -41,7 +41,8 @@ def activate_price(price_id: int, now=None) -> dict:
     """Switch one approved price version on and the previous one off. Caller holds the transaction."""
     now = now or timezone.now()
     price = PlanPrice.objects.select_for_update().select_related("package", "plan").get(pk=price_id)
-    PlanPrice.objects.filter(plan_id=price.plan_id, interval=price.interval, is_active=True).exclude(pk=price.pk) \
+    PlanPrice.objects.filter(plan_id=price.plan_id, interval=price.interval, currency=price.currency,
+                             is_active=True).exclude(pk=price.pk) \
         .update(is_active=False, valid_to=now)
     price.is_active, price.valid_from, price.valid_to = True, now, None
     price.save()
@@ -78,8 +79,8 @@ def activate_due(now=None) -> int:
     for p in list(due):
         with transaction.atomic():
             fresh = PlanPrice.objects.select_for_update().get(pk=p.pk)
-            newer_live = PlanPrice.objects.filter(plan_id=fresh.plan_id, interval=fresh.interval, is_active=True,
-                                                  version__gt=fresh.version).exists()
+            newer_live = PlanPrice.objects.filter(plan_id=fresh.plan_id, interval=fresh.interval, currency=fresh.currency,
+                                                  is_active=True, version__gt=fresh.version).exists()
             if fresh.is_active or newer_live:
                 continue  # already on, or a later version took over
             info = activate_price(fresh.pk, now)
@@ -96,7 +97,7 @@ def renewal_price(subscription: Subscription) -> PlanPrice | None:
     interval = own.interval if own else None
     live = PlanPrice.objects.filter(plan_id=subscription.plan_id, is_active=True)
     if interval:
-        live = live.filter(interval=interval)
+        live = live.filter(interval=interval, currency=own.currency)
     latest = live.order_by("-version").first()
     if own is None or latest is None or latest.pk == own.pk:
         return own or latest
