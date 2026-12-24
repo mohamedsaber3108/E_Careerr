@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/hooks/use-theme";
-import { isPracticePath, usePracticeVisible } from "@/hooks/use-practice-visible";
+import { canShowPath, usePracticeVisible } from "@/hooks/use-practice-visible";
 import { useToast } from "@/hooks/use-toast";
 import { MOTION } from "@/lib/motion-tokens";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export default function TalentScore() {
   const { lang, dir } = useTheme();
   const practiceVisible = usePracticeVisible();
   // A link to a hidden practice page goes to the profile instead.
-  const linkOf = (to: string) => (isPracticePath(to) && practiceVisible !== true ? "/app/profile" : to);
+  const linkOf = (to: string) => (canShowPath(to, practiceVisible) ? to : "/app/profile");
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const { toast } = useToast();

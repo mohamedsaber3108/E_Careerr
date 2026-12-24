@@ -10,10 +10,10 @@ vi.mock("@/hooks/use-feature-maturity", () => ({ loadFeatureMaturity: () => load
 import { PracticeGate } from "../PracticeGate";
 import { isPracticePath, withoutPractice } from "@/hooks/use-practice-visible";
 
-function view() {
+function view(path = "/app/assessments") {
   return render(
     <ThemeProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <PracticeGate>
           <p>practice page body</p>
         </PracticeGate>
@@ -56,6 +56,16 @@ describe("PracticeGate", () => {
     view();
     await waitFor(() => expect(screen.getByText("practice page body")).toBeTruthy());
     expect(screen.queryByTestId("practice-hidden")).toBeNull();
+  });
+
+  it("the interview switch shows the interview page and keeps the others hidden", async () => {
+    loadFeatureMaturity.mockResolvedValue({ interview_practice_visible: "live" });
+    const first = view("/app/interviews");
+    await waitFor(() => expect(screen.getByText("practice page body")).toBeTruthy());
+    first.unmount();
+    view("/app/coding-practice");
+    await waitFor(() => expect(screen.getByTestId("practice-hidden")).toBeTruthy());
+    expect(withoutPractice([{ to: "/app/interviews" }, { to: "/app/assessments" }], "interviews")).toEqual([{ to: "/app/interviews" }]);
   });
 
   it("shows a notice and not the page when the switch is off", async () => {

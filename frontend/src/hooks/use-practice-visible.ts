@@ -4,6 +4,13 @@ import { loadFeatureMaturity } from "@/hooks/use-feature-maturity";
 /** The switch that shows or hides the three practice pages (FT-25 step 2). Off by default. */
 export const PRACTICE_SWITCH = "education_practice_visible";
 
+/** Shows the interview page alone. Interviews stay here; coding and learning tests move to the education site. */
+export const INTERVIEW_SWITCH = "interview_practice_visible";
+const INTERVIEW_PATH = "/app/interviews";
+
+/** true: all three pages. "interviews": only that one. false: none. null: still loading, treated as none. */
+export type PracticeVisible = boolean | "interviews" | null;
+
 /** The three practice pages. Nothing here is deleted: the routes stay, the switch decides who can see them. */
 export const PRACTICE_PATHS = ["/app/interviews", "/app/coding-practice", "/app/assessments"] as const;
 
@@ -14,17 +21,26 @@ export function isPracticePath(to: string | undefined | null): boolean {
   return PRACTICE_PATHS.some((p) => path === p || path.startsWith(p + "/"));
 }
 
+/** Whether this link may show now. Always true for a page that is not a practice page. */
+export function canShowPath(to: string, visible: PracticeVisible): boolean {
+  if (visible === true || !isPracticePath(to)) return true;
+  return visible === "interviews" && to.startsWith(INTERVIEW_PATH);
+}
+
 /**
- * Whether the practice pages are shown for this visitor.
- * null while the answer loads, true when the switch is on, false when it is off or the call failed.
+ * Which practice pages are shown for this visitor. A failed call hides them all.
  * Links treat null as hidden, so they never flash on and then vanish.
  */
-export function usePracticeVisible(): boolean | null {
-  const [visible, setVisible] = useState<boolean | null>(null);
+export function usePracticeVisible(): PracticeVisible {
+  const [visible, setVisible] = useState<PracticeVisible>(null);
   useEffect(() => {
     let alive = true;
     loadFeatureMaturity()
-      .then((m) => alive && setVisible(!!m && typeof m === "object" && PRACTICE_SWITCH in m))
+      .then((m) => {
+        if (!alive) return;
+        const on = (key: string) => !!m && typeof m === "object" && key in m;
+        setVisible(on(PRACTICE_SWITCH) ? true : on(INTERVIEW_SWITCH) ? "interviews" : false);
+      })
       .catch(() => alive && setVisible(false));
     return () => {
       alive = false;
@@ -34,8 +50,8 @@ export function usePracticeVisible(): boolean | null {
 }
 
 /** Drop the practice links from a list unless the switch is known to be on. */
-export function withoutPractice<T extends { to: string }>(items: T[], visible: boolean | null): T[] {
-  return visible === true ? items : items.filter((i) => !isPracticePath(i.to));
+export function withoutPractice<T extends { to: string }>(items: T[], visible: PracticeVisible): T[] {
+  return items.filter((i) => canShowPath(i.to, visible));
 }
 
 /** Same, for a component that only needs the filtered list. */
