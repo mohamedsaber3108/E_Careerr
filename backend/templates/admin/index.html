@@ -22,6 +22,22 @@
         </div>
     {% endif %}
 
+    {% if six_numbers %}
+        <section aria-label="{% translate 'Six numbers' %}" data-testid="six-numbers">
+            <h2 class="mb-3 text-sm font-semibold text-base-600 dark:text-base-300">{% translate "Six numbers, last 90 days" %}</h2>
+            <div class="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+                {% for n in six_numbers %}
+                    <div class="bg-white border border-base-200 rounded-default p-5 dark:bg-base-900 dark:border-base-800" data-number="{{ n.key }}">
+                        <div class="text-sm font-semibold text-base-600 dark:text-base-300">{{ n.title }}</div>
+                        <div class="mt-2 font-semibold {% if n.enough %}text-3xl text-important{% else %}text-lg text-base-500{% endif %}">{{ n.value }}</div>
+                        <div class="mt-1 text-sm text-base-500">{% translate "Sample" %}: {{ n.sample }}{% if n.previous %} · {% translate "Before" %}: {{ n.previous }}{% endif %}</div>
+                        <div class="mt-2 text-sm text-base-500">{{ n.definition }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     {% if blocked %}
         <section aria-label="{% translate 'Waiting for you' %}" data-testid="blocked-items">
             <h2 class="mb-3 text-sm font-semibold text-base-600 dark:text-base-300">{% translate "Waiting for you" %} ({{ blocked|length }})</h2>

@@ -22457,3 +22457,15 @@ msgstr "يحتاج تنبيه الإنفاق إلى سجل 3 أيام. الها�
 
 msgid "Save alert thresholds"
 msgstr "حفظ حدود التنبيه"
+
+msgid "Six numbers"
+msgstr "ستة أرقام"
+
+msgid "Six numbers, last 90 days"
+msgstr "ستة أرقام، آخر 90 يوما"
+
+msgid "Sample"
+msgstr "العينة"
+
+msgid "Not enough yet"
+msgstr "لسه البيانات مش كفاية"
