@@ -35,13 +35,16 @@ from .pipeline.deduplicator import (
 from .pipeline.normalizer import (
     normalize_employment_type,
     normalize_experience_level,
-    normalize_remote_type,
+    infer_work_arrangement,
     normalize_location,
     normalize_seniority,
     build_provenance,
     resolve_salary_currency,
 )
 from .pipeline.contract import NormalizedJob
+from .pipeline.enrich import fill_missing
+from .pipeline.text import to_plain
+from apps.skills.job_skills import store as store_job_skills
 
 # Import verification engine
 from apps.verification.engine import VerificationEngine
@@ -489,6 +492,7 @@ class ScraperOrchestrator:
 
                 if existing:
                     existing.mark_reseen()
+                    fill_missing(existing, job_data)
                     # Spec 14 E1: the same role under a new id on the same ATS is a repost; count it once per id.
                     try:
                         existing.record_repost(job_data.get('ats_job_id', ''), job_data.get('ats_platform', ''))
@@ -546,7 +550,8 @@ class ScraperOrchestrator:
                 # location_type + industry are REQUIRED on Job. The orchestrator
                 # previously omitted them (causing create to fail). Derive sane,
                 # valid defaults from available signals.
-                work_arr = normalize_remote_type(job_data.get('remote_type')) or 'onsite'
+                work_arr = infer_work_arrangement(
+                    job_data.get('remote_type'), job_data.get('title', ''), job_data.get('location', '')) or 'onsite'
                 loc_type = work_arr if work_arr in {'remote', 'hybrid', 'onsite'} else 'onsite'
                 industry = (getattr(company, 'industry', '') or 'technology')
 
@@ -565,7 +570,7 @@ class ScraperOrchestrator:
                         source=source,
                         title=job_data.get('title', ''),
                         slug=slug,
-                        description=job_data.get('description', ''),
+                        description=to_plain(job_data.get('description', '')),
                         location=normalized_loc or 'Not specified',
                         location_type=loc_type,
                         industry=industry,
@@ -600,6 +605,7 @@ class ScraperOrchestrator:
 
                 added_count += 1
                 metrics.created += 1
+                store_job_skills(job)  # matching, picks and the plan read these
 
                 # 8. Run verification. A created+verified job is PUBLISHABLE
                 #    (visible to users); a created-but-unverified job still

@@ -300,7 +300,8 @@ Return ONLY the JSON array, no additional text."""
                     name=skill_name,
                     defaults={
                         'type': category,
-                        'esco_uri': skill_data.get('esco_uri', ''),
+                        # unique column: a blank one failed on the second new skill
+                        'esco_uri': skill_data.get('esco_uri') or f'urn:usam:skill:{skill_name.lower()}',
                         'esco_label': skill_data.get('esco_label', ''),
                     }
                 )

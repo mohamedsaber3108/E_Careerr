@@ -23,7 +23,8 @@
     "/jobs/:id"
    ],
    "beat": [
-    "apps.scraper.tasks.expire_old_jobs"
+    "apps.scraper.tasks.expire_old_jobs",
+    "apps.scraper.tasks.enrich_empty_jobs"
    ]
   },
   {
@@ -146,6 +147,9 @@
     "api/v1/profile/jobs/<int:job_id>/match-breakdown",
     "api/v1/profile/matches",
     "api/v1/profile/profile/calculate_matches"
+   ],
+   "beat": [
+    "apps.skills.tasks.store_recent_job_skills"
    ]
   },
   {

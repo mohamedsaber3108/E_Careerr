@@ -185,6 +185,16 @@ app.conf.beat_schedule = {
         'schedule': crontab(minute=0, hour='*/1'),  # Every hour
     },
     # ESCO skill embedding computation (weekly)
+    # Jobs whose list has no text (SmartRecruiters, Workday): 200 polite detail requests an hour
+    'enrich-empty-jobs': {
+        'task': 'apps.scraper.tasks.enrich_empty_jobs',
+        'schedule': crontab(minute=20),
+    },
+    # Safety net: recent jobs stored without skills. Text rules, no model.
+    'store-recent-job-skills': {
+        'task': 'apps.skills.tasks.store_recent_job_skills',
+        'schedule': crontab(minute=40, hour='*/6'),
+    },
     'compute-esco-embeddings': {
         'task': 'apps.skills.tasks.compute_esco_embeddings',
         'schedule': crontab(hour=4, minute=0, day_of_week=0),  # Sunday 4 AM

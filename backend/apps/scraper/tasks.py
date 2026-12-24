@@ -25,14 +25,17 @@ from .pipeline.deduplicator import generate_job_hash, generate_job_slug
 from .source_secret import base_slug, public_slug
 from .pipeline.normalizer import (
     normalize_employment_type,
-    normalize_experience_level,
-    normalize_remote_type,
+    normalize_seniority,
+    infer_work_arrangement,
     normalize_location,
     build_provenance,
     resolve_salary_currency,
 )
 
 # Import verification engine
+from .pipeline.enrich import fill_missing
+from .pipeline.text import to_plain
+from apps.skills.job_skills import store as store_job_skills
 from apps.verification.engine import VerificationEngine
 from apps.verification.stages import ATSFingerprintStage
 
@@ -450,6 +453,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
             
             if existing:
                 existing.mark_reseen()
+                fill_missing(existing, job_data)
                 continue
             
             # 7. Create new job
@@ -464,12 +468,13 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
             # location_type + industry are REQUIRED on Job; clamp experience_level
             # to valid choices (entry/mid/senior/lead). Previously omitted →
             # every create raised and was swallowed (fetched N / added 0).
-            _exp = normalize_experience_level(job_data.get('experience_level')) or 'mid'
+            _exp = normalize_seniority(job_data.get('title', ''), job_data.get('experience_level', ''))[0] or 'mid'
             _exp = {'director': 'lead', 'executive': 'lead', 'c_level': 'lead',
                     'student': 'entry', 'junior': 'entry'}.get(_exp, _exp)
             if _exp not in {'entry', 'mid', 'senior', 'lead'}:
                 _exp = 'mid'
-            _work_arr = normalize_remote_type(job_data.get('remote_type')) or 'onsite'
+            _work_arr = infer_work_arrangement(
+                job_data.get('remote_type'), job_data.get('title', ''), job_data.get('location', '')) or 'onsite'
             _loc_type = _work_arr if _work_arr in {'remote', 'hybrid', 'onsite'} else 'onsite'
             _industry = getattr(company, 'industry', '') or 'technology'
             # Never invent a currency the source didn't actually supply.
@@ -483,7 +488,7 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                     source=source,
                     title=job_data.get('title', ''),
                     slug=slug,
-                    description=job_data.get('description', ''),
+                    description=to_plain(job_data.get('description', '')),
                     location=normalize_location(job_data.get('location', '')) or 'Not specified',
                     location_type=_loc_type,
                     industry=_industry,
@@ -520,6 +525,8 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
                 )
                 continue
 
+            store_job_skills(job)  # matching, picks and the plan read these
+
             # 8. Run full verification on new job
             try:
                 verification_result = verification_engine.verify_job(job)
@@ -536,6 +543,15 @@ def process_and_store_jobs(jobs: List[Dict], source: Source) -> int:
             continue
     
     return added_count
+
+
+@shared_task
+@single_instance("scraper.enrich_empty_jobs", ttl=3000)
+def enrich_empty_jobs(limit: int = 200) -> dict:
+    """Fetch the text of visible jobs that were saved without it (one polite request per job)."""
+    from .pipeline.enrich import enrich_empty_jobs as run
+
+    return run(limit)
 
 
 @shared_task

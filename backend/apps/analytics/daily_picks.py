@@ -115,7 +115,7 @@ def select_jobs(user, skip_ids, limit) -> list:
 
     profile = _profile(user)
     jobs = (public_visible_jobs().filter(apply_url_verified=True).exclude(direct_apply_url="")
-            .exclude(pk__in=skip_ids).select_related("company").prefetch_related("tags")
+            .exclude(pk__in=skip_ids).select_related("company").prefetch_related("tags", "skills__skill")
             .order_by("-posted_at", "-created_at")[:CANDIDATES])
     scored = []
     for job in jobs:

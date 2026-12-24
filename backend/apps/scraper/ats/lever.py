@@ -37,7 +37,7 @@ class LeverScraper(BaseATSScraper):
                 normalized = {
                     'title': job.get('text', ''),
                     'apply_url': apply_url,
-                    'description': job.get('description', '') or job.get('descriptionPlain', ''),
+                    'description': self._full_text(job),
                     'location': job.get('categories', {}).get('location', ''),
                     'id': job.get('id'),
                     'posted_at': job.get('createdAt'),
@@ -52,6 +52,14 @@ class LeverScraper(BaseATSScraper):
             print(f"Lever scrape failed for {self.company_slug}: {e}")
             return []
     
+    @staticmethod
+    def _full_text(job: Dict) -> str:
+        """The intro, then the lists: Lever keeps the requirements in `lists`, outside `description`."""
+        parts = [job.get('description') or job.get('descriptionPlain') or '']
+        parts += [f"<h3>{block.get('text', '')}</h3><ul>{block.get('content', '')}</ul>" for block in job.get('lists') or []]
+        parts.append(job.get('additional') or job.get('additionalPlain') or '')
+        return ''.join(parts)
+
     def _parse_employment_type(self, job: Dict) -> str:
         """Parse employment type from Lever categories."""
         commitment = job.get('categories', {}).get('commitment', '').lower()
