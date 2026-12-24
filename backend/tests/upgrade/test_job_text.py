@@ -74,6 +74,18 @@ def test_empty_jobs_get_their_text_and_skills(monkeypatch, platform, url, body, 
 
 
 @pytest.mark.django_db
+def test_icims_reads_the_job_posting_data_of_the_page(monkeypatch):
+    page = '<script type="application/ld+json">{"@type": "JobPosting", "description": "&lt;p&gt;AutoCAD&lt;/p&gt;"}</script>'
+    asked = []
+    monkeypatch.setattr("apps.scraper.politeness.call",
+                        lambda fn, url, **kw: asked.append(url) or type("R", (), {"text": page, "raise_for_status": lambda self: None})())
+    job = _empty_job("icims", "https://careers-co.icims.com/jobs/12/engineer/job")
+    assert enrich.enrich_empty_jobs()["filled"] == 1
+    job.refresh_from_db()
+    assert job.description == "AutoCAD" and asked == ["https://careers-co.icims.com/jobs/12/engineer/job?in_iframe=1"]
+
+
+@pytest.mark.django_db
 def test_a_job_without_text_is_not_asked_again_every_hour_and_foreign_hosts_never(monkeypatch):
     calls = _answers(monkeypatch, {})
     _empty_job("smartrecruiters", "https://jobs.smartrecruiters.com/Co/1")
