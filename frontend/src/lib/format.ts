@@ -37,6 +37,17 @@ export function formatCurrency(amount: number, currency: string, lang?: LangLike
   }
 }
 
+/** Digits after the point per currency; the rest have 2. Same table as backend/apps/payments/fx.py (a test compares them). */
+export const CURRENCY_DECIMALS: Record<string, number> = { JPY: 0, KRW: 0, VND: 0, CLP: 0, BHD: 3, JOD: 3, KWD: 3, OMR: 3, TND: 3 };
+
+/** An amount in the smallest unit of its currency (piastres, cents, fils) as a price people read. */
+export function formatMinor(minor: number, currency: string, locale: string): string {
+  const digits = CURRENCY_DECIMALS[currency.toUpperCase()] ?? 2;
+  return new Intl.NumberFormat(locale, {
+    style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }).format((minor || 0) / 10 ** digits);
+}
+
 function toDate(value: string | number | Date | null | undefined): Date | null {
   if (value === null || value === undefined || value === "") return null;
   const d = value instanceof Date ? value : new Date(value);

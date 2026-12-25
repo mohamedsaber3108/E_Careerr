@@ -160,9 +160,12 @@ class RankingEngine:
                 exp_score = 80
             else:
                 exp_score = int((yrs / max(lo, 1)) * 100)
+        elif level == "not_stated":
+            exp_score = 50  # no information: neither a match nor a miss
         total += (exp_score / 100) * WEIGHTS["experience"]
         breakdown["experience"] = {"score": exp_score, "weight": WEIGHTS["experience"],
-                                    "reasoning": f"{yrs} yrs vs {level or 'unspecified'} level"}
+                                    "reasoning": ("The job does not state a level" if level == "not_stated"
+                                                  else f"{yrs} yrs vs {level or 'unspecified'} level")}
 
         # Salary (15)
         sal_score = 0

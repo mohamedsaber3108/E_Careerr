@@ -231,3 +231,19 @@ def verified_company(db):
         snippet="A verified tech company.",
         is_verified=True,
     )
+
+
+@pytest.fixture
+def live_policies(db):
+    """Published Terms and Privacy Policy. Sign-up answers 409 without them."""
+    from django.utils import timezone
+
+    from apps.legal.models import PolicyDocument, PolicyVersion
+
+    out = []
+    for slug in ("terms", "privacy"):
+        doc, _ = PolicyDocument.objects.get_or_create(slug=slug, defaults={"doc_type": slug, "title": slug.title()})
+        out.append(PolicyVersion.objects.create(
+            document=doc, version_label="test-1", locale="en", status=PolicyVersion.Status.ACTIVE,
+            content_markdown="# Text", effective_at=timezone.now()))
+    return out

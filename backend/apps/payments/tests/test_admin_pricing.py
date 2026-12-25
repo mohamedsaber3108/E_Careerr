@@ -95,7 +95,7 @@ def test_price_change_is_a_new_version_live_only_after_second_approver(cat):
     approval_id = r.json()["data"]["approval_id"]
     with pytest.raises(approvals.ApprovalError) as e:
         approvals.decide(approval_id=approval_id, approver=requester, approve=True)
-    assert e.value.code == "self_approval_blocked"
+    assert e.value.code == "self_approval_too_early"  # the only approver: ten minutes first
     _, second = _client("pr-second@example.test")
     approvals.decide(approval_id=approval_id, approver=second, approve=True)
     pkg.refresh_from_db()

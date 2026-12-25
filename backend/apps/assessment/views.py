@@ -122,6 +122,8 @@ def submit_assessment(request, attempt_id):
     """
     try:
         attempt = AssessmentAttempt.objects.get(id=attempt_id, user=request.user)
+        if attempt.submitted_at:  # one submission per attempt, or anyone could retry until the score passes
+            return Response({'success': False, 'error': 'already_submitted'}, status=status.HTTP_409_CONFLICT)
         
         serializer = AssessmentSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -133,6 +135,7 @@ def submit_assessment(request, attempt_id):
         total_questions = attempt.assessment.questions.count()
         correct_answers = 0
         ungraded_questions = 0
+        waiting_for_person = 0
         question_scores = {}
         coding_details = {}
 
@@ -145,9 +148,14 @@ def submit_assessment(request, attempt_id):
                 ungraded_questions += 1
                 coding_details[question_id] = {'disabled': True}
                 continue
+            if question.question_type == 'essay' and answers.get(question_id):
+                # A person reads it; until then it is neither right nor wrong.
+                ungraded_questions += 1
+                waiting_for_person += 1
+                continue
             if question_id in answers:
                 user_answer = answers[question_id]
-                if question.question_type == 'multiple_choice':
+                if question.question_type in ('multiple_choice', 'single_choice'):
                     if user_answer == question.correct_answer:
                         correct_answers += 1
                         question_scores[question_id] = 100
@@ -233,7 +241,8 @@ def submit_assessment(request, attempt_id):
                 # OD-01: no pass/fail while coding questions wait for grading.
                 'passed': passed if ungraded_questions == 0 else None,
                 # OD-01: coding questions not graded while code execution is off.
-                'pending_coding_questions': ungraded_questions,
+                'pending_coding_questions': ungraded_questions - waiting_for_person,
+                'waiting_for_person': waiting_for_person,
                 'total_questions': total_questions,
                 'correct_answers': correct_answers,
             },
@@ -258,7 +267,7 @@ def get_skill_badges(request):
     Get skill badges for the authenticated user.
     """
     try:
-        badges = SkillBadge.objects.filter(user=request.user).select_related('skill')
+        badges = SkillBadge.objects.filter(user=request.user, hidden_at=None).select_related('skill')
         return Response({
             'success': True,
             'data': SkillBadgeSerializer(badges, many=True).data,
@@ -394,7 +403,7 @@ class SkillBadgeViewSet(APIView):
     def get(self, request):
         """Get skill badges."""
         try:
-            badges = SkillBadge.objects.filter(user=request.user)
+            badges = SkillBadge.objects.filter(user=request.user, hidden_at=None)
             return Response({
                 'success': True,
                 'data': SkillBadgeSerializer(badges, many=True).data,

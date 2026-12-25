@@ -122,11 +122,11 @@ def test_vat_edit_validates_and_keeps_override_default():
 
 # ---- (3) add-ons
 
-def test_seven_addons_seeded_inactive_with_urgent_badge():
+def test_addons_seeded_inactive_with_urgent_badge_and_search_pass():
     _seed()
     assert Feature.objects.get(key="urgent_badge").type == "limit"
     pkgs = Package.objects.filter(addon_spec__isnull=False)
-    assert pkgs.count() == 7 and not pkgs.filter(is_active=True).exists()
+    assert pkgs.count() == 8 and not pkgs.filter(is_active=True).exists()
     boost = Package.objects.get(slug="addon-featured-boost")
     assert boost.price_amount == 14900 and boost.addon_spec.grants_json == {"featured_jobs": 1}
     assert boost.addon_spec.duration_days == 7

@@ -40,7 +40,7 @@ class GreenhouseScraper(BaseATSScraper):
                     'description': job.get('content', ''),
                     'location': job.get('location', {}).get('name', ''),
                     'id': job.get('id'),
-                    'posted_at': job.get('updated_at'),
+                    'posted_at': job.get('first_published'),  # updated_at moves on every edit
                     'departments': [d['name'] for d in job.get('departments', [])],
                 }
                 

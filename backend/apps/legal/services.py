@@ -186,6 +186,22 @@ def record_acceptance(*, user, policy_version: PolicyVersion, method: str,
     )
 
 
+SIGNUP_POLICIES = ("terms", "privacy")
+
+
+def signup_policy_versions(locale: str = "en") -> list[PolicyVersion] | None:
+    """The live Terms and Privacy versions a new account accepts, or None when either is not published.
+    Looks at the asked language first, then the other one."""
+    found = []
+    for slug in SIGNUP_POLICIES:
+        version = next((v for loc in dict.fromkeys([locale, "en", "ar"])
+                        if (v := get_active_version(slug, locale=loc))), None)
+        if version is None:
+            return None
+        found.append(version)
+    return found
+
+
 def needs_reacceptance(user, document_slug: str, *, locale: str = "en") -> bool:
     """True if the user has never accepted the current ACTIVE version of a
     policy document, OR the active version is a material change they haven't

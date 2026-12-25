@@ -1,3 +1,5 @@
+import { SafeJobText } from "@/components/job-page/SafeJobText";
+import { filterLabel, firstSeenLabel } from "@/lib/filter-labels";
 import { RasheedPlacement } from "@/components/rashid/RasheedPlacement";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
@@ -115,10 +117,10 @@ function JobHeader({ job, isAr, reduced, expired }: any) {
           <MapPin className="h-3 w-3" />{job.location}
         </Badge>
         <span className={`px-3 py-1 rounded-lg text-caption font-medium border ${locationClass}`}>
-          {job.location_type}
+          {filterLabel("locationType", job.location_type, isAr)}
         </span>
-        <Badge variant="outline" className="rounded-lg px-3 py-1">{job.experience_level} level</Badge>
-        <Badge variant="outline" className="rounded-lg px-3 py-1">{job.industry}</Badge>
+        <Badge variant="outline" className="rounded-lg px-3 py-1">{filterLabel("experienceLevel", job.experience_level, isAr)}</Badge>
+        <Badge variant="outline" className="rounded-lg px-3 py-1">{filterLabel("industry", job.industry, isAr)}</Badge>
         {expired && (
           <Badge variant="destructive" className="rounded-lg px-3 py-1">
             {t.mayHaveExpired}
@@ -142,11 +144,11 @@ function OverviewGrid({ job, isAr }: any) {
           ? `${job.salary_min.toLocaleString()}–${job.salary_max.toLocaleString()} ${job.salary_currency ?? ""}`
           : t.notDisclosed),
     },
-    { icon: Briefcase, label: t.experience, value: job.experience_level },
-    { icon: MapPin, label: t.type, value: job.location_type },
+    { icon: Briefcase, label: t.experience, value: filterLabel("experienceLevel", job.experience_level, isAr) },
+    { icon: MapPin, label: t.type, value: filterLabel("locationType", job.location_type, isAr) },
     {
       icon: Calendar,
-      label: t.posted,
+      label: job.posted_at_is_known === false ? firstSeenLabel(isAr) : t.posted,
       value: job.posted_ago || formatDistanceToNow(new Date(job.posted_at), { addSuffix: true }),
     },
   ];
@@ -240,7 +242,7 @@ function SidebarCard({ job, expired, saved, isAr, onToggleSave, onApplyClick, si
           <div className="text-caption text-muted-foreground space-y-2">
             <p className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
-              {t.postedAgo} {formatDistanceToNow(new Date(job.posted_at), { addSuffix: true })}
+              {job.posted_at_is_known === false ? firstSeenLabel(isAr) : t.postedAgo} {formatDistanceToNow(new Date(job.posted_at), { addSuffix: true })}
             </p>
             {job.deadline && (
               <p className="flex items-center gap-1.5">
@@ -478,7 +480,7 @@ export default function JobDetail() {
             <SectionReveal delay={0.05}>
               <section>
                 <h2 className="text-heading-3 mb-4">{t.descriptionTitle}</h2>
-                <p className="text-body leading-[1.8] text-foreground/80 whitespace-pre-line">{job.description}</p>
+                <SafeJobText html={job.description_html} text={job.description} />
               </section>
             </SectionReveal>
               </>

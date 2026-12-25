@@ -1,12 +1,12 @@
 import { apiRequest, apiRequestBlob } from "@/services/client";
-import { formatCurrency } from "@/lib/format";
+import { CURRENCY_DECIMALS, formatCurrency } from "@/lib/format";
 
 /**
  * Money is minor units (piastres/cents). Same locale rule as the pricing cards and the upgrade dialog:
  * Arabic uses ar-EG (Arabic digits, Egyptian pound label), everything else en-EG.
  */
 export function formatMoney(minor: number, currency: string, lang?: string): string {
-  const major = (minor || 0) / 100;
+  const major = (minor || 0) / 10 ** (CURRENCY_DECIMALS[currency?.toUpperCase()] ?? 2);
   return formatCurrency(major, currency, lang);
 }
 

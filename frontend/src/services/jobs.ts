@@ -96,10 +96,12 @@ export interface Job {
   company_logo: string;
   company_slug: string;
   location: string;
-  location_type: "remote" | "onsite" | "hybrid";
+  location_type: "remote" | "onsite" | "hybrid" | "not_stated";
   industry: string;
-  experience_level: "entry" | "mid" | "senior" | "lead";
+  experience_level: "entry" | "mid" | "senior" | "lead" | "not_stated";
   description?: string;
+  /** The same text with headings and lists, cleaned by the server. Render it only with SafeJobText. */
+  description_html?: string;
   tags: Tag[];
   salary_min?: number;
   salary_max?: number;
@@ -132,6 +134,8 @@ export interface Job {
   on_platform_apply?: boolean;
   posted_at: string;
   posted_ago?: string;
+  /** false: the source gave no date and posted_at is the day we first saw the job. */
+  posted_at_is_known?: boolean;
   deadline?: string;
   status: string;
   is_saved: boolean;
@@ -189,6 +193,8 @@ export interface FetchJobsParams {
   page?: number;
   page_size?: number;
   ordering?: string;
+  /** Puts jobs in this country first and hides none; the server ignores it while `country_first_jobs` is off. */
+  prefer_country?: string;
 }
 
 export async function fetchJobs(params: FetchJobsParams = {}): Promise<PaginatedJobs> {
@@ -249,6 +255,20 @@ export async function fetchSources(): Promise<Source[]> {
   if (Array.isArray(data)) return data;
   if (data?.results) return data.results;
   return data;
+}
+
+/** Numbers for the public pages, counted by the server from the jobs the public list shows. */
+export interface PublicStats {
+  open_jobs: number;
+  companies: number;
+  sources: number;
+  checked_24h: number;
+  top_company: { company: Company; open_jobs: number } | null;
+  as_of: string;
+}
+
+export async function fetchPublicStats(): Promise<PublicStats> {
+  return apiRequest<PublicStats>("/public/stats/", { auth: false });
 }
 
 export async function fetchTags(): Promise<Tag[]> {

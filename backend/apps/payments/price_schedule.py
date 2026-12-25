@@ -47,7 +47,8 @@ def activate_price(price_id: int, now=None) -> dict:
     price.is_active, price.valid_from, price.valid_to = True, now, None
     price.save()
     if price.package_id:  # the SKU checkout sells
-        Package.objects.filter(pk=price.package_id).update(price_amount=price.amount)
+        # Only in the SKU's own currency: a dollar amount must never become a price in pounds.
+        Package.objects.filter(pk=price.package_id, currency=price.currency).update(price_amount=price.amount)
     from . import catalogue_cache
 
     catalogue_cache.invalidate()  # the queryset updates above send no signal

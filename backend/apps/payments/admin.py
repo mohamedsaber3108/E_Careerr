@@ -1075,6 +1075,7 @@ def _register_core_subscriptions():
 _register_core_subscriptions()
 
 # Plan x feature matrix and grants pages.
+from . import admin_plan_changes  # noqa: E402,F401
 from . import admin_matrix  # noqa: E402,F401
 from . import admin_coupons  # noqa: E402,F401
 

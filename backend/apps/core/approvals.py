@@ -4,7 +4,9 @@ Spec 01 task 2.3: dual approval for sensitive actions.
 A domain flow calls `create_request(...)`. A second staff member decides with
 `decide(...)`. The registry below says who may request, who may approve and what
 runs on approval. Rules:
-- The requester never approves their own request.
+- The requester never approves their own request. One exception, for actions registered with `solo_after_minutes`
+  (prices and plans, never refunds or mass grants): when no other person could decide it, the requester may, after
+  that delay and with a written reason. The audit row says it was a self-approval.
 - The approver needs approvals.decide and the action's approve permission.
 - On approval, the requester must STILL hold the request permission (checked at
   execution time, not only when the request was made). Otherwise it is marked failed.
@@ -28,6 +30,7 @@ from apps.core.audit import AuditWriteFailed, record, record_strict  # noqa: F40
 from apps.core.models import ApprovalRequest
 
 DEFAULT_TTL_HOURS = 48
+SOLO_DELAY_MINUTES = 10
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,7 @@ class ApprovalAction:
     # An ai_draft action needs a reason to approve or reject, and may give the console a preview of the draft.
     ai_draft: bool = False
     preview: Callable[[ApprovalRequest], dict] | None = None
+    solo_after_minutes: int = 0  # 0: a second person is always needed
 
 
 ACTIONS: dict[str, ApprovalAction] = {}
@@ -54,6 +58,39 @@ class ApprovalError(Exception):
 
 def register(action: ApprovalAction) -> None:
     ACTIONS[action.key] = action
+
+
+def _can_approve(user, spec: ApprovalAction) -> bool:
+    return bool(user.is_active and rbac.has_admin_permission(user, "approvals.decide")
+                and rbac.has_admin_permission(user, spec.approve_permission))
+
+
+def another_approver_exists(spec: ApprovalAction, requester_id) -> bool:
+    """True when someone other than the requester could decide this action now."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    staff = get_user_model().objects.filter(is_active=True).exclude(pk=requester_id).filter(
+        Q(role="admin") | Q(is_staff=True) | Q(is_superuser=True) | Q(pk__in=_role_holders()))
+    return any(_can_approve(u, spec) for u in staff.iterator())
+
+
+def _role_holders():
+    from apps.core.models import AdminRoleAssignment
+
+    return AdminRoleAssignment.objects.values("user_id")
+
+
+def solo_block(req: ApprovalRequest, spec: ApprovalAction, note: str = "", check_note: bool = True):
+    """Why the requester may not approve their own request, as (message, code), or None when they may."""
+    if not spec.solo_after_minutes or another_approver_exists(spec, req.requested_by_id):
+        return "You cannot approve your own request.", "self_approval_blocked"
+    ready = req.created_at + timedelta(minutes=spec.solo_after_minutes)
+    if timezone.now() < ready:
+        return (f"You are the only approver. You can approve this after {ready:%H:%M} UTC.", "self_approval_too_early")
+    if check_note and not note.strip():
+        return "Write a reason to approve your own request.", "reason_required"
+    return None
 
 
 def create_request(*, user, action: str, payload: dict, summary: str, request=None,
@@ -103,12 +140,11 @@ def decide(*, approval_id: int, approver, approve: bool, note: str = "", request
             error = ApprovalError("This request was already decided.", "already_decided")
         elif spec.ai_draft and not note.strip():
             error = ApprovalError("A reason is required for AI-created content.", "reason_required")
-        elif req.requested_by_id == approver.pk:
-            error = ApprovalError("You cannot approve your own request.", "self_approval_blocked")
+        elif req.requested_by_id == approver.pk and (blocked := solo_block(req, spec, note)):
+            error = ApprovalError(*blocked)
             denial = dict(request=request, actor=approver, action="approvals.decide", target=f"approval:{req.pk}",
-                          result="denied", status_code=403, reason="self_approval_blocked")
-        elif not (approver.is_active and rbac.has_admin_permission(approver, "approvals.decide")
-                  and rbac.has_admin_permission(approver, spec.approve_permission)):
+                          result="denied", status_code=403, reason=blocked[1])
+        elif not _can_approve(approver, spec):
             error = ApprovalError("You cannot decide this request.", "not_allowed")
             denial = dict(request=request, actor=approver, action="approvals.decide", target=f"approval:{req.pk}",
                           result="denied", status_code=403, reason="approver_not_allowed")
@@ -144,7 +180,7 @@ def decide(*, approval_id: int, approver, approve: bool, note: str = "", request
                     record_strict(request=request, actor=approver, action="approvals.approve",
                                   target=f"approval:{req.pk} {req.action}",
                                   result="allowed" if req.status == "executed" else "error", reason=note[:500],
-                                  after={"status": req.status})
+                                  after={"status": req.status, "self_approved": req.requested_by_id == approver.pk})
 
     # Outside the transaction: a refusal must leave its audit row even though it raises.
     if denial is not None:

@@ -18,7 +18,7 @@ export function QuickFilters() {
   const { isAuthenticated } = useAuth();
   const isAr = lang === "ar";
   const reduced = useReducedMotion();
-  const basePath = isAuthenticated ? "/app/jobs" : "/login";
+  const basePath = isAuthenticated ? "/app/jobs" : "/jobs";
 
   return (
     <section className="border-b bg-surface-1">

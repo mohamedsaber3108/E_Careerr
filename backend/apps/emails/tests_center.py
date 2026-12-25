@@ -525,7 +525,7 @@ def _register(client, email, **extra):
                                                   **extra}, content_type="application/json")
 
 
-def test_invite_sends_signed_link_and_accepts_through_normal_signup(client, boss, legal):
+def test_invite_sends_signed_link_and_accepts_through_normal_signup(client, boss, legal, live_policies):
     mail.outbox.clear()  # the staff user's own welcome mail
     r = client.post(reverse("admin:email_center_invitations"), {"action": "invite", "email": "New@Example.test",
                                                                "role": "company", "language": "en"})

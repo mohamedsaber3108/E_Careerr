@@ -46,7 +46,7 @@ export function HeroSection({ query, setQuery, onSubmit, landing, industryCount 
   const jobs = honestCount(landing?.totalJobs);
   const metrics = [
     { v: jobs?.text ?? UNKNOWN, s: jobs?.suffix ?? "", l: isAr ? "فرصة" : "opportunities" },
-    { v: landing ? `${landing.sourcesCount}` : UNKNOWN, s: "", l: isAr ? "مصادر موثقة" : "verified sources" },
+    { v: landing?.sourcesCount != null ? `${landing.sourcesCount}` : UNKNOWN, s: "", l: isAr ? "مصادر موثقة" : "verified sources" },
     { v: `${industryCount}`, s: "", l: isAr ? "قطاعات" : "industries" },
   ];
 

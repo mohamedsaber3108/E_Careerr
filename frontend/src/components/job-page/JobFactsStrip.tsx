@@ -1,3 +1,4 @@
+import { filterLabel, firstSeenLabel } from "@/lib/filter-labels";
 import { copyFor } from "./copy";
 
 export interface FactsJob {
@@ -8,6 +9,7 @@ export interface FactsJob {
   location?: string;
   location_type?: string;
   experience_level?: string;
+  posted_at_is_known?: boolean;
   posted_ago?: string | null;
   salary_estimate?: { min: number; max: number; currency: string } | null;
 }
@@ -39,9 +41,9 @@ export function JobFactsStrip({ job, isAr, verifiedLabel }: Props) {
   const t = copyFor(isAr);
   const facts: Array<[string, string]> = [
     [t.salary, publishedSalary(job) ?? estimateText(job, t.salaryEstimate) ?? t.salaryNotPublished],
-    [t.location, [job.location, job.location_type].filter(Boolean).join(" · ")],
-    [t.level, job.experience_level ?? ""],
-    [t.posted, job.posted_ago ?? ""],
+    [t.location, [job.location, job.location_type && filterLabel("locationType", job.location_type, isAr)].filter(Boolean).join(" · ")],
+    [t.level, job.experience_level ? filterLabel("experienceLevel", job.experience_level, isAr) : ""],
+    [job.posted_at_is_known === false ? firstSeenLabel(isAr) : t.posted, job.posted_ago ?? ""],
   ];
   return (
     <section aria-label={t.factsTitle}>

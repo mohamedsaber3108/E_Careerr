@@ -258,7 +258,7 @@ def test_profile_update_ignores_role_staff_status_and_balance_fields(cands):
         assert not hasattr(a, attr) or getattr(a, attr) != 99999
 
 
-def test_registration_ignores_privileged_fields(client):
+def test_registration_ignores_privileged_fields(client, live_policies):
     r = APIClient().post("/api/v1/auth/register/", {
         "email": "p11-register@example.test", "password": "E2ETestPass!2345", "first_name": "A",
         "last_name": "B", "role": "admin", "is_staff": True, "is_superuser": True, "status": "active",

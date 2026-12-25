@@ -11,6 +11,7 @@ User = get_user_model()
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("live_policies")
 class TestRegisterEndpoint:
     url = "/api/v1/auth/register/"
 

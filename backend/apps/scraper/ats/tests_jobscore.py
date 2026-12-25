@@ -46,7 +46,7 @@ def test_parses_fixture_and_skips_jobs_without_url():
     jobs = mod.fetch_jobscore_jobs("acme")
     assert [j["title"] for j in jobs] == ["Accountant", "Remote Writer"]
     assert jobs[0]["ats_platform"] == "jobscore" and jobs[0]["location"] == "Giza, Egypt"
-    assert jobs[0]["scraped_at"] == "2026-11-18T08:00:00Z" and jobs[1]["scraped_at"] == "2026-11-26T08:00:00Z"
+    assert jobs[0]["scraped_at"] == "2026-11-18T08:00:00Z" and jobs[1]["scraped_at"] == ""
     assert [j["remote_type"] for j in jobs] == ["onsite", "remote"]
 
 

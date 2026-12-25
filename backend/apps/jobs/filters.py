@@ -50,6 +50,19 @@ def location_matches(terms):
     return Q(location__iregex=r"(^|[^a-zء-ي])(" + "|".join(parts) + r")($|[^a-zء-ي])")
 
 
+def country_first(queryset, code):
+    """Jobs in this country first, then all the others, each group in the order it already had. Hides nothing."""
+    terms = COUNTRY_TERMS.get((code or "").strip().upper())
+    if not terms:
+        return queryset
+    from django.db.models import Case, IntegerField, Value, When
+
+    order = queryset.query.order_by or ("-posted_at",)
+    return queryset.annotate(
+        _home=Case(When(location_matches(terms), then=Value(0)), default=Value(1), output_field=IntegerField()),
+    ).order_by("_home", *order)
+
+
 def direct_apply_only(queryset):
     """The SQL form of Job.can_apply_direct (the Apply gate): verified employer URL, open, not past its deadline,
     and not on a blocked (aggregator) host. Keep in step with Job.can_apply_direct in models.py."""

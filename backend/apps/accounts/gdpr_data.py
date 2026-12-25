@@ -199,6 +199,7 @@ NOT_PERSONAL: dict[str, str] = {
     "payments.LedgerAccount": "owner_user: finance ledger, kept; user row is anonymised",
     "payments.PlanPrice": "staff",
     "payments.PricingSetting": "staff",
+    "payments.PlanChange": "staff-authored plan changes; created_by is a staff admin",
     "payments.Grant": "granted_by: staff",
     "payments.RefundRequest": "finance, kept; user row is anonymised",
     "payments.AdjustmentRequest": "finance, kept; user row is anonymised",

@@ -14,6 +14,7 @@ import { JobCard } from "@/components/JobCard";
 import { EmptyState } from "@/components/EmptyState";
 import { AnimatedFilterChipList, SearchBarMotion, JobCardMotion } from "@/components/motion";
 import { fetchJobs, fetchSources } from "@/services/jobs";
+import { visitorCountry } from "@/lib/visitor-country";
 // NOTE: logSearch is currently a no-op stub kept only for call-site
 // compatibility until search analytics logging is implemented.
 async function logSearch(_query: string, _filters: Record<string, string>, _count: number) {}
@@ -148,7 +149,7 @@ function FilterControls({
           onValueChange={(v) => setParam("locationType", v === "all" ? "" : v)}
           triggerClassName="text-body"
           ariaLabelledby="filter-loc-label"
-          options={[{ value: "all", label: t.allTypes }, { value: "remote", label: t.remote }, { value: "hybrid", label: t.hybrid }, { value: "onsite", label: t.onsite }]}
+          options={[{ value: "all", label: t.allTypes }, { value: "remote", label: t.remote }, { value: "hybrid", label: t.hybrid }, { value: "onsite", label: t.onsite }, { value: "not_stated", label: filterLabel("locationType", "not_stated", isAr) }]}
         />
       </div>
       <div>
@@ -158,7 +159,7 @@ function FilterControls({
           onValueChange={(v) => setParam("industry", v === "all" ? "" : v)}
           triggerClassName="text-body"
           ariaLabelledby="filter-industry-label"
-          options={[{ value: "all", label: t.allIndustries }, { value: "technology", label: t.technology }, { value: "finance", label: t.finance }, { value: "healthcare", label: t.healthcare }, { value: "education", label: t.education }, { value: "marketing", label: t.marketing }, { value: "engineering", label: t.engineering }, { value: "design", label: t.design }, { value: "sales", label: t.sales }]}
+          options={[{ value: "all", label: t.allIndustries }, { value: "technology", label: t.technology }, { value: "finance", label: t.finance }, { value: "healthcare", label: t.healthcare }, { value: "education", label: t.education }, { value: "marketing", label: t.marketing }, { value: "engineering", label: t.engineering }, { value: "design", label: t.design }, { value: "sales", label: t.sales }, { value: "other", label: filterLabel("industry", "other", isAr) }]}
         />
       </div>
       <div>
@@ -168,7 +169,7 @@ function FilterControls({
           onValueChange={(v) => setParam("experienceLevel", v === "all" ? "" : v)}
           triggerClassName="text-body"
           ariaLabelledby="filter-exp-label"
-          options={[{ value: "all", label: t.allLevels }, { value: "entry", label: t.entry }, { value: "mid", label: t.mid }, { value: "senior", label: t.senior }, { value: "lead", label: t.lead }]}
+          options={[{ value: "all", label: t.allLevels }, { value: "entry", label: t.entry }, { value: "mid", label: t.mid }, { value: "senior", label: t.senior }, { value: "lead", label: t.lead }, { value: "not_stated", label: filterLabel("experienceLevel", "not_stated", isAr) }]}
         />
       </div>
     </div>
@@ -282,6 +283,7 @@ export default function Jobs() {
       seniority: experienceLevel || undefined,
       employment_type: employmentType || undefined,
       country: country || undefined,
+      prefer_country: country ? undefined : visitorCountry(),
       posted_within: postedWithin ? Number(postedWithin) : undefined,
       city: city || undefined,
       mena_remote: menaRemote ? true : undefined,

@@ -186,7 +186,7 @@ def test_logout_blacklists_refresh_and_clears_cookies():
 
 @pytest.mark.django_db
 @cookie_on
-def test_register_sets_cookies():
+def test_register_sets_cookies(live_policies):
     r = _client().post("/api/v1/auth/register/", {
         "email": "cookie-new@example.test", "password": PW, "password_confirm": PW,
         "first_name": "A", "last_name": "B",

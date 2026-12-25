@@ -14,6 +14,7 @@ from apps.core import approvals
 from apps.core.models import AdminRoleAssignment, AuditEvent, FeatureFlag
 from apps.jobs.models import Company
 from apps.payments import entitlements as ent
+from apps.payments.catalogue_switches import UPGRADE_KEYS
 from apps.payments.management.commands.seed_pricing_catalog import DEFAULT_FILE
 from apps.payments.models import Feature, Grant, Plan, PlanFeature
 
@@ -69,7 +70,7 @@ def test_every_yaml_feature_is_in_the_database_with_a_switch_row(world):
     # a row starts in the state the code has with no row (see test_catalogue_switch_defaults.py)
     off = set(FeatureFlag.objects.filter(key__in=keys, category="catalogue", is_enabled=False).values_list("key", flat=True))
     assert off == {"featured_jobs", "priority_support", "urgent_badge", "rashid_reactions", "rashid_cosmetics",
-                   "job_trust_signals", "daily_plan", "company_insight", "rashid_upgrade_moments", "monthly_report"}
+                   "job_trust_signals", "daily_plan", "company_insight", "rashid_upgrade_moments", "monthly_report"} | UPGRADE_KEYS
 
 
 def test_seeding_the_switches_changes_no_behaviour_and_keeps_existing_rows(world):

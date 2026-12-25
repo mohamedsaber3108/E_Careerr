@@ -17,7 +17,7 @@ from .models import (
 
 
 class AssessmentQuestionSerializer(serializers.ModelSerializer):
-    """Serializer for AssessmentQuestion model."""
+    """What the API shows of a question. The right answer and the test cases never leave the server."""
     
     class Meta:
         model = AssessmentQuestion
@@ -28,9 +28,7 @@ class AssessmentQuestionSerializer(serializers.ModelSerializer):
             'title',
             'description',
             'starter_code',
-            'test_cases',
             'options',
-            'correct_answer',
             'points',
             'order',
         ]

@@ -17,6 +17,7 @@ from fnmatch import fnmatchcase
 RULES: dict[str, list[tuple[str, str]]] = {
     "api": [
         ("api/v1/jobs/", "job_search"),
+        ("api/v1/public/stats", "job_search"),              # numbers on the public pages
         ("api/v1/search/", "job_search"),
         ("api/v1/vectors/", "semantic_search"),
         ("api/v1/search/similar-jobs", "semantic_search"),
@@ -279,6 +280,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("apps.emails.tasks.purge_import_batches", "admin_operations"),
         ("apps.notifications.tasks.send_notification_digest", "notification_center"),
         ("apps.payments.tasks.expire_trials", "billing_checkout"),
+        ("apps.payments.tasks.give_rollover_credits", "billing_checkout"),
         ("apps.scraper.tasks.verify_employer_posted_job", "job_posts_active"),
         ("apps.core.tasks.cleanup_old_gdpr_exports", "admin_users_security"),
         ("apps.scraper.tasks.scrape_all_sources", "admin_content_data"),

@@ -1,41 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchJobs, fetchCompanies, fetchSources } from "@/services/jobs";
+import { fetchJobs, fetchPublicStats } from "@/services/jobs";
 import type { Job, Company } from "@/services/jobs";
 
 export interface LandingData {
   featuredJobs: Job[];
-  totalJobs: number;
-  companiesWithCounts: { company: Company; count: number }[];
-  industryCounts: Record<string, number>;
-  sourcesCount: number;
+  totalJobs: number | null;
+  companiesCount: number | null;
+  sourcesCount: number | null;
+  topCompany: { company: Company; count: number } | null;
 }
 
 async function loadLandingData(): Promise<LandingData> {
-  const [jobsRes, companies, sources] = await Promise.all([
+  // A failed stats call shows "not available", never a guessed number.
+  const [jobsRes, stats] = await Promise.all([
     fetchJobs({ page_size: 8 }),
-    fetchCompanies(),
-    fetchSources(),
+    fetchPublicStats().catch(() => null),
   ]);
-
-  const jobs = jobsRes.results ?? [];
-  const totalJobs = jobsRes.count ?? jobs.length;
-
-  const industryCounts: Record<string, number> = {};
-  for (const job of jobs) {
-    industryCounts[job.industry] = (industryCounts[job.industry] || 0) + 1;
-  }
-
-  const companyJobCounts = new Map<string, number>();
-  for (const job of jobs) {
-    const key = job.company_slug;
-    companyJobCounts.set(key, (companyJobCounts.get(key) || 0) + 1);
-  }
-
-  const companiesWithCounts = companies
-    .map((c) => ({ company: c, count: companyJobCounts.get(c.slug) || 0 }))
-    .sort((a, b) => b.count - a.count);
-
-  return { featuredJobs: jobs, totalJobs, companiesWithCounts, industryCounts, sourcesCount: sources.length };
+  return {
+    featuredJobs: jobsRes.results ?? [],
+    totalJobs: stats?.open_jobs ?? jobsRes.count ?? null,
+    companiesCount: stats?.companies ?? null,
+    sourcesCount: stats?.sources ?? null,
+    topCompany: stats?.top_company
+      ? { company: stats.top_company.company, count: stats.top_company.open_jobs }
+      : null,
+  };
 }
 
 export function useLandingData() {

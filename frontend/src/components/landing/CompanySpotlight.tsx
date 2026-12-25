@@ -14,7 +14,7 @@ export function CompanySpotlight() {
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
   const { data: landing, isLoading } = useLandingData();
 
-  const spotlight = landing?.companiesWithCounts?.[0];
+  const spotlight = landing?.topCompany;
 
   if (isLoading) {
     return (
@@ -31,7 +31,7 @@ export function CompanySpotlight() {
 
   const companyPath = isAuthenticated
     ? `/app/companies/${spotlight.company.slug}`
-    : "/login";
+    : `/companies/${spotlight.company.slug}`;
 
   return (
     <section className="py-14 bg-surface-2">

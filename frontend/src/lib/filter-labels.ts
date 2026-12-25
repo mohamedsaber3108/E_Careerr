@@ -9,6 +9,7 @@ const LABELS: Record<string, Record<string, Pair>> = {
     remote: { en: "Remote", ar: "عن بعد" },
     hybrid: { en: "Hybrid", ar: "هجين" },
     onsite: { en: "On-site", ar: "في المقر" },
+    not_stated: { en: "Work mode not stated", ar: "مكان العمل غير مذكور" },
   },
   industry: {
     technology: { en: "Technology", ar: "التكنولوجيا" },
@@ -19,12 +20,14 @@ const LABELS: Record<string, Record<string, Pair>> = {
     engineering: { en: "Engineering", ar: "الهندسة" },
     design: { en: "Design", ar: "التصميم" },
     sales: { en: "Sales", ar: "المبيعات" },
+    other: { en: "Other", ar: "مجال آخر" },
   },
   experienceLevel: {
     entry: { en: "Entry Level", ar: "مبتدئ" },
     mid: { en: "Mid Level", ar: "متوسط" },
     senior: { en: "Senior", ar: "خبير" },
     lead: { en: "Lead", ar: "قائد" },
+    not_stated: { en: "Level not stated", ar: "المستوى غير مذكور" },
   },
   country: {
     EG: { en: "Egypt", ar: "مصر" },
@@ -76,3 +79,6 @@ export function filterLabel(key: string, value: string, isAr: boolean): string {
   if (!pair) return value;
   return isAr ? pair.ar : pair.en;
 }
+
+/** Label of posted_at when the source gave no date. */
+export const firstSeenLabel = (isAr: boolean) => (isAr ? "أول مرة شفناها" : "First seen by us");
