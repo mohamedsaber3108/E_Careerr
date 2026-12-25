@@ -31,7 +31,9 @@ export interface ModeSpec {
 export const MODE_SPECS: Readonly<Record<RasheedMode, ModeSpec>> = {
   full: { frame: "full", width: null, floating: false, caption: true, tourControls: false, needsVoice: false, onlyWhenActive: false },
   compact: { frame: "bust", width: 160, floating: false, caption: true, tourControls: false, needsVoice: false, onlyWhenActive: false },
-  floating: { frame: "bust", width: 112, floating: true, caption: true, tourControls: false, needsVoice: false, onlyWhenActive: false },
+  // Floating shows only while it has something to say. The always-present avatar is the companion (RasheedCompanion);
+  // a second one at rest would be a second character in the same corner.
+  floating: { frame: "bust", width: 112, floating: true, caption: true, tourControls: false, needsVoice: false, onlyWhenActive: true },
   tour: { frame: "bust", width: 144, floating: true, caption: true, tourControls: true, needsVoice: false, onlyWhenActive: true },
   voiceCoach: { frame: "bust", width: 200, floating: false, caption: true, tourControls: false, needsVoice: true, onlyWhenActive: false },
   reaction: { frame: "bust", width: 96, floating: true, caption: true, tourControls: false, needsVoice: false, onlyWhenActive: true },

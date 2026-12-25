@@ -1795,5 +1795,10 @@
     "previous": "Previous",
     "next": "Next",
     "stop": "Stop the tour"
+  },
+  "rashidTour": {
+    "stats": "These show your profile, your applications and your interviews.",
+    "browse": "Start here. Browse jobs, then open one to see how well you fit.",
+    "recommendations": "Jobs picked for you show up here. Each one has a reason."
   }
 }

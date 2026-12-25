@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { MOTION } from "@/lib/motion-tokens";
 import { DailyPicks } from "@/components/dashboard/DailyPicks";
 import { DailyPlan } from "@/components/dashboard/DailyPlan";
+import { RasheedPlacement } from "@/components/rashid/RasheedPlacement";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { MonthlyReport } from "@/components/dashboard/MonthlyReport";
 import { ApplicationsSummaryCard, ProfileStrengthCard, StartHereCard, hasNoCv } from "@/components/dashboard/CandidateCards";
@@ -99,7 +100,7 @@ export default function Dashboard() {
           title={greeting}
           subtitle={isAr ? "نظرة سريعة على رحلتك المهنية" : "A quick view of your career journey"}
           actions={
-            <Button asChild className="gap-2">
+            <Button asChild className="gap-2" data-rasheed="browse">
               <Link to="/app/jobs">
                 <Briefcase className="h-4 w-4" />
                 {isAr ? "تصفح الوظائف" : "Browse jobs"}
@@ -109,7 +110,7 @@ export default function Dashboard() {
         />
 
         {/* Stat row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div data-rasheed="stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <StatCard
             icon={Target}
             value={completionQuery.isLoading ? "…" : `${completionPct}%`}
@@ -144,7 +145,7 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: recommendations */}
-          <motion.section {...MOTION.presets.fadeUp} className="lg:col-span-2 space-y-6">
+          <motion.section {...MOTION.presets.fadeUp} data-rasheed="recommendations" className="lg:col-span-2 space-y-6">
             <div className="surface-card">
               <div className="flex items-center justify-between p-5 border-b border-border">
                 <h2 className="text-heading-3 flex items-center gap-2">
@@ -322,6 +323,7 @@ export default function Dashboard() {
         {/* FT-17: a labelled sponsored card below the main cards, admin-controlled, OFF by default. */}
         <AdSlot surface="dashboard" isAr={isAr} />
       </div>
+      <RasheedPlacement tour />
     </AppShell>
   );
 }

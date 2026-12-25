@@ -212,6 +212,8 @@ export interface RasheedController extends RasheedSnapshot {
   clearAttention: () => void;
   /** Candidate or employer outfit. Unknown values are ignored. */
   setVariant: (variant: RasheedVariant) => void;
+  /** Show (or clear, with null) the caption text without changing the body state. */
+  setMessage: (message: string | null) => void;
 }
 
 interface Store {
@@ -523,6 +525,10 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
     if (variant === "candidate" || variant === "employer") setStore((s) => (s.variant === variant ? s : { ...s, variant }));
   }, []);
 
+  const setMessage = useCallback((message: string | null) => {
+    setStore((s) => (s.message === message ? s : { ...s, message }));
+  }, []);
+
   useEffect(() => () => clearReturn(), [clearReturn]);
 
   const snap = useMemo(() => snapshotOf(store), [store]);
@@ -555,10 +561,11 @@ export function RasheedProvider({ children }: { children: ReactNode }) {
       guideStop,
       clearAttention,
       setVariant,
+      setMessage,
     }),
     [snap, setState, setExpression, setEmotion, setGaze, setTalking, setListening, setThinking, setProgress,
       playReaction, reset, say, hush, react, emote, setVisemes, setAnchor, lookAt, pointAt, highlight, present, guide,
-      guideNext, guidePrev, guideStop, clearAttention, setVariant],
+      guideNext, guidePrev, guideStop, clearAttention, setVariant, setMessage],
   );
 
   return (
@@ -609,4 +616,5 @@ const NOOP_CONTROLLER: RasheedController = {
   guideStop: () => {},
   clearAttention: () => {},
   setVariant: () => {},
+  setMessage: () => {},
 };

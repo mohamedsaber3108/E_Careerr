@@ -1,5 +1,6 @@
 import { SafeJobText } from "@/components/job-page/SafeJobText";
 import { filterLabel, firstSeenLabel } from "@/lib/filter-labels";
+import { RasheedPlacement } from "@/components/rashid/RasheedPlacement";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { useRef, useEffect, useState } from "react";
@@ -702,6 +703,7 @@ export default function JobDetail() {
           </div>
         </div>
       )}
+      <RasheedPlacement />
     </Layout>
   );
 }
