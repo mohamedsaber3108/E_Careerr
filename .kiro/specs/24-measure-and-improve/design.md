@@ -1,0 +1,2 @@
+# Design
+Reuse `analytics/dictionary.py` for definitions, `dashboards.py` for tiles and `EventLog` for events. New events only when a number above needs one. Assignment for experiments: hash of user id and experiment key, stored at first view. Exam results go to a table so the trend is visible. promptfoo stays as spec 12 S12-8 planned; do not add a second runner. The weekly note uses fixed sentences with numbers; a model may only shorten it.
