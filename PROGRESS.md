@@ -346,3 +346,38 @@ Undo: `bash /tmp/deploy-1218.sh undo`.
 | Spec 12 | S12-15 | RenderCV templates incl. Arabic RTL. _R13_ | ❌ |  |
 | Spec 12 | S12-16 | Uptime Kuma service and monitors. _R14_ | ❌ |  |
 | Spec 12 | S12-17 | `audit/PHASE_12_REPORT.md` with before/after numbers per item. | ❌ |  |
+
+## Upgrade 2026-12 tracker
+
+| Card | Work | Status | Evidence / blocker |
+|---|---|---|---|
+| UP-1.1 | Job text, skills, matching | ✅ | PR #253 merged into `development`; verify after release |
+| UP-1.2 | First visit and public search | ✅ | In PR #254; merged into `development` with the release PR |
+| UP-1.3 | Badge corrections | ✅ | In PR #254; merged into `development` with the release PR |
+| UP-1.4 | Public stats and shared numbers | ✅ | In PR #254; merged into `development` with the release PR |
+| UP-1.5 | Currency-safe prices | ✅ | In PR #254; merged into `development` with the release PR |
+| UP-1.6 | Job truth and repair tools | ✅ | In PR #254; merged into `development` with the release PR |
+| UP-2.1 | Plans data and admin | ✅ | PR #254 merged; switches remain OFF |
+| UP-2.2 | Pricing page and home section | ✅ | PR #254 merged; switches remain OFF |
+| UP-2.3 | Interview pack, weekly report, invite to apply | 🟡 | Local implementation exists; release and wiring verification pending |
+| UP-2.4 | Countries, currencies and tax | 🟡 | FX helpers exist; market models and full card remain |
+| UP-3.1 | Opportunity engine | 🟡 | Local branch `ecareer/batch-03-opportunity`; not opened yet |
+| UP-3.2 | Chance filter | ❌ | Switch exists; feature not built |
+| UP-4.1 | Application kit and success offer | ❌ | Claim checker exists; kit and `pricing_moments` flow remain |
+| UP-4.2 | Application authorization gates | 🟡 | `apply_gate.py` exists; end-to-end flow remains |
+| UP-4.3 | Daily job actions | ❌ | Not built |
+| UP-4.4 | Rashid auto-apply | ❌ | External company submission remains user-controlled |
+| UP-5.1 | Public tools | ❌ | Not built |
+| UP-5.2 | Content engine | ❌ | Not built |
+| UP-5.3 | First content set | ❌ | Not built |
+| UP-6.1 | Bank gateway readiness and pause | ❌ | Credentials and gateway specification remain with owner |
+| UP-7.1 | Replies and employer responses | ❌ | Not built |
+| UP-7.2 | Fair meeting flow | ❌ | Not built |
+| UP-7.3 | Hiring tasks | ❌ | Not built |
+| UP-7.4 | Profile ring | 🟡 | Local starter component tested; page wiring remains |
+| UP-7.5 | Rashid onboarding | ❌ | Not built |
+| UP-8.1 | Outcomes | ❌ | Not built |
+| UP-8.2 | Search doctor | 🟡 | Included in local opportunity branch; not merged |
+| UP-8.3 | Sharing | ❌ | Not built |
+| UP-8.4 | Market report | ❌ | Not built |
+| UP-8.5 | Spec 12 integrations | ❌ | All 17 Spec 12 rows remain open |

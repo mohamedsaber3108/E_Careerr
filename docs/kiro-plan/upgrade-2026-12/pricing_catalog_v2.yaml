@@ -1,0 +1,63 @@
+# interview_practice_text, voice_interviews and interview_company show on the plans page only when interview_practice_visible is on (PRACTICE_SPLIT.md).
+# Candidate plans v2 (2026-12-24). Replaces individual-free, -pro, -plus in docs/kiro-plan/pricing/pricing_catalog.yaml.
+# Employer plans, add-ons, grants and VAT block of that file stay as they are.
+# Every price and value here is loaded as SUGGESTED. The owner approves in the admin. Amounts in minor units.
+version: 2
+anchor_currency: USD
+egypt: {currency: EGP, vat_rate_percent: 14, vat_mode: inclusive}
+rest_of_world: {currency: USD, tax_mode: exclusive}
+
+# limit: -1 = no fixed limit (fair use), 0 = not included
+new_features:
+  - {key: auto_send, type: bool, period: none, group: apply, label_en: Rashid applies for you on E-Career jobs, label_ar: رشيد يقدم مكانك على وظايف المنصة}
+  - {key: job_tasks_active, type: limit, period: none, group: hiring, audience: employer, label_en: Jobs with a hiring task at once, label_ar: وظايف عليها مهمة توظيف في نفس الوقت}
+  - {key: task_ai_drafts, type: limit, period: month, group: hiring, audience: employer, label_en: Hiring tasks drafted by Rashid, label_ar: مهام توظيف يكتبها رشيد}
+  - {key: hire_plans_active, type: limit, period: none, group: hiring, audience: employer, label_en: New-hire plans at once, label_ar: خطط استقبال موظفين في نفس الوقت}
+  - {key: application_desk, type: limit, period: month, group: apply, label_en: Application kits prepared by Rashid, label_ar: تقديمات يجهزها رشيد}
+  - {key: job_tracks, type: limit, period: none, group: apply, label_en: Job tracks at once, label_ar: مسارات وظيفية في نفس الوقت}
+  - {key: follow_up_messages, type: bool, period: none, group: apply, label_en: Follow-up message after applying, label_ar: رسالة متابعة بعد التقديم}
+  - {key: daily_plan_size, type: number, period: none, group: find, label_en: Jobs in the daily plan, label_ar: وظائف في خطة اليوم}
+  - {key: match_reason_views, type: limit, period: month, group: find, label_en: Matches with the reason, label_ar: ترشيحات مع السبب}
+  - {key: job_alerts_count, type: limit, period: none, group: find, label_en: Job alerts, label_ar: تنبيهات الوظائف}
+  - {key: chance_filter, type: bool, period: none, group: find, label_en: Do I have a chance, label_ar: هل عندي فرصة}
+  - {key: interview_company, type: bool, period: none, group: interview, label_en: Interview for a specific company, label_ar: مقابلة على شركة بعينها}
+  - {key: profile_bilingual, type: bool, period: none, group: cv, label_en: Profile in Arabic and English, label_ar: بروفايل عربي وإنجليزي}
+  - {key: profile_viewers, type: bool, period: none, group: insight, label_en: Who viewed your profile, label_ar: مين شاف بروفايلك}
+  - {key: credits_rollover, type: limit, period: month, group: rashid, label_en: Unused credits carried over, label_ar: رصيد يترحل للشهر الجاي}
+  - {key: next_door_steps, type: number, period: none, group: find, label_en: Skills that open more jobs, label_ar: مهارات تفتحلك وظايف أكتر}
+  - {key: search_doctor, type: bool, period: none, group: insight, label_en: Weekly search check-up with one thing to try, label_ar: كشف أسبوعي على بحثك وخطوة واحدة تجربها}
+  - {key: early_access, type: bool, period: none, group: rashid, label_en: Early access, label_ar: تجربة الجديد بدري}
+
+credit_weights_add: {application_kit: 10}
+
+plans:
+  individual-free:
+    name: {en: Free, ar: مجاني}
+    prices: []
+    values: {next_door_steps: 1, search_doctor: false, auto_send: false, application_desk: 1, job_tracks: 1, follow_up_messages: false, daily_plan_size: 0, match_reason_views: 10, job_alerts_count: 1, chance_filter: true, interview_company: false, profile_bilingual: false, profile_viewers: false, credits_rollover: 0, early_access: false, ai_credits: 60, cv_tailor: 3, cover_letters: 3, assisted_apply: 5, cv_profiles: 1, voice_interviews: 1, interview_practice_text: 2}
+  individual-pro:
+    name: {en: Pro, ar: برو}
+    prices:
+      - {slug: individual-pro-monthly, interval: month, currency: EGP, amount: 9900}
+      - {slug: individual-pro-yearly, interval: year, currency: EGP, amount: 99000}
+      - {slug: individual-pro-monthly-usd, interval: month, currency: USD, amount: 299}
+      - {slug: individual-pro-yearly-usd, interval: year, currency: USD, amount: 2990}
+    values: {next_door_steps: 3, search_doctor: true, auto_send: true, application_desk: 30, job_tracks: 1, follow_up_messages: false, daily_plan_size: 3, match_reason_views: -1, job_alerts_count: 10, chance_filter: true, interview_company: false, profile_bilingual: false, profile_viewers: false, credits_rollover: 0, early_access: false, ai_credits: 800, cv_tailor: 40, cover_letters: 40, assisted_apply: 60, cv_profiles: 5, voice_interviews: 4, interview_practice_text: 20}
+  individual-plus:            # slug stays, public name changes from Plus to Max
+    name: {en: Max, ar: ماكس}
+    prices:
+      - {slug: individual-plus-monthly, interval: month, currency: EGP, amount: 16900}   # was 19900
+      - {slug: individual-plus-yearly, interval: year, currency: EGP, amount: 169000}    # was 199000
+      - {slug: individual-max-monthly-usd, interval: month, currency: USD, amount: 499}
+      - {slug: individual-max-yearly-usd, interval: year, currency: USD, amount: 4990}
+    values: {next_door_steps: 3, search_doctor: true, auto_send: true, application_desk: 70, job_tracks: 2, follow_up_messages: true, daily_plan_size: 5, match_reason_views: -1, job_alerts_count: -1, chance_filter: true, interview_company: true, profile_bilingual: true, profile_viewers: true, credits_rollover: 1000, early_access: true, ai_credits: 2000, cv_tailor: 100, cover_letters: 100, assisted_apply: 150, cv_profiles: 20, voice_interviews: 10, interview_practice_text: -1}
+
+addons_new:
+  - {slug: addon-search-pass-7, audience: individual, duration_days: 7, gives_plan: individual-pro, amount_egp: null, amount_usd: null, active: false, note: price waits for the owner}
+
+# Added to the existing employer plans, prices untouched. SUGGESTED: the owner has not decided these limits.
+employer_feature_additions:
+  employer-free: {job_tasks_active: 1, task_ai_drafts: 1, hire_plans_active: 0}
+  employer-starter: {job_tasks_active: 3, task_ai_drafts: 5, hire_plans_active: 1}
+  employer-growth: {job_tasks_active: 15, task_ai_drafts: 30, hire_plans_active: 5}
+  employer-scale: {job_tasks_active: -1, task_ai_drafts: 100, hire_plans_active: 20}

@@ -1,0 +1,40 @@
+# Markets seed. rate and local price come from the FX table at run time, NOT from this file.
+# tax_rate values are copied from the owner's Global Pricing file and are UNCHECKED. collect_tax stays false
+# outside Egypt until the owner's accountant confirms registration in that country.
+markets:
+  - {country: EG, currency: EGP, price_mode: egp_fixed, rounding: none, tax_rate: 14, tax_label: VAT, collect_tax: true}
+  - {country: IN, currency: INR, rounding: nearest_9, tax_rate: 18, tax_label: GST}
+  - {country: PK, currency: PKR, rounding: nearest_9, tax_rate: null, tax_label: Sales tax, note: file says 15 to 18 by region}
+  - {country: BD, currency: BDT, rounding: nearest_9, tax_rate: 15, tax_label: VAT}
+  - {country: ID, currency: IDR, rounding: nearest_1000, tax_rate: 11, tax_label: VAT}
+  - {country: NG, currency: NGN, rounding: nearest_x99, tax_rate: 7.5, tax_label: VAT}
+  - {country: KE, currency: KES, rounding: nearest_9, tax_rate: 16, tax_label: VAT}
+  - {country: MY, currency: MYR, rounding: nearest_0.90, tax_rate: 8, tax_label: SST}
+  - {country: SA, currency: SAR, rounding: nearest_0.09, tax_rate: 15, tax_label: VAT}
+  - {country: AE, currency: AED, rounding: nearest_0.09, tax_rate: 5, tax_label: VAT}
+  - {country: JO, currency: JOD, rounding: nearest_0.09, tax_rate: 16, tax_label: Sales tax}
+  - {country: MA, currency: MAD, rounding: nearest_0.09, tax_rate: 20, tax_label: VAT}
+  - {country: TR, currency: TRY, rounding: nearest_9, tax_rate: 20, tax_label: VAT}
+  - {country: GB, currency: GBP, rounding: nearest_0.09, tax_rate: 20, tax_label: VAT}
+  - {country: DE, currency: EUR, rounding: nearest_0.09, tax_rate: 19, tax_label: VAT}
+  - {country: FR, currency: EUR, rounding: nearest_0.09, tax_rate: 20, tax_label: VAT}
+  - {country: IT, currency: EUR, rounding: nearest_0.09, tax_rate: 22, tax_label: VAT}
+  - {country: ES, currency: EUR, rounding: nearest_0.09, tax_rate: 21, tax_label: VAT}
+  - {country: NL, currency: EUR, rounding: nearest_0.09, tax_rate: 21, tax_label: VAT}
+  - {country: AU, currency: AUD, rounding: nearest_0.09, tax_rate: 10, tax_label: GST}
+  - {country: SG, currency: SGD, rounding: nearest_0.09, tax_rate: 9, tax_label: GST}
+  - {country: JP, currency: JPY, rounding: whole, tax_rate: 10, tax_label: JCT}
+  - {country: PH, currency: PHP, rounding: nearest_9, tax_rate: 12, tax_label: VAT}
+  - {country: TH, currency: THB, rounding: nearest_9, tax_rate: 7, tax_label: VAT}
+  - {country: ZA, currency: ZAR, rounding: nearest_9, tax_rate: 15, tax_label: VAT}
+  - {country: US, currency: USD, rounding: none, tax_rate: null, tax_label: Sales tax, note: by state}
+  - {country: ZZ, currency: USD, rounding: none, tax_rate: null, tax_label: Tax}
+defaults: {price_mode: usd_converted, collect_tax: false}
+fixtures:   # [pro_month, max_month] from the owner's file; only for tests of the converter
+  INR: [279, 459]
+  PKR: [829, 1399]
+  BDT: [379, 629]
+  IDR: [55000, 92000]
+  NGN: [4199, 6999]
+  KES: [389, 649]
+  MYR: [12.90, 20.90]
