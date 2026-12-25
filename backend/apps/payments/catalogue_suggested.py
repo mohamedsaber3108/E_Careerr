@@ -87,6 +87,10 @@ ADDONS = [
     ("addon-cv-unlock-20", "employer", 29900, {"candidate_search": 20}, None, "20 CV unlocks", "فتح ٢٠ سيرة ذاتية"),
 ]
 
+# Seven days of Pro for a short search. INACTIVE and with no price: it cannot be switched on until the owner sets one.
+SEARCH_PASS = ("addon-search-pass-7", "individual", 0, {"plan": "individual-pro"}, 7, "7-day search pass",
+               "باقة بحث 7 أيام")
+
 SPRINT = {"slug": "sprint", "name_en": "Hiring sprint", "name_ar": "حزمة التوظيف السريع", "price_amount": 179900,
           "items": [("employer-growth", 1), ("addon-featured-boost", 3)]}
 
@@ -120,9 +124,9 @@ def apply_suggested(plan_model, feature_model, cell_model, plan_slugs=None) -> i
 
 
 def ensure_addons(package_model, spec_model) -> int:
-    """Create the 7 add-on Packages (INACTIVE) with their AddonSpec. Existing rows are left exactly as they are."""
+    """Create the add-on Packages (INACTIVE) with their AddonSpec. Existing rows are left exactly as they are."""
     made = 0
-    for slug, audience, amount, grants, days, name_en, name_ar in ADDONS:
+    for slug, audience, amount, grants, days, name_en, name_ar in (*ADDONS, SEARCH_PASS):
         pkg, created = package_model.objects.get_or_create(slug=slug, defaults={
             "name": name_en, "audience": audience, "price_amount": amount, "currency": "EGP",
             "interval": "one_time", "is_active": False,

@@ -54,6 +54,13 @@ def _signed_in(request) -> bool:
     return any(n in request.COOKIES for n in names)
 
 
+def credit_uses() -> dict:
+    """What credits buy, in human words: credits per short talk (ten messages) and per application kit."""
+    from .entitlements import ai_credit_cost
+
+    return {"talk": 10 * ai_credit_cost("rashid_message", 1), "application_kit": ai_credit_cost("application_kit", 10)}
+
+
 def build(audience: str | None) -> dict:
     """The public catalogue for one audience filter. Reads only what an owner has approved and made live:
     public plans, their approved values, and prices that are switched on and have started."""
@@ -99,13 +106,13 @@ def build(audience: str | None) -> dict:
                        "duration_days": p.addon_spec.duration_days,
                        "grants": [{"key": k, "amount": v, "label_en": feats[k].label_en if k in feats else k,
                                    "label_ar": feats[k].label_ar if k in feats else ""}
-                                  for k, v in p.addon_spec.grants_json.items()]})
+                                  for k, v in p.addon_spec.grants_json.items() if k != "plan"]})
     bundles = [{"slug": b.slug, "name_en": b.name_en, "name_ar": b.name_ar, "amount": b.price_amount,
                 "currency": b.currency,
                 "items": [{"package": i.package.slug, "name_en": i.package.name, "quantity": i.quantity}
                           for i in b.items.select_related("package")]}
                for b in Bundle.objects.filter(is_active=True).order_by("slug")]
-    return {"plans": out, "vat": _vat(), "addons": addons, "bundles": bundles, **({"layout": 2} if v2 else {})}
+    return {"plans": out, "vat": _vat(), "addons": addons, "bundles": bundles, **({"layout": 2, "credit_uses": credit_uses()} if v2 else {})}
 
 
 class PublicCatalogueView(APIView):

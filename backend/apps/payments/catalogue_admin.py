@@ -59,6 +59,8 @@ def _clean_grants(raw) -> dict:
 def _execute_activate(req) -> dict:
     model, uuid = req.payload["model"], req.payload["uuid"]
     if model == "addon":
+        if Package.objects.filter(uuid=uuid, price_amount__lte=0).exists():
+            raise ValueError("an add-on needs a price before it is switched on")
         Package.objects.filter(uuid=uuid, addon_spec__isnull=False).update(is_active=True)
         # an older seed wrote an internal note here; it must not reach the public list
         Package.objects.filter(uuid=uuid, description__startswith="Add-on. Suggested price").update(description="")

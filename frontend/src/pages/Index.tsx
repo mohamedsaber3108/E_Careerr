@@ -29,6 +29,7 @@ const CompanySpotlight = lazy(() => import("@/components/landing/CompanySpotligh
 const SavedJobsTeaser = lazy(() => import("@/components/landing/SavedJobsTeaser").then((m) => ({ default: m.SavedJobsTeaser })));
 const StatsStrip = lazy(() => import("@/components/landing/ScrollSections").then((m) => ({ default: m.StatsStrip })));
 const WhyUsamSection = lazy(() => import("@/components/landing/ScrollSections").then((m) => ({ default: m.WhyUsamSection })));
+const HomePlans = lazy(() => import("@/components/landing/HomePlans").then((m) => ({ default: m.HomePlans })));
 const FaqSection = lazy(() => import("@/components/landing/FaqSection").then((m) => ({ default: m.FaqSection })));
 import type { Industry } from "@/data/types";
 
@@ -228,6 +229,9 @@ export default function Index() {
 
       {/* ═══ WHY USAM ═══ */}
       <LazySection minHeight={360}><WhyUsamSection isAr={isAr} reduced={reduced} /></LazySection>
+
+      {/* ═══ PLANS (switch: pricing_home_section) ═══ */}
+      <Suspense fallback={null}><HomePlans /></Suspense>
 
       {/* ═══ FAQ ═══ */}
       <LazySection minHeight={360}><FaqSection /></LazySection>

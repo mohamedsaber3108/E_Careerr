@@ -13,6 +13,7 @@ ai_credit_weights:
   cv_tailor: 5
   voice_interview_minute: 3
   portfolio_review: 20
+  application_kit: 10
 
 features:
   - {key: job_search, type: bool}

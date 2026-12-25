@@ -262,3 +262,25 @@ def test_the_token_command_is_read_only_and_prints(capsys):
     call_command("print_ai_token_averages")
     assert "assumed" in capsys.readouterr().out
     assert plan_changes.usd_per_credit() == (Decimal("0.0006"), False)
+
+
+def test_a_search_pass_gives_the_plan_for_its_days_and_cannot_be_sold_without_a_price():
+    from apps.payments.catalogue_admin import _execute_activate
+    from apps.payments.models import AddonPurchase
+
+    pkg = Package.objects.get(slug="addon-search-pass-7")
+    assert pkg.is_active is False and pkg.price_amount == 0
+    with pytest.raises(ValueError):
+        _execute_activate(type("R", (), {"payload": {"model": "addon", "uuid": str(pkg.uuid)}}))
+    user = User.objects.create_user(email="pass@example.test", password=None)
+    assert ent.plan_for(ent.subject_of(user)).slug == "individual-free"
+    buy = AddonPurchase.objects.create(subject_type="user", subject_id=str(user.pk), package=pkg,
+                                       grants_json=pkg.addon_spec.grants_json,
+                                       expires_at=timezone.now() + timedelta(days=7))
+    assert ent.plan_for(ent.subject_of(user)).slug == "individual-pro"
+    assert ent.resolve(user, "ai_credits").value == 800
+    Subscription.objects.create(subject_type="user", subject_id=str(user.pk), plan=Plan.objects.get(slug="individual-plus"))
+    assert ent.plan_for(ent.subject_of(user)).slug == "individual-plus"
+    AddonPurchase.objects.filter(pk=buy.pk).update(expires_at=timezone.now())
+    Subscription.objects.all().delete()
+    assert ent.plan_for(ent.subject_of(user)).slug == "individual-free"
