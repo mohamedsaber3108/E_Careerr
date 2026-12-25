@@ -33,16 +33,15 @@ overwrite, and never delete anything from Career before that.
    branch `ecareer/feat-ft25-practice-export` (commit `1e8b4681`): interviews,
    coding practice and assessment apps, with README + MANIFEST. Nothing
    removed from Career.
-2. **Hide the pages in Career — NOT STARTED.** Add a feature flag
-   `education_practice_visible`, default OFF, and hide the three Career
-   pages and their nav links behind it. Do this on the same branch
-   (`ecareer/feat-ft25-practice-export`) when there's a free PR slot.
-3. **Push the package to E_USAMM — unblocked, not yet done.** Push
-   `docs/exports/education-practice-hub/` (as its own clearly separated
-   folder, e.g. `docs/incoming/career-practice-export/`) onto
-   `claude/incoming-from-career-practice-hub` in E_USAMM, or a follow-up
-   branch off it. Do not touch `backend/api/practice/` or
-   `backend/api/simulations/` there.
+2. **Hide the pages in Career — DONE** (PR #248, switch `education_practice_visible`, OFF).
+3. **Push the package to E_USAMM — DONE 2026-12-23.** Branch `claude/career-practice-import` in E_USAMM (off
+   `claude/incoming-from-career-practice-hub`), draft PR #569 into that branch:
+   the package under `docs/incoming/career-practice-export/`, `docs/incoming/CAREER_PRACTICE_MERGE_PLAN.md`, and an
+   importer that creates INACTIVE `PracticeProblem` rows from Career's questions. Nothing in `backend/api/practice/`
+   models, views, graders or migrations changed; `backend/api/simulations/` untouched. The merge shape was a judgment
+   call (owner instruction 2026-12-23): keep E_USAMM's data model; not `ItemTemplate`, because its validator needs a
+   parameterised, varied stem. The owner can override. Career side: `manage.py export_practice_content --out <file>`
+   (read only, no user data) writes the file the importer reads.
 4. **Deletion from Career — waits.** Only after E_USAMM's developer
    confirms the merge strategy, and the owner gives a final go-ahead.
 

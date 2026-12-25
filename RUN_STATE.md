@@ -1,11 +1,11 @@
 # RUN_STATE — read this first every time you start (see KIRO_MASTER_RUN_ORDER.md section 1)
 
-Updated 2026-12-23 (evening) by Claude.
+Updated 2026-12-25 by Claude.
 
 | Field | Value |
 |---|---|
 | Phase | A done: `main` at release 1220 (merge commit `f62da30`) and **DEPLOYED to the live server** — confirmed via part3: all health/route checks PASS, all new feature flags OFF as expected. Phase B: B1-B5 of batch 01 done, Rashid spec 11 batches 1-2 done, FT-25 step 2 done. All six PRs (#241-#246, #248-#249; #247 replaced by #249) and the release PR #250 are merged. |
-| Current step | Backlog item 1 (Rashid placement, S11-22) built on `ecareer/feat-rashid-placement`, PR opened right after the push. Next in order: 2) FT-25 step 3 handoff to E_USAMM, 3) Spec 14 B6-B10, 4) Spec 12. |
+| Current step | Claude now executes the upgrade cards itself (Kiro is out of credits, owner order 2026-12-24). Phase 1 (cards 1.1 to 1.6): #253 merged, #254 open; #251 (Rashid placement) merged; #252 (FT-25 step 3 exporter) carried in #254. Next: phase 2, plans and prices as data (card 2.1), then the pricing page (2.2), S14-B6 to B8 (2.3), markets (2.4). |
 | Waiting on owner | 1) DONE — deployed 2026-12-23; 2) `SES_SNS_TOPIC_ARN`; 3) Rashid: sign the Rive asset approval list + confirm commercial art rights in `docs/decisions/0012-rasheed-runtime.md`; finding/commissioning an artist for `rasheed.riv` — not urgent, vector fallback works live without it |
 | Batch | 01 = S14-B1..B5: ALL MERGED (#241 B1/B2, #245 B3/B4/B5). Rashid (spec 11) batches 1 and 2: ALL MERGED (#246, #249 — #249 replaces the closed #247, same content, rebuilt after a squash-merge orphaned its history). |
 | FT-25 / Education transfer | Side track — see `docs/FT25_EDUCATION_TRANSFER_SIDE_TRACK.md`. Step 2 MERGED (#248, flag `education_practice_visible`, OFF). Code handoff to `mohamedsaber3108/E_USAMM` (branch `claude/incoming-from-career-practice-hub`) still the open side-track item. |
