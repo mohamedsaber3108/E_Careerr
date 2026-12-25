@@ -50,3 +50,12 @@ def run_dunning() -> dict | None:
     from . import dunning
 
     return dunning.run()
+
+
+@shared_task(name="apps.payments.tasks.give_rollover_credits")
+@single_instance("payments.give_rollover_credits", ttl=1800)
+def give_rollover_credits() -> int:
+    """Daily, once per person and month: carry unused plan credits over. No-op while `credits_rollover` is off."""
+    from . import rollover
+
+    return rollover.run()

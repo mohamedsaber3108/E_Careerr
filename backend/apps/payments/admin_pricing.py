@@ -402,7 +402,7 @@ def _execute_mass_grant(req) -> dict:
 
 approvals.register(approvals.ApprovalAction(
     key="pricing.price_activate", request_permission=PERM, approve_permission=PERM, execute=_execute_price,
-    risk="high"))
+    risk="high", solo_after_minutes=approvals.SOLO_DELAY_MINUTES))
 approvals.register(approvals.ApprovalAction(
     key="pricing.mass_grant", request_permission=PERM, approve_permission=PERM, execute=_execute_mass_grant,
     risk="high"))

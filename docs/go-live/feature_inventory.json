@@ -608,6 +608,7 @@
    ],
    "beat": [
     "apps.payments.tasks.expire_trials",
+    "apps.payments.tasks.give_rollover_credits",
     "apps.payments.student_evidence.purge_student_evidence",
     "apps.payments.tasks.process_renewal_grace",
     "apps.payments.tasks.run_dunning",

@@ -30,9 +30,30 @@ CATEGORY = "catalogue"
 #                   default=False (apps/rashid/views_upgrade.py).
 #   monthly_report  (FT-18) has a live API route and starts OFF by owner order; the view and the builder read it
 #                   with default=False (apps/analytics/monthly_report.py, views_monthly.py).
+#   UPGRADE_KEYS    (upgrade 2026-12) each is turned on by the owner once its own card is built.
+UPGRADE_KEYS = frozenset({
+    "auto_send",
+    "job_tasks_active",
+    "task_ai_drafts",
+    "hire_plans_active",
+    "application_desk",
+    "job_tracks",
+    "follow_up_messages",
+    "daily_plan_size",
+    "match_reason_views",
+    "job_alerts_count",
+    "chance_filter",
+    "interview_company",
+    "profile_bilingual",
+    "profile_viewers",
+    "credits_rollover",
+    "next_door_steps",
+    "search_doctor",
+    "early_access",
+})
 SEED_OFF = frozenset({"featured_jobs", "priority_support", "urgent_badge", "rashid_reactions", "rashid_cosmetics",
                       "job_trust_signals", "daily_plan", "company_insight", "rashid_upgrade_moments",
-                      "monthly_report"})
+                      "monthly_report"}) | UPGRADE_KEYS
 
 
 def seed_state(key: str) -> bool:

@@ -248,6 +248,11 @@ app.conf.beat_schedule = {
         'task': 'apps.payments.tasks.expire_trials',
         'schedule': crontab(hour=1, minute=30),  # 1:30 AM daily
     },
+    # Upgrade 2026-12: carry unused plan credits into the new month (no-op while `credits_rollover` is off).
+    'give-rollover-credits': {
+        'task': 'apps.payments.tasks.give_rollover_credits',
+        'schedule': crontab(hour=0, minute=40),
+    },
     # P09: MPGS money checks. Both no-op while PAYMENTS_ENABLED or their own switch is off.
     'payments-reconcile-daily': {
         'task': 'apps.payments.tasks.reconcile_daily',

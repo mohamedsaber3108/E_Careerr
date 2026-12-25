@@ -6,6 +6,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core import flags
+
 from . import catalogue_cache
 from .catalogue_suggested import VAT_DEFAULT
 from .models import Currency, Bundle, Feature, Package, Plan, PricingSetting
@@ -22,8 +24,6 @@ def _vat() -> dict:
 def purchase_open() -> bool:
     """True only when the `checkout` and `addon_checkout` switches are on and PAYMENTS_ENABLED is true."""
     from django.conf import settings
-
-    from apps.core import flags
 
     return bool(getattr(settings, "PAYMENTS_ENABLED", False)
                 and flags.is_enabled("checkout", default=False)
@@ -59,10 +59,13 @@ def build(audience: str | None) -> dict:
     public plans, their approved values, and prices that are switched on and have started."""
     from .catalogue_suggested import SUGGESTED_SOURCE
     from .price_schedule import live_prices
+    from .sellable import LIVE, states
 
     plans = Plan.objects.filter(is_public=True, is_active=True, is_custom=False, company__isnull=True)
     if audience in ("individual", "employer"):
         plans = plans.filter(audience=audience)
+    v2 = flags.is_enabled("plans_v2", default=False)
+    live = {k for k, s in states(Feature.objects.values_list("key", flat=True)).items() if s == LIVE} if v2 else set()
     out = []
     for plan in plans.prefetch_related("plan_features__feature").order_by("audience", "sort", "slug"):
         features = [
@@ -72,11 +75,19 @@ def build(audience: str | None) -> dict:
             if pf.feature.is_active and _included(pf.value_json) and pf.source != SUGGESTED_SOURCE
         ]
         features.sort(key=lambda f: f["key"])
+        extra = {}
+        if v2:  # grouped, in page order, and only what works today
+            order = {pf.feature.key: pf.feature for pf in plan.plan_features.all()}
+            features = [{**f, "group": order[f["key"]].group or "more"} for f in features if f["key"] in live]
+            features.sort(key=lambda f: (order[f["key"]].sort or 999, f["key"]))
+            shown = {f["key"] for f in features}
+            extra = {"tagline_en": plan.tagline_en, "tagline_ar": plan.tagline_ar, "highlight": plan.highlight,
+                     "benefits": [k for k in plan.benefits if k in shown][:3]}
         prices = [{"interval": p.interval, "amount": p.amount, "currency": p.currency}
                   for p in live_prices(plan.prices.all())
                   if p.currency == Currency.EGP]  # the pages show one market until spec 16 picks it per visitor
         out.append({"slug": plan.slug, "name_en": plan.name_en, "name_ar": plan.name_ar,
-                    "audience": plan.audience, "features": features, "prices": prices})
+                    "audience": plan.audience, "features": features, "prices": prices, **extra})
     addons = []
     qs = Package.objects.filter(is_active=True, addon_spec__isnull=False).select_related("addon_spec")
     if audience in ("individual", "employer"):
@@ -94,7 +105,7 @@ def build(audience: str | None) -> dict:
                 "items": [{"package": i.package.slug, "name_en": i.package.name, "quantity": i.quantity}
                           for i in b.items.select_related("package")]}
                for b in Bundle.objects.filter(is_active=True).order_by("slug")]
-    return {"plans": out, "vat": _vat(), "addons": addons, "bundles": bundles}
+    return {"plans": out, "vat": _vat(), "addons": addons, "bundles": bundles, **({"layout": 2} if v2 else {})}
 
 
 class PublicCatalogueView(APIView):

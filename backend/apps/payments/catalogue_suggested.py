@@ -34,6 +34,25 @@ SUGGESTED: dict[str, dict[str, object]] = {
     "daily_plan": dict(zip(INDIVIDUAL, (False, True, True))),  # spec 14 E2: a curated daily list is a paid feature (owner direction)
     "ad_free": dict(zip(INDIVIDUAL, (False, True, True))),  # FT-17: paid plans see no ads; the master switch `ads` is OFF anyway
     "monthly_report": dict(zip(INDIVIDUAL, (False, True, True))),  # FT-18: deep analysis is a paid feature (owner direction)
+    # Upgrade 2026-12. Values wait for the owner; every switch starts OFF.
+    "auto_send": dict(zip(INDIVIDUAL, (False, True, True))),
+    "job_tasks_active": dict(zip(EMPLOYER, (1, 3, 15, -1))),
+    "task_ai_drafts": dict(zip(EMPLOYER, (1, 5, 30, 100))),
+    "hire_plans_active": dict(zip(EMPLOYER, (0, 1, 5, 20))),
+    "application_desk": dict(zip(INDIVIDUAL, (1, 30, 70))),
+    "job_tracks": dict(zip(INDIVIDUAL, (1, 1, 2))),
+    "follow_up_messages": dict(zip(INDIVIDUAL, (False, False, True))),
+    "daily_plan_size": dict(zip(INDIVIDUAL, (0, 3, 5))),
+    "match_reason_views": dict(zip(INDIVIDUAL, (10, -1, -1))),
+    "job_alerts_count": dict(zip(INDIVIDUAL, (1, 10, -1))),
+    "chance_filter": dict(zip(INDIVIDUAL, (True, True, True))),
+    "interview_company": dict(zip(INDIVIDUAL, (False, False, True))),
+    "profile_bilingual": dict(zip(INDIVIDUAL, (False, False, True))),
+    "profile_viewers": dict(zip(INDIVIDUAL, (False, False, True))),
+    "credits_rollover": dict(zip(INDIVIDUAL, (0, 0, 1000))),
+    "next_door_steps": dict(zip(INDIVIDUAL, (1, 3, 3))),
+    "search_doctor": dict(zip(INDIVIDUAL, (False, True, True))),
+    "early_access": dict(zip(INDIVIDUAL, (False, False, True))),
 }
 
 # The first seed wrote these placeholders on individual-pro and individual-plus; they may be replaced.

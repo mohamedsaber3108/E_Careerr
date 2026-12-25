@@ -2,7 +2,7 @@
 Cache for the public catalogue: 60 seconds, one entry per audience filter, no user data in the key or the body.
 
 The key carries a version number. Anything that can change the public page bumps it (`invalidate`), so the next
-request rebuilds: a saved or deleted plan, matrix cell, price, package, add-on, bundle, feature or pricing setting,
+request rebuilds: a saved or deleted switch, plan, matrix cell, price, package, add-on, bundle, feature or pricing setting,
 and the explicit calls when a price is approved or switched on (those use queryset updates, which send no signal).
 """
 from __future__ import annotations
@@ -45,6 +45,8 @@ def connect() -> None:
     from .models import (AddonSpec, Bundle, BundleItem, Feature, Package, Plan, PlanFeature, PlanPrice,
                          PricingSetting)
 
-    for model in (Plan, PlanFeature, PlanPrice, Package, AddonSpec, Bundle, BundleItem, Feature, PricingSetting):
+    from apps.core.models import FeatureFlag
+
+    for model in (FeatureFlag, Plan, PlanFeature, PlanPrice, Package, AddonSpec, Bundle, BundleItem, Feature, PricingSetting):
         post_save.connect(invalidate, sender=model, dispatch_uid=f"catalogue-cache-save-{model.__name__}")
         post_delete.connect(invalidate, sender=model, dispatch_uid=f"catalogue-cache-delete-{model.__name__}")

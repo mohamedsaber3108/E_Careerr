@@ -46,6 +46,8 @@ class Feature(UUIDModel):
     gating_endpoints = models.JSONField(default=list, blank=True)
     legacy_field = models.CharField(max_length=60, blank=True, help_text="core.SubscriptionPlan field this maps to")
     is_active = models.BooleanField(default=True, db_index=True)
+    group = models.CharField(max_length=20, blank=True, default="", help_text="Heading on the plans page")
+    sort = models.PositiveIntegerField(default=0, help_text="Order inside its heading")
 
     class Meta:
         db_table = "payments_feature"
@@ -68,6 +70,10 @@ class Plan(UUIDModel):
                                        related_name="catalogue_plan")
     sort = models.IntegerField(default=0)
     is_active = models.BooleanField(default=True, db_index=True)
+    tagline_en = models.CharField(max_length=200, blank=True, default="")
+    tagline_ar = models.CharField(max_length=200, blank=True, default="")
+    benefits = models.JSONField(default=list, blank=True, help_text="Feature keys shown on the plan card, best first")
+    highlight = models.BooleanField(default=False, help_text="Shown as the suggested plan")
     admin_edited = models.BooleanField(default=False, help_text="Set when an admin edits it; the seed then skips it")
 
     class Meta:

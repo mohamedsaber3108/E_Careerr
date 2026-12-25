@@ -22469,3 +22469,159 @@ msgstr "العينة"
 
 msgid "Not enough yet"
 msgstr "لسه البيانات مش كفاية"
+
+msgid "Saved as a draft. Check it, then publish it."
+msgstr "اتحفظت كمسودة. راجعها ثم انشرها."
+
+msgid "Find"
+msgstr "البحث"
+
+msgid "CV"
+msgstr "السيرة الذاتية"
+
+msgid "Interviews"
+msgstr "المقابلات"
+
+msgid "Rashid"
+msgstr "رشيد"
+
+msgid "Insight"
+msgstr "التحليلات"
+
+msgid "Hiring"
+msgstr "التوظيف"
+
+msgid "Team"
+msgstr "الفريق"
+
+msgid "More"
+msgstr "المزيد"
+
+msgid "Plan changes"
+msgstr "تعديل الباقات والأسعار"
+
+msgid "Sent for approval. If you are the only approver, you can approve it yourself after 10 minutes on the Approvals page."
+msgstr "تم الإرسال للموافقة. إذا كنت المسؤول الوحيد عن الموافقة، يمكنك الموافقة بنفسك بعد 10 دقائق من صفحة الموافقات."
+
+msgid "The changes were undone."
+msgstr "تم التراجع عن التعديلات."
+
+msgid "Left as they are, because they changed after publishing: %s"
+msgstr "تُركت كما هي لأنها تغيرت بعد النشر: %s"
+
+msgid "Only a draft can be discarded."
+msgstr "يمكن استبعاد المسودة فقط."
+
+msgid "Draft discarded."
+msgstr "تم استبعاد المسودة."
+
+msgid "Change names, limits and prices as a draft. See the page and the cost first, then publish. Every publish can be undone."
+msgstr "عدّل الأسماء والحدود والأسعار في مسودة. شاهد الصفحة والتكلفة أولا ثم انشر. يمكن التراجع عن أي نشر."
+
+msgid "Name of the new draft"
+msgstr "اسم المسودة الجديدة"
+
+msgid "Start a draft"
+msgstr "ابدأ مسودة"
+
+msgid "The page after publishing"
+msgstr "الصفحة بعد النشر"
+
+msgid "no fixed limit"
+msgstr "بدون حد ثابت"
+
+msgid "switched off, not shown"
+msgstr "متوقفة ولا تظهر"
+
+msgid "This draft changes no plan yet."
+msgstr "هذه المسودة لا تغير أي باقة بعد."
+
+msgid "Worst case: every credit used"
+msgstr "أسوأ حالة: استخدام كل الرصيد"
+
+msgid "AI cost"
+msgstr "تكلفة الذكاء الاصطناعي"
+
+msgid "Left after VAT and fees"
+msgstr "المتبقي بعد الضريبة والرسوم"
+
+msgid "No limit on credits: the cost has no ceiling."
+msgstr "الرصيد بلا حد: التكلفة ليس لها سقف."
+
+msgid "Based on an assumed cost per credit, because there are too few real calls yet."
+msgstr "محسوبة بتكلفة افتراضية لكل رصيد، لأن عدد الاستخدامات الفعلية ما زال قليلا."
+
+msgid "Who it touches"
+msgstr "من يتأثر"
+
+msgid "Subscribers now"
+msgstr "المشتركون الآن"
+
+msgid "Goes up"
+msgstr "يزيد"
+
+msgid "Goes down"
+msgstr "يقل"
+
+msgid "Already above the new limit"
+msgstr "تجاوزوا الحد الجديد بالفعل"
+
+msgid "The cost is high. Type publish to confirm"
+msgstr "التكلفة مرتفعة. اكتب publish للتأكيد"
+
+msgid "Publish"
+msgstr "نشر"
+
+msgid "Undo these changes"
+msgstr "تراجع عن هذه التعديلات"
+
+msgid "Open Approvals"
+msgstr "افتح الموافقات"
+
+msgid "Save the draft"
+msgstr "احفظ المسودة"
+
+msgid "Name (English)"
+msgstr "الاسم (بالإنجليزية)"
+
+msgid "Name (Arabic)"
+msgstr "الاسم (بالعربية)"
+
+msgid "Line under the name (English)"
+msgstr "السطر تحت الاسم (بالإنجليزية)"
+
+msgid "Line under the name (Arabic)"
+msgstr "السطر تحت الاسم (بالعربية)"
+
+msgid "Main benefits (feature keys, comma between)"
+msgstr "أهم المزايا (مفاتيح المزايا، بينها فاصلة)"
+
+msgid "Suggested plan"
+msgstr "الباقة المقترحة"
+
+msgid "On the public page"
+msgstr "تظهر في الصفحة العامة"
+
+msgid "Empty: not in the plan. -1: no fixed limit. 0: not included."
+msgstr "فارغ: ليست في الباقة. -1: بدون حد ثابت. 0: غير مشمولة."
+
+msgid "Heading and order"
+msgstr "العنوان والترتيب"
+
+msgid "%(n)s line"
+msgid_plural "%(n)s lines"
+msgstr[0] "%(n)s سطر"
+msgstr[1] "%(n)s سطر"
+msgstr[2] "%(n)s سطر"
+msgstr[3] "%(n)s سطر"
+msgstr[4] "%(n)s سطر"
+msgstr[5] "%(n)s سطر"
+
+msgid "%(n)s change"
+msgid_plural "%(n)s changes"
+msgstr[0] "%(n)s تعديل"
+msgstr[1] "%(n)s تعديل"
+msgstr[2] "%(n)s تعديل"
+msgstr[3] "%(n)s تعديل"
+msgstr[4] "%(n)s تعديل"
+msgstr[5] "%(n)s تعديل"

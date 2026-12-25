@@ -15,6 +15,7 @@ from django.db import connections
 from django.db.backends.sqlite3.base import DatabaseWrapper
 from rest_framework.test import APIClient
 
+from apps.payments.catalogue_switches import UPGRADE_KEYS
 from apps.core import go_live
 from apps.core.tests_flag_seeds import WANTED  # the seeded-switch table: every key there starts OFF, except below
 
@@ -46,7 +47,7 @@ SEED_ORDER = [
 # job_trust_signals (spec 14 E1) is read with default=False in the job serializers and seeded OFF.
 CODE_DEFAULT_OFF_EXTRA = {"entitlements_enforced", "promotions", "daily_picks", "featured_jobs", "priority_support",
                           "urgent_badge", "rashid_reactions", "rashid_cosmetics", "job_trust_signals", "daily_plan",
-                          "company_insight", "rashid_upgrade_moments", "monthly_report"}
+                          "company_insight", "rashid_upgrade_moments", "monthly_report"} | UPGRADE_KEYS
 
 
 def _code_default(key: str) -> bool:

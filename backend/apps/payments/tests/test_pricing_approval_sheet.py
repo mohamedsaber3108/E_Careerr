@@ -9,11 +9,13 @@ from django.contrib.auth import get_user_model
 
 from apps.core.models import AuditEvent
 from apps.payments import catalogue_suggested as s
-from apps.payments.catalogue_labels import NEW_FEATURES
+from apps.payments.catalogue_labels import NEW_FEATURES as ALL_NEW
+from apps.payments.catalogue_switches import UPGRADE_KEYS
 from apps.payments.management.commands import pricing_approval_table as cmd
 from apps.payments.models import Plan, PlanFeature
 
 User = get_user_model()
+NEW_FEATURES = {k: v for k, v in ALL_NEW.items() if k not in UPGRADE_KEYS}  # the sheet lists approved values only
 SHEET = Path(__file__).resolve().parents[4] / "audit" / "PRICING_APPROVAL.md"
 
 
@@ -78,7 +80,7 @@ def test_the_owner_can_approve_the_suggested_values_of_a_plan_without_changing_t
     assert c.post(url, {}, format="json").status_code == 400  # reason
     before = {pf.feature.key: pf.value_json for pf in plan.plan_features.all()}
     r = c.post(url, {"reason": "owner approved 2026-12"}, format="json")
-    assert r.status_code == 200 and r.json()["data"]["approved"] == len(s.SUGGESTED)
+    assert r.status_code == 200 and r.json()["data"]["approved"] == sum("individual-pro" in v for v in s.SUGGESTED.values())
     assert not PlanFeature.objects.filter(plan=plan, source=s.SUGGESTED_SOURCE).exists()
     assert {pf.feature.key: pf.value_json for pf in plan.plan_features.all()} == before
     assert AuditEvent.objects.filter(action="pricing.matrix.approve_suggested", result="allowed").exists()

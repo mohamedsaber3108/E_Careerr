@@ -784,3 +784,6 @@ SENTRY_DSN = config("SENTRY_DSN", default="")
 
 # Spec 13: EGP per 1 USD, used only to estimate AI margin for plans priced in EGP (0 = unknown)
 AI_COST_EGP_PER_USD = config("AI_COST_EGP_PER_USD", default=0, cast=float)
+
+# The plan changes form in the admin has about 900 fields (every limit of every plan); Django's default stops at 1000.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 3000
