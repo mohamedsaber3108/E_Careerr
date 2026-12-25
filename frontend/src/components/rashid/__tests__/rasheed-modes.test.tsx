@@ -186,10 +186,24 @@ describe("RasheedStage: one runtime for every mode", () => {
     expect(screen.queryByTestId("rasheed-stage")).toBeNull();
   });
 
-  it("a floating stage sits on the inline end with a logical class, so Arabic mirrors it", () => {
+  it("a floating stage draws nothing at rest, then sits in the companion's corner above it", () => {
     render(<RasheedProvider><Grab /><RasheedStage mode="floating" /></RasheedProvider>);
+    expect(screen.queryByTestId("rasheed-stage")).toBeNull();
+    act(() => ctl.say("Hi"));
     const cls = screen.getByTestId("rasheed-stage").className;
+    expect(cls).toContain("bottom-28");
     expect(cls).toContain("end-4");
     expect(cls).not.toMatch(/\b(right|left)-\d/);
+  });
+
+  it("in Arabic the floating stage uses the start side, where the companion is", () => {
+    document.documentElement.setAttribute("dir", "rtl");
+    try {
+      render(<RasheedProvider><Grab /><RasheedStage mode="floating" /></RasheedProvider>);
+      act(() => ctl.say("مرحبا"));
+      expect(screen.getByTestId("rasheed-stage").className).toContain("start-4");
+    } finally {
+      document.documentElement.removeAttribute("dir");
+    }
   });
 });
