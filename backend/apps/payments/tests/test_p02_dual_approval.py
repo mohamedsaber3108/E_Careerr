@@ -42,7 +42,7 @@ def test_price_change_proposer_cannot_approve_second_staff_can_and_both_are_audi
     assert AuditEvent.objects.filter(action="approvals.request", actor=proposer).exists()
     with pytest.raises(approvals.ApprovalError) as e:
         approvals.decide(approval_id=approval_id, approver=proposer, approve=True)
-    assert e.value.code == "self_approval_blocked"
+    assert e.value.code == "self_approval_too_early"  # the only approver: ten minutes first
     assert AuditEvent.objects.filter(action="approvals.decide", result="denied", actor=proposer).exists()
     assert not PlanPrice.objects.get(uuid=price_uuid).is_active  # still not live
     _, second = _client("da-second@example.test")

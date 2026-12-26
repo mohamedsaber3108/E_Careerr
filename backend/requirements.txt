@@ -24,6 +24,7 @@ python-jobspy==1.2.0  # PyPI name is python-jobspy (import name: jobspy) - the p
 requests==2.32.3
 httpx==0.27.0
 beautifulsoup4==4.12.3
+nh3==0.3.8  # safe job text
 fake-useragent==1.4.0
 
 # Task queue

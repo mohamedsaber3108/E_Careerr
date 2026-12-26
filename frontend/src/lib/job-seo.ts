@@ -32,7 +32,7 @@ const EMPLOYMENT_TYPES: Record<string, string> = {
 };
 
 type SeoJob = Pick<Job, "title" | "slug" | "company_name" | "location" | "posted_at"> &
-  Partial<Pick<Job, "description" | "deadline" | "location_type" | "employment_type" | "salary_min" | "salary_max" | "salary_currency" | "can_apply_direct" | "company">> & {
+  Partial<Pick<Job, "description" | "deadline" | "location_type" | "employment_type" | "salary_min" | "salary_max" | "salary_currency" | "can_apply_direct" | "company" | "posted_at_is_known">> & {
     work_arrangement?: string | null;
   };
 
@@ -81,7 +81,8 @@ export function buildJobPostingJsonLd(job: SeoJob, origin: string): Record<strin
     "@type": "JobPosting",
     title: job.title,
     description: job.description ?? "",
-    datePosted: isoDate(job.posted_at),
+    // Google gets a date only when the source gave one, never the day we first saw the job.
+    datePosted: job.posted_at_is_known === false ? undefined : isoDate(job.posted_at),
     validThrough: isoDate(job.deadline),
     hiringOrganization: org,
     url: jobPageUrl(origin, job.slug),

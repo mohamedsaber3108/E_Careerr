@@ -37,12 +37,12 @@ class AshbyScraper(BaseATSScraper):
                 normalized = {
                     'title': job.get('title', ''),
                     'apply_url': apply_url,
-                    'description': job.get('description', ''),
+                    'description': job.get('descriptionHtml') or job.get('descriptionPlain') or '',
                     'location': job.get('location', ''),
                     'id': job.get('id'),
-                    'posted_at': job.get('publishedDate'),
+                    'posted_at': job.get('publishedAt'),
                     'employment_type': job.get('employmentType'),
-                    'remote_type': self._parse_remote(job.get('isRemote')),
+                    'remote_type': self._parse_remote(job),
                 }
                 
                 jobs.append(self.normalize_job(normalized))
@@ -53,11 +53,10 @@ class AshbyScraper(BaseATSScraper):
             print(f"Ashby scrape failed for {self.company_slug}: {e}")
             return []
     
-    def _parse_remote(self, is_remote: bool) -> str:
-        """Parse remote type."""
-        if is_remote:
-            return 'remote'
-        return 'onsite'
+    def _parse_remote(self, job: Dict) -> str | None:
+        """workplaceType first: isRemote is true for hybrid jobs too. None when the board says nothing."""
+        kind = {'remote': 'remote', 'hybrid': 'hybrid', 'onsite': 'onsite'}.get(str(job.get('workplaceType') or '').lower())
+        return kind or ('remote' if job.get('isRemote') else None)
 
 
 def fetch_ashby_jobs(company_slug: str) -> List[Dict]:

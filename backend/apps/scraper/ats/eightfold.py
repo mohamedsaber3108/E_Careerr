@@ -80,7 +80,7 @@ class EightfoldScraper(BaseATSScraper):
                         'description': p.get('job_description', ''),
                         'location': location,
                         'id': p.get('ats_job_id') or p.get('display_job_id') or p.get('id'),
-                        'posted_at': self._epoch(p.get('t_create') or p.get('t_update')),
+                        'posted_at': self._epoch(p.get('t_create')),
                         'remote_type': self._remote(p),
                     }
                     jobs.append(self.normalize_job(normalized))

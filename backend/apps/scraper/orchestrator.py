@@ -33,15 +33,16 @@ from .pipeline.deduplicator import (
     generate_job_hash, generate_job_slug, dedup_verdict, normalize_title_for_dedup, dedup_seniority, levels_compatible,
 )
 from .pipeline.normalizer import (
-    normalize_employment_type,
-    normalize_experience_level,
-    normalize_remote_type,
     normalize_location,
     normalize_seniority,
     build_provenance,
     resolve_salary_currency,
 )
 from .pipeline.contract import NormalizedJob
+from .pipeline.enrich import fill_missing
+from .pipeline.job_facts import facts_provenance, stated_facts
+from .pipeline.text import to_plain
+from apps.skills.job_skills import store as store_job_skills
 
 # Import verification engine
 from apps.verification.engine import VerificationEngine
@@ -489,6 +490,7 @@ class ScraperOrchestrator:
 
                 if existing:
                     existing.mark_reseen()
+                    fill_missing(existing, job_data)
                     # Spec 14 E1: the same role under a new id on the same ATS is a repost; count it once per id.
                     try:
                         existing.record_repost(job_data.get('ats_job_id', ''), job_data.get('ats_platform', ''))
@@ -531,24 +533,9 @@ class ScraperOrchestrator:
                     'is_structured_ats': assessment['is_structured_ats'],
                 }
 
-                # experience_level must be one of Job.EXPERIENCE_LEVEL_CHOICES
-                # (entry/mid/senior/lead). normalize_seniority may return
-                # director/executive/student — clamp those to the nearest valid.
-                _EXP_CLAMP = {
-                    'director': 'lead', 'executive': 'lead', 'c_level': 'lead',
-                    'student': 'entry', 'junior': 'entry',
-                }
-                exp_level = seniority or normalize_experience_level(job_data.get('experience_level')) or 'mid'
-                exp_level = _EXP_CLAMP.get(exp_level, exp_level)
-                if exp_level not in {'entry', 'mid', 'senior', 'lead'}:
-                    exp_level = 'mid'
-
-                # location_type + industry are REQUIRED on Job. The orchestrator
-                # previously omitted them (causing create to fail). Derive sane,
-                # valid defaults from available signals.
-                work_arr = normalize_remote_type(job_data.get('remote_type')) or 'onsite'
-                loc_type = work_arr if work_arr in {'remote', 'hybrid', 'onsite'} else 'onsite'
-                industry = (getattr(company, 'industry', '') or 'technology')
+                facts = stated_facts(job_data, company)
+                provenance.update(facts_provenance(
+                    job_data, facts, job_data.get('ats_platform') or public_slug(source.slug)))
 
                 # Directive-mandated: never invent a currency the source
                 # didn't actually give us. resolve_salary_currency returns
@@ -565,24 +552,19 @@ class ScraperOrchestrator:
                         source=source,
                         title=job_data.get('title', ''),
                         slug=slug,
-                        description=job_data.get('description', ''),
+                        description=to_plain(job_data.get('description', '')),
                         location=normalized_loc or 'Not specified',
-                        location_type=loc_type,
-                        industry=industry,
                         direct_apply_url=apply_url,
                         # source_url is a REQUIRED URLField; it was previously
                         # never set (stored empty). Use the contract's resolved
                         # canonical/source url, falling back to the apply url.
                         source_url=(njob.canonical_job_url or njob.source_url or apply_url),
                         source_type='scraped',
-                        employment_type=normalize_employment_type(job_data.get('employment_type')) or 'full_time',
-                        experience_level=exp_level,
-                        work_arrangement=work_arr,
+                        **facts,
                         salary_min=job_data.get('salary_min'),
                         salary_max=job_data.get('salary_max'),
                         salary_currency=_resolved_currency,
                         salary_currency_raw=_raw_currency,
-                        posted_at=timezone.now().date(),
                         scraped_at=timezone.now(),
                         expires_at=timezone.now() + timedelta(days=90),
                         legitimacy_score=legitimacy_score,
@@ -600,6 +582,7 @@ class ScraperOrchestrator:
 
                 added_count += 1
                 metrics.created += 1
+                store_job_skills(job)  # matching, picks and the plan read these
 
                 # 8. Run verification. A created+verified job is PUBLISHABLE
                 #    (visible to users); a created-but-unverified job still

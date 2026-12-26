@@ -47,7 +47,7 @@ def test_parses_fixture():
     assert jobs[0]["ats_platform"] == "gem"
     assert jobs[0]["location"] == "Cairo, Egypt"
     assert jobs[0]["scraped_at"] == "2026-11-20T09:00:00Z"
-    assert jobs[1]["scraped_at"] == "2026-11-25T09:00:00Z"
+    assert jobs[1]["scraped_at"] == ""
     assert [j["remote_type"] for j in jobs] == ["hybrid", "remote"]
 
 

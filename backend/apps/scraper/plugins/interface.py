@@ -97,6 +97,7 @@ class ScraperPlugin(ABC):
             'ats_platform': self.get_platform_name(),
             'ats_job_id': str(raw_job.get('id', '')),
             'raw_data': raw_job,
+            'posted_at': raw_job.get('posted_at'),
             'scraped_at': raw_job.get('posted_at'),
         }
 

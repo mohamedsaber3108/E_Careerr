@@ -316,6 +316,7 @@ class SkillBadge(UUIDModel):
     # Metadata
     earned_at = models.DateTimeField(auto_now_add=True)
     verified_at = models.DateTimeField(null=True, blank=True)
+    hidden_at = models.DateTimeField(null=True, blank=True, help_text="Set when no passed attempt supports the badge")
     
     class Meta:
         db_table = "skill_badge"

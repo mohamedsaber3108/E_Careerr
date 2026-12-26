@@ -69,15 +69,15 @@ class MatchResult:
 
 
 def _profile_skills(profile) -> set[str]:
-    skills = getattr(profile, "skills", None) or []
-    out = {str(s).lower().strip() for s in skills if s}
-    return out
+    from apps.skills.lexicon import canonical
+
+    return {canonical(s).lower() for s in (getattr(profile, "skills", None) or []) if s}
 
 
 def _job_skills(job) -> set[str]:
-    tags = job.tags.all() if hasattr(job, "tags") else []
-    out = {t.name.lower().strip() for t in tags if getattr(t, "name", None)}
-    return out
+    from apps.skills.job_skills import names
+
+    return names(job)
 
 
 class EligibilityEngine:
@@ -160,9 +160,12 @@ class RankingEngine:
                 exp_score = 80
             else:
                 exp_score = int((yrs / max(lo, 1)) * 100)
+        elif level == "not_stated":
+            exp_score = 50  # no information: neither a match nor a miss
         total += (exp_score / 100) * WEIGHTS["experience"]
         breakdown["experience"] = {"score": exp_score, "weight": WEIGHTS["experience"],
-                                    "reasoning": f"{yrs} yrs vs {level or 'unspecified'} level"}
+                                    "reasoning": ("The job does not state a level" if level == "not_stated"
+                                                  else f"{yrs} yrs vs {level or 'unspecified'} level")}
 
         # Salary (15)
         sal_score = 0

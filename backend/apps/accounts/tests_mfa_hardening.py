@@ -59,6 +59,7 @@ def _code(secret, offset=0):
 STAFF_WORD_ALLOWED = {
     "accounts/mfa.py": "defines IsStaffMFA and the Django-session gate",
     "core/admin_upgrade.py": "admin role checks call mfa.django_block_reason before any role code",
+    "core/approvals.py": "approval requester lookup filters staff, but the decision path checks the MFA-gated RBAC permission",
     "accounts/permissions.py": "IsAdmin calls the MFA gate inside has_permission",
     "accounts/managers.py": "creates users (is_staff default for superusers), no access check",
     "accounts/admin.py": "form field list of the Django admin user page",

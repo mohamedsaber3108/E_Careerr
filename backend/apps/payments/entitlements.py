@@ -140,8 +140,12 @@ def plan_for(subject: Subject) -> Plan | None:
     sub = (Subscription.objects.filter(subject_type=subject.type, subject_id=subject.id, status__in=LIVE_STATUSES)
            .filter(Q(current_period_end__isnull=True) | Q(current_period_end__gt=_now()))
            .select_related("plan").order_by("-current_period_start").first())
+    passed = _plan_from_pass(subject)
     if sub:
-        return sub.plan
+        # A pass lifts a lower plan for its days; it never lowers a higher one.
+        return passed if passed is not None and passed.sort > sub.plan.sort else sub.plan
+    if passed is not None:
+        return passed
     granted = _live_grants(subject, None).filter(kind=Grant.Kind.PLAN, plan__isnull=False).last()
     if granted:
         return granted.plan
@@ -149,6 +153,14 @@ def plan_for(subject: Subject) -> Plan | None:
     if legacy is not None:
         return legacy
     return _free_plan(subject)
+
+
+def _plan_from_pass(subject: Subject) -> Plan | None:
+    """The plan a live add-on gives for a few days (`grants_json` {"plan": slug}), for example the search pass."""
+    row = (AddonPurchase.objects.filter(subject_type=subject.type, subject_id=subject.id, revoked_at__isnull=True,
+                                        starts_at__lte=_now(), expires_at__gt=_now(), grants_json__has_key="plan")
+           .order_by("-expires_at").first())
+    return Plan.objects.filter(slug=row.grants_json["plan"], is_active=True).first() if row else None
 
 
 def _legacy_plan(subject: Subject):

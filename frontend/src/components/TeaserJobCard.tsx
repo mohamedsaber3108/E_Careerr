@@ -1,3 +1,4 @@
+import { filterLabel } from "@/lib/filter-labels";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Lock, MapPin } from "lucide-react";
@@ -44,7 +45,7 @@ export function TeaserJobCard({ job }: TeaserJobCardProps) {
                 <span className="flex items-center gap-1 text-caption text-muted-foreground">
                   <MapPin className="h-3 w-3" />{job.location}
                 </span>
-                <Badge variant="secondary" className="text-[10px] px-2 py-0">{job.location_type}</Badge>
+                <Badge variant="secondary" className="text-[10px] px-2 py-0">{filterLabel("locationType", job.location_type, isAr)}</Badge>
               </div>
             </div>
           </div>

@@ -1,0 +1,76 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block content %}
+{% include "admin/payments/_style.html" %}
+<p><span class="usam-pill">{{ change.get_status_display }}</span> {{ change.reason }}</p>
+
+<section class="usam-section"><h2>{% translate "The page after publishing" %}</h2>
+  <div class="usam-grid">
+  {% for c in cards %}
+    <div class="usam-card" data-plan="{{ c.slug }}">
+      <strong>{{ c.name_en }}</strong> / <strong dir="rtl">{{ c.name_ar }}</strong>
+      <p class="usam-note">{{ c.tagline_en }}<br><span dir="rtl">{{ c.tagline_ar }}</span></p>
+      {% for p in c.prices %}<div>{{ p }}</div>{% empty %}<div>{% translate "No price" %}</div>{% endfor %}
+      <details><summary>{% blocktranslate count n=c.lines|length %}{{ n }} line{% plural %}{{ n }} lines{% endblocktranslate %}</summary>
+        <ul>{% for l in c.lines %}<li {% if l.state != "live" %}style="opacity:.5"{% endif %}>{{ l.en }} / <span dir="rtl">{{ l.ar }}</span>{% if not l.bool %}: {% if l.value == "-1" %}{% translate "no fixed limit" %}{% else %}{{ l.value }}{% endif %}{% endif %}{% if l.state != "live" %} ({% translate "switched off, not shown" %}){% endif %}</li>{% endfor %}</ul>
+      </details>
+    </div>
+  {% empty %}<p>{% translate "This draft changes no plan yet." %}</p>{% endfor %}
+  </div>
+</section>
+
+{% if costs %}<section class="usam-section"><h2>{% translate "Worst case: every credit used" %}</h2>
+<table class="usam-table"><thead><tr><th>{% translate "Plan" %}</th><th>{% translate "AI cost" %}</th><th>{% translate "Left after VAT and fees" %}</th><th>%</th></tr></thead><tbody>
+{% for c in costs %}<tr data-cost="{{ c.level }}"><td>{{ c.plan }}</td>
+  {% if c.unlimited %}<td colspan="3">{% translate "No limit on credits: the cost has no ceiling." %}</td>{% else %}<td>${{ c.cost_usd }}</td><td>${{ c.left_usd }}</td>
+  <td>{{ c.percent }}%{% if c.level != "ok" %} <strong>{% translate "High" %}</strong>{% endif %}</td>{% endif %}</tr>{% endfor %}
+</tbody></table>
+{% if not costs.0.real %}<p class="usam-note">{% translate "Based on an assumed cost per credit, because there are too few real calls yet." %}</p>{% endif %}</section>{% endif %}
+
+{% if impact and draft %}<section class="usam-section"><h2>{% translate "Who it touches" %}</h2>
+<table class="usam-table"><thead><tr><th>{% translate "Plan" %}</th><th>{% translate "Subscribers now" %}</th><th>{% translate "Goes up" %}</th><th>{% translate "Goes down" %}</th><th>{% translate "Already above the new limit" %}</th></tr></thead><tbody>
+{% for i in impact %}<tr><td>{{ i.plan }}</td><td>{{ i.subscribers }}</td><td>{{ i.up|join:", "|default:"-" }}</td><td>{{ i.down|join:", "|default:"-" }}</td><td>{{ i.above_new_limit }}</td></tr>{% endfor %}
+</tbody></table></section>{% endif %}
+
+{% if diff %}<details class="usam-section"><summary>{% blocktranslate count n=diff|length %}{{ n }} change{% plural %}{{ n }} changes{% endblocktranslate %}</summary>
+<table class="usam-table"><tbody>{% for r in diff %}{% if r.kind != "feature" %}<tr><td>{{ r.plan }}</td><td>{{ r.key }}</td><td>{{ r.before|default_if_none:"-" }}</td><td>{{ r.after|default_if_none:"-" }}</td></tr>{% endif %}{% endfor %}</tbody></table></details>{% endif %}
+
+{% if draft or change.status == "published" %}
+<form method="post" class="usam-form usam-section">{% csrf_token %}
+  <label>{% translate "Reason (required)" %}<br><input name="reason" maxlength="300" required size="40"></label>
+  {% if draft %}
+    {% if needs_confirm %}<label>{% translate "The cost is high. Type publish to confirm" %}<br><input name="confirm" autocomplete="off"></label>{% endif %}
+    <button class="usam-btn" name="action" value="publish">{% translate "Publish" %}</button>
+    <button class="usam-btn alt" name="action" value="discard">{% translate "Discard" %}</button>
+  {% else %}<button class="usam-btn" name="action" value="undo">{% translate "Undo these changes" %}</button>{% endif %}
+</form>
+{% elif change.status == "waiting" %}<p><a class="underline" href="{% url 'admin:ops_approvals' %}">{% translate "Open Approvals" %}</a></p>{% endif %}
+
+{% if draft %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="save">
+  <div class="usam-form"><label>{% translate "Name" %}<br><input name="title" value="{{ change.title }}" maxlength="160" size="40"></label>
+    <button class="usam-btn">{% translate "Save the draft" %}</button></div>
+  <section class="usam-section"><h2>{% translate "Plans" %}</h2>
+  <div class="usam-grid">{% for p in plans %}<fieldset class="usam-card usam-form"><legend>{{ p.slug }}</legend>
+    <label>{% translate "Name (English)" %}<input name="t__{{ p.slug }}__name_en" value="{{ p.name_en }}"></label>
+    <label>{% translate "Name (Arabic)" %}<input dir="rtl" name="t__{{ p.slug }}__name_ar" value="{{ p.name_ar }}"></label>
+    <label>{% translate "Line under the name (English)" %}<input name="t__{{ p.slug }}__tagline_en" value="{{ p.tagline_en }}"></label>
+    <label>{% translate "Line under the name (Arabic)" %}<input dir="rtl" name="t__{{ p.slug }}__tagline_ar" value="{{ p.tagline_ar }}"></label>
+    <label>{% translate "Main benefits (feature keys, comma between)" %}<input name="t__{{ p.slug }}__benefits" value="{{ p.benefits }}"></label>
+    <label><input type="checkbox" name="t__{{ p.slug }}__highlight" {% if p.highlight %}checked{% endif %}> {% translate "Suggested plan" %}</label>
+    <label><input type="checkbox" name="t__{{ p.slug }}__is_public" {% if p.is_public %}checked{% endif %}> {% translate "On the public page" %}</label>
+    {% for x in p.prices %}<label>{{ x.label }}<input name="{{ x.name }}" inputmode="decimal" size="8" value="{{ x.value }}"></label>{% endfor %}
+  </fieldset>{% endfor %}</div></section>
+  <section class="usam-section"><h2>{% translate "Limits" %}</h2>
+  <p class="usam-note">{% translate "Empty: not in the plan. -1: no fixed limit. 0: not included." %}</p>
+  <div style="overflow-x:auto"><table class="usam-table"><thead><tr><th>{% translate "Feature" %}</th><th>{% translate "Heading and order" %}</th>{% for p in plans %}<th>{{ p.slug }}</th>{% endfor %}</tr></thead><tbody>
+  {% for r in rows %}<tr><td><code>{{ r.f.key }}</code>{% if r.state != "live" %} <span class="usam-pill">{{ r.state }}</span>{% endif %}<br>
+      <input name="f__{{ r.f.key }}__label_en" value="{{ r.f.label_en }}" aria-label="{% translate 'Name (English)' %}"><br><input dir="rtl" name="f__{{ r.f.key }}__label_ar" value="{{ r.f.label_ar }}" aria-label="{% translate 'Name (Arabic)' %}"></td>
+    <td><select name="f__{{ r.f.key }}__group" aria-label="{% translate 'Heading' %}"><option value="">-</option>{% for k, n in groups.items %}<option value="{{ k }}" {% if k == r.f.group %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+      <input name="f__{{ r.f.key }}__sort" value="{{ r.f.sort }}" size="3" inputmode="numeric" aria-label="{% translate 'Order' %}"></td>
+    {% for c in r.cells %}<td>{% if r.f.type == "bool" %}<select name="{{ c.name }}"><option value="">-</option><option value="on" {% if c.text == "on" %}selected{% endif %}>{% translate "On" %}</option><option value="off" {% if c.text == "off" %}selected{% endif %}>{% translate "Off" %}</option></select>
+      {% elif r.f.type == "enum" %}<select name="{{ c.name }}"><option value="">-</option>{% for v in r.f.enum_values %}<option {% if c.text == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+      {% else %}<input name="{{ c.name }}" value="{{ c.text }}" size="5" inputmode="numeric">{% endif %}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div></section>
+</form>{% endif %}
+{% endblock %}

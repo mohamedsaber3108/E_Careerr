@@ -13,6 +13,7 @@ ai_credit_weights:
   cv_tailor: 5
   voice_interview_minute: 3
   portfolio_review: 20
+  application_kit: 10
 
 features:
   - {key: job_search, type: bool}
@@ -69,6 +70,25 @@ features:
   - {key: daily_plan, type: bool}   # spec 14 E2: up to 3 jobs a day with reasons and the CV to send (switch OFF until the owner turns it on)
   - {key: monthly_report, type: bool}   # FT-18: monthly self-development report from Career data only (switch OFF until the owner turns it on)
   - {key: job_trust_signals, type: bool}   # spec 14 E1: still open / checked N hours ago / repost count / ghost warning (switch OFF until the owner turns it on)
+  # Upgrade 2026-12: every switch starts OFF until its feature is built and the owner turns it on.
+  - {key: auto_send, type: bool}
+  - {key: job_tasks_active, type: limit}
+  - {key: task_ai_drafts, type: limit, period: month}
+  - {key: hire_plans_active, type: limit}
+  - {key: application_desk, type: limit, period: month}
+  - {key: job_tracks, type: limit}
+  - {key: follow_up_messages, type: bool}
+  - {key: daily_plan_size, type: number}
+  - {key: match_reason_views, type: limit, period: month}
+  - {key: job_alerts_count, type: limit}
+  - {key: chance_filter, type: bool}
+  - {key: interview_company, type: bool}
+  - {key: profile_bilingual, type: bool}
+  - {key: profile_viewers, type: bool}
+  - {key: credits_rollover, type: limit, period: month}
+  - {key: next_door_steps, type: number}
+  - {key: search_doctor, type: bool}
+  - {key: early_access, type: bool}
   - {key: urgent_badge, type: limit}   # employer; granted by addon-urgent-badge
 # Plan values for the 11 features above are SUGGESTED (pending owner approval) and live in apps/payments/catalogue_suggested.py.
 # Planned (no code surface of their own yet; kept, not unwired): ai_credits (charged by the AI gateway),

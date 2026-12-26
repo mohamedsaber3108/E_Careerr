@@ -39,7 +39,8 @@ export function TrialStartCard() {
           <li key={o.code} className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-body">
               {t("promotionsUi.trialOffer", { days: o.days, plan: lang === "ar" && o.plan_name_ar ? o.plan_name_ar : o.plan_name_en })}
-              <span className="block text-caption text-muted-foreground">{t("promotionsUi.noCard")}</span>
+              <span className="block text-caption text-muted-foreground">{t("promotionsUi.noCard")}{" "}
+                {t("promotionsUi.trialDates", { end: new Date(Date.now() + o.days * 86400000).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long" }) })}</span>
             </span>
             <Button disabled={start.isPending} className="gap-2" onClick={() => { setFailed(false); start.mutate(o.code); }}>
               {start.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

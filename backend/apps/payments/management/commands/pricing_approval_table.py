@@ -17,6 +17,7 @@ from django.core.management.base import BaseCommand
 
 from apps.payments import catalogue_suggested as s
 from apps.payments.catalogue_labels import NEW_FEATURES, PLANNED_NOTES
+from apps.payments.catalogue_switches import UPGRADE_KEYS
 from apps.payments.management.commands.seed_pricing_catalog import DEFAULT_FILE
 from apps.payments.promotion_margin import _split
 
@@ -72,6 +73,8 @@ def build() -> str:
     header = ["Feature"] + [f"{PLAN_TITLES[p]} ({'individual' if p.startswith('individual') else 'employer'})" for p in PLANS]
     rows = []
     for key, (ftype, period, label, _ar) in NEW_FEATURES.items():
+        if key in UPGRADE_KEYS:
+            continue  # not approved yet: they are decided on the plan changes page, not on this sheet
         per = "/month" if period == "month" else ""
         rows.append([f"{label} (`{key}`, {ftype}{per})"] + [cell(s.SUGGESTED[key].get(p)) for p in PLANS])
     L += _table(header, rows) + [""]

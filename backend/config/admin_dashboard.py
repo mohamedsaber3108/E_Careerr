@@ -94,6 +94,33 @@ def _cards(request, allowed: set[str]) -> list[dict]:
     return cards
 
 
+def _six_numbers(allowed: set[str]) -> list[dict]:
+    """The six numbers (apps/analytics/six_numbers.py) for staff who may read reports. A failure leaves them out."""
+    if "reports.view" not in allowed:
+        return []
+    import logging
+
+    from django.utils.translation import get_language
+
+    from apps.analytics import six_numbers
+
+    try:
+        data = six_numbers.build()
+    except Exception:  # the home page must open even when one table is slow or missing
+        logging.getLogger(__name__).exception("six numbers failed")
+        return []
+    ar = (get_language() or "").startswith("ar")
+    out = []
+    for m in six_numbers.METRICS:
+        row = data["numbers"][m.key]
+        text = six_numbers.shown(m, row)
+        out.append({"key": m.key, "title": m.label_ar if ar else m.label_en,
+                    "definition": m.definition_ar if ar else m.definition_en,
+                    "value": text or _("Not enough yet"), "enough": text is not None, "sample": row["sample"],
+                    "previous": six_numbers.shown(m, {"value": row["previous"]})})
+    return out
+
+
 def _area_cards(groups: list[dict]) -> list[dict]:
     """One card per area in AREAS order, built from sidebar_navigation(); an area with no visible item is left out."""
     from apps.core.admin_upgrade import AREAS, _bilingual
@@ -155,6 +182,7 @@ def dashboard_callback(request, context):
     context.update({
         "blocked": blocked_items(allowed),
         "cards": _cards(request, allowed),
+        "six_numbers": _six_numbers(allowed),
         "area_cards": _area_cards(groups),
         "quick_links": _quick_links(request, groups),
     })

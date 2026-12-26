@@ -67,6 +67,24 @@ def normalize_remote_type(raw_remote: str) -> Optional[str]:
     return None
 
 
+_NOT_REMOTE = re.compile(r"(?<!\w)(?:not|non|no)[ -]remote(?!\w)")
+_REMOTE = re.compile(r"(?<!\w)(?:remote|work from home|wfh|عن بعد|عن بُعد)(?!\w)")
+_HYBRID = re.compile(r"(?<!\w)(?:hybrid|هجين)(?!\w)")
+
+
+def infer_work_arrangement(raw_remote: str, title: str = "", location: str = "") -> Optional[str]:
+    """What the source says first, then the title and the location. None when nobody says: never guess "onsite"."""
+    stated = normalize_remote_type(raw_remote)
+    if stated:
+        return stated
+    text = f"{title or ''} | {location or ''}".lower()
+    if _HYBRID.search(text):
+        return "hybrid"
+    if _REMOTE.search(text) and not _NOT_REMOTE.search(text):
+        return "remote"
+    return None
+
+
 def normalize_location(raw_location: str) -> str:
     """Normalize location string"""
     if not raw_location:
@@ -231,14 +249,16 @@ def build_provenance(
 
 # ── Phase A normalization upgrades (Section 8) ────────────────────────────────
 
-_SENIORITY_RULES = (
-    # (keywords, canonical)  — order matters: most senior first
-    (("chief", "cto", "ceo", "cfo", "coo", "vp ", "vice president", "c-level"), "executive"),
-    (("head of", "director", "principal"), "director"),
-    (("staff", "lead", "manager", "sr.", "senior", "sr "), "senior"),
-    (("mid", "intermediate", "ii", "level 2"), "mid"),
-    (("junior", "jr.", "jr ", "entry", "associate", "graduate", "trainee", "intern"), "entry"),
-)
+_SENIORITY_RULES = tuple((re.compile(rf"(?<!\w)(?:{words})(?!\w)"), level) for words, level in (
+    # Whole words, most senior first. Substrings read "director" and "coordinator" as executives (cto, coo)
+    # and "international" as an internship.
+    (r"chief|cto|ceo|cfo|coo|vp|vice president|c-level|رئيس تنفيذي", "executive"),
+    (r"head of|director|principal|مدير عام", "director"),
+    (r"staff|lead|leader|manager|sr\.?|senior|supervisor|مدير|مشرف|قائد|أول", "senior"),
+    (r"mid|mid-level|intermediate|ii|level 2", "mid"),
+    (r"junior|jr\.?|entry|entry-level|associate|graduate|trainee|intern|internship|متدرب|متدربة|حديث التخرج",
+     "entry"),
+))
 
 
 def normalize_seniority(title: str, raw_level: str = "") -> tuple[Optional[str], float]:
@@ -252,8 +272,8 @@ def normalize_seniority(title: str, raw_level: str = "") -> tuple[Optional[str],
         if mapped:
             return mapped, 0.9
     text = (title or "").lower()
-    for keywords, canonical in _SENIORITY_RULES:
-        if any(k in text for k in keywords):
+    for pattern, canonical in _SENIORITY_RULES:
+        if pattern.search(text):
             return canonical, 0.6
     return None, 0.0
 

@@ -152,7 +152,7 @@ describe("Login Page", () => {
       await waitFor(() => expect(submit).not.toBeDisabled());
     });
 
-    it("records Terms/Privacy acceptance but NOT marketing/Talent Pool consent when those boxes are left unchecked", async () => {
+    it("leaves Terms/Privacy acceptance to the server and sends no marketing/Talent Pool consent when those boxes are left unchecked", async () => {
       hooks.signUp.mockResolvedValue({ role: "jobseeker" });
       renderLogin();
       fireEvent.click(screen.getByRole("button", { name: /Sign up/i }));
@@ -166,10 +166,8 @@ describe("Login Page", () => {
       fireEvent.click(screen.getByRole("button", { name: /Create account/i }));
 
       await waitFor(() => expect(hooks.signUp).toHaveBeenCalled());
-      await waitFor(() => {
-        expect(legalMocks.acceptPolicy).toHaveBeenCalledWith("terms", "signup");
-        expect(legalMocks.acceptPolicy).toHaveBeenCalledWith("privacy", "signup");
-      });
+      // The register endpoint writes both acceptance rows; a second call here would write them twice.
+      expect(legalMocks.acceptPolicy).not.toHaveBeenCalled();
       expect(legalMocks.setConsent).not.toHaveBeenCalled();
     });
 

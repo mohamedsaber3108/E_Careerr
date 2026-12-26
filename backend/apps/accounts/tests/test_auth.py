@@ -16,7 +16,7 @@ User = get_user_model()
 class TestUserRegistration:
     """Tests for user registration."""
 
-    def test_user_registration_success(self, api_client):
+    def test_user_registration_success(self, api_client, live_policies):
         """Test successful user registration."""
         url = reverse("accounts:register")
         data = {

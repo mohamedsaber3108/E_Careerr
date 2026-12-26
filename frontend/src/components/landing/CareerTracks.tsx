@@ -56,7 +56,7 @@ export function CareerTracks() {
   const { isAuthenticated } = useAuth();
   const isAr = lang === "ar";
   const Arrow = dir === "rtl" ? ArrowLeft : ArrowRight;
-  const jobsPath = isAuthenticated ? "/app/jobs" : "/login";
+  const jobsPath = isAuthenticated ? "/app/jobs" : "/jobs";
 
   return (
     <section className="section-y">

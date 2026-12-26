@@ -64,6 +64,25 @@ NEW_FEATURES = {
     "rashid_upgrade_moments": ("bool", "none", "Rashid explains plan limits", "رشيد يشرح حدود الباقة"),
     "ad_free": ("bool", "none", "Ad-free experience", "تجربة بدون إعلانات"),
     "monthly_report": ("bool", "none", "Monthly self-development report", "تقرير التطوير الذاتي الشهري"),
+    # Upgrade 2026-12
+    "auto_send": ("bool", "none", "Rashid applies for you on E-Career jobs", "رشيد يقدم مكانك على وظايف المنصة"),
+    "job_tasks_active": ("limit", "none", "Jobs with a hiring task at once", "وظايف عليها مهمة توظيف في نفس الوقت"),
+    "task_ai_drafts": ("limit", "month", "Hiring tasks drafted by Rashid", "مهام توظيف يكتبها رشيد"),
+    "hire_plans_active": ("limit", "none", "New-hire plans at once", "خطط استقبال موظفين في نفس الوقت"),
+    "application_desk": ("limit", "month", "Application kits prepared by Rashid", "تقديمات يجهزها رشيد"),
+    "job_tracks": ("limit", "none", "Job tracks at once", "مسارات وظيفية في نفس الوقت"),
+    "follow_up_messages": ("bool", "none", "Follow-up message after applying", "رسالة متابعة بعد التقديم"),
+    "daily_plan_size": ("number", "none", "Jobs in the daily plan", "وظائف في خطة اليوم"),
+    "match_reason_views": ("limit", "month", "Matches with the reason", "ترشيحات مع السبب"),
+    "job_alerts_count": ("limit", "none", "Job alerts", "تنبيهات الوظائف"),
+    "chance_filter": ("bool", "none", "Do I have a chance", "هل عندي فرصة"),
+    "interview_company": ("bool", "none", "Interview for a specific company", "مقابلة على شركة بعينها"),
+    "profile_bilingual": ("bool", "none", "Profile in Arabic and English", "بروفايل عربي وإنجليزي"),
+    "profile_viewers": ("bool", "none", "Who viewed your profile", "مين شاف بروفايلك"),
+    "credits_rollover": ("limit", "month", "Unused credits carried over", "رصيد يترحل للشهر الجاي"),
+    "next_door_steps": ("number", "none", "Skills that open more jobs", "مهارات تفتحلك وظايف أكتر"),
+    "search_doctor": ("bool", "none", "Weekly search check-up with one thing to try", "كشف أسبوعي على بحثك وخطوة واحدة تجربها"),
+    "early_access": ("bool", "none", "Early access", "تجربة الجديد بدري"),
 }
 
 # Catalogue keys with no code surface of their own yet. They stay in the catalogue, marked planned in the

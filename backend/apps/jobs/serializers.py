@@ -130,6 +130,7 @@ class JobListSerializer(serializers.ModelSerializer):
     employment_type = serializers.CharField(read_only=True, allow_null=True)
     legitimacy_score = serializers.FloatField(read_only=True, allow_null=True)
     can_apply_direct = serializers.BooleanField(read_only=True)
+    posted_at_is_known = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Job
@@ -139,7 +140,7 @@ class JobListSerializer(serializers.ModelSerializer):
             "location", "location_type", "industry", "experience_level",
             "salary_min", "salary_max", "salary_currency", "salary_display",
             "tags", "source_name", "source_logo", "source_url",
-            "posted_at", "posted_ago", "deadline", "status", "is_saved",
+            "posted_at", "posted_ago", "posted_at_is_known", "deadline", "status", "is_saved",
             "match_score", "employment_type", "legitimacy_score",
             "work_arrangement", "can_apply_direct", "trust",
         ]
@@ -215,6 +216,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
     employment_type = serializers.CharField(read_only=True, allow_null=True)
     legitimacy_score = serializers.FloatField(read_only=True, allow_null=True)
     can_apply_direct = serializers.BooleanField(read_only=True)
+    posted_at_is_known = serializers.BooleanField(read_only=True)
     legitimacy_flags = serializers.JSONField(read_only=True)
     # O19-8.2: the employer URL only when verified; never an unverified one.
     direct_apply_url = serializers.URLField(source="public_apply_url", read_only=True, allow_null=True)
@@ -322,11 +324,11 @@ class JobDetailSerializer(serializers.ModelSerializer):
         fields = [
             "id", "uuid", "title", "slug",
             "company", "location", "location_type",
-            "industry", "experience_level", "description",
+            "industry", "experience_level", "description", "description_html",
             "tags", "salary_min", "salary_max", "salary_currency", "salary_display",
             "source", "also_on_sources", "source_url", "direct_apply_url", "apply_url_verified",
             "apply_url_checked_at",
-            "posted_at", "posted_ago", "deadline", "status",
+            "posted_at", "posted_ago", "posted_at_is_known", "deadline", "status",
             "view_count", "click_count", "is_saved",
             "match_score", "match_breakdown", "similar_jobs",
             "employment_type", "legitimacy_score", "legitimacy_flags",

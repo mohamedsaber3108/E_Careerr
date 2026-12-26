@@ -36,3 +36,22 @@ def extract_skills_for_recent_jobs(days: int = 1):
             processed += 1
 
     return {'processed': processed, 'total': jobs.count()}
+
+
+@shared_task
+def store_recent_job_skills(days: int = 2) -> dict:
+    """Fill JobSkill rows from the job's own text for recent jobs that have none. Rules only, no model cost."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.jobs.models import Job
+    from .job_skills import store
+
+    jobs = Job.objects.filter(created_at__gte=timezone.now() - timedelta(days=days), is_expired=False,
+                              skills__isnull=True).select_related("company")
+    seen = stored = 0
+    for job in jobs.iterator(chunk_size=200):
+        seen += 1
+        stored += bool(store(job))
+    return {"seen": seen, "with_skills": stored}

@@ -49,7 +49,7 @@ def test_parses_fixture_and_skips_positions_without_own_link():
     jobs = mod.fetch_comeet_jobs(SLUG)
     assert [j["title"] for j in jobs] == ["Data Analyst", "Support Lead"]
     assert jobs[0]["ats_platform"] == "comeet" and jobs[0]["location"] == "Cairo, Egypt"
-    assert jobs[0]["scraped_at"] == "2026-11-20T09:00:00Z"
+    assert jobs[0]["scraped_at"] == ""
     assert [j["remote_type"] for j in jobs] == ["onsite", "remote"]
     assert jobs[1]["location"] == "Remote, EG"
 

@@ -15,13 +15,13 @@ from apps.jobs.serializers import (
     SourceSerializer, PublicSourceSerializer, TagSerializer,
     JobListSerializer, JobDetailSerializer, JobWriteSerializer,
 )
-from apps.jobs.filters import JobFilter
+from apps.jobs.filters import JobFilter, country_first
 from apps.payments.entitlements import RequiresFeatureFor
 from rest_framework.throttling import UserRateThrottle
 from django.core.exceptions import ValidationError
 from apps.jobs.visibility import public_visible_jobs
 from apps.core.permissions import IsAdminRole
-from apps.core.flags import FeatureEnabled
+from apps.core.flags import FeatureEnabled, is_enabled
 from apps.jobs import company_insight
 from rest_framework.decorators import permission_classes
 from apps.core.pagination import StandardPagination
@@ -582,6 +582,10 @@ class JobListView(generics.ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
+        prefer = request.query_params.get("prefer_country", "")
+        if prefer and request.query_params.get("ordering", "-posted_at") == "-posted_at" \
+                and is_enabled("country_first_jobs", user=request.user, default=False):
+            queryset = country_first(queryset, prefer)
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page or queryset, many=True)
         if page is not None:
@@ -1175,22 +1179,21 @@ def match_explanation(request, job_id):
     job = get_object_or_404(Job, uuid=job_id)
     user = request.user
     
-    # Simple scoring
-    user_skills = {s.skill.name for s in user.career_userskills.select_related('skill')[:20]}
-    job_skills = {js.skill.name for js in job.skills.select_related('skill')[:20]}
-    
-    matched = user_skills & job_skills
-    missing = job_skills - user_skills
-    skill_score = (len(matched) / len(job_skills) * 100) if job_skills else 0
-    
+    from apps.matching import interface
+
+    profile = interface.profile_for(user)
+    if profile is None:
+        return Response({"overall_score": None, "breakdown": {}, "top_reasons": [], "gaps": [], "code": "no_profile"})
+    result = interface.score(profile, job)
+    parts = dict(result.breakdown)
+    skills = parts.pop("skills", {})
     return Response({
-        "overall_score": int(skill_score),
+        "overall_score": round(result.overall_score),
         "breakdown": {
-            "skill_match": {"score": int(skill_score), "matched": list(matched), "missing": list(missing)},
-            "experience": {"score": 75, "reason": "Relevant experience detected"},
-            "seniority": {"score": 80, "reason": "Level matches requirements"},
-            "location": {"score": 100, "reason": "Remote work available"}
+            "skill_match": {"score": skills.get("score", 0), "matched": result.matched_requirements,
+                            "missing": result.missing_requirements},
+            **{key: {"score": part["score"], "reason": part["reasoning"]} for key, part in parts.items()},
         },
-        "top_reasons": [f"Matched {len(matched)} required skills", "Experience aligns well", "Remote compatible"],
-        "gaps": list(missing)[:5]
+        "top_reasons": result.strengths[:3],
+        "gaps": result.missing_requirements[:5],
     })

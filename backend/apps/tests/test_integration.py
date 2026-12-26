@@ -16,7 +16,7 @@ User = get_user_model()
 class TestUserJourney:
     """End-to-end user journey tests."""
 
-    def test_complete_user_registration_and_login(self, api_client):
+    def test_complete_user_registration_and_login(self, api_client, live_policies):
         """Test complete user registration and login flow."""
         # Register
         url = reverse("accounts:register")

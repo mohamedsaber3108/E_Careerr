@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core import approvals
+from apps.core import approvals, flags
 from apps.core.admin_gates import gated, table_probe
 from apps.core.admin_upgrade import register_admin_view, register_page
 from apps.core.audit import AuditWriteFailed, record_strict
@@ -28,7 +28,7 @@ from apps.analytics.models import Segment
 
 from .admin_pricing import PERM, _Bad, clean_grant, clean_value, create_grants
 from .catalogue_suggested import ADMIN_SOURCE
-from .models import AddonSpec, Feature, Grant, Plan, PlanFeature
+from .models import AddonSpec, Feature, Grant, Plan, PlanChange, PlanFeature
 
 User = get_user_model()
 AUDIT_DOWN = _("The change was not saved because the audit log could not be written. Try again.")
@@ -154,6 +154,7 @@ def _matrix_post(request, plans, features):
     reason = (request.POST.get("reason") or "").strip()
     action = request.POST.get("action", "cells")
     back = redirect("admin:pricing_matrix")
+    draft_mode = flags.is_enabled("plans_v2", default=False)
     if not reason:
         messages.error(request, _("A reason is required."))
         return back
@@ -172,6 +173,7 @@ def _matrix_post(request, plans, features):
                        {"enabled": flag.is_enabled})
                 messages.success(request, _("Switch saved."))
                 return back
+            as_draft: dict[str, dict] = {}  # with the new plans page on, an edit waits as a draft: preview, cost, undo
             changed = 0
             for plan in Plan.objects.select_for_update().filter(pk__in=[p.pk for p in plans]):
                 existing = {pf.feature_id: pf for pf in plan.plan_features.all()}
@@ -188,17 +190,27 @@ def _matrix_post(request, plans, features):
                     if new == old and (old_row is not None) == (new is not None):
                         continue
                     before[f.key] = old
+                    if draft_mode:
+                        after[f.key] = new
+                        continue
                     if new is None:
                         old_row.delete()
                     else:
                         PlanFeature.objects.update_or_create(plan=plan, feature=f,
                                                              defaults={"value_json": new, "source": ADMIN_SOURCE})
                         after[f.key] = new
-                if before:
+                if before and draft_mode:
+                    as_draft[plan.slug] = {"values": after}
+                elif before:
                     plan.admin_edited = True
                     plan.save(update_fields=["admin_edited", "updated_at"])
                     _audit(request, "pricing.matrix.update", f"plan:{plan.slug}", reason, before, after)
                     changed += len(before)
+            if as_draft:
+                change = PlanChange.objects.create(title=reason[:160], reason=reason[:300], created_by=request.user,
+                                                   payload={"plans": as_draft, "features": {}})
+                messages.success(request, _("Saved as a draft. Check it, then publish it."))
+                return redirect("admin:pricing_change", pk=change.pk)
             messages.success(request, _("Matrix saved: %(n)d cells changed.") % {"n": changed})
     except _Bad as e:
         messages.error(request, e.message)

@@ -673,7 +673,8 @@ def approvals_page(request):
             "obj": a, "risk_badge": _badge(a.risk, SEVERITY_KIND.get(a.risk, "info")),
             "status_badge": _badge(a.status, STATUS_KIND.get(a.status, "info")),
             "affected": _affected(a), "preview": readable_preview(row.get("preview")), "ai_draft": bool(spec and spec.ai_draft),
-            "can_decide": a.status == "pending" and a.requested_by_id != request.user.pk,
+            "can_decide": a.status == "pending" and (a.requested_by_id != request.user.pk or (
+                spec is not None and approvals.solo_block(a, spec, check_note=False) is None)),
             "own": a.requested_by_id == request.user.pk,
         })
     filters = {"status": status_f, "action": kind, "risk": risk, "q": term}

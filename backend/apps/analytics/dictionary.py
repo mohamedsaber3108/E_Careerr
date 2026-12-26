@@ -17,6 +17,7 @@ class Metric:
     definition_en: str
     definition_ar: str
     source: str  # table or event the number is computed from
+    unit: str = ""  # six numbers only: per10 | pct | usd
 
 
 def _m(key, dashboard, label_en, label_ar, definition_en, definition_ar, source):
@@ -108,6 +109,30 @@ METRICS: tuple[Metric, ...] = (
        "Payments with status failed in the period.", "الدفعات الفاشلة في الفترة.", "payments_payment.status"),
     _m("refunds", "revenue", "Refunded orders", "طلبات مستردة",
        "Orders with status refunded updated in the period.", "الطلبات المستردة المحدثة في الفترة.", "payments_order.status"),
+)
+
+# The six numbers of the admin home (six_numbers.py). Apart from METRICS: they have a sample floor and a fixed window.
+SIX: tuple[Metric, ...] = (
+    Metric("interviews_per_10", "home", "Interviews per 10 applications", "مقابلات لكل ١٠ تقديمات",
+           "Of the applications candidates marked as sent, how many reached an interview or an offer, per 10.",
+           "من التقديمات التي أكد المرشح إرسالها، كم وصل إلى مقابلة أو عرض، لكل ١٠.", "jobs_trackercard", "per10"),
+    Metric("active_who_open_a_job", "home", "Active candidates who open a job", "مرشحون نشطون فتحوا وظيفة",
+           "Signed-in candidates with any server event who also opened a job page. Visitors without an account are not counted.",
+           "المرشحون المسجلون الذين لهم نشاط وفتحوا صفحة وظيفة. الزائر بلا حساب غير محسوب.", "events_log", "pct"),
+    Metric("signup_to_first_kit", "home", "Sign-up to first tailored CV or letter", "من التسجيل إلى أول سيرة أو خطاب",
+           "New candidates who made a tailored CV or a cover letter within 7 days of joining.",
+           "المرشحون الجدد الذين جهزوا سيرة مخصصة أو خطاب تقديم خلال ٧ أيام من التسجيل.", "events_log", "pct"),
+    Metric("applications_answered", "home", "Applications answered", "تقديمات تم الرد عليها",
+           "Applications sent on our site that the company shortlisted or rejected. Viewed is not an answer.",
+           "التقديمات المرسلة على موقعنا التي قبلتها الشركة مبدئيا أو رفضتها. المشاهدة ليست ردا.",
+           "employers_jobapplication", "pct"),
+    Metric("paid_conversion", "home", "Active candidates who paid", "مرشحون نشطون دفعوا",
+           "Candidates with a paid order in the period, out of candidates who signed in during it.",
+           "المرشحون الذين لهم طلب مدفوع في الفترة من بين من سجلوا الدخول خلالها.", "payments_order", "pct"),
+    Metric("ai_cost_per_active", "home", "AI cost per active candidate", "تكلفة الذكاء لكل مرشح نشط",
+           "AI cost of candidates in US dollars, divided by candidates who signed in during the period.",
+           "تكلفة الذكاء الاصطناعي للمرشحين بالدولار مقسومة على من سجلوا الدخول خلال الفترة.",
+           "intelligence_ai_usage", "usd"),
 )
 
 BY_KEY = {m.key: m for m in METRICS}

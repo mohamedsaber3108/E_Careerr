@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block content %}
+{% include "admin/payments/_style.html" %}
+<p class="usam-note">{% translate "Change names, limits and prices as a draft. See the page and the cost first, then publish. Every publish can be undone." %}</p>
+<form method="post" class="usam-form">{% csrf_token %}
+  <label>{% translate "Name of the new draft" %}<br><input name="title" maxlength="160" required></label>
+  <button class="usam-btn" type="submit">{% translate "Start a draft" %}</button>
+</form>
+<table class="usam-table">
+  <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Status" %}</th><th>{% translate "By" %}</th><th>{% translate "Created" %}</th><th>{% translate "Published" %}</th></tr></thead>
+  <tbody>
+  {% for c in changes %}
+    <tr><td><a class="underline" href="{% url 'admin:pricing_change' c.pk %}">{{ c.title }}</a></td>
+      <td><span class="usam-pill">{{ c.get_status_display }}</span></td><td>{{ c.created_by.email|default:"-" }}</td>
+      <td>{{ c.created_at|date:"Y-m-d H:i" }}</td><td>{{ c.published_at|date:"Y-m-d H:i"|default:"-" }}</td></tr>
+  {% empty %}<tr><td colspan="5">{% translate "No drafts yet." %}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

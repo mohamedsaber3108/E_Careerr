@@ -1,9 +1,12 @@
 import logging
+import uuid
+
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.core.mail import send_mail
 from django.conf import settings
+from django.db import transaction
 from django.template.loader import render_to_string
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -36,6 +39,8 @@ from apps.events.types import (
 
 from apps.accounts.session_revocation import revoke_refresh_tokens  # noqa: E402
 from apps.core.throttles import FailClosedAnonRateThrottle  # noqa: E402
+from apps.core.utils import get_client_ip  # noqa: E402
+from apps.legal.services import record_acceptance, signup_policy_versions  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +74,16 @@ def get_tokens_for_user(user, mfa=False, sess_start=None):
     }
 
 
+def _acceptance_ip(request):
+    """The client address for the acceptance row, or None when the forwarded header is not an address."""
+    import ipaddress
+
+    try:
+        return str(ipaddress.ip_address((get_client_ip(request) or "").strip()))
+    except ValueError:
+        return None
+
+
 @extend_schema(tags=["Auth"])
 class RegisterView(APIView):
     """POST /api/v1/auth/register/ — Create a new user account."""
@@ -84,8 +99,20 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        policies = signup_policy_versions(str(request.data.get("locale") or "en"))
+        if policies is None:
+            return Response(
+                {"success": False, "data": None, "errors": {"code": "policies_not_published"},
+                 "message": "New accounts are not open yet: the Terms or the Privacy Policy is not published."},
+                status=status.HTTP_409_CONFLICT,
+            )
         try:
-            user = serializer.save()
+            with transaction.atomic():  # an account never exists without its two acceptance rows
+                user = serializer.save()
+                for version in policies:
+                    record_acceptance(user=user, policy_version=version, method="signup",
+                                      ip_address=_acceptance_ip(request),
+                                      user_agent=request.META.get("HTTP_USER_AGENT", ""))
             # Emit USER_REGISTERED event
             try:
                 emit(
@@ -116,10 +143,12 @@ class RegisterView(APIView):
                 },
                 status=status.HTTP_201_CREATED,
             ), tokens)
-        except Exception as e:
-            logger.exception("Registration error")
+        except Exception:
+            error_id = uuid.uuid4().hex[:12]
+            logger.exception("Registration error id=%s", error_id)
             return Response(
-                {"success": False, "data": None, "message": str(e), "errors": None},
+                {"success": False, "data": None, "errors": {"code": "registration_failed", "error_id": error_id},
+                 "message": "The account could not be created. Please try again."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

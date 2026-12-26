@@ -434,7 +434,8 @@
       "referrer_cap_reached": "This code has reached its limit.",
       "program_off": "Invitations are not open now.",
       "generic": "Could not use the code. Try again."
-    }
+    },
+    "trialDates": "Starts today, ends on {{end}}. Then your plan goes back to Free. Nothing is charged."
   },
   "billingPrices": {
     "currency": "Prices are shown in {{currency}}.",
@@ -795,11 +796,26 @@
     "componentBody": "This component failed to load"
   },
   "paymentResult": {
-    "checking": { "title": "Confirming your payment", "body": "We are checking with the payment gateway. Please keep this page open." },
-    "verified": { "title": "Payment confirmed", "body": "The gateway confirmed your payment. Your purchase is active." },
-    "review": { "title": "Payment under review", "body": "The payment needs a manual check. Nothing more is needed from you. We will contact you." },
-    "failed": { "title": "Payment not completed", "body": "We could not confirm a payment for this order. If you were charged, contact support with the order reference." },
-    "timeout": { "title": "Still waiting for the gateway", "body": "The gateway has not confirmed the payment yet. Check your billing page in a few minutes." },
+    "checking": {
+      "title": "Confirming your payment",
+      "body": "We are checking with the payment gateway. Please keep this page open."
+    },
+    "verified": {
+      "title": "Payment confirmed",
+      "body": "The gateway confirmed your payment. Your purchase is active."
+    },
+    "review": {
+      "title": "Payment under review",
+      "body": "The payment needs a manual check. Nothing more is needed from you. We will contact you."
+    },
+    "failed": {
+      "title": "Payment not completed",
+      "body": "We could not confirm a payment for this order. If you were charged, contact support with the order reference."
+    },
+    "timeout": {
+      "title": "Still waiting for the gateway",
+      "body": "The gateway has not confirmed the payment yet. Check your billing page in a few minutes."
+    },
     "back": "Back to billing"
   },
   "paymentsDisabled": {
@@ -1795,5 +1811,40 @@
     "previous": "Previous",
     "next": "Next",
     "stop": "Stop the tour"
+  },
+  "rashidTour": {
+    "stats": "These show your profile, your applications and your interviews.",
+    "browse": "Start here. Browse jobs, then open one to see how well you fit.",
+    "recommendations": "Jobs picked for you show up here. Each one has a reason."
+  },
+  "plansV2": {
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "billing": "Billing",
+    "free": "Free",
+    "freeForever": "Free for ever: search, direct links and tracking.",
+    "perMonthEquals": "{{amount}} a month",
+    "suggested": "Suggested",
+    "startFree": "Start free",
+    "choose": "Choose {{name}}",
+    "compare": "Compare every line",
+    "seeAll": "See the full comparison",
+    "notIncluded": "Not included",
+    "line": "Line",
+    "talks": "about {{n}} short talks with Rashid",
+    "homeTitle": "Plans",
+    "homeSubtitle": "Start free. Pay only when you want Rashid to do more.",
+    "groups": {
+      "find": "Find jobs",
+      "apply": "Apply",
+      "cv": "CV and profile",
+      "interview": "Interviews",
+      "rashid": "Rashid",
+      "insight": "Insight",
+      "hiring": "Hiring",
+      "team": "Team",
+      "more": "More"
+    },
+    "monthsFree": "months free: {{n}}"
   }
 }

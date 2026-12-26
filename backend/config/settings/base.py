@@ -256,6 +256,7 @@ if AUTH_COOKIE_MODE:
     CSRF_TRUSTED_ORIGINS = [o for o in config("CORS_ALLOWED_ORIGINS", default="", cast=Csv()) if o.startswith("http")]
 
 # ── django-allauth ────────────────────────────────────────────────────────────
+ACCOUNT_ADAPTER = "apps.accounts.adapters.AccountAdapter"
 ACCOUNT_EMAIL_REQUIRED = True
 ACCOUNT_USERNAME_REQUIRED = False
 ACCOUNT_AUTHENTICATION_METHOD = "email"
@@ -783,3 +784,6 @@ SENTRY_DSN = config("SENTRY_DSN", default="")
 
 # Spec 13: EGP per 1 USD, used only to estimate AI margin for plans priced in EGP (0 = unknown)
 AI_COST_EGP_PER_USD = config("AI_COST_EGP_PER_USD", default=0, cast=float)
+
+# The plan changes form in the admin has about 900 fields (every limit of every plan); Django's default stops at 1000.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 3000

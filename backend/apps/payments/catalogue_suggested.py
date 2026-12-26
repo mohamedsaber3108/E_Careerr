@@ -34,6 +34,25 @@ SUGGESTED: dict[str, dict[str, object]] = {
     "daily_plan": dict(zip(INDIVIDUAL, (False, True, True))),  # spec 14 E2: a curated daily list is a paid feature (owner direction)
     "ad_free": dict(zip(INDIVIDUAL, (False, True, True))),  # FT-17: paid plans see no ads; the master switch `ads` is OFF anyway
     "monthly_report": dict(zip(INDIVIDUAL, (False, True, True))),  # FT-18: deep analysis is a paid feature (owner direction)
+    # Upgrade 2026-12. Values wait for the owner; every switch starts OFF.
+    "auto_send": dict(zip(INDIVIDUAL, (False, True, True))),
+    "job_tasks_active": dict(zip(EMPLOYER, (1, 3, 15, -1))),
+    "task_ai_drafts": dict(zip(EMPLOYER, (1, 5, 30, 100))),
+    "hire_plans_active": dict(zip(EMPLOYER, (0, 1, 5, 20))),
+    "application_desk": dict(zip(INDIVIDUAL, (1, 30, 70))),
+    "job_tracks": dict(zip(INDIVIDUAL, (1, 1, 2))),
+    "follow_up_messages": dict(zip(INDIVIDUAL, (False, False, True))),
+    "daily_plan_size": dict(zip(INDIVIDUAL, (0, 3, 5))),
+    "match_reason_views": dict(zip(INDIVIDUAL, (10, -1, -1))),
+    "job_alerts_count": dict(zip(INDIVIDUAL, (1, 10, -1))),
+    "chance_filter": dict(zip(INDIVIDUAL, (True, True, True))),
+    "interview_company": dict(zip(INDIVIDUAL, (False, False, True))),
+    "profile_bilingual": dict(zip(INDIVIDUAL, (False, False, True))),
+    "profile_viewers": dict(zip(INDIVIDUAL, (False, False, True))),
+    "credits_rollover": dict(zip(INDIVIDUAL, (0, 0, 1000))),
+    "next_door_steps": dict(zip(INDIVIDUAL, (1, 3, 3))),
+    "search_doctor": dict(zip(INDIVIDUAL, (False, True, True))),
+    "early_access": dict(zip(INDIVIDUAL, (False, False, True))),
 }
 
 # The first seed wrote these placeholders on individual-pro and individual-plus; they may be replaced.
@@ -68,6 +87,10 @@ ADDONS = [
     ("addon-cv-unlock-20", "employer", 29900, {"candidate_search": 20}, None, "20 CV unlocks", "فتح ٢٠ سيرة ذاتية"),
 ]
 
+# Seven days of Pro for a short search. INACTIVE and with no price: it cannot be switched on until the owner sets one.
+SEARCH_PASS = ("addon-search-pass-7", "individual", 0, {"plan": "individual-pro"}, 7, "7-day search pass",
+               "باقة بحث 7 أيام")
+
 SPRINT = {"slug": "sprint", "name_en": "Hiring sprint", "name_ar": "حزمة التوظيف السريع", "price_amount": 179900,
           "items": [("employer-growth", 1), ("addon-featured-boost", 3)]}
 
@@ -101,9 +124,9 @@ def apply_suggested(plan_model, feature_model, cell_model, plan_slugs=None) -> i
 
 
 def ensure_addons(package_model, spec_model) -> int:
-    """Create the 7 add-on Packages (INACTIVE) with their AddonSpec. Existing rows are left exactly as they are."""
+    """Create the add-on Packages (INACTIVE) with their AddonSpec. Existing rows are left exactly as they are."""
     made = 0
-    for slug, audience, amount, grants, days, name_en, name_ar in ADDONS:
+    for slug, audience, amount, grants, days, name_en, name_ar in (*ADDONS, SEARCH_PASS):
         pkg, created = package_model.objects.get_or_create(slug=slug, defaults={
             "name": name_en, "audience": audience, "price_amount": amount, "currency": "EGP",
             "interval": "one_time", "is_active": False,

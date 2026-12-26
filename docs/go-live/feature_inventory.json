@@ -13,6 +13,7 @@
    "in_catalogue_yaml": true,
    "api": [
     "api/v1/jobs/",
+    "api/v1/public/stats",
     "api/v1/search/",
     "jobs/<slug>/?"
    ],
@@ -23,7 +24,8 @@
     "/jobs/:id"
    ],
    "beat": [
-    "apps.scraper.tasks.expire_old_jobs"
+    "apps.scraper.tasks.expire_old_jobs",
+    "apps.scraper.tasks.enrich_empty_jobs"
    ]
   },
   {
@@ -146,6 +148,9 @@
     "api/v1/profile/jobs/<int:job_id>/match-breakdown",
     "api/v1/profile/matches",
     "api/v1/profile/profile/calculate_matches"
+   ],
+   "beat": [
+    "apps.skills.tasks.store_recent_job_skills"
    ]
   },
   {
@@ -603,6 +608,7 @@
    ],
    "beat": [
     "apps.payments.tasks.expire_trials",
+    "apps.payments.tasks.give_rollover_credits",
     "apps.payments.student_evidence.purge_student_evidence",
     "apps.payments.tasks.process_renewal_grace",
     "apps.payments.tasks.run_dunning",

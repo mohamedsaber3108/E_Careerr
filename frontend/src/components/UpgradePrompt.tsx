@@ -1,3 +1,4 @@
+import { formatMinor } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -32,7 +33,7 @@ const INTERVAL_KEY: Record<string, string> = {
 };
 
 export function money(amountMinor: number, currency: string, lang: string): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency }).format(amountMinor / 100);
+  return formatMinor(amountMinor, currency, lang === "ar" ? "ar-EG" : "en-EG");
 }
 
 /**

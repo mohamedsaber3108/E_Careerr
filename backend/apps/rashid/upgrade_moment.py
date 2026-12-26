@@ -15,6 +15,8 @@ normal upgrade dialog shows as before.
 """
 from __future__ import annotations
 
+from apps.payments.fx import to_major
+
 FLAG = "rashid_upgrade_moments"
 # Account and safety areas that must never be turned into a sales moment.
 EXEMPT_FEATURES = frozenset({"billing_checkout", "notification_center"})
@@ -35,7 +37,7 @@ def _plan_phrase(option: dict, ar: bool) -> str:
     if not prices:
         return name
     p = prices[0]
-    return f"{name} ({p['amount'] / 100:g} {p['currency']})"
+    return f"{name} ({to_major(p['amount'], p['currency']).normalize():f} {p['currency']})"
 
 
 def _value_word(value, ar: bool) -> str:

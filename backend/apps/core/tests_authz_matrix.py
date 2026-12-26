@@ -21,6 +21,7 @@ CONVERTER = re.compile(r"<(?:(\w+):)?(\w+)>")
 PUBLIC_PREFIXES = (
     "api/schema/", "api/docs/", "api/redoc/", "api/v1/auth/", "api/v1/legal/", "api/v1/payments/webhooks/",
     "api/v1/payments/packages/", "api/v1/core/plans/", "api/v1/search/", "api/v1/vectors/", "api/v1/skills/",
+    "api/v1/public/stats/",  # counts of public jobs only
     "api/v1/jobs/", "api/v1/resume/templates/", "api/v1/employer/companies/search/", "api/v1/rashid/config/",
     "api/v1/monitoring/",
 )

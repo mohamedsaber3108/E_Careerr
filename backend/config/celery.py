@@ -185,6 +185,16 @@ app.conf.beat_schedule = {
         'schedule': crontab(minute=0, hour='*/1'),  # Every hour
     },
     # ESCO skill embedding computation (weekly)
+    # Jobs whose list has no text (SmartRecruiters, Workday): 200 polite detail requests an hour
+    'enrich-empty-jobs': {
+        'task': 'apps.scraper.tasks.enrich_empty_jobs',
+        'schedule': crontab(minute=20),
+    },
+    # Safety net: recent jobs stored without skills. Text rules, no model.
+    'store-recent-job-skills': {
+        'task': 'apps.skills.tasks.store_recent_job_skills',
+        'schedule': crontab(minute=40, hour='*/6'),
+    },
     'compute-esco-embeddings': {
         'task': 'apps.skills.tasks.compute_esco_embeddings',
         'schedule': crontab(hour=4, minute=0, day_of_week=0),  # Sunday 4 AM
@@ -237,6 +247,11 @@ app.conf.beat_schedule = {
     'expire-trials': {
         'task': 'apps.payments.tasks.expire_trials',
         'schedule': crontab(hour=1, minute=30),  # 1:30 AM daily
+    },
+    # Upgrade 2026-12: carry unused plan credits into the new month (no-op while `credits_rollover` is off).
+    'give-rollover-credits': {
+        'task': 'apps.payments.tasks.give_rollover_credits',
+        'schedule': crontab(hour=0, minute=40),
     },
     # P09: MPGS money checks. Both no-op while PAYMENTS_ENABLED or their own switch is off.
     'payments-reconcile-daily': {
